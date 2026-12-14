@@ -31,11 +31,11 @@ SHA = {"base": "a" * 40, "cand": "b" * 40}
 
 
 def write_take(path, seconds, changed=(), level=0):
-    """A stereo 16-bit take holding `level`, but for one frame a second in
-    each of the `changed` seconds."""
+    """A stereo 16-bit take holding `level`, but for one more on the left of
+    each of the `changed` frames."""
     data = array.array("h", [level] * (seconds * RATE * 2))
-    for s in changed:
-        data[s * RATE * 2] += 1
+    for f in changed:
+        data[f * 2] += 1
     data = data.tobytes()
     with wave.open(str(path), "wb") as w:
         w.setnchannels(2)
@@ -73,7 +73,7 @@ class Offset(unittest.TestCase):
         return frames(self.dir / "base.wav"), frames(self.dir / "cand.wav")
 
     def test_draws_a_span_that_holds_where_the_sides_differ(self):
-        base, cand = self.pair(60, [30])
+        base, cand = self.pair(60, [30 * RATE])
         for seed in range(20):
             at = offset(base, cand, random.Random(seed))
             self.assertTrue(at <= 30 < at + CLIP_S, at)
@@ -83,7 +83,8 @@ class Offset(unittest.TestCase):
         self.assertIsNone(offset(*self.pair(CLIP_S - 1, [0]), random.Random(0)))
 
     def test_finds_none_where_only_the_fade_would_differ(self):
-        self.assertIsNone(offset(*self.pair(CLIP_S, [0]), random.Random(0)))
+        for edge in (0, CLIP_S * RATE - 1):
+            self.assertIsNone(offset(*self.pair(CLIP_S, [edge]), random.Random(0)), edge)
 
 
 class Batch(unittest.TestCase):
@@ -102,7 +103,7 @@ class Batch(unittest.TestCase):
             write_take(self.batch / side / take("sleep"), 60)
         for group in ("hiphop", "rain"):
             write_take(self.batch / "base" / take(group), 60, level=self.LEVEL)
-            write_take(self.batch / "cand" / take(group), 60, [40], self.LEVEL)
+            write_take(self.batch / "cand" / take(group), 60, [40 * RATE], self.LEVEL)
 
     def tearDown(self):
         self.tmp.cleanup()

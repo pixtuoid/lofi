@@ -312,12 +312,9 @@ class RustCopies(unittest.TestCase):
 
 
 class WorkflowCopies(unittest.TestCase):
-    def test_the_workflow_reads_the_result_where_the_judge_writes_it(self):
+    def test_the_only_json_the_workflow_names_is_the_judges_result(self):
         yml = Path(__file__).resolve().parents[4] / ".github/workflows/judge.yml"
-        text = yml.read_text()
-        out = re.search(r'--out "\$RUNNER_TEMP/([\w.-]+)"', text)
-        self.assertIsNotNone(out, f"no --out in {yml}")
-        self.assertEqual(set(re.findall(rf"/{out[1]}/([\w.-]+)", text)), {JUDGED})
+        self.assertEqual(set(re.findall(r"/([\w.-]+\.json)\b", yml.read_text())), {JUDGED})
 
 
 class Replaced(unittest.TestCase):

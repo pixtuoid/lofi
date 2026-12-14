@@ -74,8 +74,8 @@ def frames(path):
         return w.getparams(), w.readframes(w.getnframes())
 
 
-def faded(params):
-    """The frames `cut` fades at either end of a clip."""
+def edge_frames(params):
+    """How many frames `cut` fades at either end of a clip."""
     return int(EDGE_FADE_S * params.framerate)
 
 
@@ -89,7 +89,7 @@ def offset(base, cand, rng):
     starts = list(range(min(len(a), len(b)) // second - CLIP_S + 1))
     rng.shuffle(starts)
     # the fade can round a difference at either edge away
-    lo, hi = faded(params) * frame, CLIP_S * second - faded(params) * frame
+    lo, hi = edge_frames(params) * frame, CLIP_S * second - edge_frames(params) * frame
     return next((s for s in starts if a[s * second + lo : s * second + hi] != b[s * second + lo : s * second + hi]), None)
 
 
@@ -99,7 +99,7 @@ def cut(params, data, at, path):
     batch.rs's `fade_edges` fades a take."""
     second = params.framerate * params.nchannels * params.sampwidth
     clip = array.array("h", data[at * second : (at + CLIP_S) * second])
-    n, last = faded(params), len(clip) // params.nchannels - 1
+    n, last = edge_frames(params), len(clip) // params.nchannels - 1
     for i in range(n):
         w = 0.5 * (1 - math.cos(math.pi * i / n))
         for frame in (i, last - i):
