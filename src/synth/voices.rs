@@ -39,10 +39,9 @@ pub(super) fn ep_pluck_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> V
 /// falling at `rate` a second: the second-order section a modal model gives
 /// each mode, in which "each second-order filter implements one ringing
 /// partial overtone in response to an excitation"
-/// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>). The
-/// section is the band-pass `s / ((s + rate)² + ω²)`, whose impulse response
-/// `e^(-rate·t)·(cos ωt - (rate/ω)·sin ωt)` holds no DC, where a sine from
-/// phase 0 holds some.
+/// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>): the
+/// band-pass `s / ((s + rate)² + ω²)`, whose impulse response is
+/// `e^(-rate·t)·(cos ωt - (rate/ω)·sin ωt)`.
 #[derive(Clone, Copy)]
 struct Mode {
     hz: f32,
@@ -72,9 +71,9 @@ struct Body {
 /// (<https://ccrma.stanford.edu/~jos/sasp/Spectral_Modeling_Synthesis.html>):
 /// its body over its noise, for `len_s`, long enough that all but an open
 /// hat has fallen 35 dB where it ends (opinion). The snare's and the hats'
-/// levels hold their kinds' energy under the drums' low-pass, the kit's
-/// balance the mix's levels are fitted around, as the commit that set them
-/// measures.
+/// levels hold the energy the synthesized kit they replaced held under the
+/// drums' low-pass, the balance the mix's levels are fitted around, as the
+/// commit that set them measures.
 ///
 /// A hit, its body's ring and its noise's fall alike, rises as
 /// `1 - e^(-t / attack_s)`, with `attack_s` fitted to how the recorded kit's
@@ -712,10 +711,10 @@ mod tests {
         }
     }
 
-    /// Every drum, its body and its noise alike, rises over its strike: a
-    /// mode or noise struck in an instant peaked in its first cycle.
+    /// The snare and the hats, body and noise alike, rise over their strike:
+    /// a mode or noise struck in an instant peaked in its first cycle.
     #[test]
-    fn every_drum_rises_over_its_strike() {
+    fn the_snare_and_the_hats_rise_over_their_strike() {
         let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
         let mut rng = NoiseStream::new(2);
         for (name, drum) in [("snare", &SNARE), ("hat", &HAT), ("open hat", &OPEN_HAT)] {

@@ -233,7 +233,7 @@ mod tests {
     use super::*;
     use crate::dsp::{band_energy_share, centroid_hz};
 
-    /// The least 3.5-6.5 kHz share a drum stem whose hats play holds: its
+    /// The least 3.5-6.5 kHz share a day drum stem holds with its hats: its
     /// kick's click and its snare alone hold under two thirds of it.
     const HATS_FLOOR: f32 = 0.001;
 
