@@ -8,7 +8,8 @@ Held-out references say what a real track scores, stem by stem, so a take's
 distance reads against that and not against a number on its own. A track
 without a kit (`grid.has_kit`) has no drums to measure, in the references'
 statistics or as a distance. What comes home is distances, the held-out
-references' and the takes PREFIX picks; the stems stay on the Volume.
+references' and the takes PREFIX picks, each track's beside the ID of the
+split its stems came from; the stems stay on the Volume.
 """
 
 import json

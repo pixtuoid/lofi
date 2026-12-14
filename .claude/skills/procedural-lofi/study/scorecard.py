@@ -262,9 +262,10 @@ def measured(folder, prefix):
 
 
 def split_id(found):
-    """The `stemsplit.ID` of the split every measure in `found` read off stems
-    came from, or None when they didn't all come from one."""
-    ids = {row.get("split_id") for source in (STUDY, BASS, STEMFAD) for row in found[source].values()}
+    """The `stemsplit.ID` of the split every measure in `found` but the mix's
+    came from, or None when they didn't all come from one. A source that reads
+    stems and records no ID is refused, rather than read unchecked."""
+    ids = {row.get("split_id") for source, rows in found.items() if source != TIMBRE for row in rows.values()}
     return ids.pop() if len(ids) == 1 else None
 
 

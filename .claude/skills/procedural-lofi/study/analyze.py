@@ -456,7 +456,7 @@ def one(key):
 def run(out: str, prefix: str):
     keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/stems/{ID}")) if k.startswith(prefix))
     if not keys:
-        sys.exit(f"analyze.py: no stems start with {prefix!r}")
+        sys.exit(f"analyze.py: no stems of this split start with {prefix!r}: stems.py splits them")
     rows = list(one.map(keys, return_exceptions=True))
     good = [r for r in rows if isinstance(r, dict)]
     print(f"{len(good)} of {len(keys)} analysed")

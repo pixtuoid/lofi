@@ -5,7 +5,8 @@ notes hold, and how much of it is overtones you can hear on a small speaker.
 
 PREFIX picks the stems, as `analyze.py`'s does.
 
-What comes home is numbers; the stems stay on the Volume.
+What comes home is numbers and the ID of the split they came from; the stems
+stay on the Volume.
 """
 
 import json
@@ -74,7 +75,7 @@ def one(key):
 def run(prefix: str, out: str):
     keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/stems/{ID}")) if k.startswith(prefix))
     if not keys:
-        raise SystemExit(f"basstone.py: no stems start with {prefix!r}")
+        raise SystemExit(f"basstone.py: no stems of this split start with {prefix!r}: stems.py splits them")
     rows = dict(one.map(keys))
     Path(out, "basstone.json").write_text(json.dumps(rows, indent=0) + "\n")
     print(len(rows), "read")
