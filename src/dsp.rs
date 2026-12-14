@@ -277,13 +277,46 @@ pub(crate) fn bandpass_at(buf: &[f32], lo_hz: f32, hi_hz: f32, sr: u32) -> Vec<f
         lo_hz <= hi_hz,
         "a band-pass keeps the band from lo_hz up to hi_hz"
     );
+    shaped_at(buf, sr, |f| if f < lo_hz || f > hi_hz { 0.0 } else { 1.0 })
+}
+
+/// `buf` through the Butterworth band-pass of `order`, its magnitude at each
+/// bin applied as [`shaped_at`] does: the low-pass prototype whose gain² is
+/// `1 / (1 + (ω/ωc)^(2n))` (<https://en.wikipedia.org/wiki/Butterworth_filter>),
+/// moved to the band by `ω/ωc → Q(ω/ω0 - ω0/ω)` with `Q = ω0/Δω`
+/// (<https://en.wikipedia.org/wiki/Prototype_filter>). It centers on the
+/// geometric mean of `lo_hz` and `hi_hz`, which are its -3 dB edges at every
+/// order, and falls 6 dB an octave an order past them, where a brickwall
+/// cuts.
+pub(crate) fn soft_bandpass_at(
+    buf: &[f32],
+    lo_hz: f32,
+    hi_hz: f32,
+    order: u8,
+    sr: u32,
+) -> Vec<f32> {
+    let center = (lo_hz * hi_hz).sqrt();
+    let q = center / (hi_hz - lo_hz);
+    shaped_at(buf, sr, |f| {
+        let off = q * (f / center - center / f);
+        (1.0 + off.powi(2 * i32::from(order))).sqrt().recip()
+    })
+}
+
+/// `buf` with each bin of its spectrum scaled by `gain` at the bin's
+/// frequency at `sr`: zero-phase, and padded as [`bandpass`] says. A bin
+/// of zero gain is set to zero, not scaled, since a bin whose sum
+/// overflowed, times zero, is NaN.
+fn shaped_at(buf: &[f32], sr: u32, gain: impl Fn(f32) -> f32) -> Vec<f32> {
     let (mut re, mut im, tw, hz_per_bin) = forward_spectrum(buf, sr);
     let n = 2 * tw.len();
     for (k, (r, i)) in re.iter_mut().zip(&mut im).enumerate() {
-        let f = bin_freq(k, n, hz_per_bin);
-        if f < lo_hz || f > hi_hz {
-            *r = 0.0;
-            *i = 0.0;
+        let g = gain(bin_freq(k, n, hz_per_bin));
+        if g == 0.0 {
+            (*r, *i) = (0.0, 0.0);
+        } else {
+            *r *= g;
+            *i *= g;
         }
     }
     let mut out = signal(&re, &im, &tw);
@@ -299,10 +332,6 @@ pub(crate) fn bandpass_at(buf: &[f32], lo_hz: f32, hi_hz: f32, sr: u32) -> Vec<f
 #[must_use]
 pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
     bandpass(buf, 0.0, cutoff_hz)
-}
-
-pub(crate) fn highpass(buf: &[f32], cutoff_hz: f32, sr: u32) -> Vec<f32> {
-    bandpass_at(buf, cutoff_hz, sr as f32, sr)
 }
 
 /// Tape wow/flutter — resample `buf` along a sinusoidally warped time axis
@@ -672,6 +701,52 @@ mod tests {
         let killed = bandpass_at(&t, hz - 200.0, hz - 20.0, sr);
         assert!(rms(&kept) > 0.5, "in-band tone survives at {sr}");
         assert!(rms(&killed) < 0.01, "out-of-band tone dies at {sr}");
+    }
+
+    /// A bin the band drops is gone, even one whose sum overflowed, which
+    /// zero gain would turn to NaN: this buffer overflows its DC and its
+    /// Nyquist bins alone, both out of the band.
+    #[test]
+    fn a_band_pass_drops_a_bin_that_overflowed() {
+        let out = bandpass(&[0.45 * f32::MAX; 4], 1_000.0, 20_000.0);
+        assert!(out.iter().all(|v| v.is_finite()), "{out:?}");
+    }
+
+    #[test]
+    fn a_soft_band_pass_halves_its_edges_and_falls_6_db_an_octave_an_order() {
+        // each tone sits on a bin of the block, a whole number of cycles in
+        // it, so it passes at the band's gain at its own frequency alone
+        let n: usize = 1 << 16;
+        let power = |v: &[f32]| v.iter().map(|x| x * x).sum::<f32>();
+        for sr in [SAMPLE_RATE, 48_000] {
+            let bin = |k: usize| k as f32 * sr as f32 / n as f32;
+            let (lo, hi) = (bin(512), bin(2048));
+            for order in [1, 2, 4, 8] {
+                let gain = |k: usize| {
+                    let tone: Vec<f32> = (0..n)
+                        .map(|i| (std::f32::consts::TAU * ((k * i) % n) as f32 / n as f32).sin())
+                        .collect();
+                    power(&soft_bandpass_at(&tone, lo, hi, order, sr)) / power(&tone)
+                };
+                for (k, want) in [(1024, 1.0), (512, 0.5), (2048, 0.5)] {
+                    let got = gain(k);
+                    assert!(
+                        (got - want).abs() < 1e-3,
+                        "order {order}, {} Hz at {sr}: {got} of its power, not {want}",
+                        bin(k)
+                    );
+                }
+                // the octave from 2 to 4 times the band's top, which order 8
+                // still holds over f32's rounding: there the fall is within a
+                // tenth of its asymptote's
+                let fall_db = 10.0 * (gain(8_192) / gain(4_096)).log10();
+                let want_db = -6.0 * f32::from(order);
+                assert!(
+                    (fall_db - want_db).abs() < 0.1 * want_db.abs(),
+                    "order {order} at {sr}: {fall_db} dB an octave, not {want_db}"
+                );
+            }
+        }
     }
 
     #[test]
