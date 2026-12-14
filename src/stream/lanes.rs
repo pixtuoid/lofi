@@ -1218,11 +1218,11 @@ mod tests {
             for seed in 0..6 {
                 let mut run = Schedule::plain(seed, 0, sr);
                 run.start_song_at(controls(style), UNITY);
-                let loop_len = samples_at(run.playing().expect("a song plays").loop_secs(), sr);
-                // the second loop, which the first's tails ring into as every
-                // later one does
-                lanes(&mut run, loop_len);
-                for (lufs, lane) in lufs.iter_mut().zip(lanes(&mut run, loop_len)) {
+                let phrase = samples_at(run.playing().expect("a song plays").phrase_secs(), sr);
+                // the second phrase, which the first's tails ring into as
+                // every later one does
+                lanes(&mut run, phrase);
+                for (lufs, lane) in lufs.iter_mut().zip(lanes(&mut run, phrase)) {
                     lufs.push(crate::audition::gated_lufs(&[&lane], sr));
                 }
             }

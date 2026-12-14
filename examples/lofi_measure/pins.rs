@@ -151,7 +151,7 @@ fn plate() {
 }
 
 /// How far under `lane`'s dry stem its plate return at unity reads on the
-/// fold, over `seed`'s first song's second loop, the first one its own tails
+/// fold, over `seed`'s first song's second phrase, the first one its own tails
 /// ring into.
 fn unity_gap(batch: &Batch, seed: u64, lane: Lane) -> f64 {
     let mut stems = Stems::default();
@@ -159,7 +159,7 @@ fn unity_gap(batch: &Batch, seed: u64, lane: Lane) -> f64 {
     let dry = &stems.lanes()[lane as usize];
     let score = heard_score(seed, 0, batch.controls());
     let wet = audition::fold(&audition::plate_return(&score, dry));
-    let loop_len = audition::samples_at(score.loop_secs(), SAMPLE_RATE);
-    let second = loop_len..2 * loop_len;
+    let phrase = audition::samples_at(score.phrase_secs(), SAMPLE_RATE);
+    let second = phrase..2 * phrase;
     mono_lufs(&dry[second.clone()]) - mono_lufs(&wet[second])
 }

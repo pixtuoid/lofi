@@ -233,7 +233,7 @@ pub const STAGING_SEEDS: Range<u64> = 0..256;
 /// How much the whole-lane mix's gated loudness varied across
 /// [`LUFS_SEEDS`], as [`lufs_sd`] reads it, at an intensity and a daylight:
 /// `(intensity, daylight, LU)`. What lofi played before it streamed, which a
-/// `Performance`'s loop, unarranged, varies no more than: `lofi_measure
+/// `Performance`'s phrase, unarranged, varies no more than: `lofi_measure
 /// --pins` prints it beside this. A non-regression, not a target.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
     (TIER_INTENSITIES[1], 1.0, 0.2885),

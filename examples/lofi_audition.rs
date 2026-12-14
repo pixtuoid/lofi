@@ -636,7 +636,7 @@ mod tests {
     }
 
     /// How long `run`'s take of `seed` lasts, if it ends as its last song plays
-    /// alone, past the first loop the song before rings into: song lengths the
+    /// alone, past the first phrase the song before rings into: song lengths the
     /// timeline got wrong would end it mid-song, or in the next.
     fn take_len(run: &Batch, seed: u64) -> Option<usize> {
         let (take, timeline) = (run.perform(seed), run.timeline(seed));
@@ -651,7 +651,7 @@ mod tests {
             0
         } else {
             audition::samples_at(
-                audition::song_score(seed, k as u64, timeline.songs[k].0).loop_secs(),
+                audition::song_score(seed, k as u64, timeline.songs[k].0).phrase_secs(),
                 SAMPLE_RATE,
             )
         };

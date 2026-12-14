@@ -25,7 +25,7 @@ mod form;
 
 #[cfg(test)]
 pub(crate) use form::Plays;
-pub(crate) use form::{Edge, Layer, arrange};
+pub(crate) use form::{Edge, Layer, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 
 /// One lane of a generated take. A take's lanes render in [`Lane::ALL`] order
@@ -194,6 +194,13 @@ impl Score {
     /// from.
     pub fn loop_secs(&self) -> f32 {
         self.bar_s() * GEN_LOOP_BARS as f32
+    }
+
+    /// A phrase's length in seconds, [`PHRASE_BARS`] at the score's tempo:
+    /// what a song's tails rest within and a measurement spans, a length the
+    /// loop's growing leaves alone.
+    pub fn phrase_secs(&self) -> f32 {
+        self.bar_s() * PHRASE_BARS as f32
     }
 
     /// Display name of the lead instrument this score drew.
