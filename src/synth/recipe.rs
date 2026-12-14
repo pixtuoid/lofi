@@ -2,7 +2,7 @@
 
 use super::voices::{ChordTone, bass_note, chord, drum_hit, ep_pluck_vel};
 use super::{NoteVoice, SR, bar_onset, onset};
-use crate::compose::{GEN_LOOP_BARS, Hit, Lane, Note, Score, kicks};
+use crate::compose::{Hit, Lane, Note, Score, kicks};
 use crate::dsp::NoiseStream;
 
 /// Every recipe a style's lanes sound with: the ONE authority
@@ -72,7 +72,7 @@ pub(crate) enum Bed {
 pub(crate) enum Part<'a> {
     /// A chord a bar, each held through the bar and its ring.
     Chords {
-        chords: &'a [[u8; 4]; GEN_LOOP_BARS],
+        chords: &'a [[u8; 4]],
         bar_s: f32,
         sound: &'static Sound,
     },
