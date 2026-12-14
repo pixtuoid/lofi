@@ -8,7 +8,8 @@ Held-out references say what a real track scores, stem by stem, so a take's
 distance reads against that and not against a number on its own. A track
 without a kit (`grid.has_kit`) has no drums to measure, in the references'
 statistics or as a distance. What comes home is distances, the held-out
-references' and the takes PREFIX picks; the stems stay on the Volume.
+references' and the takes PREFIX picks, each track's beside the ID of the
+split its stems came from; the stems stay on the Volume.
 """
 
 import json
@@ -20,6 +21,7 @@ import modal
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.is_local() else "/root/judge")
 from judge_local import SHARDS
 from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models
+from stemsplit import ID, STEMS_DIR
 
 STUDY = "/study"
 STEMS = ("drums", "bass", "other")
@@ -31,7 +33,9 @@ HOLDOUT_EVERY = 9
 TIMEOUT_S = 1800
 COV_FLOOR = 1e-6
 
-app = modal.App("lofi-study-stemfad", image=image)
+# Modal 1.0 mounts the App's own module alone
+# (https://modal.com/docs/guide/modal-1-0-migration)
+app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit"))
 study = modal.Volume.from_name("lofi-study")
 
 
@@ -56,7 +60,7 @@ def embed(keys):
     for key in keys:
         frames = {}
         for name in STEMS:
-            x, sr = sf.read(Path(STUDY) / "stems" / key / f"{name}.flac", dtype="float32")
+            x, sr = sf.read(Path(STUDY) / STEMS_DIR / key / f"{name}.flac", dtype="float32")
             mid = x.shape[0] // 2
             half = MIDDLE_S * sr // 2
             x = x[max(mid - half, 0) : mid + half]
@@ -77,7 +81,7 @@ def run(corpus: str, out: str, prefix: str = ""):
     from scipy import linalg
 
     refs_prefix = f"{corpus}-"
-    keys = sorted(e.path.rsplit("/", 1)[1] for e in study.listdir("/stems"))
+    keys = sorted(e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}"))
     keys = [k for k in keys if k.startswith(refs_prefix) or (prefix and k.startswith(prefix))]
     from grid import has_kit
 
@@ -86,11 +90,11 @@ def run(corpus: str, out: str, prefix: str = ""):
     for part in embed.map(batches):
         frames.update(part)
     for key in frames:
-        if not has_kit(json.loads(b"".join(study.read_file(f"/stems/{key}/done")))):
+        if not has_kit(json.loads(b"".join(study.read_file(f"/{STEMS_DIR}/{key}/done")))):
             frames[key].pop("drums", None)
     refs = sorted(k for k in frames if k.startswith(refs_prefix))
     if not refs:
-        raise SystemExit(f"stemfad.py: no stems start with {refs_prefix!r}")
+        raise SystemExit(f"stemfad.py: no stems of this split start with {refs_prefix!r}: targets.sh splits them")
     held = refs[::HOLDOUT_EVERY]
     train = [k for k in refs if k not in held]
 
@@ -111,7 +115,7 @@ def run(corpus: str, out: str, prefix: str = ""):
         target = stats(np.concatenate(known))
         rows = {k: distance(target, stats(np.array(frames[k][name]))) for k in frames if k not in train and name in frames[k]}
         for key, value in rows.items():
-            by_track.setdefault(key, {})[name] = value
+            by_track.setdefault(key, {"split_id": ID})[name] = value
         groups = {"held": [v for k, v in rows.items() if k in held],
                   "takes": [v for k, v in rows.items() if prefix and k.startswith(prefix)]}
         print(name, {g: (round(float(np.median(v)), 3), len(v)) for g, v in groups.items() if v})

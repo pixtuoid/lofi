@@ -166,5 +166,5 @@ def replaced(corpus, held, local):
         return None
     return (
         f"the refs Volume holds another {corpus} corpus: a new selection replaces it, so remove /{corpus}"
-        f" there and /stems/{corpus}-* on the study Volume first, then provision if verdict.STYLES names it"
+        f" there and /stems/*/{corpus}-* on the study Volume first, then provision if verdict.STYLES names it"
     )

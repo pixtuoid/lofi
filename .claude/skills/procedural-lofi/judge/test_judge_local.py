@@ -325,7 +325,7 @@ class Replaced(unittest.TestCase):
     def test_a_corpus_the_volume_holds_otherwise_is_refused_and_says_what_to_clear(self):
         refusal = replaced("sleep", b'{"tracks": [1]}', b'{"tracks": [2]}')
         self.assertIn("/sleep", refusal)
-        self.assertIn("/stems/sleep-*", refusal)
+        self.assertIn("/stems/*/sleep-*", refusal)
 
 
 if __name__ == "__main__":
