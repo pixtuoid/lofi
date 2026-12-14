@@ -41,8 +41,8 @@ pub(super) fn ep_pluck_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> V
 /// partial overtone in response to an excitation"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>). The
 /// section is the band-pass `s / ((s + rate)² + ω²)`, whose impulse response
-/// `e^(-rate·t)·(cos ωt - (rate/ω)·sin ωt)` holds no DC: a sine from phase 0
-/// holds some, and a kick's modes summed that way lifted its sub.
+/// `e^(-rate·t)·(cos ωt - (rate/ω)·sin ωt)` holds no DC, where a sine from
+/// phase 0 holds some.
 #[derive(Clone, Copy)]
 struct Mode {
     hz: f32,
@@ -74,12 +74,12 @@ struct Body {
 /// hat has fallen 35 dB where it ends (opinion). The snare's and the hats'
 /// levels hold their kinds' energy under the drums' low-pass, the kit's
 /// balance the mix's levels are fitted around, as the commit that set them
-/// measures; the kick keeps its sub as it was, and its knock adds to it.
+/// measures.
 ///
 /// A hit, its body's ring and its noise's fall alike, rises as
 /// `1 - e^(-t / attack_s)`, with `attack_s` fitted to how the recorded kit's
-/// hits of its kind rise (a kick's knock, over its sub), as the commit that
-/// set them measures: a hit struck in an instant peaked in its first cycle.
+/// hits of its kind rise, as the commit that set them measures: a hit struck
+/// in an instant peaked in its first cycle.
 struct Drum {
     len_s: f32,
     attack_s: f32,
@@ -98,12 +98,11 @@ struct Noise {
     decay: f32,
 }
 
-/// The order of a drum's noise band under the hats': it falls 48 dB an
+/// The order of the snare's wires' band, under the hats': it falls 48 dB an
 /// octave past its edges, and leaves the band over 3 kHz, where the card's
 /// split (`study/analyze.py`'s `drum_hits`) hears hats, to the hats.
-/// Shallower, a snare's wires and a kick's beater read there as hats on hits
-/// no hat sits on, and too few hits stay clear of one for the card to read
-/// their rows.
+/// Shallower, the wires read there as hats on snares no hat sits on, and too
+/// few snares stay clear of one for the card to read their rows.
 const UNDER_HATS: u8 = 8;
 
 /// How long a hit's end fades for, on a raised cosine: an open hat is cut
@@ -136,23 +135,26 @@ impl Drum {
                 })
             })
             .collect();
-        let choke = samples_at(CHOKE_S, sr).min(n);
-        noise
-            .iter()
-            .enumerate()
+        let mut buf: Vec<f32> = (noise.iter().enumerate())
             .map(|(i, noise)| {
                 let t = i as f32 / sr as f32;
                 let body: f32 = partials.iter().map(|p| p.at(t)).sum();
-                let left = (n - i) as f32 / choke as f32;
-                let fade = if left < 1.0 {
-                    0.5 - 0.5 * (std::f32::consts::PI * left).cos()
-                } else {
-                    1.0
-                };
                 let rise = 1.0 - (-t * attack_rate).exp();
-                (body + noise * level * (-t * decay).exp()) * rise * fade
+                (body + noise * level * (-t * decay).exp()) * rise
             })
-            .collect()
+            .collect();
+        choke(&mut buf, sr);
+        buf
+    }
+}
+
+/// Fades `hit`'s last [`CHOKE_S`] out on a raised cosine.
+fn choke(hit: &mut [f32], sr: u32) {
+    let n = hit.len();
+    let len = samples_at(CHOKE_S, sr).min(n);
+    for (i, slot) in hit.iter_mut().enumerate().skip(n - len) {
+        let left = (n - i) as f32 / len as f32;
+        *slot *= 0.5 - 0.5 * (std::f32::consts::PI * left).cos();
     }
 }
 
@@ -171,54 +173,45 @@ impl Partial {
     }
 }
 
-/// The kick's sub: a sine whose pitch starts `KICK_SWEEP_HZ` over
-/// `KICK_FLOOR_HZ` and swoops down to it at `KICK_SWEEP_RATE`, as a
-/// synthesized kick's "always swoops down"
+/// The kick: a sine whose pitch starts `KICK_SWEEP_HZ` over `KICK_FLOOR_HZ`
+/// and swoops down to it at `KICK_SWEEP_RATE`, as a synthesized kick's
+/// "always swoops down"
 /// (<https://www.soundonsound.com/techniques/practical-bass-drum-synthesis>),
-/// its level falling at `KICK_DECAY_RATE`. LOFI-BIBLE.md §3 holds why it
-/// stays as it was under the knock.
+/// its level falling at `KICK_DECAY_RATE`, for `KICK_S`. LOFI-BIBLE.md §3
+/// holds why it stays this sub and its click.
+const KICK_S: f32 = 0.2;
 const KICK_FLOOR_HZ: f32 = 44.0;
 const KICK_SWEEP_HZ: f32 = 50.0;
 const KICK_SWEEP_RATE: f32 = 40.0;
 const KICK_DECAY_RATE: f32 = 27.0;
-
-/// The kick's knock over its sub, the recorded kick's modes but its lowest,
-/// the fundamental its sub stands for: the two beat, and the card's fall,
-/// read off a beating envelope, jumped with their phase. Its beater is
-/// noise through the band that kick's first 30 ms fill over its knock.
-const KICK: Drum = Drum {
-    len_s: 0.37,
-    attack_s: 0.004,
-    body: Some(Body {
-        modes: &[
-            Mode::new(166.0, -3.0, 12.0),
-            Mode::new(223.0, 0.0, 6.0),
-            Mode::new(293.0, -5.0, 6.0),
-            Mode::new(379.0, -11.0, 8.0),
-            Mode::new(448.0, -9.0, 3.0),
-        ],
-        level: 0.2,
-        pace: 1.45,
-    }),
-    noise: Noise {
-        lo_hz: 150.0,
-        hi_hz: 2000.0,
-        order: UNDER_HATS,
-        level: 1.0,
-        decay: 50.0,
-    },
-};
+/// The noise click on a kick's front: its length, its level over the body and
+/// how fast it falls.
+const KICK_CLICK_S: f32 = 0.006;
+const KICK_CLICK_LEVEL: f32 = 0.25;
+const KICK_CLICK_RATE: f32 = 300.0;
 
 fn kick(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
-    let mut buf = KICK.hit(rng, sr);
+    let n = samples_at(KICK_S, sr);
     let tau = std::f32::consts::TAU;
     let mut phase = 0.0f32;
-    for (i, slot) in buf.iter_mut().enumerate() {
+    let mut buf: Vec<f32> = (0..n)
+        .map(|i| {
+            let t = i as f32 / sr as f32;
+            let f = KICK_SWEEP_HZ * (-t * KICK_SWEEP_RATE).exp() + KICK_FLOOR_HZ;
+            phase += tau * f / sr as f32;
+            phase.sin() * (-t * KICK_DECAY_RATE).exp()
+        })
+        .collect();
+    let white = white_noise_gain(sr);
+    for (i, slot) in buf
+        .iter_mut()
+        .enumerate()
+        .take(samples_at(KICK_CLICK_S, sr))
+    {
         let t = i as f32 / sr as f32;
-        let f = KICK_SWEEP_HZ * (-t * KICK_SWEEP_RATE).exp() + KICK_FLOOR_HZ;
-        phase += tau * f / sr as f32;
-        *slot += phase.sin() * (-t * KICK_DECAY_RATE).exp();
+        *slot += rng.norm() * white * KICK_CLICK_LEVEL * (-t * KICK_CLICK_RATE).exp();
     }
+    choke(&mut buf, sr);
     buf
 }
 
@@ -725,12 +718,7 @@ mod tests {
     fn every_drum_rises_over_its_strike() {
         let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
         let mut rng = NoiseStream::new(2);
-        for (name, drum) in [
-            ("kick", &KICK),
-            ("snare", &SNARE),
-            ("hat", &HAT),
-            ("open hat", &OPEN_HAT),
-        ] {
+        for (name, drum) in [("snare", &SNARE), ("hat", &HAT), ("open hat", &OPEN_HAT)] {
             let hit = drum.hit(&mut rng, SAMPLE_RATE);
             let at = |strikes: f32| samples_at(strikes * drum.attack_s, SAMPLE_RATE);
             let (first, later) = (rms(&hit[..at(0.25)]), rms(&hit[at(1.0)..at(2.0)]));

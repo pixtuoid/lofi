@@ -234,8 +234,8 @@ mod tests {
     use crate::dsp::{band_energy_share, centroid_hz};
 
     /// The least 3.5-6.5 kHz share a drum stem whose hats play holds: its
-    /// kick and snare alone stay far under it.
-    const HATS_FLOOR: f32 = 0.0005;
+    /// kick's click and its snare alone hold under two thirds of it.
+    const HATS_FLOOR: f32 = 0.001;
 
     #[test]
     fn musical_stems_match_the_ratified_p3_fingerprints() {
@@ -266,8 +266,8 @@ mod tests {
             (
                 "drums",
                 stem_drums(&mut NoiseStream::new(4)),
-                179.3,
-                &[(62.5, 125.0, 0.548), (125.0, 250.0, 0.088)],
+                149.2,
+                &[(62.5, 125.0, 0.620), (125.0, 250.0, 0.012)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
@@ -343,8 +343,8 @@ mod tests {
             (
                 "night_drums",
                 night_drums(&mut NoiseStream::new(4)),
-                119.4,
-                &[(62.0, 125.0, 0.612), (125.0, 250.0, 0.085)],
+                76.1,
+                &[(62.0, 125.0, 0.700), (125.0, 250.0, 0.008)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
@@ -391,8 +391,8 @@ mod tests {
             (
                 "day2_drums",
                 day_take_drums(&score::DAY2, &mut NoiseStream::new(4)),
-                191.2,
-                &[(62.5, 125.0, 0.546), (125.0, 250.0, 0.088)],
+                162.2,
+                &[(62.5, 125.0, 0.615), (125.0, 250.0, 0.014)],
             ),
             (
                 "day3_pad",
@@ -416,8 +416,8 @@ mod tests {
             (
                 "day3_drums",
                 day_take_drums(&score::DAY3, &mut NoiseStream::new(4)),
-                161.6,
-                &[(62.5, 125.0, 0.560), (125.0, 250.0, 0.089)],
+                129.9,
+                &[(62.5, 125.0, 0.635), (125.0, 250.0, 0.011)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
