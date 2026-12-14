@@ -258,30 +258,36 @@ class Scorecard(unittest.TestCase):
     def test_targets_refuse_tracks_whose_measures_come_from_stems_split_more_than_one_way(self):
         # each measuring script writes its own file into DIR, so one run's
         # file can sit beside another split's
-        with tempfile.TemporaryDirectory() as tmp:
-            committed = Path(tmp, "targets.json")
-            files = {
-                "study-sleep.json": {"sleep-000": {"powers": KIT, "split_id": "s"}},
-                "timbre.json": {},
-                "basstone.json": {"sleep-000": {"split_id": "t"}},
-                "stemfad.json": {},
-            }
-            for name, held in files.items():
-                Path(tmp, name).write_text(json.dumps(held))
-            with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "targets.sh"):
-                main(["targets", "sleep", tmp])
-            self.assertFalse(committed.exists())
+        for case, bass in {"of another split": {"split_id": "t"}, "with no split's ID": {"centroid_hz": 300.0}}.items():
+            with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
+                committed = Path(tmp, "targets.json")
+                files = {
+                    "study-sleep.json": {"sleep-000": {"powers": KIT, "split_id": "s"}},
+                    "timbre.json": {},
+                    "basstone.json": {"sleep-000": bass},
+                    "stemfad.json": {},
+                }
+                for name, held in files.items():
+                    Path(tmp, name).write_text(json.dumps(held))
+                with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "targets.sh"):
+                    main(["targets", "sleep", tmp])
+                self.assertFalse(committed.exists())
 
     def test_a_card_refuses_takes_measured_from_stems_split_another_way_than_its_targets(self):
-        for case, (study, fad) in {"all of another split": ("t", "t"), "one file of another split": ("s", "t")}.items():
+        cases = {
+            "all of another split": ({"split_id": "t"}, {"split_id": "t"}),
+            "one file of another split": ({"split_id": "s"}, {"split_id": "t"}),
+            "one file with no split's ID": ({"split_id": "s"}, {"drums": 0.4}),
+        }
+        for case, (study, fad) in cases.items():
             with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
                 committed = Path(tmp, "targets.json")
                 committed.write_text(json.dumps({"sleep": {"split_id": "s", "layers": {}}}))
                 files = {
-                    "study-take.json": {"take-0": {"split_id": study}},
+                    "study-take.json": {"take-0": study},
                     "timbre.json": {},
                     "basstone.json": {},
-                    "stemfad.json": {"take-0": {"split_id": fad}},
+                    "stemfad.json": {"take-0": fad},
                 }
                 for name, held in files.items():
                     Path(tmp, name).write_text(json.dumps(held))

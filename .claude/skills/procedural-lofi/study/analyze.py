@@ -20,7 +20,7 @@ from pathlib import Path
 import modal
 
 from grid import BEATS_PER_BAR, STEPS, STEPS_PER_BEAT, has_kit, likeness, placed, placement, without_grid
-from stemsplit import ID
+from stemsplit import ID, STEMS_DIR
 
 STUDY = "/study"
 CONCURRENT = 24
@@ -406,7 +406,7 @@ def bounce(root, names, out):
 def one(key):
     import numpy as np
 
-    root = Path(STUDY) / "stems" / ID / key
+    root = Path(STUDY) / STEMS_DIR / key
     powers = json.loads((root / "done").read_text())
     mix = bounce(root, ("drums", "bass", "other", "vocals"), f"/tmp/{key}-mix.wav")
     pitched = bounce(root, ("bass", "other"), f"/tmp/{key}-pitched.wav")
@@ -454,7 +454,7 @@ def one(key):
 
 @app.local_entrypoint()
 def run(out: str, prefix: str):
-    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/stems/{ID}")) if k.startswith(prefix))
+    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}")) if k.startswith(prefix))
     if not keys:
         sys.exit(f"analyze.py: no stems of this split start with {prefix!r}: stems.py splits them")
     rows = list(one.map(keys, return_exceptions=True))

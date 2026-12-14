@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 
 import modal
-from stemsplit import ID
+from stemsplit import ID, STEMS_DIR
 
 STUDY = "/study"
 # as `stemfad.py`'s, so a track's rows read the same minute
@@ -49,7 +49,7 @@ def one(key):
     import soundfile as sf
     from scipy import signal
 
-    x, sr = sf.read(Path(STUDY) / "stems" / ID / key / "bass.flac", dtype="float32")
+    x, sr = sf.read(Path(STUDY) / STEMS_DIR / key / "bass.flac", dtype="float32")
     x = x.mean(axis=1) if x.ndim > 1 else x
     mid, half = len(x) // 2, MIDDLE_S * sr // 2
     x = x[max(mid - half, 0) : mid + half]
@@ -73,7 +73,7 @@ def one(key):
 
 @app.local_entrypoint()
 def run(prefix: str, out: str):
-    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/stems/{ID}")) if k.startswith(prefix))
+    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}")) if k.startswith(prefix))
     if not keys:
         raise SystemExit(f"basstone.py: no stems of this split start with {prefix!r}: stems.py splits them")
     rows = dict(one.map(keys))

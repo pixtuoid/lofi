@@ -1,5 +1,6 @@
-"""How `stems.py` splits a take into stems, in the standard library alone so
-every reader of the stems, and `scorecard.py`'s tests, name the same split."""
+"""How `stems.py` splits a take into stems, and where the Volume keeps them, in
+the standard library alone so every reader of the stems, and `scorecard.py`'s
+tests, name the same split."""
 
 import hashlib
 import json
@@ -19,8 +20,9 @@ OVERLAP = 0.25
 PACKAGES = ["torch==2.0.1", "torchaudio==2.0.2", "demucs==4.0.1", "soundfile==0.12.1", "numpy<2"]
 GPU = "T4"
 SPLIT = {"model": MODEL, "shifts": SHIFTS, "overlap": OVERLAP, "packages": PACKAGES, "gpu": GPU}
+# a measure records the ID its stems came from
+ID = hashlib.sha256(json.dumps(SPLIT, sort_keys=True).encode()).hexdigest()
 # the Volume keeps a split's stems under its ID, as `modal_judge.py` keeps a
 # verdict under the key of what decided it: a checkout reads only stems split
-# its own way, whatever another one splits, and a measure records the ID its
-# stems came from
-ID = hashlib.sha256(json.dumps(SPLIT, sort_keys=True).encode()).hexdigest()
+# its own way, whatever another one splits
+STEMS_DIR = f"stems/{ID}"

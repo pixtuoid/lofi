@@ -1,6 +1,6 @@
 """Splits a style's private corpus into drums, bass, other and vocals on
-Modal's GPUs, into a Volume of its own under `stemsplit.ID`, so what a mix
-hides can be measured stem by stem.
+Modal's GPUs, into a Volume of its own under `stemsplit.STEMS_DIR`, so what a
+mix hides can be measured stem by stem.
 
   modal run stems.py::split --corpus STYLE [--limit N]
   modal run stems.py::split_takes --takes DIR   the control: our own takes
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import modal
-from stemsplit import GPU, ID, MODEL, OVERLAP, PACKAGES, SHIFTS
+from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, STEMS_DIR
 
 REFS, STUDY = "/refs", "/study"
 # `judge_local.py`'s SHARDS, for its reason: a job this GPU-bound queues past it
@@ -53,7 +53,7 @@ def split_one(job):
     from demucs.pretrained import get_model
 
     key, source = job
-    out = Path(STUDY) / "stems" / ID / key
+    out = Path(STUDY) / STEMS_DIR / key
     if (out / "done").exists():
         return {"key": key, "skipped": True}
     # the algorithm that cuDNN, or another CUDA op, runs "may be

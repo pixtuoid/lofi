@@ -21,7 +21,7 @@ import modal
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.is_local() else "/root/judge")
 from judge_local import SHARDS
 from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models
-from stemsplit import ID
+from stemsplit import ID, STEMS_DIR
 
 STUDY = "/study"
 STEMS = ("drums", "bass", "other")
@@ -60,7 +60,7 @@ def embed(keys):
     for key in keys:
         frames = {}
         for name in STEMS:
-            x, sr = sf.read(Path(STUDY) / "stems" / ID / key / f"{name}.flac", dtype="float32")
+            x, sr = sf.read(Path(STUDY) / STEMS_DIR / key / f"{name}.flac", dtype="float32")
             mid = x.shape[0] // 2
             half = MIDDLE_S * sr // 2
             x = x[max(mid - half, 0) : mid + half]
@@ -81,7 +81,7 @@ def run(corpus: str, out: str, prefix: str = ""):
     from scipy import linalg
 
     refs_prefix = f"{corpus}-"
-    keys = sorted(e.path.rsplit("/", 1)[1] for e in study.listdir(f"/stems/{ID}"))
+    keys = sorted(e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}"))
     keys = [k for k in keys if k.startswith(refs_prefix) or (prefix and k.startswith(prefix))]
     from grid import has_kit
 
@@ -90,7 +90,7 @@ def run(corpus: str, out: str, prefix: str = ""):
     for part in embed.map(batches):
         frames.update(part)
     for key in frames:
-        if not has_kit(json.loads(b"".join(study.read_file(f"/stems/{ID}/{key}/done")))):
+        if not has_kit(json.loads(b"".join(study.read_file(f"/{STEMS_DIR}/{key}/done")))):
             frames[key].pop("drums", None)
     refs = sorted(k for k in frames if k.startswith(refs_prefix))
     if not refs:
