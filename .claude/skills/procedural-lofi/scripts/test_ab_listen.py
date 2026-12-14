@@ -75,9 +75,9 @@ class Offset(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def pair(self, seconds, changed):
+    def pair(self, seconds, changed, cand_seconds=None):
         write_take(self.dir / "base.wav", seconds)
-        write_take(self.dir / "cand.wav", seconds, changed)
+        write_take(self.dir / "cand.wav", cand_seconds or seconds, changed)
         return frames(self.dir / "base.wav"), frames(self.dir / "cand.wav")
 
     def test_draws_a_span_that_holds_where_the_sides_differ(self):
@@ -89,6 +89,13 @@ class Offset(unittest.TestCase):
     def test_finds_none_where_no_span_differs(self):
         self.assertIsNone(offset(*self.pair(60, []), random.Random(0)))
         self.assertIsNone(offset(*self.pair(CLIP_S - 1, [0]), random.Random(0)))
+
+    def test_draws_only_a_span_the_shorter_side_holds(self):
+        self.assertIsNone(offset(*self.pair(60, [], 30), random.Random(0)))
+        base, cand = self.pair(60, [20 * RATE], 30)
+        for seed in range(20):
+            at = offset(base, cand, random.Random(seed))
+            self.assertTrue(at <= 20 < at + CLIP_S <= 30, at)
 
     def test_counts_a_difference_only_where_the_fade_leaves_it_whole(self):
         n, last = int(EDGE_FADE_S * RATE), CLIP_S * RATE - 1
@@ -129,7 +136,7 @@ class Planned(Batch):
         takes = validate(self.out, SHA["base"], SHA["cand"])
         self.assertEqual(takes.differ, [take("hiphop"), take("rain")])
         for p in pairs:
-            self.assertIn(p["cand_side"], ("a", "b"))
+            self.assertIn(p["cand_slot"], ("a", "b"))
             self.assertIsNone(p["verdict"])
             for side in SHA:
                 clip = self.out / side / p["name"]
@@ -143,17 +150,26 @@ class Planned(Batch):
         self.assertEqual(len(planned(self.batch, self.out, 5, random.Random(0))), 2)
         self.assertFalse((self.out / "base" / "COMMIT").exists())
 
+    def test_puts_the_candidate_in_either_slot(self):
+        slots = set()
+        for seed in range(8):
+            out = self.out / str(seed)
+            out.mkdir()
+            slots |= {p["cand_slot"] for p in planned(self.batch, out, 5, random.Random(seed))}
+        self.assertEqual(slots, {"a", "b"})
+
     def test_stops_at_the_count(self):
         self.assertEqual(len(planned(self.batch, self.out, 1, random.Random(0))), 1)
 
     def test_a_clip_fades_in_and_out_as_a_take_does(self):
         name = planned(self.batch, self.out, 1, random.Random(0))[0]["name"]
         _, data = frames(self.out / "base" / name)
-        left = array.array("h", data)[::2]
+        samples = array.array("h", data)
         edge = int(EDGE_FADE_S * RATE)
-        self.assertEqual((left[0], left[-1]), (0, 0))
-        self.assertTrue(0 < left[edge // 2] < self.LEVEL, left[: edge + 1])
-        self.assertEqual(set(left[edge:-edge]), {self.LEVEL})
+        for channel in (samples[::2], samples[1::2]):
+            self.assertEqual((channel[0], channel[-1]), (0, 0))
+            self.assertTrue(0 < channel[edge // 2] < self.LEVEL, channel[: edge + 1])
+            self.assertEqual(set(channel[edge:-edge]), {self.LEVEL})
 
     def test_fades_over_the_takes_own_edge(self):
         root = Path(__file__).resolve().parents[4]
@@ -178,7 +194,7 @@ class Listening(Batch):
     def test_records_each_verdict_unblinded(self):
         self.sit("a", "", "b", "warm")
         for p, pick in zip(self.record()["pairs"], "ab"):
-            self.assertEqual(p["verdict"], "cand" if pick == p["cand_side"] else "base")
+            self.assertEqual(p["verdict"], "cand" if pick == p["cand_slot"] else "base")
         self.assertEqual(self.record()["pairs"][1]["note"], "warm")
 
     def test_a_rerun_asks_only_the_pairs_left(self):
@@ -209,6 +225,14 @@ class Listening(Batch):
         self.out = self.out.with_name("out3")
         with self.assertRaises(SystemExit):
             self.sit(pairs=1)
+
+    def test_draws_a_pair_a_sitting_of_another_batch_beside_it_drew(self):
+        other = self.out.with_name("other")
+        other.mkdir()
+        drew = [{"name": take(group)} for group in ("hiphop", "rain")]
+        (other / LISTENED).write_text(json.dumps({"dir": str(Path(self.tmp.name) / "elsewhere"), "pairs": drew}))
+        self.sit("s", "", "s", "")
+        self.assertEqual(len(self.record()["pairs"]), 2)
 
     def test_refuses_an_out_that_holds_no_sitting(self):
         self.out.mkdir()

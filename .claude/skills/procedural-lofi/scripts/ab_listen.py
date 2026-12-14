@@ -3,7 +3,7 @@
 of the pairs a batch's base/ and cand/ share by name and differ in (rendered
 as SKILL.md's GENERATOR loop step 5 says), each group the batch holds in
 turn, cuts both of a pair's takes at one offset into a `CLIP_S` clip each,
-plays the two in a random order with the candidate on a random side, and
+plays the two in a random order with the candidate in a random slot, and
 records every verdict with its unblinding. A pair whose clips are
 byte-identical is never drawn: no ear tells its sides apart. Nor is one a
 sitting beside OUT drew from the same batch: `agreement` counts a pair once.
@@ -142,7 +142,7 @@ def planned(batch, out, count, rng, drew=frozenset()):
     for name, (at, heard) in islice(drawn(fresh, rng, placed), count):
         for side, (params, data) in zip(SIDES, heard):
             cut(params, data, at, out / side / name)
-        pairs.append({"name": name, "cand_side": rng.choice("ab"), "verdict": None, "note": ""})
+        pairs.append({"name": name, "cand_slot": rng.choice("ab"), "verdict": None, "note": ""})
     return pairs
 
 
@@ -241,23 +241,23 @@ def listen(args):
     afplay = shutil.which("afplay")
     if not afplay:
         print("no afplay here: play each listed file yourself, then answer")
-    # each pair plays from copies named A and B, since a path names its side
+    # each pair plays from copies named A and B, since a path names base or cand
     blind = Path(tempfile.mkdtemp(prefix="ab_listen_"))
     try:
         for i, p in enumerate(pending, len(record["pairs"]) - len(pending) + 1):
-            for side in "ab":
-                src = args.out / ("cand" if side == p["cand_side"] else "base") / p["name"]
-                shutil.copyfile(src, blind / f"{side.upper()}.wav")
+            for slot in "ab":
+                src = args.out / ("cand" if slot == p["cand_slot"] else "base") / p["name"]
+                shutil.copyfile(src, blind / f"{slot.upper()}.wav")
             print(f"\npair {i}/{len(record['pairs'])}")
             while True:
-                for side in "AB":
-                    print(f"  {side}")
-                    play(afplay, blind / f"{side}.wav")
+                for slot in "AB":
+                    print(f"  {slot}")
+                    play(afplay, blind / f"{slot}.wav")
                 pick = ask("a / b / s(ame) / r(eplay)? ", ("a", "b", "s", "r"))
                 if pick != "r":
                     break
             p["note"] = input("note (enter for none): ").strip()
-            p["verdict"] = "same" if pick == "s" else "cand" if pick == p["cand_side"] else "base"
+            p["verdict"] = "same" if pick == "s" else "cand" if pick == p["cand_slot"] else "base"
             save(args.out, record)
     except (KeyboardInterrupt, EOFError):
         print(f"\nstopped; verdicts kept in {args.out / LISTENED}, rerun to resume")
