@@ -14,9 +14,9 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from judge_local import (
+    JUDGED,
     NOT_A_SCORE,
     SHARDS,
-    VERDICT,
     batch_key,
     dealt,
     exit_code,
@@ -235,12 +235,12 @@ class Reading(unittest.TestCase):
     def test_reads_the_pairs_of_the_record_a_run_wrote(self):
         pairs = [{"take": "gen_hiphop_busy_hiphop_000", "identical": False, "gains": {"fad": 0.1}}]
         with tempfile.TemporaryDirectory() as out:
-            (Path(out) / VERDICT).write_text(json.dumps(published({"table": "", "overall": "PASS", "pairs": pairs}, {})))
+            (Path(out) / JUDGED).write_text(json.dumps(published({"table": "", "overall": "PASS", "pairs": pairs}, {})))
             self.assertEqual(judged_pairs(out), pairs)
 
     def test_a_run_that_scored_nothing_ends_the_reader_with_its_outcome(self):
         with tempfile.TemporaryDirectory() as out:
-            (Path(out) / VERDICT).write_text(json.dumps({"outcome": "infra failure", "message": "a shard failed"}))
+            (Path(out) / JUDGED).write_text(json.dumps({"outcome": "infra failure", "message": "a shard failed"}))
             with self.assertRaisesRegex(SystemExit, "infra failure"):
                 judged_pairs(out)
 
@@ -311,6 +311,13 @@ class RustCopies(unittest.TestCase):
         self.assertEqual(int(py[1]), int(rust[1].replace("_", "")))
 
 
+class WorkflowCopies(unittest.TestCase):
+    def test_the_workflow_reads_the_result_where_the_judge_writes_it(self):
+        yml = Path(__file__).resolve().parents[4] / ".github/workflows/judge.yml"
+        text = yml.read_text()
+        out = re.search(r'--out "\$RUNNER_TEMP/([\w.-]+)"', text)
+        self.assertIsNotNone(out, f"no --out in {yml}")
+        self.assertEqual(set(re.findall(rf"/{out[1]}/([\w.-]+)", text)), {JUDGED})
 
 
 class Replaced(unittest.TestCase):

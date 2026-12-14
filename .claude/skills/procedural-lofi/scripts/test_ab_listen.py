@@ -21,10 +21,10 @@ sys.path.insert(0, str(HERE))
 from ab_listen import CLIP_S, EDGE_FADE_S, LISTENED, agree, agreement, drawn, frames, listen, offset, planned
 
 sys.path.insert(0, str(HERE.parent / "judge"))
-from judge_local import VERDICT, published
+from judge_local import JUDGED, published
 from validate_batch import check_wav, take_of, validate
 
-# a rate low enough that a take of a minute stays a few tens of kilobytes,
+# a rate low enough that a take of a minute stays under a hundred kilobytes,
 # and high enough that `EDGE_FADE_S` spans more than one frame
 RATE = 400
 SHA = {"base": "a" * 40, "cand": "b" * 40}
@@ -72,15 +72,18 @@ class Offset(unittest.TestCase):
         write_take(self.dir / "cand.wav", seconds, changed)
         return frames(self.dir / "base.wav"), frames(self.dir / "cand.wav")
 
-    def test_lands_a_clip_over_where_the_sides_differ(self):
+    def test_draws_a_span_that_holds_where_the_sides_differ(self):
         base, cand = self.pair(60, [30])
         for seed in range(20):
             at = offset(base, cand, random.Random(seed))
             self.assertTrue(at <= 30 < at + CLIP_S, at)
 
-    def test_finds_none_where_no_clip_differs(self):
+    def test_finds_none_where_no_span_differs(self):
         self.assertIsNone(offset(*self.pair(60, []), random.Random(0)))
         self.assertIsNone(offset(*self.pair(CLIP_S - 1, [0]), random.Random(0)))
+
+    def test_finds_none_where_only_the_fade_would_differ(self):
+        self.assertIsNone(offset(*self.pair(CLIP_S, [0]), random.Random(0)))
 
 
 class Batch(unittest.TestCase):
@@ -179,7 +182,7 @@ class Listening(Batch):
             (self.batch / "cand" / take(group)).unlink()
         with self.assertRaises(SystemExit):
             self.sit()
-        self.assertFalse(self.out.exists())
+        self.assertEqual([p.name for p in self.out.parent.iterdir()], ["batch"])
 
     def test_refuses_an_out_that_holds_no_sitting(self):
         self.out.mkdir()
@@ -227,7 +230,7 @@ class Agreement(unittest.TestCase):
             out = Path(tmp)
             (out / LISTENED).write_text(json.dumps({"pairs": self.listened(["cand"])}))
             record = {"table": "", "overall": "INSUFFICIENT", "pairs": self.judged([{"audiobox_ce": 0.1}])}
-            (out / VERDICT).write_text(json.dumps(published(record, {})))
+            (out / JUDGED).write_text(json.dumps(published(record, {})))
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed):
                 agree(Namespace(outs=[out]))

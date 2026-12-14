@@ -34,7 +34,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "judge"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from judge_local import VERDICT, judged_pairs
+from judge_local import JUDGED, judged_pairs
 from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import JUDGES, tail_p
 
@@ -74,16 +74,23 @@ def frames(path):
         return w.getparams(), w.readframes(w.getnframes())
 
 
+def faded(params):
+    """The frames `cut` fades at either end of a clip."""
+    return int(EDGE_FADE_S * params.framerate)
+
+
 def offset(base, cand, rng):
-    """A whole second, drawn by `rng`, from which `CLIP_S` of `base` and of
-    `cand` (each `frames`'s pair) differ; None if no clip that fits both
-    does."""
+    """A whole second, drawn by `rng`, from which `base` and `cand` (each
+    `frames`'s pair) differ within the `CLIP_S` span's frames `cut` leaves
+    unfaded, so their clips differ; None if no span that fits both does."""
     (params, a), (_, b) = base, cand
-    second = params.framerate * params.nchannels * params.sampwidth
+    frame = params.nchannels * params.sampwidth
+    second = params.framerate * frame
     starts = list(range(min(len(a), len(b)) // second - CLIP_S + 1))
     rng.shuffle(starts)
-    clip = CLIP_S * second
-    return next((s for s in starts if a[s * second : s * second + clip] != b[s * second : s * second + clip]), None)
+    # the fade can round a difference at either edge away
+    lo, hi = faded(params) * frame, CLIP_S * second - faded(params) * frame
+    return next((s for s in starts if a[s * second + lo : s * second + hi] != b[s * second + lo : s * second + hi]), None)
 
 
 def cut(params, data, at, path):
@@ -92,7 +99,7 @@ def cut(params, data, at, path):
     batch.rs's `fade_edges` fades a take."""
     second = params.framerate * params.nchannels * params.sampwidth
     clip = array.array("h", data[at * second : (at + CLIP_S) * second])
-    n, last = int(EDGE_FADE_S * params.framerate), len(clip) // params.nchannels - 1
+    n, last = faded(params), len(clip) // params.nchannels - 1
     for i in range(n):
         w = 0.5 * (1 - math.cos(math.pi * i / n))
         for frame in (i, last - i):
@@ -241,6 +248,8 @@ def agree(args):
 
 def main():
     ap = argparse.ArgumentParser(description="Blind A/B of a sound change, a sitting at a time.")
+    # a dest names the missing command: without one, 3.9's argparse (macOS's
+    # python3) raises a TypeError instead
     sub = ap.add_subparsers(dest="command", required=True)
     sit = sub.add_parser("listen", help="a sitting of a batch's pairs, as clips")
     sit.add_argument("dir", type=Path, help="the batch: base/ and cand/ of same-named takes")
@@ -248,7 +257,7 @@ def main():
     sit.add_argument("--pairs", type=int, default=PAIRS, help="how many pairs the sitting hears")
     sit.set_defaults(run=listen)
     rate = sub.add_parser("agreement", help="each judge's agreement with the listener")
-    rate.add_argument("outs", type=Path, nargs="+", metavar="OUT", help=f"sittings, each with the judge's {VERDICT}")
+    rate.add_argument("outs", type=Path, nargs="+", metavar="OUT", help=f"sittings, each with the judge's {JUDGED}")
     rate.set_defaults(run=agree)
     args = ap.parse_args()
     args.run(args)

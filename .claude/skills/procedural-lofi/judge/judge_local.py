@@ -28,7 +28,7 @@ SHARDS = 8
 
 
 # the result `modal_judge.py::judge` writes under its `--out`
-VERDICT = "verdict.json"
+JUDGED = "verdict.json"
 
 
 def exit_code(outcome):
@@ -149,9 +149,9 @@ def judged_pairs(out):
     """The pairs of the record `modal_judge.py::judge` wrote under `out`: a
     run that scored nothing wrote none, and ends the reader with its
     outcome."""
-    result = json.loads((Path(out) / VERDICT).read_text())
+    result = json.loads((Path(out) / JUDGED).read_text())
     if "record" not in result:
-        raise SystemExit(f"{Path(out) / VERDICT}: {result['outcome']}, no pair scored")
+        raise SystemExit(f"{Path(out) / JUDGED}: {result['outcome']}, no pair scored")
     return result["record"]["pairs"]
 
 
