@@ -66,8 +66,8 @@ pub(crate) fn stem_keys() -> Vec<f32> {
 }
 
 /// The day-1 anchor's kick/snare/swung-hat groove, its hat velocities the
-/// frozen score's, through the shipped drums' core; the kick's and snare's
-/// NOISE is fresh each hit, and a hat is the fixed metallic hash.
+/// frozen score's, through the shipped drums' core; every hit's NOISE is
+/// fresh.
 pub(crate) fn stem_drums(rng: &mut NoiseStream) -> Vec<f32> {
     let swing = 0.10 * beat_s();
     let hit = |at, kind, gain| Hit { at, kind, gain };
@@ -233,11 +233,21 @@ mod tests {
     use super::*;
     use crate::dsp::{band_energy_share, centroid_hz};
 
+    /// The least 3.5-6.5 kHz share a day drum stem holds with its hats: its
+    /// kick's click and its snare alone hold under two thirds of it.
+    const HATS_FLOOR: f32 = 0.001;
+    /// How far a stem's band share may stray from its pin: over a platform's
+    /// last-bit `sin` and `exp`, which move the rendered stems (opinion).
+    const BAND_TOLERANCE: f32 = 0.10;
+    /// How far a stem's centroid may stray from its pin, as a share of it,
+    /// for the same reason (opinion).
+    const CENTROID_TOLERANCE: f32 = 0.20;
+
     #[test]
     fn musical_stems_match_the_ratified_p3_fingerprints() {
-        // reference = the ratified composition measured on the python FLOAT
-        // chain, NOT the wav files — write_wav's stereo interleave + soft clip
-        // once poisoned these numbers.
+        // reference = each stem measured on its FLOAT chain, NOT the wav
+        // files — write_wav's stereo interleave + soft clip once poisoned
+        // these numbers.
         type Case = (&'static str, Vec<f32>, f32, &'static [(f32, f32, f32)]);
         let cases: [Case; 4] = [
             (
@@ -262,23 +272,20 @@ mod tests {
             (
                 "drums",
                 stem_drums(&mut NoiseStream::new(4)),
-                142.8,
-                &[(62.5, 125.0, 0.615), (125.0, 250.0, 0.026)],
+                149.2,
+                &[(62.5, 125.0, 0.620), (125.0, 250.0, 0.012)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
             let c = centroid_hz(&buf);
             assert!(
-                (c - ref_centroid).abs() <= ref_centroid * 0.20,
+                (c - ref_centroid).abs() <= ref_centroid * CENTROID_TOLERANCE,
                 "{name}: centroid {c:.1} vs ratified {ref_centroid}"
             );
-            // drums need a wider band tolerance: their noise content is fresh
-            // per build
-            let tol = if name == "drums" { 0.15 } else { 0.10 };
             for &(lo, hi, ref_share) in bands {
                 let s = band_energy_share(&buf, lo, hi);
                 assert!(
-                    (s - ref_share).abs() <= tol,
+                    (s - ref_share).abs() <= BAND_TOLERANCE,
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }
@@ -291,11 +298,11 @@ mod tests {
             low > mid && mid > high,
             "drums must stay kick-dominant: {low:.3} > {mid:.3} > {high:.3}"
         );
-        // the hi-hat layer is the ONLY content in 3.5-6.5k (kick/snare live below
-        // 3.2k), so the coarse octave bands cannot see the groove
+        // 3.5-6.5k holds the hats, as voices.rs's `UNDER_HATS` keeps it: the
+        // coarse octave bands cannot see them
         let hats = band_energy_share(&drums, 3500.0, 6500.0);
         assert!(
-            hats > 0.0015,
+            hats > HATS_FLOOR,
             "the swung-hat groove must be audible in 3.5-6.5k: {hats:.5}"
         );
     }
@@ -312,13 +319,12 @@ mod tests {
     #[test]
     fn night_stems_match_the_ratified_v4_fingerprints() {
         // reference = the owner-LISTEN-passed v4 float chain
-        type Case = (&'static str, Vec<f32>, f32, f32, &'static [(f32, f32, f32)]);
+        type Case = (&'static str, Vec<f32>, f32, &'static [(f32, f32, f32)]);
         let cases: [Case; 4] = [
             (
                 "night_pad",
                 night_pad(),
                 103.6,
-                0.10,
                 &[
                     (31.0, 62.0, 0.538),
                     // moved by lofi_post's bump widening to 60-120 (LOFI-BIBLE
@@ -331,35 +337,32 @@ mod tests {
                 "night_sparkle",
                 night_sparkle(),
                 541.3,
-                0.10,
                 &[(250.0, 500.0, 0.527), (500.0, 1000.0, 0.449)],
             ),
             (
                 "night_keys",
                 night_keys(),
                 209.2,
-                0.10,
                 &[(125.0, 250.0, 0.729), (250.0, 500.0, 0.253)],
             ),
             // the kit that replaced the ratified one, not the python chain
             (
                 "night_drums",
                 night_drums(&mut NoiseStream::new(4)),
-                76.5,
-                0.15,
+                76.1,
                 &[(62.0, 125.0, 0.700), (125.0, 250.0, 0.008)],
             ),
         ];
-        for (name, buf, ref_centroid, tol, bands) in cases {
+        for (name, buf, ref_centroid, bands) in cases {
             let c = centroid_hz(&buf);
             assert!(
-                (c - ref_centroid).abs() <= ref_centroid * 0.20,
+                (c - ref_centroid).abs() <= ref_centroid * CENTROID_TOLERANCE,
                 "{name}: centroid {c:.1} vs ratified {ref_centroid}"
             );
             for &(lo, hi, ref_share) in bands {
                 let s = band_energy_share(&buf, lo, hi);
                 assert!(
-                    (s - ref_share).abs() <= tol,
+                    (s - ref_share).abs() <= BAND_TOLERANCE,
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }
@@ -370,91 +373,84 @@ mod tests {
     fn day_take_stems_match_the_ratified_fingerprints() {
         // reference = the owner-LISTEN-passed candidates, measured on the python
         // float chain with the RUST formulas
-        type Case = (&'static str, Vec<f32>, f32, f32, &'static [(f32, f32, f32)]);
+        type Case = (&'static str, Vec<f32>, f32, &'static [(f32, f32, f32)]);
         let cases: [Case; 8] = [
             (
                 "day2_pad",
                 day_take_pad(&score::DAY2),
                 277.7,
-                0.10,
                 &[(125.0, 250.0, 0.497), (250.0, 500.0, 0.462)],
             ),
             (
                 "day2_sparkle",
                 day_take_sparkle(&score::DAY2),
                 580.4,
-                0.10,
                 &[(250.0, 500.0, 0.312), (500.0, 1000.0, 0.659)],
             ),
             (
                 "day2_keys",
                 day_take_keys(&score::DAY2),
                 355.6,
-                0.10,
                 &[(125.0, 250.0, 0.323), (250.0, 500.0, 0.556)],
             ),
             // the kit that replaced the ratified one, not the python chain
             (
                 "day2_drums",
                 day_take_drums(&score::DAY2, &mut NoiseStream::new(4)),
-                156.6,
-                0.15,
-                &[(62.5, 125.0, 0.615), (125.0, 250.0, 0.034)],
+                162.2,
+                &[(62.5, 125.0, 0.615), (125.0, 250.0, 0.014)],
             ),
             (
                 "day3_pad",
                 day_take_pad(&score::DAY3),
                 217.5,
-                0.10,
                 &[(125.0, 250.0, 0.746), (250.0, 500.0, 0.235)],
             ),
             (
                 "day3_sparkle",
                 day_take_sparkle(&score::DAY3),
                 611.3,
-                0.10,
                 &[(250.0, 500.0, 0.218), (500.0, 1000.0, 0.751)],
             ),
             (
                 "day3_keys",
                 day_take_keys(&score::DAY3),
                 303.7,
-                0.10,
                 &[(125.0, 250.0, 0.404), (250.0, 500.0, 0.558)],
             ),
             // the kit that replaced the ratified one, not the python chain
             (
                 "day3_drums",
                 day_take_drums(&score::DAY3, &mut NoiseStream::new(4)),
-                123.3,
-                0.15,
-                &[(62.5, 125.0, 0.635), (125.0, 250.0, 0.022)],
+                129.9,
+                &[(62.5, 125.0, 0.635), (125.0, 250.0, 0.011)],
             ),
         ];
-        for (name, buf, ref_centroid, tol, bands) in cases {
+        for (name, buf, ref_centroid, bands) in cases {
             assert!(
                 buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0),
                 "{name}: NaN/over-peak"
             );
             let c = centroid_hz(&buf);
             assert!(
-                (c - ref_centroid).abs() <= ref_centroid * 0.20,
+                (c - ref_centroid).abs() <= ref_centroid * CENTROID_TOLERANCE,
                 "{name}: centroid {c:.1} vs ratified {ref_centroid}"
             );
             for &(lo, hi, ref_share) in bands {
                 let s = band_energy_share(&buf, lo, hi);
                 assert!(
-                    (s - ref_share).abs() <= tol,
+                    (s - ref_share).abs() <= BAND_TOLERANCE,
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }
-            // the full-kit signatures night deliberately lacks: the snare body
-            // and the open-hat ring both put audible energy in 3.5-6.5k
+            // 3.5-6.5k holds the hats, as voices.rs's `UNDER_HATS` keeps it;
+            // night's few closed hats hold less than the floor under its
+            // kicks, so the day takes' check guards the voice
             if name.ends_with("drums") {
                 let hats = band_energy_share(&buf, 3500.0, 6500.0);
                 assert!(
-                    hats > 0.0015,
-                    "{name} hats/snare must be audible in 3.5-6.5k: {hats:.5}"
+                    hats > HATS_FLOOR,
+                    "{name} hats must be audible in 3.5-6.5k: {hats:.5}"
                 );
             }
         }
