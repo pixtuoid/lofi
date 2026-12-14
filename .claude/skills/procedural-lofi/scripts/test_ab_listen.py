@@ -197,18 +197,18 @@ class Listening(Batch):
             listen(args)
         return asked.call_count
 
-    def record(self):
+    def listened(self):
         return json.loads((self.out / LISTENED).read_text())
 
     def test_records_each_verdict_unblinded(self):
         self.sit("a", "", "b", "warm")
-        for p, pick in zip(self.record()["pairs"], "ab"):
+        for p, pick in zip(self.listened()["pairs"], "ab"):
             self.assertEqual(p["verdict"], "cand" if pick == p["cand_slot"] else "base")
-        self.assertEqual(self.record()["pairs"][1]["note"], "warm")
+        self.assertEqual(self.listened()["pairs"][1]["note"], "warm")
 
     def test_plays_the_candidate_in_its_recorded_slot(self):
         self.sit("a", "", "b", "")
-        for i, p in enumerate(self.record()["pairs"]):
+        for i, p in enumerate(self.listened()["pairs"]):
             slots = dict(self.played[2 * i : 2 * i + 2])
             self.assertEqual(sorted(slots), ["A.wav", "B.wav"])
             for slot, data in slots.items():
@@ -218,7 +218,7 @@ class Listening(Batch):
     def test_a_rerun_asks_only_the_pairs_left(self):
         self.sit("s", "", KeyboardInterrupt())
         self.assertEqual(self.sit("s", ""), 2)
-        self.assertEqual([p["verdict"] for p in self.record()["pairs"]], ["same", "same"])
+        self.assertEqual([p["verdict"] for p in self.listened()["pairs"]], ["same", "same"])
 
     def test_refuses_another_batchs_sitting(self):
         self.sit("s", "", "s", "")
@@ -236,10 +236,10 @@ class Listening(Batch):
 
     def test_draws_no_pair_a_sitting_beside_it_drew(self):
         self.sit("s", "", pairs=1)
-        first = self.record()["pairs"][0]["name"]
+        first = self.listened()["pairs"][0]["name"]
         self.out = self.out.with_name("out2")
         self.sit("s", "", pairs=1)
-        self.assertNotEqual(self.record()["pairs"][0]["name"], first)
+        self.assertNotEqual(self.listened()["pairs"][0]["name"], first)
         self.out = self.out.with_name("out3")
         with self.assertRaises(SystemExit):
             self.sit(pairs=1)
@@ -250,7 +250,7 @@ class Listening(Batch):
         drew = [{"name": take(group)} for group in ("hiphop", "rain")]
         (other / LISTENED).write_text(json.dumps({"dir": str(Path(self.tmp.name) / "elsewhere"), "pairs": drew}))
         self.sit("s", "", "s", "")
-        self.assertEqual(len(self.record()["pairs"]), 2)
+        self.assertEqual(len(self.listened()["pairs"]), 2)
 
     def test_refuses_an_out_that_holds_no_sitting(self):
         self.out.mkdir()
@@ -333,7 +333,7 @@ class Agreement(unittest.TestCase):
             agree(Namespace(outs=[self.sitting(Path(tmp) / batch, batch) for batch in ("a", "b")]))
         self.assertRegex(printed.getvalue(), r"audiobox_ce +2/2 ")
 
-    def test_refuses_two_sittings_of_the_batch_its_record_names_that_hold_one_pair(self):
+    def test_refuses_two_sittings_of_one_batch_that_hold_one_pair(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
             agree(Namespace(outs=[self.sitting(Path(tmp) / str(i), "batch") for i in range(2)]))
 
