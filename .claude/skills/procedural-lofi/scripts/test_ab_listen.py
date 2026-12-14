@@ -66,6 +66,10 @@ class Drawn(unittest.TestCase):
             self.assertEqual(sorted(n.split("_")[1] for n in order[:2]), ["hiphop", "rain"], seed)
             self.assertEqual(sorted(order), sorted(set(names) - uncut))
 
+    def test_shuffles_each_groups_takes(self):
+        names = [take("hiphop", s) for s in range(4)]
+        self.assertGreater(len({next(drawn(names, random.Random(seed), len))[0] for seed in range(8)}), 1)
+
 
 class Offset(unittest.TestCase):
     def setUp(self):
@@ -80,22 +84,24 @@ class Offset(unittest.TestCase):
         write_take(self.dir / "cand.wav", cand_seconds or seconds, changed)
         return frames(self.dir / "base.wav"), frames(self.dir / "cand.wav")
 
-    def test_draws_a_span_that_holds_where_the_sides_differ(self):
+    def test_draws_at_random_a_span_that_holds_where_the_sides_differ(self):
         base, cand = self.pair(60, [30 * RATE])
-        for seed in range(20):
-            at = offset(base, cand, random.Random(seed))
+        ats = [offset(base, cand, random.Random(seed)) for seed in range(20)]
+        for at in ats:
             self.assertTrue(at <= 30 < at + CLIP_S, at)
+        self.assertGreater(len(set(ats)), 1)
 
     def test_finds_none_where_no_span_differs(self):
         self.assertIsNone(offset(*self.pair(60, []), random.Random(0)))
         self.assertIsNone(offset(*self.pair(CLIP_S - 1, [0]), random.Random(0)))
 
     def test_draws_only_a_span_the_shorter_side_holds(self):
-        self.assertIsNone(offset(*self.pair(60, [], 30), random.Random(0)))
-        base, cand = self.pair(60, [20 * RATE], 30)
-        for seed in range(20):
-            at = offset(base, cand, random.Random(seed))
-            self.assertTrue(at <= 20 < at + CLIP_S <= 30, at)
+        for seconds, cand_seconds in ((60, 30), (30, 60)):
+            self.assertIsNone(offset(*self.pair(seconds, [], cand_seconds), random.Random(0)))
+            base, cand = self.pair(seconds, [20 * RATE], cand_seconds)
+            for seed in range(20):
+                at = offset(base, cand, random.Random(seed))
+                self.assertTrue(at <= 20 < at + CLIP_S <= 30, (seconds, at))
 
     def test_counts_a_difference_only_where_the_fade_leaves_it_whole(self):
         n, last = int(EDGE_FADE_S * RATE), CLIP_S * RATE - 1
@@ -255,21 +261,21 @@ class Listening(Batch):
 class Cli(unittest.TestCase):
     def run_main(self, *argv):
         """`main` over `argv`, with each subcommand's handler a mock."""
-        with mock.patch("sys.argv", ["ab_listen.py", *argv]), mock.patch("ab_listen.listen") as sit, mock.patch("ab_listen.agree") as rate:
+        with mock.patch("sys.argv", ["ab_listen.py", *argv]), mock.patch("ab_listen.listen") as listen_mock, mock.patch("ab_listen.agree") as agree_mock:
             main()
-        return sit, rate
+        return listen_mock, agree_mock
 
-    def test_a_sitting_hears_pairs_pairs_unless_told_how_many(self):
-        sit, rate = self.run_main("listen", "batch", "--out", "out")
-        self.assertEqual(sit.call_args.args[0].pairs, PAIRS)
-        rate.assert_not_called()
-        sit, _ = self.run_main("listen", "batch", "--out", "out", "--pairs", "3")
-        self.assertEqual(sit.call_args.args[0].pairs, 3)
+    def test_a_sitting_hears_the_default_pairs_unless_told_how_many(self):
+        listen_mock, agree_mock = self.run_main("listen", "batch", "--out", "out")
+        self.assertEqual(listen_mock.call_args.args[0].pairs, PAIRS)
+        agree_mock.assert_not_called()
+        listen_mock, _ = self.run_main("listen", "batch", "--out", "out", "--pairs", "3")
+        self.assertEqual(listen_mock.call_args.args[0].pairs, 3)
 
     def test_agreement_reads_the_sittings_named(self):
-        sit, rate = self.run_main("agreement", "out1", "out2")
-        self.assertEqual(rate.call_args.args[0].outs, [Path("out1"), Path("out2")])
-        sit.assert_not_called()
+        listen_mock, agree_mock = self.run_main("agreement", "out1", "out2")
+        self.assertEqual(agree_mock.call_args.args[0].outs, [Path("out1"), Path("out2")])
+        listen_mock.assert_not_called()
 
 
 class Agreement(unittest.TestCase):
@@ -298,34 +304,38 @@ class Agreement(unittest.TestCase):
         self.assertEqual({j: (r["agree"], r["pairs"]) for j, r in result.items()}, {"audiobox_ce": (3, 3), "tunejury": (2, 3), "fad": (0, 2)})
         self.assertEqual(result["audiobox_ce"]["p"], 1 / 8)
 
-    def test_reads_each_sitting_against_its_own_judging(self):
-        cand = ("batch", self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
-        base = ("batch", self.listened(["base"], 1), self.judged([{"tunejury": -0.1}], 1))
-        self.assertEqual(agreement([cand, base])["tunejury"]["agree"], 2)
+    def test_reads_each_batchs_sitting_against_its_own_judging_of_a_name_both_hold(self):
+        cand = ("a", self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
+        base = ("b", self.listened(["base"]), self.judged([{"tunejury": -0.1}]))
+        self.assertEqual(agreement([cand, base])["tunejury"], {"agree": 2, "pairs": 2, "p": 1 / 4})
 
     def test_refuses_a_pair_two_sittings_of_its_batch_hold(self):
         sitting = ("batch", self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
         with self.assertRaises(SystemExit):
             agreement([sitting, sitting])
 
-    def test_counts_a_name_two_batches_share_as_two_pairs(self):
-        sittings = [(batch, self.listened(["cand"]), self.judged([{"tunejury": 0.1}])) for batch in ("a", "b")]
-        self.assertEqual(agreement(sittings)["tunejury"]["pairs"], 2)
-
     def test_a_pair_the_judge_never_scored_is_an_error_not_a_skip(self):
         with self.assertRaises(KeyError):
             agreement([("batch", self.listened(["cand"]), self.judged([]))])
 
+    def sitting(self, out, batch):
+        """A sitting of `batch` in `out`, its one pair heard as cand and
+        judged so by the judge's record beside it."""
+        out.mkdir()
+        (out / LISTENED).write_text(json.dumps({"dir": batch, "pairs": self.listened(["cand"])}))
+        record = {"table": "", "overall": "INSUFFICIENT", "pairs": self.judged([{"audiobox_ce": 0.1}])}
+        (out / JUDGED).write_text(json.dumps(published(record, {})))
+        return out
+
     def test_reads_each_sitting_and_the_record_the_judge_wrote_beside_it(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp)
-            (out / LISTENED).write_text(json.dumps({"dir": "batch", "pairs": self.listened(["cand"])}))
-            record = {"table": "", "overall": "INSUFFICIENT", "pairs": self.judged([{"audiobox_ce": 0.1}])}
-            (out / JUDGED).write_text(json.dumps(published(record, {})))
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed):
-                agree(Namespace(outs=[out]))
-        self.assertRegex(printed.getvalue(), r"audiobox_ce +1/1 ")
+        printed = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(printed):
+            agree(Namespace(outs=[self.sitting(Path(tmp) / batch, batch) for batch in ("a", "b")]))
+        self.assertRegex(printed.getvalue(), r"audiobox_ce +2/2 ")
+
+    def test_refuses_two_sittings_of_the_batch_its_record_names_that_hold_one_pair(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            agree(Namespace(outs=[self.sitting(Path(tmp) / str(i), "batch") for i in range(2)]))
 
 
 if __name__ == "__main__":
