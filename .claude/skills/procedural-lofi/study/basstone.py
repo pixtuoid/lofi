@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 import modal
+from stemsplit import ID
 
 STUDY = "/study"
 # as `stemfad.py`'s, so a track's rows read the same minute
@@ -28,7 +29,14 @@ PITCH_LO_HZ, PITCH_HI_HZ = 30, 125
 OVERTONE_LO_HZ, OVERTONE_HI_HZ = 125, 2000
 
 app = modal.App("lofi-study-basstone")
-image = modal.Image.debian_slim(python_version="3.11").apt_install("libsndfile1").pip_install("numpy<2", "scipy", "soundfile==0.12.1")
+image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("libsndfile1")
+    .pip_install("numpy<2", "scipy", "soundfile==0.12.1")
+    # Modal 1.0 mounts the App's own module alone
+    # (https://modal.com/docs/guide/modal-1-0-migration)
+    .add_local_python_source("stemsplit")
+)
 study = modal.Volume.from_name("lofi-study")
 BANDS = ((20, 45), (45, 62), (62, 90), (90, 125), (125, 250), (250, 500), (500, 2000))
 
@@ -40,7 +48,7 @@ def one(key):
     import soundfile as sf
     from scipy import signal
 
-    x, sr = sf.read(Path(STUDY) / "stems" / key / "bass.flac", dtype="float32")
+    x, sr = sf.read(Path(STUDY) / "stems" / ID / key / "bass.flac", dtype="float32")
     x = x.mean(axis=1) if x.ndim > 1 else x
     mid, half = len(x) // 2, MIDDLE_S * sr // 2
     x = x[max(mid - half, 0) : mid + half]
@@ -63,7 +71,7 @@ def one(key):
 
 @app.local_entrypoint()
 def run(prefix: str, out: str):
-    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir("/stems")) if k.startswith(prefix))
+    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/stems/{ID}")) if k.startswith(prefix))
     if not keys:
         raise SystemExit(f"basstone.py: no stems start with {prefix!r}")
     rows = dict(one.map(keys))

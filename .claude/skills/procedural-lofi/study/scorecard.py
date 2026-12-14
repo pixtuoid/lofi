@@ -27,11 +27,9 @@ from pathlib import Path
 from statistics import median, quantiles
 
 # `-I` keeps the script's own directory off the path
-# (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so grid.py and
-# stemsplit.py are put on it
+# (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so grid.py is put on it
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grid import has_kit
-from stemsplit import SPLIT
 
 HERE = Path(__file__).resolve().parent
 TARGETS = HERE / "targets.json"
@@ -263,18 +261,28 @@ def measured(folder, prefix):
     }
 
 
+def split(rows):
+    """The split, `stemsplit.ID`, that every one of `rows` was measured from,
+    or None when they weren't all measured from one."""
+    splits = {row.get("split") for row in rows.values()}
+    return splits.pop() if len(splits) == 1 else None
+
+
 def main(args):
     if args[:1] == ["targets"] and len(args) == 3:
         style, folder = args[1], Path(args[2])
+        found = measured(folder, f"{style}-")
+        if split(found[STUDY]) is None:
+            sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = {"split": SPLIT, "layers": targets(measured(folder, f"{style}-"))}
+        made[style] = {"split": split(found[STUDY]), "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]
-        entry = load(TARGETS)[style]
-        if entry["split"] != SPLIT:
-            sys.exit(f"{style}'s targets were measured from stems split another way: run targets.sh")
-        show(card(entry["layers"], measured(folder, prefix)))
+        entry, found = load(TARGETS)[style], measured(folder, prefix)
+        if split(found[STUDY]) != entry["split"]:
+            sys.exit(f"{prefix}'s stems were split another way than {style}'s tracks': score.sh measures takes, and targets.sh tracks, under this checkout's split")
+        show(card(entry["layers"], found))
     else:
         sys.exit(__doc__)
 

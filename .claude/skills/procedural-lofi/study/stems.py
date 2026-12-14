@@ -1,6 +1,6 @@
 """Splits a style's private corpus into drums, bass, other and vocals on
-Modal's T4s, into a Volume of its own, so what a mix hides can be measured
-stem by stem.
+Modal's GPUs, into a Volume of its own under `stemsplit.ID`, so what a mix
+hides can be measured stem by stem.
 
   modal run stems.py::split --corpus STYLE [--limit N]
   modal run stems.py::split_takes --takes DIR   the control: our own takes
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import modal
-from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, SPLIT
+from stemsplit import GPU, ID, MODEL, OVERLAP, PACKAGES, SHIFTS
 
 REFS, STUDY = "/refs", "/study"
 # `judge_local.py`'s SHARDS, for its reason: a job this GPU-bound queues past it
@@ -29,7 +29,7 @@ image = (
     .apt_install("ffmpeg", "libsndfile1")
     .pip_install(*PACKAGES)
     # torch.use_deterministic_algorithms's requirement for cuBLAS
-    # (https://pytorch.org/docs/2.0/notes/randomness.html)
+    # (https://pytorch.org/docs/2.0/generated/torch.use_deterministic_algorithms.html)
     .env({"TORCH_HOME": f"{STUDY}/torch", "CUBLAS_WORKSPACE_CONFIG": ":4096:8"})
     # Modal 1.0 mounts the App's own module alone
     # (https://modal.com/docs/guide/modal-1-0-migration)
@@ -53,12 +53,12 @@ def split_one(job):
     from demucs.pretrained import get_model
 
     key, source = job
-    out = Path(STUDY) / "stems" / key
-    done = out / "done"
-    if done.exists() and json.loads(done.read_text()).get("split") == SPLIT:
+    out = Path(STUDY) / "stems" / ID / key
+    if (out / "done").exists():
         return {"key": key, "skipped": True}
     # cuDNN and cuBLAS otherwise pick kernels whose sums differ run to run, so
     # one take's stems would too; an op with no deterministic kernel raises
+    # (https://pytorch.org/docs/2.0/notes/randomness.html)
     torch.use_deterministic_algorithms(True)
     model = get_model(MODEL)
     model.cuda().eval()
@@ -74,7 +74,7 @@ def split_one(job):
     for stem, audio in zip(model.sources, sources):
         sf.write(out / f"{stem}.flac", audio.T, model.samplerate, subtype="PCM_24")
         powers[stem] = float(np.mean(audio**2))
-    done.write_text(json.dumps({"split": SPLIT, "powers": powers}) + "\n")
+    (out / "done").write_text(json.dumps(powers) + "\n")
     study.commit()
     return {"key": key, "powers": powers}
 

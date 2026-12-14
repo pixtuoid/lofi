@@ -1,18 +1,6 @@
 {
  "asian": {
-  "split": {
-   "model": "htdemucs_ft",
-   "shifts": 0,
-   "overlap": 0.25,
-   "packages": [
-    "torch==2.0.1",
-    "torchaudio==2.0.2",
-    "demucs==4.0.1",
-    "soundfile==0.12.1",
-    "numpy<2"
-   ],
-   "gpu": "T4"
-  },
+  "split": "179a48fe8bcd5b12de2ba1d31448f746b8b15137121ca557eed937bd1887555f",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -323,19 +311,7 @@
   }
  },
  "hiphop": {
-  "split": {
-   "model": "htdemucs_ft",
-   "shifts": 0,
-   "overlap": 0.25,
-   "packages": [
-    "torch==2.0.1",
-    "torchaudio==2.0.2",
-    "demucs==4.0.1",
-    "soundfile==0.12.1",
-    "numpy<2"
-   ],
-   "gpu": "T4"
-  },
+  "split": "179a48fe8bcd5b12de2ba1d31448f746b8b15137121ca557eed937bd1887555f",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -646,19 +622,7 @@
   }
  },
  "jazz": {
-  "split": {
-   "model": "htdemucs_ft",
-   "shifts": 0,
-   "overlap": 0.25,
-   "packages": [
-    "torch==2.0.1",
-    "torchaudio==2.0.2",
-    "demucs==4.0.1",
-    "soundfile==0.12.1",
-    "numpy<2"
-   ],
-   "gpu": "T4"
-  },
+  "split": "179a48fe8bcd5b12de2ba1d31448f746b8b15137121ca557eed937bd1887555f",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -869,19 +833,7 @@
   }
  },
  "sleep": {
-  "split": {
-   "model": "htdemucs_ft",
-   "shifts": 0,
-   "overlap": 0.25,
-   "packages": [
-    "torch==2.0.1",
-    "torchaudio==2.0.2",
-    "demucs==4.0.1",
-    "soundfile==0.12.1",
-    "numpy<2"
-   ],
-   "gpu": "T4"
-  },
+  "split": "179a48fe8bcd5b12de2ba1d31448f746b8b15137121ca557eed937bd1887555f",
   "layers": {
    "1 harmony": {
     "triads %": [
