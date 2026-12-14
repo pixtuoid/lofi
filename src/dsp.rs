@@ -280,17 +280,26 @@ pub(crate) fn bandpass_at(buf: &[f32], lo_hz: f32, hi_hz: f32, sr: u32) -> Vec<f
     shaped_at(buf, sr, |f| if f < lo_hz || f > hi_hz { 0.0 } else { 1.0 })
 }
 
-/// `buf` through the analog second-order band-pass `(s/Q) / (s² + s/Q + 1)`,
-/// its magnitude at each bin applied as [`shaped_at`] does: centered on the
-/// geometric mean of `lo_hz` and `hi_hz`, which are its -3 dB edges, and
-/// falling 6 dB an octave past them, the slope of a drum machine's analogue
-/// noise filter where a brickwall cuts.
-pub(crate) fn soft_bandpass_at(buf: &[f32], lo_hz: f32, hi_hz: f32, sr: u32) -> Vec<f32> {
+/// `buf` through the Butterworth band-pass of `order`, its magnitude at each
+/// bin applied as [`shaped_at`] does: the low-pass prototype whose gain² is
+/// `1 / (1 + (ω/ωc)^(2n))` (<https://en.wikipedia.org/wiki/Butterworth_filter>),
+/// moved to the band by `ω/ωc → Q(ω/ω0 - ω0/ω)` with `Q = ω0/Δω`
+/// (<https://en.wikipedia.org/wiki/Prototype_filter>). It centers on the
+/// geometric mean of `lo_hz` and `hi_hz`, which are its -3 dB edges at every
+/// order, and falls 6 dB an octave an order past them, where a brickwall
+/// cuts.
+pub(crate) fn soft_bandpass_at(
+    buf: &[f32],
+    lo_hz: f32,
+    hi_hz: f32,
+    order: u8,
+    sr: u32,
+) -> Vec<f32> {
     let center = (lo_hz * hi_hz).sqrt();
     let q = center / (hi_hz - lo_hz);
     shaped_at(buf, sr, |f| {
         let off = q * (f / center - center / f);
-        (1.0 + off * off).sqrt().recip()
+        (1.0 + off.powi(2 * i32::from(order))).sqrt().recip()
     })
 }
 
@@ -689,23 +698,36 @@ mod tests {
     }
 
     #[test]
-    fn a_soft_band_pass_passes_its_center_and_halves_its_edges() {
+    fn a_soft_band_pass_halves_its_edges_and_falls_6_db_an_octave_an_order() {
         // each tone sits on a bin of the block, a whole number of cycles in
         // it, so it passes at the band's gain at its own frequency alone
         let n: usize = 1 << 16;
         let power = |v: &[f32]| v.iter().map(|x| x * x).sum::<f32>();
         for sr in [SAMPLE_RATE, 48_000] {
             let bin = |k: usize| k as f32 * sr as f32 / n as f32;
-            let (lo, hi) = (bin(1024), bin(4096));
-            for (k, want) in [(2048, 1.0), (1024, 0.5), (4096, 0.5)] {
-                let tone: Vec<f32> = (0..n)
-                    .map(|i| (std::f32::consts::TAU * ((k * i) % n) as f32 / n as f32).sin())
-                    .collect();
-                let got = power(&soft_bandpass_at(&tone, lo, hi, sr)) / power(&tone);
+            let (lo, hi) = (bin(512), bin(2048));
+            for order in 1..=4 {
+                let gain = |k: usize| {
+                    let tone: Vec<f32> = (0..n)
+                        .map(|i| (std::f32::consts::TAU * ((k * i) % n) as f32 / n as f32).sin())
+                        .collect();
+                    power(&soft_bandpass_at(&tone, lo, hi, order, sr)) / power(&tone)
+                };
+                for (k, want) in [(1024, 1.0), (512, 0.5), (2048, 0.5)] {
+                    let got = gain(k);
+                    assert!(
+                        (got - want).abs() < 1e-3,
+                        "order {order}, {} Hz at {sr}: {got} of its power, not {want}",
+                        bin(k)
+                    );
+                }
+                // the octave from 4 to 8 times the band's top, where the fall
+                // has all but reached its asymptote
+                let fall_db = 10.0 * (gain(16_384) / gain(8_192)).log10();
+                let want_db = -6.0 * f32::from(order);
                 assert!(
-                    (got - want).abs() < 1e-3,
-                    "{} Hz at {sr}: {got} of its power, not {want}",
-                    bin(k)
+                    (fall_db - want_db).abs() < 0.5,
+                    "order {order} at {sr}: {fall_db} dB an octave, not {want_db}"
                 );
             }
         }

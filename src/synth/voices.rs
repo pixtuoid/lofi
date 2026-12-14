@@ -70,8 +70,8 @@ struct Ring {
 /// A struck drum, "a sinusoidal model with some kind of noise model", the
 /// noise "pseudo-random numbers passed through a filter"
 /// (<https://ccrma.stanford.edu/~jos/sasp/Spectral_Modeling_Synthesis.html>):
-/// its ring over white noise through the soft band-pass -3 dB at `band`,
-/// falling at `noise_rate` a second from `noise`, for `len_s`, long enough
+/// its ring over white noise through its `band`, falling at `noise_rate` a
+/// second from `noise`, for `len_s`, long enough
 /// that all but an open hat has fallen 35 dB where it ends (opinion). Each
 /// level holds its kind's energy under the drums' low-pass, the kit's
 /// balance the mix's levels are fitted around, as the commit that set them
@@ -86,9 +86,28 @@ struct Drum {
     len_s: f32,
     attack_s: f32,
     ring: Option<Ring>,
-    band: (f32, f32),
+    band: Band,
     noise: f32,
     noise_rate: f32,
+}
+
+/// A drum's noise band: [`soft_bandpass_at`] of `order`, -3 dB at `lo_hz`
+/// and `hi_hz`.
+#[derive(Clone, Copy)]
+struct Band {
+    lo_hz: f32,
+    hi_hz: f32,
+    order: u8,
+}
+
+impl Band {
+    const fn new(lo_hz: f32, hi_hz: f32, order: u8) -> Self {
+        Self {
+            lo_hz,
+            hi_hz,
+            order,
+        }
+    }
 }
 
 /// How long a hit's end fades for, on a raised cosine: an open hat is cut
@@ -102,7 +121,12 @@ impl Drum {
         let n = samples_at(self.len_s, sr);
         let white = white_noise_gain(sr);
         let raw: Vec<f32> = (0..n).map(|_| rng.norm() * white).collect();
-        let noise = soft_bandpass_at(&raw, self.band.0, self.band.1, sr);
+        let Band {
+            lo_hz,
+            hi_hz,
+            order,
+        } = self.band;
+        let noise = soft_bandpass_at(&raw, lo_hz, hi_hz, order, sr);
         let tau = std::f32::consts::TAU;
         let strike = self.attack_s.recip();
         // each mode's answer to the strike, in partial fractions:
@@ -199,7 +223,7 @@ const KICK: Drum = Drum {
         level: 0.2,
         pace: 1.45,
     }),
-    band: (150.0, 2000.0),
+    band: Band::new(150.0, 2000.0, 1),
     noise: 1.0,
     noise_rate: 50.0,
 };
@@ -218,7 +242,11 @@ fn kick(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
 }
 
 /// The snare: the recorded kit's snare's head modes, and its wires, noise
-/// centered where LOFI-BIBLE.md §3 measures the playlist's snares.
+/// that with them puts the snare where LOFI-BIBLE.md §3 measures the
+/// playlist's snares. The wires fall 24 dB an octave past their band: on a
+/// 6 dB skirt they held as much over 3 kHz as a hat holds there, and the
+/// card's split (`study/analyze.py`'s `drum_hits`) heard a hat on every snare
+/// and found no snare to read.
 const SNARE: Drum = Drum {
     len_s: 0.2,
     attack_s: 0.003,
@@ -231,17 +259,17 @@ const SNARE: Drum = Drum {
             Mode::new(488.0, -5.0, 8.0),
             Mode::new(557.0, -6.0, 11.0),
         ],
-        level: 0.217,
+        level: 0.162,
         pace: 4.0,
     }),
-    band: (700.0, 2200.0),
-    noise: 0.85,
+    band: Band::new(700.0, 2200.0, 4),
+    noise: 1.35,
     noise_rate: 62.0,
 };
 
 /// A hat's band: noise centered where LOFI-BIBLE.md §3 measures the
 /// playlist's hats, and its level under the kick and snare.
-const HAT_BAND_HZ: (f32, f32) = (1700.0, 6000.0);
+const HAT_BAND: Band = Band::new(1700.0, 6000.0, 1);
 const HAT_LEVEL: f32 = 0.116;
 
 /// A closed hat, and an open one, which rings until a foot chokes it.
@@ -249,7 +277,7 @@ const HAT: Drum = Drum {
     len_s: 0.15,
     attack_s: 0.003,
     ring: None,
-    band: HAT_BAND_HZ,
+    band: HAT_BAND,
     noise: HAT_LEVEL,
     noise_rate: 40.0,
 };
@@ -257,7 +285,7 @@ const OPEN_HAT: Drum = Drum {
     len_s: 0.35,
     attack_s: 0.003,
     ring: None,
-    band: HAT_BAND_HZ,
+    band: HAT_BAND,
     noise: HAT_LEVEL,
     noise_rate: 9.0,
 };
@@ -741,8 +769,8 @@ mod tests {
         let corner = (crate::style::STYLES.iter())
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
-        let (lo, hi) = HAT_BAND_HZ;
-        let center = (lo * hi).sqrt();
+        let Band { lo_hz, hi_hz, .. } = HAT_BAND;
+        let center = (lo_hz * hi_hz).sqrt();
         assert!(center < corner, "{center} Hz under {corner} Hz");
     }
 }
