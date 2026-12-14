@@ -98,11 +98,13 @@ struct Noise {
     decay: f32,
 }
 
-/// The order of a drum's noise band under the hats': it falls 24 dB an
-/// octave past its edges. On a 6 dB skirt a snare's wires held as much over
-/// 3 kHz as a hat holds there, and the card's split (`study/analyze.py`'s
-/// `drum_hits`) heard a hat on every snare and found no snare to read.
-const UNDER_HATS: u8 = 4;
+/// The order of a drum's noise band under the hats': it falls 48 dB an
+/// octave past its edges, and leaves the band over 3 kHz, where the card's
+/// split (`study/analyze.py`'s `drum_hits`) hears hats, to the hats.
+/// Shallower, a snare's wires and a kick's beater read there as hats on hits
+/// no hat sits on, and too few hits stay clear of one for the card to read
+/// their rows.
+const UNDER_HATS: u8 = 8;
 
 /// How long a hit's end fades for, on a raised cosine: an open hat is cut
 /// while it still sounds, as a foot closes it, and the fade ends it without

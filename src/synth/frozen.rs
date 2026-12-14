@@ -266,8 +266,8 @@ mod tests {
             (
                 "drums",
                 stem_drums(&mut NoiseStream::new(4)),
-                182.0,
-                &[(62.5, 125.0, 0.526), (125.0, 250.0, 0.092)],
+                178.8,
+                &[(62.5, 125.0, 0.527), (125.0, 250.0, 0.092)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
@@ -346,9 +346,9 @@ mod tests {
             (
                 "night_drums",
                 night_drums(&mut NoiseStream::new(4)),
-                124.5,
+                122.7,
                 0.15,
-                &[(62.0, 125.0, 0.593), (125.0, 250.0, 0.086)],
+                &[(62.0, 125.0, 0.594), (125.0, 250.0, 0.086)],
             ),
         ];
         for (name, buf, ref_centroid, tol, bands) in cases {
@@ -398,9 +398,9 @@ mod tests {
             (
                 "day2_drums",
                 day_take_drums(&score::DAY2, &mut NoiseStream::new(4)),
-                189.3,
+                185.0,
                 0.15,
-                &[(62.5, 125.0, 0.531), (125.0, 250.0, 0.091)],
+                &[(62.5, 125.0, 0.532), (125.0, 250.0, 0.091)],
             ),
             (
                 "day3_pad",
@@ -427,9 +427,9 @@ mod tests {
             (
                 "day3_drums",
                 day_take_drums(&score::DAY3, &mut NoiseStream::new(4)),
-                162.8,
+                159.9,
                 0.15,
-                &[(62.5, 125.0, 0.545), (125.0, 250.0, 0.090)],
+                &[(62.5, 125.0, 0.546), (125.0, 250.0, 0.090)],
             ),
         ];
         for (name, buf, ref_centroid, tol, bands) in cases {

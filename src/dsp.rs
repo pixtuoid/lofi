@@ -706,7 +706,7 @@ mod tests {
         for sr in [SAMPLE_RATE, 48_000] {
             let bin = |k: usize| k as f32 * sr as f32 / n as f32;
             let (lo, hi) = (bin(512), bin(2048));
-            for order in 1..=4 {
+            for order in [1, 2, 4, 8] {
                 let gain = |k: usize| {
                     let tone: Vec<f32> = (0..n)
                         .map(|i| (std::f32::consts::TAU * ((k * i) % n) as f32 / n as f32).sin())
@@ -721,12 +721,13 @@ mod tests {
                         bin(k)
                     );
                 }
-                // the octave from 4 to 8 times the band's top, where the fall
-                // has all but reached its asymptote
-                let fall_db = 10.0 * (gain(16_384) / gain(8_192)).log10();
+                // the octave from 2 to 4 times the band's top, which order 8
+                // still holds over f32's rounding: there the fall is within a
+                // tenth of its asymptote's
+                let fall_db = 10.0 * (gain(8_192) / gain(4_096)).log10();
                 let want_db = -6.0 * f32::from(order);
                 assert!(
-                    (fall_db - want_db).abs() < 0.5,
+                    (fall_db - want_db).abs() < 0.1 * want_db.abs(),
                     "order {order} at {sr}: {fall_db} dB an octave, not {want_db}"
                 );
             }
