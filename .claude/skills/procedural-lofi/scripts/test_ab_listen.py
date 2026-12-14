@@ -238,28 +238,32 @@ class Agreement(unittest.TestCase):
                 ]
             ),
         )
-        result = agreement([sitting])
+        result = agreement([("batch", *sitting)])
         self.assertEqual({j: (r["agree"], r["pairs"]) for j, r in result.items()}, {"audiobox_ce": (3, 3), "tunejury": (2, 3), "fad": (0, 2)})
         self.assertEqual(result["audiobox_ce"]["p"], 1 / 8)
 
     def test_reads_each_sitting_against_its_own_judging(self):
-        cand = (self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
-        base = (self.listened(["base"], 1), self.judged([{"tunejury": -0.1}], 1))
+        cand = ("batch", self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
+        base = ("batch", self.listened(["base"], 1), self.judged([{"tunejury": -0.1}], 1))
         self.assertEqual(agreement([cand, base])["tunejury"]["agree"], 2)
 
-    def test_refuses_a_pair_two_sittings_hold(self):
-        sitting = (self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
+    def test_refuses_a_pair_two_sittings_of_its_batch_hold(self):
+        sitting = ("batch", self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
         with self.assertRaises(SystemExit):
             agreement([sitting, sitting])
 
+    def test_counts_a_name_two_batches_share_as_two_pairs(self):
+        sittings = [(batch, self.listened(["cand"]), self.judged([{"tunejury": 0.1}])) for batch in ("a", "b")]
+        self.assertEqual(agreement(sittings)["tunejury"]["pairs"], 2)
+
     def test_a_pair_the_judge_never_scored_is_an_error_not_a_skip(self):
         with self.assertRaises(KeyError):
-            agreement([(self.listened(["cand"]), self.judged([]))])
+            agreement([("batch", self.listened(["cand"]), self.judged([]))])
 
     def test_reads_each_sitting_and_the_record_the_judge_wrote_beside_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            (out / LISTENED).write_text(json.dumps({"pairs": self.listened(["cand"])}))
+            (out / LISTENED).write_text(json.dumps({"dir": "batch", "pairs": self.listened(["cand"])}))
             record = {"table": "", "overall": "INSUFFICIENT", "pairs": self.judged([{"audiobox_ce": 0.1}])}
             (out / JUDGED).write_text(json.dumps(published(record, {})))
             printed = io.StringIO()

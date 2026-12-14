@@ -157,18 +157,18 @@ def beside(out, batch):
 
 
 def agreement(sittings):
-    """Each judge's agreement with the listener over `sittings`, each its
-    pairs as listened and the judge's record of the same clips' pairs: of the
-    pairs the listener picked a side of and the judge scored apart, how many
-    its gain sides with, and the exact one-sided sign test's p of that many
-    by chance. A pair two sittings hold is refused: the sign test reads each
-    pair as a trial of its own."""
-    held = Counter(take_of(p["name"]) for listened, _ in sittings for p in listened)
-    twice = sorted(t for t, n in held.items() if n > 1)
+    """Each judge's agreement with the listener over `sittings`, each the
+    batch it drew from, its pairs as listened and the judge's record of the
+    same clips' pairs: of the pairs the listener picked a side of and the
+    judge scored apart, how many its gain sides with, and the exact one-sided
+    sign test's p of that many by chance. A pair two sittings of its batch
+    hold is refused: the sign test reads each pair as a trial of its own."""
+    held = Counter((batch, take_of(p["name"])) for batch, listened, _ in sittings for p in listened)
+    twice = sorted(f"{batch}: {t}" for (batch, t), n in held.items() if n > 1)
     if twice:
         raise SystemExit(f"pairs more than one sitting holds: {', '.join(twice)}")
     counts = {j: Counter() for j in JUDGES}
-    for listened, judged in sittings:
+    for _, listened, judged in sittings:
         gains = {p["take"]: p["gains"] for p in judged if not p["identical"]}
         for p in listened:
             if p["verdict"] not in SIDES:
@@ -267,7 +267,10 @@ def listen(args):
 
 
 def agree(args):
-    sittings = [(json.loads((out / LISTENED).read_text())["pairs"], judged_pairs(out)) for out in args.outs]
+    sittings = []
+    for out in args.outs:
+        record = json.loads((out / LISTENED).read_text())
+        sittings.append((record["dir"], record["pairs"], judged_pairs(out)))
     print(f"{'judge':<12} {'agree':>11} {'p':>8}")
     for j, r in agreement(sittings).items():
         print(f"{j:<12} {r['agree']:>5}/{r['pairs']:<5} {r['p']:>8.3g}")
