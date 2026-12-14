@@ -304,14 +304,20 @@ pub(crate) fn soft_bandpass_at(
 }
 
 /// `buf` with each bin of its spectrum scaled by `gain` at the bin's
-/// frequency at `sr`: zero-phase, and padded as [`bandpass`] says.
+/// frequency at `sr`: zero-phase, and padded as [`bandpass`] says. A bin
+/// of zero gain is set to zero, not scaled, since a bin whose sum
+/// overflowed, times zero, is NaN.
 fn shaped_at(buf: &[f32], sr: u32, gain: impl Fn(f32) -> f32) -> Vec<f32> {
     let (mut re, mut im, tw, hz_per_bin) = forward_spectrum(buf, sr);
     let n = 2 * tw.len();
     for (k, (r, i)) in re.iter_mut().zip(&mut im).enumerate() {
         let g = gain(bin_freq(k, n, hz_per_bin));
-        *r *= g;
-        *i *= g;
+        if g == 0.0 {
+            (*r, *i) = (0.0, 0.0);
+        } else {
+            *r *= g;
+            *i *= g;
+        }
     }
     let mut out = signal(&re, &im, &tw);
     out.truncate(buf.len());
@@ -695,6 +701,15 @@ mod tests {
         let killed = bandpass_at(&t, hz - 200.0, hz - 20.0, sr);
         assert!(rms(&kept) > 0.5, "in-band tone survives at {sr}");
         assert!(rms(&killed) < 0.01, "out-of-band tone dies at {sr}");
+    }
+
+    /// A bin the band drops is gone, even one whose sum overflowed, which
+    /// zero gain would turn to NaN: this buffer overflows its DC and its
+    /// Nyquist bins alone, both out of the band.
+    #[test]
+    fn a_band_pass_drops_a_bin_that_overflowed() {
+        let out = bandpass(&[0.45 * f32::MAX; 4], 1_000.0, 20_000.0);
+        assert!(out.iter().all(|v| v.is_finite()), "{out:?}");
     }
 
     #[test]
