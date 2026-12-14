@@ -56,12 +56,12 @@ impl Mode {
     }
 }
 
-/// A drum's modes at `level`: the recorded kit's six strongest spectral peaks
-/// under 1.2 kHz over its hits' first 300 ms, each with the rate its level
-/// fell at there, `pace` times as fast. The recording's modes keep their
-/// rates' ratios, and the pace sets the fall LOFI-BIBLE.md §3 measures on the
-/// playlist's.
-struct Ring {
+/// A drum's body: the recorded kit's six strongest spectral peaks under
+/// 1.2 kHz over its hits' first 300 ms, as modes at `level`, each with the
+/// rate its level fell at there, `pace` times as fast. The recording's modes
+/// keep their rates' ratios, and the pace sets the fall LOFI-BIBLE.md §3
+/// measures on the playlist's.
+struct Body {
     modes: &'static [Mode],
     level: f32,
     pace: f32,
@@ -70,45 +70,39 @@ struct Ring {
 /// A struck drum, "a sinusoidal model with some kind of noise model", the
 /// noise "pseudo-random numbers passed through a filter"
 /// (<https://ccrma.stanford.edu/~jos/sasp/Spectral_Modeling_Synthesis.html>):
-/// its ring over white noise through its `band`, falling at `noise_rate` a
-/// second from `noise`, for `len_s`, long enough
-/// that all but an open hat has fallen 35 dB where it ends (opinion). Each
-/// level holds its kind's energy under the drums' low-pass, the kit's
+/// its body over its noise, for `len_s`, long enough that all but an open
+/// hat has fallen 35 dB where it ends (opinion). The snare's and the hats'
+/// levels hold their kinds' energy under the drums' low-pass, the kit's
 /// balance the mix's levels are fitted around, as the commit that set them
-/// measures.
+/// measures; the kick keeps its sub as it was, and its knock adds to it.
 ///
-/// A stick or a beater is on the head for a few milliseconds, not an
-/// instant: the strike's force is the pulse `e^(-t / attack_s) / attack_s`,
-/// which the ring answers and the noise rises as, so a hit swells to its
-/// peak as the recorded kit's do, where a hit from an instant peaked in its
+/// The strike's force is the pulse `e^(-t / attack_s) / attack_s`, which
+/// the body answers and the noise rises as, so a hit swells to its peak as
+/// the recorded kit's do, where a hit struck in an instant peaked in its
 /// first sample.
 struct Drum {
     len_s: f32,
     attack_s: f32,
-    ring: Option<Ring>,
-    band: Band,
-    noise: f32,
-    noise_rate: f32,
+    body: Option<Body>,
+    noise: Noise,
 }
 
-/// A drum's noise band: [`soft_bandpass_at`] of `order`, -3 dB at `lo_hz`
-/// and `hi_hz`.
+/// A drum's noise: white noise through [`soft_bandpass_at`] of `order`,
+/// -3 dB at `lo_hz` and `hi_hz`, falling at `decay` a second from `level`.
 #[derive(Clone, Copy)]
-struct Band {
+struct Noise {
     lo_hz: f32,
     hi_hz: f32,
     order: u8,
+    level: f32,
+    decay: f32,
 }
 
-impl Band {
-    const fn new(lo_hz: f32, hi_hz: f32, order: u8) -> Self {
-        Self {
-            lo_hz,
-            hi_hz,
-            order,
-        }
-    }
-}
+/// The order of a drum's noise band under the hats': it falls 24 dB an
+/// octave past its edges. On a 6 dB skirt a snare's wires held as much over
+/// 3 kHz as a hat holds there, and the card's split (`study/analyze.py`'s
+/// `drum_hits`) heard a hat on every snare and found no snare to read.
+const UNDER_HATS: u8 = 4;
 
 /// How long a hit's end fades for, on a raised cosine: an open hat is cut
 /// while it still sounds, as a foot closes it, and the fade ends it without
@@ -117,25 +111,25 @@ const CHOKE_S: f32 = 0.02;
 
 impl Drum {
     /// One hit, its noise fresh from `rng`.
-    fn strike(&self, rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
+    fn hit(&self, rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
         let n = samples_at(self.len_s, sr);
         let white = white_noise_gain(sr);
         let raw: Vec<f32> = (0..n).map(|_| rng.norm() * white).collect();
-        let Band {
+        let Noise {
             lo_hz,
             hi_hz,
             order,
-        } = self.band;
+            level,
+            decay,
+        } = self.noise;
         let noise = soft_bandpass_at(&raw, lo_hz, hi_hz, order, sr);
         let tau = std::f32::consts::TAU;
-        let strike = self.attack_s.recip();
-        // each mode's answer to the strike, in partial fractions:
-        // `a·e^(-strike·t) + e^(-rate·t)·(b·cos ωt + c·sin ωt)`
-        let modes: Vec<Answer> = (self.ring.iter())
-            .flat_map(|ring| {
-                (ring.modes.iter()).map(|m| {
-                    let amp = 10f32.powf(m.db / 20.0) * ring.level;
-                    Answer::new(amp, tau * m.hz, m.rate * ring.pace, strike)
+        let attack_rate = self.attack_s.recip();
+        let modes: Vec<StruckMode> = (self.body.iter())
+            .flat_map(|body| {
+                (body.modes.iter()).map(|m| {
+                    let amp = 10f32.powf(m.db / 20.0) * body.level;
+                    StruckMode::new(amp, tau * m.hz, m.rate * body.pace, attack_rate)
                 })
             })
             .collect();
@@ -145,38 +139,40 @@ impl Drum {
             .enumerate()
             .map(|(i, noise)| {
                 let t = i as f32 / sr as f32;
-                let ring: f32 = modes.iter().map(|m| m.at(t)).sum();
+                let body: f32 = modes.iter().map(|m| m.at(t)).sum();
                 let left = (n - i) as f32 / choke as f32;
                 let fade = if left < 1.0 {
                     0.5 - 0.5 * (std::f32::consts::PI * left).cos()
                 } else {
                     1.0
                 };
-                let rise = 1.0 - (-t * strike).exp();
-                (ring + noise * self.noise * (-t * self.noise_rate).exp() * rise) * fade
+                let rise = 1.0 - (-t * attack_rate).exp();
+                (body + noise * level * (-t * decay).exp() * rise) * fade
             })
             .collect()
     }
 }
 
-/// A mode's answer to a strike: `s / ((s + rate)² + ω²)` times the strike's
-/// `strike / (s + strike)`, split into partial fractions, so it starts from
-/// rest and its sum holds no DC. Its ring is scaled back to `amp`: the strike
-/// shapes how a mode starts, and the mode's level stays its own.
-struct Answer {
+/// A mode as a strike drives it: `s / ((s + rate)² + ω²)` times the
+/// strike's `attack_rate / (s + attack_rate)`, split into the partial
+/// fractions `a·e^(-attack_rate·t) + e^(-rate·t)·(b·cos ωt + c·sin ωt)`, so
+/// it starts from rest and its sum holds no DC. Its ring is scaled back to
+/// `amp`: the strike shapes how a mode starts, and the mode's level stays its
+/// own.
+struct StruckMode {
     a: f32,
     b: f32,
     c: f32,
     w: f32,
     rate: f32,
-    strike: f32,
+    attack_rate: f32,
 }
 
-impl Answer {
-    fn new(amp: f32, w: f32, rate: f32, strike: f32) -> Self {
-        let d = (rate - strike).powi(2) + w * w;
-        let b = strike * strike / d;
-        let c = (strike * (rate * rate + w * w) / d - b * rate) / w;
+impl StruckMode {
+    fn new(amp: f32, w: f32, rate: f32, attack_rate: f32) -> Self {
+        let d = (rate - attack_rate).powi(2) + w * w;
+        let b = attack_rate * attack_rate / d;
+        let c = (attack_rate * (rate * rate + w * w) / d - b * rate) / w;
         let scale = amp / b.hypot(c);
         Self {
             a: -b * scale,
@@ -184,13 +180,14 @@ impl Answer {
             c: c * scale,
             w,
             rate,
-            strike,
+            attack_rate,
         }
     }
 
     fn at(&self, t: f32) -> f32 {
         let (sin, cos) = (self.w * t).sin_cos();
-        self.a * (-self.strike * t).exp() + (self.b * cos + self.c * sin) * (-self.rate * t).exp()
+        self.a * (-self.attack_rate * t).exp()
+            + (self.b * cos + self.c * sin) * (-self.rate * t).exp()
     }
 }
 
@@ -212,7 +209,7 @@ const KICK_DECAY_RATE: f32 = 27.0;
 const KICK: Drum = Drum {
     len_s: 0.37,
     attack_s: 0.004,
-    ring: Some(Ring {
+    body: Some(Body {
         modes: &[
             Mode::new(166.0, -3.0, 12.0),
             Mode::new(223.0, 0.0, 6.0),
@@ -223,13 +220,17 @@ const KICK: Drum = Drum {
         level: 0.2,
         pace: 1.45,
     }),
-    band: Band::new(150.0, 2000.0, 1),
-    noise: 1.0,
-    noise_rate: 50.0,
+    noise: Noise {
+        lo_hz: 150.0,
+        hi_hz: 2000.0,
+        order: UNDER_HATS,
+        level: 1.0,
+        decay: 50.0,
+    },
 };
 
 fn kick(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
-    let mut buf = KICK.strike(rng, sr);
+    let mut buf = KICK.hit(rng, sr);
     let tau = std::f32::consts::TAU;
     let mut phase = 0.0f32;
     for (i, slot) in buf.iter_mut().enumerate() {
@@ -243,14 +244,11 @@ fn kick(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
 
 /// The snare: the recorded kit's snare's head modes, and its wires, noise
 /// that with them puts the snare where LOFI-BIBLE.md §3 measures the
-/// playlist's snares. The wires fall 24 dB an octave past their band: on a
-/// 6 dB skirt they held as much over 3 kHz as a hat holds there, and the
-/// card's split (`study/analyze.py`'s `drum_hits`) heard a hat on every snare
-/// and found no snare to read.
+/// playlist's snares.
 const SNARE: Drum = Drum {
     len_s: 0.2,
     attack_s: 0.003,
-    ring: Some(Ring {
+    body: Some(Body {
         modes: &[
             Mode::new(193.0, -10.0, 10.0),
             Mode::new(222.0, 0.0, 15.0),
@@ -262,32 +260,37 @@ const SNARE: Drum = Drum {
         level: 0.162,
         pace: 4.0,
     }),
-    band: Band::new(700.0, 2200.0, 4),
-    noise: 1.35,
-    noise_rate: 62.0,
+    noise: Noise {
+        lo_hz: 700.0,
+        hi_hz: 2200.0,
+        order: UNDER_HATS,
+        level: 1.35,
+        decay: 62.0,
+    },
 };
 
-/// A hat's band: noise centered where LOFI-BIBLE.md §3 measures the
-/// playlist's hats, and its level under the kick and snare.
-const HAT_BAND: Band = Band::new(1700.0, 6000.0, 1);
-const HAT_LEVEL: f32 = 0.116;
-
-/// A closed hat, and an open one, which rings until a foot chokes it.
+/// A closed hat: noise centered where LOFI-BIBLE.md §3 measures the
+/// playlist's hats, at a level under the kick's and the snare's.
 const HAT: Drum = Drum {
     len_s: 0.15,
     attack_s: 0.003,
-    ring: None,
-    band: HAT_BAND,
-    noise: HAT_LEVEL,
-    noise_rate: 40.0,
+    body: None,
+    noise: Noise {
+        lo_hz: 1700.0,
+        hi_hz: 6000.0,
+        order: 1,
+        level: 0.116,
+        decay: 40.0,
+    },
 };
+/// An open hat: a closed one, left to ring until a foot chokes it.
 const OPEN_HAT: Drum = Drum {
     len_s: 0.35,
-    attack_s: 0.003,
-    ring: None,
-    band: HAT_BAND,
-    noise: HAT_LEVEL,
-    noise_rate: 9.0,
+    noise: Noise {
+        decay: 9.0,
+        ..HAT.noise
+    },
+    ..HAT
 };
 
 /// The velocity-keyed 2nd-harmonic EP voice (the Rhodes "bell vs bark"), shared
@@ -595,9 +598,9 @@ pub(super) fn chord(tone: ChordTone, chord: &[u8; 4], bar_s: f32, sr: u32) -> Ve
 pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, sr: u32) -> Vec<f32> {
     match kind {
         DrumKind::Kick => kick(rng, sr),
-        DrumKind::Snare => SNARE.strike(rng, sr),
-        DrumKind::Hat => HAT.strike(rng, sr),
-        DrumKind::OpenHat => OPEN_HAT.strike(rng, sr),
+        DrumKind::Snare => SNARE.hit(rng, sr),
+        DrumKind::Hat => HAT.hit(rng, sr),
+        DrumKind::OpenHat => OPEN_HAT.hit(rng, sr),
     }
 }
 
@@ -688,7 +691,7 @@ mod tests {
         }
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
-            ("snare", DrumKind::Snare, (150.0, 230.0)),
+            ("snare", DrumKind::Snare, (150.0, 260.0)),
         ] {
             let hit = move |sr| drum_hit(&mut NoiseStream::new(3), kind, sr);
             voices.push((name.into(), Box::new(hit), band));
@@ -704,7 +707,7 @@ mod tests {
     }
 
     /// A hat strikes fresh noise each hit, as a kick and a snare do: a hat
-    /// the same every hit reads as a machine.
+    /// the same every hit reads as a machine (opinion).
     #[test]
     fn a_hat_strikes_fresh_noise_each_hit() {
         let mut rng = NoiseStream::new(0);
@@ -714,22 +717,61 @@ mod tests {
         }
     }
 
-    /// Each mode's answer to its drum's strike is its ring convolved with the
-    /// strike's pulse, up to its level: the partial fractions are the one
-    /// place a sign slip still sounds like a drum, and no other test reads
-    /// them.
+    /// Every hit falls to silence over its last millisecond: an open hat is
+    /// cut while it sounds, and a cut without the choke's fade clicks.
     #[test]
-    fn a_modes_answer_is_its_ring_convolved_with_the_strike() {
+    fn every_hit_ends_in_silence() {
+        let ms = samples_at(0.001, SAMPLE_RATE);
+        let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        let mut rng = NoiseStream::new(1);
+        for kind in [
+            DrumKind::Kick,
+            DrumKind::Snare,
+            DrumKind::Hat,
+            DrumKind::OpenHat,
+        ] {
+            let hit = drum_hit(&mut rng, kind, SAMPLE_RATE);
+            let (end, top) = (peak(&hit[hit.len() - ms..]), peak(&hit));
+            assert!(
+                end < 1e-3 * top,
+                "{kind:?}: {end} at its end, {top} at its peak"
+            );
+        }
+    }
+
+    /// A hat, all noise, rises over its strike: noise struck in an instant
+    /// peaked in its first sample. A kick's and a snare's modes start
+    /// together, so their first millisecond is their body's onset.
+    #[test]
+    fn a_hat_rises_over_its_strike() {
+        let ms = samples_at(0.001, SAMPLE_RATE);
+        let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
+        let mut rng = NoiseStream::new(2);
+        for kind in [DrumKind::Hat, DrumKind::OpenHat] {
+            let hit = drum_hit(&mut rng, kind, SAMPLE_RATE);
+            let (first, later) = (rms(&hit[..ms]), rms(&hit[3 * ms..6 * ms]));
+            assert!(
+                first < 0.5 * later,
+                "{kind:?}: {first} in its first ms, {later} 3-6 ms in"
+            );
+        }
+    }
+
+    /// A struck mode is its ring convolved with the strike's pulse, up to its
+    /// level: the partial fractions are the one place a sign slip still
+    /// sounds like a drum, and no other test reads them.
+    #[test]
+    fn a_struck_mode_is_its_ring_convolved_with_the_strike() {
         const STEPS: usize = 4000;
         let tau = std::f64::consts::TAU;
         for drum in [&KICK, &SNARE] {
-            let ring = drum.ring.as_ref().expect("a drum with modes");
-            let strike = drum.attack_s.recip();
-            for mode in ring.modes {
-                let (w, rate) = (tau * f64::from(mode.hz), f64::from(mode.rate * ring.pace));
+            let body = drum.body.as_ref().expect("a drum with a body");
+            let attack_rate = drum.attack_s.recip();
+            for mode in body.modes {
+                let (w, rate) = (tau * f64::from(mode.hz), f64::from(mode.rate * body.pace));
                 let impulse =
                     |u: f64| (-rate * u).exp() * ((w * u).cos() - rate / w * (w * u).sin());
-                let pulse = |v: f64| f64::from(strike) * (-f64::from(strike) * v).exp();
+                let pulse = |v: f64| f64::from(attack_rate) * (-f64::from(attack_rate) * v).exp();
                 // Simpson's rule over [0, t]
                 let convolved = |t: f64| {
                     let h = t / STEPS as f64;
@@ -739,10 +781,10 @@ mod tests {
                         .sum();
                     (f(0) + inner + f(STEPS)) * h / 3.0
                 };
-                let answer = Answer::new(1.0, w as f32, rate as f32, strike);
+                let struck = StruckMode::new(1.0, w as f32, rate as f32, attack_rate);
                 let times = (0..=20).map(|i| f64::from(i) * 0.002);
                 let (got, want): (Vec<f64>, Vec<f64>) = times
-                    .map(|t| (f64::from(answer.at(t as f32)), convolved(t)))
+                    .map(|t| (f64::from(struck.at(t as f32)), convolved(t)))
                     .unzip();
                 let level = got.iter().zip(&want).map(|(g, w)| g * w).sum::<f64>()
                     / want.iter().map(|w| w * w).sum::<f64>();
@@ -769,7 +811,7 @@ mod tests {
         let corner = (crate::style::STYLES.iter())
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
-        let Band { lo_hz, hi_hz, .. } = HAT_BAND;
+        let Noise { lo_hz, hi_hz, .. } = HAT.noise;
         let center = (lo_hz * hi_hz).sqrt();
         assert!(center < corner, "{center} Hz under {corner} Hz");
     }

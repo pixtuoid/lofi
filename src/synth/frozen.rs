@@ -233,6 +233,10 @@ mod tests {
     use super::*;
     use crate::dsp::{band_energy_share, centroid_hz};
 
+    /// The 3.5-6.5 kHz share of a drum stem whose hats play, which its kick
+    /// and snare alone stay far under.
+    const HATS_SHARE: f32 = 0.0005;
+
     #[test]
     fn musical_stems_match_the_ratified_p3_fingerprints() {
         // reference = the ratified composition measured on the python FLOAT
@@ -262,8 +266,8 @@ mod tests {
             (
                 "drums",
                 stem_drums(&mut NoiseStream::new(4)),
-                210.5,
-                &[(62.5, 125.0, 0.522), (125.0, 250.0, 0.092)],
+                182.0,
+                &[(62.5, 125.0, 0.526), (125.0, 250.0, 0.092)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
@@ -272,13 +276,10 @@ mod tests {
                 (c - ref_centroid).abs() <= ref_centroid * 0.20,
                 "{name}: centroid {c:.1} vs ratified {ref_centroid}"
             );
-            // drums need a wider band tolerance: their noise content is fresh
-            // per build
-            let tol = if name == "drums" { 0.15 } else { 0.10 };
             for &(lo, hi, ref_share) in bands {
                 let s = band_energy_share(&buf, lo, hi);
                 assert!(
-                    (s - ref_share).abs() <= tol,
+                    (s - ref_share).abs() <= 0.10,
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }
@@ -291,11 +292,11 @@ mod tests {
             low > mid && mid > high,
             "drums must stay kick-dominant: {low:.3} > {mid:.3} > {high:.3}"
         );
-        // the hi-hat layer is the ONLY content in 3.5-6.5k (kick/snare live below
-        // 3.2k), so the coarse octave bands cannot see the groove
+        // 3.5-6.5k holds the hats, as voices.rs's `UNDER_HATS` keeps it: the
+        // coarse octave bands cannot see them
         let hats = band_energy_share(&drums, 3500.0, 6500.0);
         assert!(
-            hats > 0.0015,
+            hats > HATS_SHARE,
             "the swung-hat groove must be audible in 3.5-6.5k: {hats:.5}"
         );
     }
@@ -345,9 +346,9 @@ mod tests {
             (
                 "night_drums",
                 night_drums(&mut NoiseStream::new(4)),
-                152.9,
+                124.5,
                 0.15,
-                &[(62.0, 125.0, 0.593), (125.0, 250.0, 0.085)],
+                &[(62.0, 125.0, 0.593), (125.0, 250.0, 0.086)],
             ),
         ];
         for (name, buf, ref_centroid, tol, bands) in cases {
@@ -397,9 +398,9 @@ mod tests {
             (
                 "day2_drums",
                 day_take_drums(&score::DAY2, &mut NoiseStream::new(4)),
-                218.8,
+                189.3,
                 0.15,
-                &[(62.5, 125.0, 0.524), (125.0, 250.0, 0.091)],
+                &[(62.5, 125.0, 0.531), (125.0, 250.0, 0.091)],
             ),
             (
                 "day3_pad",
@@ -426,9 +427,9 @@ mod tests {
             (
                 "day3_drums",
                 day_take_drums(&score::DAY3, &mut NoiseStream::new(4)),
-                190.5,
+                162.8,
                 0.15,
-                &[(62.5, 125.0, 0.545), (125.0, 250.0, 0.088)],
+                &[(62.5, 125.0, 0.545), (125.0, 250.0, 0.090)],
             ),
         ];
         for (name, buf, ref_centroid, tol, bands) in cases {
@@ -448,13 +449,12 @@ mod tests {
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }
-            // the full-kit signatures night deliberately lacks: the snare body
-            // and the open-hat ring both put audible energy in 3.5-6.5k
+            // 3.5-6.5k holds the hats, as voices.rs's `UNDER_HATS` keeps it
             if name.ends_with("drums") {
                 let hats = band_energy_share(&buf, 3500.0, 6500.0);
                 assert!(
-                    hats > 0.0015,
-                    "{name} hats/snare must be audible in 3.5-6.5k: {hats:.5}"
+                    hats > HATS_SHARE,
+                    "{name} hats must be audible in 3.5-6.5k: {hats:.5}"
                 );
             }
         }
