@@ -20,6 +20,7 @@ from pathlib import Path
 import modal
 
 from grid import BEATS_PER_BAR, STEPS, STEPS_PER_BEAT, has_kit, likeness, placed, placement, without_grid
+from stemsplit import ID, STEMS_DIR
 
 STUDY = "/study"
 CONCURRENT = 24
@@ -32,7 +33,7 @@ image = (
     .pip_install("basic-pitch==0.4.0", "soundfile==0.12.1", "numpy<2", "beat-this==1.1.0", "lv-chordia==1.1.0")
     # Modal 1.0 mounts the App's own module alone
     # (https://modal.com/docs/guide/modal-1-0-migration)
-    .add_local_python_source("grid")
+    .add_local_python_source("grid", "stemsplit")
 )
 app = modal.App("lofi-study-analyze", image=image)
 study = modal.Volume.from_name("lofi-study", create_if_missing=True)
@@ -405,7 +406,7 @@ def bounce(root, names, out):
 def one(key):
     import numpy as np
 
-    root = Path(STUDY) / "stems" / key
+    root = Path(STUDY) / STEMS_DIR / key
     powers = json.loads((root / "done").read_text())
     mix = bounce(root, ("drums", "bass", "other", "vocals"), f"/tmp/{key}-mix.wav")
     pitched = bounce(root, ("bass", "other"), f"/tmp/{key}-pitched.wav")
@@ -427,6 +428,7 @@ def one(key):
     n_bars = max(1, (bar_times.size - 1) // BEATS_PER_BAR)
     row = {
         "key": key,
+        "split_id": ID,
         "powers": powers,
         "tempo": round(tempo, 1),
         "beats": int(beats.size),
@@ -452,9 +454,9 @@ def one(key):
 
 @app.local_entrypoint()
 def run(out: str, prefix: str):
-    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir("/stems")) if k.startswith(prefix))
+    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}")) if k.startswith(prefix))
     if not keys:
-        sys.exit(f"analyze.py: no stems start with {prefix!r}")
+        sys.exit(f"analyze.py: no stems of this split start with {prefix!r}: stems.py splits them")
     rows = list(one.map(keys, return_exceptions=True))
     good = [r for r in rows if isinstance(r, dict)]
     print(f"{len(good)} of {len(keys)} analysed")
