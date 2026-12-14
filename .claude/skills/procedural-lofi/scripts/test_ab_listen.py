@@ -51,12 +51,20 @@ def take(group, seed=0):
 class Drawn(unittest.TestCase):
     def test_takes_each_group_in_turn_until_one_runs_out(self):
         names = [take("hiphop", s) for s in range(4)] + [take("sleep", 0)] + [take("rain", s) for s in range(2)]
-        order = drawn(names, random.Random(0))
+        order = [n for n, _ in drawn(names, random.Random(0), len)]
         groups = [n.split("_")[1] for n in order]
         self.assertEqual(sorted(order), sorted(names))
         self.assertEqual(sorted(groups[:3]), ["hiphop", "rain", "sleep"])
         self.assertEqual(sorted(groups[3:5]), ["hiphop", "rain"])
         self.assertEqual(groups[5:], ["hiphop", "hiphop"])
+
+    def test_a_take_it_cant_cut_leaves_its_groups_turn_to_the_groups_next_take(self):
+        names = [take("hiphop", s) for s in range(4)] + [take("rain", s) for s in range(4)]
+        uncut = {take("hiphop", s) for s in range(3)}
+        for seed in range(8):
+            order = [n for n, _ in drawn(names, random.Random(seed), lambda n: None if n in uncut else n)]
+            self.assertEqual(sorted(n.split("_")[1] for n in order[:2]), ["hiphop", "rain"], seed)
+            self.assertEqual(sorted(order), sorted(set(names) - uncut))
 
 
 class Offset(unittest.TestCase):
@@ -129,6 +137,12 @@ class Planned(Batch):
                 with wave.open(str(clip)) as w:
                     self.assertEqual(w.getnframes(), CLIP_S * RATE)
 
+    def test_plans_a_batch_whose_sides_name_no_commit(self):
+        for side in SHA:
+            (self.batch / side / "COMMIT").unlink()
+        self.assertEqual(len(planned(self.batch, self.out, 5, random.Random(0))), 2)
+        self.assertFalse((self.out / "base" / "COMMIT").exists())
+
     def test_stops_at_the_count(self):
         self.assertEqual(len(planned(self.batch, self.out, 1, random.Random(0))), 1)
 
@@ -149,10 +163,10 @@ class Planned(Batch):
 
 
 class Listening(Batch):
-    def sit(self, *answers, batch=None):
+    def sit(self, *answers, batch=None, pairs=5):
         """`listen` over the batch into `self.out`, each prompt answered in
         turn; an exception among them is raised at its prompt."""
-        args = Namespace(dir=batch or self.batch, out=self.out, pairs=5)
+        args = Namespace(dir=batch or self.batch, out=self.out, pairs=pairs)
         quiet = contextlib.redirect_stdout(io.StringIO())
         with quiet, mock.patch("ab_listen.shutil.which", return_value=None), mock.patch("builtins.input", side_effect=answers) as asked:
             listen(args)
@@ -186,6 +200,16 @@ class Listening(Batch):
             self.sit()
         self.assertEqual([p.name for p in self.out.parent.iterdir()], ["batch"])
 
+    def test_draws_no_pair_a_sitting_beside_it_drew(self):
+        self.sit("s", "", pairs=1)
+        first = self.record()["pairs"][0]["name"]
+        self.out = self.out.with_name("out2")
+        self.sit("s", "", pairs=1)
+        self.assertNotEqual(self.record()["pairs"][0]["name"], first)
+        self.out = self.out.with_name("out3")
+        with self.assertRaises(SystemExit):
+            self.sit(pairs=1)
+
     def test_refuses_an_out_that_holds_no_sitting(self):
         self.out.mkdir()
         with self.assertRaises(SystemExit):
@@ -194,12 +218,12 @@ class Listening(Batch):
 
 class Agreement(unittest.TestCase):
     @staticmethod
-    def judged(gains):
-        return [{"take": take_of(take("hiphop", i)), "identical": False, "gains": g} for i, g in enumerate(gains)]
+    def judged(gains, first=0):
+        return [{"take": take_of(take("hiphop", i)), "identical": False, "gains": g} for i, g in enumerate(gains, first)]
 
     @staticmethod
-    def listened(verdicts):
-        return [{"name": take("hiphop", i), "verdict": v} for i, v in enumerate(verdicts)]
+    def listened(verdicts, first=0):
+        return [{"name": take("hiphop", i), "verdict": v} for i, v in enumerate(verdicts, first)]
 
     def test_counts_a_judge_with_the_listener_where_its_gain_points_to_the_side_picked(self):
         sitting = (
@@ -220,8 +244,13 @@ class Agreement(unittest.TestCase):
 
     def test_reads_each_sitting_against_its_own_judging(self):
         cand = (self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
-        base = (self.listened(["base"]), self.judged([{"tunejury": -0.1}]))
+        base = (self.listened(["base"], 1), self.judged([{"tunejury": -0.1}], 1))
         self.assertEqual(agreement([cand, base])["tunejury"]["agree"], 2)
+
+    def test_refuses_a_pair_two_sittings_hold(self):
+        sitting = (self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
+        with self.assertRaises(SystemExit):
+            agreement([sitting, sitting])
 
     def test_a_pair_the_judge_never_scored_is_an_error_not_a_skip(self):
         with self.assertRaises(KeyError):

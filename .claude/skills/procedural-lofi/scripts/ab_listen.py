@@ -5,13 +5,15 @@ as SKILL.md's GENERATOR loop step 5 says), each group the batch holds in
 turn, cuts both of a pair's takes at one offset into a `CLIP_S` clip each,
 plays the two in a random order with the candidate on a random side, and
 records every verdict with its unblinding. A pair whose clips are
-byte-identical is never drawn: no ear tells its sides apart.
+byte-identical is never drawn: no ear tells its sides apart. Nor is one a
+sitting beside OUT drew from the same batch: `agreement` counts a pair once.
 
-The clips land in OUT as a batch of their own, base/ and cand/ beside the
-source's COMMITs, so the judges score what was heard rather than whole takes
-no one sat through; `agreement` then reads, over any sittings, how often each
-judge sides with the listener (SKILL.md's GENERATOR loop step 5 runs both).
-Verdicts save after each pair, and a rerun with the same OUT resumes.
+The clips land in OUT as a batch of their own, base/ and cand/ beside any
+COMMIT the source's sides hold, so the judges score what was heard rather
+than whole takes no one sat through; `agreement` then reads, over any
+sittings, how often each judge sides with the listener (SKILL.md's GENERATOR
+loop step 5 runs both). Verdicts save after each pair, and a rerun with the
+same OUT resumes.
 
 Usage: python3 ab_listen.py listen DIR --out OUT [--pairs N]
        python3 ab_listen.py agreement OUT [OUT ...]
@@ -29,6 +31,7 @@ import sys
 import tempfile
 import wave
 from collections import Counter
+from itertools import islice
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -53,19 +56,25 @@ LISTENED = "listen.json"
 EDGE_FADE_S = 0.01
 
 
-def drawn(names, rng):
-    """`names` in the order a sitting hears them: a take of each group in
-    turn, so every group the batch holds is heard alike until it runs out,
-    each group's own order shuffled by `rng`."""
+def drawn(names, rng, place):
+    """`names` in the order a sitting hears them, each with what `place`
+    returns for it: a take of each group in turn, so every group the batch
+    holds is heard alike until it runs out of takes `place` places (it
+    returns None for one it can't), each group's own order shuffled by
+    `rng`. Lazy, so a sitting reads only the takes it hears."""
     groups = {}
     for name in sorted(names):
         groups.setdefault(NAME.fullmatch(name)["group"], []).append(name)
     for members in groups.values():
         rng.shuffle(members)
-    order = []
     while any(groups.values()):
-        order += [groups[g].pop() for g in sorted(groups) if groups[g]]
-    return order
+        for members in (groups[g] for g in sorted(groups)):
+            while members:
+                name = members.pop()
+                at = place(name)
+                if at is not None:
+                    yield name, at
+                    break
 
 
 def frames(path):
@@ -110,28 +119,41 @@ def cut(params, data, at, path):
         w.writeframes(clip.tobytes())
 
 
-def planned(batch, out, count, rng):
-    """Up to `count` of `batch`'s pairs that differ, `drawn` and each cut
-    where its sides differ into `out`'s base/ and cand/ beside `batch`'s
-    COMMITs: a sitting's pairs, none heard yet."""
+def planned(batch, out, count, rng, drew=frozenset()):
+    """Up to `count` of `batch`'s pairs that differ, but for those `drew`
+    names, `drawn` and each cut where its sides differ into `out`'s base/ and
+    cand/ beside any COMMIT `batch`'s sides hold: a sitting's pairs, none
+    heard yet."""
     takes = validate(batch)
     if takes.new or takes.gone:
         print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
     for side in SIDES:
         (out / side).mkdir()
-        shutil.copyfile(batch / side / "COMMIT", out / side / "COMMIT")
-    pairs = []
-    for name in drawn(scored(batch, takes), rng):
-        if len(pairs) == count:
-            break
+        if (batch / side / "COMMIT").exists():
+            shutil.copyfile(batch / side / "COMMIT", out / side / "COMMIT")
+
+    def placed(name):
         heard = [frames(batch / side / name) for side in SIDES]
         at = offset(*heard, rng)
-        if at is None:
-            continue
+        return None if at is None else (at, heard)
+
+    pairs = []
+    fresh = [n for n in scored(batch, takes) if n not in drew]
+    for name, (at, heard) in islice(drawn(fresh, rng, placed), count):
         for side, (params, data) in zip(SIDES, heard):
             cut(params, data, at, out / side / name)
         pairs.append({"name": name, "cand_side": rng.choice("ab"), "verdict": None, "note": ""})
     return pairs
+
+
+def beside(out, batch):
+    """The pairs the sittings beside `out` drew from `batch`."""
+    drew = set()
+    for f in out.parent.glob(f"*/{LISTENED}"):
+        record = json.loads(f.read_text())
+        if record["dir"] == batch:
+            drew |= {p["name"] for p in record["pairs"]}
+    return drew
 
 
 def agreement(sittings):
@@ -139,7 +161,12 @@ def agreement(sittings):
     pairs as listened and the judge's record of the same clips' pairs: of the
     pairs the listener picked a side of and the judge scored apart, how many
     its gain sides with, and the exact one-sided sign test's p of that many
-    by chance."""
+    by chance. A pair two sittings hold is refused: the sign test reads each
+    pair as a trial of its own."""
+    held = Counter(take_of(p["name"]) for listened, _ in sittings for p in listened)
+    twice = sorted(t for t, n in held.items() if n > 1)
+    if twice:
+        raise SystemExit(f"pairs more than one sitting holds: {', '.join(twice)}")
     counts = {j: Counter() for j in JUDGES}
     for listened, judged in sittings:
         gains = {p["take"]: p["gains"] for p in judged if not p["identical"]}
@@ -199,11 +226,11 @@ def listen(args):
         stage = Path(tempfile.mkdtemp(prefix=f".{args.out.name}.", dir=args.out.parent))
         try:
             try:
-                pairs = planned(args.dir, stage, args.pairs, random.SystemRandom())
+                pairs = planned(args.dir, stage, args.pairs, random.SystemRandom(), beside(args.out, batch))
             except Invalid as e:
                 sys.exit(f"invalid batch: {e}")
             if not pairs:
-                sys.exit(f"no pair differs within a {CLIP_S} s clip")
+                sys.exit(f"no pair differs within a {CLIP_S} s clip but those the sittings beside {args.out} drew")
             record = {"dir": batch, "pairs": pairs}
             save(stage, record)
             os.replace(stage, args.out)
@@ -248,8 +275,9 @@ def agree(args):
 
 def main():
     ap = argparse.ArgumentParser(description="Blind A/B of a sound change, a sitting at a time.")
-    # a dest names the missing command: without one, 3.9's argparse (macOS's
-    # python3) raises a TypeError instead
+    # a dest names the missing command: without one, argparse raises a
+    # TypeError instead (https://github.com/python/cpython/issues/73484),
+    # which macOS's python3 3.9.6 still does (observed)
     sub = ap.add_subparsers(dest="command", required=True)
     sit = sub.add_parser("listen", help="a sitting of a batch's pairs, as clips")
     sit.add_argument("dir", type=Path, help="the batch: base/ and cand/ of same-named takes")

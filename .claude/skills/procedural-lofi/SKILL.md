@@ -207,16 +207,17 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    uvx --from "uv==$(sed -nE 's/^uv==([^ ]+).*/\1/p' $S/judge/modal-requirements.txt)" uv pip install --python $J/bin/python --require-hashes -r $L --build-constraints $L --require-build-hashes
    $J/bin/python $S/scripts/ab_judge.py DIR --refs REFS
    ```
-   The owner's blind listen is optional and, when given, overrides the judge. A sitting hears
-   `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side; the judge scoring those same clips
-   measures how often each judge sides with the owner, over every sitting. Its verdict on a sitting's few
-   pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is expected, and `agreement` reads
-   each pair's gains alone:
+   The owner's blind listen is optional and, when given, overrides the judge. A sitting calibrates the
+   judges: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
+   beside it drew, and the judge scoring those same clips measures how often each judge sides with the owner,
+   over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
+   judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
+   expected, and `agreement` reads each pair's gains alone:
    ```bash
    python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
    (cd $S/judge && uvx --from "modal==$(sed -nE 's/^modal==([^ ]+).*/\1/p' modal-requirements.txt)" modal run modal_judge.py::judge \
      --batch DIR/sitting-1 --base "$(cat DIR/base/COMMIT)" --cand "$(cat DIR/cand/COMMIT)" --out DIR/sitting-1)
-   python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR2/sitting-1 ...]
+   python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
    ```
 
 Mix LANES stay instrument-blind (`stream::master::lane_gain` sees lanes, never voices; a

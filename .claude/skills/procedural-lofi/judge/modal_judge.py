@@ -38,7 +38,7 @@ SCRIPTS = HERE.parent / "scripts" if modal.is_local() else Path(REMOTE_SCRIPTS)
 JUDGE = HERE if modal.is_local() else Path(REMOTE_JUDGE)
 MODELS, REFS, BATCH, VERDICTS = "/models", "/refs", "/batch", "/verdicts"
 sys.path.insert(0, str(JUDGE))
-from judge_local import JUDGED, batch_key, dealt, environment, exit_code, published, redact, replaced, select, sha256, verdict_key
+from judge_local import JUDGED, RECORD, batch_key, dealt, environment, exit_code, published, redact, replaced, select, sha256, verdict_key
 from verdict import STYLES
 
 # the uv the image and SKILL.md's install run, which modal-requirements.in
@@ -175,7 +175,7 @@ def build():
     run = run_judge(warm)
     models.commit()
     refs.commit()
-    built = (warm / "judge.json").is_file()
+    built = (warm / RECORD).is_file()
     if not built:
         print(redact(run.stdout + run.stderr, corpora()))
     return {"built": built, **took(started)}
@@ -251,7 +251,7 @@ def score(batch, paired, changed, key):
     plan = Path("/tmp/plan.json")
     plan.write_text(json.dumps({"paired": paired, "changed": changed, "shards": shards}))
     run = run_judge(BATCH, "--merge", str(plan), env=offline())
-    written = Path(BATCH) / "judge.json"
+    written = Path(BATCH) / RECORD
     if not written.is_file():
         print(redact(run.stdout + run.stderr, known))
         return {"outcome": "infra failure", "message": "the judge stopped before a verdict; its log, names masked, is Modal's", **took(started, shards)}

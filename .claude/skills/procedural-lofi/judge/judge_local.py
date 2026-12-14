@@ -29,6 +29,8 @@ SHARDS = 8
 
 # the result `modal_judge.py::judge` writes under its `--out`
 JUDGED = "verdict.json"
+# what `ab_judge.py` writes into the batch it judged
+RECORD = "judge.json"
 
 
 def exit_code(outcome):
@@ -134,7 +136,7 @@ def redact(text, corpora):
 
 
 def published(record, corpora):
-    """`ab_judge.py`'s judge.json as `score` returns it: the outcome, the
+    """`ab_judge.py`'s `RECORD` as `score` returns it: the outcome, the
     table it printed with every reference name of `corpora` masked, and the
     rest without the corpora's paths and names."""
     table = redact(record.pop("table"), corpora)
