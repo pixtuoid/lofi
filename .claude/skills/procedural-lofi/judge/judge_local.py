@@ -27,6 +27,12 @@ NOT_A_SCORE = 2
 SHARDS = 8
 
 
+# the result `modal_judge.py::judge` writes under its `--out`
+JUDGED = "verdict.json"
+# what `ab_judge.py` writes into the batch it judged
+RECORD = "judge.json"
+
+
 def exit_code(outcome):
     return EXIT_CODES.get(outcome, NOT_A_SCORE)
 
@@ -130,7 +136,7 @@ def redact(text, corpora):
 
 
 def published(record, corpora):
-    """`ab_judge.py`'s judge.json as `score` returns it: the outcome, the
+    """`ab_judge.py`'s `RECORD` as `score` returns it: the outcome, the
     table it printed with every reference name of `corpora` masked, and the
     rest without the corpora's paths and names."""
     table = redact(record.pop("table"), corpora)
@@ -139,6 +145,16 @@ def published(record, corpora):
         corpus.pop("refs", None)
         corpus["fad_calibration"] = sorted(corpus["fad_calibration"].values())
     return {"outcome": record["overall"], "table": table, "record": record}
+
+
+def judged_pairs(out):
+    """The pairs of the record `modal_judge.py::judge` wrote under `out`: a
+    run that scored nothing wrote none, and ends the reader with its
+    outcome."""
+    result = json.loads((Path(out) / JUDGED).read_text())
+    if "record" not in result:
+        raise SystemExit(f"{Path(out) / JUDGED}: {result['outcome']}, no pair scored")
+    return result["record"]["pairs"]
 
 
 
