@@ -45,13 +45,13 @@ def write_take(path, seconds, changed=(), level=0, step=0):
         w.writeframes(bytes(data))
 
 
-def take(group, seed=0):
+def wav(group, seed=0):
     return f"gen_{group}_busy_{group}_{seed:03d}.wav"
 
 
 class Drawn(unittest.TestCase):
     def test_takes_each_group_in_turn_until_one_runs_out(self):
-        names = [take("hiphop", s) for s in range(4)] + [take("sleep", 0)] + [take("rain", s) for s in range(2)]
+        names = [wav("hiphop", s) for s in range(4)] + [wav("sleep", 0)] + [wav("rain", s) for s in range(2)]
         order = [n for n, _ in drawn(names, random.Random(0), len)]
         groups = [n.split("_")[1] for n in order]
         self.assertEqual(sorted(order), sorted(names))
@@ -60,15 +60,15 @@ class Drawn(unittest.TestCase):
         self.assertEqual(groups[5:], ["hiphop", "hiphop"])
 
     def test_a_take_it_cant_cut_leaves_its_groups_turn_to_the_groups_next_take(self):
-        names = [take("hiphop", s) for s in range(4)] + [take("rain", s) for s in range(4)]
-        uncut = {take("hiphop", s) for s in range(3)}
+        names = [wav("hiphop", s) for s in range(4)] + [wav("rain", s) for s in range(4)]
+        uncut = {wav("hiphop", s) for s in range(3)}
         for seed in range(8):
             order = [n for n, _ in drawn(names, random.Random(seed), lambda n: None if n in uncut else n)]
             self.assertEqual(sorted(n.split("_")[1] for n in order[:2]), ["hiphop", "rain"], seed)
             self.assertEqual(sorted(order), sorted(set(names) - uncut))
 
     def test_shuffles_each_groups_takes(self):
-        names = [take("hiphop", s) for s in range(4)]
+        names = [wav("hiphop", s) for s in range(4)]
         self.assertGreater(len({next(drawn(names, random.Random(seed), len))[0] for seed in range(8)}), 1)
 
 
@@ -123,10 +123,10 @@ class Batch(unittest.TestCase):
         for side in SHA:
             (self.batch / side).mkdir(parents=True)
             (self.batch / side / "COMMIT").write_text(SHA[side] + "\n")
-            write_take(self.batch / side / take("sleep"), 60)
+            write_take(self.batch / side / wav("sleep"), 60)
         for group in ("hiphop", "rain"):
-            write_take(self.batch / "base" / take(group), 60, level=self.LEVEL)
-            write_take(self.batch / "cand" / take(group), 60, [40 * RATE], self.LEVEL)
+            write_take(self.batch / "base" / wav(group), 60, level=self.LEVEL)
+            write_take(self.batch / "cand" / wav(group), 60, [40 * RATE], self.LEVEL)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -139,9 +139,9 @@ class Planned(Batch):
 
     def test_cuts_each_drawn_pair_into_a_batch_the_judge_reads_and_leaves_out_the_identical(self):
         pairs = planned(self.batch, self.out, 5, random.Random(0))
-        self.assertEqual(sorted(p["name"] for p in pairs), [take("hiphop"), take("rain")])
+        self.assertEqual(sorted(p["name"] for p in pairs), [wav("hiphop"), wav("rain")])
         takes = validate(self.out, SHA["base"], SHA["cand"])
-        self.assertEqual(takes.differ, [take("hiphop"), take("rain")])
+        self.assertEqual(takes.differ, [wav("hiphop"), wav("rain")])
         for p in pairs:
             self.assertIn(p["cand_slot"], ("a", "b"))
             self.assertIsNone(p["verdict"])
@@ -153,13 +153,13 @@ class Planned(Batch):
 
     def test_cuts_both_takes_of_a_pair_from_one_second(self):
         for side in SHA:
-            write_take(self.batch / side / take("hiphop"), 60, [40 * RATE] if side == "cand" else [], step=1)
+            write_take(self.batch / side / wav("hiphop"), 60, [40 * RATE] if side == "cand" else [], step=1)
         edge = int(EDGE_FADE_S * RATE)
         for seed in range(8):
             out = self.out / str(seed)
             out.mkdir()
             planned(self.batch, out, 5, random.Random(seed))
-            base, cand = (array.array("h", frames(out / side / take("hiphop"))[1]) for side in SHA)
+            base, cand = (array.array("h", frames(out / side / wav("hiphop"))[1]) for side in SHA)
             at = base[2 * RATE] - 1
             self.assertTrue(at <= 40 < at + CLIP_S, (seed, at))
             self.assertEqual(list(base[2 * edge : -2 * edge : 2]), [at + f // RATE for f in range(edge, CLIP_S * RATE - edge)])
@@ -252,7 +252,7 @@ class Listening(Batch):
 
     def test_a_plan_that_stops_leaves_no_sitting_behind(self):
         for group in ("hiphop", "rain"):
-            (self.batch / "cand" / take(group)).unlink()
+            (self.batch / "cand" / wav(group)).unlink()
         with self.assertRaises(SystemExit):
             self.sit()
         self.assertEqual([p.name for p in self.out.parent.iterdir()], ["batch"])
@@ -270,7 +270,7 @@ class Listening(Batch):
     def test_draws_a_pair_a_sitting_of_another_batch_beside_it_drew(self):
         other = self.out.with_name("other")
         other.mkdir()
-        drew = [{"name": take(group)} for group in ("hiphop", "rain")]
+        drew = [{"name": wav(group)} for group in ("hiphop", "rain")]
         (other / LISTENED).write_text(json.dumps({"dir": str(Path(self.tmp.name) / "elsewhere"), "pairs": drew}))
         self.sit("s", "", "s", "")
         self.assertEqual(len(self.listened()), 2)
@@ -304,11 +304,11 @@ class Cli(unittest.TestCase):
 class Agreement(unittest.TestCase):
     @staticmethod
     def judged(gains):
-        return [{"take": take_of(take("hiphop", i)), "identical": False, "gains": g} for i, g in enumerate(gains)]
+        return [{"take": take_of(wav("hiphop", i)), "identical": False, "gains": g} for i, g in enumerate(gains)]
 
     @staticmethod
     def listened(verdicts):
-        return [{"name": take("hiphop", i), "verdict": v} for i, v in enumerate(verdicts)]
+        return [{"name": wav("hiphop", i), "verdict": v} for i, v in enumerate(verdicts)]
 
     def test_counts_a_judge_with_the_listener_where_its_gain_points_to_the_side_picked(self):
         sitting = (
