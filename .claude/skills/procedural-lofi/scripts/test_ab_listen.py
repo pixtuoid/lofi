@@ -82,9 +82,10 @@ class Offset(unittest.TestCase):
         self.assertIsNone(offset(*self.pair(60, []), random.Random(0)))
         self.assertIsNone(offset(*self.pair(CLIP_S - 1, [0]), random.Random(0)))
 
-    def test_finds_none_where_only_the_fade_would_differ(self):
-        for edge in (0, CLIP_S * RATE - 1):
-            self.assertIsNone(offset(*self.pair(CLIP_S, [edge]), random.Random(0)), edge)
+    def test_counts_a_difference_only_where_the_fade_leaves_it_whole(self):
+        n, last = int(EDGE_FADE_S * RATE), CLIP_S * RATE - 1
+        for frame, at in ((n - 1, None), (n, 0), (last - n, 0), (last - n + 1, None)):
+            self.assertEqual(offset(*self.pair(CLIP_S, [frame]), random.Random(0)), at, frame)
 
 
 class Batch(unittest.TestCase):
