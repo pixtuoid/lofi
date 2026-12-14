@@ -35,9 +35,9 @@ pub(super) fn ep_pluck_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> V
         .collect()
 }
 
-/// One mode of the recorded kit's drum, as it rang there: at `db` under the
-/// body's loudest mode, falling at `rate` a second. A hit rings it as a
-/// [`Partial`], at its [`Body`]'s level and pace.
+/// One mode of the recorded kit's drum, as it rang there: at `db` re the
+/// body's loudest mode, whose `db` is 0, falling at `rate` a second. A hit
+/// rings it as a [`Partial`], at its [`Body`]'s level and pace.
 #[derive(Clone, Copy)]
 struct Mode {
     hz: f32,
@@ -256,10 +256,13 @@ const HAT: Drum = Drum {
         decay: 40.0,
     },
 };
-/// An open hat: a closed one, left to ring until a foot chokes it.
+/// An open hat: a closed one, left to ring until a foot chokes it, at a level
+/// of its own, since a level shared with the closed hat would hold only one
+/// of their energies.
 const OPEN_HAT: Drum = Drum {
     len_s: 0.35,
     noise: Noise {
+        level: 0.128,
         decay: 9.0,
         ..HAT.noise
     },

@@ -120,7 +120,7 @@ pub(crate) static HIPHOP: Style = Style {
         drums: HitRecipe {
             cutoff_hz: 6500.0,
             drive: 2.2,
-            peak: 0.858,
+            peak: 0.861,
         },
         bed: Bed::Free,
     },
@@ -128,7 +128,7 @@ pub(crate) static HIPHOP: Style = Style {
         [0.1376, 0.7424],
         [1.0414, 0.5369],
         [0.5419, 0.7848],
-        [0.9240, 0.6193],
+        [0.9272, 0.6206],
         [3.1570, 0.5869],
         [1.0323, 0.5610],
     ],
