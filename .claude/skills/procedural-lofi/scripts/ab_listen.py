@@ -2,10 +2,10 @@
 """Blind A/B of a sound change, a sitting at a time. `listen` draws `--pairs`
 of the pairs a batch's base/ and cand/ share by name and differ in (rendered
 as SKILL.md's GENERATOR loop step 5 says), each group the batch holds in
-turn, cuts each pair into a `CLIP_S` clip at one offset in both takes, plays
-the two in a random order with the candidate on a random side, and records
-every verdict with its unblinding. A clip whose sides are byte-identical is
-never drawn: no ear tells its sides apart.
+turn, cuts both of a pair's takes at one offset into a `CLIP_S` clip each,
+plays the two in a random order with the candidate on a random side, and
+records every verdict with its unblinding. A pair whose clips are
+byte-identical is never drawn: no ear tells its sides apart.
 
 The clips land in OUT as a batch of their own, base/ and cand/ beside the
 source's COMMITs, so the judges score what was heard rather than whole takes
@@ -18,7 +18,9 @@ Usage: python3 ab_listen.py listen DIR --out OUT [--pairs N]
 """
 
 import argparse
+import array
 import json
+import math
 import os
 import random
 import shutil
@@ -32,20 +34,23 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "judge"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from validate_batch import NAME, Invalid, scored, validate
+from judge_local import VERDICT, judged_pairs
+from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import JUDGES, tail_p
 
 VERDICTS = ("cand", "base", "same")
 SIDES = ("base", "cand")
 # a clip's length, in whole seconds: a few bars at lofi's tempos, and short
-# enough that `PAIRS` of them fit a sitting (opinion)
+# enough that `PAIRS` pairs of them fit a sitting (opinion)
 CLIP_S = 20
-# a sitting's pairs: about a quarter hour, each clip heard once (opinion)
+# a sitting's pairs: about a quarter hour, each pair's two clips heard once
+# (opinion)
 PAIRS = 20
-# what a sitting writes beside its clips, and what `modal_judge.py::judge`
-# writes of them under `--out` the sitting's own directory
+# what a sitting writes beside its clips
 LISTENED = "listen.json"
-JUDGED = "verdict.json"
+# examples/common/batch.rs's, which a take's edges fade over: a clip cut from
+# inside a take starts and ends mid-waveform as well
+EDGE_FADE_S = 0.01
 
 
 def drawn(names, rng):
@@ -82,11 +87,20 @@ def offset(base, cand, rng):
 
 
 def cut(params, data, at, path):
-    """Writes `CLIP_S` of `data` from second `at` to `path`."""
+    """Writes `CLIP_S` of `data` from second `at` to `path`, faded in from
+    silence and out to it under a raised cosine over `EDGE_FADE_S`, as
+    batch.rs's `fade_edges` fades a take."""
     second = params.framerate * params.nchannels * params.sampwidth
+    clip = array.array("h", data[at * second : (at + CLIP_S) * second])
+    n, last = int(EDGE_FADE_S * params.framerate), len(clip) // params.nchannels - 1
+    for i in range(n):
+        w = 0.5 * (1 - math.cos(math.pi * i / n))
+        for frame in (i, last - i):
+            for k in range(frame * params.nchannels, (frame + 1) * params.nchannels):
+                clip[k] = round(clip[k] * w)
     with wave.open(str(path), "wb") as w:
         w.setparams(params)
-        w.writeframes(data[at * second : (at + CLIP_S) * second])
+        w.writeframes(clip.tobytes())
 
 
 def planned(batch, out, count, rng):
@@ -97,7 +111,7 @@ def planned(batch, out, count, rng):
     if takes.new or takes.gone:
         print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
     for side in SIDES:
-        (out / side).mkdir(parents=True)
+        (out / side).mkdir()
         shutil.copyfile(batch / side / "COMMIT", out / side / "COMMIT")
     pairs = []
     for name in drawn(scored(batch, takes), rng):
@@ -109,7 +123,7 @@ def planned(batch, out, count, rng):
             continue
         for side, (params, data) in zip(SIDES, heard):
             cut(params, data, at, out / side / name)
-        pairs.append({"name": name, "offset_s": at, "cand_side": rng.choice("ab"), "verdict": None, "note": ""})
+        pairs.append({"name": name, "cand_side": rng.choice("ab"), "verdict": None, "note": ""})
     return pairs
 
 
@@ -125,8 +139,8 @@ def agreement(sittings):
         for p in listened:
             if p["verdict"] not in SIDES:
                 continue
-            for j, g in gains.get(p["name"].removesuffix(".wav"), {}).items():
-                if j in counts and g:
+            for j, g in gains[take_of(p["name"])].items():
+                if g:
                     counts[j]["pairs"] += 1
                     counts[j]["agree"] += (g > 0) == (p["verdict"] == "cand")
     return {j: {"agree": c["agree"], "pairs": c["pairs"], "p": tail_p(c["agree"], c["pairs"])} for j, c in counts.items()}
@@ -169,15 +183,26 @@ def listen(args):
         record = json.loads((args.out / LISTENED).read_text())
         if record["dir"] != batch:
             sys.exit(f"{args.out} holds a sitting of another batch; pick a new --out")
+    elif args.out.exists():
+        sys.exit(f"{args.out} holds no sitting; pick a new --out")
     else:
+        # planned beside OUT and moved into it whole, so an OUT always holds
+        # a sitting a rerun resumes
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        stage = Path(tempfile.mkdtemp(prefix=f".{args.out.name}.", dir=args.out.parent))
         try:
-            pairs = planned(args.dir, args.out, args.pairs, random.SystemRandom())
-        except Invalid as e:
-            sys.exit(f"invalid batch: {e}")
-        if not pairs:
-            sys.exit("no pair differs")
-        record = {"dir": batch, "clip_s": CLIP_S, "pairs": pairs}
-        save(args.out, record)
+            try:
+                pairs = planned(args.dir, stage, args.pairs, random.SystemRandom())
+            except Invalid as e:
+                sys.exit(f"invalid batch: {e}")
+            if not pairs:
+                sys.exit(f"no pair differs within a {CLIP_S} s clip")
+            record = {"dir": batch, "pairs": pairs}
+            save(stage, record)
+            os.replace(stage, args.out)
+        except BaseException:
+            shutil.rmtree(stage)
+            raise
     pending = [p for p in record["pairs"] if p["verdict"] is None]
     afplay = shutil.which("afplay")
     if not afplay:
@@ -208,10 +233,7 @@ def listen(args):
 
 
 def agree(args):
-    sittings = [
-        (json.loads((out / LISTENED).read_text())["pairs"], json.loads((out / JUDGED).read_text())["record"]["pairs"])
-        for out in args.outs
-    ]
+    sittings = [(json.loads((out / LISTENED).read_text())["pairs"], judged_pairs(out)) for out in args.outs]
     print(f"{'judge':<12} {'agree':>11} {'p':>8}")
     for j, r in agreement(sittings).items():
         print(f"{j:<12} {r['agree']:>5}/{r['pairs']:<5} {r['p']:>8.3g}")
@@ -219,14 +241,14 @@ def agree(args):
 
 def main():
     ap = argparse.ArgumentParser(description="Blind A/B of a sound change, a sitting at a time.")
-    sub = ap.add_subparsers(required=True)
+    sub = ap.add_subparsers(dest="command", required=True)
     sit = sub.add_parser("listen", help="a sitting of a batch's pairs, as clips")
     sit.add_argument("dir", type=Path, help="the batch: base/ and cand/ of same-named takes")
     sit.add_argument("--out", type=Path, required=True, help="the sitting: its clips and verdicts")
     sit.add_argument("--pairs", type=int, default=PAIRS, help="how many pairs the sitting hears")
     sit.set_defaults(run=listen)
     rate = sub.add_parser("agreement", help="each judge's agreement with the listener")
-    rate.add_argument("outs", type=Path, nargs="+", metavar="OUT", help=f"sittings, each with the judge's {JUDGED}")
+    rate.add_argument("outs", type=Path, nargs="+", metavar="OUT", help=f"sittings, each with the judge's {VERDICT}")
     rate.set_defaults(run=agree)
     args = ap.parse_args()
     args.run(args)

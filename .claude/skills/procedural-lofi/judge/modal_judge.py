@@ -38,7 +38,7 @@ SCRIPTS = HERE.parent / "scripts" if modal.is_local() else Path(REMOTE_SCRIPTS)
 JUDGE = HERE if modal.is_local() else Path(REMOTE_JUDGE)
 MODELS, REFS, BATCH, VERDICTS = "/models", "/refs", "/batch", "/verdicts"
 sys.path.insert(0, str(JUDGE))
-from judge_local import batch_key, dealt, environment, exit_code, published, redact, replaced, select, sha256, verdict_key
+from judge_local import VERDICT, batch_key, dealt, environment, exit_code, published, redact, replaced, select, sha256, verdict_key
 from verdict import STYLES
 
 # the uv the image and SKILL.md's install run, which modal-requirements.in
@@ -325,7 +325,7 @@ def judge(batch: str, base: str, cand: str, out: str = "", force_score: bool = F
             print(f"{side} at cand, unscored: {' '.join(result[side])}")
     if out:
         Path(out).mkdir(parents=True, exist_ok=True)
-        (Path(out) / "verdict.json").write_text(json.dumps(result, indent=1) + "\n")
+        (Path(out) / VERDICT).write_text(json.dumps(result, indent=1) + "\n")
     code = exit_code(result["outcome"])
     if code:
         raise SystemExit(code)

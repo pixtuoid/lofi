@@ -93,7 +93,7 @@ HERE = Path(__file__).resolve().parent
 # `judge/` sits beside `scripts/` here and in the Modal image alike
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 from judge_local import environment, merged
-from validate_batch import NAME, Invalid, scored, validate
+from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import GUARD, JUDGES, PANEL, exit_message, judged
 
 # each checkpoint at the revision this judge was ratified on
@@ -687,7 +687,7 @@ def main():
     commits = {"base": read_commit(base_dir), "cand": read_commit(cand_dir)}
     seat, rows = merged(shards, changed)
     pairs = [
-        {"take": n.removesuffix(".wav"), **NAME.fullmatch(n).groupdict(), "identical": n not in changed, **rows.get(n, {})}
+        {"take": take_of(n), **NAME.fullmatch(n).groupdict(), "identical": n not in changed, **rows.get(n, {})}
         for n in paired
     ]
     record = {"dir": str(args.dir.resolve()), "commits": commits, "floor_re_take_db": FLOOR_RE_TAKE_DB, **seat}

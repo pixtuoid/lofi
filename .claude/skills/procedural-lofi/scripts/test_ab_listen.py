@@ -1,32 +1,42 @@
 #!/usr/bin/env python3
 """The blind listen's tests: `python3 -I test_ab_listen.py`, with no venv."""
 
+import array
+import contextlib
+import io
+import json
 import random
+import re
 import sys
 import tempfile
 import unittest
 import wave
+from argparse import Namespace
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from ab_listen import CLIP_S, agreement, drawn, frames, offset, planned
+from ab_listen import CLIP_S, EDGE_FADE_S, LISTENED, agree, agreement, drawn, frames, listen, offset, planned
 
 sys.path.insert(0, str(HERE.parent / "judge"))
-from validate_batch import check_wav, validate
+from judge_local import VERDICT, published
+from validate_batch import check_wav, take_of, validate
 
-# a rate low enough that a take of a minute stays a few kilobytes
-RATE = 100
+# a rate low enough that a take of a minute stays a few tens of kilobytes,
+# and high enough that `EDGE_FADE_S` spans more than one frame
+RATE = 400
 SHA = {"base": "a" * 40, "cand": "b" * 40}
 
 
-def write_take(path, seconds, changed=()):
-    """A stereo 16-bit take of silence, but for one frame a second in each of
-    the `changed` seconds."""
-    data = bytearray(seconds * RATE * 4)
+def write_take(path, seconds, changed=(), level=0):
+    """A stereo 16-bit take holding `level`, but for one frame a second in
+    each of the `changed` seconds."""
+    data = array.array("h", [level] * (seconds * RATE * 2))
     for s in changed:
-        data[s * RATE * 4] = 1
+        data[s * RATE * 2] += 1
+    data = data.tobytes()
     with wave.open(str(path), "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
@@ -73,7 +83,12 @@ class Offset(unittest.TestCase):
         self.assertIsNone(offset(*self.pair(CLIP_S - 1, [0]), random.Random(0)))
 
 
-class Planned(unittest.TestCase):
+class Batch(unittest.TestCase):
+    """A batch of a hiphop and a rain pair that differ, each a take holding
+    `LEVEL`, and a sleep pair that doesn't."""
+
+    LEVEL = 1000
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.batch = Path(self.tmp.name) / "batch"
@@ -83,11 +98,17 @@ class Planned(unittest.TestCase):
             (self.batch / side / "COMMIT").write_text(SHA[side] + "\n")
             write_take(self.batch / side / take("sleep"), 60)
         for group in ("hiphop", "rain"):
-            write_take(self.batch / "base" / take(group), 60)
-            write_take(self.batch / "cand" / take(group), 60, [40])
+            write_take(self.batch / "base" / take(group), 60, level=self.LEVEL)
+            write_take(self.batch / "cand" / take(group), 60, [40], self.LEVEL)
 
     def tearDown(self):
         self.tmp.cleanup()
+
+
+class Planned(Batch):
+    def setUp(self):
+        super().setUp()
+        self.out.mkdir()
 
     def test_cuts_each_drawn_pair_into_a_batch_the_judge_reads_and_leaves_out_the_identical(self):
         pairs = planned(self.batch, self.out, 5, random.Random(0))
@@ -106,11 +127,70 @@ class Planned(unittest.TestCase):
     def test_stops_at_the_count(self):
         self.assertEqual(len(planned(self.batch, self.out, 1, random.Random(0))), 1)
 
+    def test_a_clip_fades_in_and_out_as_a_take_does(self):
+        name = planned(self.batch, self.out, 1, random.Random(0))[0]["name"]
+        _, data = frames(self.out / "base" / name)
+        left = array.array("h", data)[::2]
+        edge = int(EDGE_FADE_S * RATE)
+        self.assertEqual((left[0], left[-1]), (0, 0))
+        self.assertTrue(0 < left[edge // 2] < self.LEVEL, left[: edge + 1])
+        self.assertEqual(set(left[edge:-edge]), {self.LEVEL})
+
+    def test_fades_over_the_takes_own_edge(self):
+        root = Path(__file__).resolve().parents[4]
+        rust = re.search(r"const EDGE_FADE_S: f64 = ([\d.]+);", (root / "examples/common/batch.rs").read_text())
+        self.assertIsNotNone(rust, "no EDGE_FADE_S in examples/common/batch.rs")
+        self.assertEqual(EDGE_FADE_S, float(rust[1]))
+
+
+class Listening(Batch):
+    def sit(self, *answers, batch=None):
+        """`listen` over the batch into `self.out`, each prompt answered in
+        turn; an exception among them is raised at its prompt."""
+        args = Namespace(dir=batch or self.batch, out=self.out, pairs=5)
+        quiet = contextlib.redirect_stdout(io.StringIO())
+        with quiet, mock.patch("ab_listen.shutil.which", return_value=None), mock.patch("builtins.input", side_effect=answers) as asked:
+            listen(args)
+        return asked.call_count
+
+    def record(self):
+        return json.loads((self.out / LISTENED).read_text())
+
+    def test_records_each_verdict_unblinded(self):
+        self.sit("a", "", "b", "warm")
+        for p, pick in zip(self.record()["pairs"], "ab"):
+            self.assertEqual(p["verdict"], "cand" if pick == p["cand_side"] else "base")
+        self.assertEqual(self.record()["pairs"][1]["note"], "warm")
+
+    def test_a_rerun_asks_only_the_pairs_left(self):
+        self.sit("s", "", KeyboardInterrupt())
+        self.assertEqual(self.sit("s", ""), 2)
+        self.assertEqual([p["verdict"] for p in self.record()["pairs"]], ["same", "same"])
+
+    def test_refuses_another_batchs_sitting(self):
+        self.sit("s", "", "s", "")
+        other = Path(self.tmp.name) / "other"
+        self.batch.rename(other)
+        with self.assertRaises(SystemExit):
+            self.sit(batch=other)
+
+    def test_a_plan_that_stops_leaves_no_sitting_behind(self):
+        for group in ("hiphop", "rain"):
+            (self.batch / "cand" / take(group)).unlink()
+        with self.assertRaises(SystemExit):
+            self.sit()
+        self.assertFalse(self.out.exists())
+
+    def test_refuses_an_out_that_holds_no_sitting(self):
+        self.out.mkdir()
+        with self.assertRaises(SystemExit):
+            self.sit()
+
 
 class Agreement(unittest.TestCase):
     @staticmethod
     def judged(gains):
-        return [{"take": take("hiphop", i).removesuffix(".wav"), "identical": False, "gains": g} for i, g in enumerate(gains)]
+        return [{"take": take_of(take("hiphop", i)), "identical": False, "gains": g} for i, g in enumerate(gains)]
 
     @staticmethod
     def listened(verdicts):
@@ -137,6 +217,21 @@ class Agreement(unittest.TestCase):
         cand = (self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
         base = (self.listened(["base"]), self.judged([{"tunejury": -0.1}]))
         self.assertEqual(agreement([cand, base])["tunejury"]["agree"], 2)
+
+    def test_a_pair_the_judge_never_scored_is_an_error_not_a_skip(self):
+        with self.assertRaises(KeyError):
+            agreement([(self.listened(["cand"]), self.judged([]))])
+
+    def test_reads_each_sitting_and_the_record_the_judge_wrote_beside_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / LISTENED).write_text(json.dumps({"pairs": self.listened(["cand"])}))
+            record = {"table": "", "overall": "INSUFFICIENT", "pairs": self.judged([{"audiobox_ce": 0.1}])}
+            (out / VERDICT).write_text(json.dumps(published(record, {})))
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                agree(Namespace(outs=[out]))
+        self.assertRegex(printed.getvalue(), r"audiobox_ce +1/1 ")
 
 
 if __name__ == "__main__":

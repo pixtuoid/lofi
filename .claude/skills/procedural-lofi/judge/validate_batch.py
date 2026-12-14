@@ -29,6 +29,12 @@ sys.dont_write_bytecode = True
 # equal names there would pair two takes
 NAME = re.compile(r"gen_(?P<group>[a-z]+)_(?P<mix>[a-z]+)_(?P<style>[a-z]+)_\d+\.wav")
 
+
+def take_of(name):
+    """The take a judge's record names for the wav `name`."""
+    return name.removesuffix(".wav")
+
+
 COMMIT = re.compile(r"[0-9a-f]{40}\n?")
 
 # the pairs a staged batch left behind as byte-identical, one name a line

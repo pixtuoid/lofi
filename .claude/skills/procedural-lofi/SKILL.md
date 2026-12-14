@@ -208,8 +208,10 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    $J/bin/python $S/scripts/ab_judge.py DIR --refs REFS
    ```
    The owner's blind listen is optional and, when given, overrides the judge. A sitting hears
-   `ab_listen.py`'s `PAIRS` clips of the batch; the judge scoring those same clips measures how often each
-   judge sides with the owner, over every sitting:
+   `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side; the judge scoring those same clips
+   measures how often each judge sides with the owner, over every sitting. Its verdict on a sitting's few
+   pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is expected, and `agreement` reads
+   each pair's gains alone:
    ```bash
    python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
    (cd $S/judge && uvx --from "modal==$(sed -nE 's/^modal==([^ ]+).*/\1/p' modal-requirements.txt)" modal run modal_judge.py::judge \
