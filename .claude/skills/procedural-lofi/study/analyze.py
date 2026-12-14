@@ -406,7 +406,7 @@ def one(key):
     import numpy as np
 
     root = Path(STUDY) / "stems" / key
-    powers = json.loads((root / "done").read_text())
+    powers = json.loads((root / "done").read_text())["powers"]
     mix = bounce(root, ("drums", "bass", "other", "vocals"), f"/tmp/{key}-mix.wav")
     pitched = bounce(root, ("bass", "other"), f"/tmp/{key}-pitched.wav")
     drums = stem(root, "drums")

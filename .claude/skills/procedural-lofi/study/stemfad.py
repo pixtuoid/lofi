@@ -86,7 +86,7 @@ def run(corpus: str, out: str, prefix: str = ""):
     for part in embed.map(batches):
         frames.update(part)
     for key in frames:
-        if not has_kit(json.loads(b"".join(study.read_file(f"/stems/{key}/done")))):
+        if not has_kit(json.loads(b"".join(study.read_file(f"/stems/{key}/done")))["powers"]):
             frames[key].pop("drums", None)
     refs = sorted(k for k in frames if k.startswith(refs_prefix))
     if not refs:

@@ -25,14 +25,22 @@ CONCURRENT = 8
 TIMEOUT_S = 1800
 CPU = 4.0
 MEMORY_MIB = 16384
-SHIFTS = 1
+# apply_model offsets the mix by an unseeded random draw per shift and averages
+# the shifts (demucs/apply.py, v4.0.1): one shift averages nothing, so it only
+# made two splits of one take differ, and a card read the draw as the sound
+SHIFTS = 0
 OVERLAP = 0.25
+# a stem directory's `done` records it: stems split another way are split
+# again, never read as this split's
+SPLIT = {"model": MODEL, "shifts": SHIFTS, "overlap": OVERLAP}
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "libsndfile1")
     .pip_install("torch==2.0.1", "torchaudio==2.0.2", "demucs==4.0.1", "soundfile==0.12.1", "numpy<2")
-    .env({"TORCH_HOME": f"{STUDY}/torch"})
+    # torch.use_deterministic_algorithms's requirement for cuBLAS
+    # (https://pytorch.org/docs/2.0/notes/randomness.html)
+    .env({"TORCH_HOME": f"{STUDY}/torch", "CUBLAS_WORKSPACE_CONFIG": ":4096:8"})
 )
 app = modal.App("lofi-study", image=image)
 refs = modal.Volume.from_name("lofi-judge-refs")
@@ -53,8 +61,12 @@ def split_one(job):
 
     key, source = job
     out = Path(STUDY) / "stems" / key
-    if (out / "done").exists():
+    done = out / "done"
+    if done.exists() and json.loads(done.read_text()).get("split") == SPLIT:
         return {"key": key, "skipped": True}
+    # cuDNN and cuBLAS otherwise pick kernels whose sums differ run to run, so
+    # one take's stems would too; an op with no deterministic kernel raises
+    torch.use_deterministic_algorithms(True)
     model = get_model(MODEL)
     model.cuda().eval()
     data, rate = sf.read(source, dtype="float32", always_2d=True)
@@ -69,7 +81,7 @@ def split_one(job):
     for stem, audio in zip(model.sources, sources):
         sf.write(out / f"{stem}.flac", audio.T, model.samplerate, subtype="PCM_24")
         powers[stem] = float(np.mean(audio**2))
-    (out / "done").write_text(json.dumps(powers) + "\n")
+    done.write_text(json.dumps({"split": SPLIT, "powers": powers}) + "\n")
     study.commit()
     return {"key": key, "powers": powers}
 
