@@ -35,13 +35,9 @@ pub(super) fn ep_pluck_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> V
         .collect()
 }
 
-/// One mode of a struck drum, ringing at `db` under its drum's loudest and
-/// falling at `rate` a second: the second-order section a modal model gives
-/// each mode, in which "each second-order filter implements one ringing
-/// partial overtone in response to an excitation"
-/// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>): the
-/// band-pass `s / ((s + rate)² + ω²)`, whose impulse response is
-/// `e^(-rate·t)·(cos ωt - (rate/ω)·sin ωt)`.
+/// One mode of the recorded kit's drum, as it rang there: at `db` under the
+/// body's loudest mode, falling at `rate` a second. A hit rings it as a
+/// [`Partial`], at its [`Body`]'s level and pace.
 #[derive(Clone, Copy)]
 struct Mode {
     hz: f32,
@@ -158,8 +154,12 @@ fn choke(hit: &mut [f32], sr: u32) {
     }
 }
 
-/// A [`Mode`] at its hit's level and pace: its section's impulse response
-/// at `amp`.
+/// A [`Mode`] at its hit's level and pace, as the second-order section a
+/// modal model gives each mode, in which "each second-order filter
+/// implements one ringing partial overtone in response to an excitation"
+/// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>): the
+/// band-pass `s / ((s + rate)² + w²)`, whose impulse response
+/// `e^(-rate·t)·(cos wt - (rate/w)·sin wt)` it rings at `amp`.
 struct Partial {
     amp: f32,
     w: f32,
