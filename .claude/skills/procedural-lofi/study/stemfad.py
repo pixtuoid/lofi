@@ -114,7 +114,7 @@ def run(corpus: str, out: str, prefix: str = ""):
         target = stats(np.concatenate(known))
         rows = {k: distance(target, stats(np.array(frames[k][name]))) for k in frames if k not in train and name in frames[k]}
         for key, value in rows.items():
-            by_track.setdefault(key, {})[name] = value
+            by_track.setdefault(key, {"split_id": ID})[name] = value
         groups = {"held": [v for k, v in rows.items() if k in held],
                   "takes": [v for k, v in rows.items() if prefix and k.startswith(prefix)]}
         print(name, {g: (round(float(np.median(v)), 3), len(v)) for g, v in groups.items() if v})

@@ -218,7 +218,7 @@ class Scorecard(unittest.TestCase):
         committed = json.loads(TARGETS.read_text())
         self.assertTrue(committed)
         for style, entry in committed.items():
-            self.assertEqual(entry["split"], ID, style)
+            self.assertEqual(entry["split_id"], ID, style)
 
     def test_every_styles_committed_targets_cover_every_row_in_order(self):
         committed = json.loads(TARGETS.read_text())
@@ -240,8 +240,8 @@ class Scorecard(unittest.TestCase):
             refs = Path(tmp, "refs")
             refs.mkdir()
             files = {
-                "study-sleep.json": {f"sleep-{i:03d}": {"powers": KIT, "tempo": t, "split": "s"} for i, t in enumerate((70, 75, 80, 85))}
-                | {"jazz-000": {"powers": KIT, "tempo": 500, "split": "j"}},
+                "study-sleep.json": {f"sleep-{i:03d}": {"powers": KIT, "tempo": t, "split_id": "s"} for i, t in enumerate((70, 75, 80, 85))}
+                | {"jazz-000": {"powers": KIT, "tempo": 500, "split_id": "j"}},
                 "timbre.json": {},
                 "basstone.json": {},
                 "stemfad.json": {},
@@ -252,28 +252,41 @@ class Scorecard(unittest.TestCase):
                 main(["targets", "sleep", str(refs)])
             made = json.loads(committed.read_text())
         self.assertEqual(made["other"], {"kept": {}})
-        self.assertEqual(made["sleep"]["split"], "s")
+        self.assertEqual(made["sleep"]["split_id"], "s")
         self.assertEqual(made["sleep"]["layers"]["2 rhythm"]["tempo bpm"], [73.75, 77.5, 81.25])
 
-    def test_targets_refuse_tracks_measured_from_stems_split_more_than_one_way(self):
+    def test_targets_refuse_tracks_whose_measures_come_from_stems_split_more_than_one_way(self):
+        # each measuring script writes its own file into DIR, so one run's
+        # file can sit beside another split's
         with tempfile.TemporaryDirectory() as tmp:
             committed = Path(tmp, "targets.json")
-            rows = {"sleep-000": {"powers": KIT, "split": "s"}, "sleep-001": {"powers": KIT, "split": "t"}}
-            for name, held in (("study-sleep.json", rows), ("timbre.json", {}), ("basstone.json", {}), ("stemfad.json", {})):
+            files = {
+                "study-sleep.json": {"sleep-000": {"powers": KIT, "split_id": "s"}},
+                "timbre.json": {},
+                "basstone.json": {"sleep-000": {"split_id": "t"}},
+                "stemfad.json": {},
+            }
+            for name, held in files.items():
                 Path(tmp, name).write_text(json.dumps(held))
             with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "targets.sh"):
                 main(["targets", "sleep", tmp])
             self.assertFalse(committed.exists())
 
     def test_a_card_refuses_takes_measured_from_stems_split_another_way_than_its_targets(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            committed = Path(tmp, "targets.json")
-            committed.write_text(json.dumps({"sleep": {"split": "s", "layers": {}}}))
-            rows = {"take-0": {"split": "s"}, "take-1": {"split": "t"}}
-            for name, held in (("study-take.json", rows), ("timbre.json", {}), ("basstone.json", {}), ("stemfad.json", {})):
-                Path(tmp, name).write_text(json.dumps(held))
-            with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "score.sh"):
-                main(["score", tmp, "take-", "sleep"])
+        for case, (study, fad) in {"all of another split": ("t", "t"), "one file of another split": ("s", "t")}.items():
+            with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
+                committed = Path(tmp, "targets.json")
+                committed.write_text(json.dumps({"sleep": {"split_id": "s", "layers": {}}}))
+                files = {
+                    "study-take.json": {"take-0": {"split_id": study}},
+                    "timbre.json": {},
+                    "basstone.json": {},
+                    "stemfad.json": {"take-0": {"split_id": fad}},
+                }
+                for name, held in files.items():
+                    Path(tmp, name).write_text(json.dumps(held))
+                with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "score.sh"):
+                    main(["score", tmp, "take-", "sleep"])
 
     def test_a_row_its_styles_tracks_never_measure_says_so(self):
         target = {"2 rhythm": {"kicks /bar": None}}
@@ -288,14 +301,14 @@ class Scorecard(unittest.TestCase):
 
     def test_a_card_reads_only_the_prefixs_takes(self):
         def take(tempo, fad):
-            return {"tempo": tempo, "split": ID}, {"drums": fad}
+            return {"tempo": tempo, "split_id": ID}, {"drums": fad, "split_id": ID}
 
         with tempfile.TemporaryDirectory() as tmp:
             mine, other = take(77.0, 0.4), take(500.0, 9.0)
             files = {
                 "study-take-a_.json": {"take-a_0": mine[0]},
                 "timbre.json": {"in/a_0.wav": FIXTURE[TIMBRE]},
-                "basstone.json": {"take-a_0": FIXTURE[BASS], "take-b_0": {"centroid_hz": 9e9}},
+                "basstone.json": {"take-a_0": {**FIXTURE[BASS], "split_id": ID}, "take-b_0": {"centroid_hz": 9e9}},
                 "stemfad.json": {"take-a_0": mine[1], "take-b_0": other[1]},
             }
             for name, rows in files.items():

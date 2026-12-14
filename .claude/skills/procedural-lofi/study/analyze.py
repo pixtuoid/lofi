@@ -428,7 +428,7 @@ def one(key):
     n_bars = max(1, (bar_times.size - 1) // BEATS_PER_BAR)
     row = {
         "key": key,
-        "split": ID,
+        "split_id": ID,
         "powers": powers,
         "tempo": round(tempo, 1),
         "beats": int(beats.size),

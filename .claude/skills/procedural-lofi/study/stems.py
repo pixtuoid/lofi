@@ -56,9 +56,9 @@ def split_one(job):
     out = Path(STUDY) / "stems" / ID / key
     if (out / "done").exists():
         return {"key": key, "skipped": True}
-    # cuDNN and cuBLAS otherwise pick kernels whose sums differ run to run, so
-    # one take's stems would too; an op with no deterministic kernel raises
-    # (https://pytorch.org/docs/2.0/notes/randomness.html)
+    # the algorithm cuDNN, or another CUDA op, runs "may be nondeterministic"
+    # otherwise, so one take's stems would be too; an op with no deterministic
+    # implementation raises (https://pytorch.org/docs/2.0/notes/randomness.html)
     torch.use_deterministic_algorithms(True)
     model = get_model(MODEL)
     model.cuda().eval()

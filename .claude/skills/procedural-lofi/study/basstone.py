@@ -66,6 +66,7 @@ def one(key):
     return key, {
         "shares": shares, "centroid_hz": centroid, "occupancy": float(voiced.mean()),
         "overtone_db": float(10 * np.log10((overtones + LOG_FLOOR) / (fundamental + LOG_FLOOR))),
+        "split_id": ID,
     }
 
 

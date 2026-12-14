@@ -7,8 +7,8 @@ of the card.
   scorecard.py score DIR PREFIX STYLE
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
-them in DIR, into STYLE's entry in `targets.json`: the split their stems came
-from and each row's quartiles, nothing else, so no track is in this public
+them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
+stems came from and each row's quartiles, nothing else, so no track is in this public
 repo, and null for a row none of its tracks measures. `score` reads the takes
 whose keys start with PREFIX, as `score.sh` leaves them in DIR, against
 STYLE's, and refuses targets whose stems were split another way than the
@@ -261,26 +261,26 @@ def measured(folder, prefix):
     }
 
 
-def split(rows):
-    """The split, `stemsplit.ID`, that every one of `rows` was measured from,
-    or None when they weren't all measured from one."""
-    splits = {row.get("split") for row in rows.values()}
-    return splits.pop() if len(splits) == 1 else None
+def split_id(found):
+    """The `stemsplit.ID` of the split every measure in `found` read off stems
+    came from, or None when they didn't all come from one."""
+    ids = {row.get("split_id") for source in (STUDY, BASS, STEMFAD) for row in found[source].values()}
+    return ids.pop() if len(ids) == 1 else None
 
 
 def main(args):
     if args[:1] == ["targets"] and len(args) == 3:
         style, folder = args[1], Path(args[2])
         found = measured(folder, f"{style}-")
-        if split(found[STUDY]) is None:
+        if split_id(found) is None:
             sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = {"split": split(found[STUDY]), "layers": targets(found)}
+        made[style] = {"split_id": split_id(found), "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]
         entry, found = load(TARGETS)[style], measured(folder, prefix)
-        if split(found[STUDY]) != entry["split"]:
+        if split_id(found) != entry["split_id"]:
             sys.exit(f"{prefix}'s stems were split another way than {style}'s tracks': score.sh measures takes, and targets.sh tracks, under this checkout's split")
         show(card(entry["layers"], found))
     else:
