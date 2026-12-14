@@ -277,14 +277,32 @@ pub(crate) fn bandpass_at(buf: &[f32], lo_hz: f32, hi_hz: f32, sr: u32) -> Vec<f
         lo_hz <= hi_hz,
         "a band-pass keeps the band from lo_hz up to hi_hz"
     );
+    shaped_at(buf, sr, |f| if f < lo_hz || f > hi_hz { 0.0 } else { 1.0 })
+}
+
+/// `buf` through the analog second-order band-pass `(s/Q) / (s² + s/Q + 1)`,
+/// its magnitude at each bin applied as [`shaped_at`] does: centered on the
+/// geometric mean of `lo_hz` and `hi_hz`, which are its -3 dB edges, and
+/// falling 6 dB an octave past them, the slope of a drum machine's analogue
+/// noise filter where a brickwall cuts.
+pub(crate) fn soft_bandpass_at(buf: &[f32], lo_hz: f32, hi_hz: f32, sr: u32) -> Vec<f32> {
+    let center = (lo_hz * hi_hz).sqrt();
+    let q = center / (hi_hz - lo_hz);
+    shaped_at(buf, sr, |f| {
+        let off = q * (f / center - center / f);
+        (1.0 + off * off).sqrt().recip()
+    })
+}
+
+/// `buf` with each bin of its spectrum scaled by `gain` at the bin's
+/// frequency at `sr`: zero-phase, and padded as [`bandpass`] says.
+fn shaped_at(buf: &[f32], sr: u32, gain: impl Fn(f32) -> f32) -> Vec<f32> {
     let (mut re, mut im, tw, hz_per_bin) = forward_spectrum(buf, sr);
     let n = 2 * tw.len();
     for (k, (r, i)) in re.iter_mut().zip(&mut im).enumerate() {
-        let f = bin_freq(k, n, hz_per_bin);
-        if f < lo_hz || f > hi_hz {
-            *r = 0.0;
-            *i = 0.0;
-        }
+        let g = gain(bin_freq(k, n, hz_per_bin));
+        *r *= g;
+        *i *= g;
     }
     let mut out = signal(&re, &im, &tw);
     out.truncate(buf.len());
@@ -299,10 +317,6 @@ pub(crate) fn bandpass_at(buf: &[f32], lo_hz: f32, hi_hz: f32, sr: u32) -> Vec<f
 #[must_use]
 pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
     bandpass(buf, 0.0, cutoff_hz)
-}
-
-pub(crate) fn highpass(buf: &[f32], cutoff_hz: f32, sr: u32) -> Vec<f32> {
-    bandpass_at(buf, cutoff_hz, sr as f32, sr)
 }
 
 /// Tape wow/flutter — resample `buf` along a sinusoidally warped time axis
@@ -672,6 +686,29 @@ mod tests {
         let killed = bandpass_at(&t, hz - 200.0, hz - 20.0, sr);
         assert!(rms(&kept) > 0.5, "in-band tone survives at {sr}");
         assert!(rms(&killed) < 0.01, "out-of-band tone dies at {sr}");
+    }
+
+    #[test]
+    fn a_soft_band_pass_passes_its_center_and_halves_its_edges() {
+        // each tone sits on a bin of the block, a whole number of cycles in
+        // it, so it passes at the band's gain at its own frequency alone
+        let n: usize = 1 << 16;
+        let power = |v: &[f32]| v.iter().map(|x| x * x).sum::<f32>();
+        for sr in [SAMPLE_RATE, 48_000] {
+            let bin = |k: usize| k as f32 * sr as f32 / n as f32;
+            let (lo, hi) = (bin(1024), bin(4096));
+            for (k, want) in [(2048, 1.0), (1024, 0.5), (4096, 0.5)] {
+                let tone: Vec<f32> = (0..n)
+                    .map(|i| (std::f32::consts::TAU * ((k * i) % n) as f32 / n as f32).sin())
+                    .collect();
+                let got = power(&soft_bandpass_at(&tone, lo, hi, sr)) / power(&tone);
+                assert!(
+                    (got - want).abs() < 1e-3,
+                    "{} Hz at {sr}: {got} of its power, not {want}",
+                    bin(k)
+                );
+            }
+        }
     }
 
     #[test]

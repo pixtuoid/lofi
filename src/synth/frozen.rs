@@ -66,8 +66,8 @@ pub(crate) fn stem_keys() -> Vec<f32> {
 }
 
 /// The day-1 anchor's kick/snare/swung-hat groove, its hat velocities the
-/// frozen score's, through the shipped drums' core; the kick's and snare's
-/// NOISE is fresh each hit, and a hat is the fixed metallic hash.
+/// frozen score's, through the shipped drums' core; every hit's NOISE is
+/// fresh.
 pub(crate) fn stem_drums(rng: &mut NoiseStream) -> Vec<f32> {
     let swing = 0.10 * beat_s();
     let hit = |at, kind, gain| Hit { at, kind, gain };
@@ -262,8 +262,8 @@ mod tests {
             (
                 "drums",
                 stem_drums(&mut NoiseStream::new(4)),
-                142.8,
-                &[(62.5, 125.0, 0.615), (125.0, 250.0, 0.026)],
+                202.9,
+                &[(62.5, 125.0, 0.523), (125.0, 250.0, 0.097)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
@@ -345,9 +345,9 @@ mod tests {
             (
                 "night_drums",
                 night_drums(&mut NoiseStream::new(4)),
-                76.5,
+                152.8,
                 0.15,
-                &[(62.0, 125.0, 0.700), (125.0, 250.0, 0.008)],
+                &[(62.0, 125.0, 0.592), (125.0, 250.0, 0.085)],
             ),
         ];
         for (name, buf, ref_centroid, tol, bands) in cases {
@@ -397,9 +397,9 @@ mod tests {
             (
                 "day2_drums",
                 day_take_drums(&score::DAY2, &mut NoiseStream::new(4)),
-                156.6,
+                210.2,
                 0.15,
-                &[(62.5, 125.0, 0.615), (125.0, 250.0, 0.034)],
+                &[(62.5, 125.0, 0.524), (125.0, 250.0, 0.099)],
             ),
             (
                 "day3_pad",
@@ -426,9 +426,9 @@ mod tests {
             (
                 "day3_drums",
                 day_take_drums(&score::DAY3, &mut NoiseStream::new(4)),
-                123.3,
+                186.1,
                 0.15,
-                &[(62.5, 125.0, 0.635), (125.0, 250.0, 0.022)],
+                &[(62.5, 125.0, 0.545), (125.0, 250.0, 0.093)],
             ),
         ];
         for (name, buf, ref_centroid, tol, bands) in cases {
