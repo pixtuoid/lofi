@@ -239,9 +239,9 @@ mod tests {
 
     #[test]
     fn musical_stems_match_the_ratified_p3_fingerprints() {
-        // reference = the ratified composition measured on the python FLOAT
-        // chain, NOT the wav files — write_wav's stereo interleave + soft clip
-        // once poisoned these numbers.
+        // reference = each stem measured on its FLOAT chain, NOT the wav
+        // files — write_wav's stereo interleave + soft clip once poisoned
+        // these numbers.
         type Case = (&'static str, Vec<f32>, f32, &'static [(f32, f32, f32)]);
         let cases: [Case; 4] = [
             (
