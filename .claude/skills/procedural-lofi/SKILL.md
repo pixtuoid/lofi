@@ -196,7 +196,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 5. Render the batch the judge scores (`cargo run --release --example lofi_audition -- --batch
    judge`; `--engine whole --solo sparkle` isolates a lane) → `ab_judge.py` gates it → tighten
    or ship. A change to a shipped sound renders it at the merge-base (`git merge-base origin/main HEAD`) into `DIR/base` and at
-   the branch into `DIR/cand`, DIR durable and outside the repo (`~/Desktop/lofi-listen/<change>`),
+   the branch into `DIR/cand`, DIR durable and outside the repo (`~/Developer/pixtuoid/lofi-listen/<change>`),
    each from a clean tree with its `git rev-parse HEAD` in `DIR/{base,cand}/COMMIT`, and
    `ab_judge.py` gates them (its header holds each measure's blind spots; `verdict.judged` holds the verdict rule)
    against REFS, which holds each style's private corpus at REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never
@@ -207,8 +207,15 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    uvx --from "uv==$(sed -nE 's/^uv==([^ ]+).*/\1/p' $S/judge/modal-requirements.txt)" uv pip install --python $J/bin/python --require-hashes -r $L --build-constraints $L --require-build-hashes
    $J/bin/python $S/scripts/ab_judge.py DIR --refs REFS
    ```
-   The owner's blind listen is optional and, when given, overrides the judge:
-   `python3 .claude/skills/procedural-lofi/scripts/ab_listen.py DIR --out DIR/verdict.json`.
+   The owner's blind listen is optional and, when given, overrides the judge. A sitting hears
+   `ab_listen.py`'s `PAIRS` clips of the batch; the judge scoring those same clips measures how often each
+   judge sides with the owner, over every sitting:
+   ```bash
+   python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
+   (cd $S/judge && uvx --from "modal==$(sed -nE 's/^modal==([^ ]+).*/\1/p' modal-requirements.txt)" modal run modal_judge.py::judge \
+     --batch DIR/sitting-1 --base "$(cat DIR/base/COMMIT)" --cand "$(cat DIR/cand/COMMIT)" --out DIR/sitting-1)
+   python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR2/sitting-1 ...]
+   ```
 
 Mix LANES stay instrument-blind (`stream::master::lane_gain` sees lanes, never voices; a
 consumer sets `Controls` and receives `Frame`s) — a lane is a busy-ness ROLE, an instrument a
