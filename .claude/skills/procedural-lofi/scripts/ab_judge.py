@@ -7,7 +7,7 @@ real lofi, describes each pair, and writes the verdict.
 
 Usage: $J/bin/python ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--score-identical]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
-  DIR/judge.json and prints its table.
+  `judge_local.RECORD` into DIR and prints its table.
   REFS holds each style's reference corpus at REFS/STYLE: audio/ and its
   manifest.json of sha256s. A take is read against the corpus of the style
   its name carries.
@@ -92,8 +92,8 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 # `judge/` sits beside `scripts/` here and in the Modal image alike
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
-from judge_local import environment, merged
-from validate_batch import NAME, Invalid, scored, validate
+from judge_local import RECORD, environment, merged
+from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import GUARD, JUDGES, PANEL, exit_message, judged
 
 # each checkpoint at the revision this judge was ratified on
@@ -687,7 +687,7 @@ def main():
     commits = {"base": read_commit(base_dir), "cand": read_commit(cand_dir)}
     seat, rows = merged(shards, changed)
     pairs = [
-        {"take": n.removesuffix(".wav"), **NAME.fullmatch(n).groupdict(), "identical": n not in changed, **rows.get(n, {})}
+        {"take": take_of(n), **NAME.fullmatch(n).groupdict(), "identical": n not in changed, **rows.get(n, {})}
         for n in paired
     ]
     record = {"dir": str(args.dir.resolve()), "commits": commits, "floor_re_take_db": FLOOR_RE_TAKE_DB, **seat}
@@ -717,7 +717,7 @@ def main():
         dissent=result["dissent"],
         overall=result["overall"],
     )
-    # built once, so judge.json's table is the one printed
+    # built once, so the record's table is the one printed
     table = []
     width = max([len("take"), *(len(p["take"].removeprefix("gen_")) for p in pairs)])
     table.append(f"\n{'take':<{width}}" + "".join(f" {'d' + LABELS[j]:>6}" for j in JUDGES) + f" {'max|dB|':>8} {'@Hz':>6}"
@@ -776,9 +776,9 @@ def main():
                 f" ±{TO_EXPLAIN_DB:g} dB, median {t['median_db']:+.1f} ({t['min_db']:+.1f}..{t['max_db']:+.1f})"
             )
     record["table"] = "\n".join(table)
-    (args.dir / "judge.json").write_text(json.dumps(record, indent=1) + "\n")
+    (args.dir / RECORD).write_text(json.dumps(record, indent=1) + "\n")
     print(record["table"])
-    print(f"\nverdict: {result['overall']}  ({args.dir / 'judge.json'})")
+    print(f"\nverdict: {result['overall']}  ({args.dir / RECORD})")
     if failure := exit_message(result):
         sys.exit(failure)
 

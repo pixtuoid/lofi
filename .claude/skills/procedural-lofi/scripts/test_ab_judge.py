@@ -37,7 +37,7 @@ from ab_judge import (
     stats_file,
     windows,
 )
-from judge_local import environment
+from judge_local import RECORD, environment
 from scipy import signal
 from verdict import GUARD, JUDGES, PANEL
 
@@ -310,12 +310,12 @@ class Shards(unittest.TestCase):
             try:
                 main()
             except SystemExit:
-                pass  # too few pairs to pass, which `judge.json` still records
+                pass  # too few pairs to pass, which `RECORD` still records
 
     def test_shards_merged_judge_what_one_run_judges(self):
         self.run_judge()
-        whole = json.loads((self.batch / "judge.json").read_text())
-        (self.batch / "judge.json").unlink()
+        whole = json.loads((self.batch / RECORD).read_text())
+        (self.batch / RECORD).unlink()
         rows = [self.batch.parent / f"{self.batch.name}-{i}.json" for i in range(2)]
         self.addCleanup(lambda: [r.unlink(missing_ok=True) for r in rows])
         self.run_judge("--shard", str(rows[0]), self.NAMES[2], self.NAMES[0])
@@ -325,18 +325,18 @@ class Shards(unittest.TestCase):
         shards = [json.loads(r.read_text()) for r in rows]
         plan.write_text(json.dumps({"paired": self.NAMES, "changed": self.NAMES, "shards": shards}))
         self.run_judge("--merge", str(plan))
-        self.assertEqual(json.loads((self.batch / "judge.json").read_text()), whole)
+        self.assertEqual(json.loads((self.batch / RECORD).read_text()), whole)
 
     def test_a_shard_scores_its_takes_and_judges_nothing(self):
         rows = self.batch / "rows.json"
         self.run_judge("--shard", str(rows), self.NAMES[0])
         shard = json.loads(rows.read_text())
         self.assertEqual(list(shard["rows"]), self.NAMES[:1])
-        self.assertFalse((self.batch / "judge.json").exists())
+        self.assertFalse((self.batch / RECORD).exists())
 
     def test_each_take_is_read_against_its_styles_corpus(self):
         self.run_judge()
-        record = json.loads((self.batch / "judge.json").read_text())
+        record = json.loads((self.batch / RECORD).read_text())
         self.assertEqual(set(record["corpora"]), set(self.FAD))
         for p in record["pairs"]:
             self.assertEqual(p["base"]["scores"][GUARD], self.FAD[p["style"]], p["take"])
@@ -345,14 +345,14 @@ class Shards(unittest.TestCase):
     def test_a_corpus_scores_its_takes_by_the_judges_it_seats_alone(self):
         self.screens["sleep"] = self.screen("audiobox_ce")
         self.run_judge()
-        for p in json.loads((self.batch / "judge.json").read_text())["pairs"]:
+        for p in json.loads((self.batch / RECORD).read_text())["pairs"]:
             seated = {"tunejury", GUARD} if p["style"] == "sleep" else set(JUDGES)
             self.assertEqual(set(p["base"]["scores"]), seated, p["take"])
 
     def test_a_corpus_that_seats_no_judge_judges_nothing(self):
         self.screens["sleep"] = self.screen(*PANEL)
         self.run_judge()
-        self.assertFalse((self.batch / "judge.json").exists())
+        self.assertFalse((self.batch / RECORD).exists())
 
     def test_each_corpus_takes_its_own_styles_takes_level(self):
         # the sleep take twice as loud on both sides, so a level pooled over

@@ -3,6 +3,7 @@
 
 import contextlib
 import io
+import json
 import re
 import shutil
 import sys
@@ -13,11 +14,13 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from judge_local import (
+    JUDGED,
     NOT_A_SCORE,
     SHARDS,
     batch_key,
     dealt,
     exit_code,
+    judged_pairs,
     merged,
     published,
     redact,
@@ -228,6 +231,20 @@ class Publishing(unittest.TestCase):
         )
 
 
+class Reading(unittest.TestCase):
+    def test_reads_the_pairs_of_the_record_a_run_wrote(self):
+        pairs = [{"take": "gen_hiphop_busy_hiphop_000", "identical": False, "gains": {"fad": 0.1}}]
+        with tempfile.TemporaryDirectory() as out:
+            (Path(out) / JUDGED).write_text(json.dumps(published({"table": "", "overall": "PASS", "pairs": pairs}, {})))
+            self.assertEqual(judged_pairs(out), pairs)
+
+    def test_a_run_that_scored_nothing_ends_the_reader_with_its_outcome(self):
+        with tempfile.TemporaryDirectory() as out:
+            (Path(out) / JUDGED).write_text(json.dumps({"outcome": "infra failure", "message": "a shard failed"}))
+            with self.assertRaisesRegex(SystemExit, "infra failure"):
+                judged_pairs(out)
+
+
 class Dealing(unittest.TestCase):
     def test_every_pair_goes_to_one_shard_of_the_most_a_batch_takes(self):
         pairs = [f"gen_hiphop_empty_hiphop_{i:03}.wav" for i in range(95)]
@@ -294,6 +311,10 @@ class RustCopies(unittest.TestCase):
         self.assertEqual(int(py[1]), int(rust[1].replace("_", "")))
 
 
+class WorkflowCopies(unittest.TestCase):
+    def test_the_only_json_the_workflow_names_is_the_judges_result(self):
+        yml = Path(__file__).resolve().parents[4] / ".github/workflows/judge.yml"
+        self.assertEqual(set(re.findall(r"/([\w.-]+\.json)\b", yml.read_text())), {JUDGED})
 
 
 class Replaced(unittest.TestCase):
