@@ -196,7 +196,7 @@ impl Score {
         self.bar_s() * GEN_LOOP_BARS as f32
     }
 
-    /// A phrase's length in seconds, [`PHRASE_BARS`] at the score's tempo:
+    /// A phrase's length in seconds, `PHRASE_BARS` at the score's tempo:
     /// what a song's tails rest within and a measurement spans, a length the
     /// loop's growing leaves alone.
     pub fn phrase_secs(&self) -> f32 {

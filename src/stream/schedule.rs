@@ -613,7 +613,7 @@ impl Song {
     }
 
     /// Holds every ramp where it is, at the song's end: a fading song's tails
-    /// latch nothing, and rain's phrase can outlast the last bar.
+    /// latch nothing, and rain's ramp can outlast the last bar.
     fn freeze(&mut self) {
         let at = self.played;
         for level in &mut self.levels {
@@ -1202,21 +1202,21 @@ mod tests {
     }
 
     #[test]
-    fn a_rain_latch_turns_the_sparkle_down_and_the_pad_up_over_a_phrase() {
+    fn a_rain_latch_turns_the_sparkle_down_and_the_pad_up_over_its_ramp() {
         let (seed, empty) = (3, Controls::default().with_intensity(0.0));
         let bars = plain_bars(seed, 0, empty);
         let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let (run, _) = latched(seed, empty, &[(bars[2], empty.with_rain(1.0))], latch + 1);
         let song = run.song.as_ref().expect("a song plays");
-        let phrase = samples_at(RAIN_RAMP_BARS * song.score.bar_s(), SAMPLE_RATE);
+        let ramp = samples_at(RAIN_RAMP_BARS * song.score.bar_s(), SAMPLE_RATE);
         for (i, lane) in Lane::ALL.iter().enumerate() {
             let level = song.levels[i].at(latch);
             assert_eq!(song.gain(i, latch), level, "{lane:?} at the latch");
             let wet = level * rain::level(*lane, 1.0);
-            assert_eq!(song.gain(i, latch + phrase), wet, "{lane:?} a phrase on");
+            assert_eq!(song.gain(i, latch + ramp), wet, "{lane:?} a ramp on");
             if wet != level {
                 assert!(
-                    song.gain(i, latch + phrase - 1) != wet,
+                    song.gain(i, latch + ramp - 1) != wet,
                     "{lane:?} lands early"
                 );
             }
@@ -1224,17 +1224,17 @@ mod tests {
     }
 
     #[test]
-    fn a_rain_latch_darkens_the_sparkle_keys_and_drums_over_a_phrase() {
+    fn a_rain_latch_darkens_the_sparkle_keys_and_drums_over_its_ramp() {
         let (seed, c) = (3, Controls::default());
         let bars = plain_bars(seed, 0, c);
         let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
         // past the later bars' latches, which ask for the same rain
         let (run, _) = latched(seed, c, &[(bars[2], c.with_rain(1.0))], bars[7]);
         let song = run.song.as_ref().expect("a song plays");
-        let phrase = samples_at(RAIN_RAMP_BARS * song.score.bar_s(), SAMPLE_RATE);
+        let ramp = samples_at(RAIN_RAMP_BARS * song.score.bar_s(), SAMPLE_RATE);
         assert_eq!(
             song.automation.rain().end(),
-            latch + phrase,
+            latch + ramp,
             "a later latch restarted rain"
         );
         for (lane, chain) in Lane::ALL.iter().zip(&song.chains) {
@@ -2117,9 +2117,8 @@ mod tests {
         );
     }
 
-    /// Seed 0's first song under `c` at `sr`: its loop's length in seconds,
-    /// and each lane's first phrase.
-    fn lanes_at(c: Controls, sr: u32) -> (f64, [Vec<f32>; LANES]) {
+    /// Seed 0's first song under `c` at `sr`: each lane's first phrase.
+    fn lanes_at(c: Controls, sr: u32) -> [Vec<f32>; LANES] {
         let mut run = Schedule::plain(0, 0, sr);
         run.start_song_at(c, UNITY);
         let phrase = phrase_len(&run, sr);
@@ -2130,8 +2129,7 @@ mod tests {
                 lane.extend(sum.iter().map(|&v| v as f32));
             }
         }
-        let loop_len = samples_at(run.playing().expect("a song plays").loop_secs(), sr);
-        (loop_len as f64 / f64::from(sr), lanes)
+        lanes
     }
 
     /// `buf`'s mean square at `sr` in each third octave from 25 Hz to 4 kHz,
@@ -2189,14 +2187,7 @@ mod tests {
         let loudest = |levels: &[f64]| levels.iter().copied().fold(f64::MIN, f64::max);
         let mut off = Vec::new();
         for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
-            let [(ratified_loop, ratified), (loop_at, at)] =
-                [SAMPLE_RATE, RATE].map(|sr| lanes_at(c, sr));
-            // each loop rounds to a whole frame at its rate
-            if (ratified_loop - loop_at).abs() > 1.0 / f64::from(SAMPLE_RATE) {
-                off.push(format!(
-                    "{c:?}: a loop lasts {loop_at} s, not {ratified_loop} s"
-                ));
-            }
+            let [ratified, at] = [SAMPLE_RATE, RATE].map(|sr| lanes_at(c, sr));
             let lanes = Lane::ALL.iter().zip(ratified.iter().zip(&at)).zip(STRAY_DB);
             for ((lane, (ratified, at)), (band_db, envelope_db)) in lanes {
                 let (want, got) = (

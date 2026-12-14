@@ -335,8 +335,9 @@ pub(crate) fn staged_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> S
     staged
 }
 
-/// `part` over a loop `loop_s` long through its whole-lane core: what
-/// [`render_lane`] brightens, and the frozen takes' parts.
+/// `part` through its whole-lane core, a pad over the bars its chords hold
+/// and any other part over a loop `loop_s` long: what [`render_lane`]
+/// brightens, and the frozen takes' parts.
 pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -> Staged {
     match *part {
         // the generated night pad renders NO baked sub — the bass lane owns that register

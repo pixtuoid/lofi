@@ -602,7 +602,7 @@ mod tests {
     #[test]
     fn render_plays_the_same_frames_however_the_calls_chunk_them() {
         let busy = Controls::default().with_intensity(1.0);
-        // rain asked mid-song, so its phrase-long ramps cross a seam
+        // rain asked mid-song, so its ramps cross a seam
         let order = [
             Controls::default(),
             night().with_rain(1.0),
@@ -1027,7 +1027,7 @@ mod tests {
         let anticipation = crate::synth::samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let boundary = audition::song_len(seed, 0, c);
         // asked at song 0's last latch, so its last bar plays `into` and song
-        // 1 starts under it, while song 0's phrase of rain still ramps
+        // 1 starts under it, while song 0's rain still ramps
         let last = k0[k0.len() - 1] - anticipation;
         let mut playing = Performance::new(seed, c);
         next(&mut playing, last);
