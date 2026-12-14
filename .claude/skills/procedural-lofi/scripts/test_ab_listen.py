@@ -30,10 +30,11 @@ RATE = 400
 SHA = {"base": "a" * 40, "cand": "b" * 40}
 
 
-def write_take(path, seconds, changed=(), level=0):
-    """A stereo 16-bit take holding `level`, but for one more on the left of
-    each of the `changed` frames."""
-    data = array.array("h", [level] * (seconds * RATE * 2))
+def write_take(path, seconds, changed=(), level=0, step=0):
+    """A stereo 16-bit take holding `level` in its first second and `step`
+    more in each second after, but for one more on the left of each of the
+    `changed` frames."""
+    data = array.array("h", [level + step * (f // RATE) for f in range(seconds * RATE) for _ in range(2)])
     for f in changed:
         data[f * 2] += 1
     data = data.tobytes()
@@ -149,6 +150,20 @@ class Planned(Batch):
                 check_wav(clip)
                 with wave.open(str(clip)) as w:
                     self.assertEqual(w.getnframes(), CLIP_S * RATE)
+
+    def test_cuts_both_takes_of_a_pair_from_one_second(self):
+        for side in SHA:
+            write_take(self.batch / side / take("hiphop"), 60, [40 * RATE] if side == "cand" else [], step=1)
+        edge = int(EDGE_FADE_S * RATE)
+        for seed in range(8):
+            out = self.out / str(seed)
+            out.mkdir()
+            planned(self.batch, out, 5, random.Random(seed))
+            base, cand = (array.array("h", frames(out / side / take("hiphop"))[1]) for side in SHA)
+            at = base[2 * RATE] - 1
+            self.assertTrue(at <= 40 < at + CLIP_S, (seed, at))
+            self.assertEqual(list(base[2 * edge : -2 * edge : 2]), [at + f // RATE for f in range(edge, CLIP_S * RATE - edge)])
+            self.assertEqual([i for i, (b, c) in enumerate(zip(base, cand)) if b != c], [2 * (40 - at) * RATE], seed)
 
     def test_plans_a_batch_whose_sides_name_no_commit(self):
         for side in SHA:
@@ -280,12 +295,12 @@ class Cli(unittest.TestCase):
 
 class Agreement(unittest.TestCase):
     @staticmethod
-    def judged(gains, first=0):
-        return [{"take": take_of(take("hiphop", i)), "identical": False, "gains": g} for i, g in enumerate(gains, first)]
+    def judged(gains):
+        return [{"take": take_of(take("hiphop", i)), "identical": False, "gains": g} for i, g in enumerate(gains)]
 
     @staticmethod
-    def listened(verdicts, first=0):
-        return [{"name": take("hiphop", i), "verdict": v} for i, v in enumerate(verdicts, first)]
+    def listened(verdicts):
+        return [{"name": take("hiphop", i), "verdict": v} for i, v in enumerate(verdicts)]
 
     def test_counts_a_judge_with_the_listener_where_its_gain_points_to_the_side_picked(self):
         sitting = (
