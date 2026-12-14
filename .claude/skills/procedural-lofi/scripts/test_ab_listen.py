@@ -18,7 +18,7 @@ from unittest import mock
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from ab_listen import CLIP_S, EDGE_FADE_S, LISTENED, agree, agreement, drawn, frames, listen, offset, planned
+from ab_listen import CLIP_S, EDGE_FADE_S, LISTENED, PAIRS, agree, agreement, drawn, frames, listen, main, offset, planned
 
 sys.path.insert(0, str(HERE.parent / "judge"))
 from judge_local import JUDGED, published
@@ -181,10 +181,13 @@ class Planned(Batch):
 class Listening(Batch):
     def sit(self, *answers, batch=None, pairs=5):
         """`listen` over the batch into `self.out`, each prompt answered in
-        turn; an exception among them is raised at its prompt."""
+        turn and each clip played kept in `self.played` by its slot's file
+        name; an exception among the answers is raised at its prompt."""
         args = Namespace(dir=batch or self.batch, out=self.out, pairs=pairs)
+        self.played = []
         quiet = contextlib.redirect_stdout(io.StringIO())
-        with quiet, mock.patch("ab_listen.shutil.which", return_value=None), mock.patch("builtins.input", side_effect=answers) as asked:
+        heard = mock.patch("ab_listen.play", side_effect=lambda _, path: self.played.append((path.name, path.read_bytes())))
+        with quiet, heard, mock.patch("builtins.input", side_effect=answers) as asked:
             listen(args)
         return asked.call_count
 
@@ -196,6 +199,15 @@ class Listening(Batch):
         for p, pick in zip(self.record()["pairs"], "ab"):
             self.assertEqual(p["verdict"], "cand" if pick == p["cand_slot"] else "base")
         self.assertEqual(self.record()["pairs"][1]["note"], "warm")
+
+    def test_plays_the_candidate_in_its_recorded_slot(self):
+        self.sit("a", "", "b", "")
+        for i, p in enumerate(self.record()["pairs"]):
+            slots = dict(self.played[2 * i : 2 * i + 2])
+            self.assertEqual(sorted(slots), ["A.wav", "B.wav"])
+            for slot, data in slots.items():
+                side = "cand" if slot == f"{p['cand_slot'].upper()}.wav" else "base"
+                self.assertEqual(data, (self.out / side / p["name"]).read_bytes(), (p["name"], slot))
 
     def test_a_rerun_asks_only_the_pairs_left(self):
         self.sit("s", "", KeyboardInterrupt())
@@ -238,6 +250,26 @@ class Listening(Batch):
         self.out.mkdir()
         with self.assertRaises(SystemExit):
             self.sit()
+
+
+class Cli(unittest.TestCase):
+    def run_main(self, *argv):
+        """`main` over `argv`, with each subcommand's handler a mock."""
+        with mock.patch("sys.argv", ["ab_listen.py", *argv]), mock.patch("ab_listen.listen") as sit, mock.patch("ab_listen.agree") as rate:
+            main()
+        return sit, rate
+
+    def test_a_sitting_hears_pairs_pairs_unless_told_how_many(self):
+        sit, rate = self.run_main("listen", "batch", "--out", "out")
+        self.assertEqual(sit.call_args.args[0].pairs, PAIRS)
+        rate.assert_not_called()
+        sit, _ = self.run_main("listen", "batch", "--out", "out", "--pairs", "3")
+        self.assertEqual(sit.call_args.args[0].pairs, 3)
+
+    def test_agreement_reads_the_sittings_named(self):
+        sit, rate = self.run_main("agreement", "out1", "out2")
+        self.assertEqual(rate.call_args.args[0].outs, [Path("out1"), Path("out2")])
+        sit.assert_not_called()
 
 
 class Agreement(unittest.TestCase):

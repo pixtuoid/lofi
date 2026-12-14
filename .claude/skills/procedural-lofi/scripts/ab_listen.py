@@ -6,7 +6,8 @@ turn, cuts both of a pair's takes at one offset into a `CLIP_S` clip each,
 plays the two in a random order with the candidate in a random slot, and
 records every verdict with its unblinding. A pair whose clips are
 byte-identical is never drawn: no ear tells its sides apart. Nor is one a
-sitting beside OUT drew from the same batch: `agreement` counts a pair once.
+sitting beside OUT drew from the same batch: `agreement` refuses a pair two
+sittings of a batch hold.
 
 The clips land in OUT as a batch of their own, base/ and cand/ beside any
 COMMIT the source's sides hold, so the judges score what was heard rather
@@ -61,7 +62,7 @@ def drawn(names, rng, place):
     returns for it: a take of each group in turn, so every group the batch
     holds is heard alike until it runs out of takes `place` places (it
     returns None for one it can't), each group's own order shuffled by
-    `rng`. Lazy, so a sitting reads only the takes it hears."""
+    `rng`. Lazy, so a sitting decodes and searches only the takes it tries."""
     groups = {}
     for name in sorted(names):
         groups.setdefault(NAME.fullmatch(name)["group"], []).append(name)
