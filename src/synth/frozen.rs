@@ -236,6 +236,12 @@ mod tests {
     /// The least 3.5-6.5 kHz share a day drum stem holds with its hats: its
     /// kick's click and its snare alone hold under two thirds of it.
     const HATS_FLOOR: f32 = 0.001;
+    /// How far a stem's band share may stray from its pin: over a platform's
+    /// last-bit `sin` and `exp`, which move the rendered stems (opinion).
+    const BAND_TOLERANCE: f32 = 0.10;
+    /// How far a stem's centroid may stray from its pin, as a share of it,
+    /// for the same reason (opinion).
+    const CENTROID_TOLERANCE: f32 = 0.20;
 
     #[test]
     fn musical_stems_match_the_ratified_p3_fingerprints() {
@@ -273,13 +279,13 @@ mod tests {
         for (name, buf, ref_centroid, bands) in cases {
             let c = centroid_hz(&buf);
             assert!(
-                (c - ref_centroid).abs() <= ref_centroid * 0.20,
+                (c - ref_centroid).abs() <= ref_centroid * CENTROID_TOLERANCE,
                 "{name}: centroid {c:.1} vs ratified {ref_centroid}"
             );
             for &(lo, hi, ref_share) in bands {
                 let s = band_energy_share(&buf, lo, hi);
                 assert!(
-                    (s - ref_share).abs() <= 0.10,
+                    (s - ref_share).abs() <= BAND_TOLERANCE,
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }
@@ -350,13 +356,13 @@ mod tests {
         for (name, buf, ref_centroid, bands) in cases {
             let c = centroid_hz(&buf);
             assert!(
-                (c - ref_centroid).abs() <= ref_centroid * 0.20,
+                (c - ref_centroid).abs() <= ref_centroid * CENTROID_TOLERANCE,
                 "{name}: centroid {c:.1} vs ratified {ref_centroid}"
             );
             for &(lo, hi, ref_share) in bands {
                 let s = band_energy_share(&buf, lo, hi);
                 assert!(
-                    (s - ref_share).abs() <= 0.10,
+                    (s - ref_share).abs() <= BAND_TOLERANCE,
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }
@@ -427,13 +433,13 @@ mod tests {
             );
             let c = centroid_hz(&buf);
             assert!(
-                (c - ref_centroid).abs() <= ref_centroid * 0.20,
+                (c - ref_centroid).abs() <= ref_centroid * CENTROID_TOLERANCE,
                 "{name}: centroid {c:.1} vs ratified {ref_centroid}"
             );
             for &(lo, hi, ref_share) in bands {
                 let s = band_energy_share(&buf, lo, hi);
                 assert!(
-                    (s - ref_share).abs() <= 0.10,
+                    (s - ref_share).abs() <= BAND_TOLERANCE,
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }

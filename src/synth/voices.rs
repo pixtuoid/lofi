@@ -76,9 +76,10 @@ struct Body {
 /// commit that set them measures.
 ///
 /// A hit, its body's ring and its noise's fall alike, rises as
-/// `1 - e^(-t / attack_s)`, with `attack_s` fitted to how the recorded kit's
-/// hits of its kind rise, as the commit that set them measures: a hit struck
-/// in an instant peaked in its first cycle.
+/// `1 - e^(-t / attack_s)`, with `attack_s` fitted to the recorded kit's hits
+/// of its kind, the snare's time to its peak and the hats' first
+/// millisecond, as the commit that set them measures: a hit struck in an
+/// instant peaked in its first cycle.
 struct Drum {
     len_s: f32,
     attack_s: f32,
@@ -711,19 +712,20 @@ mod tests {
         }
     }
 
-    /// The snare and the hats, body and noise alike, rise over their strike:
-    /// a mode or noise struck in an instant peaked in its first cycle.
+    /// The snare and the hats, body and noise alike, rise over their
+    /// `attack_s`: a mode or noise struck in an instant peaked in its first
+    /// cycle.
     #[test]
-    fn the_snare_and_the_hats_rise_over_their_strike() {
+    fn the_snare_and_the_hats_rise_over_their_attack() {
         let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
         let mut rng = NoiseStream::new(2);
         for (name, drum) in [("snare", &SNARE), ("hat", &HAT), ("open hat", &OPEN_HAT)] {
             let hit = drum.hit(&mut rng, SAMPLE_RATE);
-            let at = |strikes: f32| samples_at(strikes * drum.attack_s, SAMPLE_RATE);
+            let at = |attacks: f32| samples_at(attacks * drum.attack_s, SAMPLE_RATE);
             let (first, later) = (rms(&hit[..at(0.25)]), rms(&hit[at(1.0)..at(2.0)]));
             assert!(
                 first < 0.5 * later,
-                "{name}: {first} over its strike's first quarter, {later} over its second"
+                "{name}: {first} over its first quarter attack_s, {later} from one attack_s to two"
             );
         }
     }
