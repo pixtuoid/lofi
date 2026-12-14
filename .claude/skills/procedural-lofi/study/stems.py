@@ -15,32 +15,25 @@ import sys
 from pathlib import Path
 
 import modal
+from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, SPLIT
 
 REFS, STUDY = "/refs", "/study"
-# Rouard et al., ICASSP 2023; "achieves a SDR of 9.00 dB on the MUSDB HQ test
-# set" (https://github.com/facebookresearch/demucs)
-MODEL = "htdemucs_ft"
 # `judge_local.py`'s SHARDS, for its reason: a job this GPU-bound queues past it
 CONCURRENT = 8
 TIMEOUT_S = 1800
 CPU = 4.0
 MEMORY_MIB = 16384
-# apply_model offsets the mix by an unseeded random draw per shift and averages
-# the shifts (demucs/apply.py, v4.0.1): one shift averages nothing, so it only
-# made two splits of one take differ, and a card read the draw as the sound
-SHIFTS = 0
-OVERLAP = 0.25
-# a stem directory's `done` records it: stems split another way are split
-# again, never read as this split's
-SPLIT = {"model": MODEL, "shifts": SHIFTS, "overlap": OVERLAP}
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "libsndfile1")
-    .pip_install("torch==2.0.1", "torchaudio==2.0.2", "demucs==4.0.1", "soundfile==0.12.1", "numpy<2")
+    .pip_install(*PACKAGES)
     # torch.use_deterministic_algorithms's requirement for cuBLAS
     # (https://pytorch.org/docs/2.0/notes/randomness.html)
     .env({"TORCH_HOME": f"{STUDY}/torch", "CUBLAS_WORKSPACE_CONFIG": ":4096:8"})
+    # Modal 1.0 mounts the App's own module alone
+    # (https://modal.com/docs/guide/modal-1-0-migration)
+    .add_local_python_source("stemsplit")
 )
 app = modal.App("lofi-study", image=image)
 refs = modal.Volume.from_name("lofi-judge-refs")
@@ -48,7 +41,7 @@ study = modal.Volume.from_name("lofi-study", create_if_missing=True)
 
 
 @app.function(
-    gpu="T4", cpu=CPU, memory=MEMORY_MIB, timeout=TIMEOUT_S, max_containers=CONCURRENT,
+    gpu=GPU, cpu=CPU, memory=MEMORY_MIB, timeout=TIMEOUT_S, max_containers=CONCURRENT,
     volumes={REFS: refs.with_mount_options(read_only=True), STUDY: study},
 )
 def split_one(job):

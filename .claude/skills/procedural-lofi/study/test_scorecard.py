@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE))
 import scorecard
 from grid import without_grid
 from scorecard import BASS, LAYERS, STEMFAD, STUDY, TARGETS, TIMBRE, card, main, outside_key, path, row, targets
+from stemsplit import SPLIT
 
 # stems' powers with a kit and with only a separation's residue
 KIT = {"drums": 2, "bass": 3, "other": 5}
@@ -213,10 +214,16 @@ class Scorecard(unittest.TestCase):
         made = targets({STUDY: kits, TIMBRE: {}, BASS: {}, STEMFAD: {}})
         self.assertEqual(made["4 source"]["snare centroid Hz"], [900.0, 900.0, 900.0])
 
+    def test_every_styles_committed_targets_were_measured_from_stems_split_as_a_take_is(self):
+        committed = json.loads(TARGETS.read_text())
+        self.assertTrue(committed)
+        for style, entry in committed.items():
+            self.assertEqual(entry["split"], SPLIT, style)
+
     def test_every_styles_committed_targets_cover_every_row_in_order(self):
         committed = json.loads(TARGETS.read_text())
         self.assertTrue(committed)
-        for style, layers in committed.items():
+        for style, layers in ((style, entry["layers"]) for style, entry in committed.items()):
             self.assertEqual(
                 {layer: sorted(rows) for layer, rows in layers.items()},
                 {layer: sorted(label for label, _, _ in rows) for layer, rows in LAYERS},
@@ -245,7 +252,15 @@ class Scorecard(unittest.TestCase):
                 main(["targets", "sleep", str(refs)])
             made = json.loads(committed.read_text())
         self.assertEqual(made["other"], {"kept": {}})
-        self.assertEqual(made["sleep"]["2 rhythm"]["tempo bpm"], [73.75, 77.5, 81.25])
+        self.assertEqual(made["sleep"]["split"], SPLIT)
+        self.assertEqual(made["sleep"]["layers"]["2 rhythm"]["tempo bpm"], [73.75, 77.5, 81.25])
+
+    def test_a_card_refuses_targets_measured_from_stems_split_another_way(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            committed = Path(tmp, "targets.json")
+            committed.write_text(json.dumps({"sleep": {"split": {**SPLIT, "shifts": SPLIT["shifts"] + 1}, "layers": {}}}))
+            with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "targets.sh"):
+                main(["score", tmp, "take-", "sleep"])
 
     def test_a_row_its_styles_tracks_never_measure_says_so(self):
         target = {"2 rhythm": {"kicks /bar": None}}

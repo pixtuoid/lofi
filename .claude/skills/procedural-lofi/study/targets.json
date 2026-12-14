@@ -1,1034 +1,1094 @@
 {
  "asian": {
-  "1 harmony": {
-   "triads %": [
-    41.821,
-    58.027,
-    84.276
+  "split": {
+   "model": "htdemucs_ft",
+   "shifts": 0,
+   "overlap": 0.25,
+   "packages": [
+    "torch==2.0.1",
+    "torchaudio==2.0.2",
+    "demucs==4.0.1",
+    "soundfile==0.12.1",
+    "numpy<2"
    ],
-   "maj7 %": [
-    2.537,
-    14.232,
-    24.18
-   ],
-   "min7 %": [
-    2.573,
-    16.434,
-    35.351
-   ],
-   "dom7 %": [
-    0.0,
-    0.0,
-    1.294
-   ],
-   "roots off the key %": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "beats a chord": [
-    3.333,
-    4.08,
-    4.985
-   ],
-   "loop bars": [
-    4.0,
-    4.0,
-    8.0
-   ]
+   "gpu": "T4"
   },
-  "2 rhythm": {
-   "tempo bpm": [
-    65.2,
-    69.0,
-    73.65
-   ],
-   "onsets /s": [
-    2.433,
-    2.868,
-    3.407
-   ],
-   "kicks /bar": [
-    1.14,
-    1.45,
-    1.835
-   ],
-   "snares /bar": [
-    1.067,
-    1.3,
-    1.55
-   ],
-   "hats /bar": [
-    2.838,
-    3.99,
-    4.853
-   ],
-   "off-eighth": [
-    0.495,
-    0.502,
-    0.54
-   ],
-   "snare behind kick ms": [
-    -14.2,
-    -10.15,
-    -3.4
-   ],
-   "kick level sd dB": [
-    0.287,
-    1.04,
-    2.165
-   ],
-   "hat level sd dB": [
-    3.07,
-    3.9,
-    4.73
-   ],
-   "bass notes /bar": [
-    1.975,
-    2.495,
-    3.09
-   ],
-   "bass legato": [
-    0.673,
-    0.865,
-    0.936
-   ],
-   "bass on a beat": [
-    0.306,
-    0.423,
-    0.505
-   ],
-   "bass on an off-eighth": [
-    0.132,
-    0.174,
-    0.22
-   ],
-   "bass with a kick": [
-    0.049,
-    0.09,
-    0.129
-   ]
-  },
-  "3 melody": {
-   "pentatonic share": [
-    0.817,
-    0.893,
-    0.938
-   ],
-   "step share": [
-    0.299,
-    0.359,
-    0.426
-   ],
-   "top-line onsets /bar": [
-    7.598,
-    8.435,
-    9.46
-   ],
-   "on eighth grid": [
-    0.49,
-    0.525,
-    0.568
-   ],
-   "top-line median MIDI": [
-    63.0,
-    65.0,
-    68.0
-   ],
-   "repeat at 4 bars": [
-    0.063,
-    0.096,
-    0.138
-   ],
-   "repeat at 8 bars": [
-    0.051,
-    0.07,
-    0.107
-   ],
-   "repeat at 16 bars": [
-    0.039,
-    0.067,
-    0.111
-   ],
-   "polyphony": [
-    3.26,
-    3.705,
-    4.013
-   ],
-   "other median MIDI": [
-    61.0,
-    63.0,
-    64.0
-   ]
-  },
-  "4 source": {
-   "drums FAD": [
-    0.375,
-    0.395,
-    0.422
-   ],
-   "bass FAD": [
-    0.277,
-    0.294,
-    0.35
-   ],
-   "other FAD": [
-    0.367,
-    0.407,
-    0.46
-   ],
-   "kick decay ms": [
-    110.3,
-    130.3,
-    150.9
-   ],
-   "snare centroid Hz": [
-    743.4,
-    1190.4,
-    1928.4
-   ],
-   "snare decay ms": [
-    32.475,
-    40.9,
-    57.65
-   ],
-   "hat centroid Hz": [
-    1532.15,
-    3457.1,
-    5097.45
-   ],
-   "hat decay ms": [
-    44.9,
-    66.5,
-    92.2
-   ],
-   "bass centroid Hz": [
-    56.007,
-    63.09,
-    69.937
-   ],
-   "bass overtones dB": [
-    -21.146,
-    -17.14,
-    -13.49
-   ],
-   "bass under 45 Hz %": [
-    12.938,
-    29.734,
-    44.906
-   ],
-   "bass 62-90 Hz %": [
-    18.041,
-    32.202,
-    44.748
-   ],
-   "bass occupancy": [
-    0.592,
-    0.744,
-    0.931
-   ]
-  },
-  "5 balance": {
-   "drums %": [
-    21.234,
-    29.703,
-    41.531
-   ],
-   "bass %": [
-    15.621,
-    27.007,
-    36.861
-   ],
-   "other %": [
-    25.545,
-    36.716,
-    49.936
-   ]
-  },
-  "6 dynamics": {
-   "crest dB": [
-    13.847,
-    14.704,
-    15.728
-   ],
-   "body swing dB": [
-    9.806,
-    11.243,
-    12.935
-   ],
-   "low punch dB": [
-    6.58,
-    10.206,
-    13.178
-   ],
-   "perc share %": [
-    8.603,
-    11.401,
-    15.513
-   ]
-  },
-  "7 space": {
-   "side <125 dB": [
-    -31.243,
-    -26.296,
-    -23.401
-   ],
-   "side 125-500 dB": [
-    -6.566,
-    -5.325,
-    -3.599
-   ],
-   "side 500-2k dB": [
-    -4.48,
-    -3.19,
-    -1.74
-   ],
-   "side 2-8k dB": [
-    -6.518,
-    -4.407,
-    -2.47
-   ],
-   "LR correlation": [
-    0.666,
-    0.762,
-    0.833
-   ]
-  },
-  "8 texture": {
-   "clicks /min": [
-    288.323,
-    356.202,
-    397.617
-   ],
-   "hiss floor dB": [
-    -50.82,
-    -45.68,
-    -41.876
-   ]
+  "layers": {
+   "1 harmony": {
+    "triads %": [
+     41.821,
+     58.027,
+     84.276
+    ],
+    "maj7 %": [
+     2.537,
+     14.232,
+     24.18
+    ],
+    "min7 %": [
+     2.573,
+     16.434,
+     35.351
+    ],
+    "dom7 %": [
+     0.0,
+     0.0,
+     1.294
+    ],
+    "roots off the key %": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "beats a chord": [
+     3.333,
+     4.08,
+     4.985
+    ],
+    "loop bars": [
+     4.0,
+     4.0,
+     8.0
+    ]
+   },
+   "2 rhythm": {
+    "tempo bpm": [
+     65.2,
+     69.0,
+     73.65
+    ],
+    "onsets /s": [
+     2.433,
+     2.868,
+     3.407
+    ],
+    "kicks /bar": [
+     1.14,
+     1.45,
+     1.835
+    ],
+    "snares /bar": [
+     1.067,
+     1.3,
+     1.55
+    ],
+    "hats /bar": [
+     2.838,
+     3.99,
+     4.853
+    ],
+    "off-eighth": [
+     0.495,
+     0.502,
+     0.54
+    ],
+    "snare behind kick ms": [
+     -14.2,
+     -10.15,
+     -3.4
+    ],
+    "kick level sd dB": [
+     0.287,
+     1.04,
+     2.165
+    ],
+    "hat level sd dB": [
+     3.07,
+     3.9,
+     4.73
+    ],
+    "bass notes /bar": [
+     1.975,
+     2.495,
+     3.09
+    ],
+    "bass legato": [
+     0.673,
+     0.865,
+     0.936
+    ],
+    "bass on a beat": [
+     0.306,
+     0.423,
+     0.505
+    ],
+    "bass on an off-eighth": [
+     0.132,
+     0.174,
+     0.22
+    ],
+    "bass with a kick": [
+     0.049,
+     0.09,
+     0.129
+    ]
+   },
+   "3 melody": {
+    "pentatonic share": [
+     0.817,
+     0.893,
+     0.938
+    ],
+    "step share": [
+     0.299,
+     0.359,
+     0.426
+    ],
+    "top-line onsets /bar": [
+     7.598,
+     8.435,
+     9.46
+    ],
+    "on eighth grid": [
+     0.49,
+     0.525,
+     0.568
+    ],
+    "top-line median MIDI": [
+     63.0,
+     65.0,
+     68.0
+    ],
+    "repeat at 4 bars": [
+     0.063,
+     0.096,
+     0.138
+    ],
+    "repeat at 8 bars": [
+     0.051,
+     0.07,
+     0.107
+    ],
+    "repeat at 16 bars": [
+     0.039,
+     0.067,
+     0.111
+    ],
+    "polyphony": [
+     3.26,
+     3.705,
+     4.013
+    ],
+    "other median MIDI": [
+     61.0,
+     63.0,
+     64.0
+    ]
+   },
+   "4 source": {
+    "drums FAD": [
+     0.375,
+     0.395,
+     0.422
+    ],
+    "bass FAD": [
+     0.277,
+     0.294,
+     0.35
+    ],
+    "other FAD": [
+     0.367,
+     0.407,
+     0.46
+    ],
+    "kick decay ms": [
+     110.3,
+     130.3,
+     150.9
+    ],
+    "snare centroid Hz": [
+     743.4,
+     1190.4,
+     1928.4
+    ],
+    "snare decay ms": [
+     32.475,
+     40.9,
+     57.65
+    ],
+    "hat centroid Hz": [
+     1532.15,
+     3457.1,
+     5097.45
+    ],
+    "hat decay ms": [
+     44.9,
+     66.5,
+     92.2
+    ],
+    "bass centroid Hz": [
+     56.007,
+     63.09,
+     69.937
+    ],
+    "bass overtones dB": [
+     -21.146,
+     -17.14,
+     -13.49
+    ],
+    "bass under 45 Hz %": [
+     12.938,
+     29.734,
+     44.906
+    ],
+    "bass 62-90 Hz %": [
+     18.041,
+     32.202,
+     44.748
+    ],
+    "bass occupancy": [
+     0.592,
+     0.744,
+     0.931
+    ]
+   },
+   "5 balance": {
+    "drums %": [
+     21.234,
+     29.703,
+     41.531
+    ],
+    "bass %": [
+     15.621,
+     27.007,
+     36.861
+    ],
+    "other %": [
+     25.545,
+     36.716,
+     49.936
+    ]
+   },
+   "6 dynamics": {
+    "crest dB": [
+     13.847,
+     14.704,
+     15.728
+    ],
+    "body swing dB": [
+     9.806,
+     11.243,
+     12.935
+    ],
+    "low punch dB": [
+     6.58,
+     10.206,
+     13.178
+    ],
+    "perc share %": [
+     8.603,
+     11.401,
+     15.513
+    ]
+   },
+   "7 space": {
+    "side <125 dB": [
+     -31.243,
+     -26.296,
+     -23.401
+    ],
+    "side 125-500 dB": [
+     -6.566,
+     -5.325,
+     -3.599
+    ],
+    "side 500-2k dB": [
+     -4.48,
+     -3.19,
+     -1.74
+    ],
+    "side 2-8k dB": [
+     -6.518,
+     -4.407,
+     -2.47
+    ],
+    "LR correlation": [
+     0.666,
+     0.762,
+     0.833
+    ]
+   },
+   "8 texture": {
+    "clicks /min": [
+     288.323,
+     356.202,
+     397.617
+    ],
+    "hiss floor dB": [
+     -50.82,
+     -45.68,
+     -41.876
+    ]
+   }
   }
  },
  "hiphop": {
-  "1 harmony": {
-   "triads %": [
-    40.643,
-    62.334,
-    85.944
+  "split": {
+   "model": "htdemucs_ft",
+   "shifts": 0,
+   "overlap": 0.25,
+   "packages": [
+    "torch==2.0.1",
+    "torchaudio==2.0.2",
+    "demucs==4.0.1",
+    "soundfile==0.12.1",
+    "numpy<2"
    ],
-   "maj7 %": [
-    4.765,
-    14.124,
-    30.886
-   ],
-   "min7 %": [
-    0.679,
-    8.39,
-    26.686
-   ],
-   "dom7 %": [
-    0.0,
-    0.0,
-    2.139
-   ],
-   "roots off the key %": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "beats a chord": [
-    3.052,
-    4.025,
-    5.032
-   ],
-   "loop bars": [
-    4.0,
-    4.0,
-    8.0
-   ]
+   "gpu": "T4"
   },
-  "2 rhythm": {
-   "tempo bpm": [
-    68.2,
-    75.0,
-    79.5
-   ],
-   "onsets /s": [
-    2.577,
-    3.087,
-    3.737
-   ],
-   "kicks /bar": [
-    1.232,
-    1.605,
-    2.163
-   ],
-   "snares /bar": [
-    1.147,
-    1.37,
-    1.652
-   ],
-   "hats /bar": [
-    2.57,
-    3.965,
-    4.963
-   ],
-   "off-eighth": [
-    0.499,
-    0.512,
-    0.545
-   ],
-   "snare behind kick ms": [
-    -11.6,
-    -6.1,
-    0.0
-   ],
-   "kick level sd dB": [
-    0.34,
-    1.01,
-    2.335
-   ],
-   "hat level sd dB": [
-    3.193,
-    3.855,
-    4.453
-   ],
-   "bass notes /bar": [
-    2.173,
-    2.665,
-    3.282
-   ],
-   "bass legato": [
-    0.714,
-    0.861,
-    0.939
-   ],
-   "bass on a beat": [
-    0.293,
-    0.379,
-    0.466
-   ],
-   "bass on an off-eighth": [
-    0.127,
-    0.185,
-    0.244
-   ],
-   "bass with a kick": [
-    0.053,
-    0.098,
-    0.153
-   ]
-  },
-  "3 melody": {
-   "pentatonic share": [
-    0.797,
-    0.85,
-    0.909
-   ],
-   "step share": [
-    0.306,
-    0.349,
-    0.402
-   ],
-   "top-line onsets /bar": [
-    6.165,
-    7.565,
-    9.105
-   ],
-   "on eighth grid": [
-    0.492,
-    0.546,
-    0.608
-   ],
-   "top-line median MIDI": [
-    60.75,
-    62.0,
-    64.5
-   ],
-   "repeat at 4 bars": [
-    0.07,
-    0.111,
-    0.185
-   ],
-   "repeat at 8 bars": [
-    0.058,
-    0.104,
-    0.175
-   ],
-   "repeat at 16 bars": [
-    0.044,
-    0.092,
-    0.146
-   ],
-   "polyphony": [
-    2.902,
-    3.38,
-    3.8
-   ],
-   "other median MIDI": [
-    59.0,
-    60.5,
-    63.0
-   ]
-  },
-  "4 source": {
-   "drums FAD": [
-    0.367,
-    0.404,
-    0.433
-   ],
-   "bass FAD": [
-    0.328,
-    0.386,
-    0.413
-   ],
-   "other FAD": [
-    0.4,
-    0.434,
-    0.633
-   ],
-   "kick decay ms": [
-    88.4,
-    114.9,
-    138.8
-   ],
-   "snare centroid Hz": [
-    831.9,
-    1119.8,
-    1558.4
-   ],
-   "snare decay ms": [
-    32.7,
-    50.6,
-    57.9
-   ],
-   "hat centroid Hz": [
-    1482.85,
-    3382.05,
-    4811.0
-   ],
-   "hat decay ms": [
-    46.15,
-    63.9,
-    79.35
-   ],
-   "bass centroid Hz": [
-    55.674,
-    68.763,
-    80.898
-   ],
-   "bass overtones dB": [
-    -21.589,
-    -16.6,
-    -11.754
-   ],
-   "bass under 45 Hz %": [
-    4.769,
-    17.504,
-    42.807
-   ],
-   "bass 62-90 Hz %": [
-    19.691,
-    33.613,
-    54.063
-   ],
-   "bass occupancy": [
-    0.561,
-    0.69,
-    0.893
-   ]
-  },
-  "5 balance": {
-   "drums %": [
-    22.174,
-    30.352,
-    40.642
-   ],
-   "bass %": [
-    16.189,
-    25.727,
-    37.459
-   ],
-   "other %": [
-    28.799,
-    37.828,
-    48.241
-   ]
-  },
-  "6 dynamics": {
-   "crest dB": [
-    13.441,
-    14.504,
-    15.474
-   ],
-   "body swing dB": [
-    10.998,
-    13.52,
-    15.781
-   ],
-   "low punch dB": [
-    7.85,
-    10.158,
-    14.637
-   ],
-   "perc share %": [
-    8.967,
-    13.284,
-    18.471
-   ]
-  },
-  "7 space": {
-   "side <125 dB": [
-    -31.94,
-    -28.555,
-    -23.822
-   ],
-   "side 125-500 dB": [
-    -9.143,
-    -6.78,
-    -4.601
-   ],
-   "side 500-2k dB": [
-    -6.642,
-    -4.591,
-    -2.883
-   ],
-   "side 2-8k dB": [
-    -10.864,
-    -7.974,
-    -5.014
-   ],
-   "LR correlation": [
-    0.729,
-    0.822,
-    0.897
-   ]
-  },
-  "8 texture": {
-   "clicks /min": [
-    294.9,
-    390.57,
-    479.882
-   ],
-   "hiss floor dB": [
-    -56.632,
-    -51.964,
-    -46.514
-   ]
+  "layers": {
+   "1 harmony": {
+    "triads %": [
+     40.643,
+     62.334,
+     85.944
+    ],
+    "maj7 %": [
+     4.765,
+     14.124,
+     30.886
+    ],
+    "min7 %": [
+     0.679,
+     8.39,
+     26.686
+    ],
+    "dom7 %": [
+     0.0,
+     0.0,
+     2.139
+    ],
+    "roots off the key %": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "beats a chord": [
+     3.052,
+     4.025,
+     5.032
+    ],
+    "loop bars": [
+     4.0,
+     4.0,
+     8.0
+    ]
+   },
+   "2 rhythm": {
+    "tempo bpm": [
+     68.2,
+     75.0,
+     79.5
+    ],
+    "onsets /s": [
+     2.577,
+     3.087,
+     3.737
+    ],
+    "kicks /bar": [
+     1.232,
+     1.605,
+     2.163
+    ],
+    "snares /bar": [
+     1.147,
+     1.37,
+     1.652
+    ],
+    "hats /bar": [
+     2.57,
+     3.965,
+     4.963
+    ],
+    "off-eighth": [
+     0.499,
+     0.512,
+     0.545
+    ],
+    "snare behind kick ms": [
+     -11.6,
+     -6.1,
+     0.0
+    ],
+    "kick level sd dB": [
+     0.34,
+     1.01,
+     2.335
+    ],
+    "hat level sd dB": [
+     3.193,
+     3.855,
+     4.453
+    ],
+    "bass notes /bar": [
+     2.173,
+     2.665,
+     3.282
+    ],
+    "bass legato": [
+     0.714,
+     0.861,
+     0.939
+    ],
+    "bass on a beat": [
+     0.293,
+     0.379,
+     0.466
+    ],
+    "bass on an off-eighth": [
+     0.127,
+     0.185,
+     0.244
+    ],
+    "bass with a kick": [
+     0.053,
+     0.098,
+     0.153
+    ]
+   },
+   "3 melody": {
+    "pentatonic share": [
+     0.797,
+     0.85,
+     0.909
+    ],
+    "step share": [
+     0.306,
+     0.349,
+     0.402
+    ],
+    "top-line onsets /bar": [
+     6.165,
+     7.565,
+     9.105
+    ],
+    "on eighth grid": [
+     0.492,
+     0.546,
+     0.608
+    ],
+    "top-line median MIDI": [
+     60.75,
+     62.0,
+     64.5
+    ],
+    "repeat at 4 bars": [
+     0.07,
+     0.111,
+     0.185
+    ],
+    "repeat at 8 bars": [
+     0.058,
+     0.104,
+     0.175
+    ],
+    "repeat at 16 bars": [
+     0.044,
+     0.092,
+     0.146
+    ],
+    "polyphony": [
+     2.902,
+     3.38,
+     3.8
+    ],
+    "other median MIDI": [
+     59.0,
+     60.5,
+     63.0
+    ]
+   },
+   "4 source": {
+    "drums FAD": [
+     0.367,
+     0.404,
+     0.433
+    ],
+    "bass FAD": [
+     0.328,
+     0.386,
+     0.413
+    ],
+    "other FAD": [
+     0.4,
+     0.434,
+     0.633
+    ],
+    "kick decay ms": [
+     88.4,
+     114.9,
+     138.8
+    ],
+    "snare centroid Hz": [
+     831.9,
+     1119.8,
+     1558.4
+    ],
+    "snare decay ms": [
+     32.7,
+     50.6,
+     57.9
+    ],
+    "hat centroid Hz": [
+     1482.85,
+     3382.05,
+     4811.0
+    ],
+    "hat decay ms": [
+     46.15,
+     63.9,
+     79.35
+    ],
+    "bass centroid Hz": [
+     55.674,
+     68.763,
+     80.898
+    ],
+    "bass overtones dB": [
+     -21.589,
+     -16.6,
+     -11.754
+    ],
+    "bass under 45 Hz %": [
+     4.769,
+     17.504,
+     42.807
+    ],
+    "bass 62-90 Hz %": [
+     19.691,
+     33.613,
+     54.063
+    ],
+    "bass occupancy": [
+     0.561,
+     0.69,
+     0.893
+    ]
+   },
+   "5 balance": {
+    "drums %": [
+     22.174,
+     30.352,
+     40.642
+    ],
+    "bass %": [
+     16.189,
+     25.727,
+     37.459
+    ],
+    "other %": [
+     28.799,
+     37.828,
+     48.241
+    ]
+   },
+   "6 dynamics": {
+    "crest dB": [
+     13.441,
+     14.504,
+     15.474
+    ],
+    "body swing dB": [
+     10.998,
+     13.52,
+     15.781
+    ],
+    "low punch dB": [
+     7.85,
+     10.158,
+     14.637
+    ],
+    "perc share %": [
+     8.967,
+     13.284,
+     18.471
+    ]
+   },
+   "7 space": {
+    "side <125 dB": [
+     -31.94,
+     -28.555,
+     -23.822
+    ],
+    "side 125-500 dB": [
+     -9.143,
+     -6.78,
+     -4.601
+    ],
+    "side 500-2k dB": [
+     -6.642,
+     -4.591,
+     -2.883
+    ],
+    "side 2-8k dB": [
+     -10.864,
+     -7.974,
+     -5.014
+    ],
+    "LR correlation": [
+     0.729,
+     0.822,
+     0.897
+    ]
+   },
+   "8 texture": {
+    "clicks /min": [
+     294.9,
+     390.57,
+     479.882
+    ],
+    "hiss floor dB": [
+     -56.632,
+     -51.964,
+     -46.514
+    ]
+   }
   }
  },
  "jazz": {
-  "1 harmony": {
-   "triads %": [
-    9.22,
-    22.648,
-    40.425
+  "split": {
+   "model": "htdemucs_ft",
+   "shifts": 0,
+   "overlap": 0.25,
+   "packages": [
+    "torch==2.0.1",
+    "torchaudio==2.0.2",
+    "demucs==4.0.1",
+    "soundfile==0.12.1",
+    "numpy<2"
    ],
-   "maj7 %": [
-    8.818,
-    19.96,
-    30.845
-   ],
-   "min7 %": [
-    17.102,
-    26.517,
-    37.603
-   ],
-   "dom7 %": [
-    9.465,
-    16.166,
-    26.115
-   ],
-   "roots off the key %": [
-    0.0,
-    2.907,
-    9.361
-   ],
-   "beats a chord": null,
-   "loop bars": null
+   "gpu": "T4"
   },
-  "2 rhythm": {
-   "tempo bpm": null,
-   "onsets /s": [
-    2.544,
-    3.021,
-    3.82
-   ],
-   "kicks /bar": null,
-   "snares /bar": null,
-   "hats /bar": null,
-   "off-eighth": null,
-   "snare behind kick ms": null,
-   "kick level sd dB": null,
-   "hat level sd dB": null,
-   "bass notes /bar": null,
-   "bass legato": [
-    0.9,
-    0.928,
-    0.952
-   ],
-   "bass on a beat": null,
-   "bass on an off-eighth": null,
-   "bass with a kick": null
-  },
-  "3 melody": {
-   "pentatonic share": [
-    0.7,
-    0.753,
-    0.811
-   ],
-   "step share": [
-    0.237,
-    0.286,
-    0.342
-   ],
-   "top-line onsets /bar": null,
-   "on eighth grid": null,
-   "top-line median MIDI": [
-    65.0,
-    68.5,
-    71.0
-   ],
-   "repeat at 4 bars": null,
-   "repeat at 8 bars": null,
-   "repeat at 16 bars": null,
-   "polyphony": [
-    2.877,
-    3.42,
-    3.862
-   ],
-   "other median MIDI": [
-    60.0,
-    62.0,
-    63.0
-   ]
-  },
-  "4 source": {
-   "drums FAD": null,
-   "bass FAD": [
-    0.168,
-    0.198,
-    0.214
-   ],
-   "other FAD": [
-    0.219,
-    0.236,
-    0.256
-   ],
-   "kick decay ms": null,
-   "snare centroid Hz": null,
-   "snare decay ms": null,
-   "hat centroid Hz": null,
-   "hat decay ms": null,
-   "bass centroid Hz": [
-    80.913,
-    88.636,
-    95.888
-   ],
-   "bass overtones dB": [
-    -12.788,
-    -8.373,
-    -6.636
-   ],
-   "bass under 45 Hz %": [
-    1.13,
-    2.215,
-    6.078
-   ],
-   "bass 62-90 Hz %": [
-    43.365,
-    56.069,
-    66.58
-   ],
-   "bass occupancy": [
-    0.889,
-    0.94,
-    0.972
-   ]
-  },
-  "5 balance": {
-   "drums %": [
-    0.056,
-    0.137,
-    0.402
-   ],
-   "bass %": [
-    33.812,
-    45.151,
-    57.496
-   ],
-   "other %": [
-    41.515,
-    54.383,
-    65.765
-   ]
-  },
-  "6 dynamics": {
-   "crest dB": [
-    14.738,
-    16.347,
-    17.691
-   ],
-   "body swing dB": [
-    15.577,
-    18.236,
-    20.492
-   ],
-   "low punch dB": [
-    9.623,
-    11.43,
-    13.185
-   ],
-   "perc share %": [
-    3.723,
-    4.358,
-    5.16
-   ]
-  },
-  "7 space": {
-   "side <125 dB": [
-    -28.993,
-    -23.47,
-    -17.3
-   ],
-   "side 125-500 dB": [
-    -6.386,
-    -4.944,
-    -3.417
-   ],
-   "side 500-2k dB": [
-    -3.734,
-    -2.492,
-    -1.049
-   ],
-   "side 2-8k dB": [
-    -6.32,
-    -3.951,
-    -1.553
-   ],
-   "LR correlation": [
-    0.534,
-    0.684,
-    0.778
-   ]
-  },
-  "8 texture": {
-   "clicks /min": [
-    125.028,
-    206.133,
-    275.904
-   ],
-   "hiss floor dB": [
-    -50.551,
-    -45.533,
-    -41.518
-   ]
+  "layers": {
+   "1 harmony": {
+    "triads %": [
+     9.22,
+     22.648,
+     40.425
+    ],
+    "maj7 %": [
+     8.818,
+     19.96,
+     30.845
+    ],
+    "min7 %": [
+     17.102,
+     26.517,
+     37.603
+    ],
+    "dom7 %": [
+     9.465,
+     16.166,
+     26.115
+    ],
+    "roots off the key %": [
+     0.0,
+     2.907,
+     9.361
+    ],
+    "beats a chord": null,
+    "loop bars": null
+   },
+   "2 rhythm": {
+    "tempo bpm": null,
+    "onsets /s": [
+     2.544,
+     3.021,
+     3.82
+    ],
+    "kicks /bar": null,
+    "snares /bar": null,
+    "hats /bar": null,
+    "off-eighth": null,
+    "snare behind kick ms": null,
+    "kick level sd dB": null,
+    "hat level sd dB": null,
+    "bass notes /bar": null,
+    "bass legato": [
+     0.9,
+     0.928,
+     0.952
+    ],
+    "bass on a beat": null,
+    "bass on an off-eighth": null,
+    "bass with a kick": null
+   },
+   "3 melody": {
+    "pentatonic share": [
+     0.7,
+     0.753,
+     0.811
+    ],
+    "step share": [
+     0.237,
+     0.286,
+     0.342
+    ],
+    "top-line onsets /bar": null,
+    "on eighth grid": null,
+    "top-line median MIDI": [
+     65.0,
+     68.5,
+     71.0
+    ],
+    "repeat at 4 bars": null,
+    "repeat at 8 bars": null,
+    "repeat at 16 bars": null,
+    "polyphony": [
+     2.877,
+     3.42,
+     3.862
+    ],
+    "other median MIDI": [
+     60.0,
+     62.0,
+     63.0
+    ]
+   },
+   "4 source": {
+    "drums FAD": null,
+    "bass FAD": [
+     0.168,
+     0.198,
+     0.214
+    ],
+    "other FAD": [
+     0.219,
+     0.236,
+     0.256
+    ],
+    "kick decay ms": null,
+    "snare centroid Hz": null,
+    "snare decay ms": null,
+    "hat centroid Hz": null,
+    "hat decay ms": null,
+    "bass centroid Hz": [
+     80.913,
+     88.636,
+     95.888
+    ],
+    "bass overtones dB": [
+     -12.788,
+     -8.373,
+     -6.636
+    ],
+    "bass under 45 Hz %": [
+     1.13,
+     2.215,
+     6.078
+    ],
+    "bass 62-90 Hz %": [
+     43.365,
+     56.069,
+     66.58
+    ],
+    "bass occupancy": [
+     0.889,
+     0.94,
+     0.972
+    ]
+   },
+   "5 balance": {
+    "drums %": [
+     0.056,
+     0.137,
+     0.402
+    ],
+    "bass %": [
+     33.812,
+     45.151,
+     57.496
+    ],
+    "other %": [
+     41.515,
+     54.383,
+     65.765
+    ]
+   },
+   "6 dynamics": {
+    "crest dB": [
+     14.738,
+     16.347,
+     17.691
+    ],
+    "body swing dB": [
+     15.577,
+     18.236,
+     20.492
+    ],
+    "low punch dB": [
+     9.623,
+     11.43,
+     13.185
+    ],
+    "perc share %": [
+     3.723,
+     4.358,
+     5.16
+    ]
+   },
+   "7 space": {
+    "side <125 dB": [
+     -28.993,
+     -23.47,
+     -17.3
+    ],
+    "side 125-500 dB": [
+     -6.386,
+     -4.944,
+     -3.417
+    ],
+    "side 500-2k dB": [
+     -3.734,
+     -2.492,
+     -1.049
+    ],
+    "side 2-8k dB": [
+     -6.32,
+     -3.951,
+     -1.553
+    ],
+    "LR correlation": [
+     0.534,
+     0.684,
+     0.778
+    ]
+   },
+   "8 texture": {
+    "clicks /min": [
+     125.028,
+     206.133,
+     275.904
+    ],
+    "hiss floor dB": [
+     -50.551,
+     -45.533,
+     -41.518
+    ]
+   }
   }
  },
  "sleep": {
-  "1 harmony": {
-   "triads %": [
-    87.445,
-    100.0,
-    100.0
+  "split": {
+   "model": "htdemucs_ft",
+   "shifts": 0,
+   "overlap": 0.25,
+   "packages": [
+    "torch==2.0.1",
+    "torchaudio==2.0.2",
+    "demucs==4.0.1",
+    "soundfile==0.12.1",
+    "numpy<2"
    ],
-   "maj7 %": [
-    0.0,
-    0.0,
-    8.306
-   ],
-   "min7 %": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "dom7 %": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "roots off the key %": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "beats a chord": null,
-   "loop bars": null
+   "gpu": "T4"
   },
-  "2 rhythm": {
-   "tempo bpm": null,
-   "onsets /s": [
-    2.376,
-    4.927,
-    9.151
-   ],
-   "kicks /bar": null,
-   "snares /bar": null,
-   "hats /bar": null,
-   "off-eighth": null,
-   "snare behind kick ms": null,
-   "kick level sd dB": null,
-   "hat level sd dB": null,
-   "bass notes /bar": null,
-   "bass legato": [
-    0.598,
-    0.861,
-    1.0
-   ],
-   "bass on a beat": null,
-   "bass on an off-eighth": null,
-   "bass with a kick": null
-  },
-  "3 melody": {
-   "pentatonic share": [
-    0.893,
-    0.95,
-    0.983
-   ],
-   "step share": [
-    0.327,
-    0.414,
-    0.503
-   ],
-   "top-line onsets /bar": null,
-   "on eighth grid": null,
-   "top-line median MIDI": [
-    51.0,
-    54.5,
-    59.0
-   ],
-   "repeat at 4 bars": null,
-   "repeat at 8 bars": null,
-   "repeat at 16 bars": null,
-   "polyphony": [
-    2.545,
-    3.155,
-    3.665
-   ],
-   "other median MIDI": [
-    52.0,
-    54.0,
-    58.0
-   ]
-  },
-  "4 source": {
-   "drums FAD": null,
-   "bass FAD": [
-    0.182,
-    0.21,
-    0.236
-   ],
-   "other FAD": [
-    0.161,
-    0.201,
-    0.233
-   ],
-   "kick decay ms": null,
-   "snare centroid Hz": null,
-   "snare decay ms": null,
-   "hat centroid Hz": null,
-   "hat decay ms": null,
-   "bass centroid Hz": [
-    52.211,
-    61.381,
-    72.675
-   ],
-   "bass overtones dB": [
-    -22.074,
-    -17.721,
-    -12.979
-   ],
-   "bass under 45 Hz %": [
-    2.915,
-    23.428,
-    59.945
-   ],
-   "bass 62-90 Hz %": [
-    6.178,
-    20.751,
-    42.739
-   ],
-   "bass occupancy": [
-    1.0,
-    1.0,
-    1.0
-   ]
-  },
-  "5 balance": {
-   "drums %": [
-    0.0,
-    0.0,
-    0.001
-   ],
-   "bass %": [
-    27.643,
-    52.252,
-    75.927
-   ],
-   "other %": [
-    24.072,
-    47.747,
-    72.307
-   ]
-  },
-  "6 dynamics": {
-   "crest dB": [
-    11.458,
-    12.608,
-    14.11
-   ],
-   "body swing dB": [
-    7.357,
-    8.652,
-    10.688
-   ],
-   "low punch dB": [
-    1.944,
-    3.377,
-    4.554
-   ],
-   "perc share %": [
-    1.566,
-    2.908,
-    4.152
-   ]
-  },
-  "7 space": {
-   "side <125 dB": [
-    -23.374,
-    -11.218,
-    -6.387
-   ],
-   "side 125-500 dB": [
-    -3.007,
-    -1.189,
-    -0.207
-   ],
-   "side 500-2k dB": [
-    -2.155,
-    -0.935,
-    0.001
-   ],
-   "side 2-8k dB": [
-    -0.974,
-    -0.233,
-    0.989
-   ],
-   "LR correlation": [
-    0.351,
-    0.563,
-    0.767
-   ]
-  },
-  "8 texture": {
-   "clicks /min": [
-    1.049,
-    9.388,
-    48.403
-   ],
-   "hiss floor dB": [
-    -85.578,
-    -77.529,
-    -66.307
-   ]
+  "layers": {
+   "1 harmony": {
+    "triads %": [
+     87.445,
+     100.0,
+     100.0
+    ],
+    "maj7 %": [
+     0.0,
+     0.0,
+     8.306
+    ],
+    "min7 %": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "dom7 %": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "roots off the key %": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "beats a chord": null,
+    "loop bars": null
+   },
+   "2 rhythm": {
+    "tempo bpm": null,
+    "onsets /s": [
+     2.376,
+     4.927,
+     9.151
+    ],
+    "kicks /bar": null,
+    "snares /bar": null,
+    "hats /bar": null,
+    "off-eighth": null,
+    "snare behind kick ms": null,
+    "kick level sd dB": null,
+    "hat level sd dB": null,
+    "bass notes /bar": null,
+    "bass legato": [
+     0.598,
+     0.861,
+     1.0
+    ],
+    "bass on a beat": null,
+    "bass on an off-eighth": null,
+    "bass with a kick": null
+   },
+   "3 melody": {
+    "pentatonic share": [
+     0.893,
+     0.95,
+     0.983
+    ],
+    "step share": [
+     0.327,
+     0.414,
+     0.503
+    ],
+    "top-line onsets /bar": null,
+    "on eighth grid": null,
+    "top-line median MIDI": [
+     51.0,
+     54.5,
+     59.0
+    ],
+    "repeat at 4 bars": null,
+    "repeat at 8 bars": null,
+    "repeat at 16 bars": null,
+    "polyphony": [
+     2.545,
+     3.155,
+     3.665
+    ],
+    "other median MIDI": [
+     52.0,
+     54.0,
+     58.0
+    ]
+   },
+   "4 source": {
+    "drums FAD": null,
+    "bass FAD": [
+     0.182,
+     0.21,
+     0.236
+    ],
+    "other FAD": [
+     0.161,
+     0.201,
+     0.233
+    ],
+    "kick decay ms": null,
+    "snare centroid Hz": null,
+    "snare decay ms": null,
+    "hat centroid Hz": null,
+    "hat decay ms": null,
+    "bass centroid Hz": [
+     52.211,
+     61.381,
+     72.675
+    ],
+    "bass overtones dB": [
+     -22.074,
+     -17.721,
+     -12.979
+    ],
+    "bass under 45 Hz %": [
+     2.915,
+     23.428,
+     59.945
+    ],
+    "bass 62-90 Hz %": [
+     6.178,
+     20.751,
+     42.739
+    ],
+    "bass occupancy": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "5 balance": {
+    "drums %": [
+     0.0,
+     0.0,
+     0.001
+    ],
+    "bass %": [
+     27.643,
+     52.252,
+     75.927
+    ],
+    "other %": [
+     24.072,
+     47.747,
+     72.307
+    ]
+   },
+   "6 dynamics": {
+    "crest dB": [
+     11.458,
+     12.608,
+     14.11
+    ],
+    "body swing dB": [
+     7.357,
+     8.652,
+     10.688
+    ],
+    "low punch dB": [
+     1.944,
+     3.377,
+     4.554
+    ],
+    "perc share %": [
+     1.566,
+     2.908,
+     4.152
+    ]
+   },
+   "7 space": {
+    "side <125 dB": [
+     -23.374,
+     -11.218,
+     -6.387
+    ],
+    "side 125-500 dB": [
+     -3.007,
+     -1.189,
+     -0.207
+    ],
+    "side 500-2k dB": [
+     -2.155,
+     -0.935,
+     0.001
+    ],
+    "side 2-8k dB": [
+     -0.974,
+     -0.233,
+     0.989
+    ],
+    "LR correlation": [
+     0.351,
+     0.563,
+     0.767
+    ]
+   },
+   "8 texture": {
+    "clicks /min": [
+     1.049,
+     9.388,
+     48.403
+    ],
+    "hiss floor dB": [
+     -85.578,
+     -77.529,
+     -66.307
+    ]
+   }
   }
  }
 }

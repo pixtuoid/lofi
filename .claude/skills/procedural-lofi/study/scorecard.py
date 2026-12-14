@@ -7,12 +7,13 @@ of the card.
   scorecard.py score DIR PREFIX STYLE
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
-them in DIR, into STYLE's entry in `targets.json`: each row's quartiles and
-nothing else, so no track is in this public repo, and null for a row none of
-its tracks measures. `score` reads the takes whose keys start with PREFIX, as
-`score.sh` leaves them in DIR, against STYLE's. A row is off when our median
-leaves the tracks' interquartile range, and its gap counts those ranges from
-their median.
+them in DIR, into STYLE's entry in `targets.json`: the split their stems came
+from and each row's quartiles, nothing else, so no track is in this public
+repo, and null for a row none of its tracks measures. `score` reads the takes
+whose keys start with PREFIX, as `score.sh` leaves them in DIR, against
+STYLE's, and refuses targets whose stems were split another way than the
+takes'. A row is off when our median leaves the tracks' interquartile range,
+and its gap counts those ranges from their median.
 
 The melody rows read the other stem's top line, lead and comp together, not
 our lead alone: its register follows LOFI-BIBLE R7. The judge's panel and FAD
@@ -26,9 +27,11 @@ from pathlib import Path
 from statistics import median, quantiles
 
 # `-I` keeps the script's own directory off the path
-# (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so grid.py is put on it
+# (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so grid.py and
+# stemsplit.py are put on it
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grid import has_kit
+from stemsplit import SPLIT
 
 HERE = Path(__file__).resolve().parent
 TARGETS = HERE / "targets.json"
@@ -264,11 +267,14 @@ def main(args):
     if args[:1] == ["targets"] and len(args) == 3:
         style, folder = args[1], Path(args[2])
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = targets(measured(folder, f"{style}-"))
+        made[style] = {"split": SPLIT, "layers": targets(measured(folder, f"{style}-"))}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]
-        show(card(load(TARGETS)[style], measured(folder, prefix)))
+        entry = load(TARGETS)[style]
+        if entry["split"] != SPLIT:
+            sys.exit(f"{style}'s targets were measured from stems split another way: run targets.sh")
+        show(card(entry["layers"], measured(folder, prefix)))
     else:
         sys.exit(__doc__)
 
