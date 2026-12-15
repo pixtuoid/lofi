@@ -85,7 +85,7 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
     drop(music);
     let mut first_alone = vec![Frame::default(); opening.0];
     Performance::new(seed, a).render(&mut first_alone);
-    // past its first loop, song 1 plays as it does alone
+    // past its first phrase, song 1 plays as it does alone
     let second_alone = audition::song(seed, 1, b, &[]);
     assert_eq!(
         (

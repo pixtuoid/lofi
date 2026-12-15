@@ -613,7 +613,7 @@ impl Song {
     }
 
     /// Holds every ramp where it is, at the song's end: a fading song's tails
-    /// latch nothing, and rain's phrase can outlast the last bar.
+    /// latch nothing, and rain's ramp can outlast the last bar.
     fn freeze(&mut self) {
         let at = self.played;
         for level in &mut self.levels {
@@ -907,7 +907,7 @@ pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::compose::{Plays, fnv1a, spans_a_form};
+    use crate::compose::{PHRASE_BARS, Plays, fnv1a, spans_a_form};
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
 
@@ -921,9 +921,9 @@ mod tests {
         plain_song(seed, k, c, SAMPLE_RATE).window.bars
     }
 
-    /// The playing song's loop length at `sr`.
-    fn loop_len(run: &Schedule, sr: u32) -> usize {
-        samples_at(run.playing().expect("a song plays").loop_secs(), sr)
+    /// A phrase of the playing song at `sr`, in frames.
+    fn phrase_len(run: &Schedule, sr: u32) -> usize {
+        samples_at(run.playing().expect("a song plays").phrase_secs(), sr)
     }
 
     #[test]
@@ -1202,21 +1202,21 @@ mod tests {
     }
 
     #[test]
-    fn a_rain_latch_turns_the_sparkle_down_and_the_pad_up_over_a_phrase() {
+    fn a_rain_latch_turns_the_sparkle_down_and_the_pad_up_over_its_ramp() {
         let (seed, empty) = (3, Controls::default().with_intensity(0.0));
         let bars = plain_bars(seed, 0, empty);
         let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let (run, _) = latched(seed, empty, &[(bars[2], empty.with_rain(1.0))], latch + 1);
         let song = run.song.as_ref().expect("a song plays");
-        let phrase = samples_at(RAIN_RAMP_BARS * song.score.bar_s(), SAMPLE_RATE);
+        let ramp = samples_at(RAIN_RAMP_BARS * song.score.bar_s(), SAMPLE_RATE);
         for (i, lane) in Lane::ALL.iter().enumerate() {
             let level = song.levels[i].at(latch);
             assert_eq!(song.gain(i, latch), level, "{lane:?} at the latch");
             let wet = level * rain::level(*lane, 1.0);
-            assert_eq!(song.gain(i, latch + phrase), wet, "{lane:?} a phrase on");
+            assert_eq!(song.gain(i, latch + ramp), wet, "{lane:?} a ramp on");
             if wet != level {
                 assert!(
-                    song.gain(i, latch + phrase - 1) != wet,
+                    song.gain(i, latch + ramp - 1) != wet,
                     "{lane:?} lands early"
                 );
             }
@@ -1224,17 +1224,17 @@ mod tests {
     }
 
     #[test]
-    fn a_rain_latch_darkens_the_sparkle_keys_and_drums_over_a_phrase() {
+    fn a_rain_latch_darkens_the_sparkle_keys_and_drums_over_its_ramp() {
         let (seed, c) = (3, Controls::default());
         let bars = plain_bars(seed, 0, c);
         let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
         // past the later bars' latches, which ask for the same rain
         let (run, _) = latched(seed, c, &[(bars[2], c.with_rain(1.0))], bars[7]);
         let song = run.song.as_ref().expect("a song plays");
-        let phrase = samples_at(RAIN_RAMP_BARS * song.score.bar_s(), SAMPLE_RATE);
+        let ramp = samples_at(RAIN_RAMP_BARS * song.score.bar_s(), SAMPLE_RATE);
         assert_eq!(
             song.automation.rain().end(),
-            latch + phrase,
+            latch + ramp,
             "a later latch restarted rain"
         );
         for (lane, chain) in Lane::ALL.iter().zip(&song.chains) {
@@ -1444,8 +1444,8 @@ mod tests {
             [Vec::new(), Vec::new()],
         );
         run.start_song(c);
-        let loop_len = loop_len(&run, SAMPLE_RATE);
-        while plate[0].len() < loop_len {
+        let phrase = phrase_len(&run, SAMPLE_RATE);
+        while plate[0].len() < phrase {
             run.play(BLOCK);
             for (side, got) in plate.iter_mut().zip(run.returned()) {
                 side.extend_from_slice(got);
@@ -1477,8 +1477,8 @@ mod tests {
         let mut first = Song::new(seed, 0, c, sr).at_levels(levels[0]);
         let mut second = Song::new(seed, 1, c, sr).at_levels(levels[1]);
         let mut buf = Scratch::new();
-        // through song 1's first loop, past every tail of song 0
-        let span = first.window.len + samples_at(second.score.loop_secs(), sr);
+        // through song 1's first phrase, past every tail of song 0
+        let span = first.window.len + samples_at(second.score.phrase_secs(), sr);
         let mut at = 0;
         let mut levels = levels.into_iter();
         while at < span {
@@ -1531,11 +1531,11 @@ mod tests {
         let sr = SAMPLE_RATE;
         let night = Controls::default().with_daylight(0.0);
         let mut song = plain_song(4, 0, night, sr).at_levels(UNITY);
-        let loop_len = samples_at(song.score.loop_secs(), sr);
+        let phrase = samples_at(song.score.phrase_secs(), sr);
         let texture = Lane::ALL.iter().position(|&l| l == Lane::Texture).unwrap();
-        let (mut bed, mut buf) = (Vec::with_capacity(loop_len), Scratch::new());
-        while bed.len() < loop_len {
-            let n = BLOCK.min(loop_len - bed.len());
+        let (mut bed, mut buf) = (Vec::with_capacity(phrase), Scratch::new());
+        while bed.len() < phrase {
+            let n = BLOCK.min(phrase - bed.len());
             let mut sums: [Vec<f64>; LANES] = std::array::from_fn(|_| vec![0.0; n]);
             song.play(&mut sums, &mut [vec![0.0; n], vec![0.0; n]], &mut buf, n);
             bed.extend_from_slice(&sums[texture]);
@@ -1544,7 +1544,7 @@ mod tests {
         let energy = |from: usize| bed[from..from + window].iter().map(|v| v * v).sum::<f64>();
         let kicks: Vec<usize> = (song.score.kicks())
             .map(|at| samples_at(at, sr))
-            .filter(|&k| k >= window)
+            .filter(|&k| k >= window && k + window <= phrase)
             .collect();
         assert!(!kicks.is_empty());
         let before: f64 = kicks.iter().map(|&k| energy(k - window)).sum();
@@ -1795,10 +1795,13 @@ mod tests {
         let mut song = plain_song(2, 0, Controls::default(), sr).at_levels(UNITY);
         let pad = index(Lane::Pad);
         let bar = samples_at(song.score.bar_s(), sr);
-        let window = samples_at(0.03, sr);
+        let (window, phrase) = (
+            samples_at(0.03, sr),
+            samples_at(song.score.phrase_secs(), sr),
+        );
         let kicks: Vec<usize> = (song.score.kicks())
             .map(|at| samples_at(at, sr))
-            .filter(|&kick| kick % bar > bar / 4 && bar - kick % bar > bar / 4)
+            .filter(|&kick| kick < phrase && kick % bar > bar / 4 && bar - kick % bar > bar / 4)
             .collect();
         assert!(!kicks.is_empty());
         let end = kicks[kicks.len() - 1] + 2 * window;
@@ -1824,12 +1827,12 @@ mod tests {
         );
         assert_eq!(lane_gain(Lane::Drums, empty.intensity), 0.0);
         let mut unbeaten = Form::plain();
-        for bar in 0..GEN_LOOP_BARS {
+        for bar in 0..PHRASE_BARS {
             unbeaten.plays_mut(bar).set(Layer::Drums, false);
         }
         let mut songs = [Form::plain(), unbeaten]
             .map(|form| Song::with_form(seed, 0, empty, form, SAMPLE_RATE));
-        let end = songs[0].window.bars[GEN_LOOP_BARS];
+        let end = songs[0].window.bars[PHRASE_BARS];
         let [got, want] = songs.each_mut().map(|song| play_to(song, end).clone());
         for lane in [Lane::Texture, Lane::Pad, Lane::Bass] {
             assert!(
@@ -2114,20 +2117,19 @@ mod tests {
         );
     }
 
-    /// Seed 0's first song under `c` at `sr`: its loop's length in seconds,
-    /// and each lane's first loop.
-    fn lanes_at(c: Controls, sr: u32) -> (f64, [Vec<f32>; LANES]) {
+    /// Seed 0's first song under `c` at `sr`: each lane's first phrase.
+    fn lanes_at(c: Controls, sr: u32) -> [Vec<f32>; LANES] {
         let mut run = Schedule::plain(0, 0, sr);
         run.start_song_at(c, UNITY);
-        let loop_len = loop_len(&run, sr);
+        let phrase = phrase_len(&run, sr);
         let mut lanes: [Vec<f32>; LANES] = Default::default();
-        while lanes[0].len() < loop_len {
-            let n = BLOCK.min(loop_len - lanes[0].len());
+        while lanes[0].len() < phrase {
+            let n = BLOCK.min(phrase - lanes[0].len());
             for (lane, sum) in lanes.iter_mut().zip(run.play(n)) {
                 lane.extend(sum.iter().map(|&v| v as f32));
             }
         }
-        (loop_len as f64 / f64::from(sr), lanes)
+        lanes
     }
 
     /// `buf`'s mean square at `sr` in each third octave from 25 Hz to 4 kHz,
@@ -2185,14 +2187,7 @@ mod tests {
         let loudest = |levels: &[f64]| levels.iter().copied().fold(f64::MIN, f64::max);
         let mut off = Vec::new();
         for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
-            let [(ratified_loop, ratified), (loop_at, at)] =
-                [SAMPLE_RATE, RATE].map(|sr| lanes_at(c, sr));
-            // each loop rounds to a whole frame at its rate
-            if (ratified_loop - loop_at).abs() > 1.0 / f64::from(SAMPLE_RATE) {
-                off.push(format!(
-                    "{c:?}: a loop lasts {loop_at} s, not {ratified_loop} s"
-                ));
-            }
+            let [ratified, at] = [SAMPLE_RATE, RATE].map(|sr| lanes_at(c, sr));
             let lanes = Lane::ALL.iter().zip(ratified.iter().zip(&at)).zip(STRAY_DB);
             for ((lane, (ratified, at)), (band_db, envelope_db)) in lanes {
                 let (want, got) = (

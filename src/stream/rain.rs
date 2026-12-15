@@ -19,8 +19,8 @@ pub(crate) const RAIN_PAD_DB: f64 = 1.0;
 /// a softer touch, short of thinning the groove.
 pub(crate) const RAIN_DRUM_DB: f64 = -2.0;
 
-/// How long, in bars, a latch's rain takes to arrive. Opinion: a phrase, so
-/// it settles in as weather does rather than cutting in.
+/// How long, in bars, a latch's rain takes to arrive. Opinion: half a
+/// phrase, so it settles in as weather does rather than cutting in.
 pub(crate) const RAIN_RAMP_BARS: f32 = 4.0;
 
 /// The lanes rain darkens, spelled apart from [`darkens`] so a test checks

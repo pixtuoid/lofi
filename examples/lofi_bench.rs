@@ -198,7 +198,7 @@ fn plays_day_then_night(
 ) -> Result<(), String> {
     let mut day_alone = vec![Frame::default(); opening.len()];
     Performance::new(seed, day).render(&mut day_alone);
-    // past its first loop, song 1 plays as it does alone
+    // past its first phrase, song 1 plays as it does alone
     let night_alone = audition::song(seed, 1, night, &[]);
     if day_alone != *opening || night_alone[night_alone.len() - closing.len()..] != closing[..] {
         return Err(format!(

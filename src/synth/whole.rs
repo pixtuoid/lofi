@@ -4,7 +4,7 @@ use super::recipe::{Bed, PadTone, Part, part};
 use super::voices::{chord, drum_hit};
 use super::{NoteVoice, SR, n_samples, place, samples_at};
 use crate::compose::kicks;
-use crate::compose::{GEN_LOOP_BARS, Hit, Lane, Note, Score};
+use crate::compose::{Hit, Lane, Note, Score};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, lowpass, white_noise_gain};
 
 /// Scales `buf` to peak at `peak`, and returns the gain it applied.
@@ -335,8 +335,9 @@ pub(crate) fn staged_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> S
     staged
 }
 
-/// `part` over a loop `loop_s` long through its whole-lane core: what
-/// [`render_lane`] brightens, and the frozen takes' parts.
+/// `part` through its whole-lane core, over a loop `loop_s` long unless the
+/// part sets its own length (a pad its chords' bars, a free bed its own):
+/// what [`render_lane`] brightens, and the frozen takes' parts.
 pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -> Staged {
     match *part {
         // the generated night pad renders NO baked sub — the bass lane owns that register
@@ -344,8 +345,8 @@ pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -
             chords,
             bar_s,
             sound,
-        } => pad_core(sound.pad, bar_s, GEN_LOOP_BARS, |bar| {
-            chord(sound.chord, &chords[bar % chords.len()], bar_s, SAMPLE_RATE)
+        } => pad_core(sound.pad, bar_s, chords.len(), |bar| {
+            chord(sound.chord, &chords[bar], bar_s, SAMPLE_RATE)
         }),
         Part::Notes {
             events,
@@ -425,6 +426,20 @@ mod tests {
             (got - want).abs() < 1e-3,
             "{got} under the kick, for {want}"
         );
+    }
+
+    /// A frozen take's pad keeps its own bars however long the generator's
+    /// loop grows.
+    #[test]
+    fn a_pad_renders_the_bars_its_chords_hold() {
+        let (chords, bar_s) = ([score::chord_at_bar(0); 2], 2.0);
+        let pad = Part::Chords {
+            chords: &chords,
+            bar_s,
+            sound: &HIPHOP.sound,
+        };
+        let staged = render_part(&pad, 8.0 * bar_s, &mut NoiseStream::new(0));
+        assert_eq!(staged.buf.len(), n_samples(2.0 * bar_s));
     }
 
     #[test]

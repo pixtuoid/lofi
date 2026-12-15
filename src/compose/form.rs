@@ -460,7 +460,7 @@ const LONG_INTRO_P: f32 = 0.65;
 
 /// Bars in a phrase, R11's "8-bar phrase": the body's unit, which its
 /// thinning, its cuts and its dip fall on.
-const PHRASE_BARS: usize = 8;
+pub(crate) const PHRASE_BARS: usize = 8;
 
 /// The body's phrases, drawn at even odds (opinion), which puts the median
 /// song between the two corpora's.

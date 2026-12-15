@@ -252,9 +252,9 @@ mod tests {
         )
     }
 
-    /// Song `k`'s loop length under `c`.
-    fn loop_frames(seed: u64, k: u64, c: Controls) -> usize {
-        audition::samples_at(audition::song_score(seed, k, c).loop_secs(), SAMPLE_RATE)
+    /// A phrase of song `k` under `c`, in frames.
+    fn phrase_frames(seed: u64, k: u64, c: Controls) -> usize {
+        audition::samples_at(audition::song_score(seed, k, c).phrase_secs(), SAMPLE_RATE)
     }
 
     /// Asserts `songs`, `(seed, k, the controls k's first bar latches)`, span
@@ -328,8 +328,8 @@ mod tests {
             (1.0, [0.40, 0.55, 0.70, drums(0.80), 0.78, bass(0.75)]),
         ];
         let seed = 2;
-        // the first loop, before any song but the first plays
-        let frames = loop_frames(seed, 0, Controls::default());
+        // the first phrase, before any song but the first plays
+        let frames = phrase_frames(seed, 0, Controls::default());
         for (intensity, gains) in tiers {
             assert_eq!(
                 Lane::ALL.map(|lane| audition::lane_gain(lane, intensity)),
@@ -384,8 +384,8 @@ mod tests {
                     .with_intensity(on(1))
             })
             .collect();
-        // each corner's song into the opposite corner's, whose first loop the
-        // first one's tails ring over
+        // each corner's song into the opposite corner's, whose first phrase
+        // the first one's tails ring over
         let runs: Vec<(u64, Controls, Controls)> = (0..2)
             .flat_map(|seed| {
                 (corners.iter().zip(corners.iter().rev())).map(move |(&a, &b)| (seed, a, b))
@@ -400,7 +400,7 @@ mod tests {
             let runs: Vec<_> = (runs.iter())
                 .map(|&(seed, a, b)| {
                     scope.spawn(move || {
-                        let span = audition::song_len(seed, 0, a) + loop_frames(seed, 1, b);
+                        let span = audition::song_len(seed, 0, a) + phrase_frames(seed, 1, b);
                         // past song 0's last latch, so it plays its corner to
                         // its end and the next song latches the opposite one
                         let bars = audition::bar_frames(seed, 0, a);
@@ -602,7 +602,7 @@ mod tests {
     #[test]
     fn render_plays_the_same_frames_however_the_calls_chunk_them() {
         let busy = Controls::default().with_intensity(1.0);
-        // rain asked mid-song, so its phrase-long ramps cross a seam
+        // rain asked mid-song, so its ramps cross a seam
         let order = [
             Controls::default(),
             night().with_rain(1.0),
@@ -613,8 +613,8 @@ mod tests {
         let bounds = [lens[0], lens[0] + lens[1]];
         // each song asks for the next one's controls halfway through
         let asks = [(lens[0] / 2, order[1]), (bounds[0] + lens[1] / 2, order[2])];
-        // through song 2's first loop, past every tail of song 1
-        let span = bounds[1] + loop_frames(seed, 2, order[2]);
+        // through song 2's first phrase, past every tail of song 1
+        let span = bounds[1] + phrase_frames(seed, 2, order[2]);
         let whole = play(seed, order[0], &asks, &[], span);
         assert!(
             [0, bounds[0], bounds[1]]
@@ -732,11 +732,11 @@ mod tests {
             let reached = playing.finish_song();
             let alone = audition::song(seed, k + 1, c, &[]);
             assert_eq!(reached.len(), alone.len(), "{name}");
-            let first_loop = loop_frames(seed, k + 1, c);
+            let first_phrase = phrase_frames(seed, k + 1, c);
             assert_eq!(
-                first_diff(&reached[first_loop..], &alone[first_loop..]),
+                first_diff(&reached[first_phrase..], &alone[first_phrase..]),
                 None,
-                "{name}: the cold start after its first loop"
+                "{name}: the cold start after its first phrase"
             );
             // the join steps no further than the closing song itself does
             let step = |frames: &[Frame]| {
@@ -776,15 +776,15 @@ mod tests {
         let alone = audition::song(seed, 2, c, &[]);
         assert!(audible(&alone));
         assert_eq!(reached.len(), alone.len());
-        let first_loop = loop_frames(seed, 2, c);
+        let first_phrase = phrase_frames(seed, 2, c);
         assert!(
-            first_diff(&reached[..first_loop], &alone[..first_loop]).is_some(),
+            first_diff(&reached[..first_phrase], &alone[..first_phrase]).is_some(),
             "song 1's tails ring into song 2"
         );
         assert_eq!(
-            first_diff(&reached[first_loop..], &alone[first_loop..]),
+            first_diff(&reached[first_phrase..], &alone[first_phrase..]),
             None,
-            "song 2 after the tails, from its second loop"
+            "song 2 after the tails, from its second phrase"
         );
     }
 
@@ -808,12 +808,12 @@ mod tests {
                     let runs: Vec<_> = audition::LUFS_SEEDS
                         .map(|seed| {
                             scope.spawn(move || {
-                                // song 0's second loop, the first its own
+                                // song 0's second phrase, the first its own
                                 // tails ring into, as they do every later one
-                                let loop_len = loop_frames(seed, 0, c);
+                                let phrase = phrase_frames(seed, 0, c);
                                 let mut p = Performance::plain(seed, c);
-                                next(&mut p, loop_len);
-                                lufs(&next(&mut p, loop_len))
+                                next(&mut p, phrase);
+                                lufs(&next(&mut p, phrase))
                             })
                         })
                         .collect();
@@ -1027,7 +1027,7 @@ mod tests {
         let anticipation = crate::synth::samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let boundary = audition::song_len(seed, 0, c);
         // asked at song 0's last latch, so its last bar plays `into` and song
-        // 1 starts under it, while song 0's phrase of rain still ramps
+        // 1 starts under it, while song 0's rain still ramps
         let last = k0[k0.len() - 1] - anticipation;
         let mut playing = Performance::new(seed, c);
         next(&mut playing, last);
@@ -1047,15 +1047,15 @@ mod tests {
         reached.extend(playing.finish_song());
         let alone = audition::song(seed, 1, into, &calls);
         assert_eq!(reached.len(), alone.len());
-        let first_loop = loop_frames(seed, 1, into);
+        let first_phrase = phrase_frames(seed, 1, into);
         assert!(
-            first_diff(&reached[..first_loop], &alone[..first_loop]).is_some(),
+            first_diff(&reached[..first_phrase], &alone[..first_phrase]).is_some(),
             "song 0's tails ring into song 1"
         );
         assert_eq!(
-            first_diff(&reached[first_loop..], &alone[first_loop..]),
+            first_diff(&reached[first_phrase..], &alone[first_phrase..]),
             None,
-            "song 1 after the tails, from its second loop"
+            "song 1 after the tails, from its second phrase"
         );
     }
 
