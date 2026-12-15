@@ -31,6 +31,8 @@ OVERTONE_LO_HZ, OVERTONE_HI_HZ = 125, 2000
 
 app = modal.App("lofi-study-basstone")
 image = (
+    # the newest Python Modal supports (https://modal.com/docs/reference/changelog,
+    # "1.6.2"): numpy 2 and scipy have wheels for it, and nothing here pins lower
     modal.Image.debian_slim(python_version="3.15")
     .apt_install("libsndfile1")
     .pip_install("numpy", "scipy", "soundfile==0.12.1")

@@ -25,7 +25,7 @@ CPU = 4.0
 MEMORY_MIB = 16384
 
 image = (
-    # the newest Python the split's torch 2.0.1 has wheels for
+    # the newest Python `stemsplit.PACKAGES`'s torch has wheels for
     # (https://pypi.org/pypi/torch/2.0.1/json)
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "libsndfile1")

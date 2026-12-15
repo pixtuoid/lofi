@@ -18,8 +18,8 @@ cargo-binstall = "latest"
 # output (opinion); bumped by hand with API_NIGHTLY, since no bot reads
 # mise.toml
 "cargo:cargo-public-api" = "0.52.0"
-# runs the repo's python scripts and their stdlib tests, here and in CI;
-# the judge's venv and each Modal image hold the version their pins allow
+# runs the study's local scripts and the stdlib tests, here and in CI's lint
+# job; the judge's venv and each Modal image hold the version their pins allow
 python = "latest"
 # compiles the judge's locks, and installs SKILL.md's judge venv
 uv = "latest"
