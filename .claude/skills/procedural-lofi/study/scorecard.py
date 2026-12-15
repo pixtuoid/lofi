@@ -175,7 +175,7 @@ def finite(read):
 def quartiles(values):
     """One value is its own quartiles, as `quantiles` returns it from Python
     3.13 (https://docs.python.org/3/library/statistics.html#statistics.quantiles);
-    CI's 3.12 raises."""
+    3.12 and earlier, such as a bare `python3` outside mise, raise."""
     return quantiles(values, n=4, method="inclusive") if len(values) > 1 else values * 3
 
 

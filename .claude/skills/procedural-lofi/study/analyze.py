@@ -27,7 +27,14 @@ CONCURRENT = 24
 TIMEOUT_S = 1200
 
 image = (
-    modal.Image.debian_slim(python_version="3.10")
+    # Modal 1.7.0 runs no Function Image on Python 3.10
+    # (https://modal.com/docs/reference/changelog, "1.7.0 (2026-12-01)"), and
+    # 3.11 is the newest the basic-pitch pin below runs on: there it needs
+    # tensorflow<2.15.1 (https://pypi.org/pypi/basic-pitch/0.4.0/json), whose
+    # newest has wheels up to cp311 (https://pypi.org/pypi/tensorflow/2.15.0/json).
+    # basic-pitch's backend follows the Python, so a change to this Image's
+    # Python or pins re-measures targets.json
+    modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "libsndfile1")
     .pip_install("torch==2.5.1", "torchaudio==2.5.1", index_url="https://download.pytorch.org/whl/cpu")
     .pip_install("basic-pitch==0.4.0", "soundfile==0.12.1", "numpy<2", "beat-this==1.1.0", "lv-chordia==1.1.0")
