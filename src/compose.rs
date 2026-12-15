@@ -1268,9 +1268,11 @@ fn groove(rng: &mut NoiseStream, g: &GrooveTemplate, beat_s: f32) -> Vec<Hit> {
 
 /// The bass window's lowest note, F1: a root folds into the octave from here,
 /// and a pickup a semitone under it plays a four-string bass's lowest note,
-/// E1. The playlist's bass stems hold more under 62 Hz than ours did from G1
-/// (`study/score.sh`'s `bass 62-90 Hz %`), as the commit that set it
-/// measures.
+/// E1 (its strings "tuned E1–A1–D2–G2",
+/// <https://en.wikipedia.org/wiki/Bass_guitar>). The playlist's bass stems
+/// hold more of their power under 45 Hz and less at 62-90 Hz than ours did
+/// from G1 (`study/score.sh`'s `bass under 45 Hz %` and `bass 62-90 Hz %`),
+/// as the commit that set it measures.
 pub const BASS_LOW: u8 = 29;
 
 /// A chord that reached into the bass window would muddy both.
