@@ -1266,12 +1266,12 @@ fn groove(rng: &mut NoiseStream, g: &GrooveTemplate, beat_s: f32) -> Vec<Hit> {
     out
 }
 
-/// The bass window's lowest note, G1: a root folds into the octave from here.
-/// Opinion, from the sweep the commit that set it records: the smallest move
-/// that puts the mix's power under 62 Hz, as a share of its power under
-/// 125 Hz, inside the archive.org corpus's interquartile range with room on
-/// both sides.
-pub const BASS_LOW: u8 = 31;
+/// The bass window's lowest note, F1: a root folds into the octave from here,
+/// and a pickup a semitone under it plays a four-string bass's lowest note,
+/// E1. The playlist's bass stems hold more under 62 Hz than ours did from G1
+/// (`study/score.sh`'s `bass 62-90 Hz %`), as the commit that set it
+/// measures.
+pub const BASS_LOW: u8 = 29;
 
 /// A chord that reached into the bass window would muddy both.
 const _: () = assert!(BASS_LOW + OCTAVE <= VOICING_FLOOR);

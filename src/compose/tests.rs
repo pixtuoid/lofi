@@ -685,6 +685,18 @@ fn a_bass_note_folds_into_its_window() {
     }
 }
 
+/// The bass reaches down to a four-string bass's lowest note, E1, and never
+/// under it: the panel heard a bass under E1 worst (LOFI-BIBLE R7).
+#[test]
+fn the_bass_reaches_down_to_e1_and_no_further() {
+    const E1: u8 = 28;
+    let lowest = (STYLES.iter())
+        .flat_map(|&style| (0..SWEEP).map(move |seed| composed(style, seed).0))
+        .flat_map(|s| s.bass.into_iter().map(|n| n.midi))
+        .min();
+    assert_eq!(lowest, Some(E1));
+}
+
 /// A comp without a chord's 3rd and 7th would stop saying which chord it is:
 /// the other tests pass any two of its tones.
 #[test]
@@ -840,4 +852,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x4962_aa36_4086_89fd;
+const EVERY_SEED_GOLDEN: u64 = 0xd773_e911_7435_6d45;
