@@ -53,7 +53,7 @@ const DATTORRO_HZ: f64 = 29_761.0;
 
 /// How long the plate takes to fall 60 dB, from which its decay comes.
 /// Opinion: inside the 1.2–2.0 s a plate on lofi's keys takes, and short
-/// enough that a song's tail rests within the next song's first loop.
+/// enough that a song's tail rests within the next song's first phrase.
 pub(crate) const PLATE_T60_S: f64 = 1.5;
 
 /// The send's delay into the plate. Opinion: the short end of a lofi
@@ -372,7 +372,7 @@ impl Plate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::compose::{BEATS_PER_BAR, GEN_LOOP_BARS, fastest_bpm};
+    use crate::compose::{BEATS_PER_BAR, PHRASE_BARS, fastest_bpm};
     use crate::dsp::{NoiseStream, SAMPLE_RATE};
     use crate::stream::biquad::{butter_highpass, butter_lowpass};
 
@@ -513,13 +513,13 @@ mod tests {
     }
 
     /// The longest a plate may ring past its last send: the fastest song's
-    /// loop, which the next song's first loop must outlast.
+    /// phrase, which the next song's first phrase must outlast.
     fn rest_bound_secs() -> f64 {
-        f64::from(GEN_LOOP_BARS as f32 * BEATS_PER_BAR * 60.0 / fastest_bpm())
+        f64::from(PHRASE_BARS as f32 * BEATS_PER_BAR * 60.0 / fastest_bpm())
     }
 
     #[test]
-    fn a_plate_rests_exactly_within_a_loop_of_its_last_send() {
+    fn a_plate_rests_exactly_within_a_phrase_of_its_last_send() {
         let sr = SAMPLE_RATE;
         let mut plate = Plate::new(sr);
         let burst = crate::stream::burst_then_silence(0);

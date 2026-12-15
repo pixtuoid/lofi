@@ -6,7 +6,7 @@ use super::recipe::Part;
 use super::voices::{chord, ep_pluck_h2, ep_pluck_vel};
 use super::whole::{drums_core, events_stem_voiced, pad_core, render_part};
 use super::{SR, env_ar, midi_freq, n_samples, place};
-use crate::compose::{BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, Hit, Note};
+use crate::compose::{BEATS_PER_BAR, DrumKind, Hit, Note};
 use crate::dsp::{NoiseStream, SAMPLE_RATE};
 use crate::score;
 use crate::style::{HIPHOP, SLEEP};
@@ -43,7 +43,7 @@ fn anchor_events(rows: &[(f32, u8, f32)], dur: f32) -> Vec<Note> {
 }
 
 pub(crate) fn stem_pad() -> Vec<f32> {
-    let chords: [[u8; 4]; GEN_LOOP_BARS] = std::array::from_fn(score::chord_at_bar);
+    let chords: [[u8; 4]; score::LOOP_BARS] = std::array::from_fn(score::chord_at_bar);
     let pad = Part::Chords {
         chords: &chords,
         bar_s: bar_s(),
@@ -190,7 +190,8 @@ fn day_take_part(take: &score::DayTake, part: &Part<'_>, rng: &mut NoiseStream) 
 }
 
 pub(super) fn day_take_pad(take: &score::DayTake) -> Vec<f32> {
-    let chords: [[u8; 4]; GEN_LOOP_BARS] = std::array::from_fn(|bar| take.chord_at_bar(bar));
+    let chords: [[u8; 4]; score::DAY_TAKE_LOOP_BARS] =
+        std::array::from_fn(|bar| take.chord_at_bar(bar));
     let pad = Part::Chords {
         chords: &chords,
         bar_s: take.bar_s(),
