@@ -31,9 +31,9 @@ OVERTONE_LO_HZ, OVERTONE_HI_HZ = 125, 2000
 
 app = modal.App("lofi-study-basstone")
 image = (
-    modal.Image.debian_slim(python_version="3.11")
+    modal.Image.debian_slim(python_version="3.15")
     .apt_install("libsndfile1")
-    .pip_install("numpy<2", "scipy", "soundfile==0.12.1")
+    .pip_install("numpy", "scipy", "soundfile==0.12.1")
     # Modal 1.0 mounts the App's own module alone
     # (https://modal.com/docs/guide/modal-1-0-migration)
     .add_local_python_source("stemsplit")

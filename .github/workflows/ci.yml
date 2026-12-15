@@ -29,7 +29,7 @@ jobs:
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          tools: just cargo-binstall cargo:cargo-public-api
+          tools: just cargo-binstall cargo:cargo-public-api python
       - run: just preflight
       - run: cargo package --locked
       # cargo 1.99.1's verify build passed a package whose example doesn't
