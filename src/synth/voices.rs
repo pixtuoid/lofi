@@ -2,7 +2,7 @@
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
 use crate::compose::{DrumKind, LeadVoice};
-use crate::dsp::{NoiseStream, bandpass_at, highpass, white_noise_gain};
+use crate::dsp::{NoiseStream, bandpass_at, soft_bandpass_at, white_noise_gain};
 
 /// An electric piano's three partials: each one's fall rate; the 3rd's weight
 /// and its ratio to the note, slightly sharp of a harmonic. The 2nd's weight is
@@ -35,10 +35,150 @@ pub(super) fn ep_pluck_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> V
         .collect()
 }
 
-/// A kick's length, the Hz its pitch settles on, how far over that it starts
-/// and how fast it falls there, and how fast its level falls: set so the
-/// rendered kick reads as LOFI-BIBLE.md §3's does, which the commit that set
-/// them measures.
+/// One mode of the recorded kit's drum, as it rang there: at `db` re the
+/// body's loudest mode, whose `db` is 0, falling at `rate` a second. A hit
+/// rings it as a [`Partial`], at its [`Body`]'s level and pace.
+#[derive(Clone, Copy)]
+struct Mode {
+    hz: f32,
+    db: f32,
+    rate: f32,
+}
+
+impl Mode {
+    const fn new(hz: f32, db: f32, rate: f32) -> Self {
+        Self { hz, db, rate }
+    }
+}
+
+/// A drum's body: the recorded kit's six strongest spectral peaks under
+/// 1.2 kHz over its hits' first 300 ms, as modes at `level`, each with the
+/// rate its level fell at there, `pace` times as fast. The recording's modes
+/// keep their rates' ratios, and the pace sets the fall LOFI-BIBLE.md §3
+/// measures on the playlist's.
+struct Body {
+    modes: &'static [Mode],
+    level: f32,
+    pace: f32,
+}
+
+/// A struck drum, "a sinusoidal model with some kind of noise model", the
+/// noise "pseudo-random numbers passed through a filter"
+/// (<https://ccrma.stanford.edu/~jos/sasp/Spectral_Modeling_Synthesis.html>):
+/// its body over its noise, for `len_s`, long enough that all but an open
+/// hat has fallen 35 dB where it ends (opinion). The snare's and the hats'
+/// levels hold the energy the synthesized kit they replaced held under the
+/// drums' low-pass, the balance the mix's levels are fitted around, as the
+/// commit that set them measures.
+///
+/// A hit, its body's ring and its noise's fall alike, rises as
+/// `1 - e^(-t / attack_s)`, with `attack_s` fitted to the recorded kit's hits
+/// of its kind, the snare's time to its peak and the hats' first
+/// millisecond, as the commit that set them measures: a hit struck in an
+/// instant peaked in its first cycle.
+struct Drum {
+    len_s: f32,
+    attack_s: f32,
+    body: Option<Body>,
+    noise: Noise,
+}
+
+/// A drum's noise: white noise through [`soft_bandpass_at`] of `order`,
+/// -3 dB at `lo_hz` and `hi_hz`, falling at `decay` a second from `level`.
+#[derive(Clone, Copy)]
+struct Noise {
+    lo_hz: f32,
+    hi_hz: f32,
+    order: u8,
+    level: f32,
+    decay: f32,
+}
+
+/// The order of the snare's wires' band, under the hats': it falls 48 dB an
+/// octave past its edges, and leaves the band over 3 kHz, where the card's
+/// split (`study/analyze.py`'s `drum_hits`) hears hats, to the hats.
+/// Shallower, the wires read there as hats on snares no hat sits on, and too
+/// few snares stay clear of one for the card to read their rows.
+const UNDER_HATS: u8 = 8;
+
+/// How long a hit's end fades for, on a raised cosine: an open hat is cut
+/// while it still sounds, as a foot closes it, and the fade ends it without
+/// a click.
+const CHOKE_S: f32 = 0.02;
+
+impl Drum {
+    /// One hit, its noise fresh from `rng`.
+    fn hit(&self, rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
+        let n = samples_at(self.len_s, sr);
+        let white = white_noise_gain(sr);
+        let raw: Vec<f32> = (0..n).map(|_| rng.norm() * white).collect();
+        let Noise {
+            lo_hz,
+            hi_hz,
+            order,
+            level,
+            decay,
+        } = self.noise;
+        let noise = soft_bandpass_at(&raw, lo_hz, hi_hz, order, sr);
+        let tau = std::f32::consts::TAU;
+        let attack_rate = self.attack_s.recip();
+        let partials: Vec<Partial> = (self.body.iter())
+            .flat_map(|body| {
+                (body.modes.iter()).map(|m| Partial {
+                    amp: 10f32.powf(m.db / 20.0) * body.level,
+                    w: tau * m.hz,
+                    rate: m.rate * body.pace,
+                })
+            })
+            .collect();
+        let mut buf: Vec<f32> = (noise.iter().enumerate())
+            .map(|(i, noise)| {
+                let t = i as f32 / sr as f32;
+                let body: f32 = partials.iter().map(|p| p.at(t)).sum();
+                let rise = 1.0 - (-t * attack_rate).exp();
+                (body + noise * level * (-t * decay).exp()) * rise
+            })
+            .collect();
+        choke(&mut buf, sr);
+        buf
+    }
+}
+
+/// Fades `hit`'s last [`CHOKE_S`] out on a raised cosine.
+fn choke(hit: &mut [f32], sr: u32) {
+    let n = hit.len();
+    let len = samples_at(CHOKE_S, sr).min(n);
+    for (i, slot) in hit.iter_mut().enumerate().skip(n - len) {
+        let left = (n - i) as f32 / len as f32;
+        *slot *= 0.5 - 0.5 * (std::f32::consts::PI * left).cos();
+    }
+}
+
+/// A [`Mode`] at its hit's level and pace, as the second-order section a
+/// modal model gives each mode, in which "each second-order filter
+/// implements one ringing partial overtone in response to an excitation"
+/// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>): the
+/// band-pass `s / ((s + rate)² + w²)`, whose impulse response
+/// `e^(-rate·t)·(cos wt - (rate/w)·sin wt)` it rings at `amp`.
+struct Partial {
+    amp: f32,
+    w: f32,
+    rate: f32,
+}
+
+impl Partial {
+    fn at(&self, t: f32) -> f32 {
+        let (sin, cos) = (self.w * t).sin_cos();
+        self.amp * (-self.rate * t).exp() * (cos - self.rate / self.w * sin)
+    }
+}
+
+/// The kick: a sine whose pitch starts `KICK_SWEEP_HZ` over `KICK_FLOOR_HZ`
+/// and swoops down to it at `KICK_SWEEP_RATE`, as a synthesized kick's
+/// "always swoops down"
+/// (<https://www.soundonsound.com/techniques/practical-bass-drum-synthesis>),
+/// its level falling at `KICK_DECAY_RATE`, for `KICK_S`. LOFI-BIBLE.md §3
+/// holds why it stays this sub and its click.
 const KICK_S: f32 = 0.2;
 const KICK_FLOOR_HZ: f32 = 44.0;
 const KICK_SWEEP_HZ: f32 = 50.0;
@@ -71,101 +211,63 @@ fn kick(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
         let t = i as f32 / sr as f32;
         *slot += rng.norm() * white * KICK_CLICK_LEVEL * (-t * KICK_CLICK_RATE).exp();
     }
+    choke(&mut buf, sr);
     buf
 }
 
-/// A snare's length, its noise band, how fast its noise falls, and its tone,
-/// set toward LOFI-BIBLE.md §3's.
-const SNARE_S: f32 = 0.16;
-const SNARE_BAND_HZ: (f32, f32) = (450.0, 2400.0);
-const SNARE_DECAY_RATE: f32 = 40.0;
-const SNARE_TONE_HZ: f32 = 185.0;
-const SNARE_TONE_RATE: f32 = 40.0;
-const SNARE_TONE_LEVEL: f32 = 0.3;
-const SNARE_LEVEL: f32 = 0.8;
+/// The snare: the recorded kit's snare's head modes, and its wires, noise
+/// that with them puts the snare where LOFI-BIBLE.md §3 measures the
+/// playlist's snares.
+const SNARE: Drum = Drum {
+    len_s: 0.2,
+    attack_s: 0.003,
+    body: Some(Body {
+        modes: &[
+            Mode::new(193.0, -10.0, 10.0),
+            Mode::new(222.0, 0.0, 15.0),
+            Mode::new(305.0, -7.0, 10.0),
+            Mode::new(383.0, 0.0, 14.0),
+            Mode::new(488.0, -5.0, 8.0),
+            Mode::new(557.0, -6.0, 11.0),
+        ],
+        level: 0.18,
+        pace: 4.0,
+    }),
+    noise: Noise {
+        lo_hz: 700.0,
+        hi_hz: 2200.0,
+        order: UNDER_HATS,
+        level: 1.5,
+        decay: 62.0,
+    },
+};
 
-fn snare(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
-    let n = samples_at(SNARE_S, sr);
-    let white = white_noise_gain(sr);
-    let raw: Vec<f32> = (0..n).map(|_| rng.norm() * white).collect();
-    let noise = bandpass_at(&raw, SNARE_BAND_HZ.0, SNARE_BAND_HZ.1, sr);
-    let tau = std::f32::consts::TAU;
-    noise
-        .iter()
-        .enumerate()
-        .map(|(i, noise)| {
-            let t = i as f32 / sr as f32;
-            let tone =
-                (tau * SNARE_TONE_HZ * t).sin() * (-t * SNARE_TONE_RATE).exp() * SNARE_TONE_LEVEL;
-            (noise * (-t * SNARE_DECAY_RATE).exp() + tone) * SNARE_LEVEL
-        })
-        .collect()
-}
-
-/// Where a hat's hash starts: the bottom of the 3–6 kHz band LOFI-BIBLE.md
-/// §3 low-passes the drums into, so the hat sounds under the drums' cutoff
-/// and the tape's [`ROLLOFF_HZ`](super::ROLLOFF_HZ).
-const HAT_HZ: f32 = 3000.0;
-/// A hat's level under the kick and snare, sized by the mix's 2-4 kHz in the
-/// commit that set it (opinion, judged).
-const HAT_LEVEL: f32 = 0.15;
-
-/// The metallic hash an analogue hat strikes: six square waves "tuned to
-/// random intervals" across "around 200-800 Hz, though it's not that
-/// critical" (<https://docs.cherryaudio.com/misfit-audio/transistor-808-hats>),
-/// the TR-808's "six square-wave oscillators tuned enharmonically"
-/// (<https://www.soundonsound.com/techniques/practical-cymbal-synthesis>).
-/// These tunings are opinion: no two share a simple ratio.
-const HAT_SQUARES_HZ: [f32; 6] = [207.0, 293.0, 371.0, 513.0, 593.0, 769.0];
-/// The hash's gain to the level white noise had in the hat's band up to the
-/// drums' cutoff, its RMS there over 32 seeds' noise.
-const HAT_HASH_GAIN: f32 = 5.29;
-
-/// The residual PolyBLEP adds near a unit step at phase `t` in `[0, 1)`, for
-/// a phase step of `dt` a sample: a polynomial over the sample each side of
-/// the step, which cancels most of a naive waveform's aliasing
-/// (<https://metafunction.co.uk/post/all-about-digital-oscillators-part-2-blits-bleps>,
-/// after Välimäki et al. 2010).
-fn poly_blep(t: f32, dt: f32) -> f32 {
-    if t < dt {
-        let x = t / dt;
-        2.0 * x - x * x - 1.0
-    } else if t > 1.0 - dt {
-        let x = (t - 1.0) / dt;
-        x * x + 2.0 * x + 1.0
-    } else {
-        0.0
-    }
-}
-
-/// Sample `i` of a unit square wave at `hz` at `sr`, rising at phase 0 and
-/// falling at a half, each step [`poly_blep`]'d.
-fn square(hz: f32, i: usize, sr: u32) -> f32 {
-    let dt = hz / sr as f32;
-    let t = (dt * i as f32).fract();
-    let naive = if t < 0.5 { 1.0 } else { -1.0 };
-    naive + poly_blep(t, dt) - poly_blep((t + 0.5).fract(), dt)
-}
-
-/// A hat's length and how fast it falls, open and closed.
-const HAT_OPEN: (f32, f32) = (0.35, 9.0);
-const HAT_CLOSED: (f32, f32) = (0.06, 60.0);
-
-fn hat(open: bool, sr: u32) -> Vec<f32> {
-    let (dur, decay) = if open { HAT_OPEN } else { HAT_CLOSED };
-    let n = samples_at(dur, sr);
-    let raw: Vec<f32> = (0..n)
-        .map(|i| {
-            let sum: f32 = HAT_SQUARES_HZ.iter().map(|&hz| square(hz, i, sr)).sum();
-            sum * HAT_HASH_GAIN / HAT_SQUARES_HZ.len() as f32
-        })
-        .collect();
-    let hp = highpass(&raw, HAT_HZ, sr);
-    hp.iter()
-        .enumerate()
-        .map(|(i, hp)| hp * (-(i as f32 / sr as f32) * decay).exp() * HAT_LEVEL)
-        .collect()
-}
+/// A closed hat: noise centered where LOFI-BIBLE.md §3 measures the
+/// playlist's hats, at a level under the kick's and the snare's.
+const HAT: Drum = Drum {
+    len_s: 0.15,
+    attack_s: 0.0005,
+    body: None,
+    noise: Noise {
+        lo_hz: 1700.0,
+        hi_hz: 6000.0,
+        order: 1,
+        level: 0.102,
+        decay: 40.0,
+    },
+};
+/// An open hat: a closed one, left to ring until a foot chokes it, at a level
+/// of its own, since a level shared with the closed hat would hold only one
+/// of their energies.
+const OPEN_HAT: Drum = Drum {
+    len_s: 0.35,
+    noise: Noise {
+        level: 0.128,
+        decay: 9.0,
+        ..HAT.noise
+    },
+    ..HAT
+};
 
 /// The velocity-keyed 2nd-harmonic EP voice (the Rhodes "bell vs bark"), shared
 /// by the night events AND the day takes' sparkle/keys.
@@ -468,14 +570,13 @@ pub(super) fn chord(tone: ChordTone, chord: &[u8; 4], bar_s: f32, sr: u32) -> Ve
     sig
 }
 
-/// A kick's or snare's NOISE is fresh each call, drawn from `rng`; a hat
-/// draws nothing, its hash fixed.
+/// Every hit's NOISE is fresh each call, drawn from `rng`.
 pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, sr: u32) -> Vec<f32> {
     match kind {
         DrumKind::Kick => kick(rng, sr),
-        DrumKind::Snare => snare(rng, sr),
-        DrumKind::Hat => hat(false, sr),
-        DrumKind::OpenHat => hat(true, sr),
+        DrumKind::Snare => SNARE.hit(rng, sr),
+        DrumKind::Hat => HAT.hit(rng, sr),
+        DrumKind::OpenHat => OPEN_HAT.hit(rng, sr),
     }
 }
 
@@ -494,7 +595,7 @@ impl LeadVoice {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dsp::{SAMPLE_RATE, band_energy_share};
+    use crate::dsp::SAMPLE_RATE;
     use crate::synth::{ROLLOFF_HZ, n_samples};
 
     #[test]
@@ -566,7 +667,7 @@ mod tests {
         }
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
-            ("snare", DrumKind::Snare, (150.0, 230.0)),
+            ("snare", DrumKind::Snare, (150.0, 260.0)),
         ] {
             let hit = move |sr| drum_hit(&mut NoiseStream::new(3), kind, sr);
             voices.push((name.into(), Box::new(hit), band));
@@ -581,48 +682,67 @@ mod tests {
         }
     }
 
-    /// A square at 2.5 kHz folds its harmonics past Nyquist onto 1.6, 6.6 and
-    /// 11.6 kHz, each 0.9 kHz under one of its own, further than
-    /// `HALF_WIDTH_HZ`: PolyBLEP keeps them 20 dB under the naive square's
-    /// there (opinion).
+    /// A hat strikes fresh noise each hit, as a kick and a snare do: a hat
+    /// the same every hit reads as a machine (opinion).
     #[test]
-    fn a_squares_aliases_stay_under_a_naive_ones() {
-        const HZ: f32 = 2500.0;
-        const ALIASES_HZ: [f32; 3] = [1600.0, 6600.0, 11600.0];
-        const HALF_WIDTH_HZ: f32 = 300.0;
-        const MARGIN_DB: f32 = 20.0;
-        let sr = SAMPLE_RATE;
-        let n = 1 << 16;
-        let blep: Vec<f32> = (0..n).map(|i| square(HZ, i, sr)).collect();
-        let naive: Vec<f32> = (0..n)
-            .map(|i| {
-                if (HZ / sr as f32 * i as f32).fract() < 0.5 {
-                    1.0
-                } else {
-                    -1.0
-                }
-            })
-            .collect();
-        let aliased = |buf: &[f32]| -> f32 {
-            (ALIASES_HZ.iter())
-                .map(|&hz| band_energy_share(buf, hz - HALF_WIDTH_HZ, hz + HALF_WIDTH_HZ))
-                .sum()
-        };
-        let under_db = 10.0 * (aliased(&naive) / aliased(&blep)).log10();
-        assert!(
-            under_db > MARGIN_DB,
-            "aliases {under_db:.1} dB under the naive square's"
-        );
+    fn a_hat_strikes_fresh_noise_each_hit() {
+        let mut rng = NoiseStream::new(0);
+        for kind in [DrumKind::Hat, DrumKind::OpenHat] {
+            let first = drum_hit(&mut rng, kind, SAMPLE_RATE);
+            assert_ne!(first, drum_hit(&mut rng, kind, SAMPLE_RATE), "{kind:?}");
+        }
     }
 
-    /// The hat's hash spans an octave under the lowest corner the drums'
-    /// chain low-passes at: a hat that starts at the corner, as one did,
-    /// plays nothing the chain lets through.
+    /// Every hit falls to silence over its last millisecond: an open hat is
+    /// cut while it sounds, and a cut without the choke's fade clicks.
+    #[test]
+    fn every_hit_ends_in_silence() {
+        let ms = samples_at(0.001, SAMPLE_RATE);
+        let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        let mut rng = NoiseStream::new(1);
+        for kind in [
+            DrumKind::Kick,
+            DrumKind::Snare,
+            DrumKind::Hat,
+            DrumKind::OpenHat,
+        ] {
+            let hit = drum_hit(&mut rng, kind, SAMPLE_RATE);
+            let (end, top) = (peak(&hit[hit.len() - ms..]), peak(&hit));
+            assert!(
+                end < 1e-3 * top,
+                "{kind:?}: {end} at its end, {top} at its peak"
+            );
+        }
+    }
+
+    /// The snare and the hats, body and noise alike, rise over their
+    /// `attack_s`: a mode or noise struck in an instant peaked in its first
+    /// cycle.
+    #[test]
+    fn the_snare_and_the_hats_rise_over_their_attack() {
+        let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
+        let mut rng = NoiseStream::new(2);
+        for (name, drum) in [("snare", &SNARE), ("hat", &HAT), ("open hat", &OPEN_HAT)] {
+            let hit = drum.hit(&mut rng, SAMPLE_RATE);
+            let at = |attacks: f32| samples_at(attacks * drum.attack_s, SAMPLE_RATE);
+            let (first, later) = (rms(&hit[..at(0.25)]), rms(&hit[at(1.0)..at(2.0)]));
+            assert!(
+                first < 0.5 * later,
+                "{name}: {first} over its first quarter attack_s, {later} from one attack_s to two"
+            );
+        }
+    }
+
+    /// The hat's band centers under the lowest corner the drums' chain
+    /// low-passes at: a hat that started at the corner, as one did, played
+    /// nothing the chain lets through.
     #[test]
     fn a_hat_sounds_under_the_drums_chain() {
         let corner = (crate::style::STYLES.iter())
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
-        assert!(2.0 * HAT_HZ <= corner, "{HAT_HZ} Hz under {corner} Hz");
+        let Noise { lo_hz, hi_hz, .. } = HAT.noise;
+        let center = (lo_hz * hi_hz).sqrt();
+        assert!(center < corner, "{center} Hz under {corner} Hz");
     }
 }
