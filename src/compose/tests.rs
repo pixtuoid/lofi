@@ -447,10 +447,9 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
         ..
     } in &s.bass
     {
-        // the window G1-F#2, a root an octave under it, and the leading-tone
-        // pickup a step under that
+        // the window, and a pickup a semitone under its lowest root
         assert!(
-            (26..=42).contains(&note),
+            (BASS_LOW - 1..BASS_LOW + OCTAVE).contains(&note),
             "seed {seed}: bass note {note} at {at}s out of the bass window"
         );
         // closed vocabulary: root/5th/pickup — anything else is a wrong join
@@ -685,6 +684,18 @@ fn a_bass_note_folds_into_its_window() {
     }
 }
 
+/// The bass reaches down to E1, `BASS_LOW`'s four-string floor, and never
+/// under it: the panel heard a bass under E1 worst (LOFI-BIBLE R7).
+#[test]
+fn the_bass_reaches_down_to_e1_and_no_further() {
+    const E1: u8 = 28;
+    let lowest = songs()
+        .flat_map(|(style, seed)| composed(style, seed).0.bass)
+        .map(|n| n.midi)
+        .min();
+    assert_eq!(lowest, Some(E1));
+}
+
 /// A comp without a chord's 3rd and 7th would stop saying which chord it is:
 /// the other tests pass any two of its tones.
 #[test]
@@ -840,4 +851,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x4962_aa36_4086_89fd;
+const EVERY_SEED_GOLDEN: u64 = 0xd773_e911_7435_6d45;
