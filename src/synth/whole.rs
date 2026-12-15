@@ -438,7 +438,7 @@ mod tests {
             bar_s,
             sound: &HIPHOP.sound,
         };
-        let staged = render_part(&pad, 2.0 * bar_s, &mut NoiseStream::new(0));
+        let staged = render_part(&pad, 8.0 * bar_s, &mut NoiseStream::new(0));
         assert_eq!(staged.buf.len(), n_samples(2.0 * bar_s));
     }
 
