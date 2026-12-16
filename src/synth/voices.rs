@@ -386,15 +386,18 @@ const BASS_PLUCK_AT: f32 = 0.2;
 const BASS_DECAY: f32 = 0.2;
 const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// The bass voice: a string plucked at `BASS_PLUCK_AT`, its partials at the
-/// Fourier sine coefficients of the triangle that pluck displaces it into,
-/// the n-th at sin(nπp)/n², each falling faster the higher it sounds, since a
+/// The bass voice: a string plucked at `BASS_PLUCK_AT`, "an initial string
+/// displacement and a zero initial velocity distribution"
+/// (<https://ccrma.stanford.edu/~jos/pasp/Ideal_Plucked_String.html>), that
+/// displacement taken to be the triangle the pluck pulls the string into
+/// (opinion): its partials at that triangle's Fourier sine coefficients, the
+/// n-th at sin(nπp)/n², each falling faster the higher it sounds, since a
 /// string's "damping typically increases with frequency"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
-/// Each partial starts at zero, not at its peak as a [`Partial`] does:
-/// peaking together at the onset, they raise the lane's crest so far that its
-/// whole-lane loudness would need a peak over 1.0, the most a lane may have. Its soft attack lets
-/// the kick keep the transient.
+/// Each partial starts at zero, not at its peak as a [`Partial`] does: at their
+/// peaks the harmonics line up at the top of every period, raising the lane's
+/// crest so far that its whole-lane loudness would need a peak over 1.0, the
+/// most a lane may have. Its soft attack lets the kick keep the transient.
 pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
