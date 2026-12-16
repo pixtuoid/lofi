@@ -379,8 +379,8 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
 /// The bass's string: how many partials it sounds, the fraction of its
-/// length it is plucked at, and its partials' fall per second, at rest and
-/// for each hertz a partial sounds at.
+/// length it is plucked at, and its partials' fall per second: a floor, and
+/// what each hertz a partial sounds at adds.
 const BASS_PARTIALS: usize = 8;
 const BASS_PLUCK_AT: f32 = 0.2;
 const BASS_DECAY: f32 = 0.2;
@@ -392,8 +392,8 @@ const BASS_DECAY_PER_HZ: f32 = 0.005;
 /// string's "damping typically increases with frequency"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
 /// Each partial starts at zero, not at its peak as a [`Partial`] does:
-/// peaking together at the onset, they raise the lane's crest past what any
-/// peak a lane may have holds at its whole-lane level. Its soft attack lets
+/// peaking together at the onset, they raise the lane's crest so far that its
+/// whole-lane loudness would need a peak over 1.0, the most a lane may have. Its soft attack lets
 /// the kick keep the transient.
 pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
