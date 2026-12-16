@@ -394,10 +394,11 @@ const BASS_DECAY_PER_HZ: f32 = 0.005;
 /// n-th at sin(nπp)/n², each falling faster the higher it sounds, since a
 /// string's "damping typically increases with frequency"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
-/// Each partial starts at zero, not at its peak as a [`Partial`] does: at their
-/// peaks the harmonics line up at the top of every period, raising the lane's
-/// crest so far that its whole-lane loudness would need a peak over 1.0, the
-/// most a lane may have. Its soft attack lets the kick keep the transient.
+/// Its partials take that triangle's levels but not the pluck's phase, which
+/// would start each at its peak, at rest: each starts at zero, not at its peak
+/// as a [`Partial`] does, since at their peaks the harmonics line up at the top
+/// of every period, raising the lane's crest so far that its whole-lane
+/// loudness would need a peak over 1.0, the most a lane may have. Its soft attack lets the kick keep the transient.
 pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
@@ -642,6 +643,25 @@ mod tests {
             "2nd harmonic at {:.1} dB",
             10.0 * ratio.log10()
         );
+    }
+
+    /// The bass's upper partials fall faster than its fundamental, as a
+    /// string's damping rises with frequency: its 2nd harmonic's share of the
+    /// fundamental shrinks as the note rings, the envelope both share
+    /// cancelling in the ratio.
+    #[test]
+    fn the_bass_darkens_as_it_rings() {
+        const A1: u8 = 33;
+        let f = f64::from(midi_freq(f32::from(A1)));
+        // both windows before the release, which starts half way
+        let note = bass_note(A1, 4.0, 0.8, SAMPLE_RATE);
+        let at = |s: f32| (s * SAMPLE_RATE as f32) as usize;
+        let ratio = |(lo, hi): (f32, f32)| {
+            let w = &note[at(lo)..at(hi)];
+            power(w, SAMPLE_RATE, 2.0 * f) / power(w, SAMPLE_RATE, f)
+        };
+        let (early, late) = (ratio((0.1, 0.35)), ratio((1.5, 1.75)));
+        assert!(late < early, "2nd harmonic's share {early:.4} -> {late:.4}");
     }
 
     #[test]
