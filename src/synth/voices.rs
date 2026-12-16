@@ -381,40 +381,44 @@ const BASS_RELEASE_SHARE: f32 = 0.5;
 /// The bass's string: how many partials it sounds, the fraction of its
 /// length it is plucked at, and its partials' fall per second, at rest and
 /// for each hertz a partial sounds at.
-const BASS_PARTIALS: u16 = 8;
+const BASS_PARTIALS: usize = 8;
 const BASS_PLUCK_AT: f32 = 0.2;
 const BASS_DECAY: f32 = 0.2;
 const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// The bass voice: a string plucked at `BASS_PLUCK_AT`, its partials the
-/// Fourier series of the triangle that pluck displaces it into, the n-th at
-/// sin(nπp)/n², each falling faster the higher it sounds, since a string's
-/// "damping typically increases with frequency"
+/// The bass voice: a string plucked at `BASS_PLUCK_AT`, its partials at the
+/// Fourier sine coefficients of the triangle that pluck displaces it into,
+/// the n-th at sin(nπp)/n², each falling faster the higher it sounds, since a
+/// string's "damping typically increases with frequency"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
-/// Its soft attack lets the kick keep the transient.
+/// Each partial starts at zero, not at its peak as a [`Partial`] does:
+/// peaking together at the onset, they raise the lane's crest past what any
+/// peak a lane may have holds at its whole-lane level. Its soft attack lets
+/// the kick keep the transient.
 pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
-    let tau = std::f32::consts::TAU;
     let pi = std::f32::consts::PI;
     // half-note release: a sub tail crossing into the next root reads as mud
     let env = env_ar(n, BASS_ATTACK_S, dur_s * BASS_RELEASE_SHARE, sr);
     let fundamental = (pi * BASS_PLUCK_AT).sin();
-    let partials: Vec<(f32, f32, f32)> = (1..=BASS_PARTIALS)
-        .map(f32::from)
-        .map(|k| {
-            let hz = k * f;
-            let level = (k * pi * BASS_PLUCK_AT).sin() / (k * k) / fundamental;
-            (hz, level, BASS_DECAY + BASS_DECAY_PER_HZ * hz)
-        })
-        .filter(|&(hz, _, _)| hz < sr as f32 / 2.0)
-        .collect();
+    // (angular frequency, level, fall per second)
+    let partials: [(f32, f32, f32); BASS_PARTIALS] = std::array::from_fn(|i| {
+        let k = (i + 1) as f32;
+        let hz = k * f;
+        let level = (k * pi * BASS_PLUCK_AT).sin() / (k * k) / fundamental;
+        (
+            std::f32::consts::TAU * hz,
+            level,
+            BASS_DECAY + BASS_DECAY_PER_HZ * hz,
+        )
+    });
     (0..n)
         .map(|i| {
             let t = i as f32 / sr as f32;
             let sig: f32 = partials
                 .iter()
-                .map(|&(hz, level, decay)| level * (tau * hz * t).sin() * (-t * decay).exp())
+                .map(|&(w, level, decay)| level * (w * t).sin() * (-t * decay).exp())
                 .sum();
             sig * env(i) * vel
         })
@@ -621,15 +625,15 @@ mod tests {
         s1 * s1 + s2 * s2 - c * s1 * s2
     }
 
-    /// The bass sounds its 2nd harmonic, as a plucked string does: a voice
-    /// odd about zero, such as a sine through a tanh, has none.
+    /// The bass sounds its 2nd harmonic, as a plucked string does: a sine
+    /// through a function odd about zero, such as tanh, has none.
     #[test]
     fn the_bass_sounds_its_second_harmonic() {
         const A1: u8 = 33;
         let f = f64::from(midi_freq(f32::from(A1)));
         let note = bass_note(A1, 1.0, 0.8, SAMPLE_RATE);
         let ratio = power(&note, SAMPLE_RATE, 2.0 * f) / power(&note, SAMPLE_RATE, f);
-        // under -40 dB is no harmonic an ear or the bass stem reads
+        // under -40 dB is no harmonic an ear or the bass stem reads (opinion)
         assert!(
             ratio > 1e-4,
             "2nd harmonic at {:.1} dB",
