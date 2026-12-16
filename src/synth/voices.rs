@@ -378,32 +378,45 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
 /// The bass's attack length, and the share of the note its release takes.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
-/// The bass's drive into the tanh: at rest and what velocity adds.
-const BASS_DRIVE_BASE: f32 = 1.1;
-const BASS_DRIVE_VEL: f32 = 1.6;
-/// The level a note settles to after its onset, how far above that it starts
-/// and how fast it falls there.
-const BASS_BODY_SETTLED: f32 = 0.75;
-const BASS_BODY_ONSET: f32 = 0.25;
-const BASS_BODY_RATE: f32 = 2.0;
+/// The bass's string: how many partials it sounds, the fraction of its
+/// length it is plucked at, and its partials' fall per second, at rest and
+/// for each hertz a partial sounds at.
+const BASS_PARTIALS: u16 = 8;
+const BASS_PLUCK_AT: f32 = 0.2;
+const BASS_DECAY: f32 = 0.2;
+const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// The bass voice: sine + vel-keyed tanh harmonics, soft attack so the kick
-/// keeps the transient, held-note plateau envelope.
+/// The bass voice: a string plucked at `BASS_PLUCK_AT`, its partials the
+/// Fourier series of the triangle that pluck displaces it into, the n-th at
+/// sin(nπp)/n², each falling faster the higher it sounds, since a string's
+/// "damping typically increases with frequency"
+/// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
+/// Its soft attack lets the kick keep the transient.
 pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let tau = std::f32::consts::TAU;
+    let pi = std::f32::consts::PI;
     // half-note release: a sub tail crossing into the next root reads as mud
     let env = env_ar(n, BASS_ATTACK_S, dur_s * BASS_RELEASE_SHARE, sr);
-    let drive = BASS_DRIVE_BASE + BASS_DRIVE_VEL * vel;
-    let norm = drive.tanh();
+    let fundamental = (pi * BASS_PLUCK_AT).sin();
+    let partials: Vec<(f32, f32, f32)> = (1..=BASS_PARTIALS)
+        .map(f32::from)
+        .map(|k| {
+            let hz = k * f;
+            let level = (k * pi * BASS_PLUCK_AT).sin() / (k * k) / fundamental;
+            (hz, level, BASS_DECAY + BASS_DECAY_PER_HZ * hz)
+        })
+        .filter(|&(hz, _, _)| hz < sr as f32 / 2.0)
+        .collect();
     (0..n)
         .map(|i| {
             let t = i as f32 / sr as f32;
-            // the note settles slightly after the onset, like a damped string
-            let body = BASS_BODY_SETTLED + BASS_BODY_ONSET * (-t * BASS_BODY_RATE).exp();
-            let sig = ((tau * f * t).sin() * drive).tanh() / norm;
-            sig * env(i) * body * vel
+            let sig: f32 = partials
+                .iter()
+                .map(|&(hz, level, decay)| level * (tau * hz * t).sin() * (-t * decay).exp())
+                .sum();
+            sig * env(i) * vel
         })
         .collect()
 }
@@ -598,6 +611,32 @@ mod tests {
     use crate::dsp::SAMPLE_RATE;
     use crate::synth::{ROLLOFF_HZ, n_samples};
 
+    /// Goertzel's power at `hz`
+    /// (<https://en.wikipedia.org/wiki/Goertzel_algorithm#Power-spectrum_terms>).
+    fn power(buf: &[f32], sr: u32, hz: f64) -> f64 {
+        let c = 2.0 * (std::f64::consts::TAU * hz / f64::from(sr)).cos();
+        let (s1, s2) = buf
+            .iter()
+            .fold((0.0, 0.0), |(s1, s2), &x| (f64::from(x) + c * s1 - s2, s1));
+        s1 * s1 + s2 * s2 - c * s1 * s2
+    }
+
+    /// The bass sounds its 2nd harmonic, as a plucked string does: a voice
+    /// odd about zero, such as a sine through a tanh, has none.
+    #[test]
+    fn the_bass_sounds_its_second_harmonic() {
+        const A1: u8 = 33;
+        let f = f64::from(midi_freq(f32::from(A1)));
+        let note = bass_note(A1, 1.0, 0.8, SAMPLE_RATE);
+        let ratio = power(&note, SAMPLE_RATE, 2.0 * f) / power(&note, SAMPLE_RATE, f);
+        // under -40 dB is no harmonic an ear or the bass stem reads
+        assert!(
+            ratio > 1e-4,
+            "2nd harmonic at {:.1} dB",
+            10.0 * ratio.log10()
+        );
+    }
+
     #[test]
     fn new_lead_voices_are_pure_finite_and_keep_their_decay_character() {
         let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
@@ -629,15 +668,6 @@ mod tests {
     #[test]
     fn a_voice_at_48_khz_peaks_where_it_does_at_the_ratified_rate() {
         const RATE: u32 = 48_000;
-        // Goertzel's power at `hz`
-        // (<https://en.wikipedia.org/wiki/Goertzel_algorithm#Power-spectrum_terms>)
-        let power = |buf: &[f32], sr: u32, hz: f64| {
-            let c = 2.0 * (std::f64::consts::TAU * hz / f64::from(sr)).cos();
-            let (s1, s2) = buf
-                .iter()
-                .fold((0.0, 0.0), |(s1, s2), &x| (f64::from(x) + c * s1 - s2, s1));
-            s1 * s1 + s2 * s2 - c * s1 * s2
-        };
         let peak_hz = |buf: &[f32], sr: u32, (lo, hi): (f64, f64)| {
             let bins = ((hi - lo) * 4.0) as usize;
             (0..=bins)
