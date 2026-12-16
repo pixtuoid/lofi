@@ -1284,7 +1284,7 @@ fn groove(rng: &mut NoiseStream, g: &GrooveTemplate, beat_s: f32) -> Vec<Hit> {
     out
 }
 
-/// The bass window's lowest note, F1: a root folds into the octave from here,
+/// A bass line's lowest root, F1: a root folds into the octave from here,
 /// and a pickup a semitone under it plays a four-string bass's lowest note,
 /// E1 (its strings "tuned E1–A1–D2–G2",
 /// <https://en.wikipedia.org/wiki/Bass_guitar>). The playlist's bass stems
@@ -1296,14 +1296,14 @@ pub const BASS_LOW: u8 = 29;
 /// A chord that reached into the bass window would muddy both.
 const _: () = assert!(BASS_LOW + OCTAVE <= VOICING_FLOOR);
 
-/// Fold a pitch class into the bass window — the ONE bass-register authority.
+/// Fold a pitch class into a bass line's window.
 fn bass_pitch(pc: u8) -> u8 {
     in_octave_from(BASS_LOW, pc)
 }
 
 /// The pedal window's lowest note, D1: the playlist's sleep pedals sound from
-/// D1 to C2 (LOFI-BIBLE §3). A sine, not a four-string bass, so `BASS_LOW`'s
-/// floor doesn't bind it.
+/// D1 to C2 (LOFI-BIBLE §3). A held tone, not a four-string bass, so
+/// `BASS_LOW`'s floor doesn't bind it.
 pub(crate) const PEDAL_LOW: u8 = 26;
 
 /// A pedal that reached into the chords would muddy both.

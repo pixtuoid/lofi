@@ -191,7 +191,7 @@ pub(crate) static SLEEP: Style = Style {
             cutoff_hz: 2000.0,
             peak: 0.7,
         },
-        // the pedal's sine holds far more loudness to its peak than a
+        // the pedal's held tone holds far more loudness to its peak than a
         // plucked line did, so the lane keeps the line's whole-lane loudness
         bass: NoteRecipe {
             cutoff_hz: 700.0,
