@@ -6,8 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassStyle, Comp, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, KeysStyle, Lane, LeadStyle,
-    LeadVoice, SLEEP_GROOVE, Spread, Writing,
+    BassLine, BassStyle, Comp, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, KeysStyle, Lane,
+    LeadStyle, LeadVoice, SLEEP_GROOVE, Spread, Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -75,14 +75,14 @@ pub(crate) static HIPHOP: Style = Style {
             dur: 0.9,
         },
         drums: Grooves::Drawn(&HIPHOP_GROOVES),
-        bass: BassStyle {
+        bass: BassStyle::Line(BassLine {
             fifth_p: 0.4,
-            pickup_p: Some(0.25),
+            pickup_p: 0.25,
             velocity: Spread {
                 base: 0.62,
                 span: 0.08,
             },
-        },
+        }),
         voices: &[
             (LeadVoice::Pluck, 35),
             (LeadVoice::Kalimba, 25),
@@ -164,14 +164,7 @@ pub(crate) static SLEEP: Style = Style {
             dur: 1.1,
         },
         drums: Grooves::Fixed(&SLEEP_GROOVE),
-        bass: BassStyle {
-            fifth_p: 0.2,
-            pickup_p: None,
-            velocity: Spread {
-                base: 0.55,
-                span: 0.08,
-            },
-        },
+        bass: BassStyle::Pedal,
         voices: &[(LeadVoice::Vibraphone, 35), (LeadVoice::EpVel, 65)],
     },
     sound: Sound {
@@ -198,9 +191,11 @@ pub(crate) static SLEEP: Style = Style {
             cutoff_hz: 2000.0,
             peak: 0.7,
         },
+        // the pedal's sine holds far more loudness to its peak than a
+        // plucked line did, so the lane keeps the line's whole-lane loudness
         bass: NoteRecipe {
             cutoff_hz: 700.0,
-            peak: 1.0,
+            peak: 0.68,
         },
         drums: HitRecipe {
             cutoff_hz: 6000.0,
@@ -215,6 +210,6 @@ pub(crate) static SLEEP: Style = Style {
         [1.0453, 0.6983],
         [1.3695, 0.6254],
         [3.0763, 0.6012],
-        [1.2702, 0.7935],
+        [0.6594, 0.7179],
     ],
 };

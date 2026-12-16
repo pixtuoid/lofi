@@ -21,6 +21,11 @@ fn songs() -> impl Iterator<Item = (&'static Style, u64)> {
         .flat_map(|style| (0..SWEEP).map(move |seed| (style, seed)))
 }
 
+/// The styles whose bass plays a line, which the line's tests sweep.
+fn line_styles() -> impl Iterator<Item = &'static Style> {
+    (STYLES.into_iter()).filter(|style| matches!(style.writing.bass, BassStyle::Line(_)))
+}
+
 /// Whether two voices sound muddy together: the lower one under its
 /// interval's floor in [`LOW_INTERVAL_LIMITS`].
 fn muddy(a: u8, b: u8) -> bool {
@@ -342,7 +347,7 @@ fn the_bass_starts_its_notes_as_bass_step_p_weighs_each_16th() {
 
 #[test]
 fn each_bass_bar_plays_its_own_rhythm_each_note_held_toward_the_next() {
-    for style in STYLES {
+    for style in line_styles() {
         for seed in 0..SWEEP {
             let (s, h) = composed(style, seed);
             let step_s = s.beat_s() * SIXTEENTH_BEATS;
@@ -430,6 +435,47 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
         );
         assert!(vel > 0.0 && vel <= 1.0, "seed {seed}: velocity {vel}");
     }
+    if matches!(s.style.writing.bass, BassStyle::Line(_)) {
+        assert_line_well_formed(s, h, seed);
+    }
+    for &Hit { at, gain, .. } in &s.drums {
+        assert!(
+            at >= 0.0 && at < loop_s,
+            "seed {seed}: drum at {at} outside loop"
+        );
+        assert!(gain > 0.0 && gain <= 1.5, "seed {seed}: drum gain {gain}");
+    }
+    for &Note { at, midi: note, .. } in &s.keys {
+        let bar = bar_of(at);
+        let chord = s.bar_chords[bar];
+        let ninth_pc = (h.bars[bar].root_pc + 2) % 12;
+        assert!(
+            chord
+                .iter()
+                .any(|&c| note == c || note == c + 12 || note == c + 24)
+                || note % 12 == ninth_pc,
+            "seed {seed}: keys note {note} at {at}s not a tone/ninth of {chord:?}"
+        );
+    }
+    for &Note { at, midi: note, .. } in &s.sparkle {
+        assert!(
+            h.melody_pcs.contains(&(note % 12)),
+            "seed {seed}: lead note {note} at {at}s outside LOFI-BIBLE R9's pool {:?}",
+            h.melody_pcs
+        );
+    }
+    assert!(
+        s.sparkle.len() >= 2,
+        "seed {seed}: the lead lost its identity"
+    );
+}
+
+/// A line's floor and vocabulary: each bar's root on its ONE, then roots,
+/// fifths and pickups in the line's window, none ringing into the seam.
+fn assert_line_well_formed(s: &Score, h: &Harmony, seed: u64) {
+    let loop_s = s.loop_secs();
+    let bar_s = s.bar_s();
+    let bar_of = |at: f32| ((at / bar_s) as usize).min(GEN_LOOP_BARS - 1);
     for (bar, chord) in h.bars.iter().enumerate() {
         // the floor: the root, sounding in the bar's first beat
         let one = (bar as f32 * bar_s)..(bar as f32 * bar_s + s.beat_s());
@@ -471,36 +517,6 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
             "seed {seed}: bass note at {at}s held {dur}s rings into the loop seam"
         );
     }
-    for &Hit { at, gain, .. } in &s.drums {
-        assert!(
-            at >= 0.0 && at < loop_s,
-            "seed {seed}: drum at {at} outside loop"
-        );
-        assert!(gain > 0.0 && gain <= 1.5, "seed {seed}: drum gain {gain}");
-    }
-    for &Note { at, midi: note, .. } in &s.keys {
-        let bar = bar_of(at);
-        let chord = s.bar_chords[bar];
-        let ninth_pc = (h.bars[bar].root_pc + 2) % 12;
-        assert!(
-            chord
-                .iter()
-                .any(|&c| note == c || note == c + 12 || note == c + 24)
-                || note % 12 == ninth_pc,
-            "seed {seed}: keys note {note} at {at}s not a tone/ninth of {chord:?}"
-        );
-    }
-    for &Note { at, midi: note, .. } in &s.sparkle {
-        assert!(
-            h.melody_pcs.contains(&(note % 12)),
-            "seed {seed}: lead note {note} at {at}s outside LOFI-BIBLE R9's pool {:?}",
-            h.melody_pcs
-        );
-    }
-    assert!(
-        s.sparkle.len() >= 2,
-        "seed {seed}: the lead lost its identity"
-    );
 }
 
 /// One played lead note read back off the grid: its bar, its index in the
@@ -675,6 +691,34 @@ fn the_peak_and_the_close_land_on_chord_tones_and_the_close_comes_home() {
     assert!(peaks > 0 && closes > 0);
 }
 
+/// Sleep's playlist holds its bass on one pitch (LOFI-BIBLE §3's pedal), so
+/// a bar without it, or one moving off the key's tonic, leaves it.
+#[test]
+fn sleeps_bass_holds_its_keys_tonic_through_every_bar() {
+    for seed in 0..SWEEP {
+        let (s, h) = composed(&SLEEP, seed);
+        let major = h.melody_pcs.len() > PENTATONIC.len();
+        let tonic = (h.melody_pcs[0] + if major { 0 } else { A_MIN.root_pc }) % OCTAVE;
+        let bar_s = s.bar_s();
+        let held: Vec<(f32, u8, f32)> = (s.bass.iter())
+            .map(|&Note { at, midi, dur, .. }| (at, midi, dur))
+            .collect();
+        let want: Vec<(f32, u8, f32)> = (0..GEN_LOOP_BARS)
+            .map(|bar| (bar as f32 * bar_s, pedal_pitch(tonic), bar_s))
+            .collect();
+        assert_eq!(held, want, "seed {seed}");
+    }
+}
+
+#[test]
+fn a_pedal_folds_into_its_window() {
+    for pc in 0..2 * OCTAVE {
+        let note = pedal_pitch(pc);
+        assert_eq!(note % OCTAVE, pc % OCTAVE, "pc {pc}");
+        assert!((PEDAL_LOW..PEDAL_LOW + OCTAVE).contains(&note), "pc {pc}");
+    }
+}
+
 #[test]
 fn a_bass_note_folds_into_its_window() {
     for pc in 0..2 * OCTAVE {
@@ -684,13 +728,13 @@ fn a_bass_note_folds_into_its_window() {
     }
 }
 
-/// The bass reaches down to E1, `BASS_LOW`'s four-string floor, and never
+/// A line reaches down to E1, `BASS_LOW`'s four-string floor, and never
 /// under it: the panel heard a bass under E1 worst (LOFI-BIBLE R7).
 #[test]
 fn the_bass_reaches_down_to_e1_and_no_further() {
     const E1: u8 = 28;
-    let lowest = songs()
-        .flat_map(|(style, seed)| composed(style, seed).0.bass)
+    let lowest = line_styles()
+        .flat_map(|style| (0..SWEEP).flat_map(move |seed| composed(style, seed).0.bass))
         .map(|n| n.midi)
         .min();
     assert_eq!(lowest, Some(E1));
@@ -851,4 +895,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0xd773_e911_7435_6d45;
+const EVERY_SEED_GOLDEN: u64 = 0xd78d_4e2d_c7a5_f4c4;

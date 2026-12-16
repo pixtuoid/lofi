@@ -309,13 +309,22 @@ pub(crate) enum Grooves {
     Fixed(&'static GrooveTemplate),
 }
 
-pub(crate) struct BassStyle {
+/// How a style's bass plays.
+pub(crate) enum BassStyle {
+    /// A line under each bar's chord, [`bass_line`]'s.
+    Line(BassLine),
+    /// A pedal, "a sustained tone, typically in the bass", on the tonic, where
+    /// pedals "are usually" (<https://en.wikipedia.org/wiki/Pedal_point>):
+    /// the key's tonic held through every bar, whatever its chord.
+    Pedal,
+}
+
+pub(crate) struct BassLine {
     /// The chance a note after the root is the fifth, not the root again.
     pub(crate) fifth_p: f32,
     /// The chance a bar's last note, where it falls in the last beat, picks
-    /// up into the next bar a semitone under its root, where the style picks
-    /// up at all.
-    pub(crate) pickup_p: Option<f32>,
+    /// up into the next bar a semitone under its root.
+    pub(crate) pickup_p: f32,
     /// The root's velocity; a later note's is [`LATER_SOFTER`] under it.
     pub(crate) velocity: Spread,
 }
@@ -575,6 +584,9 @@ struct Harmony {
     melody_pcs: Vec<u8>,
     /// The drawn loop's chords, cycled.
     bars: [Chord; GEN_LOOP_BARS],
+    /// The key's tonic: the major tonic, or over a minor loop its relative
+    /// minor's.
+    tonic_pc: u8,
 }
 
 /// A loop of the grammar `style` weighs.
@@ -591,9 +603,15 @@ fn drawn_loop(rng: &mut NoiseStream, style: &HarmonyStyle) -> &'static [Degree] 
 fn harmony(rng: &mut NoiseStream, style: &HarmonyStyle) -> Harmony {
     let degrees = drawn_loop(rng, style);
     let key = pick(rng, OCTAVE.into()) as u8;
-    let melody_pcs = melody_pcs(key, MAJOR_LOOPS.contains(&degrees));
+    let major = MAJOR_LOOPS.contains(&degrees);
+    let melody_pcs = melody_pcs(key, major);
     let bars = std::array::from_fn(|bar| degrees[bar % degrees.len()].voiced(key));
-    Harmony { melody_pcs, bars }
+    let tonic = if major { C } else { A_MIN };
+    Harmony {
+        melody_pcs,
+        bars,
+        tonic_pc: (tonic.root_pc + key) % OCTAVE,
+    }
 }
 
 /// LOFI-BIBLE R9's pool in `key`: its [`PENTATONIC`], and over a `major`
@@ -1283,6 +1301,19 @@ fn bass_pitch(pc: u8) -> u8 {
     in_octave_from(BASS_LOW, pc)
 }
 
+/// The pedal window's lowest note, D1: the playlist's sleep pedals sound from
+/// D1 to C2 (LOFI-BIBLE §3). A sine, not a four-string bass, so `BASS_LOW`'s
+/// floor doesn't bind it.
+pub(crate) const PEDAL_LOW: u8 = 26;
+
+/// A pedal that reached into the chords would muddy both.
+const _: () = assert!(PEDAL_LOW + OCTAVE <= VOICING_FLOOR);
+
+/// Fold a pitch class into the pedal window.
+fn pedal_pitch(pc: u8) -> u8 {
+    in_octave_from(PEDAL_LOW, pc)
+}
+
 /// How far behind the beat each bass note lands, in seconds, so the kick keeps
 /// the transient.
 const BASS_LAG: Spread = Spread {
@@ -1342,16 +1373,38 @@ fn bass_rhythm(rng: &mut NoiseStream) -> Vec<usize> {
         .collect()
 }
 
-/// The bass stage: each bar of the loop a rhythm of its own, the root on its
+/// The bass stage, as the style plays its bass.
+fn bass(rng: &mut NoiseStream, harmony: &Harmony, style: &BassStyle, beat_s: f32) -> Vec<Note> {
+    match style {
+        BassStyle::Line(line) => bass_line(rng, &harmony.bars, line, beat_s),
+        BassStyle::Pedal => pedal(harmony.tonic_pc, beat_s),
+    }
+}
+
+/// The pedal: the tonic struck on every bar and held through it, so the form
+/// can drop it bar by bar as it drops a line's notes.
+fn pedal(tonic_pc: u8, beat_s: f32) -> Vec<Note> {
+    let bar_s = beat_s * BEATS_PER_BAR;
+    (0..GEN_LOOP_BARS)
+        .map(|bar| Note {
+            at: bar as f32 * bar_s,
+            midi: pedal_pitch(tonic_pc),
+            vel: 1.0,
+            dur: bar_s,
+        })
+        .collect()
+}
+
+/// A bass line: each bar of the loop a rhythm of its own, the root on its
 /// first note, then the root or its fifth, and a pickup a semitone under the
 /// next bar's root on a last-beat last note — a floor, not a melody. A bar
 /// each, not one a song: the tracks' bass holds its share of beats and
 /// off-eighths across a track, which one bar of two or three notes, played
 /// throughout, can't.
-fn bass(
+fn bass_line(
     rng: &mut NoiseStream,
     bars: &[Chord; GEN_LOOP_BARS],
-    style: &BassStyle,
+    style: &BassLine,
     beat_s: f32,
 ) -> Vec<Note> {
     let bar_s = beat_s * BEATS_PER_BAR;
@@ -1383,7 +1436,7 @@ fn bass(
             (BASS_LAG.after(on, rng), root, style.velocity.draw(rng))
         } else if ends_bar
             && last_beat
-            && style.pickup_p.is_some_and(|p| chance(rng, p))
+            && chance(rng, style.pickup_p)
             && let Some(next) = bars.get(bar + 1)
         {
             // literal semitone below the folded next root (pc-folding
@@ -1505,12 +1558,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
         beat_s,
     );
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
-    let bass = bass(
-        &mut stream(Stage::Bass),
-        &harmony.bars,
-        &writing.bass,
-        beat_s,
-    );
+    let bass = bass(&mut stream(Stage::Bass), &harmony, &writing.bass, beat_s);
     let lead_voice = kind(stream(Stage::LeadVoice).unit(), writing.voices);
     let score = Score {
         style,

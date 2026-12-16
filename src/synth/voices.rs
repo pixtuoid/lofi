@@ -1,7 +1,7 @@
 //! The note and hit voices.
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
-use crate::compose::{DrumKind, LeadVoice};
+use crate::compose::{BassStyle, DrumKind, LeadVoice};
 use crate::dsp::{NoiseStream, bandpass_at, soft_bandpass_at, white_noise_gain};
 
 /// An electric piano's three partials: each one's fall rate; the 3rd's weight
@@ -429,6 +429,32 @@ pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
         .collect()
 }
 
+/// The pedal's 2nd to 5th harmonics in dB under its fundamental: the medians
+/// of the playlist's sleep pedals (LOFI-BIBLE §3).
+const PEDAL_HARMONICS_DB: [f32; 4] = [-14.3, -13.7, -27.6, -33.1];
+
+/// The pedal voice: a fundamental and [`PEDAL_HARMONICS_DB`], at one level
+/// from its first sample to its last. Its pitch is rounded to whole cycles
+/// over the note, so a note ends on the phase the next starts on and a pedal
+/// struck every bar sounds as one tone: at most half a cycle a bar off its
+/// note, which over a sleep bar is under 0.2 Hz.
+pub(super) fn pedal_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+    let n = samples_at(dur_s, sr);
+    let cycles = (midi_freq(f32::from(midi)) * n as f32 / sr as f32).round();
+    let w = std::f32::consts::TAU * cycles / n as f32;
+    let levels: Vec<f32> = std::iter::once(1.0)
+        .chain(PEDAL_HARMONICS_DB.iter().map(|db| 10f32.powf(db / 20.0)))
+        .collect();
+    (0..n)
+        .map(|i| {
+            let sig: f32 = (levels.iter().enumerate())
+                .map(|(k, level)| level * (w * (k + 1) as f32 * i as f32).sin())
+                .sum();
+            sig * vel
+        })
+        .collect()
+}
+
 /// The kalimba's decay: the MIDI note whose decay is the base, how much a
 /// semitone off it scales that, the floor of that scale, the per-note jitter's
 /// floor, span and velocity multiplier, and the base decay rate.
@@ -601,6 +627,16 @@ pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, sr: u32) -> Vec<f3
     }
 }
 
+impl BassStyle {
+    /// The voice that plays the bass.
+    pub(super) fn voice(&self) -> NoteVoice {
+        match self {
+            Self::Line(_) => bass_note,
+            Self::Pedal => pedal_note,
+        }
+    }
+}
+
 impl LeadVoice {
     /// The voice that sings the lead.
     pub(super) fn voice(self) -> NoteVoice {
@@ -627,6 +663,37 @@ mod tests {
             .iter()
             .fold((0.0, 0.0), |(s1, s2), &x| (f64::from(x) + c * s1 - s2, s1));
         s1 * s1 + s2 * s2 - c * s1 * s2
+    }
+
+    /// The pedal holds its level over each bar and into the next, as the
+    /// playlist's pedals do (LOFI-BIBLE §3): a fade at either end of its note
+    /// would dip at every bar line, a phase left mid-cycle would click there.
+    #[test]
+    fn the_pedal_holds_its_level_through_a_bar_line() {
+        const D1: u8 = 26;
+        const BAR_S: f32 = 3.2;
+        const TENTHS: usize = 10;
+        let bar = pedal_note(D1, BAR_S, 1.0, SAMPLE_RATE);
+        let two: Vec<f32> = bar.iter().chain(&bar).copied().collect();
+        let step = |w: &[f32]| (w[1] - w[0]).abs();
+        let inside = bar.windows(2).map(step).fold(0.0, f32::max);
+        let seam = step(&two[bar.len() - 1..=bar.len()]);
+        assert!(
+            seam <= inside,
+            "a step of {seam} at the bar line, {inside} inside"
+        );
+        let rms = |w: &[f32]| (w.iter().map(|x| x * x).sum::<f32>() / w.len() as f32).sqrt();
+        let levels: Vec<f32> = bar
+            .chunks(bar.len() / TENTHS)
+            .take(TENTHS)
+            .map(rms)
+            .collect();
+        let (lo, hi) = levels
+            .iter()
+            .fold((f32::MAX, 0.0f32), |(lo, hi), &l| (lo.min(l), hi.max(l)));
+        // the playlist's pedals hold within 1 dB over a minute (opinion: a
+        // tenth of that is no audible dip)
+        assert!(20.0 * (hi / lo).log10() < 0.1, "tenths' levels {levels:?}");
     }
 
     /// The bass sounds its 2nd harmonic, as a plucked string does: a sine
