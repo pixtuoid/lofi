@@ -375,7 +375,8 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
     }
 }
 
-/// The bass's attack length, and the share of the note its release takes.
+/// The bass's attack length, and the share of the note its release takes: a
+/// longer sub tail crossing into the next root reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
 /// The bass's string: how many partials it sounds, the fraction of its
@@ -398,15 +399,14 @@ const BASS_DECAY_PER_HZ: f32 = 0.005;
 /// would start each at its peak, at rest: each starts at zero, not at its peak
 /// as a [`Partial`] does, since at their peaks the harmonics line up at the top
 /// of every period, raising the lane's crest so far that its whole-lane
-/// loudness would need a peak over 1.0, the most a lane may have. Its soft attack lets the kick keep the transient.
+/// loudness would need a peak past full scale. Its soft attack lets the kick
+/// keep the transient.
 pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let pi = std::f32::consts::PI;
-    // half-note release: a sub tail crossing into the next root reads as mud
     let env = env_ar(n, BASS_ATTACK_S, dur_s * BASS_RELEASE_SHARE, sr);
     let fundamental = (pi * BASS_PLUCK_AT).sin();
-    // (angular frequency, level, fall per second)
     let partials: [(f32, f32, f32); BASS_PARTIALS] = std::array::from_fn(|i| {
         let k = (i + 1) as f32;
         let hz = k * f;
@@ -617,7 +617,7 @@ impl LeadVoice {
 mod tests {
     use super::*;
     use crate::dsp::SAMPLE_RATE;
-    use crate::synth::{ROLLOFF_HZ, n_samples};
+    use crate::synth::{ROLLOFF_HZ, n_samples, onset};
 
     /// Goertzel's power at `hz`
     /// (<https://en.wikipedia.org/wiki/Goertzel_algorithm#Power-spectrum_terms>).
@@ -649,8 +649,7 @@ mod tests {
     /// string's damping rises with frequency: its 2nd harmonic's share of the
     /// fundamental shrinks as the note rings, the envelope both share
     /// cancelling in the ratio. Flat damping leaves the share where it was, so
-    /// the test asks it to fall by a fifth, far past rounding: the damping
-    /// here takes it to under half.
+    /// the test asks it to fall by a fifth, far past rounding.
     #[test]
     fn the_bass_darkens_as_it_rings() {
         const A1: u8 = 33;
@@ -661,13 +660,16 @@ mod tests {
         assert!(LATE.1 < DUR_S * (1.0 - BASS_RELEASE_SHARE));
         let f = midi_freq(f32::from(A1));
         let note = bass_note(A1, DUR_S, 0.8, SAMPLE_RATE);
-        let at = |s: f32| (s * SAMPLE_RATE as f32) as usize;
         let share = |(lo, hi): (f32, f32)| {
-            let w = &note[at(lo)..at(hi)];
+            let w = &note[onset(lo, SAMPLE_RATE)..onset(hi, SAMPLE_RATE)];
             power(w, SAMPLE_RATE, 2.0 * f64::from(f)) / power(w, SAMPLE_RATE, f64::from(f))
         };
-        let fall = share(LATE) / share(EARLY);
-        assert!(fall < 0.8, "2nd harmonic's share fell to {fall:.4}");
+        let (early, late) = (share(EARLY), share(LATE));
+        let fall = late / early;
+        assert!(
+            fall < 0.8,
+            "2nd harmonic's share of the fundamental {early:.4} -> {late:.4} (x{fall:.4})"
+        );
     }
 
     #[test]
