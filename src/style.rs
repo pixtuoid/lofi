@@ -115,7 +115,7 @@ pub(crate) static HIPHOP: Style = Style {
         },
         bass: NoteRecipe {
             cutoff_hz: 900.0,
-            peak: 0.759,
+            peak: 0.886,
         },
         drums: HitRecipe {
             cutoff_hz: 6500.0,
@@ -130,7 +130,7 @@ pub(crate) static HIPHOP: Style = Style {
         [0.5419, 0.7848],
         [0.9272, 0.6206],
         [3.1570, 0.5869],
-        [1.1134, 0.5845],
+        [1.0141, 0.7346],
     ],
 };
 
@@ -200,7 +200,7 @@ pub(crate) static SLEEP: Style = Style {
         },
         bass: NoteRecipe {
             cutoff_hz: 700.0,
-            peak: 0.882,
+            peak: 1.0,
         },
         drums: HitRecipe {
             cutoff_hz: 6000.0,
@@ -215,6 +215,6 @@ pub(crate) static SLEEP: Style = Style {
         [1.0453, 0.6983],
         [1.3695, 0.6254],
         [3.0763, 0.6012],
-        [1.4383, 0.6404],
+        [1.2702, 0.7935],
     ],
 };
