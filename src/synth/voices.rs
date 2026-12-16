@@ -691,8 +691,7 @@ mod tests {
         let (lo, hi) = levels
             .iter()
             .fold((f32::MAX, 0.0f32), |(lo, hi), &l| (lo.min(l), hi.max(l)));
-        // the playlist's pedals hold within 1 dB over a minute (opinion: a
-        // tenth of that is no audible dip)
+        // a tenth of a dB is no audible dip (opinion)
         assert!(20.0 * (hi / lo).log10() < 0.1, "tenths' levels {levels:?}");
     }
 
