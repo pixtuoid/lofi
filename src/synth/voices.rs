@@ -376,7 +376,7 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
 }
 
 /// The bass's attack length, and the share of the note its release takes: a
-/// longer sub tail crossing into the next root reads as mud.
+/// sub held at full level up to the next root reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
 /// The bass's string: how many partials it sounds, the fraction of its
