@@ -648,20 +648,26 @@ mod tests {
     /// The bass's upper partials fall faster than its fundamental, as a
     /// string's damping rises with frequency: its 2nd harmonic's share of the
     /// fundamental shrinks as the note rings, the envelope both share
-    /// cancelling in the ratio.
+    /// cancelling in the ratio. Flat damping leaves the share where it was, so
+    /// the test asks it to fall by a fifth, far past rounding: the damping
+    /// here takes it to under half.
     #[test]
     fn the_bass_darkens_as_it_rings() {
         const A1: u8 = 33;
-        let f = f64::from(midi_freq(f32::from(A1)));
-        // both windows before the release, which starts half way
-        let note = bass_note(A1, 4.0, 0.8, SAMPLE_RATE);
+        const DUR_S: f32 = 4.0;
+        const EARLY: (f32, f32) = (0.1, 0.35);
+        const LATE: (f32, f32) = (1.5, 1.75);
+        // the envelope is flat only between the attack and the release
+        assert!(LATE.1 < DUR_S * (1.0 - BASS_RELEASE_SHARE));
+        let f = midi_freq(f32::from(A1));
+        let note = bass_note(A1, DUR_S, 0.8, SAMPLE_RATE);
         let at = |s: f32| (s * SAMPLE_RATE as f32) as usize;
-        let ratio = |(lo, hi): (f32, f32)| {
+        let share = |(lo, hi): (f32, f32)| {
             let w = &note[at(lo)..at(hi)];
-            power(w, SAMPLE_RATE, 2.0 * f) / power(w, SAMPLE_RATE, f)
+            power(w, SAMPLE_RATE, 2.0 * f64::from(f)) / power(w, SAMPLE_RATE, f64::from(f))
         };
-        let (early, late) = (ratio((0.1, 0.35)), ratio((1.5, 1.75)));
-        assert!(late < early, "2nd harmonic's share {early:.4} -> {late:.4}");
+        let fall = share(LATE) / share(EARLY);
+        assert!(fall < 0.8, "2nd harmonic's share fell to {fall:.4}");
     }
 
     #[test]
