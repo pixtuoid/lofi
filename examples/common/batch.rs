@@ -81,15 +81,21 @@ impl Engine {
 pub(crate) enum Named {
     /// What `ab_judge.py` scores a sound change on.
     Judge,
+    /// What `study/score.sh`'s scorecard reads: each style's rooms where every
+    /// lane plays, a take on each tonic. A bass held on one pitch reads all
+    /// or nothing on a band row a take, so a sample short of a tonic reads its
+    /// draw, not where the style's register sits (LOFI-BIBLE §3).
+    Card,
 }
 
 impl Named {
-    const ALL: [Named; 1] = [Named::Judge];
+    const ALL: [Named; 2] = [Named::Judge, Named::Card];
 
     /// The `--batch` spelling.
     fn name(self) -> &'static str {
         match self {
             Named::Judge => "judge",
+            Named::Card => "card",
         }
     }
 }
@@ -456,7 +462,42 @@ impl Batch {
                 });
                 tiers.chain(sweeps).collect()
             }
+            Some(Named::Card) => (0..STYLES.len())
+                .flat_map(|style| {
+                    let at = Batch {
+                        style,
+                        named: None,
+                        picked: true,
+                        seeds: 1,
+                        ..*self
+                    };
+                    // the working rooms in turn, half the takes each, as the
+                    // judge batch splits its louder tiers
+                    let rooms = [Tier::Moderate, Tier::Busy].into_iter().cycle();
+                    (at.tonic_seeds().into_iter().zip(rooms)).map(move |(start, tier)| Batch {
+                        start,
+                        tier: Some(tier),
+                        ..at
+                    })
+                })
+                .collect(),
         }
+    }
+
+    /// The first seed on each tonic from [`VOICE_POOL_SEEDS`], where the judge
+    /// batch's louder tiers start, in seed order.
+    fn tonic_seeds(&self) -> Vec<u64> {
+        let mut seeds: Vec<(u8, u64)> = Vec::new();
+        for seed in VOICE_POOL_SEEDS.. {
+            let tonic = self.score(seed).tonic_pc();
+            if !seeds.iter().any(|&(t, _)| t == tonic) {
+                seeds.push((tonic, seed));
+                if seeds.len() == usize::from(audition::OCTAVE) {
+                    break;
+                }
+            }
+        }
+        seeds.into_iter().map(|(_, seed)| seed).collect()
     }
 
     /// The take's first name: its sweep's, or else its style's.
@@ -885,6 +926,28 @@ mod tests {
                 "{name} has spare seeds at empty"
             );
         }
+    }
+
+    #[test]
+    fn the_card_batch_plays_each_tonic_once_a_style_in_its_working_rooms() {
+        let card = parsed("--batch", "card").expect("the batch parses").runs();
+        for (style, (name, _)) in STYLES.iter().enumerate() {
+            let mut tonics = Vec::new();
+            for run in card.iter().filter(|run| run.style == style) {
+                assert!(
+                    matches!(run.tier, Some(Tier::Moderate | Tier::Busy)),
+                    "{name} plays a room where a lane rests"
+                );
+                tonics.extend(run.seeds().map(|seed| run.score(seed).tonic_pc()));
+            }
+            tonics.sort_unstable();
+            assert_eq!(
+                tonics,
+                (0..audition::OCTAVE).collect::<Vec<_>>(),
+                "{name}'s tonics"
+            );
+        }
+        assert!(card.iter().all(|run| run.sweep.is_none()));
     }
 
     #[test]

@@ -61,8 +61,8 @@ jobs:
         run: |
           set -euo pipefail
           render=.claude/skills/procedural-lofi/study/render.sh
-          base=$("$render" . "$MERGE_BASE" "$RUNNER_TEMP/renders")
-          cand=$("$render" . HEAD "$RUNNER_TEMP/renders")
+          base=$("$render" . "$MERGE_BASE" judge "$RUNNER_TEMP/renders")
+          cand=$("$render" . HEAD judge "$RUNNER_TEMP/renders")
           mkdir -p "$RUNNER_TEMP/batch/base" "$RUNNER_TEMP/batch/cand"
           ln "$base"/* "$RUNNER_TEMP/batch/base/"
           ln "$cand"/* "$RUNNER_TEMP/batch/cand/"

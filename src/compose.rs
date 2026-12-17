@@ -152,6 +152,8 @@ pub struct Score {
     pub(super) bass: Vec<Note>,
     /// Which instrument sings the lead.
     pub(super) lead_voice: LeadVoice,
+    /// [`Harmony`]'s tonic, which sets where every lane's register sits.
+    pub(super) tonic_pc: u8,
 }
 
 /// Bars in the loop every lane plays in lockstep, which each song's bars cut
@@ -211,6 +213,12 @@ impl Score {
     /// The name of the style this score was written in.
     pub fn style_name(&self) -> &'static str {
         self.style.name
+    }
+
+    /// The key's tonic pitch class: the major tonic, or over a minor loop
+    /// its relative minor's.
+    pub fn tonic_pc(&self) -> u8 {
+        self.tonic_pc
     }
 
     /// This score with its drums gone: what a room whose drums don't sound
@@ -390,7 +398,8 @@ const MINOR_SEVENTH: u8 = 10;
 const MAJOR_SEVENTH: u8 = 11;
 /// A ninth's pitch class above the root's: a whole tone.
 const NINTH: u8 = 2;
-const OCTAVE: u8 = 12;
+/// The pitch classes in an octave.
+pub const OCTAVE: u8 = 12;
 
 /// The lowest note each interval, in semitones up to a major tenth, sounds
 /// clear from as its lower note, 0 where none is set: Hoffmann's chart of low
@@ -1570,6 +1579,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
         drums,
         bass,
         lead_voice,
+        tonic_pc: harmony.tonic_pc,
     };
     (score, harmony)
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prints TREE's committed head's scorecards, one per style: renders the judge
-# batch, splits each style's working rooms' takes into stems on Modal,
+# Prints TREE's committed head's scorecards, one per style: renders the card
+# batch (`lofi_audition`'s `Named::Card`), splits its takes into stems on Modal,
 # measures them as the style's references were measured (`targets.sh`), and
 # reads them against the style's targets.json entry.
 #
@@ -20,19 +20,17 @@ if [ -n "$(git -C "$tree" status --porcelain)" ]; then
     echo "score.sh: $tree has uncommitted changes" >&2
     exit 1
 fi
-all=$("$here/render.sh" "$tree" HEAD "$out")
-out=$(dirname "$all")
+card=$("$here/render.sh" "$tree" HEAD card "$out")
+out=$(dirname "$card")
 name=$(basename "$out")
 prefix="take-${name}_"
 mkdir -p "$out/in"
 
-# each style's rooms where every lane plays, as every lane does in the
-# tracks' stems: a style's own group, gen_STYLE_MIX_STYLE_SEED.wav
+# gen_STYLE_MIX_STYLE_SEED.wav
 styles=()
-for take in "$out/all/gen_"*.wav; do
-    IFS=_ read -r _ group mix style _ <<<"$(basename "$take")"
-    [ "$group" = "$style" ] || continue
-    case $mix in busy | moderate) ln -f "$take" "$out/in/${name}_$(basename "$take")" ;; esac
+for take in "$card/gen_"*.wav; do
+    IFS=_ read -r _ style _ <<<"$(basename "$take")"
+    ln -f "$take" "$out/in/${name}_$(basename "$take")"
     case " ${styles[*]-} " in *" $style "*) ;; *) styles+=("$style") ;; esac
 done
 
