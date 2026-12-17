@@ -346,7 +346,7 @@ fn the_bass_starts_its_notes_as_bass_step_p_weighs_each_16th() {
 }
 
 #[test]
-fn each_bass_bar_plays_its_own_rhythm_each_note_held_toward_the_next() {
+fn each_line_bar_plays_its_own_rhythm_each_note_held_toward_the_next() {
     for style in line_styles() {
         for seed in 0..SWEEP {
             let (s, h) = composed(style, seed);
@@ -691,8 +691,9 @@ fn the_peak_and_the_close_land_on_chord_tones_and_the_close_comes_home() {
     assert!(peaks > 0 && closes > 0);
 }
 
-/// Sleep's playlist holds its bass on one pitch (LOFI-BIBLE §3's pedal), so
-/// a bar without it, or one moving off the key's tonic, leaves it.
+/// Most of sleep's playlist holds its bass on one pitch (LOFI-BIBLE §3), so
+/// sleep's bass is a pedal on the key's tonic: a bar without it, or off the
+/// tonic, fails.
 #[test]
 fn sleeps_bass_holds_its_keys_tonic_through_every_bar() {
     for seed in 0..SWEEP {
@@ -731,7 +732,7 @@ fn a_bass_note_folds_into_its_window() {
 /// A line reaches down to E1, `BASS_LOW`'s four-string floor, and never
 /// under it: the panel heard a bass under E1 worst (LOFI-BIBLE R7).
 #[test]
-fn the_bass_reaches_down_to_e1_and_no_further() {
+fn a_line_reaches_down_to_e1_and_no_further() {
     const E1: u8 = 28;
     let lowest = line_styles()
         .flat_map(|style| (0..SWEEP).flat_map(move |seed| composed(style, seed).0.bass))

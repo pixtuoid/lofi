@@ -375,11 +375,11 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
     }
 }
 
-/// The bass's attack length, and the share of the note its release takes: a
+/// A line's attack length, and the share of the note its release takes: a
 /// sub held at full level up to the next root reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
-/// The bass's string: how many partials it sounds, the fraction of its
+/// A line's string: how many partials it sounds, the fraction of its
 /// length it is plucked at, and its partials' fall per second: a floor, and
 /// what each hertz a partial sounds at adds.
 const BASS_PARTIALS: usize = 8;
@@ -387,7 +387,7 @@ const BASS_PLUCK_AT: f32 = 0.2;
 const BASS_DECAY: f32 = 0.2;
 const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// The bass voice: a string plucked at `BASS_PLUCK_AT`, "an initial string
+/// A line's voice: a string plucked at `BASS_PLUCK_AT`, "an initial string
 /// displacement and a zero initial velocity distribution"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Ideal_Plucked_String.html>), that
 /// displacement taken to be the triangle the pluck pulls the string into
@@ -779,12 +779,13 @@ mod tests {
         // each wide enough to hold the pitch a voice that kept counting
         // `SAMPLE_RATE` would sound at `RATE`
         let a4 = (400.0, 520.0);
-        let notes: [(&str, NoteVoice); 5] = [
+        let notes: [(&str, NoteVoice); 6] = [
             ("ep", ep_pluck_vel),
             ("pluck", pluck_note),
             ("kalimba", kalimba_note),
             ("vibe", vibe_note),
             ("bass", bass_note),
+            ("pedal", pedal_note),
         ];
         type Render = Box<dyn Fn(u32) -> Vec<f32>>;
         let mut voices: Vec<(String, Render, (f64, f64))> = Vec::new();

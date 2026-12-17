@@ -191,8 +191,9 @@ pub(crate) static SLEEP: Style = Style {
             cutoff_hz: 2000.0,
             peak: 0.7,
         },
-        // the pedal's held tone holds far more loudness to its peak than a
-        // plucked line did, so the lane keeps the line's whole-lane loudness
+        // a held tone holds more loudness to its peak than a pluck, so this
+        // peak puts the lane at its whole-lane level
+        // (`every_lane_plays_at_its_whole_lane_level`)
         bass: NoteRecipe {
             cutoff_hz: 700.0,
             peak: 0.68,

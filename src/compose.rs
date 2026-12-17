@@ -147,8 +147,8 @@ pub struct Score {
     pub(super) sparkle: Vec<Note>,
     pub(super) keys: Vec<Note>,
     pub(super) drums: Vec<Hit>,
-    /// The bass lane: each bar a rhythm of its own, its root first, then
-    /// roots or fifths, and by day a pickup a semitone under the next root.
+    /// The bass lane, as its style's [`BassStyle`] plays it: a line's notes,
+    /// or a pedal's tonic struck each bar and held through it.
     pub(super) bass: Vec<Note>,
     /// Which instrument sings the lead.
     pub(super) lead_voice: LeadVoice,
@@ -1314,7 +1314,7 @@ fn pedal_pitch(pc: u8) -> u8 {
     in_octave_from(PEDAL_LOW, pc)
 }
 
-/// How far behind the beat each bass note lands, in seconds, so the kick keeps
+/// How far behind the beat each note of a line lands, in seconds, so the kick keeps
 /// the transient.
 const BASS_LAG: Spread = Spread {
     base: 0.014,
