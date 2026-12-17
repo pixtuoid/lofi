@@ -20,8 +20,8 @@ base_sha=$(git -C "$tree" merge-base origin/main HEAD)
 judge_dir="$tree/.claude/skills/procedural-lofi/judge"
 modal_version=$(sed -nE 's/^modal==([^ ]+).*/\1/p' "$judge_dir/modal-requirements.txt")
 
-base=$("$here/render.sh" "$tree" "$base_sha" "$out")
-cand=$("$here/render.sh" "$tree" "$cand_sha" "$out")
+base=$("$here/render.sh" "$tree" "$base_sha" judge "$out")
+cand=$("$here/render.sh" "$tree" "$cand_sha" judge "$out")
 # the pair's own: a base the merge-base moved from would leave its takes here
 work="$(cd "$out" && pwd)/ab-${base_sha:0:12}-${cand_sha:0:12}"
 mkdir -p "$work/base" "$work/cand"

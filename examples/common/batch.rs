@@ -81,15 +81,21 @@ impl Engine {
 pub(crate) enum Named {
     /// What `ab_judge.py` scores a sound change on.
     Judge,
+    /// What `study/score.sh`'s scorecard reads: each style's rooms where every
+    /// lane plays, a take on each tonic. A bass held on one pitch reads all
+    /// or nothing on a band row a take, so a sample short of a tonic reads its
+    /// draw, not where the style's register sits (LOFI-BIBLE §3).
+    Card,
 }
 
 impl Named {
-    const ALL: [Named; 1] = [Named::Judge];
+    const ALL: [Named; 2] = [Named::Judge, Named::Card];
 
     /// The `--batch` spelling.
     fn name(self) -> &'static str {
         match self {
             Named::Judge => "judge",
+            Named::Card => "card",
         }
     }
 }
@@ -211,6 +217,9 @@ pub(crate) const JUDGE_MIN_UNTIED: usize = 8;
 
 /// The songs whose lead voices are every voice a style draws.
 const VOICE_POOL_SEEDS: u64 = 256;
+
+/// The rooms where every lane plays, as every lane does in the tracks' stems.
+const WORKING_ROOMS: [Tier; 2] = [Tier::Moderate, Tier::Busy];
 
 /// The judge batch's seeds at each louder tier: [`JUDGE_MIN_UNTIED`] or more
 /// between them, so a change to a lane `empty` mutes still reaches the floor.
@@ -432,10 +441,11 @@ impl Batch {
                     // so the style's group holds each seed once: not at empty's
                     // end, which a lead voice's weight moves, renaming them all
                     let louder = VOICE_POOL_SEEDS;
+                    let [moderate, busy] = WORKING_ROOMS;
                     [
                         (Tier::Empty, 0, empty.lead_floor_seeds()),
-                        (Tier::Moderate, louder, JUDGE_TIER_SEEDS),
-                        (Tier::Busy, louder + JUDGE_TIER_SEEDS, JUDGE_TIER_SEEDS),
+                        (moderate, louder, JUDGE_TIER_SEEDS),
+                        (busy, louder + JUDGE_TIER_SEEDS, JUDGE_TIER_SEEDS),
                     ]
                     .map(|(tier, start, seeds)| Batch {
                         start,
@@ -456,7 +466,42 @@ impl Batch {
                 });
                 tiers.chain(sweeps).collect()
             }
+            Some(Named::Card) => (0..STYLES.len())
+                .flat_map(|style| {
+                    let at = Batch {
+                        style,
+                        named: None,
+                        picked: true,
+                        seeds: 1,
+                        ..*self
+                    };
+                    // the working rooms in turn, half the takes each, as the
+                    // judge batch splits its louder tiers
+                    let rooms = WORKING_ROOMS.into_iter().cycle();
+                    (at.tonic_seeds().into_iter().zip(rooms)).map(move |(start, tier)| Batch {
+                        start,
+                        tier: Some(tier),
+                        ..at
+                    })
+                })
+                .collect(),
         }
+    }
+
+    /// The first seed on each tonic from [`VOICE_POOL_SEEDS`], where the judge
+    /// batch's louder tiers start, in seed order.
+    fn tonic_seeds(&self) -> Vec<u64> {
+        let mut seeds: Vec<(u8, u64)> = Vec::new();
+        for seed in VOICE_POOL_SEEDS.. {
+            let tonic = self.score(seed).tonic_pc();
+            if !seeds.iter().any(|&(t, _)| t == tonic) {
+                seeds.push((tonic, seed));
+                if seeds.len() == usize::from(audition::OCTAVE) {
+                    break;
+                }
+            }
+        }
+        seeds.into_iter().map(|(_, seed)| seed).collect()
     }
 
     /// The take's first name: its sweep's, or else its style's.
@@ -885,6 +930,44 @@ mod tests {
                 "{name} has spare seeds at empty"
             );
         }
+    }
+
+    #[test]
+    fn the_card_batch_plays_each_tonic_once_a_style_in_its_working_rooms() {
+        let card = parsed("--batch", "card").expect("the batch parses").runs();
+        for (style, (name, _)) in STYLES.iter().enumerate() {
+            let mut tonics = Vec::new();
+            let mut rooms = BTreeMap::new();
+            for run in card.iter().filter(|run| run.style == style) {
+                let tier = run.tier.expect("a card take has its room");
+                assert!(WORKING_ROOMS.contains(&tier), "{name} plays {tier:?}");
+                *rooms.entry(tier.name()).or_insert(0) += 1;
+                for seed in run.seeds() {
+                    let tonic = run.score(seed).tonic_pc();
+                    // the first seed on its tonic from where the judge's louder
+                    // tiers start, so the card's seeds move only with the score
+                    assert!(
+                        seed >= VOICE_POOL_SEEDS
+                            && (VOICE_POOL_SEEDS..seed).all(|s| run.score(s).tonic_pc() != tonic),
+                        "{name}'s seed {seed} is not the first on its tonic"
+                    );
+                    tonics.push(tonic);
+                }
+            }
+            assert!(
+                rooms
+                    .values()
+                    .all(|&n| n == tonics.len() / WORKING_ROOMS.len()),
+                "{name}'s rooms {rooms:?}"
+            );
+            tonics.sort_unstable();
+            assert_eq!(
+                tonics,
+                (0..audition::OCTAVE).collect::<Vec<_>>(),
+                "{name}'s tonics"
+            );
+        }
+        assert!(card.iter().all(|run| run.sweep.is_none()));
     }
 
     #[test]

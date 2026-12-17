@@ -9,7 +9,7 @@
 //! Usage:
 //!   cargo run --release --example lofi_measure -- \
 //!     [--engine whole|stream] [--style hiphop|sleep] [--seeds N] [--start S] [--tier empty|moderate|busy] \
-//!     [--sweep intensity|twilight|rain] [--songs 1] [--batch judge]
+//!     [--sweep intensity|twilight|rain] [--songs 1] [--batch judge|card]
 //!   A take plays one song, so a run of more is refused.
 //!   cargo run --release --example lofi_measure -- [--corpus DIR]
 //!   reads every track in DIR/audio as a take is read, through ffmpeg's
