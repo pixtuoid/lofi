@@ -4,10 +4,15 @@
 # measures them as the style's references were measured (`targets.sh`), and
 # reads them against the style's targets.json entry.
 #
-#   score.sh [--mix] TREE OUT
+#   score.sh [--mix | --fad] TREE OUT
 #
 # --mix prints only the rows the mixes measure (`scorecard.py mix`), on this
 # machine alone, so iterating on them takes no Modal until the full card.
+# --fad prints only the stems' FAD rows (`scorecard.py fad`), the takes split
+# and embedded on this machine (`localsplit.py`, `localfad.py`) against the
+# references' embeddings a full card left on the Volume, so iterating on them
+# takes no GPU; the references' stems were split on Modal's, so a row reads
+# near, not at, the full card's.
 #
 # OUT stays outside the repo: it holds renders, in a directory of each commit's
 # own, so no card reads another's takes. A Volume's stems are keyed by the
@@ -15,11 +20,13 @@
 # rather than scored under a commit that isn't what played.
 set -euo pipefail
 
-mix=""
-if [ "${1-}" = --mix ]; then
-    mix=1
+mode=card
+case "${1-}" in
+--mix | --fad)
+    mode=${1#--}
     shift
-fi
+    ;;
+esac
 tree=$1 out=$2
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 modal_version=$(sed -nE 's/^modal==([^ ]+).*/\1/p' "$here/../judge/modal-requirements.txt")
@@ -50,21 +57,44 @@ modal_run() {
 }
 
 cd "$here"
-[ -n "$mix" ] || modal_run stems.py::split_takes --takes "$in"
+judge_python="$HOME/.cache/lofi-judge/bin/python"
+case $mode in
+card) modal_run stems.py::split_takes --takes "$in" ;;
+fad)
+    stems="$out/card-stems-local"
+    packages=()
+    while IFS= read -r package; do
+        packages+=(--with "$package")
+    done < <(python3 -I -c 'import stemsplit; print("\n".join(stemsplit.PACKAGES))')
+    # torch 2.0.1 imports pkg_resources, which a fresh venv's setuptools 70 and
+    # later no longer ship (https://setuptools.pypa.io/en/stable/history.html#v70-0-0)
+    uv run --no-project --python "$(python3 -I -c 'import stemsplit; print(stemsplit.PYTHON)')" \
+        "${packages[@]}" --with "setuptools<70" python -I localsplit.py "$stems" "$in"/*.wav
+    ;;
+esac
 for style in "${styles[@]}"; do
     takes="${prefix}gen_${style}_"
     dir="$out/$style"
     mkdir -p "$dir"
-    if [ -z "$mix" ]; then
+    case $mode in
+    card)
         modal_run analyze.py::run --prefix "$takes" --out "$dir"
         modal_run basstone.py::run --prefix "$takes" --out "$dir"
         modal_run stemfad.py::run --corpus "$style" --prefix "$takes" --out "$dir"
-    fi
-    "$HOME/.cache/lofi-judge/bin/python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav
-    echo "== $style"
-    if [ -n "$mix" ]; then
-        python3 -I scorecard.py mix "$dir" "$style"
-    else
+        "$judge_python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav
+        echo "== $style"
         python3 -I scorecard.py score "$dir" "$takes" "$style"
-    fi
+        ;;
+    mix)
+        "$judge_python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav
+        echo "== $style"
+        python3 -I scorecard.py mix "$dir" "$style"
+        ;;
+    fad)
+        modal_run stemfad.py::kept --corpus "$style" --out "$dir/references.npz"
+        "$judge_python" -I localfad.py "$style" "$dir/references.npz" "$stems" "$takes" "$dir"
+        echo "== $style"
+        python3 -I scorecard.py fad "$dir" "$style"
+        ;;
+    esac
 done

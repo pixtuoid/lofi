@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 import modal
-from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, STEMS_DIR, TAKES_DIR, VOLUME, VOLUME_VERSION, link_takes, to_split
+from stemsplit import GPU, PACKAGES, PYTHON, STEMS_DIR, TAKES_DIR, VOLUME, VOLUME_VERSION, link_takes, to_split
 
 REFS, STUDY = "/refs", "/study"
 # `judge_local.py`'s SHARDS, for its reason: a job this GPU-bound queues past it
@@ -28,9 +28,7 @@ CPU = 4.0
 MEMORY_MIB = 16384
 
 image = (
-    # the newest Python `stemsplit.PACKAGES`'s torch has wheels for
-    # (https://pypi.org/pypi/torch/2.0.1/json)
-    modal.Image.debian_slim(python_version="3.11")
+    modal.Image.debian_slim(python_version=PYTHON)
     .apt_install("ffmpeg", "libsndfile1")
     .pip_install(*PACKAGES)
     # torch.use_deterministic_algorithms's requirement for cuBLAS
@@ -38,7 +36,7 @@ image = (
     .env({"TORCH_HOME": f"{STUDY}/torch", "CUBLAS_WORKSPACE_CONFIG": ":4096:8"})
     # Modal 1.0 mounts the App's own module alone
     # (https://modal.com/docs/guide/modal-1-0-migration)
-    .add_local_python_source("stemsplit")
+    .add_local_python_source("stemsplit", "separate")
 )
 app = modal.App("lofi-study", image=image)
 refs = modal.Volume.from_name("lofi-judge-refs")
@@ -50,12 +48,9 @@ study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION, create_if_missing
     volumes={REFS: refs.with_mount_options(read_only=True), STUDY: study},
 )
 def split_one(job):
-    import numpy as np
     import soundfile as sf
     import torch
-    from demucs.apply import apply_model
-    from demucs.audio import convert_audio
-    from demucs.pretrained import get_model
+    from separate import loaded, separated, written
 
     dest, source = job
     out = Path(STUDY) / dest
@@ -66,21 +61,9 @@ def split_one(job):
     # no deterministic implementation raises
     # (https://pytorch.org/docs/2.0/notes/randomness.html)
     torch.use_deterministic_algorithms(True)
-    model = get_model(MODEL)
-    model.cuda().eval()
+    model = loaded("cuda")
     data, rate = sf.read(source, dtype="float32", always_2d=True)
-    wav = convert_audio(torch.from_numpy(data.T), rate, model.samplerate, model.audio_channels)
-    ref = wav.mean(0)
-    wav = (wav - ref.mean()) / ref.std()
-    with torch.no_grad():
-        sources = apply_model(model, wav[None], device="cuda", shifts=SHIFTS, split=True, overlap=OVERLAP)[0]
-    sources = (sources * ref.std() + ref.mean()).cpu().numpy()
-    out.mkdir(parents=True, exist_ok=True)
-    powers = {}
-    for stem, audio in zip(model.sources, sources):
-        sf.write(out / f"{stem}.flac", audio.T, model.samplerate, subtype="PCM_24")
-        powers[stem] = float(np.mean(audio**2))
-    (out / "done").write_text(json.dumps(powers) + "\n")
+    powers = written(out, separated(model, data, rate, "cuda"), model.samplerate)
     study.commit()
     return {"powers": powers}
 

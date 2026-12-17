@@ -3,6 +3,7 @@ over ab_judge's CLAP embedding, one stem at a time, each take's stem against
 the style's references'.
 
   modal run stemfad.py::run --corpus STYLE --out DIR [--prefix take-NAME_]
+  modal run stemfad.py::kept --corpus STYLE --out FILE
 
 Held-out references say what a real track scores, stem by stem, so a take's
 distance reads against that and not against a number on its own. A track
@@ -10,7 +11,8 @@ without a kit (`grid.has_kit`) has no drums to measure, in the references'
 statistics or as a distance. What comes home is distances, the held-out
 references' and the takes PREFIX picks, each track's beside the ID of the
 split its stems came from; the stems stay on the Volume. The references'
-embeddings stay there too, so a card embeds only its takes.
+embeddings stay there too, so a card embeds only its takes, and `kept` brings
+them home for `localfad.py`.
 """
 
 import hashlib
@@ -25,21 +27,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.i
 from judge_local import SHARDS, dealt
 from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models, refs
 from embedded import flattened, nested
+from stemdistance import STEMS, distances, embedding, printed
 from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
 
 STUDY = "/study"
-STEMS = ("drums", "bass", "other")
-# the middle of a track, where every stem plays, for a fraction of the whole
-# track's embedding cost
-MIDDLE_S = 60
-LEVEL_LUFS = -23.0
-HOLDOUT_EVERY = 9
 TIMEOUT_S = 1800
-COV_FLOOR = 1e-6
 
 # Modal 1.0 mounts the App's own module alone
 # (https://modal.com/docs/guide/modal-1-0-migration)
-app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit", "embedded"))
+app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit", "embedded", "stemdistance"))
 study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION)
 # the references' embeddings under the key of what decided them, as
 # `ab_judge.stats_file` keeps a corpus's FAD statistics
@@ -51,14 +47,16 @@ def embedded_file(manifest_sha):
     """Where the references of the corpus whose manifest hashes to
     `manifest_sha` keep their embeddings, keyed by the split (`stemsplit.ID`),
     the judge image's environment (`ab_judge.key`), and the bytes of this file,
-    `ab_judge.py` and `embedded.py`, which decide how a stem is heard, embedded
-    and stored: `ab_judge`'s mono, loudness and model make the takes'
-    embeddings too."""
+    `ab_judge.py`, `stemdistance.py` and `embedded.py`, which decide how a stem
+    is heard, embedded and stored: `ab_judge`'s mono, loudness and model make
+    the takes' embeddings too."""
     sys.path.insert(0, REMOTE_SCRIPTS)
     import ab_judge
     import embedded
+    import stemdistance
 
-    code = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, ab_judge.__file__, embedded.__file__))).hexdigest()
+    sources = (__file__, ab_judge.__file__, stemdistance.__file__, embedded.__file__)
+    code = hashlib.sha256(b"".join(Path(f).read_bytes() for f in sources)).hexdigest()
     built = ab_judge.key(ID, code)
     return f"/{EMBEDDED_DIR}/{manifest_sha}-{built}.npz"
 
@@ -70,10 +68,7 @@ def embedded_file(manifest_sha):
 def embed(keys):
     import os
 
-    import numpy as np
     import soundfile as sf
-    import torch
-    import torchaudio
 
     os.environ["HF_HUB_OFFLINE"] = "1"
     sys.path.insert(0, REMOTE_SCRIPTS)
@@ -85,75 +80,84 @@ def embed(keys):
         frames = {}
         for name in STEMS:
             x, sr = sf.read(Path(STUDY) / STEMS_DIR / key / f"{name}.flac", dtype="float32")
-            mid = x.shape[0] // 2
-            half = MIDDLE_S * sr // 2
-            x = x[max(mid - half, 0) : mid + half]
-            lufs = ab_judge.mono_lufs(x, sr)
-            if not np.isfinite(lufs):
-                continue
-            heard = ab_judge.mono(x).astype(np.float64) * 10 ** ((LEVEL_LUFS - lufs) / 20)
-            wav = torch.from_numpy(heard.astype(np.float32))[None]
-            wav = torchaudio.transforms.Resample(sr, model.sr, **ab_judge.RESAMPLE)(wav)[0]
-            frames[name] = model.get_embedding(wav.numpy()).astype(np.float32).tolist()
+            rows = embedding(model, ab_judge, x, sr)
+            if rows is not None:
+                frames[name] = rows
         out[key] = frames
     return out
 
 
-@app.local_entrypoint()
-def run(corpus: str, out: str, prefix: str = ""):
-    import numpy as np
-    from scipy import linalg
+def split(*prefixes):
+    """The keys of the tracks this split holds stems of whose keys start with
+    one of `prefixes`."""
+    keys = (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}"))
+    return sorted(k for k in keys if any(p and k.startswith(p) for p in prefixes))
 
-    refs_prefix = f"{corpus}-"
-    keys = sorted(e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}"))
-    keys = [k for k in keys if k.startswith(refs_prefix) or (prefix and k.startswith(prefix))]
-    from grid import has_kit
+
+def stored(corpus, keys):
+    """Where `corpus`'s references keep their embeddings, and those of `keys`
+    it holds, by track and stem."""
+    import numpy as np
 
     kept_file = embedded_file.remote(hashlib.sha256(b"".join(refs.read_file(f"/{corpus}/manifest.json"))).hexdigest())
     try:
-        with np.load(io.BytesIO(b"".join(study.read_file(kept_file)))) as stored:
-            frames = nested({name: stored[name].tolist() for name in stored.files}, keys)
+        with np.load(io.BytesIO(b"".join(study.read_file(kept_file)))) as held:
+            return kept_file, nested({name: held[name].tolist() for name in held.files}, keys)
     except FileNotFoundError:
-        frames = {}
+        return kept_file, {}
+
+
+def saved(frames, prefix):
+    """The embeddings of `frames`' tracks whose keys start with `prefix`, as
+    one npz file holds them."""
+    import numpy as np
+
+    file = io.BytesIO()
+    np.savez(file, **{name: np.array(rows, dtype=np.float32) for name, rows in flattened(frames, prefix).items()})
+    file.seek(0)
+    return file
+
+
+def without_kitless_drums(frames):
+    """`frames`, with no drums for a track whose stems hold no kit
+    (`grid.has_kit`)."""
+    from grid import has_kit
+
+    for key in frames:
+        if not has_kit(json.loads(b"".join(study.read_file(f"/{STEMS_DIR}/{key}/done")))):
+            frames[key].pop("drums", None)
+    return frames
+
+
+@app.local_entrypoint()
+def run(corpus: str, out: str, prefix: str = ""):
+    refs_prefix = f"{corpus}-"
+    keys = split(refs_prefix, prefix)
+    kept_file, frames = stored(corpus, keys)
     todo = [k for k in keys if k not in frames]
     for part in embed.map(dealt(todo)):
         frames.update(part)
     embedded = [k for k in todo if k.startswith(refs_prefix)]
     print(f"{len(embedded)} references embedded, {len(keys) - len(todo)} kept")
     if embedded:
-        saved = io.BytesIO()
-        np.savez(saved, **{name: np.array(rows, dtype=np.float32) for name, rows in flattened(frames, refs_prefix).items()})
-        saved.seek(0)
         with study.batch_upload(force=True) as upload:
-            upload.put_file(saved, kept_file)
-    for key in frames:
-        if not has_kit(json.loads(b"".join(study.read_file(f"/{STEMS_DIR}/{key}/done")))):
-            frames[key].pop("drums", None)
-    references = sorted(k for k in frames if k.startswith(refs_prefix))
-    if not references:
-        raise SystemExit(f"stemfad.py: no stems of this split start with {refs_prefix!r}: targets.sh splits them")
-    held = references[::HOLDOUT_EVERY]
-    train = [k for k in references if k not in held]
-
-    def stats(rows):
-        return rows.mean(axis=0), np.cov(rows, rowvar=False)
-
-    def distance(a, b):
-        (mu1, cov1), (mu2, cov2) = a, b
-        mean = linalg.sqrtm((cov1 + np.eye(cov1.shape[0]) * COV_FLOOR) @ (cov2 + np.eye(cov2.shape[0]) * COV_FLOOR))
-        return float(((mu1 - mu2) ** 2).sum() + np.trace(cov1 + cov2 - 2 * mean.real))
-
-    by_track = {}
-    for name in STEMS:
-        known = [np.array(frames[k][name]) for k in train if name in frames[k]]
-        if not known:
-            print(name, "no reference holds it")
-            continue
-        target = stats(np.concatenate(known))
-        rows = {k: distance(target, stats(np.array(frames[k][name]))) for k in frames if k not in train and name in frames[k]}
-        for key, value in rows.items():
-            by_track.setdefault(key, {"split_id": ID})[name] = value
-        groups = {"held": [v for k, v in rows.items() if k in held],
-                  "takes": [v for k, v in rows.items() if prefix and k.startswith(prefix)]}
-        print(name, {g: (round(float(np.median(v)), 3), len(v)) for g, v in groups.items() if v})
+            upload.put_file(saved(frames, refs_prefix), kept_file)
+    try:
+        by_track, report = distances(without_kitless_drums(frames), refs_prefix, prefix)
+    except ValueError as e:
+        raise SystemExit(f"stemfad.py: {e}") from None
+    printed(report)
+    for row in by_track.values():
+        row["split_id"] = ID
     Path(out, "stemfad.json").write_text(json.dumps(by_track, indent=0) + "\n")
+
+
+@app.local_entrypoint()
+def kept(corpus: str, out: str):
+    """Writes `corpus`'s references' embeddings to `out`, with no drums where a
+    track holds no kit, as `run` reads them."""
+    keys = split(f"{corpus}-")
+    _, frames = stored(corpus, keys)
+    if not keys or len(frames) != len(keys):
+        raise SystemExit(f"stemfad.py: {len(frames)} of {len(keys)} {corpus} references are embedded: score.sh's full card embeds them")
+    Path(out).write_bytes(saved(without_kitless_drums(frames), f"{corpus}-").read())

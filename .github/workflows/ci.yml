@@ -69,6 +69,8 @@ jobs:
         run: python3 -I .claude/skills/procedural-lofi/study/test_stemsplit.py
       - name: the study's kept embeddings hold their tests
         run: python3 -I .claude/skills/procedural-lofi/study/test_embedded.py
+      - name: the study's stem distances hold their tests
+        run: python3 -I .claude/skills/procedural-lofi/study/test_stemdistance.py
 
   test:
     strategy:

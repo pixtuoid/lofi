@@ -1,0 +1,93 @@
+"""How a stem is heard and set against a style's references: per-song FAD over
+ab_judge's CLAP embedding, which `stemfad.py` runs on Modal and `localfad.py`
+on this machine, so the two differ only by where the stems were split. It
+imports the standard library alone, so its tests run without a venv; numpy,
+scipy and torch are imported where they are used."""
+
+from statistics import median
+
+STEMS = ("drums", "bass", "other")
+# the middle of a track, where every stem plays, for a fraction of the whole
+# track's embedding cost
+MIDDLE_S = 60
+LEVEL_LUFS = -23.0
+HOLDOUT_EVERY = 9
+COV_FLOOR = 1e-6
+
+
+def embedding(model, ab_judge, x, sr):
+    """The CLAP frames of the middle `MIDDLE_S` of `x`, a stem at `sr`, heard
+    as ab_judge hears a take: mono, at `LEVEL_LUFS`; None for a silent stem."""
+    import numpy as np
+    import torch
+    import torchaudio
+
+    mid = x.shape[0] // 2
+    half = MIDDLE_S * sr // 2
+    x = x[max(mid - half, 0) : mid + half]
+    lufs = ab_judge.mono_lufs(x, sr)
+    if not np.isfinite(lufs):
+        return None
+    heard = ab_judge.mono(x).astype(np.float64) * 10 ** ((LEVEL_LUFS - lufs) / 20)
+    wav = torch.from_numpy(heard.astype(np.float32))[None]
+    wav = torchaudio.transforms.Resample(sr, model.sr, **ab_judge.RESAMPLE)(wav)[0]
+    return model.get_embedding(wav.numpy()).astype(np.float32).tolist()
+
+
+def held_out(references):
+    """`references` split into the held-out tracks, which say what a real
+    track scores, and the rest, whose frames the distances read against."""
+    references = sorted(references)
+    held = references[::HOLDOUT_EVERY]
+    return held, [k for k in references if k not in held]
+
+
+def frechet(known):
+    """The Fréchet distance from the statistics of `known`, the training
+    references' frames, to a track's frames, as fadtk's `score_individual`
+    takes it."""
+    import numpy as np
+    from scipy import linalg
+
+    def stats(rows):
+        return rows.mean(axis=0), np.cov(rows, rowvar=False)
+
+    mu1, cov1 = stats(np.concatenate([np.array(rows) for rows in known]))
+
+    def distance(rows):
+        mu2, cov2 = stats(np.array(rows))
+        floor = np.eye(cov1.shape[0]) * COV_FLOOR
+        mean = linalg.sqrtm((cov1 + floor) @ (cov2 + floor))
+        return float(((mu1 - mu2) ** 2).sum() + np.trace(cov1 + cov2 - 2 * mean.real))
+
+    return distance
+
+
+def distances(frames, refs_prefix, prefix, against=frechet):
+    """Each held-out reference's and take's distance, stem by stem, from the
+    training references', `frames` holding each track's frames by stem; and,
+    by stem, the median and count of the held-out tracks' and of the takes
+    `prefix` picks, or None for a stem no training reference holds."""
+    references = [k for k in frames if k.startswith(refs_prefix)]
+    if not references:
+        raise ValueError(f"no stems of this split start with {refs_prefix!r}: targets.sh splits them")
+    held, train = held_out(references)
+    by_track, report = {}, {}
+    for name in STEMS:
+        known = [frames[k][name] for k in train if name in frames[k]]
+        if not known:
+            report[name] = None
+            continue
+        distance = against(known)
+        rows = {k: distance(frames[k][name]) for k in frames if k not in train and name in frames[k]}
+        for key, value in rows.items():
+            by_track.setdefault(key, {})[name] = value
+        groups = {"held": [v for k, v in rows.items() if k in held], "takes": [v for k, v in rows.items() if prefix and k.startswith(prefix)]}
+        report[name] = {g: (round(median(v), 3), len(v)) for g, v in groups.items() if v}
+    return by_track, report
+
+
+def printed(report):
+    """`report`, as `distances` gives it, a line a stem."""
+    for name, groups in report.items():
+        print(name, "no reference holds it" if groups is None else groups)

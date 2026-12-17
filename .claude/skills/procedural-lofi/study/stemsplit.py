@@ -19,6 +19,9 @@ OVERLAP = 0.25
 # the same stems only on one release and platform
 # (https://pytorch.org/docs/2.0/notes/randomness.html)
 PACKAGES = ["torch==2.0.1", "torchaudio==2.0.2", "demucs==4.0.1", "soundfile==0.12.1", "numpy<2"]
+# the newest Python `PACKAGES`'s torch has wheels for
+# (https://pypi.org/pypi/torch/2.0.1/json)
+PYTHON = "3.11"
 GPU = "T4"
 SPLIT = {"model": MODEL, "shifts": SHIFTS, "overlap": OVERLAP, "packages": PACKAGES, "gpu": GPU}
 # a measure records the ID its stems came from
@@ -35,6 +38,13 @@ VOLUME_VERSION = 2
 # a take's stems under its bytes' sha256, so a take that renders as it did at
 # another commit reads the stems it already has instead of taking a GPU again
 TAKES_DIR = f"takes/{ID}"
+
+
+def local_id(device, window_s):
+    """The ID of a split on this machine's `device`, of the middle `window_s`
+    of each take: never `ID`, so a card never reads such stems as Modal's."""
+    local = {**SPLIT, "gpu": device, "window_s": window_s}
+    return hashlib.sha256(json.dumps(local, sort_keys=True).encode()).hexdigest()
 
 
 def to_split(takes, held):
