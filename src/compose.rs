@@ -152,7 +152,8 @@ pub struct Score {
     pub(super) bass: Vec<Note>,
     /// Which instrument sings the lead.
     pub(super) lead_voice: LeadVoice,
-    /// [`Harmony`]'s tonic, which sets where every lane's register sits.
+    /// [`Harmony`]'s tonic, which the pedal holds and the scorecard's batch
+    /// picks seeds by.
     pub(super) tonic_pc: u8,
 }
 

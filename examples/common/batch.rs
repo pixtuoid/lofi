@@ -218,6 +218,9 @@ pub(crate) const JUDGE_MIN_UNTIED: usize = 8;
 /// The songs whose lead voices are every voice a style draws.
 const VOICE_POOL_SEEDS: u64 = 256;
 
+/// The rooms where every lane plays, as every lane does in the tracks' stems.
+const WORKING_ROOMS: [Tier; 2] = [Tier::Moderate, Tier::Busy];
+
 /// The judge batch's seeds at each louder tier: [`JUDGE_MIN_UNTIED`] or more
 /// between them, so a change to a lane `empty` mutes still reaches the floor.
 const JUDGE_TIER_SEEDS: u64 = JUDGE_MIN_UNTIED.div_ceil(2) as u64;
@@ -438,10 +441,11 @@ impl Batch {
                     // so the style's group holds each seed once: not at empty's
                     // end, which a lead voice's weight moves, renaming them all
                     let louder = VOICE_POOL_SEEDS;
+                    let [moderate, busy] = WORKING_ROOMS;
                     [
                         (Tier::Empty, 0, empty.lead_floor_seeds()),
-                        (Tier::Moderate, louder, JUDGE_TIER_SEEDS),
-                        (Tier::Busy, louder + JUDGE_TIER_SEEDS, JUDGE_TIER_SEEDS),
+                        (moderate, louder, JUDGE_TIER_SEEDS),
+                        (busy, louder + JUDGE_TIER_SEEDS, JUDGE_TIER_SEEDS),
                     ]
                     .map(|(tier, start, seeds)| Batch {
                         start,
@@ -473,7 +477,7 @@ impl Batch {
                     };
                     // the working rooms in turn, half the takes each, as the
                     // judge batch splits its louder tiers
-                    let rooms = [Tier::Moderate, Tier::Busy].into_iter().cycle();
+                    let rooms = WORKING_ROOMS.into_iter().cycle();
                     (at.tonic_seeds().into_iter().zip(rooms)).map(move |(start, tier)| Batch {
                         start,
                         tier: Some(tier),
@@ -933,13 +937,29 @@ mod tests {
         let card = parsed("--batch", "card").expect("the batch parses").runs();
         for (style, (name, _)) in STYLES.iter().enumerate() {
             let mut tonics = Vec::new();
+            let mut rooms = BTreeMap::new();
             for run in card.iter().filter(|run| run.style == style) {
-                assert!(
-                    matches!(run.tier, Some(Tier::Moderate | Tier::Busy)),
-                    "{name} plays a room where a lane rests"
-                );
-                tonics.extend(run.seeds().map(|seed| run.score(seed).tonic_pc()));
+                let tier = run.tier.expect("a card take has its room");
+                assert!(WORKING_ROOMS.contains(&tier), "{name} plays {tier:?}");
+                *rooms.entry(tier.name()).or_insert(0) += 1;
+                for seed in run.seeds() {
+                    let tonic = run.score(seed).tonic_pc();
+                    // the first seed on its tonic from where the judge's louder
+                    // tiers start, so the card's seeds move only with the score
+                    assert!(
+                        seed >= VOICE_POOL_SEEDS
+                            && (VOICE_POOL_SEEDS..seed).all(|s| run.score(s).tonic_pc() != tonic),
+                        "{name}'s seed {seed} is not the first on its tonic"
+                    );
+                    tonics.push(tonic);
+                }
             }
+            assert!(
+                rooms
+                    .values()
+                    .all(|&n| n == tonics.len() / WORKING_ROOMS.len()),
+                "{name}'s rooms {rooms:?}"
+            );
             tonics.sort_unstable();
             assert_eq!(
                 tonics,
