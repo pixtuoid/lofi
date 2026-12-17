@@ -20,6 +20,15 @@ OVERLAP = 0.25
 # the same stems only on one release and platform
 # (https://pytorch.org/docs/2.0/notes/randomness.html)
 PACKAGES = ["torch==2.0.1", "torchaudio==2.0.2", "demucs==4.0.1", "soundfile==0.12.1", "numpy<2"]
+# `PACKAGES` on this machine: torch 2.0.1 reads `packaging` from pkg_resources
+# when packaging isn't installed
+# (https://github.com/pytorch/pytorch/blob/v2.0.1/torch/torch_version.py#L22-L28),
+# which demucs's einops reaches by comparing torch's version
+# (https://github.com/arogozhnikov/einops/blob/v0.8.2/einops/_torch_specific.py#L108,
+# the einops `PACKAGES` resolved to); observed: `PACKAGES` alone raised
+# `ModuleNotFoundError: No module named 'pkg_resources'` there. Modal's split
+# runs on `PACKAGES`, so `ID` stays its.
+LOCAL_PACKAGES = [*PACKAGES, "packaging==26.4"]
 # the newest Python `PACKAGES`'s torch has wheels for
 # (https://pypi.org/pypi/torch/2.0.1/json)
 PYTHON = "3.11"

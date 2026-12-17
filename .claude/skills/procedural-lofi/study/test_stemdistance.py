@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Which tracks a stem's per-song FAD reads against which: `python3 -I
+"""How a stem's per-song FAD is read: its window, its kit rule, which
+references it reads, and which tracks read against which: `python3 -I
 test_stemdistance.py`, with no venv."""
 
 import sys
@@ -10,7 +11,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from grid import MIN_KIT_SHARE
-from stemdistance import HOLDOUT_EVERY, MIDDLE_S, distances, held_out, middle, references, takes_of, without_kitless_drums
+from stemdistance import HOLDOUT_EVERY, MIDDLE_S, distances, held_out, middle, references, takes_of, unembedded, without_kitless_drums
 
 
 def by_count(known):
@@ -60,6 +61,11 @@ class References(unittest.TestCase):
         self.assertEqual(references(["take-a", "sleep-001", "sleep-000"], "sleep-"), ["sleep-001", "sleep-000"])
         with self.assertRaisesRegex(ValueError, "targets.sh"):
             references(["take-a"], "sleep-")
+
+    def test_a_reference_with_stems_but_no_embedding_is_named(self):
+        frames = {"sleep-000": {"bass": [[0.0]]}}
+        self.assertEqual(unembedded(frames, ["sleep-000", "sleep-001"]), ["sleep-001"])
+        self.assertEqual(unembedded(frames, ["sleep-000"]), [])
 
 
 class Middle(unittest.TestCase):

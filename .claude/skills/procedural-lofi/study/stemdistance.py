@@ -34,8 +34,8 @@ def embedding(model, ab_judge, x, sr):
     lufs = ab_judge.mono_lufs(x, sr)
     if not np.isfinite(lufs):
         return None
-    heard = ab_judge.mono(x).astype(np.float64) * 10 ** ((LEVEL_LUFS - lufs) / 20)
-    wav = torch.from_numpy(heard.astype(np.float32))[None]
+    leveled = ab_judge.mono(x).astype(np.float64) * 10 ** ((LEVEL_LUFS - lufs) / 20)
+    wav = torch.from_numpy(leveled.astype(np.float32))[None]
     wav = torchaudio.transforms.Resample(sr, model.sr, **ab_judge.RESAMPLE)(wav)[0]
     return model.get_embedding(wav.numpy()).astype(np.float32).tolist()
 
@@ -66,6 +66,11 @@ def references(keys, refs_prefix):
     if not found:
         raise ValueError(f"no stems of this split start with {refs_prefix!r}: targets.sh splits them")
     return found
+
+
+def unembedded(frames, keys):
+    """The tracks of `keys` that `frames` holds no embeddings of."""
+    return [k for k in keys if k not in frames]
 
 
 def held_out(references):

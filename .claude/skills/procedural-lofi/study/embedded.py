@@ -8,12 +8,12 @@ def flattened(frames, prefix):
     return {f"{key}/{stem}": rows for key, stems in frames.items() if key.startswith(prefix) for stem, rows in stems.items()}
 
 
-def nested(stored, keys):
+def nested(stored, keys=None):
     """The embeddings `flattened` stored, by track and stem again, of the
-    tracks `keys` lists."""
+    tracks `keys` lists, or of every track with no list."""
     frames = {}
     for name, rows in stored.items():
         key, stem = name.rsplit("/", 1)
-        if key in keys:
+        if keys is None or key in keys:
             frames.setdefault(key, {})[stem] = rows
     return frames

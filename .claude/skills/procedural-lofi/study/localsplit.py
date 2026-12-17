@@ -4,7 +4,7 @@ for `score.sh --fad`:
 
   localsplit.py OUT WAV...
 
-It runs in an environment of `stemsplit.PACKAGES`, as `score.sh` makes it.
+It runs in an environment of `stemsplit.LOCAL_PACKAGES`, as `score.sh` makes it.
 Each take's stems land in OUT/ID/take-NAME, ID the split's
 (`stemsplit.local_id`), kept when a split there finished, so a split of other
 settings never reads another's stems; OUT/current names this run's.

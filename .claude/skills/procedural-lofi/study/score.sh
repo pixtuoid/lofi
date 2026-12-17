@@ -62,19 +62,16 @@ case $mode in
 card) modal_run stems.py::split_takes --takes "$in" ;;
 fad)
     stems="$out/card-stems-local"
-    # `-I` keeps this directory off the path
-    # (https://docs.python.org/3/using/cmdline.html#cmdoption-I)
+    # `-I` ignores PYTHON* variables and the user's site-packages
+    # (https://docs.python.org/3/using/cmdline.html#cmdoption-I); the study's
+    # directory goes on the path explicitly
     of_split() { python3 -I -c "import sys; sys.path.insert(0, '.'); import stemsplit; $1"; }
     packages=()
     while IFS= read -r package; do
         packages+=(--with "$package")
-    done < <(of_split 'print("\n".join(stemsplit.PACKAGES))')
-    # torch 2.0.1 reads `packaging` from pkg_resources when packaging isn't
-    # installed
-    # (https://github.com/pytorch/pytorch/blob/v2.0.1/torch/torch_version.py#L22-L28),
-    # and demucs's einops compares torch's version through it
+    done < <(of_split 'print("\n".join(stemsplit.LOCAL_PACKAGES))')
     uv run --no-project --python "$(of_split 'print(stemsplit.PYTHON)')" \
-        "${packages[@]}" --with packaging==26.4 python -I localsplit.py "$stems" "$in"/*.wav
+        "${packages[@]}" python -I localsplit.py "$stems" "$in"/*.wav
     ;;
 esac
 for style in "${styles[@]}"; do

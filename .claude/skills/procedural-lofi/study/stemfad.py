@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.i
 from judge_local import SHARDS, dealt
 from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models, refs
 from embedded import flattened, nested
-from stemdistance import distances, heard, printed, references, without_kitless_drums
+from stemdistance import distances, heard, printed, references, unembedded, without_kitless_drums
 from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
 
 STUDY = "/study"
@@ -146,6 +146,6 @@ def kept(corpus: str, out: str):
     except ValueError as e:
         raise SystemExit(f"stemfad.py: {e}") from None
     _, frames = stored(corpus, keys)
-    if len(frames) != len(keys):
-        raise SystemExit(f"stemfad.py: {len(frames)} of {len(keys)} {corpus} references are embedded: score.sh's full card embeds them")
+    if missing := unembedded(frames, keys):
+        raise SystemExit(f"stemfad.py: {len(missing)} of {len(keys)} {corpus} references aren't embedded: score.sh's full card embeds them")
     Path(out).write_bytes(npz(without_kitless_drums(frames, powers), f"{corpus}-").read())

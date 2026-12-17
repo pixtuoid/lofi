@@ -29,7 +29,7 @@ from stemdistance import distances, heard, printed, takes_of, without_kitless_dr
 
 def main(style, refs, stems, prefix, out):
     with np.load(refs) as archive:
-        frames = nested({name: archive[name].tolist() for name in archive.files}, {n.rsplit("/", 1)[0] for n in archive.files})
+        frames = nested({name: archive[name].tolist() for name in archive.files})
     model = ab_judge.clap()
     takes = {d.name: heard(model, ab_judge, lambda name, d=d: sf.read(d / f"{name}.flac", dtype="float32"))
              for d in sorted(stems.iterdir()) if d.name.startswith(prefix)}
