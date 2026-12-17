@@ -9,9 +9,12 @@ distance reads against that and not against a number on its own. A track
 without a kit (`grid.has_kit`) has no drums to measure, in the references'
 statistics or as a distance. What comes home is distances, the held-out
 references' and the takes PREFIX picks, each track's beside the ID of the
-split its stems came from; the stems stay on the Volume.
+split its stems came from; the stems stay on the Volume. The references'
+embeddings stay there too, so a card embeds only its takes.
 """
 
+import hashlib
+import io
 import json
 import sys
 from pathlib import Path
@@ -19,9 +22,10 @@ from pathlib import Path
 import modal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.is_local() else "/root/judge")
-from judge_local import SHARDS
-from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models
-from stemsplit import ID, STEMS_DIR
+from judge_local import SHARDS, dealt
+from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models, refs
+from embedded import flattened, nested
+from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
 
 STUDY = "/study"
 STEMS = ("drums", "bass", "other")
@@ -35,8 +39,28 @@ COV_FLOOR = 1e-6
 
 # Modal 1.0 mounts the App's own module alone
 # (https://modal.com/docs/guide/modal-1-0-migration)
-app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit"))
-study = modal.Volume.from_name("lofi-study")
+app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit", "embedded"))
+study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION)
+# the references' embeddings under the key of what decided them, as
+# `ab_judge.stats_file` keeps a corpus's FAD statistics
+EMBEDDED_DIR = "stemfad"
+
+
+@app.function(timeout=TIMEOUT_S)
+def embedded_file(manifest_sha):
+    """Where the references of the corpus whose manifest hashes to
+    `manifest_sha` keep their embeddings, keyed by the split (`stemsplit.ID`),
+    the judge image's environment (`ab_judge.key`), and the bytes of this file,
+    `ab_judge.py` and `embedded.py`, which decide how a stem is heard, embedded
+    and stored: `ab_judge`'s mono, loudness and model make the takes'
+    embeddings too."""
+    sys.path.insert(0, REMOTE_SCRIPTS)
+    import ab_judge
+    import embedded
+
+    code = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, ab_judge.__file__, embedded.__file__))).hexdigest()
+    built = ab_judge.key(ID, code)
+    return f"/{EMBEDDED_DIR}/{manifest_sha}-{built}.npz"
 
 
 @app.function(
@@ -85,18 +109,31 @@ def run(corpus: str, out: str, prefix: str = ""):
     keys = [k for k in keys if k.startswith(refs_prefix) or (prefix and k.startswith(prefix))]
     from grid import has_kit
 
-    batches = [keys[i::SHARDS] for i in range(SHARDS)]
-    frames = {}
-    for part in embed.map(batches):
+    kept_file = embedded_file.remote(hashlib.sha256(b"".join(refs.read_file(f"/{corpus}/manifest.json"))).hexdigest())
+    try:
+        with np.load(io.BytesIO(b"".join(study.read_file(kept_file)))) as stored:
+            frames = nested({name: stored[name].tolist() for name in stored.files}, keys)
+    except FileNotFoundError:
+        frames = {}
+    todo = [k for k in keys if k not in frames]
+    for part in embed.map(dealt(todo)):
         frames.update(part)
+    embedded = [k for k in todo if k.startswith(refs_prefix)]
+    print(f"{len(embedded)} references embedded, {len(keys) - len(todo)} kept")
+    if embedded:
+        saved = io.BytesIO()
+        np.savez(saved, **{name: np.array(rows, dtype=np.float32) for name, rows in flattened(frames, refs_prefix).items()})
+        saved.seek(0)
+        with study.batch_upload(force=True) as upload:
+            upload.put_file(saved, kept_file)
     for key in frames:
         if not has_kit(json.loads(b"".join(study.read_file(f"/{STEMS_DIR}/{key}/done")))):
             frames[key].pop("drums", None)
-    refs = sorted(k for k in frames if k.startswith(refs_prefix))
-    if not refs:
+    references = sorted(k for k in frames if k.startswith(refs_prefix))
+    if not references:
         raise SystemExit(f"stemfad.py: no stems of this split start with {refs_prefix!r}: targets.sh splits them")
-    held = refs[::HOLDOUT_EVERY]
-    train = [k for k in refs if k not in held]
+    held = references[::HOLDOUT_EVERY]
+    train = [k for k in references if k not in held]
 
     def stats(rows):
         return rows.mean(axis=0), np.cov(rows, rowvar=False)

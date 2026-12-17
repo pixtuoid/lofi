@@ -5,6 +5,7 @@ of the card.
 
   scorecard.py targets STYLE DIR
   scorecard.py score DIR PREFIX STYLE
+  scorecard.py mix DIR STYLE
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
@@ -13,7 +14,9 @@ repo, and null for a row none of its tracks measures. `score` reads the takes
 whose keys start with PREFIX, as `score.sh` leaves them in DIR, against
 STYLE's, and refuses targets whose stems were split another way than the
 takes'. A row is off when our median leaves the tracks' interquartile range,
-and its gap counts those ranges from their median.
+and its gap counts those ranges from their median. `mix` prints only the rows
+the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
+split decides.
 
 The melody rows read the other stem's top line, lead and comp together, not
 our lead alone: its register follows LOFI-BIBLE R7. The judge's panel and FAD
@@ -210,12 +213,12 @@ def row(quartile, values):
 
 
 def card(target, sources):
-    """`(layer, label, quartiles, ours)` a row, `quartiles` None where the
-    style's tracks hold no such measure and `ours` None where the takes
-    don't."""
+    """`(layer, label, quartiles, ours)` a row of each source in `sources`,
+    `quartiles` None where the style's tracks hold no such measure and `ours`
+    None where the takes don't."""
     for layer, rows in LAYERS:
         for label, source, read in rows:
-            if label in target.get(layer, {}):
+            if label in target.get(layer, {}) and source in sources:
                 values = [v for v in map(finite(read), sources[source].values()) if v is not None]
                 quartile = target[layer][label]
                 yield layer, label, quartile, row(quartile, values) if values else None
@@ -284,6 +287,9 @@ def main(args):
         if split_id(found) != entry["split_id"]:
             sys.exit(f"{prefix}'s stems were split another way than {style}'s tracks': score.sh measures takes, and targets.sh tracks, under this checkout's split")
         show(card(entry["layers"], found))
+    elif args[:1] == ["mix"] and len(args) == 3:
+        folder, style = Path(args[1]), args[2]
+        show(card(load(TARGETS)[style]["layers"], {TIMBRE: load(folder / "timbre.json")}))
     else:
         sys.exit(__doc__)
 
