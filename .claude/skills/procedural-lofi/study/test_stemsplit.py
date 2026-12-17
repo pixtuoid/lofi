@@ -27,17 +27,19 @@ class LinkTakes(unittest.TestCase):
     def test_each_takes_name_links_every_file_of_its_bytes_stems_replacing_what_was_there(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            split = root / TAKES_DIR / "aa"
-            split.mkdir(parents=True)
-            for name in ("drums.flac", "done"):
-                (split / name).write_text(name)
+            takes = {"take-a": "aa", "take-b": "bb", "take-c": "aa"}
+            for digest in ("aa", "bb"):
+                split = root / TAKES_DIR / digest
+                split.mkdir(parents=True)
+                for name in ("drums.flac", "done"):
+                    (split / name).write_text(digest + name)
             stale = root / STEMS_DIR / "take-a" / "drums.flac"
             stale.parent.mkdir(parents=True)
             stale.write_text("a copy")
-            link_takes(root, {"take-a": "aa", "take-b": "aa"})
-            for key in ("take-a", "take-b"):
+            link_takes(root, takes)
+            for key, digest in takes.items():
                 for name in ("drums.flac", "done"):
-                    self.assertTrue((root / STEMS_DIR / key / name).samefile(split / name), (key, name))
+                    self.assertTrue((root / STEMS_DIR / key / name).samefile(root / TAKES_DIR / digest / name), (key, name))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
-"""How `stems.py` splits a take into stems, and where the Volume keeps them, in
-the standard library alone so every reader of the stems, and the study's
-tests, name the same split."""
+"""How `stems.py` splits a take into stems, where the Volume keeps them and how
+a take's name reaches them, in the standard library alone so every reader of
+the stems, and the study's tests, name the same split."""
 
 import hashlib
 import json
