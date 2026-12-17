@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 
 import modal
-from stemdistance import MIDDLE_S
+from stemdistance import middle
 from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
 
 STUDY = "/study"
@@ -38,7 +38,7 @@ image = (
     .pip_install("numpy", "scipy", "soundfile==0.12.1")
     # Modal 1.0 mounts the App's own module alone
     # (https://modal.com/docs/guide/modal-1-0-migration)
-    .add_local_python_source("stemsplit", "stemdistance")
+    .add_local_python_source("stemsplit", "stemdistance", "grid")
 )
 study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION)
 BANDS = ((20, 45), (45, 62), (62, 90), (90, 125), (125, 250), (250, 500), (500, 2000))
@@ -53,8 +53,7 @@ def one(key):
 
     x, sr = sf.read(Path(STUDY) / STEMS_DIR / key / "bass.flac", dtype="float32")
     x = x.mean(axis=1) if x.ndim > 1 else x
-    mid, half = len(x) // 2, MIDDLE_S * sr // 2
-    x = x[max(mid - half, 0) : mid + half]
+    x = middle(x, sr)
     f, t, s = signal.stft(x, sr, nperseg=FRAME, noverlap=FRAME - HOP)
     power = np.abs(s) ** 2
     total = power.sum() or 1.0

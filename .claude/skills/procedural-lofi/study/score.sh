@@ -69,10 +69,12 @@ fad)
     while IFS= read -r package; do
         packages+=(--with "$package")
     done < <(of_split 'print("\n".join(stemsplit.PACKAGES))')
-    # torch 2.0.1 imports pkg_resources, which setuptools 82 removed
-    # (https://setuptools.pypa.io/en/stable/history.html#v82-0-0)
+    # torch 2.0.1 reads `packaging` from pkg_resources when packaging isn't
+    # installed
+    # (https://github.com/pytorch/pytorch/blob/v2.0.1/torch/torch_version.py#L22-L28),
+    # and demucs's einops compares torch's version through it
     uv run --no-project --python "$(of_split 'print(stemsplit.PYTHON)')" \
-        "${packages[@]}" --with "setuptools<82" python -I localsplit.py "$stems" "$in"/*.wav
+        "${packages[@]}" --with packaging==26.4 python -I localsplit.py "$stems" "$in"/*.wav
     ;;
 esac
 for style in "${styles[@]}"; do
@@ -87,7 +89,7 @@ for style in "${styles[@]}"; do
         ;;
     fad)
         modal_run stemfad.py::kept --corpus "$style" --out "$dir/references.npz"
-        "$judge_python" -I localfad.py "$style" "$dir/references.npz" "$stems" "$takes" "$dir"
+        "$judge_python" -I localfad.py "$style" "$dir/references.npz" "$stems/current" "$takes" "$dir"
         ;;
     esac
     [ "$mode" = fad ] || "$judge_python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav

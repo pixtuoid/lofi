@@ -347,7 +347,7 @@ class Scorecard(unittest.TestCase):
             committed = Path(tmp, "targets.json")
             layers = {layer: {label: [1.0, 2.0, 3.0] for label, _, _ in rows} for layer, rows in LAYERS}
             committed.write_text(json.dumps({"hiphop": {"split_id": "s", "layers": layers}}))
-            Path(tmp, LOCAL_STEMFAD).write_text(json.dumps({"take-a": {"drums": 0.4, "bass": 2.5, "other": 9.0, "split_id": "l"}}))
+            Path(tmp, LOCAL_STEMFAD).write_text(json.dumps({"take-a": {"drums": 0.4, "bass": 2.5, "other": 9.0}}))
             printed = io.StringIO()
             with mock.patch.object(scorecard, "TARGETS", committed), contextlib.redirect_stdout(printed):
                 main(["fad", tmp, "hiphop"])

@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.i
 from judge_local import SHARDS, dealt
 from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models, refs
 from embedded import flattened, nested
-from stemdistance import STEMS, distances, embedding, printed
+from stemdistance import distances, heard, printed, references, without_kitless_drums
 from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
 
 STUDY = "/study"
@@ -35,7 +35,7 @@ TIMEOUT_S = 1800
 
 # Modal 1.0 mounts the App's own module alone
 # (https://modal.com/docs/guide/modal-1-0-migration)
-app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit", "embedded", "stemdistance"))
+app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit", "embedded", "stemdistance", "grid"))
 study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION)
 # the references' embeddings under the key of what decided them, as
 # `ab_judge.stats_file` keeps a corpus's FAD statistics
@@ -75,16 +75,7 @@ def embed(keys):
     import ab_judge
 
     model = ab_judge.clap()
-    out = {}
-    for key in keys:
-        frames = {}
-        for name in STEMS:
-            x, sr = sf.read(Path(STUDY) / STEMS_DIR / key / f"{name}.flac", dtype="float32")
-            rows = embedding(model, ab_judge, x, sr)
-            if rows is not None:
-                frames[name] = rows
-        out[key] = frames
-    return out
+    return {key: heard(model, ab_judge, lambda name: sf.read(Path(STUDY) / STEMS_DIR / key / f"{name}.flac", dtype="float32")) for key in keys}
 
 
 def keys_of(*prefixes):
@@ -101,8 +92,8 @@ def stored(corpus, keys):
 
     kept_file = embedded_file.remote(hashlib.sha256(b"".join(refs.read_file(f"/{corpus}/manifest.json"))).hexdigest())
     try:
-        with np.load(io.BytesIO(b"".join(study.read_file(kept_file)))) as held:
-            return kept_file, nested({name: held[name].tolist() for name in held.files}, keys)
+        with np.load(io.BytesIO(b"".join(study.read_file(kept_file)))) as archive:
+            return kept_file, nested({name: archive[name].tolist() for name in archive.files}, keys)
     except FileNotFoundError:
         return kept_file, {}
 
@@ -118,15 +109,9 @@ def npz(frames, prefix):
     return file
 
 
-def without_kitless_drums(frames):
-    """`frames`, with no drums for a track whose stems hold no kit
-    (`grid.has_kit`)."""
-    from grid import has_kit
-
-    for key in frames:
-        if not has_kit(json.loads(b"".join(study.read_file(f"/{STEMS_DIR}/{key}/done")))):
-            frames[key].pop("drums", None)
-    return frames
+def powers(key):
+    """The powers of track `key`'s stems, as its split recorded them."""
+    return json.loads(b"".join(study.read_file(f"/{STEMS_DIR}/{key}/done")))
 
 
 @app.local_entrypoint()
@@ -143,7 +128,7 @@ def run(corpus: str, out: str, prefix: str = ""):
         with study.batch_upload(force=True) as upload:
             upload.put_file(npz(frames, refs_prefix), kept_file)
     try:
-        by_track, report = distances(without_kitless_drums(frames), refs_prefix, prefix)
+        by_track, report = distances(without_kitless_drums(frames, powers), refs_prefix, prefix)
     except ValueError as e:
         raise SystemExit(f"stemfad.py: {e}") from None
     printed(report)
@@ -156,8 +141,11 @@ def run(corpus: str, out: str, prefix: str = ""):
 def kept(corpus: str, out: str):
     """Writes `corpus`'s references' embeddings to `out`, with no drums where a
     track holds no kit, as `run` reads them."""
-    keys = keys_of(f"{corpus}-")
+    try:
+        keys = references(keys_of(f"{corpus}-"), f"{corpus}-")
+    except ValueError as e:
+        raise SystemExit(f"stemfad.py: {e}") from None
     _, frames = stored(corpus, keys)
-    if not keys or len(frames) != len(keys):
+    if len(frames) != len(keys):
         raise SystemExit(f"stemfad.py: {len(frames)} of {len(keys)} {corpus} references are embedded: score.sh's full card embeds them")
-    Path(out).write_bytes(npz(without_kitless_drums(frames), f"{corpus}-").read())
+    Path(out).write_bytes(npz(without_kitless_drums(frames, powers), f"{corpus}-").read())

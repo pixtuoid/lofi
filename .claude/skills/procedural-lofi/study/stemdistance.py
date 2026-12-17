@@ -1,10 +1,11 @@
 """How a stem is heard and set against a style's references: per-song FAD over
 ab_judge's CLAP embedding, which `stemfad.py` runs on Modal and `localfad.py`
 on this machine, so one change to how a stem is measured reaches both. It
-imports the standard library alone, so its tests run without a venv; numpy,
-scipy and torch are imported where they are used."""
+imports the standard library alone, so its tests run without a venv."""
 
 from statistics import median
+
+from grid import has_kit
 
 STEMS = ("drums", "bass", "other")
 # the middle of a track, where every stem plays, for a fraction of the whole
@@ -15,6 +16,13 @@ HOLDOUT_EVERY = 9
 COV_FLOOR = 1e-6
 
 
+def middle(x, sr):
+    """The middle `MIDDLE_S` of `x`, frames first at `sr`, or all of a shorter
+    `x`."""
+    mid, half = len(x) // 2, MIDDLE_S * sr // 2
+    return x[max(mid - half, 0) : mid + half]
+
+
 def embedding(model, ab_judge, x, sr):
     """The CLAP frames of the middle `MIDDLE_S` of `x`, a stem at `sr`, heard
     as ab_judge hears a take: mono, at `LEVEL_LUFS`; None for a silent stem."""
@@ -22,9 +30,7 @@ def embedding(model, ab_judge, x, sr):
     import torch
     import torchaudio
 
-    mid = x.shape[0] // 2
-    half = MIDDLE_S * sr // 2
-    x = x[max(mid - half, 0) : mid + half]
+    x = middle(x, sr)
     lufs = ab_judge.mono_lufs(x, sr)
     if not np.isfinite(lufs):
         return None
@@ -32,6 +38,34 @@ def embedding(model, ab_judge, x, sr):
     wav = torch.from_numpy(heard.astype(np.float32))[None]
     wav = torchaudio.transforms.Resample(sr, model.sr, **ab_judge.RESAMPLE)(wav)[0]
     return model.get_embedding(wav.numpy()).astype(np.float32).tolist()
+
+
+def heard(model, ab_judge, read):
+    """A track's CLAP frames by stem, `read(name)` giving stem `name`'s audio
+    and rate; a silent stem holds none."""
+    frames = {}
+    for name in STEMS:
+        rows = embedding(model, ab_judge, *read(name))
+        if rows is not None:
+            frames[name] = rows
+    return frames
+
+
+def without_kitless_drums(frames, powers):
+    """`frames`, by track, with no drums for a track whose stems' `powers(key)`
+    hold no kit (`grid.has_kit`)."""
+    for key, rows in frames.items():
+        if not has_kit(powers(key)):
+            rows.pop("drums", None)
+    return frames
+
+
+def references(keys, refs_prefix):
+    """The keys of `keys` that are references, `refs_prefix`'s."""
+    found = [k for k in keys if k.startswith(refs_prefix)]
+    if not found:
+        raise ValueError(f"no stems of this split start with {refs_prefix!r}: targets.sh splits them")
+    return found
 
 
 def held_out(references):
@@ -48,7 +82,8 @@ def frechet(known):
     quantity, with `COV_FLOOR` on the covariances every time, where fadtk adds
     its own only when the product is singular
     (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/fad.py#L94-L99,
-    the commit ab_judge pins). fadtk isn't called:
+    the commit of fadtk 1.1.0, which `judge-requirements.in` pins). fadtk
+    isn't called:
     `stemfad.py::run`'s entrypoint holds numpy and scipy alone (`score.sh`'s
     `modal_run`)."""
     import numpy as np
@@ -73,10 +108,7 @@ def distances(frames, refs_prefix, prefix, against=frechet):
     training references', `frames` holding each track's frames by stem; and,
     by stem, the median and count of the held-out tracks' and of the takes
     `prefix` picks, or None for a stem no training reference holds."""
-    references = [k for k in frames if k.startswith(refs_prefix)]
-    if not references:
-        raise ValueError(f"no stems of this split start with {refs_prefix!r}: targets.sh splits them")
-    held, train = held_out(references)
+    held, train = held_out(references(frames, refs_prefix))
     by_track, report = {}, {}
     for name in STEMS:
         known = [frames[k][name] for k in train if name in frames[k]]
@@ -92,11 +124,10 @@ def distances(frames, refs_prefix, prefix, against=frechet):
     return by_track, report
 
 
-def takes_of(by_track, prefix, split_id):
-    """The rows of `by_track` for the takes `prefix` picks, each beside
-    `split_id`; the held-out references' rows, which say what a real track
-    scores, are left out."""
-    return {k: row | {"split_id": split_id} for k, row in by_track.items() if k.startswith(prefix)}
+def takes_of(by_track, prefix):
+    """The rows of `by_track` for the takes `prefix` picks; the held-out
+    references' rows, which say what a real track scores, are left out."""
+    return {k: row for k, row in by_track.items() if k.startswith(prefix)}
 
 
 def printed(report):

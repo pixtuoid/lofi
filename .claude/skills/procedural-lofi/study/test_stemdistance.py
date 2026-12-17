@@ -9,7 +9,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from stemdistance import HOLDOUT_EVERY, distances, held_out, takes_of
+from grid import MIN_KIT_SHARE
+from stemdistance import HOLDOUT_EVERY, MIDDLE_S, distances, held_out, middle, references, takes_of, without_kitless_drums
 
 
 def by_count(known):
@@ -19,7 +20,7 @@ def by_count(known):
 
 
 class HeldOut(unittest.TestCase):
-    def test_every_ninth_reference_is_held_out_and_the_rest_train(self):
+    def test_one_reference_in_each_holdout_every_is_held_out_and_the_rest_train(self):
         refs = [f"sleep-{i:03d}" for i in range(2 * HOLDOUT_EVERY + 1)]
         held, train = held_out(list(reversed(refs)))
         self.assertEqual(held, refs[::HOLDOUT_EVERY])
@@ -44,14 +45,42 @@ class Distances(unittest.TestCase):
         self.assertIsNone(report["drums"])
         self.assertNotIn("take-a", by_track)
 
-    def test_only_the_takes_rows_are_ours_each_beside_its_split(self):
+    def test_only_the_takes_rows_are_the_takes(self):
         frames = self.REFS | {"take-a": {"bass": [[0.0]] * 3}}
         by_track, _ = distances(frames, "sleep-", "take-", by_count)
-        self.assertEqual(takes_of(by_track, "take-", "l"), {"take-a": by_track["take-a"] | {"split_id": "l"}})
+        self.assertEqual(takes_of(by_track, "take-"), {"take-a": by_track["take-a"]})
 
     def test_with_no_reference_there_is_nothing_to_read_against(self):
         with self.assertRaisesRegex(ValueError, "sleep-"):
             distances({"take-a": {"bass": [[0.0]]}}, "sleep-", "take-", by_count)
+
+
+class References(unittest.TestCase):
+    def test_a_split_with_no_reference_names_the_script_that_splits_them(self):
+        self.assertEqual(references(["take-a", "sleep-001", "sleep-000"], "sleep-"), ["sleep-001", "sleep-000"])
+        with self.assertRaisesRegex(ValueError, "targets.sh"):
+            references(["take-a"], "sleep-")
+
+
+class Middle(unittest.TestCase):
+    RATE = 2
+
+    def test_a_track_longer_than_the_window_keeps_its_middle(self):
+        x = list(range(MIDDLE_S * self.RATE + 4))
+        self.assertEqual(middle(x, self.RATE), x[2:-2])
+
+    def test_a_track_shorter_than_the_window_keeps_all_of_itself(self):
+        x = list(range(MIDDLE_S * self.RATE // 2))
+        self.assertEqual(middle(x, self.RATE), x)
+
+
+class KitlessDrums(unittest.TestCase):
+    def test_only_a_track_whose_powers_hold_no_kit_loses_its_drums(self):
+        kit = {"drums": MIN_KIT_SHARE, "bass": 1.0 - MIN_KIT_SHARE}
+        no_kit = {"drums": 0.0, "bass": 1.0}
+        frames = {"a": {"drums": [[0.0]], "bass": [[0.0]]}, "b": {"drums": [[0.0]], "bass": [[0.0]]}}
+        kept = without_kitless_drums(frames, {"a": kit, "b": no_kit}.get)
+        self.assertEqual(kept, {"a": {"drums": [[0.0]], "bass": [[0.0]]}, "b": {"bass": [[0.0]]}})
 
 
 if __name__ == "__main__":
