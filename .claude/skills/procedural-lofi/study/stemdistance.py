@@ -45,7 +45,10 @@ def held_out(references):
 def frechet(known):
     """The Fréchet distance from the statistics of `known`, the training
     references' frames, to a track's frames: fadtk's `score_individual`
-    quantity, with `COV_FLOOR` always on the covariances. fadtk isn't called:
+    quantity, with `COV_FLOOR` on the covariances every time, where fadtk adds
+    its own only when the product is singular
+    (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/fad.py#L94-L99,
+    the commit ab_judge pins). fadtk isn't called:
     `stemfad.py::run`'s entrypoint holds numpy and scipy alone (`score.sh`'s
     `modal_run`)."""
     import numpy as np
@@ -90,8 +93,9 @@ def distances(frames, refs_prefix, prefix, against=frechet):
 
 
 def takes_of(by_track, prefix, split_id):
-    """The rows of `by_track` the takes `prefix` picks, each beside `split_id`:
-    a held-out reference's say what a real track scores, never ours."""
+    """The rows of `by_track` for the takes `prefix` picks, each beside
+    `split_id`; the held-out references' rows, which say what a real track
+    scores, are left out."""
     return {k: row | {"split_id": split_id} for k, row in by_track.items() if k.startswith(prefix)}
 
 

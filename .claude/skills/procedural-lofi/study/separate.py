@@ -1,6 +1,6 @@
 """How a track's audio splits into stems, which `stems.py` runs on Modal's GPU
-over a whole take and `localsplit.py` on this machine over the minute a stem's
-FAD reads, so one change to the split reaches both. torch, demucs and
+over a whole take and `localsplit.py` on this machine over the middle
+`stemdistance.MIDDLE_S` a stem's FAD reads, so one change to the split reaches both. torch, demucs and
 soundfile are imported where they are used."""
 
 import json
