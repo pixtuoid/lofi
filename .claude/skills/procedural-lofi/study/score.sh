@@ -62,14 +62,17 @@ case $mode in
 card) modal_run stems.py::split_takes --takes "$in" ;;
 fad)
     stems="$out/card-stems-local"
+    # `-I` keeps this directory off the path
+    # (https://docs.python.org/3/using/cmdline.html#cmdoption-I)
+    of_split() { python3 -I -c "import sys; sys.path.insert(0, '.'); import stemsplit; $1"; }
     packages=()
     while IFS= read -r package; do
         packages+=(--with "$package")
-    done < <(python3 -I -c 'import stemsplit; print("\n".join(stemsplit.PACKAGES))')
+    done < <(of_split 'print("\n".join(stemsplit.PACKAGES))')
     # torch 2.0.1 imports pkg_resources, which setuptools 82 removed
     # (https://setuptools.pypa.io/en/stable/history.html#v82-0-0), and which
     # Modal's image holds and an environment uv makes doesn't
-    uv run --no-project --python "$(python3 -I -c 'import stemsplit; print(stemsplit.PYTHON)')" \
+    uv run --no-project --python "$(of_split 'print(stemsplit.PYTHON)')" \
         "${packages[@]}" --with "setuptools<82" python -I localsplit.py "$stems" "$in"/*.wav
     ;;
 esac
