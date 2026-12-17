@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 import modal
-from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, REFS_VOLUME, SHIFTS, STEMS_DIR, TAKES_DIR, VOLUME, VOLUME_VERSION, link_takes, to_split
+from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, REFS_VERSION, REFS_VOLUME, SHIFTS, STEMS_DIR, TAKES_DIR, VOLUME, VOLUME_VERSION, link_takes, to_split
 
 REFS, STUDY = "/refs", "/study"
 # `judge_local.py`'s SHARDS, for its reason: a job this GPU-bound queues past it
@@ -41,7 +41,7 @@ image = (
     .add_local_python_source("stemsplit")
 )
 app = modal.App("lofi-study", image=image)
-refs = modal.Volume.from_name(REFS_VOLUME, version=VOLUME_VERSION)
+refs = modal.Volume.from_name(REFS_VOLUME, version=REFS_VERSION)
 study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION, create_if_missing=True)
 
 
