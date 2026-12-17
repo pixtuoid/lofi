@@ -310,7 +310,7 @@ fn lead_voice_distribution_tracks_the_draw_weights() {
 }
 
 #[test]
-fn the_bass_starts_its_notes_as_bass_step_p_weighs_each_16th() {
+fn a_line_starts_its_notes_as_bass_step_p_weighs_each_16th() {
     // a bar's root in its first beat by each 16th's share of that beat's
     // weights, then each later 16th by its own chance; each band is ±3.5σ
     // over every bar of `SEEDS` seeds, so a misplaced or misweighted draw fails
@@ -721,7 +721,7 @@ fn a_pedal_folds_into_its_window() {
 }
 
 #[test]
-fn a_bass_note_folds_into_its_window() {
+fn a_line_note_folds_into_its_window() {
     for pc in 0..2 * OCTAVE {
         let note = bass_pitch(pc);
         assert_eq!(note % OCTAVE, pc % OCTAVE, "pc {pc}");

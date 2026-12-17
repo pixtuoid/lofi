@@ -43,7 +43,7 @@ pub enum Lane {
     Drums,
     /// The ambient texture bed.
     Texture,
-    /// Bass line.
+    /// The bass, as its style plays it: a line or a pedal.
     Bass,
 }
 
@@ -1332,7 +1332,7 @@ const PICKUP_VELOCITY: Spread = Spread {
     span: 0.06,
 };
 
-/// Each 16th of a bar from its downbeat, the chance the bar's bass starts a
+/// Each 16th of a bar from its downbeat, the chance a line's bar starts a
 /// note there: the tracks' mean bass onsets a bar on each, `analyze.py`'s
 /// bass `steps`, as the commit that set it records.
 const BASS_STEP_P: [f32; 16] = [
@@ -1343,11 +1343,11 @@ const BASS_STEP_P: [f32; 16] = [
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
 
-/// How much of the time to its next note a bass note is held (opinion; the
-/// card's `bass legato` reads it).
+/// How much of the time to its next note a line's note is held (opinion; a
+/// line's `bass legato` on the card reads it).
 const BASS_GATE: f32 = 0.9;
 
-/// A bar of bass, as 16ths from its downbeat: the root's in the first beat,
+/// A bar of a line, as 16ths from its downbeat: the root's in the first beat,
 /// picked as [`BASS_STEP_P`] weighs them, then each later 16th that sounds by
 /// its chance.
 fn bass_rhythm(rng: &mut NoiseStream) -> Vec<usize> {

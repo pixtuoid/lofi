@@ -695,10 +695,10 @@ mod tests {
         assert!(20.0 * (hi / lo).log10() < 0.1, "tenths' levels {levels:?}");
     }
 
-    /// The bass sounds its 2nd harmonic, as a plucked string does: a sine
+    /// A line sounds its 2nd harmonic, as a plucked string does: a sine
     /// through a function odd about zero, such as tanh, has none.
     #[test]
-    fn the_bass_sounds_its_second_harmonic() {
+    fn a_line_sounds_its_second_harmonic() {
         const A1: u8 = 33;
         let f = f64::from(midi_freq(f32::from(A1)));
         let note = bass_note(A1, 1.0, 0.8, SAMPLE_RATE);
@@ -711,13 +711,13 @@ mod tests {
         );
     }
 
-    /// The bass's upper partials fall faster than its fundamental, as a
+    /// A line's upper partials fall faster than its fundamental, as a
     /// string's damping rises with frequency: its 2nd harmonic's share of the
     /// fundamental shrinks as the note rings, the envelope both share
     /// cancelling in the ratio. Flat damping leaves the share where it was, so
     /// the test asks it to fall by a fifth, far past rounding.
     #[test]
-    fn the_bass_darkens_as_it_rings() {
+    fn a_line_darkens_as_it_rings() {
         const A1: u8 = 33;
         const DUR_S: f32 = 4.0;
         const EARLY: (f32, f32) = (0.1, 0.35);
@@ -784,7 +784,7 @@ mod tests {
             ("pluck", pluck_note),
             ("kalimba", kalimba_note),
             ("vibe", vibe_note),
-            ("bass", bass_note),
+            ("line", bass_note),
             ("pedal", pedal_note),
         ];
         type Render = Box<dyn Fn(u32) -> Vec<f32>>;
