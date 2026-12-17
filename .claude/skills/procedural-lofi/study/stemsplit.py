@@ -1,6 +1,6 @@
-"""How `stems.py` splits a take into stems, and where the Volume keeps them, in
-the standard library alone so every reader of the stems, and `scorecard.py`'s
-tests, name the same split."""
+"""How `stems.py` splits a take into stems, where the Volume keeps them, and
+what `stemfad.py` keeps of them, in the standard library alone so every reader
+of the stems, and the study's tests, name the same split."""
 
 import hashlib
 import json
@@ -31,7 +31,23 @@ STEMS_DIR = f"stems/{ID}"
 TAKES_DIR = f"takes/{ID}"
 
 
-def unsplit(takes, held):
+def to_split(takes, held):
     """The takes to split, `takes` mapping a take's key to its bytes' sha256:
     one for each sha256 `held` lacks, keyed by it."""
     return {digest: key for key, digest in sorted(takes.items()) if digest not in held}
+
+
+def to_keep(frames, prefix):
+    """The embeddings `frames`, by track and stem, of the tracks whose keys
+    start with `prefix`, keyed `KEY/STEM`, as one file holds them."""
+    return {f"{key}/{stem}": rows for key, stems in frames.items() if key.startswith(prefix) for stem, rows in stems.items()}
+
+
+def kept(stored, keys):
+    """`to_keep`'s `stored` back by track and stem, the tracks `keys` lists."""
+    frames = {}
+    for name, rows in stored.items():
+        key, stem = name.rsplit("/", 1)
+        if key in keys:
+            frames.setdefault(key, {})[stem] = rows
+    return frames

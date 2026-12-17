@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 import modal
-from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, STEMS_DIR, TAKES_DIR, unsplit
+from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, STEMS_DIR, TAKES_DIR, to_split
 
 REFS, STUDY = "/refs", "/study"
 # `judge_local.py`'s SHARDS, for its reason: a job this GPU-bound queues past it
@@ -116,14 +116,14 @@ def split_takes(takes: str):
         held = {e.path.split("/")[-2] for e in study.listdir(f"/{TAKES_DIR}", recursive=True) if e.path.endswith("/done")}
     except modal.exception.NotFoundError:
         held = set()
-    todo = unsplit(digests, held)
+    todo = to_split(digests, held)
     with study.batch_upload(force=True) as upload:
         for digest, key in todo.items():
             upload.put_file(str(files[key]), f"/takes-in/{digest}.wav")
     report([(f"{TAKES_DIR}/{digest}", f"{STUDY}/takes-in/{digest}.wav") for digest in todo])
     for key, digest in digests.items():
-        split = f"/{TAKES_DIR}/{digest}"
-        for entry in study.listdir(split):
+        source = f"/{TAKES_DIR}/{digest}"
+        for entry in study.listdir(source):
             name = entry.path.rsplit("/", 1)[1]
-            study.copy_files([f"{split}/{name}"], f"/{STEMS_DIR}/{key}/{name}")
+            study.copy_files([f"{source}/{name}"], f"/{STEMS_DIR}/{key}/{name}")
     print(f"{len(digests) - len(todo)} of {len(digests)} takes' bytes were split before")

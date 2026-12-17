@@ -24,7 +24,7 @@ import modal
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.is_local() else "/root/judge")
 from judge_local import SHARDS, dealt
 from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models, refs
-from stemsplit import ID, STEMS_DIR
+from stemsplit import ID, STEMS_DIR, kept, to_keep
 
 STUDY = "/study"
 STEMS = ("drums", "bass", "other")
@@ -48,9 +48,9 @@ EMBEDDED_DIR = "stemfad"
 @app.function(timeout=TIMEOUT_S)
 def embedded_file(manifest_sha):
     """Where the references of the corpus whose manifest hashes to
-    `manifest_sha` keep their embeddings: keyed by the CLAP checkpoint, the
-    stems' split, this file's code and the environment of the image this runs
-    in, the judge's own, so a change to any of them embeds them anew."""
+    `manifest_sha` keep their embeddings, keyed in the judge's image, whose
+    environment `ab_judge.key` folds in, and by this file's code, which reads
+    the stems."""
     sys.path.insert(0, REMOTE_SCRIPTS)
     import ab_judge
 
@@ -106,34 +106,30 @@ def run(corpus: str, out: str, prefix: str = ""):
     from grid import has_kit
 
     kept_file = embedded_file.remote(hashlib.sha256(b"".join(refs.read_file(f"/{corpus}/manifest.json"))).hexdigest())
-    frames = {}
     try:
-        with np.load(io.BytesIO(b"".join(study.read_file(kept_file)))) as kept:
-            for name in kept.files:
-                key, stem = name.rsplit("/", 1)
-                if key in keys:
-                    frames.setdefault(key, {})[stem] = kept[name].tolist()
+        with np.load(io.BytesIO(b"".join(study.read_file(kept_file)))) as stored:
+            frames = kept({name: stored[name].tolist() for name in stored.files}, keys)
     except FileNotFoundError:
-        pass
+        frames = {}
     todo = [k for k in keys if k not in frames]
     for part in embed.map(dealt(todo)):
         frames.update(part)
     embedded = [k for k in todo if k.startswith(refs_prefix)]
     print(f"{len(embedded)} references embedded, {len(keys) - len(todo)} kept")
     if embedded:
-        held = io.BytesIO()
-        np.savez(held, **{f"{k}/{s}": np.array(v, dtype=np.float32) for k in frames if k.startswith(refs_prefix) for s, v in frames[k].items()})
-        held.seek(0)
+        saved = io.BytesIO()
+        np.savez(saved, **{name: np.array(rows, dtype=np.float32) for name, rows in to_keep(frames, refs_prefix).items()})
+        saved.seek(0)
         with study.batch_upload(force=True) as upload:
-            upload.put_file(held, kept_file)
+            upload.put_file(saved, kept_file)
     for key in frames:
         if not has_kit(json.loads(b"".join(study.read_file(f"/{STEMS_DIR}/{key}/done")))):
             frames[key].pop("drums", None)
-    refs = sorted(k for k in frames if k.startswith(refs_prefix))
-    if not refs:
+    references = sorted(k for k in frames if k.startswith(refs_prefix))
+    if not references:
         raise SystemExit(f"stemfad.py: no stems of this split start with {refs_prefix!r}: targets.sh splits them")
-    held = refs[::HOLDOUT_EVERY]
-    train = [k for k in refs if k not in held]
+    held = references[::HOLDOUT_EVERY]
+    train = [k for k in references if k not in held]
 
     def stats(rows):
         return rows.mean(axis=0), np.cov(rows, rowvar=False)
