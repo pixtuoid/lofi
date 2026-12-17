@@ -26,3 +26,12 @@ ID = hashlib.sha256(json.dumps(SPLIT, sort_keys=True).encode()).hexdigest()
 # verdict under the key of what decided it: a checkout reads only stems split
 # its own way, whatever another one splits
 STEMS_DIR = f"stems/{ID}"
+# a take's stems under its bytes' sha256, so a take that renders as it did at
+# another commit reads the stems it already has instead of taking a GPU again
+TAKES_DIR = f"takes/{ID}"
+
+
+def unsplit(takes, held):
+    """The takes to split, `takes` mapping a take's key to its bytes' sha256:
+    one for each sha256 `held` lacks, keyed by it."""
+    return {digest: key for key, digest in sorted(takes.items()) if digest not in held}

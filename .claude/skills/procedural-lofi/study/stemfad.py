@@ -9,9 +9,12 @@ distance reads against that and not against a number on its own. A track
 without a kit (`grid.has_kit`) has no drums to measure, in the references'
 statistics or as a distance. What comes home is distances, the held-out
 references' and the takes PREFIX picks, each track's beside the ID of the
-split its stems came from; the stems stay on the Volume.
+split its stems came from; the stems stay on the Volume. The references'
+embeddings stay there too, so a card embeds only its takes.
 """
 
+import hashlib
+import io
 import json
 import sys
 from pathlib import Path
@@ -19,8 +22,8 @@ from pathlib import Path
 import modal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.is_local() else "/root/judge")
-from judge_local import SHARDS
-from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models
+from judge_local import SHARDS, dealt
+from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models, refs
 from stemsplit import ID, STEMS_DIR
 
 STUDY = "/study"
@@ -37,6 +40,23 @@ COV_FLOOR = 1e-6
 # (https://modal.com/docs/guide/modal-1-0-migration)
 app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit"))
 study = modal.Volume.from_name("lofi-study")
+# the references' embeddings under the key of what decided them, as
+# `ab_judge.stats_file` keeps a corpus's FAD statistics
+EMBEDDED_DIR = "stemfad"
+
+
+@app.function(timeout=TIMEOUT_S)
+def embedded_file(manifest_sha):
+    """Where the references of the corpus whose manifest hashes to
+    `manifest_sha` keep their embeddings: keyed by the CLAP checkpoint, the
+    stems' split, this file's code and the environment of the image this runs
+    in, the judge's own, so a change to any of them embeds them anew."""
+    sys.path.insert(0, REMOTE_SCRIPTS)
+    import ab_judge
+
+    code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    built = ab_judge.key(ab_judge.LAION_CLAP, ab_judge.EMBEDDING, ab_judge.RESAMPLE, ID, code)
+    return f"/{EMBEDDED_DIR}/{manifest_sha}-{built}.npz"
 
 
 @app.function(
@@ -85,10 +105,27 @@ def run(corpus: str, out: str, prefix: str = ""):
     keys = [k for k in keys if k.startswith(refs_prefix) or (prefix and k.startswith(prefix))]
     from grid import has_kit
 
-    batches = [keys[i::SHARDS] for i in range(SHARDS)]
+    kept_file = embedded_file.remote(hashlib.sha256(b"".join(refs.read_file(f"/{corpus}/manifest.json"))).hexdigest())
     frames = {}
-    for part in embed.map(batches):
+    try:
+        with np.load(io.BytesIO(b"".join(study.read_file(kept_file)))) as kept:
+            for name in kept.files:
+                key, stem = name.rsplit("/", 1)
+                if key in keys:
+                    frames.setdefault(key, {})[stem] = kept[name].tolist()
+    except FileNotFoundError:
+        pass
+    todo = [k for k in keys if k not in frames]
+    for part in embed.map(dealt(todo)):
         frames.update(part)
+    embedded = [k for k in todo if k.startswith(refs_prefix)]
+    print(f"{len(embedded)} references embedded, {len(keys) - len(todo)} kept")
+    if embedded:
+        held = io.BytesIO()
+        np.savez(held, **{f"{k}/{s}": np.array(v, dtype=np.float32) for k in frames if k.startswith(refs_prefix) for s, v in frames[k].items()})
+        held.seek(0)
+        with study.batch_upload(force=True) as upload:
+            upload.put_file(held, kept_file)
     for key in frames:
         if not has_kit(json.loads(b"".join(study.read_file(f"/{STEMS_DIR}/{key}/done")))):
             frames[key].pop("drums", None)
