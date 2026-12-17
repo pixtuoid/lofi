@@ -48,7 +48,7 @@ class LinkTakes(unittest.TestCase):
 
 class Volumes(unittest.TestCase):
     def test_the_split_reads_the_judges_refs_volume_at_the_judges_version(self):
-        self.assertEqual((stemsplit.REFS_VOLUME, stemsplit.REFS_VERSION), (judge_local.REFS_VOLUME, judge_local.VOLUME_VERSION))
+        self.assertEqual((stemsplit.REFS_VOLUME, stemsplit.REFS_VERSION), (judge_local.REFS_VOLUME, judge_local.JUDGE_VOLUME_VERSION))
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ SHARDS = 8
 MODELS_VOLUME = "lofi-judge-models"
 REFS_VOLUME = "lofi-judge-refs"
 VERDICTS_VOLUME = "lofi-judge-verdicts"
-VOLUME_VERSION = 2
+JUDGE_VOLUME_VERSION = 2
 
 
 # the result `modal_judge.py::judge` writes under its `--out`
