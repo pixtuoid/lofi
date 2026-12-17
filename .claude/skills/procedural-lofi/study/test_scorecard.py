@@ -329,6 +329,19 @@ class Scorecard(unittest.TestCase):
         self.assertNotIn("9000000000", card_text)
 
 
+    def test_the_mix_card_reads_the_mixes_alone_and_prints_only_their_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            committed = Path(tmp, "targets.json")
+            layers = {layer: {label: [1.0, 2.0, 3.0] for label, _, _ in rows} for layer, rows in LAYERS}
+            committed.write_text(json.dumps({"hiphop": {"split_id": "s", "layers": layers}}))
+            Path(tmp, "timbre.json").write_text(json.dumps({"in/a_0.wav": FIXTURE[TIMBRE]}))
+            printed = io.StringIO()
+            with mock.patch.object(scorecard, "TARGETS", committed), contextlib.redirect_stdout(printed):
+                main(["mix", tmp, "hiphop"])
+        shown = {line.split("  ")[0] for line in printed.getvalue().splitlines() if line[:1].isalpha()}
+        self.assertEqual(shown, {label for _, rows in LAYERS for label, source, _ in rows if source == TIMBRE})
+        self.assertRegex(printed.getvalue(), r"hiss floor dB\s.*\s212\.00\s")
+
     def test_a_track_without_a_kit_loses_exactly_the_rows_read_off_a_grid_or_a_hit(self):
         row = without_grid({**FIXTURE[STUDY], "powers": NO_KIT})
         lost = {label for _, rows in LAYERS for label, source, read in rows if source == STUDY and read(row) is None}

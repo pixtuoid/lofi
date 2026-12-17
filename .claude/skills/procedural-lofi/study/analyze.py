@@ -20,7 +20,7 @@ from pathlib import Path
 import modal
 
 from grid import BEATS_PER_BAR, STEPS, STEPS_PER_BEAT, has_kit, likeness, placed, placement, without_grid
-from stemsplit import ID, STEMS_DIR
+from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
 
 STUDY = "/study"
 CONCURRENT = 24
@@ -43,7 +43,7 @@ image = (
     .add_local_python_source("grid", "stemsplit")
 )
 app = modal.App("lofi-study-analyze", image=image)
-study = modal.Volume.from_name("lofi-study", create_if_missing=True)
+study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION, create_if_missing=True)
 
 SR = 22050
 HOP = 256
