@@ -50,14 +50,15 @@ EMBEDDED_DIR = "stemfad"
 def embedded_file(manifest_sha):
     """Where the references of the corpus whose manifest hashes to
     `manifest_sha` keep their embeddings, keyed in the judge's image, whose
-    environment `ab_judge.key` folds in, and by the code that reads the stems
-    and writes the file."""
+    environment `ab_judge.key` folds in, and by the code that hears the stems,
+    embeds them and writes the file: `ab_judge`'s, whose mono, loudness and
+    model the takes' embeddings are made with too."""
     sys.path.insert(0, REMOTE_SCRIPTS)
     import ab_judge
     import embedded
 
-    code = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, embedded.__file__))).hexdigest()
-    built = ab_judge.key(ab_judge.LAION_CLAP, ab_judge.EMBEDDING, ab_judge.RESAMPLE, ID, code)
+    code = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, ab_judge.__file__, embedded.__file__))).hexdigest()
+    built = ab_judge.key(ID, code)
     return f"/{EMBEDDED_DIR}/{manifest_sha}-{built}.npz"
 
 
