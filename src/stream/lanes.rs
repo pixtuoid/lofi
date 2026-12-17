@@ -1209,7 +1209,7 @@ mod tests {
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
             (&HIPHOP, [-13.00, -18.20, -17.33, -20.91, -34.91, -11.99]),
-            (&SLEEP, [-11.92, -20.24, -17.52, -22.83, -36.13, -10.72]),
+            (&SLEEP, [-11.92, -20.24, -17.52, -22.83, -36.13, -10.65]),
         ];
         let sr = SAMPLE_RATE;
         let mut off = Vec::new();

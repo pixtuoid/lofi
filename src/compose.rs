@@ -43,7 +43,7 @@ pub enum Lane {
     Drums,
     /// The ambient texture bed.
     Texture,
-    /// Bass line.
+    /// The bass, as its style plays it: a line or a pedal.
     Bass,
 }
 
@@ -147,8 +147,8 @@ pub struct Score {
     pub(super) sparkle: Vec<Note>,
     pub(super) keys: Vec<Note>,
     pub(super) drums: Vec<Hit>,
-    /// The bass lane: each bar a rhythm of its own, its root first, then
-    /// roots or fifths, and by day a pickup a semitone under the next root.
+    /// The bass lane, as its style's [`BassStyle`] plays it: a line's notes,
+    /// or a pedal's tonic struck each bar and held through it.
     pub(super) bass: Vec<Note>,
     /// Which instrument sings the lead.
     pub(super) lead_voice: LeadVoice,
@@ -309,13 +309,22 @@ pub(crate) enum Grooves {
     Fixed(&'static GrooveTemplate),
 }
 
-pub(crate) struct BassStyle {
+/// How a style's bass plays.
+pub(crate) enum BassStyle {
+    /// A line under each bar's chord, [`bass_line`]'s.
+    Line(BassLine),
+    /// A pedal, "a sustained tone, typically in the bass", on the tonic, where
+    /// pedals "are usually" (<https://en.wikipedia.org/wiki/Pedal_point>):
+    /// the key's tonic held through every bar, whatever its chord.
+    Pedal,
+}
+
+pub(crate) struct BassLine {
     /// The chance a note after the root is the fifth, not the root again.
     pub(crate) fifth_p: f32,
     /// The chance a bar's last note, where it falls in the last beat, picks
-    /// up into the next bar a semitone under its root, where the style picks
-    /// up at all.
-    pub(crate) pickup_p: Option<f32>,
+    /// up into the next bar a semitone under its root.
+    pub(crate) pickup_p: f32,
     /// The root's velocity; a later note's is [`LATER_SOFTER`] under it.
     pub(crate) velocity: Spread,
 }
@@ -429,7 +438,8 @@ struct Chord {
 /// R9's melody pool, which a major key and its relative minor share.
 const PENTATONIC: [u8; 5] = [0, 2, 4, 7, 9];
 
-/// A song's pool starts on its key's tonic, which the tests read its key off.
+/// A song's pool starts on its key's major tonic, which the tests read its key
+/// off.
 const _: () = assert!(PENTATONIC[0] == 0);
 
 /// One chord of the grammar in C: the loops name no key, so a song draws one.
@@ -575,6 +585,9 @@ struct Harmony {
     melody_pcs: Vec<u8>,
     /// The drawn loop's chords, cycled.
     bars: [Chord; GEN_LOOP_BARS],
+    /// The key's tonic: the major tonic, or over a minor loop its relative
+    /// minor's.
+    tonic_pc: u8,
 }
 
 /// A loop of the grammar `style` weighs.
@@ -591,9 +604,15 @@ fn drawn_loop(rng: &mut NoiseStream, style: &HarmonyStyle) -> &'static [Degree] 
 fn harmony(rng: &mut NoiseStream, style: &HarmonyStyle) -> Harmony {
     let degrees = drawn_loop(rng, style);
     let key = pick(rng, OCTAVE.into()) as u8;
-    let melody_pcs = melody_pcs(key, MAJOR_LOOPS.contains(&degrees));
+    let major = MAJOR_LOOPS.contains(&degrees);
+    let melody_pcs = melody_pcs(key, major);
     let bars = std::array::from_fn(|bar| degrees[bar % degrees.len()].voiced(key));
-    Harmony { melody_pcs, bars }
+    let tonic = if major { C } else { A_MIN };
+    Harmony {
+        melody_pcs,
+        bars,
+        tonic_pc: (tonic.root_pc + key) % OCTAVE,
+    }
 }
 
 /// LOFI-BIBLE R9's pool in `key`: its [`PENTATONIC`], and over a `major`
@@ -1266,7 +1285,7 @@ fn groove(rng: &mut NoiseStream, g: &GrooveTemplate, beat_s: f32) -> Vec<Hit> {
     out
 }
 
-/// The bass window's lowest note, F1: a root folds into the octave from here,
+/// A bass line's lowest root, F1: a root folds into the octave from here,
 /// and a pickup a semitone under it plays a four-string bass's lowest note,
 /// E1 (its strings "tuned E1–A1–D2–G2",
 /// <https://en.wikipedia.org/wiki/Bass_guitar>). The playlist's bass stems
@@ -1278,12 +1297,25 @@ pub const BASS_LOW: u8 = 29;
 /// A chord that reached into the bass window would muddy both.
 const _: () = assert!(BASS_LOW + OCTAVE <= VOICING_FLOOR);
 
-/// Fold a pitch class into the bass window — the ONE bass-register authority.
+/// Fold a pitch class into a bass line's window.
 fn bass_pitch(pc: u8) -> u8 {
     in_octave_from(BASS_LOW, pc)
 }
 
-/// How far behind the beat each bass note lands, in seconds, so the kick keeps
+/// The pedal window's lowest note, D1: the playlist's sleep pedals sound from
+/// D1 to C2 (LOFI-BIBLE §3). A held tone, not a four-string bass, so
+/// `BASS_LOW`'s floor doesn't bind it.
+pub(crate) const PEDAL_LOW: u8 = 26;
+
+/// A pedal that reached into the chords would muddy both.
+const _: () = assert!(PEDAL_LOW + OCTAVE <= VOICING_FLOOR);
+
+/// Fold a pitch class into the pedal window.
+fn pedal_pitch(pc: u8) -> u8 {
+    in_octave_from(PEDAL_LOW, pc)
+}
+
+/// How far behind the beat each note of a line lands, in seconds, so the kick keeps
 /// the transient.
 const BASS_LAG: Spread = Spread {
     base: 0.014,
@@ -1301,7 +1333,7 @@ const PICKUP_VELOCITY: Spread = Spread {
     span: 0.06,
 };
 
-/// Each 16th of a bar from its downbeat, the chance the bar's bass starts a
+/// Each 16th of a bar from its downbeat, the chance a line's bar starts a
 /// note there: the tracks' mean bass onsets a bar on each, `analyze.py`'s
 /// bass `steps`, as the commit that set it records.
 const BASS_STEP_P: [f32; 16] = [
@@ -1312,11 +1344,11 @@ const BASS_STEP_P: [f32; 16] = [
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
 
-/// How much of the time to its next note a bass note is held (opinion; the
-/// card's `bass legato` reads it).
+/// How much of the time to its next note a line's note is held (opinion; a
+/// line's `bass legato` on the card reads it).
 const BASS_GATE: f32 = 0.9;
 
-/// A bar of bass, as 16ths from its downbeat: the root's in the first beat,
+/// A bar of a line, as 16ths from its downbeat: the root's in the first beat,
 /// picked as [`BASS_STEP_P`] weighs them, then each later 16th that sounds by
 /// its chance.
 fn bass_rhythm(rng: &mut NoiseStream) -> Vec<usize> {
@@ -1342,16 +1374,38 @@ fn bass_rhythm(rng: &mut NoiseStream) -> Vec<usize> {
         .collect()
 }
 
-/// The bass stage: each bar of the loop a rhythm of its own, the root on its
+/// The bass stage, as the style plays its bass.
+fn bass(rng: &mut NoiseStream, harmony: &Harmony, style: &BassStyle, beat_s: f32) -> Vec<Note> {
+    match style {
+        BassStyle::Line(line) => bass_line(rng, &harmony.bars, line, beat_s),
+        BassStyle::Pedal => pedal(harmony.tonic_pc, beat_s),
+    }
+}
+
+/// The pedal: the tonic struck on every bar and held through it, so the form
+/// can drop it bar by bar as it drops a line's notes.
+fn pedal(tonic_pc: u8, beat_s: f32) -> Vec<Note> {
+    let bar_s = beat_s * BEATS_PER_BAR;
+    (0..GEN_LOOP_BARS)
+        .map(|bar| Note {
+            at: bar as f32 * bar_s,
+            midi: pedal_pitch(tonic_pc),
+            vel: 1.0,
+            dur: bar_s,
+        })
+        .collect()
+}
+
+/// A bass line: each bar of the loop a rhythm of its own, the root on its
 /// first note, then the root or its fifth, and a pickup a semitone under the
 /// next bar's root on a last-beat last note — a floor, not a melody. A bar
 /// each, not one a song: the tracks' bass holds its share of beats and
 /// off-eighths across a track, which one bar of two or three notes, played
 /// throughout, can't.
-fn bass(
+fn bass_line(
     rng: &mut NoiseStream,
     bars: &[Chord; GEN_LOOP_BARS],
-    style: &BassStyle,
+    style: &BassLine,
     beat_s: f32,
 ) -> Vec<Note> {
     let bar_s = beat_s * BEATS_PER_BAR;
@@ -1383,7 +1437,7 @@ fn bass(
             (BASS_LAG.after(on, rng), root, style.velocity.draw(rng))
         } else if ends_bar
             && last_beat
-            && style.pickup_p.is_some_and(|p| chance(rng, p))
+            && chance(rng, style.pickup_p)
             && let Some(next) = bars.get(bar + 1)
         {
             // literal semitone below the folded next root (pc-folding
@@ -1505,12 +1559,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
         beat_s,
     );
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
-    let bass = bass(
-        &mut stream(Stage::Bass),
-        &harmony.bars,
-        &writing.bass,
-        beat_s,
-    );
+    let bass = bass(&mut stream(Stage::Bass), &harmony, &writing.bass, beat_s);
     let lead_voice = kind(stream(Stage::LeadVoice).unit(), writing.voices);
     let score = Score {
         style,

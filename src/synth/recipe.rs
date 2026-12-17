@@ -1,6 +1,6 @@
 //! The lane recipe both chains read.
 
-use super::voices::{ChordTone, bass_note, chord, drum_hit, ep_pluck_vel};
+use super::voices::{ChordTone, chord, drum_hit, ep_pluck_vel};
 use super::{NoteVoice, SR, bar_onset, onset};
 use crate::compose::{Hit, Lane, Note, Score, kicks};
 use crate::dsp::NoiseStream;
@@ -120,7 +120,7 @@ pub(crate) fn part(score: &Score, lane: Lane) -> Part<'_> {
         },
         Lane::Bass => Part::Notes {
             events: &score.bass,
-            voice: bass_note,
+            voice: score.style.writing.bass.voice(),
             recipe: |sound| sound.bass,
             sound,
         },

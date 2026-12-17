@@ -1,7 +1,7 @@
 //! The note and hit voices.
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
-use crate::compose::{DrumKind, LeadVoice};
+use crate::compose::{BassStyle, DrumKind, LeadVoice};
 use crate::dsp::{NoiseStream, bandpass_at, soft_bandpass_at, white_noise_gain};
 
 /// An electric piano's three partials: each one's fall rate; the 3rd's weight
@@ -375,11 +375,11 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
     }
 }
 
-/// The bass's attack length, and the share of the note its release takes: a
+/// A line's attack length, and the share of the note its release takes: a
 /// sub held at full level up to the next root reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
-/// The bass's string: how many partials it sounds, the fraction of its
+/// A line's string: how many partials it sounds, the fraction of its
 /// length it is plucked at, and its partials' fall per second: a floor, and
 /// what each hertz a partial sounds at adds.
 const BASS_PARTIALS: usize = 8;
@@ -387,7 +387,7 @@ const BASS_PLUCK_AT: f32 = 0.2;
 const BASS_DECAY: f32 = 0.2;
 const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// The bass voice: a string plucked at `BASS_PLUCK_AT`, "an initial string
+/// A line's voice: a string plucked at `BASS_PLUCK_AT`, "an initial string
 /// displacement and a zero initial velocity distribution"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Ideal_Plucked_String.html>), that
 /// displacement taken to be the triangle the pluck pulls the string into
@@ -425,6 +425,32 @@ pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
                 .map(|&(w, level, decay)| level * (w * t).sin() * (-t * decay).exp())
                 .sum();
             sig * env(i) * vel
+        })
+        .collect()
+}
+
+/// The pedal's 2nd to 5th harmonics in dB under its fundamental: the medians
+/// of the playlist's sleep pedals, measured as LOFI-BIBLE §3 records.
+const PEDAL_HARMONICS_DB: [f32; 4] = [-14.3, -13.7, -27.6, -33.1];
+
+/// The pedal voice: a fundamental and [`PEDAL_HARMONICS_DB`], at one level
+/// from its first sample to its last. Its pitch is rounded to whole cycles
+/// over the note, so a note ends on the phase the next starts on and a pedal
+/// struck every bar sounds as one tone: at most half a cycle a bar off its
+/// note, which over a sleep bar is under 0.2 Hz.
+pub(super) fn pedal_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+    let n = samples_at(dur_s, sr);
+    let cycles = (midi_freq(f32::from(midi)) * n as f32 / sr as f32).round();
+    let w = std::f32::consts::TAU * cycles / n as f32;
+    let levels: Vec<f32> = std::iter::once(1.0)
+        .chain(PEDAL_HARMONICS_DB.iter().map(|db| 10f32.powf(db / 20.0)))
+        .collect();
+    (0..n)
+        .map(|i| {
+            let sig: f32 = (levels.iter().enumerate())
+                .map(|(k, level)| level * (w * (k + 1) as f32 * i as f32).sin())
+                .sum();
+            sig * vel
         })
         .collect()
 }
@@ -601,6 +627,16 @@ pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, sr: u32) -> Vec<f3
     }
 }
 
+impl BassStyle {
+    /// The voice that plays the bass.
+    pub(super) fn voice(&self) -> NoteVoice {
+        match self {
+            Self::Line(_) => bass_note,
+            Self::Pedal => pedal_note,
+        }
+    }
+}
+
 impl LeadVoice {
     /// The voice that sings the lead.
     pub(super) fn voice(self) -> NoteVoice {
@@ -629,10 +665,40 @@ mod tests {
         s1 * s1 + s2 * s2 - c * s1 * s2
     }
 
-    /// The bass sounds its 2nd harmonic, as a plucked string does: a sine
+    /// The pedal holds its level over each bar and into the next, as the
+    /// playlist's pedals do (LOFI-BIBLE §3): a fade at either end of its note
+    /// would dip at every bar line, a phase left mid-cycle would click there.
+    #[test]
+    fn the_pedal_holds_its_level_through_a_bar_line() {
+        const D1: u8 = 26;
+        const BAR_S: f32 = 3.2;
+        const TENTHS: usize = 10;
+        let bar = pedal_note(D1, BAR_S, 1.0, SAMPLE_RATE);
+        let two: Vec<f32> = bar.iter().chain(&bar).copied().collect();
+        let step = |w: &[f32]| (w[1] - w[0]).abs();
+        let inside = bar.windows(2).map(step).fold(0.0, f32::max);
+        let seam = step(&two[bar.len() - 1..=bar.len()]);
+        assert!(
+            seam <= inside,
+            "a step of {seam} at the bar line, {inside} inside"
+        );
+        let rms = |w: &[f32]| (w.iter().map(|x| x * x).sum::<f32>() / w.len() as f32).sqrt();
+        let levels: Vec<f32> = bar
+            .chunks(bar.len() / TENTHS)
+            .take(TENTHS)
+            .map(rms)
+            .collect();
+        let (lo, hi) = levels
+            .iter()
+            .fold((f32::MAX, 0.0f32), |(lo, hi), &l| (lo.min(l), hi.max(l)));
+        // a tenth of a dB is no audible dip (opinion)
+        assert!(20.0 * (hi / lo).log10() < 0.1, "tenths' levels {levels:?}");
+    }
+
+    /// A line sounds its 2nd harmonic, as a plucked string does: a sine
     /// through a function odd about zero, such as tanh, has none.
     #[test]
-    fn the_bass_sounds_its_second_harmonic() {
+    fn a_line_sounds_its_second_harmonic() {
         const A1: u8 = 33;
         let f = f64::from(midi_freq(f32::from(A1)));
         let note = bass_note(A1, 1.0, 0.8, SAMPLE_RATE);
@@ -645,13 +711,13 @@ mod tests {
         );
     }
 
-    /// The bass's upper partials fall faster than its fundamental, as a
+    /// A line's upper partials fall faster than its fundamental, as a
     /// string's damping rises with frequency: its 2nd harmonic's share of the
     /// fundamental shrinks as the note rings, the envelope both share
     /// cancelling in the ratio. Flat damping leaves the share where it was, so
     /// the test asks it to fall by a fifth, far past rounding.
     #[test]
-    fn the_bass_darkens_as_it_rings() {
+    fn a_line_darkens_as_it_rings() {
         const A1: u8 = 33;
         const DUR_S: f32 = 4.0;
         const EARLY: (f32, f32) = (0.1, 0.35);
@@ -713,12 +779,13 @@ mod tests {
         // each wide enough to hold the pitch a voice that kept counting
         // `SAMPLE_RATE` would sound at `RATE`
         let a4 = (400.0, 520.0);
-        let notes: [(&str, NoteVoice); 5] = [
+        let notes: [(&str, NoteVoice); 6] = [
             ("ep", ep_pluck_vel),
             ("pluck", pluck_note),
             ("kalimba", kalimba_note),
             ("vibe", vibe_note),
-            ("bass", bass_note),
+            ("line", bass_note),
+            ("pedal", pedal_note),
         ];
         type Render = Box<dyn Fn(u32) -> Vec<f32>>;
         let mut voices: Vec<(String, Render, (f64, f64))> = Vec::new();
