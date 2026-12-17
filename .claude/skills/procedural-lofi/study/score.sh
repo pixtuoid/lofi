@@ -22,15 +22,18 @@ if [ -n "$(git -C "$tree" status --porcelain)" ]; then
 fi
 card=$("$here/render.sh" "$tree" HEAD card "$out")
 out=$(dirname "$card")
-name=$(basename "$out")
+# the card's own names, locally and on the Volume, so no other batch's takes
+# of this commit, linked or split, are read as its
+name=$(basename "$out")-card
 prefix="take-${name}_"
-mkdir -p "$out/in"
+in="$out/card-in"
+mkdir -p "$in"
 
 # gen_STYLE_MIX_STYLE_SEED.wav
 styles=()
 for take in "$card/gen_"*.wav; do
     IFS=_ read -r _ style _ <<<"$(basename "$take")"
-    ln -f "$take" "$out/in/${name}_$(basename "$take")"
+    ln -f "$take" "$in/${name}_$(basename "$take")"
     case " ${styles[*]-} " in *" $style "*) ;; *) styles+=("$style") ;; esac
 done
 
@@ -39,7 +42,7 @@ modal_run() {
 }
 
 cd "$here"
-modal_run stems.py::split_takes --takes "$out/in"
+modal_run stems.py::split_takes --takes "$in"
 for style in "${styles[@]}"; do
     takes="${prefix}gen_${style}_"
     dir="$out/$style"
@@ -47,7 +50,7 @@ for style in "${styles[@]}"; do
     modal_run analyze.py::run --prefix "$takes" --out "$dir"
     modal_run basstone.py::run --prefix "$takes" --out "$dir"
     modal_run stemfad.py::run --corpus "$style" --prefix "$takes" --out "$dir"
-    "$HOME/.cache/lofi-judge/bin/python" -I timbre.py "$dir/timbre.json" "$out/in/${name}_gen_${style}_"*.wav
+    "$HOME/.cache/lofi-judge/bin/python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav
     echo "== $style"
     python3 -I scorecard.py score "$dir" "$takes" "$style"
 done

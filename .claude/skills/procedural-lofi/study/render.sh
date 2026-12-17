@@ -12,27 +12,28 @@ tree=$1 batch=$3 out=$4
 sha=$(git -C "$tree" rev-parse --verify "$2^{commit}")
 mkdir -p "$out"
 dir="$(cd "$out" && pwd)/g${sha:0:12}"
-all="$dir/$batch"
+takes="$dir/$batch"
+lock="$dir/$batch.lock"
 mkdir -p "$dir"
 
-# one run per commit at a time, so a second reads the first's render: mkdir
-# is atomic, and a lock a SIGKILL left stays until removed by hand
+# one run per commit and batch at a time, so a second reads the first's render:
+# mkdir is atomic, and a lock a SIGKILL left stays until removed by hand
 # (https://mywiki.wooledge.org/BashFAQ/045)
-until mkdir "$dir/lock" 2>/dev/null; do
-    if [ ! -d "$dir/lock" ]; then
+until mkdir "$lock" 2>/dev/null; do
+    if [ ! -d "$lock" ]; then
         # no run held it: one more try takes it, and if that fails with still no
         # lock there, no run is in the way, and mkdir's own error says what is
-        mkdir "$dir/lock" && break
-        [ -d "$dir/lock" ] || exit 1
+        mkdir "$lock" && break
+        [ -d "$lock" ] || exit 1
     fi
-    [ -n "${waiting:-}" ] || echo "render.sh: waiting on $dir/lock" >&2
+    [ -n "${waiting:-}" ] || echo "render.sh: waiting on $lock" >&2
     waiting=1
     sleep 1
 done
 src="" stage=""
-trap 'rm -rf ${src:+"$src"} ${stage:+"$stage"}; rmdir "$dir/lock"' EXIT
+trap 'rm -rf ${src:+"$src"} ${stage:+"$stage"}; rmdir "$lock"' EXIT
 
-if [ ! -f "$all/COMMIT" ]; then
+if [ ! -f "$takes/COMMIT" ]; then
     src=$(mktemp -d "$dir/src.XXXXXX")
     stage=$(mktemp -d "$dir/stage.XXXXXX")
     git -C "$tree" archive "$sha" | tar -x -C "$src"
@@ -50,7 +51,7 @@ if [ ! -f "$all/COMMIT" ]; then
     fi
     printf '%s\n' "$sha" >"$stage/$batch/COMMIT"
     # a render with no COMMIT never finished, and `mv` would nest the new one in it
-    rm -rf "$all"
-    mv "$stage/$batch" "$all"
+    rm -rf "$takes"
+    mv "$stage/$batch" "$takes"
 fi
-printf '%s\n' "$all"
+printf '%s\n' "$takes"
