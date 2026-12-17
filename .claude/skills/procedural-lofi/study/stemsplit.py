@@ -27,10 +27,13 @@ ID = hashlib.sha256(json.dumps(SPLIT, sort_keys=True).encode()).hexdigest()
 # verdict under the key of what decided it: a checkout reads only stems split
 # its own way, whatever another one splits
 STEMS_DIR = f"stems/{ID}"
-# the Volume the study's scripts mount: v2, where "multiple paths can
-# point to the same inode" (https://modal.com/docs/guide/volumes), so a take's
-# name links the stems its bytes split into rather than copy them
+# the Volume the study's scripts mount, at the judge's version: v2, where
+# "multiple paths can point to the same inode"
+# (https://modal.com/docs/guide/volumes), so a take's name links the stems its
+# bytes split into rather than copy them
 VOLUME = "lofi-study"
+# `judge_local`'s, which `stems.py`'s image can't import
+REFS_VOLUME = "lofi-judge-refs"
 VOLUME_VERSION = 2
 # a take's stems under its bytes' sha256, so a take that renders as it did at
 # another commit reads the stems it already has instead of taking a GPU again

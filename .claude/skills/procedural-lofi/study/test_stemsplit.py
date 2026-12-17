@@ -10,7 +10,11 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import stemsplit
 from stemsplit import STEMS_DIR, TAKES_DIR, link_takes, to_split
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge"))
+import judge_local
 
 
 class ToSplit(unittest.TestCase):
@@ -40,6 +44,12 @@ class LinkTakes(unittest.TestCase):
             for key, digest in takes.items():
                 for name in ("drums.flac", "done"):
                     self.assertTrue((root / STEMS_DIR / key / name).samefile(root / TAKES_DIR / digest / name), (key, name))
+
+
+class Volumes(unittest.TestCase):
+    def test_the_split_reads_the_judges_refs_volume_at_the_judges_version(self):
+        # `stems.py`'s image holds no `judge/`, so stemsplit copies the two
+        self.assertEqual((stemsplit.REFS_VOLUME, stemsplit.VOLUME_VERSION), (judge_local.REFS_VOLUME, judge_local.VOLUME_VERSION))
 
 
 if __name__ == "__main__":

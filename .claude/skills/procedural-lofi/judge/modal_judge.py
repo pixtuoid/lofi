@@ -38,7 +38,7 @@ SCRIPTS = HERE.parent / "scripts" if modal.is_local() else Path(REMOTE_SCRIPTS)
 JUDGE = HERE if modal.is_local() else Path(REMOTE_JUDGE)
 MODELS, REFS, BATCH, VERDICTS = "/models", "/refs", "/batch", "/verdicts"
 sys.path.insert(0, str(JUDGE))
-from judge_local import JUDGED, RECORD, batch_key, dealt, environment, exit_code, published, redact, replaced, select, sha256, verdict_key
+from judge_local import JUDGED, MODELS_VOLUME, RECORD, REFS_VOLUME, VERDICTS_VOLUME, VOLUME_VERSION, batch_key, dealt, environment, exit_code, published, redact, replaced, select, sha256, verdict_key
 from verdict import STYLES
 
 # the uv the image and SKILL.md's install run, which modal-requirements.in
@@ -92,15 +92,15 @@ image = (
     .add_local_dir(JUDGE, REMOTE_JUDGE, ignore=["**/__pycache__"])
 )
 app = modal.App("lofi-judge", image=image)
-models = modal.Volume.from_name("lofi-judge-models", create_if_missing=True)
-refs = modal.Volume.from_name("lofi-judge-refs", create_if_missing=True)
+models = modal.Volume.from_name(MODELS_VOLUME, version=VOLUME_VERSION, create_if_missing=True)
+refs = modal.Volume.from_name(REFS_VOLUME, version=VOLUME_VERSION, create_if_missing=True)
 # each verdict under the key of what decided it, as Bazel's action cache maps
 # "action hashes to action result metadata"
 # (https://bazel.build/remote/caching): a push that renders the same bytes
 # reads its verdict instead of taking a T4 a shard again. Only `score` writes
 # it, in the job that holds the token, as that page has "only your CI system"
 # write the remote cache
-verdicts = modal.Volume.from_name("lofi-judge-verdicts", create_if_missing=True)
+verdicts = modal.Volume.from_name(VERDICTS_VOLUME, version=VOLUME_VERSION, create_if_missing=True)
 
 
 def manifests():
