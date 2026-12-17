@@ -698,9 +698,7 @@ fn the_peak_and_the_close_land_on_chord_tones_and_the_close_comes_home() {
 fn sleeps_bass_holds_its_keys_tonic_through_every_bar() {
     for seed in 0..SWEEP {
         let (s, h) = composed(&SLEEP, seed);
-        let major = h.melody_pcs.len() > PENTATONIC.len();
-        // the pool starts on the major tonic; a minor loop's is its relative minor's
-        let tonic = (h.melody_pcs[0] + if major { 0 } else { A_MIN.root_pc }) % OCTAVE;
+        let tonic = tonic_of(&h);
         let bar_s = s.bar_s();
         let held: Vec<(f32, u8, f32)> = (s.bass.iter())
             .map(|&Note { at, midi, dur, .. }| (at, midi, dur))
@@ -709,6 +707,24 @@ fn sleeps_bass_holds_its_keys_tonic_through_every_bar() {
             .map(|bar| (bar as f32 * bar_s, pedal_pitch(tonic), bar_s))
             .collect();
         assert_eq!(held, want, "seed {seed}");
+    }
+}
+
+/// A harmony's tonic, read off its pool as the score's own isn't: the pool
+/// starts on the major tonic, and a minor loop's tonic is its relative minor's.
+fn tonic_of(h: &Harmony) -> u8 {
+    let major = h.melody_pcs.len() > PENTATONIC.len();
+    (h.melody_pcs[0] + if major { 0 } else { A_MIN.root_pc }) % OCTAVE
+}
+
+/// The scorecard's batch picks its seeds by the score's tonic.
+#[test]
+fn a_score_carries_its_harmonys_tonic() {
+    for style in STYLES {
+        for seed in 0..SWEEP {
+            let (s, h) = composed(style, seed);
+            assert_eq!(s.tonic_pc(), tonic_of(&h), "{} seed {seed}", style.name);
+        }
     }
 }
 

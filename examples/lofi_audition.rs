@@ -9,9 +9,10 @@
 //!   cargo run --release --example lofi_audition -- \
 //!     [--engine whole|stream] [--style hiphop|sleep] [--seeds N] [--start S] [--out DIR] \
 //!     [--tier empty|moderate|busy | --solo pad|sparkle|keys|drums|texture|bass] \
-//!     [--sweep intensity|dusk|twilight|rain] [--songs N] [--batch judge] [--shuffle KEYFILE]
-//!   `--solo` renders a lane whole, so it takes `--engine whole`. `--batch judge`
-//!   renders what `ab_judge.py` scores in place of the style, tier and seeds.
+//!     [--sweep intensity|dusk|twilight|rain] [--songs N] [--batch judge|card] [--shuffle KEYFILE]
+//!   `--solo` renders a lane whole, so it takes `--engine whole`. `--batch`
+//!   renders what `ab_judge.py` scores (`judge`) or `study/score.sh` reads
+//!   (`card`) in place of the style, tier and seeds.
 
 #[path = "common/batch.rs"]
 mod batch;

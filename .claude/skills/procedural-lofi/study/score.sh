@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prints TREE's committed head's scorecards, one per style: renders the judge
-# batch, splits each style's working rooms' takes into stems on Modal,
+# Prints TREE's committed head's scorecards, one per style: renders the card
+# batch (`lofi_audition`'s `Named::Card`), splits its takes into stems on Modal,
 # measures them as the style's references were measured (`targets.sh`), and
 # reads them against the style's targets.json entry.
 #
@@ -20,19 +20,20 @@ if [ -n "$(git -C "$tree" status --porcelain)" ]; then
     echo "score.sh: $tree has uncommitted changes" >&2
     exit 1
 fi
-all=$("$here/render.sh" "$tree" HEAD "$out")
-out=$(dirname "$all")
-name=$(basename "$out")
+card=$("$here/render.sh" "$tree" HEAD card "$out")
+out=$(dirname "$card")
+# the card's own names, locally and on the Volume, so no other batch's takes
+# of this commit, linked or split, are read as its
+name=$(basename "$out")-card
 prefix="take-${name}_"
-mkdir -p "$out/in"
+in="$out/card-in"
+mkdir -p "$in"
 
-# each style's rooms where every lane plays, as every lane does in the
-# tracks' stems: a style's own group, gen_STYLE_MIX_STYLE_SEED.wav
+# gen_STYLE_MIX_STYLE_SEED.wav
 styles=()
-for take in "$out/all/gen_"*.wav; do
-    IFS=_ read -r _ group mix style _ <<<"$(basename "$take")"
-    [ "$group" = "$style" ] || continue
-    case $mix in busy | moderate) ln -f "$take" "$out/in/${name}_$(basename "$take")" ;; esac
+for take in "$card/gen_"*.wav; do
+    IFS=_ read -r _ style _ <<<"$(basename "$take")"
+    ln -f "$take" "$in/${name}_$(basename "$take")"
     case " ${styles[*]-} " in *" $style "*) ;; *) styles+=("$style") ;; esac
 done
 
@@ -41,7 +42,7 @@ modal_run() {
 }
 
 cd "$here"
-modal_run stems.py::split_takes --takes "$out/in"
+modal_run stems.py::split_takes --takes "$in"
 for style in "${styles[@]}"; do
     takes="${prefix}gen_${style}_"
     dir="$out/$style"
@@ -49,7 +50,7 @@ for style in "${styles[@]}"; do
     modal_run analyze.py::run --prefix "$takes" --out "$dir"
     modal_run basstone.py::run --prefix "$takes" --out "$dir"
     modal_run stemfad.py::run --corpus "$style" --prefix "$takes" --out "$dir"
-    "$HOME/.cache/lofi-judge/bin/python" -I timbre.py "$dir/timbre.json" "$out/in/${name}_gen_${style}_"*.wav
+    "$HOME/.cache/lofi-judge/bin/python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav
     echo "== $style"
     python3 -I scorecard.py score "$dir" "$takes" "$style"
 done
