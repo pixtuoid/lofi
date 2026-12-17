@@ -1,6 +1,7 @@
-"""How `stems.py` splits a take into stems, where the Volume keeps them and how
-a take's name reaches them, in the standard library alone so every reader of
-the stems, and the study's tests, name the same split."""
+"""Which split makes a take's stems, on Modal (`stems.py`) or this machine
+(`localsplit.py`), where the Volume keeps them and how a take's name reaches
+them, in the standard library alone so every reader of the stems, and the
+study's tests, name the same split."""
 
 import hashlib
 import json

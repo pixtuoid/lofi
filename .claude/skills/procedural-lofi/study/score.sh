@@ -11,8 +11,8 @@
 # --fad prints only the stems' FAD rows (`scorecard.py fad`), the takes split
 # and embedded on this machine (`localsplit.py`, `localfad.py`) against the
 # references' embeddings a full card left on the Volume, so iterating on them
-# takes no GPU; the references' stems were split on Modal's, so a row reads
-# near, not at, the full card's.
+# takes no Modal GPU; the references' stems were split on Modal's, so a row
+# reads near, not at, the full card's.
 #
 # OUT stays outside the repo: it holds renders, in a directory of each commit's
 # own, so no card reads another's takes. A Volume's stems are keyed by the
@@ -70,8 +70,7 @@ fad)
         packages+=(--with "$package")
     done < <(of_split 'print("\n".join(stemsplit.PACKAGES))')
     # torch 2.0.1 imports pkg_resources, which setuptools 82 removed
-    # (https://setuptools.pypa.io/en/stable/history.html#v82-0-0), and which
-    # Modal's image holds and an environment uv makes doesn't
+    # (https://setuptools.pypa.io/en/stable/history.html#v82-0-0)
     uv run --no-project --python "$(of_split 'print(stemsplit.PYTHON)')" \
         "${packages[@]}" --with "setuptools<82" python -I localsplit.py "$stems" "$in"/*.wav
     ;;
@@ -85,20 +84,16 @@ for style in "${styles[@]}"; do
         modal_run analyze.py::run --prefix "$takes" --out "$dir"
         modal_run basstone.py::run --prefix "$takes" --out "$dir"
         modal_run stemfad.py::run --corpus "$style" --prefix "$takes" --out "$dir"
-        "$judge_python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav
-        echo "== $style"
-        python3 -I scorecard.py score "$dir" "$takes" "$style"
-        ;;
-    mix)
-        "$judge_python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav
-        echo "== $style"
-        python3 -I scorecard.py mix "$dir" "$style"
         ;;
     fad)
         modal_run stemfad.py::kept --corpus "$style" --out "$dir/references.npz"
         "$judge_python" -I localfad.py "$style" "$dir/references.npz" "$stems" "$takes" "$dir"
-        echo "== $style"
-        python3 -I scorecard.py fad "$dir" "$style"
         ;;
+    esac
+    [ "$mode" = fad ] || "$judge_python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav
+    echo "== $style"
+    case $mode in
+    card) python3 -I scorecard.py score "$dir" "$takes" "$style" ;;
+    *) python3 -I scorecard.py "$mode" "$dir" "$style" ;;
     esac
 done

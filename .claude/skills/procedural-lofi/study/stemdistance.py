@@ -1,6 +1,6 @@
 """How a stem is heard and set against a style's references: per-song FAD over
 ab_judge's CLAP embedding, which `stemfad.py` runs on Modal and `localfad.py`
-on this machine, so the two differ only by where the stems were split. It
+on this machine, so one change to how a stem is measured reaches both. It
 imports the standard library alone, so its tests run without a venv; numpy,
 scipy and torch are imported where they are used."""
 
@@ -44,8 +44,10 @@ def held_out(references):
 
 def frechet(known):
     """The Fréchet distance from the statistics of `known`, the training
-    references' frames, to a track's frames, as fadtk's `score_individual`
-    takes it."""
+    references' frames, to a track's frames: fadtk's `score_individual`
+    quantity, with `COV_FLOOR` always on the covariances. fadtk isn't called:
+    `stemfad.py::run`'s entrypoint holds numpy and scipy alone (`score.sh`'s
+    `modal_run`)."""
     import numpy as np
     from scipy import linalg
 
@@ -85,6 +87,12 @@ def distances(frames, refs_prefix, prefix, against=frechet):
         groups = {"held": [v for k, v in rows.items() if k in held], "takes": [v for k, v in rows.items() if prefix and k.startswith(prefix)]}
         report[name] = {g: (round(median(v), 3), len(v)) for g, v in groups.items() if v}
     return by_track, report
+
+
+def takes_of(by_track, prefix, split_id):
+    """The rows of `by_track` the takes `prefix` picks, each beside `split_id`:
+    a held-out reference's say what a real track scores, never ours."""
+    return {k: row | {"split_id": split_id} for k, row in by_track.items() if k.startswith(prefix)}
 
 
 def printed(report):

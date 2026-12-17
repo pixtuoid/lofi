@@ -13,11 +13,10 @@ import json
 from pathlib import Path
 
 import modal
+from stemdistance import MIDDLE_S
 from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
 
 STUDY = "/study"
-# as `stemfad.py`'s, so a track's rows read the same minute
-MIDDLE_S = 60
 FRAME = 4096
 HOP = 512
 CONCURRENT = 8
@@ -39,7 +38,7 @@ image = (
     .pip_install("numpy", "scipy", "soundfile==0.12.1")
     # Modal 1.0 mounts the App's own module alone
     # (https://modal.com/docs/guide/modal-1-0-migration)
-    .add_local_python_source("stemsplit")
+    .add_local_python_source("stemsplit", "stemdistance")
 )
 study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION)
 BANDS = ((20, 45), (45, 62), (62, 90), (90, 125), (125, 250), (250, 500), (500, 2000))

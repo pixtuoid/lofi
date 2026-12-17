@@ -24,7 +24,7 @@ import ab_judge
 from embedded import nested
 from grid import has_kit
 from scorecard import LOCAL_STEMFAD
-from stemdistance import STEMS, distances, embedding, printed
+from stemdistance import STEMS, distances, embedding, printed, takes_of
 
 
 def main(style, refs, stems, prefix, out):
@@ -46,8 +46,7 @@ def main(style, refs, stems, prefix, out):
     except ValueError as e:
         sys.exit(f"localfad.py: {e}")
     printed(report)
-    split_id = (stems / "split_id").read_text().strip()
-    takes = {k: row | {"split_id": split_id} for k, row in by_track.items() if k.startswith(prefix)}
+    takes = takes_of(by_track, prefix, (stems / "split_id").read_text().strip())
     (out / LOCAL_STEMFAD).write_text(json.dumps(takes, indent=0) + "\n")
 
 

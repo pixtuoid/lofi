@@ -87,7 +87,7 @@ def embed(keys):
     return out
 
 
-def split(*prefixes):
+def keys_of(*prefixes):
     """The keys of the tracks this split holds stems of whose keys start with
     one of `prefixes`."""
     keys = (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}"))
@@ -107,7 +107,7 @@ def stored(corpus, keys):
         return kept_file, {}
 
 
-def saved(frames, prefix):
+def npz(frames, prefix):
     """The embeddings of `frames`' tracks whose keys start with `prefix`, as
     one npz file holds them."""
     import numpy as np
@@ -132,7 +132,7 @@ def without_kitless_drums(frames):
 @app.local_entrypoint()
 def run(corpus: str, out: str, prefix: str = ""):
     refs_prefix = f"{corpus}-"
-    keys = split(refs_prefix, prefix)
+    keys = keys_of(refs_prefix, prefix)
     kept_file, frames = stored(corpus, keys)
     todo = [k for k in keys if k not in frames]
     for part in embed.map(dealt(todo)):
@@ -141,7 +141,7 @@ def run(corpus: str, out: str, prefix: str = ""):
     print(f"{len(embedded)} references embedded, {len(keys) - len(todo)} kept")
     if embedded:
         with study.batch_upload(force=True) as upload:
-            upload.put_file(saved(frames, refs_prefix), kept_file)
+            upload.put_file(npz(frames, refs_prefix), kept_file)
     try:
         by_track, report = distances(without_kitless_drums(frames), refs_prefix, prefix)
     except ValueError as e:
@@ -156,8 +156,8 @@ def run(corpus: str, out: str, prefix: str = ""):
 def kept(corpus: str, out: str):
     """Writes `corpus`'s references' embeddings to `out`, with no drums where a
     track holds no kit, as `run` reads them."""
-    keys = split(f"{corpus}-")
+    keys = keys_of(f"{corpus}-")
     _, frames = stored(corpus, keys)
     if not keys or len(frames) != len(keys):
         raise SystemExit(f"stemfad.py: {len(frames)} of {len(keys)} {corpus} references are embedded: score.sh's full card embeds them")
-    Path(out).write_bytes(saved(without_kitless_drums(frames), f"{corpus}-").read())
+    Path(out).write_bytes(npz(without_kitless_drums(frames), f"{corpus}-").read())

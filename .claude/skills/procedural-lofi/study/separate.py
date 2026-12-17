@@ -1,7 +1,7 @@
 """How a track's audio splits into stems, which `stems.py` runs on Modal's GPU
-and `localsplit.py` on this machine, so the two differ only by the device
-`stemsplit.SPLIT` names. torch, demucs and soundfile are imported where they
-are used."""
+over a whole take and `localsplit.py` on this machine over the minute a stem's
+FAD reads, so one change to the split reaches both. torch, demucs and
+soundfile are imported where they are used."""
 
 import json
 

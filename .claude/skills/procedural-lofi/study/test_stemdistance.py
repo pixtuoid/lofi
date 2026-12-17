@@ -9,7 +9,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from stemdistance import HOLDOUT_EVERY, distances, held_out
+from stemdistance import HOLDOUT_EVERY, distances, held_out, takes_of
 
 
 def by_count(known):
@@ -43,6 +43,11 @@ class Distances(unittest.TestCase):
         by_track, report = distances(frames, "sleep-", "take-", by_count)
         self.assertIsNone(report["drums"])
         self.assertNotIn("take-a", by_track)
+
+    def test_only_the_takes_rows_are_ours_each_beside_its_split(self):
+        frames = self.REFS | {"take-a": {"bass": [[0.0]] * 3}}
+        by_track, _ = distances(frames, "sleep-", "take-", by_count)
+        self.assertEqual(takes_of(by_track, "take-", "l"), {"take-a": by_track["take-a"] | {"split_id": "l"}})
 
     def test_with_no_reference_there_is_nothing_to_read_against(self):
         with self.assertRaisesRegex(ValueError, "sleep-"):

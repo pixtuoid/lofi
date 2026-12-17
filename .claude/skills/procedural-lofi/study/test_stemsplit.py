@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Which takes `stems.py` splits, and how a take's name reaches its stems:
-`python3 -I test_stemsplit.py`, with no venv."""
+"""Which takes `stems.py` splits, how a take's name reaches its stems, and the
+ID a split on this machine names: `python3 -I test_stemsplit.py`, with no venv."""
 
 import sys
 import tempfile
