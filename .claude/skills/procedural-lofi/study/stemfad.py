@@ -49,10 +49,11 @@ EMBEDDED_DIR = "stemfad"
 @app.function(timeout=TIMEOUT_S)
 def embedded_file(manifest_sha):
     """Where the references of the corpus whose manifest hashes to
-    `manifest_sha` keep their embeddings, keyed in the judge's image, whose
-    environment `ab_judge.key` folds in, and by the code that hears the stems,
-    embeds them and writes the file: `ab_judge`'s, whose mono, loudness and
-    model the takes' embeddings are made with too."""
+    `manifest_sha` keep their embeddings, keyed by the split (`stemsplit.ID`),
+    the judge image's environment (`ab_judge.key`), and the bytes of this file,
+    `ab_judge.py` and `embedded.py`, which decide how a stem is heard, embedded
+    and stored: `ab_judge`'s mono, loudness and model make the takes'
+    embeddings too."""
     sys.path.insert(0, REMOTE_SCRIPTS)
     import ab_judge
     import embedded
