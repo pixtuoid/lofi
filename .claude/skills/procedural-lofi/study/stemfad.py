@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.i
 from judge_local import SHARDS, dealt
 from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models, refs
 from embedded import flattened, nested
-from stemsplit import ID, STEMS_DIR
+from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
 
 STUDY = "/study"
 STEMS = ("drums", "bass", "other")
@@ -40,7 +40,7 @@ COV_FLOOR = 1e-6
 # Modal 1.0 mounts the App's own module alone
 # (https://modal.com/docs/guide/modal-1-0-migration)
 app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit", "embedded"))
-study = modal.Volume.from_name("lofi-study")
+study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION)
 # the references' embeddings under the key of what decided them, as
 # `ab_judge.stats_file` keeps a corpus's FAD statistics
 EMBEDDED_DIR = "stemfad"

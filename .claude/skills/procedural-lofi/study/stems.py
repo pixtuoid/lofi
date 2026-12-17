@@ -8,17 +8,18 @@ mix hides can be measured stem by stem.
 A reference is named by its style and its manifest index, `STYLE-NNN`, on the
 Volume and in everything this prints: the corpus's names stay private. Stems
 are derived from copyrighted audio: they stay on the Volume. A take is split
-once for its bytes, under `stemsplit.TAKES_DIR`, and its stems copied to its
+once for its bytes, under `stemsplit.TAKES_DIR`, and its stems linked under its
 own name, `take-NAME`, which its readers select by prefix.
 """
 
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
 import modal
-from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, STEMS_DIR, TAKES_DIR, to_split
+from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, STEMS_DIR, TAKES_DIR, VOLUME, VOLUME_VERSION, to_split
 
 REFS, STUDY = "/refs", "/study"
 # `judge_local.py`'s SHARDS, for its reason: a job this GPU-bound queues past it
@@ -42,7 +43,7 @@ image = (
 )
 app = modal.App("lofi-study", image=image)
 refs = modal.Volume.from_name("lofi-judge-refs")
-study = modal.Volume.from_name("lofi-study", create_if_missing=True)
+study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION, create_if_missing=True)
 
 
 @app.function(
@@ -85,6 +86,18 @@ def split_one(job):
     return {"key": key, "powers": powers}
 
 
+@app.function(timeout=TIMEOUT_S, volumes={STUDY: study})
+def link(takes):
+    """Links each take's key in `takes` to the stems of its bytes' sha256."""
+    for key, digest in takes.items():
+        out = Path(STUDY) / STEMS_DIR / key
+        out.mkdir(parents=True, exist_ok=True)
+        for stem in (Path(STUDY) / TAKES_DIR / digest).iterdir():
+            (out / stem.name).unlink(missing_ok=True)
+            os.link(stem, out / stem.name)
+    study.commit()
+
+
 def report(jobs):
     results = list(split_one.map(jobs, return_exceptions=True))
     good = [r for r in results if isinstance(r, dict)]
@@ -121,9 +134,5 @@ def split_takes(takes: str):
         for digest, key in todo.items():
             upload.put_file(str(files[key]), f"/takes-in/{digest}.wav")
     report([(f"{TAKES_DIR}/{digest}", f"{STUDY}/takes-in/{digest}.wav") for digest in todo])
-    for key, digest in digests.items():
-        source = f"/{TAKES_DIR}/{digest}"
-        for entry in study.listdir(source):
-            name = entry.path.rsplit("/", 1)[1]
-            study.copy_files([f"{source}/{name}"], f"/{STEMS_DIR}/{key}/{name}")
+    link.remote(digests)
     print(f"{len(digests) - len(todo)} of {len(digests)} takes' bytes were split before")

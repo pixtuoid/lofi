@@ -26,6 +26,11 @@ ID = hashlib.sha256(json.dumps(SPLIT, sort_keys=True).encode()).hexdigest()
 # verdict under the key of what decided it: a checkout reads only stems split
 # its own way, whatever another one splits
 STEMS_DIR = f"stems/{ID}"
+# the Volume every reader of the stems mounts: v2, where "multiple paths can
+# point to the same inode" (https://modal.com/docs/guide/volumes), so a take's
+# name links the stems its bytes split into rather than copy them
+VOLUME = "lofi-study"
+VOLUME_VERSION = 2
 # a take's stems under its bytes' sha256, so a take that renders as it did at
 # another commit reads the stems it already has instead of taking a GPU again
 TAKES_DIR = f"takes/{ID}"
