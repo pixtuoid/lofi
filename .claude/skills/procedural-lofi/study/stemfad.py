@@ -24,7 +24,8 @@ import modal
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge") if modal.is_local() else "/root/judge")
 from judge_local import SHARDS, dealt
 from modal_judge import CPU, MEMORY_MIB, MODELS, REMOTE_SCRIPTS, image, models, refs
-from stemsplit import ID, STEMS_DIR, kept, to_keep
+from embedded import flattened, nested
+from stemsplit import ID, STEMS_DIR
 
 STUDY = "/study"
 STEMS = ("drums", "bass", "other")
@@ -38,7 +39,7 @@ COV_FLOOR = 1e-6
 
 # Modal 1.0 mounts the App's own module alone
 # (https://modal.com/docs/guide/modal-1-0-migration)
-app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit"))
+app = modal.App("lofi-study-stemfad", image=image.add_local_python_source("stemsplit", "embedded"))
 study = modal.Volume.from_name("lofi-study")
 # the references' embeddings under the key of what decided them, as
 # `ab_judge.stats_file` keeps a corpus's FAD statistics
@@ -49,12 +50,13 @@ EMBEDDED_DIR = "stemfad"
 def embedded_file(manifest_sha):
     """Where the references of the corpus whose manifest hashes to
     `manifest_sha` keep their embeddings, keyed in the judge's image, whose
-    environment `ab_judge.key` folds in, and by this file's code, which reads
-    the stems."""
+    environment `ab_judge.key` folds in, and by the code that reads the stems
+    and writes the file."""
     sys.path.insert(0, REMOTE_SCRIPTS)
     import ab_judge
+    import embedded
 
-    code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    code = hashlib.sha256(b"".join(Path(f).read_bytes() for f in (__file__, embedded.__file__))).hexdigest()
     built = ab_judge.key(ab_judge.LAION_CLAP, ab_judge.EMBEDDING, ab_judge.RESAMPLE, ID, code)
     return f"/{EMBEDDED_DIR}/{manifest_sha}-{built}.npz"
 
@@ -108,7 +110,7 @@ def run(corpus: str, out: str, prefix: str = ""):
     kept_file = embedded_file.remote(hashlib.sha256(b"".join(refs.read_file(f"/{corpus}/manifest.json"))).hexdigest())
     try:
         with np.load(io.BytesIO(b"".join(study.read_file(kept_file)))) as stored:
-            frames = kept({name: stored[name].tolist() for name in stored.files}, keys)
+            frames = nested({name: stored[name].tolist() for name in stored.files}, keys)
     except FileNotFoundError:
         frames = {}
     todo = [k for k in keys if k not in frames]
@@ -118,7 +120,7 @@ def run(corpus: str, out: str, prefix: str = ""):
     print(f"{len(embedded)} references embedded, {len(keys) - len(todo)} kept")
     if embedded:
         saved = io.BytesIO()
-        np.savez(saved, **{name: np.array(rows, dtype=np.float32) for name, rows in to_keep(frames, refs_prefix).items()})
+        np.savez(saved, **{name: np.array(rows, dtype=np.float32) for name, rows in flattened(frames, refs_prefix).items()})
         saved.seek(0)
         with study.batch_upload(force=True) as upload:
             upload.put_file(saved, kept_file)
