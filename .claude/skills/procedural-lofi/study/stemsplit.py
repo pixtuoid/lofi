@@ -4,6 +4,7 @@ tests, name the same split."""
 
 import hashlib
 import json
+import os
 
 # Rouard et al., ICASSP 2023; "achieves a SDR of 9.00 dB on the MUSDB HQ test
 # set" (https://github.com/facebookresearch/demucs)
@@ -26,7 +27,7 @@ ID = hashlib.sha256(json.dumps(SPLIT, sort_keys=True).encode()).hexdigest()
 # verdict under the key of what decided it: a checkout reads only stems split
 # its own way, whatever another one splits
 STEMS_DIR = f"stems/{ID}"
-# the Volume every reader of the stems mounts: v2, where "multiple paths can
+# the Volume the study's scripts mount: v2, where "multiple paths can
 # point to the same inode" (https://modal.com/docs/guide/volumes), so a take's
 # name links the stems its bytes split into rather than copy them
 VOLUME = "lofi-study"
@@ -40,3 +41,14 @@ def to_split(takes, held):
     """The takes to split, `takes` mapping a take's key to its bytes' sha256:
     one for each sha256 `held` lacks, keyed by it."""
     return {digest: key for key, digest in sorted(takes.items()) if digest not in held}
+
+
+def link_takes(root, takes):
+    """Links each take's key in `takes` to the stems of its bytes' sha256,
+    under `root`, the Volume's mount, replacing what its key held."""
+    for key, digest in takes.items():
+        out = root / STEMS_DIR / key
+        out.mkdir(parents=True, exist_ok=True)
+        for stem in (root / TAKES_DIR / digest).iterdir():
+            (out / stem.name).unlink(missing_ok=True)
+            os.link(stem, out / stem.name)

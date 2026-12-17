@@ -14,12 +14,11 @@ own name, `take-NAME`, which its readers select by prefix.
 
 import hashlib
 import json
-import os
 import sys
 from pathlib import Path
 
 import modal
-from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, STEMS_DIR, TAKES_DIR, VOLUME, VOLUME_VERSION, to_split
+from stemsplit import GPU, MODEL, OVERLAP, PACKAGES, SHIFTS, STEMS_DIR, TAKES_DIR, VOLUME, VOLUME_VERSION, link_takes, to_split
 
 REFS, STUDY = "/refs", "/study"
 # `judge_local.py`'s SHARDS, for its reason: a job this GPU-bound queues past it
@@ -88,13 +87,8 @@ def split_one(job):
 
 @app.function(timeout=TIMEOUT_S, volumes={STUDY: study})
 def link(takes):
-    """Links each take's key in `takes` to the stems of its bytes' sha256."""
-    for key, digest in takes.items():
-        out = Path(STUDY) / STEMS_DIR / key
-        out.mkdir(parents=True, exist_ok=True)
-        for stem in (Path(STUDY) / TAKES_DIR / digest).iterdir():
-            (out / stem.name).unlink(missing_ok=True)
-            os.link(stem, out / stem.name)
+    """`stemsplit.link_takes` on the Volume."""
+    link_takes(Path(STUDY), takes)
     study.commit()
 
 

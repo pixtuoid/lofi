@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Which takes `stems.py` splits: `python3 -I test_stemsplit.py`, with no venv."""
+"""Which takes `stems.py` splits, and how a take's name reaches its stems:
+`python3 -I test_stemsplit.py`, with no venv."""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from stemsplit import to_split
+from stemsplit import STEMS_DIR, TAKES_DIR, link_takes, to_split
 
 
 class ToSplit(unittest.TestCase):
@@ -19,6 +21,23 @@ class ToSplit(unittest.TestCase):
     def test_takes_of_identical_bytes_split_once(self):
         takes = {"take-g1-card_a": "aa", "take-g1-card_b": "aa"}
         self.assertEqual(list(to_split(takes, set())), ["aa"])
+
+
+class LinkTakes(unittest.TestCase):
+    def test_each_takes_name_links_every_file_of_its_bytes_stems_replacing_what_was_there(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            split = root / TAKES_DIR / "aa"
+            split.mkdir(parents=True)
+            for name in ("drums.flac", "done"):
+                (split / name).write_text(name)
+            stale = root / STEMS_DIR / "take-a" / "drums.flac"
+            stale.parent.mkdir(parents=True)
+            stale.write_text("a copy")
+            link_takes(root, {"take-a": "aa", "take-b": "aa"})
+            for key in ("take-a", "take-b"):
+                for name in ("drums.flac", "done"):
+                    self.assertTrue((root / STEMS_DIR / key / name).samefile(split / name), (key, name))
 
 
 if __name__ == "__main__":
