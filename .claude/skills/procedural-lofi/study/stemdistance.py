@@ -1,7 +1,8 @@
 """How a stem is heard and set against a style's references: per-song FAD over
 ab_judge's CLAP embedding, which `stemfad.py` runs on Modal and `localfad.py`
 on this machine, so one change to how a stem is measured reaches both. It
-imports the standard library alone, so its tests run without a venv."""
+imports the standard library and `grid` alone, so its tests run without a
+venv."""
 
 from statistics import median
 
@@ -73,12 +74,13 @@ def unembedded(frames, keys):
     return [k for k in keys if k not in frames]
 
 
-def held_out(references):
-    """`references` split into the held-out tracks, which say what a real
-    track scores, and the rest, whose frames the distances read against."""
-    references = sorted(references)
-    held = references[::HOLDOUT_EVERY]
-    return held, [k for k in references if k not in held]
+def held_out(keys):
+    """The references `keys` split into the held-out tracks, which say what a
+    real track scores, and the rest, whose frames the distances read
+    against."""
+    keys = sorted(keys)
+    held = keys[::HOLDOUT_EVERY]
+    return held, [k for k in keys if k not in held]
 
 
 def frechet(known):
