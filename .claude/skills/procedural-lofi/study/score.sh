@@ -66,10 +66,11 @@ fad)
     while IFS= read -r package; do
         packages+=(--with "$package")
     done < <(python3 -I -c 'import stemsplit; print("\n".join(stemsplit.PACKAGES))')
-    # torch 2.0.1 imports pkg_resources, which a fresh venv's setuptools 70 and
-    # later no longer ship (https://setuptools.pypa.io/en/stable/history.html#v70-0-0)
+    # torch 2.0.1 imports pkg_resources, which setuptools 82 removed
+    # (https://setuptools.pypa.io/en/stable/history.html#v82-0-0), and which
+    # Modal's image holds and an environment uv makes doesn't
     uv run --no-project --python "$(python3 -I -c 'import stemsplit; print(stemsplit.PYTHON)')" \
-        "${packages[@]}" --with "setuptools<70" python -I localsplit.py "$stems" "$in"/*.wav
+        "${packages[@]}" --with "setuptools<82" python -I localsplit.py "$stems" "$in"/*.wav
     ;;
 esac
 for style in "${styles[@]}"; do
