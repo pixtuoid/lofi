@@ -71,8 +71,8 @@ fn a_songs_bars_cycle_the_loop_it_drew() {
 /// are written in.
 const C_MAJOR: [u8; 7] = [0, 2, 4, 5, 7, 9, 11];
 
-/// A song's key's pitch classes: [`C_MAJOR`] over the tonic its pool starts
-/// on.
+/// A song's key's pitch classes: [`C_MAJOR`] over the major tonic its pool
+/// starts on.
 fn key_pcs(harmony: &Harmony) -> [u8; 7] {
     C_MAJOR.map(|pc| (pc + harmony.melody_pcs[0]) % OCTAVE)
 }
@@ -699,6 +699,7 @@ fn sleeps_bass_holds_its_keys_tonic_through_every_bar() {
     for seed in 0..SWEEP {
         let (s, h) = composed(&SLEEP, seed);
         let major = h.melody_pcs.len() > PENTATONIC.len();
+        // the pool starts on the major tonic; a minor loop's is its relative minor's
         let tonic = (h.melody_pcs[0] + if major { 0 } else { A_MIN.root_pc }) % OCTAVE;
         let bar_s = s.bar_s();
         let held: Vec<(f32, u8, f32)> = (s.bass.iter())

@@ -430,7 +430,7 @@ pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
 }
 
 /// The pedal's 2nd to 5th harmonics in dB under its fundamental: the medians
-/// of the playlist's sleep pedals (LOFI-BIBLE §3).
+/// of the playlist's sleep pedals, measured as LOFI-BIBLE §3 records.
 const PEDAL_HARMONICS_DB: [f32; 4] = [-14.3, -13.7, -27.6, -33.1];
 
 /// The pedal voice: a fundamental and [`PEDAL_HARMONICS_DB`], at one level

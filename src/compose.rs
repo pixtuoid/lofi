@@ -438,7 +438,8 @@ struct Chord {
 /// R9's melody pool, which a major key and its relative minor share.
 const PENTATONIC: [u8; 5] = [0, 2, 4, 7, 9];
 
-/// A song's pool starts on its key's tonic, which the tests read its key off.
+/// A song's pool starts on its key's major tonic, which the tests read its key
+/// off.
 const _: () = assert!(PENTATONIC[0] == 0);
 
 /// One chord of the grammar in C: the loops name no key, so a song draws one.
