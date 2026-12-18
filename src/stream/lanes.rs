@@ -19,9 +19,9 @@ use crate::compose::Lane;
 use crate::dsp::NoiseStream;
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
-    DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL, HUM_HZ,
-    HUM_SWELL_HZ, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S,
-    TILT_HZ, TILT_LIFT, WARPS, room_tone, samples_at, sidechain_gain, sidechained,
+    DRIVE, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL, HUM_HZ, HUM_SWELL_HZ, PadTone, Part,
+    ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT, WARPS,
+    room_tone, samples_at, sidechain_gain, sidechained,
 };
 
 /// The order of each slope that stands in for a whole-lane brickwall.
@@ -119,10 +119,7 @@ impl Chain {
                     duck,
                 )
             }
-            Part::Bed { .. } => {
-                let kicks = if part.ducks().is_empty() { &[] } else { kicks };
-                Self::Room(Room::new(len, kicks, gains, sr))
-            }
+            Part::Bed { .. } => Self::Room(Room::new(len, gains, sr)),
         }
     }
 
@@ -168,7 +165,7 @@ impl Chain {
     ) {
         match self {
             Self::Tape(tape) => tape.process(buf, from, automation, drums_present, work),
-            Self::Room(room) => room.process(buf, from, noise, drums_present, work),
+            Self::Room(room) => room.process(buf, from, noise, work),
         }
     }
 
@@ -644,13 +641,11 @@ impl Duck {
 }
 
 /// The texture's chain: its bed of hiss, room tone and the lane's crackle,
-/// crossfaded at the song's ends and ducked under the night kicks, then the
-/// tilt.
+/// crossfaded at the song's ends, then the tilt.
 #[derive(Debug)]
 pub(crate) struct Room {
     hiss: Hiss,
     gains: [f64; 2],
-    duck: Duck,
     tilt: Tilt,
     /// The song's length, and the bed's crossfade past each end, in frames.
     len: usize,
@@ -659,11 +654,10 @@ pub(crate) struct Room {
 }
 
 impl Room {
-    fn new(len: usize, kicks: &[usize], gains: [f64; 2], sr: u32) -> Self {
+    fn new(len: usize, gains: [f64; 2], sr: u32) -> Self {
         Self {
             hiss: Hiss::new(HISS_HZ, sr),
             gains,
-            duck: Duck::new(kicks, DUCK_DB, 0.0, DUCK_RELEASE_S, sr),
             tilt: Tilt::new(TILT_HZ, f64::from(TILT_LIFT), sr),
             len,
             crossfade: samples_at(BED_CROSSFADE_S, sr),
@@ -677,18 +671,14 @@ impl Room {
     }
 
     /// Plays the bed over `buf`, song frames from `from` on, which holds the
-    /// lane's crackle, its hiss drawn from `noise` into `hissed`: ducked
-    /// under the kicks in them if `drums_present`, which a step holds from
-    /// one latch to the next.
+    /// lane's crackle, its hiss drawn from `noise` into `hissed`.
     fn process(
         &mut self,
         buf: &mut [f64],
         from: usize,
         noise: &mut NoiseStream,
-        drums_present: bool,
         hissed: &mut Vec<f64>,
     ) {
-        self.duck.reach(from + buf.len(), drums_present);
         let [gain_in, gain_out] = self.gains;
         let end = self.end();
         let bed = end.saturating_sub(from).min(buf.len());
@@ -698,7 +688,7 @@ impl Room {
         for (i, n) in (from..from + buf.len()).enumerate() {
             buf[i] = if n < end {
                 let sum = hissed[i] * f64::from(HISS_LEVEL) + self.hum(n) + buf[i];
-                sum * self.crossfade_gain(n) * gain_in * self.duck.gain(n)
+                sum * self.crossfade_gain(n) * gain_in
             } else {
                 0.0
             };
@@ -1144,7 +1134,7 @@ mod tests {
         let exact = |hz: f32, n: usize| {
             (TAU * f64::from(hz) * n as f64 / f64::from(sr)).rem_euclid(TAU) as f32
         };
-        let room = Room::new(0, &[], [1.0, 1.0], sr);
+        let room = Room::new(0, [1.0, 1.0], sr);
         let pad = HIPHOP.sound.pad;
         let own = Tone::Fixed {
             corner_hz: pad.cutoff_hz,
@@ -1209,7 +1199,11 @@ mod tests {
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
             (&HIPHOP, [-13.00, -18.20, -17.33, -20.91, -34.91, -11.99]),
-            (&SLEEP, [-11.92, -20.24, -17.52, -22.83, -36.13, -10.65]),
+            // sleep's drums silent, as it plays no kit
+            (
+                &SLEEP,
+                [-11.73, -19.94, -16.89, f64::NEG_INFINITY, -36.03, -10.42],
+            ),
         ];
         let sr = SAMPLE_RATE;
         let mut off = Vec::new();
@@ -1227,9 +1221,6 @@ mod tests {
                 }
             }
             for ((lane, mut got), want) in Lane::ALL.iter().zip(lufs).zip(want) {
-                if *lane == Lane::Drums && style.writing.drums.is_none() {
-                    continue;
-                }
                 got.sort_by(f64::total_cmp);
                 let median = f64::midpoint(got[got.len() / 2 - 1], got[got.len() / 2]);
                 if (median - want).abs() > TOLERANCE_LU || median.is_nan() {

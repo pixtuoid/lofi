@@ -199,6 +199,8 @@ pub(crate) static SLEEP: Style = Style {
             cutoff_hz: 700.0,
             peak: 0.68,
         },
+        // not a kit of its own, which sleep doesn't play: the night end of the
+        // drums lane's grade, and the frozen night take's drums
         drums: HitRecipe {
             cutoff_hz: 6000.0,
             drive: 2.0,
@@ -210,6 +212,7 @@ pub(crate) static SLEEP: Style = Style {
         [0.2049, 0.7833],
         [1.1510, 0.5543],
         [1.0453, 0.6983],
+        // inert: the drums lane is silent, as sleep plays no kit
         [1.3695, 0.6254],
         [3.0763, 0.6012],
         [0.6594, 0.7179],

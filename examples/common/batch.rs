@@ -242,7 +242,7 @@ const LANE_SEED: u64 = 9;
 /// The loudest gated level at which every lane's solo take, both styles and
 /// [`audition::LUFS_SEEDS`], keeps its peak under full scale, rounded down:
 /// `lofi_measure --pins` prints it beside this.
-pub(crate) const SOLO_SAFE_LUFS: f64 = -29.9;
+pub(crate) const SOLO_SAFE_LUFS: f64 = -29.8;
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a stream or a loop, it starts and ends mid-waveform, and the click
@@ -771,29 +771,28 @@ mod tests {
     }
 
     /// A room whose drums don't sound ducks no lane, as a stream song's
-    /// doesn't: its take renders the score with no drums, by day and by night.
+    /// doesn't: its take renders the score with no drums. By day, where the
+    /// kicks fall; a night song lays none.
     #[test]
     fn a_whole_take_with_no_beat_ducks_no_lane() {
         let index = |lane| Lane::ALL.iter().position(|&l| l == lane).expect("a lane");
-        for (style, duck) in [(0, Lane::Pad), (1, Lane::Texture)] {
-            let batch = Batch {
-                style,
-                tier: Some(Tier::Empty),
-                ..Batch::default()
-            };
-            let seed = 0;
-            let song = batch.whole(seed, lane_gains).remove(0);
-            let (controls, _) = batch.timeline(seed).songs[0];
-            let score = audition::song_score(seed, 0, controls);
-            assert!(
-                song.beds == render_take(&audition::unbeaten(&score)),
-                "style {style}: the take isn't the unbeaten score"
-            );
-            assert!(
-                song.beds[index(duck)] != render_take(&score)[index(duck)],
-                "style {style}: {duck:?} would duck no differently under the drums"
-            );
-        }
+        let batch = Batch {
+            style: 0,
+            tier: Some(Tier::Empty),
+            ..Batch::default()
+        };
+        let seed = 0;
+        let song = batch.whole(seed, lane_gains).remove(0);
+        let (controls, _) = batch.timeline(seed).songs[0];
+        let score = audition::song_score(seed, 0, controls);
+        assert!(
+            song.beds == render_take(&audition::unbeaten(&score)),
+            "the take isn't the unbeaten score"
+        );
+        assert!(
+            song.beds[index(Lane::Pad)] != render_take(&score)[index(Lane::Pad)],
+            "the pad would duck no differently under the drums"
+        );
     }
 
     /// The texture draws its own fork whatever the lanes before it draw: on

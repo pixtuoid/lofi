@@ -34,7 +34,8 @@ const WORST_CHUNK_SHARE: f64 = 0.5;
 const MEAN_RTF: f64 = 0.05;
 
 /// The seeds the slowest chunk is sought over (opinion), from the first
-/// whose day song filters: a night song moves no edge.
+/// whose day song `audition::spans_a_form` takes for an edge: a night song
+/// moves none.
 const SEEDS: Range<u64> = 3..6;
 
 /// How many times each seed's chunks are timed, each chunk read at its least:

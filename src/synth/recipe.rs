@@ -188,21 +188,18 @@ mod tests {
     use super::*;
 
     /// A free bed loops on its own length, out of phase with the groove, so
-    /// only a breathing bed, a loop long, ducks: under every kick it lays.
+    /// it ducks under nothing; the frozen night take's seam test holds a
+    /// breathing bed's ducks, as no generated style lays a kit under one.
     #[test]
-    fn only_a_breathing_bed_ducks_and_under_every_kick() {
-        for style in crate::style::STYLES {
+    fn a_free_bed_ducks_under_nothing() {
+        let free = crate::style::STYLES
+            .into_iter()
+            .filter(|style| style.sound.bed == Bed::Free);
+        for style in free {
             for seed in 0..8 {
                 let score = crate::compose::compose(style, seed);
                 let ducks = part(&score, Lane::Texture).ducks();
-                match style.sound.bed {
-                    Bed::Free => assert!(ducks.is_empty(), "{style:?} seed {seed}"),
-                    Bed::Breathing => {
-                        let mut kicks: Vec<f32> = score.kicks().collect();
-                        kicks.sort_by(f32::total_cmp);
-                        assert_eq!(ducks, kicks, "{style:?} seed {seed}");
-                    }
-                }
+                assert!(ducks.is_empty(), "{style:?} seed {seed}");
             }
         }
     }

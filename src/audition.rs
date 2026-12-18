@@ -237,7 +237,7 @@ pub const STAGING_SEEDS: Range<u64> = 0..256;
 /// --pins` prints it beside this. A non-regression, not a target.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
     (TIER_INTENSITIES[1], 1.0, 0.2702),
-    (TIER_INTENSITIES[1], 0.0, 0.8525),
+    (TIER_INTENSITIES[1], 0.0, 0.9001),
 ];
 
 /// The most `songs` songs' loudness may vary against `reference`, a row of

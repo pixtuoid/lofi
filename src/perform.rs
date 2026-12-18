@@ -1064,11 +1064,12 @@ mod tests {
         // opinion, as the corners' row: few frames turned down, and not far
         const MOST_LIMITED_SHARE: f64 = 0.001;
         const DEEPEST_REDUCTION_DB: f64 = 1.0;
-        // the timelines' random intensities are above 0, where every song
-        // plays the form it draws
+        // each seed's first song latches the default controls, so plays the
+        // form they draw; a later one latches the timeline's, a night one
+        // beatless
         assert_spans_a_form(
             &(0..4)
-                .flat_map(|seed| (0..3).map(move |k| (seed, k, Controls::default())))
+                .map(|seed| (seed, 0, Controls::default()))
                 .collect::<Vec<_>>(),
         );
         let runs: Vec<Heard> = std::thread::scope(|scope| {

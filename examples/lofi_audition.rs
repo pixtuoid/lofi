@@ -266,6 +266,11 @@ fn distinct(takes: Vec<Take>) -> io::Result<Vec<Take>> {
 /// and a clipped take would be a different take.
 fn levelled(mut take: Vec<Frame>, target: f64) -> Vec<Frame> {
     let [left, right] = channels(&take);
+    // a lane its style writes nothing in, which no gain brings to a level:
+    // the infinite one would write NaN
+    if gated_lufs(&[&left, &right], SAMPLE_RATE) == f64::NEG_INFINITY {
+        return take;
+    }
     let lufs_at = |gain: f64| {
         let scaled = |side: &[f32]| side.iter().map(|v| v * gain as f32).collect::<Vec<_>>();
         gated_lufs(&[&scaled(&left), &scaled(&right)], SAMPLE_RATE)
@@ -679,17 +684,26 @@ mod tests {
     }
 
     /// [`SOLO_TARGET_LUFS`] sits under every lane's peak: a solo stopped short
-    /// of it would compare at another level.
+    /// of it would compare at another level. A style that plays no kit
+    /// writes its drums silent.
     #[test]
     fn every_lane_writes_a_solo_take_at_the_solo_target() {
-        for (style, _) in STYLES {
-            for lane in Lane::NAMES {
-                let take = rendered(&["--engine", "whole", "--style", style, "--solo", lane], 0);
+        for (style, daylight) in STYLES {
+            let score = audition::song_score(0, 0, Controls::default().with_daylight(daylight));
+            let kitless = audition::unbeaten(&score) == score;
+            for lane in Lane::ALL {
+                let args = ["--engine", "whole", "--style", style, "--solo", lane.name()];
+                let take = rendered(&args, 0);
+                if kitless && lane == Lane::Drums {
+                    assert!(take.iter().flatten().all(|&v| v == 0.0), "{style} drums");
+                    continue;
+                }
                 let [left, right] = channels(&take);
                 let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
                 assert!(
                     (lufs - SOLO_TARGET_LUFS).abs() <= 0.1,
-                    "{style} {lane}: {lufs:.3} LUFS"
+                    "{style} {}: {lufs:.3} LUFS",
+                    lane.name()
                 );
             }
         }

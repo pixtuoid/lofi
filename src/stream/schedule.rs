@@ -1812,10 +1812,8 @@ mod tests {
 
     #[test]
     fn an_absent_beat_ducks_no_lane() {
-        let (seed, empty) = (
-            4,
-            Controls::default().with_daylight(0.0).with_intensity(0.0),
-        );
+        // by day, where the kicks fall; a night song lays none
+        let (seed, empty) = (4, Controls::default().with_intensity(0.0));
         assert_eq!(lane_gain(Lane::Drums, empty.intensity), 0.0);
         let mut unbeaten = Form::plain();
         for bar in 0..PHRASE_BARS {
@@ -1825,7 +1823,7 @@ mod tests {
             .map(|form| Song::with_form(seed, 0, empty, form, SAMPLE_RATE));
         let end = songs[0].window.bars[PHRASE_BARS];
         let [got, want] = songs.each_mut().map(|song| play_to(song, end).clone());
-        for lane in [Lane::Texture, Lane::Pad, Lane::Bass] {
+        for lane in [Lane::Pad, Lane::Bass] {
             assert!(
                 got[index(lane)] == want[index(lane)],
                 "{lane:?} ducked under kicks no drum sounded"
@@ -1957,11 +1955,12 @@ mod tests {
     #[test]
     fn a_sweep_and_a_grade_take_the_lower_corner() {
         // a day song graded brighter from its first latch on, across its
-        // filtered intro, and a night one whose bass sits under the sweep's
+        // filtered intro, and one at dusk whose bass grades under the sweep's
         // corner
         let day = Controls::default().with_daylight(0.6);
-        let night = Controls::default().with_daylight(0.0);
-        for (c, asked) in [(day, day.with_daylight(1.0)), (night, night)] {
+        let dusk = Controls::default().with_daylight(Controls::DUSK);
+        let mut under_sweep = 0;
+        for (c, asked) in [(day, day.with_daylight(1.0)), (dusk, dusk)] {
             let (mut filtered, mut open, body) = filtered_and_open(c);
             let to = body + BLOCK;
             let (got, want) = (
@@ -1982,10 +1981,12 @@ mod tests {
                     assert!(g <= w, "{c:?} {lane:?} by {end}: {g} over its own {w}");
                     if w <= FILTERED_HZ {
                         assert_eq!(g, w, "{lane:?} under the sweep moved");
+                        under_sweep += 1;
                     }
                 }
             }
         }
+        assert!(under_sweep > 0, "no lane sat under the sweep's corner");
     }
 
     #[test]

@@ -898,11 +898,6 @@ fn every_seed_composes_the_score_it_did() {
                     u64::from(gain.to_bits()),
                 ]);
             }
-            // sleep's kicks again, as the hash was recorded while a sleep score
-            // kept a second list of them
-            if *style == SLEEP {
-                words.extend(s.kicks().map(|t| u64::from(t.to_bits())));
-            }
             words.extend(s.bar_chords.iter().flatten().map(|&n| u64::from(n)));
             words.push(s.lead_voice as u64);
         }

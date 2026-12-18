@@ -179,7 +179,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
 | a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, voice weights, lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
-| groove feel                | `HIPHOP_GROOVES` templates + the swing consts; a style's kit: its `drums` in `style.rs` |
+| groove feel                | `HIPHOP_GROOVES` templates + the swing consts; a style's kit: its `writing.drums` in `style.rs` |
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
 | lane gains, mix level      | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |

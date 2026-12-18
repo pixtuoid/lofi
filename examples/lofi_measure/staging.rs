@@ -43,7 +43,15 @@ pub(crate) fn print() {
                 outs.push(f64::from(gain_out));
                 lufs.push(gated_lufs(&[&buf], SAMPLE_RATE));
             }
+            eprintln!("staged {name} {}", lane.name());
             let [gain_in, gain_out] = audition::staging(&first, lane);
+            // a lane its style writes nothing in normalizes silence: no gain
+            // to fit, and a loudness the table holds as such
+            if lufs.iter().all(|&l| l == f64::NEG_INFINITY) {
+                println!("[{gain_in:.4}, {gain_out:.4}], // {}: silent", lane.name());
+                lufs_row.push("f64::NEG_INFINITY".to_owned());
+                continue;
+            }
             let (median_in, median_out) = (median(ins), median(outs));
             let off_db = 20.0 * (gain_in * gain_out / (median_in * median_out)).log10();
             println!(
@@ -52,7 +60,6 @@ pub(crate) fn print() {
                 lane.name()
             );
             lufs_row.push(format!("{:.2}", median(lufs)));
-            eprintln!("staged {name} {}", lane.name());
         }
         rows.push(format!("(&{record}, [{}]),", lufs_row.join(", ")));
     }
