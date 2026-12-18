@@ -25,8 +25,9 @@ def middle(x, sr):
 
 
 def embedding(model, ab_judge, x, sr):
-    """The CLAP frames of the middle `MIDDLE_S` of `x`, a stem at `sr`, heard
-    as ab_judge hears a take: mono, at `LEVEL_LUFS`; None for a silent stem."""
+    """The CLAP frames of the middle `MIDDLE_S` of `x`, a stem at `sr`, mono
+    and resampled as `ab_judge.Fad.embed` hears a take, but at the fixed
+    `LEVEL_LUFS`, not a run's shared level; None for a silent stem."""
     import numpy as np
     import torch
     import torchaudio
