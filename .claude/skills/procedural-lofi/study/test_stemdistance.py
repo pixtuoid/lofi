@@ -41,15 +41,15 @@ class Distances(unittest.TestCase):
         self.assertEqual(report["bass"], {"held": (train * 2 * 100 + 2, 2), "takes": (train * 2 * 100 + 3, 1)})
 
     def test_a_groups_report_is_its_median(self):
-        # four held-out tracks, whose median sits apart from their first, low
-        # and high medians, mean and extremes
+        # four held-out tracks, so the median differs from the first track's
+        # value, median_low, median_high, the mean, the min and the max
         refs = [f"sleep-{i:03d}" for i in range(3 * HOLDOUT_EVERY + 1)]
         held, _ = held_out(refs)
         counts = dict(zip(held, (2, 5, 9, 3)))
         frames = {k: {"bass": [[0.0]] * counts.get(k, 2)} for k in refs}
         _, report = distances(frames, "sleep-", "take-", by_count)
-        train = (len(refs) - len(held)) * 2 * 100
-        self.assertEqual(report["bass"]["held"], (train + 4, len(held)))
+        train = len(refs) - len(held)
+        self.assertEqual(report["bass"]["held"], (train * 2 * 100 + 4, len(held)))
 
     def test_a_stem_no_reference_holds_reads_as_none(self):
         frames = self.REFS | {"take-a": {"drums": [[0.0]]}}
@@ -57,7 +57,7 @@ class Distances(unittest.TestCase):
         self.assertIsNone(report["drums"])
         self.assertNotIn("take-a", by_track)
 
-    def test_only_the_takes_rows_are_the_takes(self):
+    def test_the_takes_rows_leave_out_the_held_out_references(self):
         frames = self.REFS | {"take-a": {"bass": [[0.0]] * 3}}
         by_track, _ = distances(frames, "sleep-", "take-", by_count)
         self.assertEqual(takes_of(by_track, "take-"), {"take-a": by_track["take-a"]})
