@@ -412,14 +412,12 @@ fn every_seed_is_well_formed() {
                     "{style:?} seed {seed}: lead note {note} out of its register"
                 );
             }
-            let kinds = |k: DrumKind| s.drums.iter().any(|&Hit { kind, .. }| kind == k);
-            assert!(kinds(DrumKind::Snare), "seed {seed}: no backbeat");
-            if *style == SLEEP {
-                assert!(
-                    !kinds(DrumKind::OpenHat),
-                    "seed {seed}: sleep grew an open hat"
-                );
-            }
+            let backbeat = s.drums.iter().any(|hit| hit.kind == DrumKind::Snare);
+            assert_eq!(
+                backbeat,
+                writing.drums.is_some(),
+                "{style:?} seed {seed}: a backbeat where its kit is"
+            );
         }
     }
 }
@@ -851,7 +849,7 @@ fn the_answer_quotes_the_statements_opening() {
 fn a_seeded_groove_lays_every_hit_where_it_did() {
     let mut words = Vec::new();
     let beat_s = 60.0 / 74.0;
-    for g in HIPHOP_GROOVES.iter().chain([&SLEEP_GROOVE]) {
+    for g in &HIPHOP_GROOVES {
         let hits = groove(&mut NoiseStream::new(7), g, beat_s);
         for &Hit { at, kind, gain } in &hits {
             words.extend([at.to_bits(), kind as u32, gain.to_bits()]);
@@ -865,7 +863,7 @@ fn a_seeded_groove_lays_every_hit_where_it_did() {
     assert_eq!(h, GOLDEN, "{h:#018x}");
 }
 
-const GOLDEN: u64 = 0xf07e_5f74_f00f_fbfc;
+const GOLDEN: u64 = 0x27a4_ec29_ec5b_98ab;
 
 /// Both styles' first eight seeds, every event and the harmonic timeline as f32
 /// bits. `compose` runs no transcendental function, so these bits hold on every
@@ -913,4 +911,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0xd78d_4e2d_c7a5_f4c4;
+const EVERY_SEED_GOLDEN: u64 = 0x0cef_d629_d7be_561e;

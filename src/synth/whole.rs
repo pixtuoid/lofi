@@ -621,12 +621,14 @@ mod tests {
                     ),
                     Bed::Breathing => assert_eq!(texture.len(), n),
                 }
-                let low = band_energy_share(drums, 62.5, 125.0);
-                let mid = band_energy_share(drums, 125.0, 250.0);
-                assert!(
-                    low > 0.2 && low > mid * 0.8,
-                    "{style:?} seed {seed}: drums lost the kick floor ({low:.3}/{mid:.3})"
-                );
+                if style.writing.drums.is_some() {
+                    let low = band_energy_share(drums, 62.5, 125.0);
+                    let mid = band_energy_share(drums, 125.0, 250.0);
+                    assert!(
+                        low > 0.2 && low > mid * 0.8,
+                        "{style:?} seed {seed}: drums lost the kick floor ({low:.3}/{mid:.3})"
+                    );
+                }
                 let sub = band_energy_share(bass, 31.0, 125.0);
                 assert!(
                     sub > 0.35 && sub > band_energy_share(bass, 250.0, 1000.0),

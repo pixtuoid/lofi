@@ -6,8 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, Comp, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, KeysStyle, Lane,
-    LeadStyle, LeadVoice, SLEEP_GROOVE, Spread, Writing,
+    BassLine, BassStyle, Comp, Density, HIPHOP_GROOVES, HarmonyStyle, KeysStyle, Lane, LeadStyle,
+    LeadVoice, Spread, Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -74,7 +74,7 @@ pub(crate) static HIPHOP: Style = Style {
             comp: Comp::Shell,
             dur: 0.9,
         },
-        drums: Grooves::Drawn(&HIPHOP_GROOVES),
+        drums: Some(&HIPHOP_GROOVES),
         bass: BassStyle::Line(BassLine {
             fifth_p: 0.4,
             pickup_p: 0.25,
@@ -163,7 +163,8 @@ pub(crate) static SLEEP: Style = Style {
             comp: Comp::Single,
             dur: 1.1,
         },
-        drums: Grooves::Fixed(&SLEEP_GROOVE),
+        // none of its tracks plays a kit (the card's kit rows), LOFI-BIBLE §3
+        drums: None,
         bass: BassStyle::Pedal,
         voices: &[(LeadVoice::Vibraphone, 35), (LeadVoice::EpVel, 65)],
     },

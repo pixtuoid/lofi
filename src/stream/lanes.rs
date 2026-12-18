@@ -1227,6 +1227,9 @@ mod tests {
                 }
             }
             for ((lane, mut got), want) in Lane::ALL.iter().zip(lufs).zip(want) {
+                if *lane == Lane::Drums && style.writing.drums.is_none() {
+                    continue;
+                }
                 got.sort_by(f64::total_cmp);
                 let median = f64::midpoint(got[got.len() / 2 - 1], got[got.len() / 2]);
                 if (median - want).abs() > TOLERANCE_LU || median.is_nan() {

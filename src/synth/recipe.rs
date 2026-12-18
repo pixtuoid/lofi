@@ -200,7 +200,6 @@ mod tests {
                     Bed::Breathing => {
                         let mut kicks: Vec<f32> = score.kicks().collect();
                         kicks.sort_by(f32::total_cmp);
-                        assert!(!kicks.is_empty());
                         assert_eq!(ducks, kicks, "{style:?} seed {seed}");
                     }
                 }

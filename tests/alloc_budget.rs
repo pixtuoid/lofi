@@ -58,10 +58,6 @@ fn fingerprint(frames: &[Frame]) -> u64 {
 /// `a`, `b` from its second bar, then song 1 under `b`; panics unless it
 /// played those two songs.
 fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
-    // the budget holds for a song's form, not only for one that plays every
-    // layer throughout
-    audition::spans_a_form(&[(0, a), (1, b)].map(|(k, c)| audition::song_form(seed, k, c)))
-        .unwrap();
     let span = audition::song_len(seed, 0, a) + audition::song_len(seed, 1, b);
     // a chunk as a player renders ahead, allocated before the count starts
     let mut chunk = vec![Frame::default(); SAMPLE_RATE as usize / 2];
@@ -102,12 +98,17 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
 fn a_performance_plays_two_songs_and_a_transition_within_its_heap_budget() {
     let busy_day = Controls::default().with_intensity(1.0);
     let night = Controls::default().with_daylight(0.0);
-    // a night song after a busy day's, and the heaviest pair the sweep that
-    // set the budget found
+    // a night song after a busy day's, which filters in and fades out, and
+    // the heaviest pair the sweep that set the budget found
     let runs = [
-        (6, busy_day, busy_day.with_daylight(0.0)),
+        (4, busy_day, busy_day.with_daylight(0.0)),
         (6, night, night),
     ];
+    // the budget holds for a song's form, not only for one that plays every
+    // layer throughout; a night song moves no edge, its style playing no kit
+    let forms =
+        runs.map(|(seed, a, b)| [(0, a), (1, b)].map(|(k, c)| audition::song_form(seed, k, c)));
+    audition::spans_a_form(forms.iter().flatten()).unwrap();
     let over: Vec<String> = runs
         .into_iter()
         .map(|(seed, a, b)| (seed, a, b, high_water(seed, a, b)))

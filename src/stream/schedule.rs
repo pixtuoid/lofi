@@ -15,7 +15,7 @@ use crate::Controls;
 use crate::compose::{Edge, Form, GEN_LOOP_BARS, HAT_JITTER_S, Layer, Score, arrange, compose};
 use crate::compose::{Lane, kicks};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
-use crate::style::{HIPHOP, SLEEP};
+use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     CRACKLE_POPS_PER_SEC, Part, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, bar_onset,
     crackle_pop, part, samples_at,
@@ -44,22 +44,27 @@ fn song_seed(seed: u64, k: u64) -> u64 {
     splitmix_draw(seed, k + 1)
 }
 
-/// The score song `k` of `seed`'s run plays under `controls`.
-pub fn song_score(seed: u64, k: u64, controls: Controls) -> Score {
-    let style = if controls.daylight < Controls::DUSK {
+/// The style a song is written in under `controls`.
+fn song_style(controls: Controls) -> &'static Style {
+    if controls.daylight < Controls::DUSK {
         &SLEEP
     } else {
         &HIPHOP
-    };
-    compose(style, song_seed(seed, k))
+    }
+}
+
+/// The score song `k` of `seed`'s run plays under `controls`.
+pub fn song_score(seed: u64, k: u64, controls: Controls) -> Score {
+    compose(song_style(controls), song_seed(seed, k))
 }
 
 /// The form song `k` of `seed`'s run plays under `controls`, which its first
-/// bar latches: the one it draws, or with no beat at their intensity that
-/// form's `beatless` one.
+/// bar latches: the one it draws, or with no beat, at their intensity or in a
+/// style that plays no kit, that form's `beatless` one.
 pub fn song_form(seed: u64, k: u64, controls: Controls) -> Form {
     let form = arrange(song_seed(seed, k));
-    if lane_gain(Lane::Drums, controls.intensity) > 0.0 {
+    let kit = song_style(controls).writing.drums.is_some();
+    if kit && lane_gain(Lane::Drums, controls.intensity) > 0.0 {
         form
     } else {
         form.beatless()
@@ -964,6 +969,18 @@ mod tests {
     }
 
     #[test]
+    fn a_style_whose_tracks_have_no_kit_writes_none_and_plays_every_song_beatless() {
+        let night = Controls::default().with_daylight(0.0);
+        for seed in 0..64 {
+            let score = song_score(seed, 0, night);
+            assert_eq!(score.style, &SLEEP);
+            assert!(score.drums.is_empty(), "seed {seed}: {:?}", score.drums);
+            let beatless = arrange(song_seed(seed, 0)).beatless();
+            assert_eq!(song_form(seed, 0, night), beatless, "seed {seed}");
+        }
+    }
+
+    #[test]
     fn the_room_is_the_one_lane_no_layer_holds_and_no_tape_plays() {
         // the form's layers, the voices' parts and the chains each name the
         // room, and a sweep or an edge handed to it would be lost
@@ -1066,6 +1083,9 @@ mod tests {
         for seed in 0..64 {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
                 let score = song_score(seed, 0, c);
+                if score.style.writing.drums.is_none() {
+                    continue;
+                }
                 let kicks: Vec<f32> = score.kicks().collect();
                 for bar in 0..GEN_LOOP_BARS {
                     let line = bar as f32 * score.bar_s();
@@ -1526,40 +1546,13 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_night_bed_ducks_after_each_kick() {
-        let sr = SAMPLE_RATE;
-        let night = Controls::default().with_daylight(0.0);
-        let mut song = plain_song(4, 0, night, sr).at_levels(UNITY);
-        let phrase = samples_at(song.score.phrase_secs(), sr);
-        let texture = Lane::ALL.iter().position(|&l| l == Lane::Texture).unwrap();
-        let (mut bed, mut buf) = (Vec::with_capacity(phrase), Scratch::new());
-        while bed.len() < phrase {
-            let n = BLOCK.min(phrase - bed.len());
-            let mut sums: [Vec<f64>; LANES] = std::array::from_fn(|_| vec![0.0; n]);
-            song.play(&mut sums, &mut [vec![0.0; n], vec![0.0; n]], &mut buf, n);
-            bed.extend_from_slice(&sums[texture]);
-        }
-        let window = samples_at(0.05, sr);
-        let energy = |from: usize| bed[from..from + window].iter().map(|v| v * v).sum::<f64>();
-        let kicks: Vec<usize> = (song.score.kicks())
-            .map(|at| samples_at(at, sr))
-            .filter(|&k| k >= window && k + window <= phrase)
-            .collect();
-        assert!(!kicks.is_empty());
-        let before: f64 = kicks.iter().map(|&k| energy(k - window)).sum();
-        let after: f64 = kicks.iter().map(|&k| energy(k)).sum();
-        let ratio = (after / before).sqrt();
-        assert!(ratio < 0.85, "the bed must dip after the kicks: {ratio:.3}");
-    }
-
     /// Every bar frame and every cue of seeds 0..4's first two songs by day
     /// and by night, played plain, so a window that moves a note moves this.
     /// The frames are exact-rounded f32 products, so they hold on every
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x272f_73c3_332e_3cfd;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0x3b2f_e70f_be39_dc9d;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {
@@ -1731,26 +1724,24 @@ mod tests {
 
     #[test]
     fn a_break_ducks_no_lane() {
-        let (seed, night) = (4, Controls::default().with_daylight(0.0));
+        let (seed, day) = (4, Controls::default());
         let mut form = Form::plain();
         let (from, to) = (20, 24);
         for bar in from..to {
             form.plays_mut(bar).set(Layer::Drums, false);
         }
-        let mut broken = Song::with_form(seed, 0, night, form, SAMPLE_RATE).at_levels(UNITY);
-        let mut whole = plain_song(seed, 0, night, SAMPLE_RATE).at_levels(UNITY);
+        let mut broken = Song::with_form(seed, 0, day, form, SAMPLE_RATE).at_levels(UNITY);
+        let mut whole = plain_song(seed, 0, day, SAMPLE_RATE).at_levels(UNITY);
         let end = broken.window.bars[to];
         let [got, want] = [&mut broken, &mut whole].map(|song| play_to(song, end).clone());
         let start = broken.window.bars[from];
-        for lane in [Lane::Texture, Lane::Pad] {
-            let (got, want) = (&got[index(lane)], &want[index(lane)]);
-            // the lane before the break, past any kick's release, plays alike
-            assert_eq!(got[..start / 2], want[..start / 2], "{lane:?}");
-            assert!(
-                energy(&got[start..end]) > energy(&want[start..end]),
-                "{lane:?} ducked under kicks the break never struck"
-            );
-        }
+        let (got, want) = (&got[index(Lane::Pad)], &want[index(Lane::Pad)]);
+        // the pad before the break, past any kick's release, plays alike
+        assert_eq!(got[..start / 2], want[..start / 2]);
+        assert!(
+            energy(&got[start..end]) > energy(&want[start..end]),
+            "the pad ducked under kicks the break never struck"
+        );
     }
 
     /// The plate's return dips with its lanes, or its tail fills their dip
@@ -2190,6 +2181,12 @@ mod tests {
             let [ratified, at] = [SAMPLE_RATE, RATE].map(|sr| lanes_at(c, sr));
             let lanes = Lane::ALL.iter().zip(ratified.iter().zip(&at)).zip(STRAY_DB);
             for ((lane, (ratified, at)), (band_db, envelope_db)) in lanes {
+                if ratified.iter().all(|&v| v == 0.0) {
+                    if at.iter().any(|&v| v != 0.0) {
+                        off.push(format!("{c:?} {lane:?}: silent only at the ratified rate"));
+                    }
+                    continue;
+                }
                 let (want, got) = (
                     third_octaves(ratified, SAMPLE_RATE),
                     third_octaves(at, RATE),
