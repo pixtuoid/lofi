@@ -29,6 +29,10 @@ class Embedded(unittest.TestCase):
         stored = flattened(self.FRAMES, "hiphop-")
         self.assertEqual(nested(stored, ["hiphop-000", "take-g1-card_gen_hiphop_0"]), {"hiphop-000": self.FRAMES["hiphop-000"]})
 
+    def test_with_no_list_every_flattened_track_reads_back(self):
+        stored = flattened(self.FRAMES, "hiphop-")
+        self.assertEqual(nested(stored), {k: v for k, v in self.FRAMES.items() if k.startswith("hiphop-")})
+
 
 if __name__ == "__main__":
     unittest.main()

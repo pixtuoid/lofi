@@ -1,6 +1,7 @@
-"""How `stems.py` splits a take into stems, where the Volume keeps them and how
-a take's name reaches them, in the standard library alone so every reader of
-the stems, and the study's tests, name the same split."""
+"""Which split makes a take's stems, on Modal (`stems.py`) or this machine
+(`localsplit.py`), where the Volume keeps them and how a take's name reaches
+them, in the standard library alone so every reader of the stems, and the
+study's tests, name the same split."""
 
 import hashlib
 import json
@@ -19,6 +20,18 @@ OVERLAP = 0.25
 # the same stems only on one release and platform
 # (https://pytorch.org/docs/2.0/notes/randomness.html)
 PACKAGES = ["torch==2.0.1", "torchaudio==2.0.2", "demucs==4.0.1", "soundfile==0.12.1", "numpy<2"]
+# `PACKAGES` on this machine: torch 2.0.1 reads `packaging` from pkg_resources
+# when packaging isn't installed
+# (https://github.com/pytorch/pytorch/blob/v2.0.1/torch/torch_version.py#L22-L28),
+# which demucs's einops reaches by comparing torch's version
+# (https://github.com/arogozhnikov/einops/blob/v0.8.2/einops/_torch_specific.py#L108,
+# the einops `PACKAGES` resolved to); observed: `PACKAGES` alone raised
+# `ModuleNotFoundError: No module named 'pkg_resources'` there. Modal's split
+# runs on `PACKAGES`, so `ID` stays its.
+LOCAL_PACKAGES = [*PACKAGES, "packaging==26.4"]
+# the newest Python `PACKAGES`'s torch has wheels for
+# (https://pypi.org/pypi/torch/2.0.1/json)
+PYTHON = "3.11"
 GPU = "T4"
 SPLIT = {"model": MODEL, "shifts": SHIFTS, "overlap": OVERLAP, "packages": PACKAGES, "gpu": GPU}
 # a measure records the ID its stems came from
@@ -38,6 +51,13 @@ REFS_VERSION = 2
 # a take's stems under its bytes' sha256, so a take that renders as it did at
 # another commit reads the stems it already has instead of taking a GPU again
 TAKES_DIR = f"takes/{ID}"
+
+
+def local_id(device, window_s):
+    """The ID of a split on this machine's `device`, of the middle `window_s`
+    of each take: never `ID`, so a card never reads such stems as Modal's."""
+    local = {**SPLIT, "gpu": device, "window_s": window_s}
+    return hashlib.sha256(json.dumps(local, sort_keys=True).encode()).hexdigest()
 
 
 def to_split(takes, held):

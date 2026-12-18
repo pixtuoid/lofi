@@ -6,6 +6,7 @@ of the card.
   scorecard.py targets STYLE DIR
   scorecard.py score DIR PREFIX STYLE
   scorecard.py mix DIR STYLE
+  scorecard.py fad DIR STYLE
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
@@ -16,7 +17,8 @@ STYLE's, and refuses targets whose stems were split another way than the
 takes'. A row is off when our median leaves the tracks' interquartile range,
 and its gap counts those ranges from their median. `mix` prints only the rows
 the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
-split decides.
+split decides. `fad` prints only the stems' FAD rows, from DIR's
+`LOCAL_STEMFAD`, which `localfad.py` reads off stems split on this machine.
 
 The melody rows read the other stem's top line, lead and comp together, not
 our lead alone: its register follows LOFI-BIBLE R7. The judge's panel and FAD
@@ -37,6 +39,9 @@ from grid import has_kit
 HERE = Path(__file__).resolve().parent
 TARGETS = HERE / "targets.json"
 STUDY, TIMBRE, BASS, STEMFAD = "study", "timbre", "bass", "stemfad"
+# `localfad.py`'s distances, apart from `stemfad.py`'s, which a full card of
+# the same commit writes into the same DIR
+LOCAL_STEMFAD = "stemfad-local.json"
 TRIADS = ("maj", "min")
 MAJOR_SCALE = (0, 2, 4, 5, 7, 9, 11)
 MINOR_SCALE = (0, 2, 3, 5, 7, 8, 10)
@@ -290,6 +295,12 @@ def main(args):
     elif args[:1] == ["mix"] and len(args) == 3:
         folder, style = Path(args[1]), args[2]
         show(card(load(TARGETS)[style]["layers"], {TIMBRE: load(folder / "timbre.json")}))
+    elif args[:1] == ["fad"] and len(args) == 3:
+        folder, style = Path(args[1]), args[2]
+        entry, found = load(TARGETS)[style], {STEMFAD: load(folder / LOCAL_STEMFAD)}
+        if split_id(found) != entry["split_id"]:
+            sys.exit(f"these distances read references split another way than {style}'s tracks': targets.sh measures tracks under this checkout's split")
+        show(card(entry["layers"], found))
     else:
         sys.exit(__doc__)
 

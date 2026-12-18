@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Which takes `stems.py` splits, and how a take's name reaches its stems:
-`python3 -I test_stemsplit.py`, with no venv."""
+"""Which takes `stems.py` splits, how a take's name reaches its stems, and the
+ID a split on this machine names: `python3 -I test_stemsplit.py`, with no venv."""
 
 import sys
 import tempfile
@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import stemsplit
-from stemsplit import STEMS_DIR, TAKES_DIR, link_takes, to_split
+from stemsplit import ID, STEMS_DIR, TAKES_DIR, link_takes, local_id, to_split
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge"))
 import judge_local
@@ -25,6 +25,13 @@ class ToSplit(unittest.TestCase):
     def test_takes_of_identical_bytes_split_once(self):
         takes = {"take-g1-card_a": "aa", "take-g1-card_b": "aa"}
         self.assertEqual(list(to_split(takes, set())), ["aa"])
+
+
+class LocalId(unittest.TestCase):
+    def test_a_split_on_this_machine_is_never_modals_and_names_its_device_and_window(self):
+        ids = {local_id("mps", 60), local_id("cpu", 60), local_id("mps", 30)}
+        self.assertEqual(len(ids), 3)
+        self.assertNotIn(ID, ids)
 
 
 class LinkTakes(unittest.TestCase):
