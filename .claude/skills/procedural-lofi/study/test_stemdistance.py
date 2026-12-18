@@ -41,13 +41,15 @@ class Distances(unittest.TestCase):
         self.assertEqual(report["bass"], {"held": (train * 2 * 100 + 2, 2), "takes": (train * 2 * 100 + 3, 1)})
 
     def test_a_groups_report_is_its_median(self):
-        refs = [f"sleep-{i:03d}" for i in range(2 * HOLDOUT_EVERY + 1)]
+        # four held-out tracks, whose median sits apart from their first, low
+        # and high medians, mean and extremes
+        refs = [f"sleep-{i:03d}" for i in range(3 * HOLDOUT_EVERY + 1)]
         held, _ = held_out(refs)
-        counts = dict(zip(held, (2, 2, 9)))
+        counts = dict(zip(held, (2, 5, 9, 3)))
         frames = {k: {"bass": [[0.0]] * counts.get(k, 2)} for k in refs}
         _, report = distances(frames, "sleep-", "take-", by_count)
         train = (len(refs) - len(held)) * 2 * 100
-        self.assertEqual(report["bass"]["held"], (train + 2, len(held)))
+        self.assertEqual(report["bass"]["held"], (train + 4, len(held)))
 
     def test_a_stem_no_reference_holds_reads_as_none(self):
         frames = self.REFS | {"take-a": {"drums": [[0.0]]}}
