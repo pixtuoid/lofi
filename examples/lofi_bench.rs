@@ -33,8 +33,9 @@ const WORST_CHUNK_SHARE: f64 = 0.5;
 /// ("保留 0.05 作为 gate", 2026-10-26), which the measured figures go to.
 const MEAN_RTF: f64 = 0.05;
 
-/// The seeds the slowest chunk is sought over (opinion).
-const SEEDS: Range<u64> = 0..3;
+/// The seeds the slowest chunk is sought over (opinion), from the first
+/// whose day song filters: a night song moves no edge.
+const SEEDS: Range<u64> = 3..6;
 
 /// How many times each seed's chunks are timed, each chunk read at its least:
 /// a render is a pure function of its seed and timeline, so every run does
