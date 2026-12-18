@@ -26,6 +26,15 @@ NOT_A_SCORE = 2
 # (opinion)
 SHARDS = 8
 
+# the Volumes the judge mounts, at the version Modal recommends "for all new
+# Volumes" (https://modal.com/docs/guide/volumes): `from_name` creates v1 when
+# none is named, and a version named "must match an existing Volume"
+# (https://modal.com/docs/sdk/py/latest/Volume)
+MODELS_VOLUME = "lofi-judge-models"
+REFS_VOLUME = "lofi-judge-refs"
+VERDICTS_VOLUME = "lofi-judge-verdicts"
+JUDGE_VOLUME_VERSION = 2
+
 
 # the result `modal_judge.py::judge` writes under its `--out`
 JUDGED = "verdict.json"

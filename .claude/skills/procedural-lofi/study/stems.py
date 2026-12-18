@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 import modal
-from stemsplit import GPU, PACKAGES, PYTHON, STEMS_DIR, TAKES_DIR, VOLUME, VOLUME_VERSION, link_takes, to_split
+from stemsplit import GPU, PACKAGES, PYTHON, REFS_VERSION, REFS_VOLUME, STEMS_DIR, TAKES_DIR, VOLUME, VOLUME_VERSION, link_takes, to_split
 
 REFS, STUDY = "/refs", "/study"
 # `judge_local.py`'s SHARDS, for its reason: a job this GPU-bound queues past it
@@ -39,7 +39,7 @@ image = (
     .add_local_python_source("stemsplit", "separate")
 )
 app = modal.App("lofi-study", image=image)
-refs = modal.Volume.from_name("lofi-judge-refs")
+refs = modal.Volume.from_name(REFS_VOLUME, version=REFS_VERSION)
 study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION, create_if_missing=True)
 
 

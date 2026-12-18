@@ -45,6 +45,9 @@ STEMS_DIR = f"stems/{ID}"
 # name links the stems its bytes split into rather than copy them
 VOLUME = "lofi-study"
 VOLUME_VERSION = 2
+# `judge_local`'s, which `stems.py`'s image, holding no `judge/`, can't import
+REFS_VOLUME = "lofi-judge-refs"
+REFS_VERSION = 2
 # a take's stems under its bytes' sha256, so a take that renders as it did at
 # another commit reads the stems it already has instead of taking a GPU again
 TAKES_DIR = f"takes/{ID}"
