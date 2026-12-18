@@ -42,8 +42,8 @@ def main(style, refs, stems, prefix, out):
     printed(report)
     # the references' split, which `kept` read under this checkout's `ID`, so
     # `scorecard.py fad` refuses targets of another
-    takes = {k: row | {"split_id": ID} for k, row in takes_of(by_track, prefix).items()}
-    (out / LOCAL_STEMFAD).write_text(json.dumps(takes, indent=0) + "\n")
+    rows = {k: row | {"split_id": ID} for k, row in takes_of(by_track, prefix).items()}
+    (out / LOCAL_STEMFAD).write_text(json.dumps(rows, indent=0) + "\n")
 
 
 if __name__ == "__main__":
