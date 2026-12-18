@@ -10,6 +10,7 @@ Each take's stems land in OUT/ID/take-NAME, ID the split's
 settings never reads another's stems; OUT/current names this run's.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -35,9 +36,11 @@ def main(out, takes):
         data, rate = sf.read(take, dtype="float32", always_2d=True)
         written(dest, separated(model, middle(data, rate), rate, device), model.samplerate)
         print(dest.name, flush=True)
-    current = out / "current"
-    current.unlink(missing_ok=True)
-    current.symlink_to(split_id)
+    # a new link renamed over the old, so a concurrent run never finds none
+    # (https://docs.python.org/3/library/os.html#os.replace)
+    link = out / f".current-{os.getpid()}"
+    link.symlink_to(split_id)
+    os.replace(link, out / "current")
 
 
 if __name__ == "__main__":

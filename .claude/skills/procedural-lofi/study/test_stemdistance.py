@@ -61,6 +61,7 @@ class Distances(unittest.TestCase):
         frames = self.REFS | {"take-a": {"bass": [[0.0]] * 3}}
         by_track, _ = distances(frames, "sleep-", "take-", by_count)
         self.assertEqual(takes_of(by_track, "take-"), {"take-a": by_track["take-a"]})
+        self.assertEqual(takes_of(by_track, ""), {})
 
     def test_with_no_reference_there_is_nothing_to_read_against(self):
         with self.assertRaisesRegex(ValueError, "sleep-"):
@@ -77,6 +78,7 @@ class References(unittest.TestCase):
         frames = {"sleep-000": {"bass": [[0.0]]}}
         self.assertEqual(unembedded(frames, ["sleep-000", "sleep-001"]), ["sleep-001"])
         self.assertEqual(unembedded(frames, ["sleep-000"]), [])
+        self.assertEqual(unembedded(frames | {"sleep-001": {}}, ["sleep-000", "sleep-001"]), ["sleep-001"])
 
 
 class Middle(unittest.TestCase):

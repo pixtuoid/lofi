@@ -71,8 +71,9 @@ def references(keys, refs_prefix):
 
 
 def unembedded(frames, keys):
-    """The tracks of `keys` that `frames` holds no embeddings of."""
-    return [k for k in keys if k not in frames]
+    """The tracks of `keys` that `frames` holds no embeddings of, a track left
+    with no stem among them."""
+    return [k for k in keys if not frames.get(k)]
 
 
 def held_out(keys):
@@ -135,7 +136,7 @@ def distances(frames, refs_prefix, prefix, against=frechet):
 def takes_of(by_track, prefix):
     """The rows of `by_track` for the takes `prefix` picks; the held-out
     references' rows, which say what a real track scores, are left out."""
-    return {k: row for k, row in by_track.items() if k.startswith(prefix)}
+    return {k: row for k, row in by_track.items() if prefix and k.startswith(prefix)}
 
 
 def printed(report):

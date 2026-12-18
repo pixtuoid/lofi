@@ -146,6 +146,12 @@ def kept(corpus: str, out: str):
     except ValueError as e:
         raise SystemExit(f"stemfad.py: {e}") from None
     _, frames = stored(corpus, keys)
+    frames = without_kitless_drums(frames, powers)
+    # the file holds a track only by its stems, and `held_out` reads every
+    # reference, so one with none here would shift the held-out tracks
     if missing := unembedded(frames, keys):
-        raise SystemExit(f"stemfad.py: {len(missing)} of {len(keys)} {corpus} references aren't embedded: score.sh's full card embeds them")
-    Path(out).write_bytes(npz(without_kitless_drums(frames, powers), f"{corpus}-").read())
+        raise SystemExit(
+            f"stemfad.py: {len(missing)} of {len(keys)} {corpus} references hold no stem to read: "
+            "score.sh's full card embeds an unembedded one; one with only a kitless drums stem can't be read here"
+        )
+    Path(out).write_bytes(npz(frames, f"{corpus}-").read())

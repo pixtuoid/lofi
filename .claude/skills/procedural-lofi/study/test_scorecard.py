@@ -347,13 +347,22 @@ class Scorecard(unittest.TestCase):
             committed = Path(tmp, "targets.json")
             layers = {layer: {label: [1.0, 2.0, 3.0] for label, _, _ in rows} for layer, rows in LAYERS}
             committed.write_text(json.dumps({"hiphop": {"split_id": "s", "layers": layers}}))
-            Path(tmp, LOCAL_STEMFAD).write_text(json.dumps({"take-a": {"drums": 0.4, "bass": 2.5, "other": 9.0}}))
+            Path(tmp, LOCAL_STEMFAD).write_text(json.dumps({"take-a": {"drums": 0.4, "bass": 2.5, "other": 9.0, "split_id": "s"}}))
             printed = io.StringIO()
             with mock.patch.object(scorecard, "TARGETS", committed), contextlib.redirect_stdout(printed):
                 main(["fad", tmp, "hiphop"])
         shown = {line.split("  ")[0] for line in printed.getvalue().splitlines() if line[:1].isalpha()}
         self.assertEqual(shown, {label for _, rows in LAYERS for label, source, _ in rows if source == STEMFAD})
         self.assertRegex(printed.getvalue(), r"other FAD\s.*\s9\.00\s")
+
+    def test_the_fad_card_refuses_distances_read_against_another_splits_references(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            committed = Path(tmp, "targets.json")
+            committed.write_text(json.dumps({"hiphop": {"split_id": "s", "layers": {}}}))
+            Path(tmp, LOCAL_STEMFAD).write_text(json.dumps({"take-a": {"drums": 0.4, "split_id": "t"}}))
+            with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaises(SystemExit) as refused:
+                main(["fad", tmp, "hiphop"])
+            self.assertIn("targets.sh", str(refused.exception))
 
     def test_a_track_without_a_kit_loses_exactly_the_rows_read_off_a_grid_or_a_hit(self):
         row = without_grid({**FIXTURE[STUDY], "powers": NO_KIT})

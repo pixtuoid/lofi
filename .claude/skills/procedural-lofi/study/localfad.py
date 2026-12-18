@@ -6,10 +6,10 @@ brought home, for `score.sh --fad`:
 
 It runs in the judge's venv, whose ab_judge embeds the takes as `stemfad.py`
 does on Modal, and writes the takes PREFIX picks into DIR's
-`scorecard.LOCAL_STEMFAD`. The references' stems were split on Modal's GPU and
-the takes' here, so a row reads near, not at, the full card's; and a take's
-drums row is kept or dropped by its window's powers, the full card's by its
-whole take's.
+`scorecard.LOCAL_STEMFAD`, beside the ID of the references' split. The
+references' stems were split on Modal's GPU and the takes' here, so a row
+reads near, not at, the full card's; and a take's drums row is kept or dropped
+by its window's powers, the full card's by its whole take's.
 """
 
 import json
@@ -25,6 +25,7 @@ import ab_judge
 from embedded import nested
 from scorecard import LOCAL_STEMFAD
 from stemdistance import distances, heard, printed, takes_of, without_kitless_drums
+from stemsplit import ID
 
 
 def main(style, refs, stems, prefix, out):
@@ -39,7 +40,10 @@ def main(style, refs, stems, prefix, out):
     except ValueError as e:
         sys.exit(f"localfad.py: {e}")
     printed(report)
-    (out / LOCAL_STEMFAD).write_text(json.dumps(takes_of(by_track, prefix), indent=0) + "\n")
+    # the references' split, which `kept` read under this checkout's `ID`, so
+    # `scorecard.py fad` refuses targets of another
+    takes = {k: row | {"split_id": ID} for k, row in takes_of(by_track, prefix).items()}
+    (out / LOCAL_STEMFAD).write_text(json.dumps(takes, indent=0) + "\n")
 
 
 if __name__ == "__main__":

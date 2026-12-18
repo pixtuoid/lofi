@@ -297,7 +297,10 @@ def main(args):
         show(card(load(TARGETS)[style]["layers"], {TIMBRE: load(folder / "timbre.json")}))
     elif args[:1] == ["fad"] and len(args) == 3:
         folder, style = Path(args[1]), args[2]
-        show(card(load(TARGETS)[style]["layers"], {STEMFAD: load(folder / LOCAL_STEMFAD)}))
+        entry, found = load(TARGETS)[style], {STEMFAD: load(folder / LOCAL_STEMFAD)}
+        if split_id(found) != entry["split_id"]:
+            sys.exit(f"these distances read references split another way than {style}'s tracks': targets.sh measures tracks under this checkout's split")
+        show(card(entry["layers"], found))
     else:
         sys.exit(__doc__)
 
