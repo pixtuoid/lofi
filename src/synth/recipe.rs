@@ -62,7 +62,8 @@ pub(crate) enum Bed {
     /// On a length of its own, out of phase with the groove.
     Free,
     /// A loop long, ducking under every kick its groove lays, so the room
-    /// breathes with it.
+    /// breathes with it: in the whole-lane render, as the frozen night take
+    /// plays it; the stream's room plays no duck.
     Breathing,
 }
 
@@ -187,15 +188,13 @@ impl Part<'_> {
 mod tests {
     use super::*;
 
-    /// A free bed loops on its own length, out of phase with the groove, so
-    /// it ducks under nothing; the frozen night take's seam test holds a
-    /// breathing bed's ducks, as no generated style lays a kit under one.
+    /// No generated style's room ducks, as the stream's plays no duck: a
+    /// free bed loops out of phase with the groove, and no style lays a kit
+    /// under a breathing one. The frozen night take's seam test holds a
+    /// breathing bed's ducks.
     #[test]
-    fn a_free_bed_ducks_under_nothing() {
-        let free = crate::style::STYLES
-            .into_iter()
-            .filter(|style| style.sound.bed == Bed::Free);
-        for style in free {
+    fn no_generated_room_ducks() {
+        for style in crate::style::STYLES {
             for seed in 0..8 {
                 let score = crate::compose::compose(style, seed);
                 let ducks = part(&score, Lane::Texture).ducks();

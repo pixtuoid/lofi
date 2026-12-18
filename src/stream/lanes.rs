@@ -71,8 +71,8 @@ pub(crate) enum Chain {
 impl Chain {
     /// `lane`'s chain in a `style` song `len` frames long at `sr`, picked by
     /// its `part` as `render_lane` picks its whole-lane core, playing under
-    /// `automation` from its first frame; the sidechained lanes and a
-    /// breathing texture duck under each onset in `kicks`.
+    /// `automation` from its first frame; the sidechained lanes duck under
+    /// each onset in `kicks`.
     pub(crate) fn new(
         style: &Style,
         lane: Lane,

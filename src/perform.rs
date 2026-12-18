@@ -1064,19 +1064,26 @@ mod tests {
         // opinion, as the corners' row: few frames turned down, and not far
         const MOST_LIMITED_SHARE: f64 = 0.001;
         const DEEPEST_REDUCTION_DB: f64 = 1.0;
-        // each seed's first song latches the default controls, so plays the
-        // form they draw; a later one latches the timeline's, a night one
-        // beatless
+        // a seed's timeline, and the controls its first song latches
+        let timeline = |seed| NoiseStream::new(seed + 40);
+        let draw = |rng: &mut NoiseStream| {
+            Controls::default()
+                .with_daylight(rng.unit())
+                .with_intensity(rng.unit())
+                .with_rain(rng.unit())
+        };
+        // the first songs, whose controls the proof knows: a later one
+        // latches wherever the timeline has moved
         assert_spans_a_form(
             &(0..4)
-                .map(|seed| (seed, 0, Controls::default()))
+                .map(|seed| (seed, 0, draw(&mut timeline(seed))))
                 .collect::<Vec<_>>(),
         );
         let runs: Vec<Heard> = std::thread::scope(|scope| {
             let runs: Vec<_> = (0..4u64)
                 .map(|seed| {
                     scope.spawn(move || {
-                        let mut rng = NoiseStream::new(seed + 40);
+                        let mut rng = timeline(seed);
                         let span = (0..3)
                             .map(|k| audition::song_len(seed, k, Controls::default()))
                             .sum::<usize>();
@@ -1085,12 +1092,7 @@ mod tests {
                         let mut next_call = 0;
                         while heard.played < span {
                             if heard.played >= next_call {
-                                p.set_controls(
-                                    Controls::default()
-                                        .with_daylight(rng.unit())
-                                        .with_intensity(rng.unit())
-                                        .with_rain(rng.unit()),
-                                );
+                                p.set_controls(draw(&mut rng));
                                 next_call += 1 + (rng.unit() * 4.0 * SAMPLE_RATE as f32) as usize;
                             }
                             let n = (span - heard.played).min(next_call - heard.played);

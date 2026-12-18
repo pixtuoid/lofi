@@ -1981,12 +1981,15 @@ mod tests {
                     assert!(g <= w, "{c:?} {lane:?} by {end}: {g} over its own {w}");
                     if w <= FILTERED_HZ {
                         assert_eq!(g, w, "{lane:?} under the sweep moved");
-                        under_sweep += 1;
+                        under_sweep += usize::from(c == dusk);
                     }
                 }
             }
         }
-        assert!(under_sweep > 0, "no lane sat under the sweep's corner");
+        assert!(
+            under_sweep > 0,
+            "no lane at dusk sat under the sweep's corner"
+        );
     }
 
     #[test]
