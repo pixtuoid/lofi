@@ -262,6 +262,9 @@ pub(crate) struct Writing {
     pub(crate) bass: BassStyle,
     /// The lead voices the style draws from, each with its weight.
     pub(crate) voices: &'static [(LeadVoice, u32)],
+    /// The spread its songs' kits are drawn over; with none, each plays
+    /// [`Kit::RECIPE`].
+    pub(crate) kit: Option<Kit<Spread>>,
 }
 
 pub(crate) struct HarmonyStyle {
@@ -349,7 +352,7 @@ pub(crate) fn fastest_bpm() -> f32 {
 }
 
 /// A uniform draw from `base` up to `base + span`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Spread {
     pub(crate) base: f32,
     pub(crate) span: f32,
@@ -366,7 +369,7 @@ impl Spread {
 
     /// The draw's top end.
     #[cfg(test)]
-    const fn hi(self) -> f32 {
+    pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
     }
 
@@ -380,9 +383,9 @@ impl Spread {
     }
 }
 
-/// A song's own kit, as factors on its style's drum recipe: how much longer
-/// each piece takes to fall, and how far up its noise's band sits. A style
-/// whose kit spreads draws each from a [`Spread`].
+/// A song's own kit, as multiples of its style's drum recipe: how long each
+/// piece takes to fall, and where its noise's band sits. A style whose kits
+/// spread draws each from a [`Spread`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Kit<T = f32> {
     pub(crate) kick_fall: T,
@@ -417,8 +420,9 @@ impl<T: Copy> Kit<T> {
 }
 
 impl Kit<Spread> {
-    /// A song's kit, its factors drawn in the order they're written: "the
-    /// expressions are evaluated in the order written"
+    /// A song's kit, its factors drawn in the order they're written:
+    /// "Expressions taking multiple operands are evaluated left to right as
+    /// written in the source code"
     /// (<https://doc.rust-lang.org/reference/expressions.html#evaluation-order-of-operands>).
     fn draw(self, rng: &mut NoiseStream) -> Kit {
         Kit {
@@ -1625,7 +1629,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
     let bass = bass(&mut stream(Stage::Bass), &harmony, &writing.bass, beat_s);
     let lead_voice = kind(stream(Stage::LeadVoice).unit(), writing.voices);
-    let kit = (style.sound.drums.kit).map_or(Kit::RECIPE, |kit| kit.draw(&mut stream(Stage::Kit)));
+    let kit = (writing.kit).map_or(Kit::RECIPE, |kit| kit.draw(&mut stream(Stage::Kit)));
     let score = Score {
         style,
         bpm,

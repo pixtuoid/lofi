@@ -107,9 +107,9 @@ const UNDER_HATS: u8 = 8;
 const CHOKE_S: f32 = 0.02;
 
 impl Drum {
-    /// One hit, its noise fresh from `rng`, its every envelope and its
-    /// length `fall` times as long and its noise's band `band` times as high
-    /// as the drum's own.
+    /// One hit, its noise fresh from `rng`, its falls and its length `fall`
+    /// times as long and its noise's band `band` times as high as the drum's
+    /// own.
     fn hit(&self, rng: &mut NoiseStream, fall: f32, band: f32, sr: u32) -> Vec<f32> {
         let n = samples_at(self.len_s * fall, sr);
         let white = white_noise_gain(sr);
@@ -192,6 +192,7 @@ const KICK_CLICK_S: f32 = 0.006;
 const KICK_CLICK_LEVEL: f32 = 0.25;
 const KICK_CLICK_RATE: f32 = 300.0;
 
+/// A kick, its fall and its length `fall` times as long as the consts'.
 fn kick(rng: &mut NoiseStream, fall: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(KICK_S * fall, sr);
     let tau = std::f32::consts::TAU;
@@ -817,10 +818,11 @@ mod tests {
         }
     }
 
-    /// A kit's factors stretch each piece's fall and move its noise's band:
-    /// a factor that played no part would leave every song the same kit.
+    /// Each of a kit's factors stretches the fall, or moves the noise's band,
+    /// of the pieces it names and leaves every other piece's hit as it was: a
+    /// factor wired to another piece sounds a kit its span wasn't drawn for.
     #[test]
-    fn a_kit_stretches_each_falls_and_moves_each_band() {
+    fn each_kit_factor_moves_only_its_pieces() {
         let fall_s = |hit: &[f32]| {
             let env: Vec<f32> = hit.iter().map(|v| v.abs()).collect();
             let smooth: Vec<f32> = (env.windows(samples_at(0.003, SAMPLE_RATE)))
@@ -835,29 +837,67 @@ mod tests {
             below as f32 / SAMPLE_RATE as f32
         };
         let hit = |kind, kit: &Kit| drum_hit(&mut NoiseStream::new(4), kind, kit, SAMPLE_RATE);
-        let longer = Kit {
-            kick_fall: 1.5,
-            snare_fall: 1.5,
-            hat_fall: 1.5,
-            ..Kit::RECIPE
+        // a factor of `by` moves its measure more than `rise` of it
+        let (by, rise) = (1.5, 1.25);
+        let moves_only = |kit: Kit, pieces: &[DrumKind], measure: fn(&[f32]) -> f32| {
+            for kind in [
+                DrumKind::Kick,
+                DrumKind::Snare,
+                DrumKind::Hat,
+                DrumKind::OpenHat,
+            ] {
+                let (was, now) = (hit(kind, &Kit::RECIPE), hit(kind, &kit));
+                if pieces.contains(&kind) {
+                    let (was, now) = (measure(&was), measure(&now));
+                    assert!(now > rise * was, "{kit:?} {kind:?}: {was} to {now}");
+                } else {
+                    assert!(was == now, "{kit:?} moved {kind:?}");
+                }
+            }
         };
-        let higher = Kit {
-            snare_band: 1.3,
-            hat_band: 1.3,
-            ..Kit::RECIPE
-        };
-        for kind in [DrumKind::Kick, DrumKind::Snare, DrumKind::Hat] {
-            let (was, now) = (
-                fall_s(&hit(kind, &Kit::RECIPE)),
-                fall_s(&hit(kind, &longer)),
-            );
-            assert!(now > 1.25 * was, "{kind:?}: {was} s to {now} s");
-        }
-        for kind in [DrumKind::Snare, DrumKind::Hat] {
-            let was = crate::dsp::centroid_hz(&hit(kind, &Kit::RECIPE));
-            let now = crate::dsp::centroid_hz(&hit(kind, &higher));
-            assert!(now > 1.15 * was, "{kind:?}: {was} Hz to {now} Hz");
-        }
+        let hats = [DrumKind::Hat, DrumKind::OpenHat];
+        let recipe = Kit::RECIPE;
+        moves_only(
+            Kit {
+                kick_fall: by,
+                ..recipe
+            },
+            &[DrumKind::Kick],
+            fall_s,
+        );
+        moves_only(
+            Kit {
+                snare_fall: by,
+                ..recipe
+            },
+            &[DrumKind::Snare],
+            fall_s,
+        );
+        moves_only(
+            Kit {
+                hat_fall: by,
+                ..recipe
+            },
+            &hats,
+            fall_s,
+        );
+        let centroid = |hit: &[f32]| crate::dsp::centroid_hz(hit);
+        moves_only(
+            Kit {
+                snare_band: by,
+                ..recipe
+            },
+            &[DrumKind::Snare],
+            centroid,
+        );
+        moves_only(
+            Kit {
+                hat_band: by,
+                ..recipe
+            },
+            &hats,
+            centroid,
+        );
     }
 
     /// A hat strikes fresh noise each hit, as a kick and a snare do: a hat
@@ -924,8 +964,8 @@ mod tests {
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
         let raise = (crate::style::STYLES.iter())
-            .filter_map(|style| style.sound.drums.kit)
-            .map(|kit| kit.hat_band.base + kit.hat_band.span)
+            .filter_map(|style| style.writing.kit)
+            .map(|kit| kit.hat_band.hi())
             .fold(1.0, f32::max);
         let Noise { lo_hz, hi_hz, .. } = HAT.noise;
         let center = (lo_hz * hi_hz).sqrt() * raise;

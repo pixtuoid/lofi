@@ -2,7 +2,7 @@
 
 use super::voices::{ChordTone, chord, drum_hit, ep_pluck_vel};
 use super::{NoteVoice, SR, bar_onset, onset};
-use crate::compose::{Hit, Kit, Lane, Note, Score, Spread, kicks};
+use crate::compose::{Hit, Kit, Lane, Note, Score, kicks};
 use crate::dsp::NoiseStream;
 
 /// Every recipe a style's lanes sound with: the ONE authority
@@ -54,9 +54,6 @@ pub(crate) struct HitRecipe {
     pub(crate) cutoff_hz: f32,
     pub(crate) drive: f32,
     pub(crate) peak: f32,
-    /// How far its songs' kits spread, if they do; a style whose tracks no
-    /// measure spreads plays the recipe's own.
-    pub(crate) kit: Option<Kit<Spread>>,
 }
 
 /// How a style's texture bed runs against its groove.

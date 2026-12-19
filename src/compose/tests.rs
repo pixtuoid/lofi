@@ -259,7 +259,7 @@ fn a_bars_lead_notes_keep_their_gap() {
 fn a_song_draws_its_kit_inside_its_styles_spread() {
     for style in STYLES {
         let kits: Vec<Kit> = (0..SWEEP).map(|seed| compose(style, seed).kit).collect();
-        let Some(spread) = style.sound.drums.kit else {
+        let Some(spread) = style.writing.kit else {
             assert!(kits.iter().all(|&k| k == Kit::RECIPE), "{style:?}");
             continue;
         };
@@ -942,4 +942,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x2b8a_8436_b202_cffc;
+const EVERY_SEED_GOLDEN: u64 = 0x2d73_c98c_0544_bf4c;
