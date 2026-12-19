@@ -192,7 +192,8 @@ const KICK_CLICK_S: f32 = 0.006;
 const KICK_CLICK_LEVEL: f32 = 0.25;
 const KICK_CLICK_RATE: f32 = 300.0;
 
-/// A kick, its fall and its length `fall` times as long as the consts'.
+/// A kick, its level's fall ([`KICK_DECAY_RATE`]) and its length ([`KICK_S`])
+/// `fall` times as long.
 fn kick(rng: &mut NoiseStream, fall: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(KICK_S * fall, sr);
     let tau = std::f32::consts::TAU;
@@ -837,15 +838,11 @@ mod tests {
             below as f32 / SAMPLE_RATE as f32
         };
         let hit = |kind, kit: &Kit| drum_hit(&mut NoiseStream::new(4), kind, kit, SAMPLE_RATE);
-        // a factor of `by` moves its measure more than `rise` of it
+        // a measure moves with its factor, not in proportion to it, so a
+        // factor of `by` need only take it past `rise` times the recipe's
         let (by, rise) = (1.5, 1.25);
         let moves_only = |kit: Kit, pieces: &[DrumKind], measure: fn(&[f32]) -> f32| {
-            for kind in [
-                DrumKind::Kick,
-                DrumKind::Snare,
-                DrumKind::Hat,
-                DrumKind::OpenHat,
-            ] {
+            for kind in DrumKind::ALL {
                 let (was, now) = (hit(kind, &Kit::RECIPE), hit(kind, &kit));
                 if pieces.contains(&kind) {
                     let (was, now) = (measure(&was), measure(&now));
@@ -857,30 +854,36 @@ mod tests {
         };
         let hats = [DrumKind::Hat, DrumKind::OpenHat];
         let recipe = Kit::RECIPE;
-        moves_only(
-            Kit {
-                kick_fall: by,
-                ..recipe
-            },
-            &[DrumKind::Kick],
-            fall_s,
-        );
-        moves_only(
-            Kit {
-                snare_fall: by,
-                ..recipe
-            },
-            &[DrumKind::Snare],
-            fall_s,
-        );
-        moves_only(
-            Kit {
-                hat_fall: by,
-                ..recipe
-            },
-            &hats,
-            fall_s,
-        );
+        let falls: [(Kit, &[DrumKind]); 3] = [
+            (
+                Kit {
+                    kick_fall: by,
+                    ..recipe
+                },
+                &[DrumKind::Kick],
+            ),
+            (
+                Kit {
+                    snare_fall: by,
+                    ..recipe
+                },
+                &[DrumKind::Snare],
+            ),
+            (
+                Kit {
+                    hat_fall: by,
+                    ..recipe
+                },
+                &hats,
+            ),
+        ];
+        // a fall is stretched whole: a hit left at its recipe's length cuts
+        // the longer fall short
+        let length = |hit: &[f32]| hit.len() as f32;
+        for (kit, pieces) in falls {
+            moves_only(kit, pieces, fall_s);
+            moves_only(kit, pieces, length);
+        }
         let centroid = |hit: &[f32]| crate::dsp::centroid_hz(hit);
         moves_only(
             Kit {
@@ -922,12 +925,7 @@ mod tests {
         let ms = samples_at(0.001, SAMPLE_RATE);
         let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
         let mut rng = NoiseStream::new(1);
-        for kind in [
-            DrumKind::Kick,
-            DrumKind::Snare,
-            DrumKind::Hat,
-            DrumKind::OpenHat,
-        ] {
+        for kind in DrumKind::ALL {
             let hit = drum_hit(&mut rng, kind, &Kit::RECIPE, SAMPLE_RATE);
             let (end, top) = (peak(&hit[hit.len() - ms..]), peak(&hit));
             assert!(

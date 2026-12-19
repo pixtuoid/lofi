@@ -114,6 +114,17 @@ pub(super) enum DrumKind {
     OpenHat,
 }
 
+#[cfg(test)]
+impl DrumKind {
+    /// Every kind, which the tests sweep.
+    pub(super) const ALL: [DrumKind; 4] = [
+        DrumKind::Kick,
+        DrumKind::Snare,
+        DrumKind::Hat,
+        DrumKind::OpenHat,
+    ];
+}
+
 /// One note a lane plays: when it sounds, in seconds into the loop, its
 /// pitch (MIDI), its velocity and how long it's held, in seconds. A note's
 /// end is the score's, as MIDI's Note Off is a message of its own

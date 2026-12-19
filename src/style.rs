@@ -90,7 +90,7 @@ pub(crate) static HIPHOP: Style = Style {
         ],
         // each factor's span puts its scorecard row, read off the recipe's own
         // kit and assuming the row scales with its factor, across the row's
-        // P25 to P75 (#80's PR body holds the card)
+        // P25 to P75 (the commit that set these spans holds the card)
         kit: Some(Kit {
             kick_fall: Spread::between(1.0, 1.57),
             snare_fall: Spread::between(0.77, 1.36),
