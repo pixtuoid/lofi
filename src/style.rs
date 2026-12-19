@@ -6,8 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, Comp, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, KeysStyle, Lane,
-    LeadStyle, LeadVoice, SLEEP_GROOVE, Spread, Writing,
+    BassLine, BassStyle, Comp, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, KeysStyle, Kit,
+    Lane, LeadStyle, LeadVoice, SLEEP_GROOVE, Spread, Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -117,10 +117,19 @@ pub(crate) static HIPHOP: Style = Style {
             cutoff_hz: 900.0,
             peak: 0.886,
         },
+        // each factor's span puts its scorecard row, read off the recipe's own
+        // kit, across the row's P25 to P75 (the PR body holds the card)
         drums: HitRecipe {
             cutoff_hz: 6500.0,
             drive: 2.2,
             peak: 0.861,
+            kit: Some(Kit {
+                kick_fall: Spread::between(1.0, 1.57),
+                snare_fall: Spread::between(0.77, 1.36),
+                snare_band: Spread::between(0.68, 1.27),
+                hat_fall: Spread::between(0.63, 1.08),
+                hat_band: Spread::between(0.41, 1.32),
+            }),
         },
         bed: Bed::Free,
     },
@@ -198,10 +207,12 @@ pub(crate) static SLEEP: Style = Style {
             cutoff_hz: 700.0,
             peak: 0.68,
         },
+        // its tracks hold no kit to measure a spread from
         drums: HitRecipe {
             cutoff_hz: 6000.0,
             drive: 2.0,
             peak: 0.781,
+            kit: None,
         },
         bed: Bed::Breathing,
     },

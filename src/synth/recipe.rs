@@ -2,7 +2,7 @@
 
 use super::voices::{ChordTone, chord, drum_hit, ep_pluck_vel};
 use super::{NoteVoice, SR, bar_onset, onset};
-use crate::compose::{Hit, Lane, Note, Score, kicks};
+use crate::compose::{Hit, Kit, Lane, Note, Score, Spread, kicks};
 use crate::dsp::NoiseStream;
 
 /// Every recipe a style's lanes sound with: the ONE authority
@@ -54,6 +54,9 @@ pub(crate) struct HitRecipe {
     pub(crate) cutoff_hz: f32,
     pub(crate) drive: f32,
     pub(crate) peak: f32,
+    /// How far its songs' kits spread, if they do; a style whose tracks no
+    /// measure spreads plays the recipe's own.
+    pub(crate) kit: Option<Kit<Spread>>,
 }
 
 /// How a style's texture bed runs against its groove.
@@ -87,6 +90,7 @@ pub(crate) enum Part<'a> {
     /// Drum hits, played as `recipe` reads a style's sound.
     Hits {
         hits: &'a [Hit],
+        kit: Kit,
         recipe: fn(&Sound) -> HitRecipe,
         sound: &'static Sound,
     },
@@ -126,6 +130,7 @@ pub(crate) fn part(score: &Score, lane: Lane) -> Part<'_> {
         },
         Lane::Drums => Part::Hits {
             hits: &score.drums,
+            kit: score.kit,
             recipe: |sound| sound.drums,
             sound,
         },
@@ -174,9 +179,9 @@ impl Part<'_> {
                 let n = events[i];
                 (voice(n.midi, n.dur, n.vel, sr), 1.0)
             }
-            Part::Hits { hits, .. } => {
+            Part::Hits { hits, kit, .. } => {
                 let h = hits[i];
-                (drum_hit(rng, h.kind, sr), h.gain)
+                (drum_hit(rng, h.kind, &kit, sr), h.gain)
             }
             Part::Bed { .. } => (Vec::new(), 1.0),
         }

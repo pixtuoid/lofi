@@ -252,6 +252,34 @@ fn a_bars_lead_notes_keep_their_gap() {
     }
 }
 
+/// A style whose kit spreads gives each song a kit of its own, inside its
+/// spread, and one with none plays its recipe's: the playlist's tracks each
+/// sound a kit of their own.
+#[test]
+fn a_song_draws_its_kit_inside_its_styles_spread() {
+    for style in STYLES {
+        let kits: Vec<Kit> = (0..SWEEP).map(|seed| compose(style, seed).kit).collect();
+        let Some(spread) = style.sound.drums.kit else {
+            assert!(kits.iter().all(|&k| k == Kit::RECIPE), "{style:?}");
+            continue;
+        };
+        for kit in &kits {
+            for (factor, s) in kit.factors().into_iter().zip(spread.factors()) {
+                assert!(
+                    (s.base..=s.hi()).contains(&factor),
+                    "{style:?}: {factor} outside {s:?}"
+                );
+            }
+        }
+        let distinct: BTreeSet<_> = kits.iter().map(|k| k.factors().map(f32::to_bits)).collect();
+        assert_eq!(
+            distinct.len(),
+            kits.len(),
+            "{style:?}: every song a kit of its own"
+        );
+    }
+}
+
 #[test]
 fn lead_voice_pools_are_style_curated() {
     let mut hiphop_saw = (false, false, false);
@@ -867,8 +895,8 @@ fn a_seeded_groove_lays_every_hit_where_it_did() {
 
 const GOLDEN: u64 = 0xf07e_5f74_f00f_fbfc;
 
-/// Both styles' first eight seeds, every event and the harmonic timeline as f32
-/// bits. `compose` runs no transcendental function, so these bits hold on every
+/// Both styles' first eight seeds, every event, the harmonic timeline and the
+/// kit as f32 bits. `compose` runs no transcendental function, so these bits hold on every
 /// platform (Rust RFC 3514), unlike the synth's.
 #[test]
 fn every_seed_composes_the_score_it_did() {
@@ -907,10 +935,11 @@ fn every_seed_composes_the_score_it_did() {
             }
             words.extend(s.bar_chords.iter().flatten().map(|&n| u64::from(n)));
             words.push(s.lead_voice as u64);
+            words.extend(s.kit.factors().map(|f| u64::from(f.to_bits())));
         }
     }
     let h = fnv1a(words);
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0xd78d_4e2d_c7a5_f4c4;
+const EVERY_SEED_GOLDEN: u64 = 0x2b8a_8436_b202_cffc;

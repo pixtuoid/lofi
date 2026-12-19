@@ -6,7 +6,7 @@ use super::recipe::Part;
 use super::voices::{chord, ep_pluck_h2, ep_pluck_vel};
 use super::whole::{drums_core, events_stem_voiced, pad_core, render_part};
 use super::{SR, env_ar, midi_freq, n_samples, place};
-use crate::compose::{BEATS_PER_BAR, DrumKind, Hit, Note};
+use crate::compose::{BEATS_PER_BAR, DrumKind, Hit, Kit, Note};
 use crate::dsp::{NoiseStream, SAMPLE_RATE};
 use crate::score;
 use crate::style::{HIPHOP, SLEEP};
@@ -89,7 +89,16 @@ pub(crate) fn stem_drums(rng: &mut NoiseStream) -> Vec<f32> {
         }
     }
     let r = HIPHOP.sound.drums;
-    drums_core(score::loop_secs(), &hits, r.cutoff_hz, r.drive, r.peak, rng).buf
+    drums_core(
+        score::loop_secs(),
+        &hits,
+        &Kit::RECIPE,
+        r.cutoff_hz,
+        r.drive,
+        r.peak,
+        rng,
+    )
+    .buf
 }
 
 fn night_bar_s() -> f32 {
@@ -165,6 +174,7 @@ pub(crate) fn night_sparkle() -> Vec<f32> {
 pub(crate) fn night_drums(rng: &mut NoiseStream) -> Vec<f32> {
     let drums = Part::Hits {
         hits: &score::NIGHT_DRUMS,
+        kit: Kit::RECIPE,
         recipe: |sound| sound.drums,
         sound: &SLEEP.sound,
     };
@@ -223,6 +233,7 @@ pub(super) fn day_take_keys(take: &score::DayTake) -> Vec<f32> {
 pub(super) fn day_take_drums(take: &score::DayTake, rng: &mut NoiseStream) -> Vec<f32> {
     let drums = Part::Hits {
         hits: take.drums,
+        kit: Kit::RECIPE,
         recipe: |sound| sound.drums,
         sound: &HIPHOP.sound,
     };

@@ -4,7 +4,7 @@ use super::recipe::{Bed, PadTone, Part, part};
 use super::voices::{chord, drum_hit};
 use super::{NoteVoice, SR, n_samples, place, samples_at};
 use crate::compose::kicks;
-use crate::compose::{Hit, Lane, Note, Score};
+use crate::compose::{Hit, Kit, Lane, Note, Score};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, lowpass, white_noise_gain};
 
 /// Scales `buf` to peak at `peak`, and returns the gain it applied.
@@ -304,6 +304,7 @@ pub(super) fn events_stem_voiced(
 pub(super) fn drums_core(
     loop_secs: f32,
     table: &[Hit],
+    kit: &Kit,
     cutoff_hz: f32,
     drive: f32,
     peak: f32,
@@ -311,7 +312,7 @@ pub(super) fn drums_core(
 ) -> Staged {
     let mut buf = vec![0.0f32; n_samples(loop_secs)];
     for h in table {
-        let hit = drum_hit(rng, h.kind, SAMPLE_RATE);
+        let hit = drum_hit(rng, h.kind, kit, SAMPLE_RATE);
         place(&mut buf, &hit, h.at, h.gain);
     }
     master(lowpass(&buf, cutoff_hz), drive, peak)
@@ -359,11 +360,12 @@ pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -
         }
         Part::Hits {
             hits,
+            kit,
             recipe,
             sound,
         } => {
             let r = recipe(sound);
-            drums_core(loop_s, hits, r.cutoff_hz, r.drive, r.peak, rng)
+            drums_core(loop_s, hits, &kit, r.cutoff_hz, r.drive, r.peak, rng)
         }
         Part::Bed { sound, .. } => match sound.bed {
             Bed::Free => texture_bed(rng),
