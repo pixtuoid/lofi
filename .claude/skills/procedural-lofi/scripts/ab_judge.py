@@ -39,11 +39,10 @@ is opinion (the commit that removed them holds the run).
 Per-song FAD over fadtk (https://github.com/microsoft/fadtk, MIT), the
 method of https://arxiv.org/abs/2311.01616 (ICASSP 2024):
 - A distance no listener trained, so it guards the genre (`verdict.judged`)
-  and judges no taste, which is the scorecard's and the owner's blind
-  listen's.
+  and judges no taste, which is the owner's ear's.
 - Each style's corpus is drawn from a Lofi Girl playlist of its own
   (its manifest), so this distance guards a take against drifting away from
-  its style's real lofi. A change steers by its style's measures on
+  its style's real lofi. A change is located on its style's measures,
   `study/scorecard.py`'s rows, never by the distance.
 - FAD is biased by its sample size (§3.3 of
   https://arxiv.org/abs/2311.01616), so both takes of a pair are scored on

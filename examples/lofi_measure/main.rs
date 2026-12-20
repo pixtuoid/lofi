@@ -1,6 +1,6 @@
 //! The listening loop's numbers: what a sound change moves in a pixtuoid
 //! tier's mix and in each of its lanes, and where the mix's spectrum sits in
-//! the reference corpus. They steer a change; `ab_judge.py` judges it.
+//! the reference corpus. They locate a change; `ab_judge.py` judges it.
 //! `--engine stream`, the default, measures a `Performance`'s song, its lanes
 //! as the stems its mix sums; `--engine whole` measures the whole-lane
 //! engine's (`batch::Engine`) at the stage where the stream's mix meets its
