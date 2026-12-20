@@ -442,9 +442,9 @@ fn guitar_string(midi: u8, n: usize, vel: f32, sr: u32) -> Vec<f32> {
 /// [`GUITAR_HIGH_DB_S`] at the high band's centre, a loss a second being the
 /// loss a period times the periods a second
 /// (<https://ccrma.stanford.edu/realsimple/phys_mod_overview/Loop_Filter_Estimation.html>).
-/// Held at DC, not at the fundamental, the loop never gains: from MIDI 84 up
-/// the one-pole loses more at the fundamental than the string is set to, and
-/// a `g` making up the difference would exceed one.
+/// Held at DC, not at the fundamental, the loop never gains: on a high enough
+/// note the one-pole loses more at the fundamental than the string is set to,
+/// and a `g` making up the difference would exceed one.
 fn guitar_loss(f0: f32, sr: f32) -> (f32, f32) {
     let per_period = |db_s: f32| db_s / f0;
     let gain = 10f32.powf(per_period(GUITAR_LOW_DB_S) / 20.0);
