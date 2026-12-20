@@ -5,18 +5,18 @@ GENERATOR loop step 5 says, which also sets up the venv this runs in),
 scores both sides by their distance from real lofi, describes each pair,
 and writes the verdict.
 
-Usage: $J/bin/python ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--score-identical]
+Usage: $J/bin/python ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--verdicts KEPT] [--score-identical]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
-  `judge_local.RECORD` into DIR and prints its table.
+  `judge_local.RECORD` into DIR, and beside it `judge_local.SUMMARY`, what a
+  PR body carries of it, and prints its table.
   REFS holds each style's reference corpus at REFS/STYLE: audio/ and its
   manifest.json of sha256s. A take is read against the corpus of the style
   its name carries.
   CACHE holds each corpus's FAD statistics, built on a miss.
+  KEPT holds each verdict under the key of what decided it
+  (`judge_local.verdict_key`), so bytes judged before, at another commit
+  too, read their verdict instead of scoring again.
   --score-identical scores byte-identical pairs too: the proof that they tie.
-  --shard ROWS TAKE... and --merge PLAN split a run across containers, for
-  `modal_judge.py`, whose caller has validated the batch: the first scores
-  TAKEs into ROWS and judges nothing, the second scores nothing and judges
-  PLAN's rows ({paired, changed, shards}).
 
 The verdict is the controller's proposal (opinion), `verdict.judged`'s, and
 this exits non-zero on REGRESSION or INSUFFICIENT. The owner's blind listen,
@@ -57,8 +57,8 @@ import argparse
 import functools
 import hashlib
 import json
+import os
 import sys
-import tempfile
 from importlib.metadata import version
 from pathlib import Path
 
@@ -75,9 +75,9 @@ from scipy import signal
 # no __pycache__ beside it, since the next batch renders from a clean tree
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
-# `judge/` sits beside `scripts/` here and in the Modal image alike
-sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
-from judge_local import RECORD, environment, merged
+JUDGE = HERE.parent / "judge"
+sys.path[:0] = [str(HERE), str(JUDGE)]
+from judge_local import RECORD, SUMMARY, batch_key, environment, summary, verdict_key
 from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import exit_message, judged
 
@@ -114,6 +114,17 @@ RESAMPLE = {
 FLOOR_CALIBRATED_DBFS = -70.0
 FLOOR_CALIBRATED_LUFS = -18.0
 FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
+
+# the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
+# a batch's takes arrive at
+WARMUP_RATE = 44100
+# a few of the embedding's 10 s windows (fadtk's
+# `CLAPLaionModel._get_embedding`) (opinion)
+WARMUP_S = 30
+# the noise's RMS (opinion)
+WARMUP_LEVEL = 0.25
+# the gain the smoke's take is set against, so the distance isn't to itself
+WARMUP_QUIETER = 0.5
 
 # the TO-EXPLAIN threshold (opinion)
 TO_EXPLAIN_DB = 3.0
@@ -215,29 +226,13 @@ def stats_file(caches, manifest_sha, lufs):
     return caches / f"{manifest_sha}-{key(LAION_CLAP, EMBEDDING, HOLDOUT, RESAMPLE)}-{lufs:.2f}.npz"
 
 
-def cached_quietest(caches, manifest_sha, takes_lufs):
-    """The quietest reference's loudness if `caches` holds it, else None.
-    Exits first when `caches` lacks a file this run builds and can't take
-    it, as the remote judge's read-only cache can't: with the corpus's own
-    statistics missing, provisioning builds them; a batch quieter than the
-    quietest reference needs its own level, which only a local run builds.
-    Tried rather than asked, since Modal promises a read-only mount only as
-    "read only from within containers" (modal 1.6.1 `volume.py`:598)."""
-    cached = quietest_file(caches, manifest_sha)
-    quietest = json.loads(cached.read_text())["lufs"] if cached.exists() else None
-    if quietest is not None and stats_file(caches, manifest_sha, min(takes_lufs, quietest)).exists():
-        return quietest
-    try:
-        caches.mkdir(parents=True, exist_ok=True)
-        tempfile.TemporaryFile(dir=caches).close()
-    except OSError:
-        if quietest is not None and takes_lufs < quietest:
-            sys.exit(
-                "no FAD statistics at this batch's level, and the cache is read-only: the batch"
-                " is quieter than the corpus's quietest reference, so judge it locally"
-            )
-        sys.exit("the corpus cache lacks this corpus's FAD statistics and is read-only: run provision")
-    return quietest
+def written(path, write):
+    """Calls `write` on a file beside `path`, then renames it over `path`, so
+    two judges on one machine never read a half-written cache
+    (https://docs.python.org/3/library/os.html#os.replace)."""
+    partial = path.with_name(f".{path.name}.{os.getpid()}")
+    write(partial)
+    os.replace(partial, path)
 
 
 @functools.cache
@@ -268,9 +263,11 @@ class Fad:
     def __init__(self, refs, takes_lufs, caches):
         manifest = (refs / "manifest.json").read_bytes()
         manifest_sha = hashlib.sha256(manifest).hexdigest()
-        quietest = cached_quietest(caches, manifest_sha, takes_lufs)
+        caches.mkdir(parents=True, exist_ok=True)
+        cached = quietest_file(caches, manifest_sha)
+        quietest = json.loads(cached.read_text())["lufs"] if cached.exists() else None
         tracks = json.loads(manifest)["tracks"]
-        # by index: the corpus's names are private, and the CI's log is not
+        # by index: the corpus's names are private, and a log is pasted
         for i, t in enumerate(tracks):
             path = refs / "audio" / t["file"]
             if not path.is_file():
@@ -281,7 +278,7 @@ class Fad:
         self.refs, self.manifest_sha = refs, manifest_sha
         if quietest is None:
             quietest = min(mono_lufs(*self.read(refs, t)) for t in tracks)
-            quietest_file(caches, manifest_sha).write_text(json.dumps({"lufs": quietest}) + "\n")
+            written(cached, lambda f: f.write_text(json.dumps({"lufs": quietest}) + "\n"))
         # one level for every input, the takes' unless a reference is
         # quieter, so no reference is ever raised and clipped
         self.lufs = min(takes_lufs, quietest)
@@ -296,14 +293,18 @@ class Fad:
         frames = np.concatenate([self.embed(*self.read(refs, t)) for t in tracks if t["file"] not in held])
         self.mu, self.cov = calc_embd_statistics(frames)
         self.calibration = {f: self.score(*self.read(refs, {"file": f})) for f in sorted(held)}
-        np.savez(
-            cache,
-            lufs=self.lufs,
-            mu=self.mu,
-            cov=self.cov,
-            held=np.array(list(self.calibration)),
-            held_fad=np.array(list(self.calibration.values())),
-        )
+        def save(partial):
+            with partial.open("wb") as f:
+                np.savez(
+                    f,
+                    lufs=self.lufs,
+                    mu=self.mu,
+                    cov=self.cov,
+                    held=np.array(list(self.calibration)),
+                    held_fad=np.array(list(self.calibration.values())),
+                )
+
+        written(cache, save)
 
     @staticmethod
     def read(refs, track):
@@ -345,17 +346,18 @@ def judge_device():
     return device
 
 
-def smoke(x, sr, quieter):
-    """fadtk's distance from `x` to `x` at the `quieter` gain, with no corpus
-    to hand: what a new environment must still do. Its score, or a
-    ValueError if it isn't finite."""
+def smoke():
+    """fadtk's distance from a seeded noise take to itself `WARMUP_QUIETER`
+    as loud, with no corpus to hand: what a new environment must still do.
+    Its score, or a ValueError if it isn't finite."""
     model = clap()
+    take = WARMUP_LEVEL * np.random.default_rng(0).standard_normal(WARMUP_S * WARMUP_RATE).astype(np.float32)
 
-    def frames(take):
-        wav = torch.from_numpy(mono(take).astype(np.float32))[None]
-        return model.get_embedding(torchaudio.transforms.Resample(sr, model.sr, **RESAMPLE)(wav)[0].numpy())
+    def frames(x):
+        wav = torchaudio.transforms.Resample(WARMUP_RATE, model.sr, **RESAMPLE)(torch.from_numpy(x)[None])[0]
+        return model.get_embedding(wav.numpy())
 
-    near = float(calc_frechet_distance(*calc_embd_statistics(frames(x)), *calc_embd_statistics(frames(x * quieter))))
+    near = float(calc_frechet_distance(*calc_embd_statistics(frames(take)), *calc_embd_statistics(frames(take * WARMUP_QUIETER))))
     if not np.isfinite(near):
         raise ValueError(f"the judge scored the smoke take {near}")
     return near
@@ -392,9 +394,7 @@ def read_commit(side):
 
 def scored_rows(args, names, sides):
     """The seat a run's judge takes and `names`' rows, each take read
-    against its style's corpus. A corpus's level is
-    its style's takes' among `names` alone, which `merged` holds to one
-    across a run's shards."""
+    against its style's corpus at its style's takes' level."""
     device = judge_device()
     by_style = {}
     for name in names:
@@ -438,51 +438,18 @@ def scored_rows(args, names, sides):
         # nearer the corpus is better, so a gain is a fall in FAD
         row["gain"] = -row["delta"]
         print(f"scored {name}", flush=True)
-    return {"seat": seat, "rows": rows}
+    return seat, rows
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Judge an A/B batch by measurement.")
-    ap.add_argument("dir", type=Path, help="the batch: base/ and cand/ of same-named takes")
-    ap.add_argument("--refs", type=Path, required=True, help="each style's reference corpus at REFS/STYLE")
-    ap.add_argument(
-        "--corpus-cache",
-        type=Path,
-        default=Path(sys.prefix) / "corpus-cache",
-        help="each corpus's FAD statistics, built here on a miss (default: the venv's)",
-    )
-    ap.add_argument("--score-identical", action="store_true", help="score byte-identical pairs too")
-    mode = ap.add_mutually_exclusive_group()
-    mode.add_argument("--shard", nargs="+", metavar=("ROWS", "TAKE"), help="score TAKEs into ROWS and judge nothing")
-    mode.add_argument("--merge", type=Path, metavar="PLAN", help="judge PLAN's rows and score nothing")
-    args = ap.parse_args()
-    base_dir, cand_dir = args.dir / "base", args.dir / "cand"
-    sides = (("base", base_dir), ("cand", cand_dir))
-
-    if args.shard:
-        rows, *names = args.shard
-        Path(rows).write_text(json.dumps(scored_rows(args, names, sides)))
-        return
-    if args.merge:
-        plan = json.loads(args.merge.read_text())
-        paired, changed, shards = plan["paired"], plan["changed"], plan["shards"]
-    else:
-        try:
-            takes = validate(args.dir)
-        except Invalid as e:
-            sys.exit(f"invalid batch: {e}")
-        if takes.new or takes.gone:
-            print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
-        paired = takes.paired
-        changed = scored(args.dir, takes, args.score_identical)
-        shards = [scored_rows(args, changed, sides)] if changed else []
-    commits = {"base": read_commit(base_dir), "cand": read_commit(cand_dir)}
-    seat, rows = merged(shards, changed)
+def record_of(args, takes, changed, sides):
+    """The record of a run that scores the pairs `changed` of `takes`: its
+    seat, pairs, verdicts and table, with nothing of the commits."""
+    seat, rows = scored_rows(args, changed, sides) if changed else ({}, {})
     pairs = [
         {"take": take_of(n), **NAME.fullmatch(n).groupdict(), "identical": n not in changed, **rows.get(n, {})}
-        for n in paired
+        for n in takes.paired
     ]
-    record = {"dir": str(args.dir.resolve()), "commits": commits, "floor_re_take_db": FLOOR_RE_TAKE_DB, **seat}
+    record = {"floor_re_take_db": FLOOR_RE_TAKE_DB, **seat}
     corpora = seat.get("corpora", {})
     held = {style: list(corpus["fad_calibration"].values()) for style, corpus in corpora.items()}
 
@@ -556,10 +523,51 @@ def main():
                 f" ±{TO_EXPLAIN_DB:g} dB, median {t['median_db']:+.1f} ({t['min_db']:+.1f}..{t['max_db']:+.1f})"
             )
     record["table"] = "\n".join(table)
+    return record
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Judge an A/B batch by measurement.")
+    ap.add_argument("dir", type=Path, help="the batch: base/ and cand/ of same-named takes")
+    ap.add_argument("--refs", type=Path, required=True, help="each style's reference corpus at REFS/STYLE")
+    ap.add_argument(
+        "--corpus-cache",
+        type=Path,
+        default=Path(sys.prefix) / "corpus-cache",
+        help="each corpus's FAD statistics, built here on a miss (default: the venv's)",
+    )
+    ap.add_argument(
+        "--verdicts",
+        type=Path,
+        default=Path(sys.prefix) / "verdicts",
+        help="each verdict, under the key of what decided it (default: the venv's)",
+    )
+    ap.add_argument("--score-identical", action="store_true", help="score byte-identical pairs too")
+    args = ap.parse_args()
+    sides = (("base", args.dir / "base"), ("cand", args.dir / "cand"))
+    try:
+        takes = validate(args.dir)
+    except Invalid as e:
+        sys.exit(f"invalid batch: {e}")
+    if takes.new or takes.gone:
+        print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
+    changed = scored(takes, args.score_identical)
+    commits = {side: read_commit(d) for side, d in sides}
+    manifests = {s: (args.refs / s / "manifest.json").read_bytes() for s in {NAME.fullmatch(n)["style"] for n in changed}}
+    kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes.paired, changed, (HERE, JUDGE)), manifests, environment())}.json"
+    if kept.is_file():
+        record = json.loads(kept.read_text())
+        print(f"kept: these bytes were judged under this judge, these corpora and this environment ({kept.name}); nothing scored")
+    else:
+        record = record_of(args, takes, changed, sides)
+        args.verdicts.mkdir(parents=True, exist_ok=True)
+        written(kept, lambda f: f.write_text(json.dumps(record) + "\n"))
+    record.update(dir=str(args.dir.resolve()), commits=commits, new=takes.new, gone=takes.gone)
     (args.dir / RECORD).write_text(json.dumps(record, indent=1) + "\n")
+    (args.dir / SUMMARY).write_text(summary(record))
     print(record["table"])
-    print(f"\nverdict: {result['overall']}  ({args.dir / RECORD})")
-    if failure := exit_message(result):
+    print(f"\nverdict: {record['overall']}  ({args.dir / SUMMARY})")
+    if failure := exit_message(record):
         sys.exit(failure)
 
 

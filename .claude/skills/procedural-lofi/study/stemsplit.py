@@ -36,7 +36,7 @@ GPU = "T4"
 SPLIT = {"model": MODEL, "shifts": SHIFTS, "overlap": OVERLAP, "packages": PACKAGES, "gpu": GPU}
 # a measure records the ID its stems came from
 ID = hashlib.sha256(json.dumps(SPLIT, sort_keys=True).encode()).hexdigest()
-# the Volume keeps a split's stems under its ID, as `modal_judge.py` keeps a
+# the Volume keeps a split's stems under its ID, as `ab_judge.py` keeps a
 # verdict under the key of what decided it: a checkout reads only stems split
 # its own way, whatever another one splits
 STEMS_DIR = f"stems/{ID}"

@@ -201,17 +201,18 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    reads the new weight off its pool.
 5. Render the batch the judge scores (`cargo run --release --example lofi_audition -- --batch
    judge`; `--engine whole --solo sparkle` isolates a lane) → `ab_judge.py` gates it → tighten
-   or ship. A change to a shipped sound renders it at the merge-base (`git merge-base origin/main HEAD`) into `DIR/base` and at
-   the branch into `DIR/cand`, DIR durable and outside the repo (`~/Developer/pixtuoid/lofi-listen/<change>`),
-   each from a clean tree with its `git rev-parse HEAD` in `DIR/{base,cand}/COMMIT`, and
-   `ab_judge.py` gates them (its header holds FAD's blind spots; `verdict.judged` holds the verdict rule)
-   against REFS, which holds each style's private corpus at REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never
-   committed), from a venv outside the repo, set up once; CI's `judge.yml` renders the same batch and
-   judges it on Modal (`judge/modal_judge.py`) for every PR that changes the render:
+   or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
+   the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo
+   (`~/Developer/pixtuoid/lofi-listen/<change>`), and `ab_judge.py` gates the pair (its header holds FAD's blind
+   spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
+   REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
+   `judge/judge-requirements.txt`. The PR body carries the `summary.md` it writes beside the batch, judged at the
+   PR's head; bytes judged before read their kept verdict, so a head that renders what the last one did costs a
+   render. A batch made by hand, DIR/base and DIR/cand each with the commit it rendered at in COMMIT, is judged
+   the same way:
    ```bash
-   J=~/.cache/lofi-judge; S=.claude/skills/procedural-lofi; L=$S/judge/judge-requirements.txt; uv venv --python 3.12 $J
-   uvx --from "uv==$(sed -nE 's/^uv==([^ ]+).*/\1/p' $S/judge/modal-requirements.txt)" uv pip install --python $J/bin/python --require-hashes -r $L --build-constraints $L --require-build-hashes
-   $J/bin/python $S/scripts/ab_judge.py DIR --refs REFS
+   S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/judge/judge-requirements.txt)
+   $J -I $S/scripts/ab_judge.py DIR --refs REFS
    ```
    The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the
    judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
@@ -221,8 +222,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    expected, and `agreement` reads each pair's gain alone:
    ```bash
    python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
-   (cd $S/judge && uvx --from "modal==$(sed -nE 's/^modal==([^ ]+).*/\1/p' modal-requirements.txt)" modal run modal_judge.py::judge \
-     --batch DIR/sitting-1 --base "$(cat DIR/base/COMMIT)" --cand "$(cat DIR/cand/COMMIT)" --out DIR/sitting-1)
+   $J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS
    python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
    ```
 

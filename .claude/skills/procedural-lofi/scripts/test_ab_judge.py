@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""ab_judge.py's tests that need its venv: `$J/bin/python -I test_ab_judge.py`,
-$J set up as SKILL.md's GENERATOR loop step 5 says."""
+"""ab_judge.py's tests that need its venv: `$J -I test_ab_judge.py`, $J the
+venv's Python as SKILL.md's GENERATOR loop step 5 gets it."""
 
 import contextlib
-import errno
 import io
 import json
 import sys
@@ -19,7 +18,6 @@ import soundfile as sf
 from ab_judge import (
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
-    cached_quietest,
     floored,
     main,
     mono_lufs,
@@ -27,7 +25,7 @@ from ab_judge import (
     smoke,
     stats_file,
 )
-from judge_local import RECORD, environment
+from judge_local import RECORD, SUMMARY, environment
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -69,44 +67,6 @@ class CorpusCache(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def cache_quietest(self):
-        quietest_file(self.caches, self.SHA).write_text(json.dumps({"lufs": self.QUIETEST}) + "\n")
-
-    def refused(self, takes_lufs):
-        """`cached_quietest`'s exit message over a cache that refuses every write."""
-        with mock.patch("tempfile.TemporaryFile", side_effect=OSError(errno.EROFS, "Read-only file system")):
-            with self.assertRaises(SystemExit) as refused:
-                cached_quietest(self.caches, self.SHA, takes_lufs)
-        return str(refused.exception.code)
-
-    def test_a_read_only_cache_without_the_corpus_loudness_asks_for_provision(self):
-        self.assertIn("run provision", self.refused(self.QUIETEST + 1))
-
-    def test_a_read_only_cache_without_the_corpus_statistics_asks_for_provision(self):
-        self.cache_quietest()
-        self.assertIn("run provision", self.refused(self.QUIETEST + 1))
-
-    def test_a_read_only_cache_refuses_a_batch_quieter_than_the_corpus_locally(self):
-        self.cache_quietest()
-        stats_file(self.caches, self.SHA, self.QUIETEST).write_bytes(b"")
-        self.assertIn("quieter than the corpus's quietest reference, so judge it locally", self.refused(self.QUIETEST - 1))
-
-    def test_a_cache_holding_the_batch_level_is_read_without_a_probe(self):
-        self.cache_quietest()
-        stats_file(self.caches, self.SHA, self.QUIETEST).write_bytes(b"")
-        with mock.patch("tempfile.TemporaryFile") as probe:
-            self.assertEqual(cached_quietest(self.caches, self.SHA, self.QUIETEST + 1), self.QUIETEST)
-        probe.assert_not_called()
-
-    def test_a_writable_cache_is_let_through_and_keeps_no_probe(self):
-        self.assertIsNone(cached_quietest(self.caches, self.SHA, self.QUIETEST))
-        self.assertEqual(list(self.caches.iterdir()), [])
-
-    def test_a_cache_not_yet_made_is_made_and_keeps_no_probe(self):
-        caches = self.caches / "fad-cache"
-        self.assertIsNone(cached_quietest(caches, self.SHA, self.QUIETEST))
-        self.assertEqual(list(caches.iterdir()), [])
-
     def test_no_cache_built_under_other_packages_is_read(self):
         def files():
             return (
@@ -134,15 +94,13 @@ class Smoke(unittest.TestCase):
         (its own when None)."""
         frames = np.random.default_rng(0).standard_normal((8, 4))
         model = mock.Mock(sr=self.RATE, get_embedding=mock.Mock(return_value=frames))
-        patches = [
-            mock.patch("ab_judge.clap", return_value=model),
-        ]
+        patches = [mock.patch("ab_judge.clap", return_value=model)]
         if distance is not None:
             patches.append(mock.patch("ab_judge.calc_frechet_distance", return_value=distance))
         with contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
-            return smoke(np.zeros((self.RATE, 2), dtype=np.float32), self.RATE, 0.5)
+            return smoke()
 
     def test_the_smoke_take_scores_a_finite_distance(self):
         self.assertIsInstance(self.smoke(), float)
@@ -152,7 +110,7 @@ class Smoke(unittest.TestCase):
             self.smoke(distance=float("nan"))
 
 
-class Shards(unittest.TestCase):
+class Judging(unittest.TestCase):
     NAMES = ["gen_hiphop_empty_hiphop_000.wav", "gen_hiphop_empty_hiphop_001.wav", "gen_sleep_busy_sleep_002.wav"]
     # each corpus's FAD of every take read against it, so a row shows which
     # corpus scored it
@@ -168,6 +126,11 @@ class Shards(unittest.TestCase):
             for i, name in enumerate(self.NAMES):
                 x = np.random.default_rng(i).standard_normal((SR, 2)) / 8
                 sf.write(self.batch / side / name, x * gain, SR, subtype="PCM_16")
+        self.refs = Path(self.dir.name) / "refs"
+        for style in self.FAD:
+            (self.refs / style).mkdir(parents=True)
+            (self.refs / style / "manifest.json").write_text(json.dumps({"tracks": [style]}))
+        self.verdicts = Path(self.dir.name) / "verdicts"
         # each `Fad` built, by its corpus's style, with the takes' level it got
         self.levels = {}
         # every pair's base and cand FADs, when a test sets them
@@ -187,36 +150,44 @@ class Shards(unittest.TestCase):
 
     def run_judge(self, *flags):
         """`main` over a fake corpus, each score a function of the take
-        alone, as a shard's must be for the merge to change nothing."""
+        alone; returns how many corpora it built."""
         model = mock.Mock()
         model.name = "clap"
-        argv = ["ab_judge", str(self.batch), "--refs", "/refs", "--corpus-cache", "/cache", *flags]
+        argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--corpus-cache", "/cache", "--verdicts", str(self.verdicts), *flags]
         with (
             mock.patch("sys.argv", argv),
             mock.patch("ab_judge.judge_device", return_value="cpu"),
             mock.patch("ab_judge.clap", return_value=model),
-            mock.patch("ab_judge.Fad", side_effect=self.fad),
+            mock.patch("ab_judge.Fad", side_effect=self.fad) as built,
             contextlib.redirect_stdout(io.StringIO()),
         ):
             try:
                 main()
             except SystemExit:
                 pass  # too few pairs to pass, which `RECORD` still records
+        return built.call_count
 
-    def test_shards_merged_judge_what_one_run_judges(self):
-        self.run_judge()
-        whole = json.loads((self.batch / RECORD).read_text())
+    def test_the_same_bytes_judged_again_read_the_kept_verdict_and_score_nothing(self):
+        self.assertEqual(self.run_judge(), len(self.FAD))
+        first = json.loads((self.batch / RECORD).read_text())
         (self.batch / RECORD).unlink()
-        rows = [self.batch.parent / f"{self.batch.name}-{i}.json" for i in range(2)]
-        self.addCleanup(lambda: [r.unlink(missing_ok=True) for r in rows])
-        self.run_judge("--shard", str(rows[0]), self.NAMES[2], self.NAMES[0])
-        self.run_judge("--shard", str(rows[1]), self.NAMES[1])
-        plan = self.batch.parent / f"{self.batch.name}-plan.json"
-        self.addCleanup(lambda: plan.unlink(missing_ok=True))
-        shards = [json.loads(r.read_text()) for r in rows]
-        plan.write_text(json.dumps({"paired": self.NAMES, "changed": self.NAMES, "shards": shards}))
-        self.run_judge("--merge", str(plan))
-        self.assertEqual(json.loads((self.batch / RECORD).read_text()), whole)
+        for side in ("base", "cand"):
+            (self.batch / side / "COMMIT").write_text("1" * 40 + "\n")
+        self.assertEqual(self.run_judge(), 0)
+        kept = json.loads((self.batch / RECORD).read_text())
+        self.assertEqual(kept["commits"], {"base": "1" * 40, "cand": "1" * 40})
+        self.assertEqual({**kept, "commits": first["commits"]}, first)
+
+    def test_another_corpus_selection_scores_anew(self):
+        self.run_judge()
+        (self.refs / "sleep" / "manifest.json").write_text(json.dumps({"tracks": ["other"]}))
+        self.assertEqual(self.run_judge(), len(self.FAD))
+
+    def test_the_summary_a_pr_body_carries_is_written_beside_the_record(self):
+        self.run_judge()
+        text = (self.batch / SUMMARY).read_text()
+        self.assertIn(f"cand `{'0' * 40}`", text)
+        self.assertNotIn("reference.mp3", text)
 
     def test_a_cand_farther_from_its_corpus_loses(self):
         self.pair_fads = (1.0, 1.5)
@@ -224,20 +195,13 @@ class Shards(unittest.TestCase):
         record = json.loads((self.batch / RECORD).read_text())
         self.assertEqual({(p["delta"], p["gain"]) for p in record["pairs"]}, {(0.5, -0.5)})
 
-    def test_a_shard_scores_its_takes_and_judges_nothing(self):
-        rows = self.batch / "rows.json"
-        self.run_judge("--shard", str(rows), self.NAMES[0])
-        shard = json.loads(rows.read_text())
-        self.assertEqual(list(shard["rows"]), self.NAMES[:1])
-        self.assertFalse((self.batch / RECORD).exists())
-
     def test_each_take_is_read_against_its_styles_corpus(self):
         self.run_judge()
         record = json.loads((self.batch / RECORD).read_text())
         self.assertEqual(set(record["corpora"]), set(self.FAD))
         for p in record["pairs"]:
             self.assertEqual(p["base"]["fad"], self.FAD[p["style"]], p["take"])
-            self.assertEqual(record["corpora"][p["style"]]["refs"], str(Path("/refs", p["style"]).resolve()))
+            self.assertEqual(record["corpora"][p["style"]]["refs"], str((self.refs / p["style"]).resolve()))
 
     def test_each_corpus_takes_its_own_styles_takes_level(self):
         # the sleep take twice as loud on both sides, so a level pooled over
