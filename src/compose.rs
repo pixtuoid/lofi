@@ -1381,7 +1381,7 @@ fn bass_pitch(pc: u8) -> u8 {
     in_octave_from(BASS_LOW, pc)
 }
 
-/// The pedal window's lowest note, D1: the playlist's sleep pedals sound from
+/// The pedal window's lowest note, D1: the sleep ambient playlist's pedals sound from
 /// D1 to C2 (LOFI-BIBLE §3). A held tone, not a four-string bass, so
 /// `BASS_LOW`'s floor doesn't bind it.
 pub(crate) const PEDAL_LOW: u8 = 26;
