@@ -330,7 +330,7 @@ pub(super) fn drums_core(
 
 /// Render one lane of `score`'s loop to mono f32 at [`SAMPLE_RATE`], peaking
 /// at most 1.0, for lofi's tools to audition: unarranged, so the comp plays
-/// on the instrument its song opens on. Every lane but the day
+/// its song's first. Every lane but the day
 /// [`Lane::Texture`] is a whole number of the score's loops long, so a caller
 /// loops them in phase; the day texture runs free on its own length.
 pub fn render_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Vec<f32> {
@@ -588,7 +588,7 @@ mod tests {
         let comp = |style: &'static Style, seed, instrument| {
             let [gain_in, _] = style.staging[Lane::Comp as usize];
             let mut score = compose(style, seed);
-            score.comp_instruments[Hand::First as usize] = instrument;
+            score.comps[Hand::First as usize].instrument = instrument;
             let Part::Notes {
                 events,
                 voice,

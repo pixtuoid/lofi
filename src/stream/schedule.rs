@@ -779,13 +779,24 @@ impl Song {
     }
 }
 
+/// One note of a lane's song.
+#[derive(Clone, Copy)]
+struct Cue {
+    /// Its onset in the song.
+    at: usize,
+    /// The hand its bar is in, whose part holds it.
+    hand: Hand,
+    /// Its index into that part's events.
+    event: usize,
+    /// Whether the form strikes its lane in its bar: it is muted where not.
+    sounds: bool,
+}
+
 /// A lane's notes over one song, in the order they sound: the order its
 /// noise is drawn in, whatever the chunking.
 struct Cues {
-    /// `(onset in the song, index into the lane's events, the hand it
-    /// strikes in)`, by onset: none where the form doesn't strike its lane in
-    /// its bar, which mutes it. Both hands play the lane's one list of events.
-    order: Vec<(usize, usize, Option<Hand>)>,
+    /// Each bar's notes, from the part of the hand its bar is in, by onset.
+    order: Vec<Cue>,
     /// Notes struck so far.
     struck: usize,
     /// The lane's draws of the song's noise.
@@ -801,14 +812,22 @@ impl Cues {
         noise: NoiseStream,
         sr: u32,
     ) -> Self {
-        let order = (window
-            .tile(&part(score, lane, Hand::First).onsets(sr))
-            .into_iter())
-        .map(|(at, bar, i)| {
-            let plays = form.plays(bar);
-            (at, i, plays.strikes(lane).then(|| plays.hand()))
-        })
-        .collect();
+        let mut order: Vec<Cue> = (Hand::ALL.into_iter())
+            .flat_map(|hand| {
+                let tiled = window.tile(&part(score, lane, hand).onsets(sr));
+                (tiled.into_iter()).filter_map(move |(at, bar, event)| {
+                    let plays = form.plays(bar);
+                    (plays.hand() == hand).then(|| Cue {
+                        at,
+                        hand,
+                        event,
+                        sounds: plays.strikes(lane),
+                    })
+                })
+            })
+            .collect();
+        // a bar's notes are one hand's, so no two hands' share an onset
+        order.sort_by_key(|cue| (cue.at, cue.event));
         Self {
             order,
             struck: 0,
@@ -831,13 +850,18 @@ impl Cues {
         voice: Option<&dyn Fn(usize) -> f32>,
         sr: u32,
     ) {
-        while let Some(&(at, i, hand)) = self.order.get(self.struck)
+        while let Some(&Cue {
+            at,
+            hand,
+            event,
+            sounds,
+        }) = self.order.get(self.struck)
             && at < to
         {
-            let voice = voice.filter(|_| hand.is_some());
-            let part = &parts[hand.unwrap_or(Hand::First) as usize];
+            let voice = voice.filter(|_| sounds);
+            let part = &parts[hand as usize];
             if voice.is_some() || matches!(part, Part::Hits { .. }) {
-                let (snippet, gain) = part.note(i, &mut self.noise, sr);
+                let (snippet, gain) = part.note(event, &mut self.noise, sr);
                 if let Some(voice) = voice {
                     ring.add(at - from, &snippet, gain * voice(at));
                 }
@@ -1355,7 +1379,7 @@ mod tests {
         let (_, kept) = latched(seed, busy, &[], bars[bars.len() - 1]);
         let onsets: Vec<usize> = (plain_song(seed, 0, busy, SAMPLE_RATE).cues[drums()].order)
             .iter()
-            .map(|&(at, ..)| at)
+            .map(|cue| cue.at)
             .collect();
         // a bar whose latch a hit of the bar before still rings over, alone
         // until the bar's own first hit, the bar before not the song's first,
@@ -1393,7 +1417,7 @@ mod tests {
                 // whose latest sits a sixteenth or more before it
                 let window = samples_at(song.score.beat_s() / 8.0, SAMPLE_RATE);
                 for (lane, cues) in Lane::ALL.iter().zip(&song.cues) {
-                    for &(at, ..) in &cues.order {
+                    for &Cue { at, .. } in &cues.order {
                         // the song's end line too, the next song's first
                         let line = song
                             .window
@@ -1430,7 +1454,7 @@ mod tests {
         ] {
             let song = Song::new(seed, 0, controls, SAMPLE_RATE).at_levels(UNITY);
             let strikes: Vec<usize> = pad
-                .map(|i| song.cues[i].order.iter().map(|&(at, ..)| at).collect())
+                .map(|i| song.cues[i].order.iter().map(|cue| cue.at).collect())
                 .unwrap_or_default();
             assert_eq!(bar_frames(seed, 0, controls), strikes, "seed {seed}");
         }
@@ -1587,8 +1611,8 @@ mod tests {
                     words.extend(song.window.bars.iter().map(|&b| b as u64));
                     for cues in &song.cues {
                         words.push(cues.order.len() as u64);
-                        for &(at, i, _) in &cues.order {
-                            words.extend([at as u64, i as u64]);
+                        for &Cue { at, event, .. } in &cues.order {
+                            words.extend([at as u64, event as u64]);
                         }
                     }
                 }
@@ -1627,8 +1651,8 @@ mod tests {
         // tail
         let bar = (1..lines.len() - 1)
             .find(|&bar| {
-                (whole.cues[bass].order.iter()).any(|&(at, i, _)| {
-                    let ring = samples_at(whole.score.bass[i].dur, SAMPLE_RATE);
+                (whole.cues[bass].order.iter()).any(|&Cue { at, event, .. }| {
+                    let ring = samples_at(whole.score.bass[event].dur, SAMPLE_RATE);
                     at < lines[bar] && at + ring > lines[bar]
                 })
             })
@@ -1642,8 +1666,8 @@ mod tests {
             muted.window.bars[bar + 1] - anticipation,
         );
         let in_bar: Vec<(usize, bool)> = (muted.cues[bass].order.iter())
-            .filter(|&&(at, ..)| (latch..next).contains(&at))
-            .map(|&(at, _, hand)| (at, hand.is_none()))
+            .filter(|cue| (latch..next).contains(&cue.at))
+            .map(|cue| (cue.at, !cue.sounds))
             .collect();
         assert!(
             !in_bar.is_empty() && in_bar.iter().all(|&(_, m)| m),
@@ -1664,10 +1688,10 @@ mod tests {
         );
     }
 
-    /// A bar the form hands on strikes the comp's notes on its song's second
-    /// instrument, and moves nothing before its first.
+    /// A bar the form hands on strikes its song's second comp, its notes on
+    /// its instrument, and moves nothing before its first.
     #[test]
-    fn a_handed_bar_strikes_the_comp_on_its_songs_second_instrument() {
+    fn a_handed_bar_strikes_its_songs_second_comp() {
         let (seed, c) = (3, Controls::default());
         let comp = index(Lane::Comp);
         let mut form = Form::plain();
@@ -1676,44 +1700,53 @@ mod tests {
             form.plays_mut(bar).set_hand(Hand::Second);
         }
         let mut song = Song::with_form(seed, 0, c, form, SAMPLE_RATE).at_levels(UNITY);
-        let [first, second] = song.score.comp_instruments;
-        assert_ne!(first, second, "seed {seed} draws one comp instrument");
+        let [first, second] = &song.score.comps;
+        assert_ne!(
+            first.instrument, second.instrument,
+            "seed {seed} draws one comp instrument"
+        );
         let anticipation = samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let bars = song.window.bars.clone();
         let (latch, next) = (
             bars[handed.start] - anticipation,
             bars[handed.end] - anticipation,
         );
-        let hands: Vec<(usize, Option<Hand>)> = (song.cues[comp].order.iter())
-            .map(|&(at, _, hand)| (at, hand))
-            .collect();
-        assert!(
-            hands.iter().any(|&(at, _)| (latch..next).contains(&at)),
-            "no comp note in the handed bars"
-        );
-        for &(at, hand) in &hands {
-            let want = if (latch..next).contains(&at) {
+        let in_span = |at: usize| (latch..next).contains(&at);
+        let cues = &song.cues[comp].order;
+        for cue in cues {
+            let want = if in_span(cue.at) {
                 Hand::Second
             } else {
                 Hand::First
             };
-            assert_eq!(hand, Some(want), "the comp note at {at}");
+            assert_eq!(cue.hand, want, "the comp note at {}", cue.at);
         }
+        // the span strikes the second comp's notes, not the first's
+        let span_of = |hand| -> Vec<usize> {
+            let onsets = part(&song.score, Lane::Comp, hand).onsets(SAMPLE_RATE);
+            (song.window.tile(&onsets).into_iter())
+                .map(|(at, _, _)| at)
+                .filter(|&at| in_span(at))
+                .collect()
+        };
+        let struck: Vec<usize> = (cues.iter().map(|cue| cue.at))
+            .filter(|&at| in_span(at))
+            .collect();
+        assert!(!struck.is_empty(), "no comp note in the handed bars");
+        assert_eq!(struck, span_of(Hand::Second), "the span's notes");
+        assert_ne!(
+            struck,
+            span_of(Hand::First),
+            "the span struck the first comp's notes"
+        );
         let mut whole = plain_song(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
-        let first_handed = (hands.iter().map(|&(at, _)| at))
-            .find(|&at| at >= latch)
-            .expect("a handed note");
         let to = bars[handed.end];
         let [got, want] = [&mut song, &mut whole].map(|song| play_to(song, to)[comp].clone());
-        assert_eq!(
-            got[..first_handed],
-            want[..first_handed],
-            "a bar before the hand moved"
-        );
+        assert_eq!(got[..latch], want[..latch], "a bar before the hand moved");
         assert_ne!(
-            got[first_handed..to],
-            want[first_handed..to],
-            "the handed bars played the first instrument"
+            got[latch..to],
+            want[latch..to],
+            "the handed bars played the first comp"
         );
     }
 
@@ -1781,11 +1814,12 @@ mod tests {
                 ending_mid_loop +=
                     usize::from(!(form.lead_in() + form.bars()).is_multiple_of(GEN_LOOP_BARS));
                 for (lane, cues) in Lane::ALL.iter().zip(&song.cues) {
-                    let late = cues
-                        .order
-                        .iter()
-                        .find(|&&(at, ..)| at + anticipation >= song.window.len);
-                    assert_eq!(late, None, "seed {seed} {lane:?}: a note of the next bar");
+                    let late =
+                        (cues.order.iter()).find(|cue| cue.at + anticipation >= song.window.len);
+                    assert!(
+                        late.is_none(),
+                        "seed {seed} {lane:?}: a note of the next bar"
+                    );
                 }
             }
         }

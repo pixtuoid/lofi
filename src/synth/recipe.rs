@@ -115,8 +115,8 @@ pub(crate) fn part(score: &Score, lane: Lane, hand: Hand) -> Part<'_> {
             sound,
         },
         Lane::Comp => Part::Notes {
-            events: &score.comp,
-            voice: score.comp_instruments[hand as usize].voice(),
+            events: &score.comps[hand as usize].notes,
+            voice: score.comps[hand as usize].instrument.voice(),
             recipe: |sound| sound.comp,
             sound,
         },
@@ -212,8 +212,8 @@ mod tests {
     }
 
     /// The lead plays each note on the instrument its song drew, whichever its
-    /// pool holds and whichever hand the bar is in; the comp on its song's
-    /// instrument in that hand.
+    /// pool holds and whichever hand the bar is in; the comp, in each hand,
+    /// that hand's comp's notes on its instrument.
     #[test]
     fn a_part_plays_its_songs_instrument() {
         use crate::compose::{Instrument, compose};
@@ -243,37 +243,22 @@ mod tests {
             }
             let pool = style.writing.comp.instruments;
             for (&(first, _), &(second, _)) in pool.iter().zip(pool.iter().cycle().skip(1)) {
-                let score = Score {
-                    comp_instruments: [first, second],
-                    ..compose(style, 0)
-                };
+                let mut score = compose(style, 0);
+                for (comp, instrument) in score.comps.iter_mut().zip([first, second]) {
+                    comp.instrument = instrument;
+                }
                 let lane = Lane::Comp;
                 for (hand, instrument) in Hand::ALL.into_iter().zip([first, second]) {
                     assert!(
                         plays(&score, lane, hand, instrument),
                         "{style:?}'s {lane:?} in {hand:?} left its {instrument:?}"
                     );
-                }
-            }
-        }
-    }
-
-    /// Both hands of a lane play its one list of events, which the stream's
-    /// cues index whichever hand a bar is in: a part written for one hand's
-    /// instrument fails here before it strikes the wrong notes.
-    #[test]
-    fn both_hands_play_a_lanes_one_list_of_events() {
-        use crate::compose::compose;
-        use crate::dsp::SAMPLE_RATE;
-        for style in crate::style::STYLES {
-            for seed in 0..8 {
-                let score = compose(style, seed);
-                for lane in Lane::ALL {
-                    let [first, second] = Hand::ALL.map(|hand| part(&score, lane, hand));
-                    assert_eq!(
-                        first.onsets(SAMPLE_RATE),
-                        second.onsets(SAMPLE_RATE),
-                        "{style:?} seed {seed}'s {lane:?}"
+                    let Part::Notes { events, .. } = part(&score, lane, hand) else {
+                        panic!("{lane:?} plays notes");
+                    };
+                    assert!(
+                        std::ptr::eq(events, score.comps[hand as usize].notes.as_slice()),
+                        "{style:?}'s {lane:?} in {hand:?} plays another hand's notes"
                     );
                 }
             }

@@ -233,7 +233,7 @@ fn a_lead_sings_over_its_comp_and_less_in_sleep() {
     // a rolled shell's two notes and the comp's lag stay inside their eighth
     let strikes = |s: &Score| {
         let eighth = s.beat_s() * EIGHTH_BEATS;
-        let eighths: BTreeSet<usize> = s.comp.iter().map(|n| (n.at / eighth) as usize).collect();
+        let eighths: BTreeSet<usize> = (s.comps[Hand::First as usize].notes.iter()).map(|n| (n.at / eighth) as usize).collect();
         eighths.len()
     };
     for style in STYLES {
@@ -335,7 +335,7 @@ fn every_instrument_draws_its_pools_weight() {
         (
             "comp",
             |s| s.writing.comp.instruments,
-            |s| s.comp_instruments[Hand::First as usize],
+            |s| s.comps[Hand::First as usize].instrument,
         ),
     ];
     for style in STYLES {
@@ -369,7 +369,7 @@ fn a_songs_second_comp_instrument_is_another_of_its_pools() {
         let pool = style.writing.comp.instruments;
         let total: u32 = pool.iter().map(|&(_, weight)| weight).sum();
         let songs: Vec<[Instrument; 2]> = (0..SEEDS)
-            .map(|seed| compose(style, seed).comp_instruments)
+            .map(|seed| compose(style, seed).comps.map(|comp| comp.instrument))
             .collect();
         for [first, second] in &songs {
             if pool.len() == 1 {
@@ -400,6 +400,24 @@ fn a_songs_second_comp_instrument_is_another_of_its_pools() {
                 "{}'s second comp drew {instrument:?} {n}/{SEEDS} vs p={p:.2}",
                 style.name
             );
+        }
+    }
+}
+
+/// A song's second comp, on another instrument, plays a part of its own;
+/// where the pool holds one instrument it is the first, notes and all, so the
+/// song's comp never changes.
+#[test]
+fn a_songs_second_comp_writes_a_part_of_its_own() {
+    for style in STYLES {
+        let one = style.writing.comp.instruments.len() == 1;
+        for seed in 0..64 {
+            let [first, second] = compose(style, seed).comps;
+            if one {
+                assert_eq!(first, second, "{}'s seed {seed}", style.name);
+            } else {
+                assert_ne!(first.notes, second.notes, "{}'s seed {seed}", style.name);
+            }
         }
     }
 }
@@ -520,7 +538,8 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
     let loop_s = s.loop_secs();
     let bar_s = s.bar_s();
     let bar_of = |at: f32| ((at / bar_s) as usize).min(GEN_LOOP_BARS - 1);
-    for &Note { at, vel, .. } in s.sparkle.iter().chain(s.comp.iter()).chain(s.bass.iter()) {
+    let comps = s.comps.iter().flat_map(|comp| &comp.notes);
+    for &Note { at, vel, .. } in s.sparkle.iter().chain(comps).chain(s.bass.iter()) {
         assert!(
             at >= 0.0 && at < loop_s,
             "seed {seed}: event at {at} outside loop {loop_s}"
@@ -537,7 +556,7 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
         );
         assert!(gain > 0.0 && gain <= 1.5, "seed {seed}: drum gain {gain}");
     }
-    for &Note { at, midi: note, .. } in &s.comp {
+    for &Note { at, midi: note, .. } in s.comps.iter().flat_map(|comp| &comp.notes) {
         let bar = bar_of(at);
         let chord = s.bar_chords[bar];
         let ninth_pc = (h.bars[bar].root_pc + 2) % 12;
@@ -872,26 +891,27 @@ fn a_shell_is_a_chords_third_and_seventh() {
 #[test]
 fn hiphops_comp_plays_rolled_shell_pairs() {
     for seed in 0..SWEEP {
-        let s = compose(&HIPHOP, seed);
-        assert_eq!(s.comp.len() % 2, 0, "seed {seed}: unpaired shell note");
-        for pair in s.comp.chunks(2) {
-            let (a, b) = (pair[0], pair[1]);
-            let roll = b.at - a.at;
-            // a difference of two f32 onsets is off by at most an ulp of the later
-            let ulp = b.at * f32::EPSILON;
-            assert!(
-                (ROLL.base - ulp..=ROLL.hi() + ulp).contains(&roll),
-                "seed {seed}: shell roll {roll}s outside the hand's range"
-            );
-            assert!(
-                b.vel < a.vel,
-                "seed {seed}: the rolled upper voice rides softer"
-            );
-            assert_ne!(
-                a.midi % 12,
-                b.midi % 12,
-                "seed {seed}: shell voices collapsed"
-            );
+        for comp in compose(&HIPHOP, seed).comps {
+            assert_eq!(comp.notes.len() % 2, 0, "seed {seed}: unpaired shell note");
+            for pair in comp.notes.chunks(2) {
+                let (a, b) = (pair[0], pair[1]);
+                let roll = b.at - a.at;
+                // a difference of two f32 onsets is off by at most an ulp of the later
+                let ulp = b.at * f32::EPSILON;
+                assert!(
+                    (ROLL.base - ulp..=ROLL.hi() + ulp).contains(&roll),
+                    "seed {seed}: shell roll {roll}s outside the hand's range"
+                );
+                assert!(
+                    b.vel < a.vel,
+                    "seed {seed}: the rolled upper voice rides softer"
+                );
+                assert_ne!(
+                    a.midi % 12,
+                    b.midi % 12,
+                    "seed {seed}: shell voices collapsed"
+                );
+            }
         }
     }
 }
@@ -971,22 +991,22 @@ fn every_seed_composes_the_score_it_did() {
     for style in STYLES {
         for seed in 0..8 {
             let s = compose(style, seed);
+            let notes = |notes: &[Note]| -> Vec<u64> {
+                (notes.iter())
+                    .flat_map(|&Note { at, midi, vel, dur }| {
+                        [
+                            u64::from(at.to_bits()),
+                            u64::from(midi),
+                            u64::from(vel.to_bits()),
+                            u64::from(dur.to_bits()),
+                        ]
+                    })
+                    .collect()
+            };
+            let [first, second] = &s.comps;
             words.push(u64::from(s.bpm.to_bits()));
-            for lane in [&s.sparkle, &s.comp, &s.bass] {
-                for &Note {
-                    at,
-                    midi: note,
-                    vel,
-                    dur,
-                } in lane
-                {
-                    words.extend([
-                        u64::from(at.to_bits()),
-                        u64::from(note),
-                        u64::from(vel.to_bits()),
-                        u64::from(dur.to_bits()),
-                    ]);
-                }
+            for lane in [&s.sparkle, &first.notes, &s.bass] {
+                words.extend(notes(lane));
             }
             for &Hit { at, kind, gain } in &s.drums {
                 words.extend([
@@ -1002,12 +1022,13 @@ fn every_seed_composes_the_score_it_did() {
             }
             words.extend(s.bar_chords.iter().flatten().map(|&n| u64::from(n)));
             words.push(s.lead_instrument as u64);
-            words.extend(s.comp_instruments.map(|i| i as u64));
+            words.extend(s.comps.iter().map(|comp| comp.instrument as u64));
             words.extend(s.kit.factors().map(|f| u64::from(f.to_bits())));
+            words.extend(notes(&second.notes));
         }
     }
     let h = fnv1a(words);
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0xa53e_bfa6_89af_443c;
+const EVERY_SEED_GOLDEN: u64 = 0x0d02_3a36_80d9_6f2e;

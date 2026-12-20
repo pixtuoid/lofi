@@ -1,8 +1,9 @@
 //! A song's FORM: which layers strike in each bar of the window a song cuts
-//! from its tiled loop, which of its comp's instruments plays there, and how
-//! its edges fade or filter. The grammar's weights are the measured corpora's
+//! from its tiled loop, which of its song's two comps plays there, and how its
+//! edges fade or filter. The grammar's weights are the measured corpora's
 //! (LOFI-BIBLE R11); a layer only ever drops out over the loop, and a hand
-//! only changes the comp's instrument, so a form adds nothing to the music.
+//! only picks which of its score's comps plays, so a form adds nothing to the
+//! music.
 
 use std::fmt;
 use std::num::NonZeroUsize;
@@ -54,7 +55,7 @@ impl Layer {
 }
 
 /// Which layers strike in one bar, each at its index in [`Layer::ALL`], and
-/// which of its song's instruments the comp plays on there.
+/// which of its song's comps plays there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Plays {
     layers: [bool; Layer::ALL.len()],
@@ -90,12 +91,12 @@ impl Plays {
         self.layers[layer as usize]
     }
 
-    /// Whether every layer strikes, whichever instrument the comp is on.
+    /// Whether every layer strikes, whichever comp plays.
     pub(crate) fn whole(self) -> bool {
         self.layers == Self::ALL.layers
     }
 
-    /// Which of its song's instruments the comp plays on.
+    /// Which of its song's comps plays.
     pub(crate) const fn hand(self) -> Hand {
         self.hand
     }
@@ -372,7 +373,7 @@ pub fn spans_a_form<'a>(forms: impl IntoIterator<Item = &'a Form>) -> Result<(),
 }
 
 /// Each part's bar count, then each layer out in it as the bars it is out,
-/// then the one run of bars the comp plays on its second instrument:
+/// then the one run of bars its song's second comp plays:
 /// `intro 4: drums 0-3 · body 40: bass 20-27 · outro 4 fade · handed 20-27`.
 impl fmt::Display for Form {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -586,8 +587,8 @@ const LEAD_ENTRIES: [(Entry, u32); 4] = [
 /// 16 bars mid-body (the PR that made this rule holds the read).
 const LEAD_REST_P: f32 = 0.75;
 
-/// The comp passes to its song's second instrument for the thinning's span
-/// with this chance, and keeps it to the song's end with `HAND_KEPT_P`
+/// A song hands its comp to its second for the thinning's span with this
+/// chance, and keeps it there to the song's end with `HAND_KEPT_P`
 /// (opinion): of the four references Logic Pro split into instruments, three
 /// move a harmony instrument in or out within a minute, one passing the chords
 /// on for good and one handing them back (the PR that made this rule holds
@@ -856,8 +857,8 @@ mod tests {
 
     /// The lead enters on a line: with the intro, with the body, or a
     /// statement or a phrase into it; after that it leaves only for the
-    /// thinning's span. The comp plays the whole body, passing to its
-    /// song's second instrument for that span, or from it to the song's end.
+    /// thinning's span. The comp plays the whole body, handed to its song's
+    /// second comp for that span, or from it to the song's end.
     #[test]
     fn the_lead_and_the_comp_move_on_the_bodys_lines() {
         let (mut with_intro, mut late, mut rests, mut handed, mut kept) = (0, 0, 0, 0, 0);

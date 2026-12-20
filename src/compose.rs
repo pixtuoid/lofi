@@ -98,8 +98,8 @@ impl Instrument {
     }
 }
 
-/// Which of its song's two comp instruments plays a bar: the one the song
-/// opens on, or the one the form hands the comp to, as a thinner core may
+/// Which of its song's two comps plays a bar: the one the song opens on, or
+/// the one the form hands the comp to, as a thinner core may
 /// replace "the brassy harmony with a lighter plucked one" (Fields-Meyer
 /// 2025, p.131).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +152,14 @@ pub(super) struct Note {
     pub(super) dur: f32,
 }
 
+/// One of a song's comps: the instrument it plays on, and the part written
+/// for it.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Comp {
+    pub(super) instrument: Instrument,
+    pub(super) notes: Vec<Note>,
+}
+
 /// One drum hit: when it lands, in seconds into the loop, its drum and its
 /// gain.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -171,16 +179,16 @@ pub struct Score {
     pub(super) bar_chords: [[u8; 4]; GEN_LOOP_BARS],
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    pub(super) comp: Vec<Note>,
+    /// Its two comps, at each [`Hand`]'s index: the second on another of its
+    /// pool's instruments, with a part of its own, or where the pool holds
+    /// one instrument, the first again.
+    pub(super) comps: [Comp; 2],
     pub(super) drums: Vec<Hit>,
     /// The bass lane, as its style's [`BassStyle`] plays it: a line's notes,
     /// or a pedal's tonic struck each bar and held through it.
     pub(super) bass: Vec<Note>,
     /// Which instrument sings the lead.
     pub(super) lead_instrument: Instrument,
-    /// The instruments the comp plays on, at each [`Hand`]'s index: another
-    /// of its pool's in the second, or where the pool holds one, that one.
-    pub(super) comp_instruments: [Instrument; 2],
     /// The kit the drums play.
     pub(super) kit: Kit,
     /// [`Harmony`]'s tonic, which the pedal holds and the scorecard's batch
@@ -244,7 +252,7 @@ impl Score {
 
     /// Display name of the instrument the comp opens on in this score.
     pub fn comp_instrument_name(&self) -> &'static str {
-        self.comp_instruments[Hand::First as usize].name()
+        self.comps[Hand::First as usize].instrument.name()
     }
 
     /// Display names of the instruments this score's style draws its lead
@@ -1688,31 +1696,43 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let bpm = writing.bpm.draw(&mut stream(Stage::Tempo)).round();
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
-    let comp = comp(
-        &mut stream(Stage::Comp),
-        &harmony.bars,
-        &writing.comp,
-        beat_s,
-    );
+    let mut comp_rng = stream(Stage::Comp);
+    let comp_notes = comp(&mut comp_rng, &harmony.bars, &writing.comp, beat_s);
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
     let bass = bass(&mut stream(Stage::Bass), &harmony, &writing.bass, beat_s);
     let lead_instrument = kind(
         stream(Stage::LeadInstrument).unit(),
         writing.lead.instruments,
     );
-    let comp_instruments =
+    let [first, second] =
         comp_instruments(&mut stream(Stage::CompInstrument), writing.comp.instruments);
+    // the second comp's part is written after the first's, whose draws hold;
+    // one on the first's instrument is the first
+    let second_notes = if second == first {
+        comp_notes.clone()
+    } else {
+        comp(&mut comp_rng, &harmony.bars, &writing.comp, beat_s)
+    };
+    let comps = [
+        Comp {
+            instrument: first,
+            notes: comp_notes,
+        },
+        Comp {
+            instrument: second,
+            notes: second_notes,
+        },
+    ];
     let kit = (writing.kit).map_or(Kit::UNIT, |kit| kit.draw(&mut stream(Stage::Kit)));
     let score = Score {
         style,
         bpm,
         bar_chords: harmony.bars.map(|c| c.notes),
         sparkle,
-        comp,
+        comps,
         drums,
         bass,
         lead_instrument,
-        comp_instruments,
         kit,
         tonic_pc: harmony.tonic_pc,
     };
