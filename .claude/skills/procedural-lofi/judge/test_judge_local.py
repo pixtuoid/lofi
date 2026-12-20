@@ -212,12 +212,12 @@ class Publishing(unittest.TestCase):
                 },
                 "sleep": {"refs": "/refs/sleep", "lufs": -30.0, "fad_calibration": {"Another-Artist-Slow.mp3": 0.3}},
             },
-            "table": "take dCE\nhiphop_empty_hiphop_000 +0.01\nnearest Some-Artist-Some-Title, Another-Artist-Slow",
+            "table": "take dFAD\nhiphop_empty_hiphop_000 +0.01\nnearest Some-Artist-Some-Title, Another-Artist-Slow",
             "overall": "PASS",
         }
         got = published(record, self.CORPORA)
         self.assertEqual(got["outcome"], "PASS")
-        self.assertEqual(got["table"], "take dCE\nhiphop_empty_hiphop_000 +0.01\nnearest hiphop#0, sleep#0")
+        self.assertEqual(got["table"], "take dFAD\nhiphop_empty_hiphop_000 +0.01\nnearest hiphop#0, sleep#0")
         self.assertEqual(
             got["record"],
             {

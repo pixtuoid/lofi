@@ -79,7 +79,7 @@ fn run_circular(x: &[f64], filter: &[Biquad]) -> Vec<f64> {
     y
 }
 
-/// Stereo `frames` as the one mono a spectrum and the mono judges read:
+/// Stereo `frames` as the one mono a spectrum and the judge read:
 /// (L + R) / 2, as `ab_judge.py`'s `mono` folds a take, so a centred frame
 /// reads its left channel exactly.
 pub fn fold(frames: &[Frame]) -> Vec<f32> {

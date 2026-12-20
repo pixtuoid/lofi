@@ -38,9 +38,9 @@ is opinion (the commit that removed them holds the run).
 
 Per-song FAD over fadtk (https://github.com/microsoft/fadtk, MIT), the
 method of https://arxiv.org/abs/2311.01616 (ICASSP 2024):
-- A distance no listener trained, so it guards the genre and judges no
-  taste, which is the scorecard's and the owner's blind listen's
-  (`verdict.judged`).
+- A distance no listener trained, so it guards the genre (`verdict.judged`)
+  and judges no taste, which is the scorecard's and the owner's blind
+  listen's.
 - Each style's corpus is the most viewed of a Lofi Girl playlist of its own
   (its manifest), so this distance guards a take against drifting away from
   its style's real lofi. A change steers by its style's measures on
@@ -104,10 +104,8 @@ RESAMPLE = {
 }
 
 # the floor every take gets before anything scores it: white noise over both
-# engines' numerical floors, which the embedding hears (6fee79e's gain proof:
-# FAD lost 28/35 day and 25/34 night pairs to a floor the music moved
-# against) and a listener
-# can't (inaudible is opinion). It was calibrated at this RMS in dBFS
+# engines' numerical floors, which the embedding hears (6fee79e's gain proof)
+# and a listener can't (inaudible is opinion). It was calibrated at this RMS in dBFS
 # under takes at this integrated loudness, lofi_audition's `TARGET_LUFS` then,
 # and keeps that distance under each take's own loudness: the engines'
 # numerical floors scale with the music, and a pure gain change must move a
