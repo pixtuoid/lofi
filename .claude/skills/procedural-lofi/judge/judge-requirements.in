@@ -1,7 +1,6 @@
 # The judge's direct pins. judge-requirements.txt locks them, transitive
 # dependencies and hashes included, for every platform; SKILL.md's step 5 and
 # modal_judge.py's image install it, and build from it, with hashes required.
-audiobox_aesthetics==0.0.4
 fadtk==1.1.0
 huggingface_hub==0.36.2
 # fadtk 1.1.0 pins numpy<2
@@ -15,6 +14,3 @@ scipy==1.17.1
 soundfile==0.14.0
 torch==2.14.1
 torchaudio==2.11.0
-# the release TuneJury's environment pins, which MERT's remote code loads under
-# (https://github.com/yonghyunk1m/TuneJury/blob/9dd8ea3e4a72f358ce311a6a856194ca6932c89e/environment.yml)
-transformers==4.57.6

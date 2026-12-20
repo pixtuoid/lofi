@@ -198,7 +198,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    or ship. A change to a shipped sound renders it at the merge-base (`git merge-base origin/main HEAD`) into `DIR/base` and at
    the branch into `DIR/cand`, DIR durable and outside the repo (`~/Developer/pixtuoid/lofi-listen/<change>`),
    each from a clean tree with its `git rev-parse HEAD` in `DIR/{base,cand}/COMMIT`, and
-   `ab_judge.py` gates them (its header holds each measure's blind spots; `verdict.judged` holds the verdict rule)
+   `ab_judge.py` gates them (its header holds FAD's blind spots; `verdict.judged` holds the verdict rule)
    against REFS, which holds each style's private corpus at REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never
    committed), from a venv outside the repo, set up once; CI's `judge.yml` renders the same batch and
    judges it on Modal (`judge/modal_judge.py`) for every PR that changes the render:
@@ -207,12 +207,12 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    uvx --from "uv==$(sed -nE 's/^uv==([^ ]+).*/\1/p' $S/judge/modal-requirements.txt)" uv pip install --python $J/bin/python --require-hashes -r $L --build-constraints $L --require-build-hashes
    $J/bin/python $S/scripts/ab_judge.py DIR --refs REFS
    ```
-   The owner's blind listen is optional and, when given, overrides the judge. A sitting calibrates the
-   judges: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
-   beside it drew, and the judge scoring those same clips measures how often each judge sides with the owner,
+   The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the
+   judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
+   beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
    over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
    judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
-   expected, and `agreement` reads each pair's gains alone:
+   expected, and `agreement` reads each pair's gain alone:
    ```bash
    python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
    (cd $S/judge && uvx --from "modal==$(sed -nE 's/^modal==([^ ]+).*/\1/p' modal-requirements.txt)" modal run modal_judge.py::judge \

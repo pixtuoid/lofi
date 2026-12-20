@@ -1,5 +1,5 @@
 """`ab_judge.py` on Modal's T4s, a shard of the pairs on each, over each
-style's reference corpus and the models two Volumes cache, for a batch this
+style's reference corpus and the model two Volumes cache, for a batch this
 machine uploads unless a third keeps its verdict.
 
 Usage, with modal-requirements.txt's client and a configured token:
@@ -8,7 +8,7 @@ Usage, with modal-requirements.txt's client and a configured token:
                                           Volume's /STYLE
   modal run modal_judge.py::provision     build the caches over each style's
                                           corpus
-  modal run modal_judge.py::check         run every model in this lock's image
+  modal run modal_judge.py::check         run the model in this lock's image
                                           on the warm-up take, offline
   modal run modal_judge.py::judge --batch DIR --base SHA --cand SHA [--out OUT] [--force-score]
                                           judge DIR's base/ and cand/, rendered
@@ -60,16 +60,16 @@ CPU = 2.0
 MEMORY_MIB = 12288
 JUDGE_TIMEOUT_S = 4500
 
-# the rehearsal's limit, ten times its wall time on a T4, which the commit
-# that set it records, so a hung model ends it, not JUDGE_TIMEOUT_S later
-# (opinion)
+# the rehearsal's limit, ten times its wall time on a T4 with the learned
+# panel loaded beside the embedding, which the commit that set it records,
+# so a hung model ends it, not JUDGE_TIMEOUT_S later (opinion)
 REHEARSAL_TIMEOUT_S = 650
 
 # the warm-up pair `build` judges: a take at lofi's own rate (`SAMPLE_RATE`
 # in src/dsp.rs), the one a batch's takes arrive at
 WARMUP_RATE = 44100
-# a few of ab_judge.py's `WINDOW_S` windows, so every judge scores whole ones
-# (opinion)
+# a few of the embedding's 10 s windows (fadtk's
+# `CLAPLaionModel._get_embedding`) (opinion)
 WARMUP_S = 30
 # the noise's RMS: the pair sits louder than any reference, so `Fad` builds
 # its statistics at the quietest reference's level, which every real batch's
@@ -163,9 +163,9 @@ def write_warm(path, gain):
 
 @app.function(gpu="T4", cpu=CPU, memory=MEMORY_MIB, volumes={MODELS: models, REFS: refs}, timeout=JUDGE_TIMEOUT_S)
 def build():
-    """Caches every model, and each style's FAD statistics and the judges'
-    screening on its corpus, by judging a warm-up pair a style as a batch
-    would be judged, online, then measures what it took."""
+    """Caches the model, and each style's FAD statistics on its corpus, by
+    judging a warm-up pair a style as a batch would be judged, online, then
+    measures what it took."""
     warm = Path("/tmp/warm")
     for side, gain in (("base", 1.0), ("cand", WARMUP_CAND_GAIN)):
         for style in STYLES:
@@ -187,14 +187,14 @@ def build():
 @app.function(gpu="T4", cpu=CPU, memory=MEMORY_MIB, timeout=REHEARSAL_TIMEOUT_S, block_network=True, restrict_modal_access=True)
 def rehearse():
     """The judge's environment as this image builds it: `ab_judge.py`'s
-    tests, then its `smoke`, every model on the warm-up take, each a child
+    tests, then its `smoke`, the model on the warm-up take, each a child
     process `took` counts; a failure raises out of the call."""
     started = time.time()
     take = Path("/tmp/smoke.wav")
     write_warm(take, 1.0)
     smoke = (
         "import sys; sys.path.insert(0, sys.argv[1]); import ab_judge, soundfile as sf;"
-        " print('smoke scores:', ab_judge.smoke(*sf.read(sys.argv[2], dtype='float32'), float(sys.argv[3])))"
+        " print('smoke FAD:', ab_judge.smoke(*sf.read(sys.argv[2], dtype='float32'), float(sys.argv[3])))"
     )
     subprocess.run([sys.executable, "-I", f"{REMOTE_SCRIPTS}/test_ab_judge.py"], env=offline(), check=True)
     subprocess.run([sys.executable, "-I", "-c", smoke, REMOTE_SCRIPTS, str(take), str(WARMUP_CAND_GAIN)], env=offline(), check=True)
@@ -278,10 +278,10 @@ def provision():
 @app.local_entrypoint()
 def check():
     """Rehearses the judge in an image built from this checkout's lock, over
-    the cached models, read-only; a failed test or model ends `modal run`
+    the cached model, read-only; a failed test or model ends `modal run`
     non-zero."""
     result = rehearse.with_options(volumes={MODELS: models.with_mount_options(read_only=True)}).remote()
-    print(f"rehearsed: every model ran; wall {result['wall_s']:.0f} s,"
+    print(f"rehearsed: the model ran; wall {result['wall_s']:.0f} s,"
           f" judge CPU {result['cpu_s']:.0f} s, peak RSS {result['peak_rss_mib']:.0f} MiB")
 
 
