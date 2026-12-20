@@ -1,15 +1,15 @@
 //! A song's FORM: which layers strike in each bar of the window a song cuts
 //! from its tiled loop, which of its song's two comps plays there, and how its
 //! edges fade or filter. The grammar's weights are the measured corpora's
-//! (LOFI-BIBLE R11); a layer only ever drops out over the loop, and a hand
-//! only picks which of its score's comps plays, so a form adds nothing to the
-//! music.
+//! (LOFI-BIBLE R11); a layer only ever drops out over the loop, and a
+//! hand-off only picks which of its score's comps plays, so a form adds
+//! nothing to the music.
 
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::ops::Range;
 
-use super::{GEN_LOOP_BARS, Hand, Lane, Stage, chance, kind, pick};
+use super::{Chair, GEN_LOOP_BARS, Lane, Stage, chance, kind, pick};
 
 /// What a form arranges: R11's measured layers, its "keys" band split into
 /// the lead and the comp, which enter and leave apart. The texture is in
@@ -59,19 +59,19 @@ impl Layer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Plays {
     layers: [bool; Layer::ALL.len()],
-    hand: Hand,
+    chair: Chair,
 }
 
 impl Plays {
     pub(crate) const ALL: Self = Self {
         layers: [true; Layer::ALL.len()],
-        hand: Hand::First,
+        chair: Chair::First,
     };
 
     /// The bed alone: the pad's chords over the room.
     const BED: Self = Self {
         layers: [false; Layer::ALL.len()],
-        hand: Hand::First,
+        chair: Chair::First,
     }
     .with(Layer::Pad, true);
 
@@ -97,8 +97,8 @@ impl Plays {
     }
 
     /// Which of its song's comps plays.
-    pub(crate) const fn hand(self) -> Hand {
-        self.hand
+    pub(crate) const fn chair(self) -> Chair {
+        self.chair
     }
 
     /// Whether `lane` strikes: its layer's say, and the room always.
@@ -114,10 +114,10 @@ impl Plays {
         self.layers[layer as usize] = strikes;
     }
 
-    /// Puts the comp in `hand`, for a test of a hand the grammar draws.
+    /// Puts the comp in `chair`, for a test of a hand-off the grammar draws.
     #[cfg(test)]
-    pub(crate) fn set_hand(&mut self, hand: Hand) {
-        self.hand = hand;
+    pub(crate) fn set_chair(&mut self, chair: Chair) {
+        self.chair = chair;
     }
 }
 
@@ -301,8 +301,8 @@ impl Form {
     /// drawn, its body whole, and no edge or dip. A body's drops and an edge
     /// move a groove; with no beat they thin R11's drums-out band further,
     /// which the judge's Empty takes heard as worse and the corpus as no
-    /// closer (the figures are in the commit that made this rule). A hand
-    /// thins nothing, so the comp passes as drawn.
+    /// closer (the figures are in the commit that made this rule). A
+    /// hand-off thins nothing, so the comp passes as drawn.
     pub(crate) fn beatless(mut self) -> Self {
         let body = self.parts()[1].clone();
         for bar in &mut self.plays[body] {
@@ -414,7 +414,7 @@ impl fmt::Display for Form {
             write!(f, " · dip {dip}")?;
         }
         let handed: Vec<usize> = (0..self.bars())
-            .filter(|&b| self.plays[b].hand == Hand::Second)
+            .filter(|&b| self.plays[b].chair == Chair::Second)
             .collect();
         if let (Some(first), Some(last)) = (handed.first(), handed.last()) {
             write!(f, " · handed {first}-{last}")?;
@@ -561,7 +561,7 @@ const DIP_PHRASE: usize = 1;
 
 /// Where the lead enters.
 #[derive(Clone, Copy)]
-enum Entry {
+enum LeadEntry {
     /// With the intro, where its keys play.
     Intro,
     /// This many bars into the body.
@@ -575,11 +575,11 @@ enum Entry {
 /// and the hiphop references' lead stems enter with the beat or 8 or 16 bars
 /// after it, so a phrase late weighs most (the PR that made this rule holds
 /// the read).
-const LEAD_ENTRIES: [(Entry, u32); 4] = [
-    (Entry::Intro, 1),
-    (Entry::Body(0), 1),
-    (Entry::Body(PHRASE_BARS / 2), 1),
-    (Entry::Body(PHRASE_BARS), 2),
+const LEAD_ENTRIES: [(LeadEntry, u32); 4] = [
+    (LeadEntry::Intro, 1),
+    (LeadEntry::Body(0), 1),
+    (LeadEntry::Body(PHRASE_BARS / 2), 1),
+    (LeadEntry::Body(PHRASE_BARS), 2),
 ];
 
 /// The lead sits out the thinning's span with this chance (opinion): every
@@ -625,7 +625,7 @@ pub(crate) fn arrange(seed: u64) -> Form {
     let long_outro = rng.unit();
     let lead_entry = kind(rng.unit(), &LEAD_ENTRIES);
     let lead_rests = chance(&mut rng, LEAD_REST_P);
-    let hands = chance(&mut rng, HAND_P);
+    let hands_off = chance(&mut rng, HAND_P);
     let hand_kept = chance(&mut rng, HAND_KEPT_P);
 
     let intro_bars = INTRO_BARS[usize::from(long_intro)];
@@ -686,7 +686,7 @@ pub(crate) fn arrange(seed: u64) -> Form {
         }
     }
     // a band through an edge plays every layer, the lead with it
-    if let (Opening::Sparse(_) | Opening::Cold, Entry::Body(bars)) = (opening, lead_entry) {
+    if let (Opening::Sparse(_) | Opening::Cold, LeadEntry::Body(bars)) = (opening, lead_entry) {
         for bar in plays.iter_mut().chain(&mut body[..bars]) {
             bar.set(Layer::Lead, false);
         }
@@ -710,7 +710,7 @@ pub(crate) fn arrange(seed: u64) -> Form {
         }
         Closing::Cold => Outro::Ends(End::Cold),
     };
-    if hands {
+    if hands_off {
         let start = intro.bars() + span.start;
         let end = if hand_kept {
             plays.len()
@@ -718,7 +718,7 @@ pub(crate) fn arrange(seed: u64) -> Form {
             intro.bars() + span.end
         };
         for bar in &mut plays[start..end] {
-            bar.hand = Hand::Second;
+            bar.chair = Chair::Second;
         }
     }
     Form::new(intro, phrases, outro, dip && !dip_phrase_cut, plays)
@@ -855,9 +855,9 @@ mod tests {
         }
     }
 
-    /// The lead enters on a line: with the intro, with the body, or a
-    /// statement or a phrase into it; after that it leaves only for the
-    /// thinning's span. The comp plays the whole body, handed to its song's
+    /// The lead enters on a line: with the intro, with the body, or half a
+    /// phrase or a phrase into it, and an intro the band plays through its
+    /// edge carries it; after that it leaves only for the thinning's span. The comp plays the whole body, handed to its song's
     /// second comp for that span, or from it to the song's end.
     #[test]
     fn the_lead_and_the_comp_move_on_the_bodys_lines() {
@@ -884,7 +884,15 @@ mod tests {
                 "{}",
                 at("the lead plays part of the intro")
             );
-            with_intro += usize::from(leads > 0);
+            if form.entry().is_some() {
+                assert_eq!(
+                    leads,
+                    intro.len(),
+                    "{}",
+                    at("an edged intro drops the lead")
+                );
+            }
+            with_intro += usize::from(form.entry().is_none() && leads > 0);
             for (first, len) in runs(&form, body.clone(), |p| !p.has(Layer::Lead)) {
                 let entry = first == body.start && [PHRASE_BARS / 2, PHRASE_BARS].contains(&len);
                 let rest = span_starts.contains(&first) && first + len == span_end;
@@ -893,10 +901,15 @@ mod tests {
                     "{}",
                     at(&format!("the lead out {first}-{}", first + len - 1))
                 );
+                assert!(
+                    !entry || leads == 0,
+                    "{}",
+                    at("the lead leaves the body's first bars after the intro")
+                );
                 late += usize::from(entry);
                 rests += usize::from(rest);
             }
-            let second = runs(&form, 0..form.bars(), |p| p.hand() == Hand::Second);
+            let second = runs(&form, 0..form.bars(), |p| p.chair() == Chair::Second);
             assert!(second.len() <= 1, "{}", at("the comp passes twice"));
             if let Some(&(first, len)) = second.first() {
                 let end = first + len;
@@ -1037,7 +1050,7 @@ mod tests {
             for p in &form.plays {
                 let bits = Lane::ALL.map(|lane| p.strikes(lane));
                 words.push(bits.iter().fold(0, |w, &b| w << 1 | u64::from(b)));
-                words.push(p.hand() as u64);
+                words.push(p.chair() as u64);
             }
             // an edge's word as it was while a plain end had one
             let edge = |edge: Option<Edge>| edge.map_or(0, |edge| edge as u64 + 1);
@@ -1057,7 +1070,7 @@ mod tests {
         cut.plays[7].set(Layer::Drums, false);
         assert_eq!(cut.to_string(), "intro 0 · body 32: drums 7 · outro 0");
         for bar in &mut cut.plays[8..16] {
-            bar.hand = Hand::Second;
+            bar.chair = Chair::Second;
         }
         assert_eq!(
             cut.to_string(),

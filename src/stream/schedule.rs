@@ -13,7 +13,7 @@ use super::ramp::{Ramp, Shape};
 use super::{BLOCK, LANES, gain_of_db};
 use crate::Controls;
 use crate::compose::{
-    Edge, Form, GEN_LOOP_BARS, HAT_JITTER_S, Hand, Layer, Score, arrange, compose,
+    Chair, Edge, Form, GEN_LOOP_BARS, HAT_JITTER_S, Layer, Score, arrange, compose,
 };
 use crate::compose::{Lane, kicks};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
@@ -534,12 +534,12 @@ impl Song {
             .collect();
         let level_ramp = samples_at(LEVEL_RAMP_BEATS * score.beat_s(), sr);
         let automation = Automation::new(controls, sweep(&form, &window, level_ramp));
-        // a chain reads its lane's recipe, which no hand moves
+        // a chain reads its lane's recipe, which no chair moves
         let chains = Lane::ALL.map(|lane| {
             Chain::new(
                 style,
                 lane,
-                &part(&score, lane, Hand::First),
+                &part(&score, lane, Chair::First),
                 len,
                 &kicks,
                 &automation,
@@ -702,8 +702,8 @@ impl Song {
         let unity = |_: usize| 1.0;
         let edge = self.edge_over(self.played, n, edged);
         for (i, lane) in Lane::ALL.into_iter().enumerate() {
-            let parts = Hand::ALL.map(|hand| part(&self.score, lane, hand));
-            let voice: &dyn Fn(usize) -> f32 = match parts[Hand::First as usize] {
+            let parts = Chair::ALL.map(|chair| part(&self.score, lane, chair));
+            let voice: &dyn Fn(usize) -> f32 = match parts[Chair::First as usize] {
                 Part::Hits { .. } => &hit,
                 _ => &unity,
             };
@@ -717,7 +717,7 @@ impl Song {
                 present.then_some(voice),
                 self.sr,
             );
-            if matches!(parts[Hand::First as usize], Part::Bed { .. }) {
+            if matches!(parts[Chair::First as usize], Part::Bed { .. }) {
                 (self.crackle).strike(
                     self.played,
                     end.min(self.window.len),
@@ -784,8 +784,8 @@ impl Song {
 struct Cue {
     /// Its onset in the song.
     at: usize,
-    /// The hand its bar is in, whose part holds it.
-    hand: Hand,
+    /// The chair its bar is in, whose part holds it.
+    chair: Chair,
     /// Its index into that part's events.
     event: usize,
     /// Whether the form strikes its lane in its bar: it is muted where not.
@@ -795,7 +795,7 @@ struct Cue {
 /// A lane's notes over one song, in the order they sound: the order its
 /// noise is drawn in, whatever the chunking.
 struct Cues {
-    /// Each bar's notes, from the part of the hand its bar is in, by onset.
+    /// Each bar's notes, from the part of the chair its bar is in, by onset.
     order: Vec<Cue>,
     /// Notes struck so far.
     struck: usize,
@@ -812,21 +812,21 @@ impl Cues {
         noise: NoiseStream,
         sr: u32,
     ) -> Self {
-        let mut order: Vec<Cue> = (Hand::ALL.into_iter())
-            .flat_map(|hand| {
-                let tiled = window.tile(&part(score, lane, hand).onsets(sr));
+        let mut order: Vec<Cue> = (Chair::ALL.into_iter())
+            .flat_map(|chair| {
+                let tiled = window.tile(&part(score, lane, chair).onsets(sr));
                 (tiled.into_iter()).filter_map(move |(at, bar, event)| {
                     let plays = form.plays(bar);
-                    (plays.hand() == hand).then(|| Cue {
+                    (plays.chair() == chair).then(|| Cue {
                         at,
-                        hand,
+                        chair,
                         event,
                         sounds: plays.strikes(lane),
                     })
                 })
             })
             .collect();
-        // a bar's notes are one hand's, so no two hands' share an onset
+        // a bar's notes are one chair's, so no two chairs' share an onset
         order.sort_by_key(|cue| (cue.at, cue.event));
         Self {
             order,
@@ -836,14 +836,14 @@ impl Cues {
     }
 
     /// Strikes into `ring`, which starts at frame `from`, each note whose
-    /// onset is before `to`, as `parts` plays it in its hand, at the gain
+    /// onset is before `to`, as `parts` plays it in its chair, at the gain
     /// `voice` gives its onset, or silent if there is no `voice` or the note
     /// is muted: the lane is absent. A silent hit still draws its noise, so no
     /// later hit's draws move; no other note draws any, so it needs no
     /// synthesis.
     fn strike(
         &mut self,
-        parts: &[Part<'_>; Hand::ALL.len()],
+        parts: &[Part<'_>; Chair::ALL.len()],
         from: usize,
         to: usize,
         ring: &mut Ring,
@@ -852,14 +852,14 @@ impl Cues {
     ) {
         while let Some(&Cue {
             at,
-            hand,
+            chair,
             event,
             sounds,
         }) = self.order.get(self.struck)
             && at < to
         {
             let voice = voice.filter(|_| sounds);
-            let part = &parts[hand as usize];
+            let part = &parts[chair as usize];
             if voice.is_some() || matches!(part, Part::Hits { .. }) {
                 let (snippet, gain) = part.note(event, &mut self.noise, sr);
                 if let Some(voice) = voice {
@@ -987,7 +987,12 @@ mod tests {
             for bar in body {
                 let (drawn, beatless) = (drawn.plays(bar), beatless.plays(bar));
                 assert!(beatless.whole(), "{}", at("the body"));
-                assert_eq!(beatless.hand(), drawn.hand(), "{}", at("the comp's hand"));
+                assert_eq!(
+                    beatless.chair(),
+                    drawn.chair(),
+                    "{}",
+                    at("the comp's chair")
+                );
             }
             for bar in intro.chain(outro) {
                 assert_eq!(beatless.plays(bar), drawn.plays(bar), "{}", at("an end"));
@@ -1008,7 +1013,7 @@ mod tests {
             let c = Controls::default().with_daylight(daylight);
             let song = Song::new(1, 0, c, SAMPLE_RATE);
             for (lane, chain) in Lane::ALL.iter().zip(&song.chains) {
-                let room = matches!(part(&song.score, *lane, Hand::First), Part::Bed { .. });
+                let room = matches!(part(&song.score, *lane, Chair::First), Part::Bed { .. });
                 assert_eq!(fades(*lane), !room, "{lane:?} at daylight {daylight}");
                 assert_eq!(matches!(chain, Chain::Room(_)), room, "{lane:?}'s chain");
             }
@@ -1697,7 +1702,7 @@ mod tests {
         let mut form = Form::plain();
         let handed = 8..16;
         for bar in handed.clone() {
-            form.plays_mut(bar).set_hand(Hand::Second);
+            form.plays_mut(bar).set_chair(Chair::Second);
         }
         let mut song = Song::with_form(seed, 0, c, form, SAMPLE_RATE).at_levels(UNITY);
         let [first, second] = &song.score.comps;
@@ -1715,15 +1720,15 @@ mod tests {
         let cues = &song.cues[comp].order;
         for cue in cues {
             let want = if in_span(cue.at) {
-                Hand::Second
+                Chair::Second
             } else {
-                Hand::First
+                Chair::First
             };
-            assert_eq!(cue.hand, want, "the comp note at {}", cue.at);
+            assert_eq!(cue.chair, want, "the comp note at {}", cue.at);
         }
         // the span strikes the second comp's notes, not the first's
-        let span_of = |hand| -> Vec<usize> {
-            let onsets = part(&song.score, Lane::Comp, hand).onsets(SAMPLE_RATE);
+        let span_of = |chair| -> Vec<usize> {
+            let onsets = part(&song.score, Lane::Comp, chair).onsets(SAMPLE_RATE);
             (song.window.tile(&onsets).into_iter())
                 .map(|(at, _, _)| at)
                 .filter(|&at| in_span(at))
@@ -1733,16 +1738,20 @@ mod tests {
             .filter(|&at| in_span(at))
             .collect();
         assert!(!struck.is_empty(), "no comp note in the handed bars");
-        assert_eq!(struck, span_of(Hand::Second), "the span's notes");
+        assert_eq!(struck, span_of(Chair::Second), "the span's notes");
         assert_ne!(
             struck,
-            span_of(Hand::First),
+            span_of(Chair::First),
             "the span struck the first comp's notes"
         );
         let mut whole = plain_song(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
         let to = bars[handed.end];
         let [got, want] = [&mut song, &mut whole].map(|song| play_to(song, to)[comp].clone());
-        assert_eq!(got[..latch], want[..latch], "a bar before the hand moved");
+        assert_eq!(
+            got[..latch],
+            want[..latch],
+            "a bar before the hand-off moved"
+        );
         assert_ne!(
             got[latch..to],
             want[latch..to],

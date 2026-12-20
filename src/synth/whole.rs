@@ -4,7 +4,7 @@ use super::recipe::{Bed, PadTone, Part, part};
 use super::voices::{chord, drum_hit};
 use super::{NoteVoice, SR, n_samples, place, samples_at};
 use crate::compose::kicks;
-use crate::compose::{Hand, Hit, Kit, Lane, Note, Score};
+use crate::compose::{Chair, Hit, Kit, Lane, Note, Score};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, lowpass, white_noise_gain};
 
 /// Scales `buf` to peak at `peak`, and returns the gain it applied.
@@ -339,7 +339,7 @@ pub fn render_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Vec<f32>
 
 /// [`render_lane`], with the gains its peak normalizations applied.
 pub(crate) fn staged_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Staged {
-    let mut staged = render_part(&part(score, lane, Hand::First), score.loop_secs(), rng);
+    let mut staged = render_part(&part(score, lane, Chair::First), score.loop_secs(), rng);
     staged.gains[1] *= brighten(&mut staged.buf);
     if sidechained(lane) {
         sidechain(&mut staged.buf, &kicks(&score.drums));
@@ -407,7 +407,7 @@ mod tests {
     fn a_staged_lane_reaches_the_floor_under_a_kick() {
         let score = crate::compose::compose(&HIPHOP, 0);
         let core = render_part(
-            &part(&score, Lane::Pad, Hand::First),
+            &part(&score, Lane::Pad, Chair::First),
             score.loop_secs(),
             &mut NoiseStream::new(2),
         );
@@ -562,7 +562,7 @@ mod tests {
             .buf
         };
         let rendered = render_part(
-            &part(&score, Lane::Drums, Hand::First),
+            &part(&score, Lane::Drums, Chair::First),
             score.loop_secs(),
             &mut NoiseStream::new(2),
         )
@@ -588,13 +588,13 @@ mod tests {
         let comp = |style: &'static Style, seed, instrument| {
             let [gain_in, _] = style.staging[Lane::Comp as usize];
             let mut score = compose(style, seed);
-            score.comps[Hand::First as usize].instrument = instrument;
+            score.comps[Chair::First as usize].instrument = instrument;
             let Part::Notes {
                 events,
                 voice,
                 recipe,
                 sound,
-            } = part(&score, Lane::Comp, Hand::First)
+            } = part(&score, Lane::Comp, Chair::First)
             else {
                 panic!("the comp plays notes");
             };
@@ -630,7 +630,7 @@ mod tests {
         let score = crate::compose::compose(&HIPHOP, 0);
         for lane in [Lane::Texture, Lane::Pad, Lane::Drums] {
             let core = render_part(
-                &part(&score, lane, Hand::First),
+                &part(&score, lane, Chair::First),
                 score.loop_secs(),
                 &mut NoiseStream::new(2),
             );

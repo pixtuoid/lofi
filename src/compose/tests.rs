@@ -233,7 +233,9 @@ fn a_lead_sings_over_its_comp_and_less_in_sleep() {
     // a rolled shell's two notes and the comp's lag stay inside their eighth
     let strikes = |s: &Score| {
         let eighth = s.beat_s() * EIGHTH_BEATS;
-        let eighths: BTreeSet<usize> = (s.comps[Hand::First as usize].notes.iter()).map(|n| (n.at / eighth) as usize).collect();
+        let eighths: BTreeSet<usize> = (s.comps[Chair::First as usize].notes.iter())
+            .map(|n| (n.at / eighth) as usize)
+            .collect();
         eighths.len()
     };
     for style in STYLES {
@@ -335,7 +337,7 @@ fn every_instrument_draws_its_pools_weight() {
         (
             "comp",
             |s| s.writing.comp.instruments,
-            |s| s.comps[Hand::First as usize].instrument,
+            |s| s.comps[Chair::First as usize].instrument,
         ),
     ];
     for style in STYLES {
@@ -362,13 +364,10 @@ fn every_instrument_draws_its_pools_weight() {
 /// one again.
 #[test]
 fn a_songs_second_comp_instrument_is_another_of_its_pools() {
-    const SEEDS: u64 = 400;
-    // ±3.5σ, as `every_instrument_draws_its_pools_weight` bands its draws
-    const BAND_SIGMAS: f64 = 3.5;
     for style in STYLES {
         let pool = style.writing.comp.instruments;
         let total: u32 = pool.iter().map(|&(_, weight)| weight).sum();
-        let songs: Vec<[Instrument; 2]> = (0..SEEDS)
+        let songs: Vec<[Instrument; 2]> = (0..SHARE_SEEDS)
             .map(|seed| compose(style, seed).comps.map(|comp| comp.instrument))
             .collect();
         for [first, second] in &songs {
@@ -393,11 +392,11 @@ fn a_songs_second_comp_instrument_is_another_of_its_pools() {
                 .iter()
                 .filter(|[_, second]| *second == instrument)
                 .count();
-            let mean = p * SEEDS as f64;
+            let mean = p * SHARE_SEEDS as f64;
             let sd = (mean * (1.0 - p)).sqrt();
             assert!(
                 (n as f64 - mean).abs() <= BAND_SIGMAS * sd,
-                "{}'s second comp drew {instrument:?} {n}/{SEEDS} vs p={p:.2}",
+                "{}'s second comp drew {instrument:?} {n}/{SHARE_SEEDS} vs p={p:.2}",
                 style.name
             );
         }

@@ -98,19 +98,20 @@ impl Instrument {
     }
 }
 
-/// Which of its song's two comps plays a bar: the one the song opens on, or
-/// the one the form hands the comp to, as a thinner core may
+/// Which of its song's two comps plays a bar, as a band seats its first
+/// and second chairs: the one the song opens on, or the one the form hands
+/// the comp to, as a thinner core may
 /// replace "the brassy harmony with a lighter plucked one" (Fields-Meyer
 /// 2025, p.131).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Hand {
+pub(crate) enum Chair {
     First,
     Second,
 }
 
-impl Hand {
-    /// Both hands, each at its index.
-    pub(crate) const ALL: [Hand; 2] = [Hand::First, Hand::Second];
+impl Chair {
+    /// Both chairs, each at its index.
+    pub(crate) const ALL: [Chair; 2] = [Chair::First, Chair::Second];
 }
 
 /// Beats in one bar (4/4).
@@ -179,7 +180,7 @@ pub struct Score {
     pub(super) bar_chords: [[u8; 4]; GEN_LOOP_BARS],
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    /// Its two comps, at each [`Hand`]'s index: the second on another of its
+    /// Its two comps, at each [`Chair`]'s index: the second on another of its
     /// pool's instruments, with a part of its own, or where the pool holds
     /// one instrument, the first again.
     pub(super) comps: [Comp; 2],
@@ -252,7 +253,14 @@ impl Score {
 
     /// Display name of the instrument the comp opens on in this score.
     pub fn comp_instrument_name(&self) -> &'static str {
-        self.comps[Hand::First as usize].instrument.name()
+        self.comps[Chair::First as usize].instrument.name()
+    }
+
+    /// Display name of its second comp's instrument, where that is another:
+    /// the comp plays it over the bars its form hands it on.
+    pub fn second_comp_instrument_name(&self) -> Option<&'static str> {
+        let [first, second] = &self.comps;
+        (second.instrument != first.instrument).then(|| second.instrument.name())
     }
 
     /// Display names of the instruments this score's style draws its lead
