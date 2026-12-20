@@ -956,30 +956,47 @@ mod tests {
         }
     }
 
-    /// A softer pluck sounds darker: its pick's low-pass, unit gain at DC,
-    /// narrows in proportion to its velocity, and white noise through it keeps
-    /// power in proportion to its bandwidth, so a soft pick keeps nearer
-    /// `SOFT / HARD` of a hard one's power than all of it. Summed over two
-    /// octaves, so no one note's noise, which its velocity seeds, decides it.
+    /// A softer pluck sounds darker, whatever its level: its pick's one-pole
+    /// low-pass narrows in proportion to its velocity, and white noise through
+    /// a one-pole low-pass, pole `a`, holds its first difference's power at
+    /// `2(1 - a)` of its own, so a soft pick's share sits nearer `SOFT / HARD`
+    /// of a hard one's than all of it. Read before the comb, which shapes both
+    /// picks alike but out of proportion, by the sums every comb delay back
+    /// that `a_guitar_pick_combs_at_its_share_of_the_pitch_period` pins. Summed
+    /// over two octaves, so no one note's noise, which its velocity seeds,
+    /// decides it.
     #[test]
     fn a_softer_guitar_pluck_sounds_darker() {
         const NOTES: std::ops::RangeInclusive<u8> = 48..=72;
         const SOFT: f32 = 0.3;
         const HARD: f32 = 0.9;
         let nearer = f64::from(SOFT / HARD).sqrt();
-        let power = |vel| -> f64 {
-            NOTES
-                .flat_map(|midi| {
-                    let period = SAMPLE_RATE as f32 / midi_freq(f32::from(midi));
-                    guitar_pick(midi, vel, period as usize, SAMPLE_RATE)
-                })
-                .map(|v| f64::from(v) * f64::from(v))
-                .sum()
+        let brightness = |vel| -> f64 {
+            let (mut slope, mut power) = (0.0, 0.0);
+            for midi in NOTES {
+                let period = SAMPLE_RATE as f32 / midi_freq(f32::from(midi));
+                let len = period as usize;
+                let delay = (GUITAR_PICK_AT * period).round() as usize;
+                let combed = guitar_pick(midi, vel, len, SAMPLE_RATE);
+                let pick: Vec<f64> = (0..len)
+                    .map(|i| {
+                        combed[..=i]
+                            .iter()
+                            .rev()
+                            .step_by(delay)
+                            .map(|&v| f64::from(v))
+                            .sum()
+                    })
+                    .collect();
+                slope += pick.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f64>();
+                power += pick.iter().map(|v| v * v).sum::<f64>();
+            }
+            slope / power
         };
-        let kept = power(SOFT) / power(HARD);
+        let kept = brightness(SOFT) / brightness(HARD);
         assert!(
             kept < nearer,
-            "a pluck at {SOFT} keeps {kept:.3} of the power at {HARD}"
+            "a pluck at {SOFT} keeps {kept:.3} of the brightness at {HARD}"
         );
     }
 
@@ -1083,7 +1100,7 @@ mod tests {
     }
 
     #[test]
-    fn voices_are_pure_finite_and_keep_their_decay_character() {
+    fn instruments_are_pure_finite_and_vibe_outrings_kalimba() {
         let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
         let tail_ratio = |b: &[f32]| {
             let q = b.len() / 4;
