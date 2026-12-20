@@ -14,10 +14,7 @@ from statistics import stdev
 from verdict import (
     ALPHA,
     FAILING,
-    GATES,
     GROUPS,
-    GUARD,
-    JUDGES,
     MIN_UNTIED,
     RANKS,
     SMALL_EFFECT,
@@ -47,20 +44,15 @@ def losses(n):
 
 
 def pair(group, gain=None, style=None):
-    """A pair every judge scores `gain` on, or an identical one, of `style`,
-    or of the style `group` names."""
+    """A pair whose FAD gain is `gain`, or an identical one, of `style`, or
+    of the style `group` names."""
     if gain is None:
         return {"group": group, "style": style or group, "identical": True}
-    return {"group": group, "style": style or group, "identical": False, "gains": dict.fromkeys(JUDGES, gain)}
+    return {"group": group, "style": style or group, "identical": False, "gain": gain}
 
 
 def pairs(group, gains):
     return [pair(group, g) for g in gains]
-
-
-def judge_pair(group, gains, style=None):
-    """A pair each judge scores its own gain on, in `JUDGES`' order."""
-    return {"group": group, "style": style or group, "identical": False, "gains": dict(zip(JUDGES, gains, strict=True))}
 
 
 class SignTest(unittest.TestCase):
@@ -119,8 +111,8 @@ class Verdicts(unittest.TestCase):
         self.assertIsNone(exit_message(result))
 
     def test_alpha_splits_over_the_groups_that_changed(self):
-        # one changed group tests its gates alone
-        one = min_untied(ALPHA / len(GATES))
+        # one changed group is tested alone
+        one = min_untied(ALPHA)
         self.assertEqual(judged(pairs("hiphop", losses(one)), HELD)["overall"], "REGRESSION")
         self.assertEqual(judged(pairs("hiphop", losses(one - 1)), HELD)["overall"], "INSUFFICIENT")
         # two changed groups test twice as many, which a group's one-fewer
@@ -139,11 +131,11 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(result["overall"], "PASS")
 
     def test_too_few_untied_pairs_is_insufficient_never_pass(self):
-        few = min_untied(ALPHA / len(GATES)) - 1
+        few = min_untied(ALPHA) - 1
         self.assertEqual(judged(pairs("hiphop", [1.0] * few), HELD)["overall"], "INSUFFICIENT")
 
     def test_a_detected_regression_outranks_too_few_pairs(self):
-        two = min_untied(ALPHA / (2 * len(GATES)))
+        two = min_untied(ALPHA / 2)
         batch = pairs("hiphop", losses(two)) + pairs("sleep", [1.0] * (two - 1))
         result = judged(batch, HELD)
         self.assertEqual(result["groups"]["sleep"]["verdict"], "INSUFFICIENT")
@@ -154,17 +146,13 @@ class Verdicts(unittest.TestCase):
         self.assertIsNotNone(exit_message(judged(pairs("hiphop", [1.0]), HELD)))
         self.assertIsNone(exit_message(judged(pairs("hiphop", [1.0] * MIN_UNTIED), HELD)))
 
-    def test_a_changed_group_is_tested_on_every_gate(self):
-        result = judged(pairs("hiphop", [1.0] * MIN_UNTIED), HELD)
-        self.assertEqual(set(result["groups"]["hiphop"]["tests"]), set(GATES))
-
 
 class Guard(unittest.TestCase):
     N = MIN_UNTIED * 2
 
     def guarded(self, fad_gain):
         """The verdict on a group whose FAD gain is `fad_gain` on every pair."""
-        return judged([judge_pair("hiphop", (fad_gain,)) for _ in range(self.N)], HELD)
+        return judged(pairs("hiphop", [fad_gain] * self.N), HELD)
 
     def test_the_margin_is_a_small_effect_in_the_held_out_spread(self):
         self.assertAlmostEqual(margin(HELD_ONE), SMALL_EFFECT * stdev(HELD_ONE), places=12)
@@ -172,17 +160,17 @@ class Guard(unittest.TestCase):
     def test_a_move_under_the_margin_passes_and_is_a_dissent(self):
         result = self.guarded(-margin(HELD_ONE) / 2)
         self.assertEqual(result["overall"], "PASS")
-        self.assertEqual(result["dissent"], {"hiphop": [GUARD]})
+        self.assertEqual(result["dissent"], ["hiphop"])
 
     def test_a_move_past_the_margin_is_a_regression_and_no_dissent(self):
         result = self.guarded(-2 * margin(HELD_ONE))
         self.assertEqual(result["overall"], "REGRESSION")
-        self.assertEqual(result["dissent"], {})
+        self.assertEqual(result["dissent"], [])
 
     def test_a_move_toward_the_corpus_passes(self):
         result = self.guarded(margin(HELD_ONE))
         self.assertEqual(result["overall"], "PASS")
-        self.assertEqual(result["dissent"], {})
+        self.assertEqual(result["dissent"], [])
 
 
 class PerStyle(unittest.TestCase):
@@ -197,7 +185,7 @@ class PerStyle(unittest.TestCase):
         held = {"hiphop": HELD_ONE, "sleep": [10 * h for h in HELD_ONE]}
         loss = -2 * margin(HELD_ONE)
         for style, verdict in (("hiphop", "REGRESSION"), ("sleep", "PASS")):
-            batch = [judge_pair("twilight", (loss,), style) for _ in range(self.N)]
+            batch = [pair("twilight", loss, style) for _ in range(self.N)]
             self.assertEqual(judged(batch, held)["overall"], verdict, style)
 
 

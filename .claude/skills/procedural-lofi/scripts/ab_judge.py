@@ -29,10 +29,11 @@ never an objective to maximize: lofi's character (hiss, crackle, roll-off) is
 held by the descriptors and LOFI-BIBLE.md. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
 TuneJury, rated a held-out reference with another style's mixed under it no
-worse than the reference itself on more than 15 % of either style's, the
-share past which ITU-R BS.1534-3 §4.1.2's post-screening excludes an
-assessor; that a style mixture is such an anchor is opinion (the commit that
-removed them holds the run).
+worse than the reference itself on more than 15 % of either style's. ITU-R
+BS.1534-3 §4.1.2's post-screening excludes an assessor who rates the
+mid-range anchor over 90 on more than 15 % of the items; that a judge is
+such an assessor, the mixture such an anchor and "no worse" such a rating
+is opinion (the commit that removed them holds the run).
 
 Per-song FAD over fadtk (https://github.com/microsoft/fadtk, MIT), the
 method of https://arxiv.org/abs/2311.01616 (ICASSP 2024):
@@ -77,7 +78,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 from judge_local import RECORD, environment, merged
 from validate_batch import NAME, Invalid, scored, take_of, validate
-from verdict import GUARD, JUDGES, exit_message, judged
+from verdict import exit_message, judged
 
 # the checkpoint at the revision this judge was ratified on
 LAION_CLAP = (
@@ -103,7 +104,8 @@ RESAMPLE = {
 
 # the floor every take gets before anything scores it: white noise over both
 # engines' numerical floors, which the embedding hears (6fee79e's gain proof:
-# FAD lost 28/35 pairs to a floor the music moved against) and a listener
+# FAD lost 28/35 day and 25/34 night pairs to a floor the music moved
+# against) and a listener
 # can't (inaudible is opinion). It was calibrated at this RMS in dBFS
 # under takes at this integrated loudness, lofi_audition's `TARGET_LUFS` then,
 # and keeps that distance under each take's own loudness: the engines'
@@ -116,8 +118,6 @@ FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
 # the TO-EXPLAIN threshold (opinion)
 TO_EXPLAIN_DB = 3.0
-# each judge's column in the table
-LABELS = {GUARD: "FAD"}
 
 # third octaves on base-2 centres, 1000·2^(k/3) Hz: 20 Hz to 16 kHz
 BANDS_HZ = [1000 * 2 ** (k / 3) for k in range(-17, 13)]
@@ -356,11 +356,10 @@ def smoke(x, sr, quieter):
         wav = torch.from_numpy(mono(take).astype(np.float32))[None]
         return model.get_embedding(torchaudio.transforms.Resample(sr, model.sr, **RESAMPLE)(wav)[0].numpy())
 
-    near = calc_frechet_distance(*calc_embd_statistics(frames(x)), *calc_embd_statistics(frames(x * quieter)))
-    scores = {GUARD: float(near)}
+    near = float(calc_frechet_distance(*calc_embd_statistics(frames(x)), *calc_embd_statistics(frames(x * quieter))))
     if not np.isfinite(near):
-        raise ValueError(f"the judge scored the smoke take {scores}")
-    return scores
+        raise ValueError(f"the judge scored the smoke take {near}")
+    return near
 
 
 def to_explain(pairs):
@@ -406,8 +405,10 @@ def scored_rows(args, names, sides):
         takes_lufs = float(np.median([mono_lufs(*sf.read(d / n, dtype="float32")) for n in taken for _, d in sides]))
         corpora[style] = Fad(args.refs / style, takes_lufs, args.corpus_cache)
     seat = {
-        "judges": {
-            "fad": {"package": version("fadtk"), "embedding": clap().name, "checkpoint": LAION_CLAP},
+        "judge": {
+            "package": version("fadtk"),
+            "embedding": clap().name,
+            "checkpoint": LAION_CLAP,
             "torch": version("torch"),
             "device": str(device),
         },
@@ -432,12 +433,11 @@ def scored_rows(args, names, sides):
             row[side] = describe(x, sr)
             takes[side] = floored(x, name, mono_lufs(x, sr)), sr
         for (side, _), score in zip(sides, fad.score_pair(takes["base"], takes["cand"]), strict=True):
-            row[side]["scores"] = {GUARD: score}
+            row[side]["fad"] = score
         row["bands_delta_db"] = [c - b for b, c in zip(row["base"]["bands_db"], row["cand"]["bands_db"])]
-        b, c = row["base"]["scores"], row["cand"]["scores"]
-        row["deltas"] = {j: c[j] - b[j] for j in c}
+        row["delta"] = row["cand"]["fad"] - row["base"]["fad"]
         # nearer the corpus is better, so a gain is a fall in FAD
-        row["gains"] = {j: -d for j, d in row["deltas"].items()}
+        row["gain"] = -row["delta"]
         print(f"scored {name}", flush=True)
     return {"seat": seat, "rows": rows}
 
@@ -493,9 +493,8 @@ def main():
         members = g["changed"]
         v = {"pairs": len(members), "identical": g["identical"], "gates": group != "all", "verdict": g["verdict"]}
         if members:
-            for j, test in g["judges"].items():
-                v[j] = {**test, "mean_delta": float(np.mean([p["deltas"][j] for p in members]))}
-            v.update(g["tests"])
+            v["fad"] = {**g["fad"], "mean_delta": float(np.mean([p["delta"] for p in members]))}
+            v["guard"] = g["guard"]
             v["to_explain"] = to_explain(members)
         verdict[group] = v
     record.update(
@@ -511,52 +510,45 @@ def main():
     # built once, so the record's table is the one printed
     table = []
     width = max([len("take"), *(len(p["take"].removeprefix("gen_")) for p in pairs)])
-    table.append(f"\n{'take':<{width}}" + "".join(f" {'d' + LABELS[j]:>6}" for j in JUDGES) + f" {'max|dB|':>8} {'@Hz':>6}"
+    table.append(f"\n{'take':<{width}} {'dFAD':>6} {'max|dB|':>8} {'@Hz':>6}"
           f" {'centroid b/c':>13} {'crest b/c':>11} {'LR b/c':>11} {'clk/min b/c':>11} {'hat b/c':>11}")
     for p in pairs:
         if p["identical"]:
             table.append(f"{p['take'].removeprefix('gen_'):<{width}} identical")
             continue
-        b, c, d = p["base"], p["cand"], p["deltas"]
+        b, c = p["base"], p["cand"]
         worst = int(np.argmax(np.abs(p["bands_delta_db"])))
         table.append(
             f"{p['take'].removeprefix('gen_'):<{width}}"
-            + "".join(f" {d[j]:+6.3f}" for j in JUDGES)
-            + f" {p['bands_delta_db'][worst]:+8.1f} {round(BANDS_HZ[worst]):>6}"
+            + f" {p['delta']:+6.3f} {p['bands_delta_db'][worst]:+8.1f} {round(BANDS_HZ[worst]):>6}"
             f" {b['centroid_hz']:6.0f}/{c['centroid_hz']:<6.0f}"
             f" {b['crest_db']:5.1f}/{c['crest_db']:<5.1f}"
             f" {b['lr_corr']:5.2f}/{c['lr_corr']:<5.2f}"
             f" {b['clicks_per_min']:5.0f}/{c['clicks_per_min']:<5.0f}"
             f" {b[HAT_FLUX_KEY]:5.2f}/{c[HAT_FLUX_KEY]:<5.2f}"
         )
-    table.append(f"\n{'group':<8} {'pairs':>5} {'same':>4} " + "".join(f" {LABELS[j] + ' w/l':>7}" for j in JUDGES)
-          + f" {'mean d' + LABELS[GUARD]:>9}  {'guard w/l':>9} {'p':>7}  verdict")
+    table.append(f"\n{'group':<8} {'pairs':>5} {'same':>4}  {'FAD w/l':>7} {'mean dFAD':>9}  {'guard w/l':>9} {'p':>7}  verdict")
     for group, v in verdict.items():
         label = v["verdict"] if v["gates"] else f"({v['verdict']}, not gating)"
         if not v["pairs"]:
             table.append(f"{group:<8} {0:>5} {v['identical']:>4}  {label}")
             continue
-        judges = " ".join(f"{v[j]['wins']:>3}/{v[j]['losses']:<3}" for j in JUDGES)
-        guard = v["guard"]
+        fad, guard = v["fad"], v["guard"]
         table.append(
-            f"{group:<8} {v['pairs']:>5} {v['identical']:>4}  {judges} {v[GUARD]['mean_delta']:+9.4f}"
+            f"{group:<8} {v['pairs']:>5} {v['identical']:>4}  {fad['wins']:>3}/{fad['losses']:<3} {fad['mean_delta']:+9.4f}"
             f"  {guard['wins']:>5}/{guard['losses']:<3} {guard['p']:7.4f}  {label}"
         )
-    for group, against in result["dissent"].items():
-        table.append(
-            f"DISSENT {group}: significantly for base on its own test, and no gate in {group} fails:"
-            f" {', '.join(against)}"
-            + f" ({GUARD} under the guard's margin)"
-        )
+    for group in result["dissent"]:
+        table.append(f"DISSENT {group}: FAD significantly for base on its own test, under the guard's margin")
     if changed:
         table.append(f"alpha {result['alpha']:.4g} a test, so one needs {result['min_untied']} untied pairs to ever reject\n")
     for style, fads in held.items():
         mine = [p for p in pairs if p["style"] == style and not p["identical"]]
         table.append(
-            f"{LABELS[GUARD]} calibration, {style}: {len(fads)} held-out references, median {np.median(fads):.4f}"
+            f"FAD calibration, {style}: {len(fads)} held-out references, median {np.median(fads):.4f}"
             f" ({min(fads):.4f}..{max(fads):.4f}), so its guard's margin is {result['margin'][style]:.4f};"
-            f" takes: base median {np.median([p['base']['scores'][GUARD] for p in mine]):.4f},"
-            f" cand median {np.median([p['cand']['scores'][GUARD] for p in mine]):.4f}"
+            f" takes: base median {np.median([p['base']['fad'] for p in mine]):.4f},"
+            f" cand median {np.median([p['cand']['fad'] for p in mine]):.4f}"
         )
     for group, v in verdict.items():
         for t in v.get("to_explain", []):

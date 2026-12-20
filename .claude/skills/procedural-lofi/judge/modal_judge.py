@@ -194,7 +194,7 @@ def rehearse():
     write_warm(take, 1.0)
     smoke = (
         "import sys; sys.path.insert(0, sys.argv[1]); import ab_judge, soundfile as sf;"
-        " print('smoke scores:', ab_judge.smoke(*sf.read(sys.argv[2], dtype='float32'), float(sys.argv[3])))"
+        " print('smoke FAD:', ab_judge.smoke(*sf.read(sys.argv[2], dtype='float32'), float(sys.argv[3])))"
     )
     subprocess.run([sys.executable, "-I", f"{REMOTE_SCRIPTS}/test_ab_judge.py"], env=offline(), check=True)
     subprocess.run([sys.executable, "-I", "-c", smoke, REMOTE_SCRIPTS, str(take), str(WARMUP_CAND_GAIN)], env=offline(), check=True)

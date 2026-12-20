@@ -8,13 +8,6 @@ from statistics import stdev
 # the verdict's significance over every test it gates on (opinion)
 ALPHA = 0.05
 
-# the genre guard, the one judge: nearness to a take's style's corpus by
-# per-song FAD
-GUARD = "fad"
-JUDGES = (GUARD,)
-# what each group gates on
-GATES = ("guard",)
-
 # the guard's margin, in the held-out references' standard deviation: Cohen's
 # "small" effect, `0.2 <= d < 0.5 - Small` (`interpret_cohens_d`'s "cohen1988"
 # rules, https://www.rdocumentation.org/packages/effectsize/versions/0.7.0/topics/interpret_cohens_d),
@@ -51,7 +44,7 @@ def min_untied(alpha):
 
 # the fewest when every group is gated, the most tests a batch gates on: the
 # take count the judge batch builds each group to
-MIN_UNTIED = min_untied(ALPHA / (len(GATES) * len(GROUPS)))
+MIN_UNTIED = min_untied(ALPHA / len(GROUPS))
 
 
 def sign_test(gains, alpha):
@@ -94,22 +87,23 @@ def grouped(pairs):
 
 def judged(pairs, held):
     """The verdict on `pairs`, each a dict of its `group`, its `style`,
-    whether it is `identical`, and otherwise its `gains` on each judge; `held`
-    each style's held-out references' FADs. A pair is read in its own style's
-    units, since each style is judged against its own corpus.
+    whether it is `identical`, and otherwise its `gain`, its fall in per-song
+    FAD to its style's corpus; `held` each style's held-out references' FADs.
+    A pair is read in its own style's units, since each style is judged
+    against its own corpus.
 
-    Each group with a changed pair gets a sign test on each of `GATES`, at
-    ALPHA split Bonferroni over every such test: the guard's FAD gains past
-    its style's `margin`, a test of the median against it as the sign test
-    takes one. A significant one is a REGRESSION. A group with none is
-    UNCHANGED. The pooled "all" group is tested alike but gates nothing,
-    since it repeats the groups' pairs. Each judge's own test, with no
-    margin, is kept, and the judges that significantly favour base on theirs
-    in a gating group no gate fails are its `dissent`, which the verdict names
-    but doesn't fail on."""
+    Each group with a changed pair gets the `guard`'s sign test, at ALPHA
+    split Bonferroni over every such group: its gains past its style's
+    `margin`, a test of the median against it as the sign test takes one. A
+    significant one is a REGRESSION. A group with none is UNCHANGED. The
+    pooled "all" group is tested alike but gates nothing, since it repeats
+    the groups' pairs. The gains' own test, with no margin, is kept as `fad`,
+    and the gating groups it significantly favours base in that the guard
+    doesn't fail are the `dissent`, which the verdict names but doesn't fail
+    on."""
     groups = grouped(pairs)
     gating = [g for g in groups if g != "all"]
-    tests = len(GATES) * sum(bool(groups[g]["changed"]) for g in gating)
+    tests = sum(bool(groups[g]["changed"]) for g in gating)
     alpha = ALPHA / tests if tests else ALPHA
     # only the styles a changed pair plays have held-out FADs: no other
     # loaded its corpus
@@ -119,23 +113,15 @@ def judged(pairs, held):
             group["verdict"] = "UNCHANGED"
             continue
         changed = group["changed"]
-        group["judges"] = {j: sign_test([p["gains"][j] for p in changed], alpha) for j in JUDGES}
-        gains = {"guard": [p["gains"][GUARD] + within[p["style"]] for p in changed]}
-        group["tests"] = {g: sign_test(gains[g], alpha) for g in GATES}
+        group["fad"] = sign_test([p["gain"] for p in changed], alpha)
+        guard = group["guard"] = sign_test([p["gain"] + within[p["style"]] for p in changed], alpha)
         group["verdict"] = (
-            "REGRESSION"
-            if any(t["significant"] for t in group["tests"].values())
-            else "INSUFFICIENT"
-            if not all(t["decidable"] for t in group["tests"].values())
-            else "PASS"
+            "REGRESSION" if guard["significant"] else "INSUFFICIENT" if not guard["decidable"] else "PASS"
         )
     verdicts = {groups[g]["verdict"] for g in gating}
-    dissent = {
-        g: against
-        for g in gating
-        if groups[g]["verdict"] != "REGRESSION"
-        and (against := [j for j, t in groups[g].get("judges", {}).items() if t["significant"]])
-    }
+    dissent = [
+        g for g in gating if groups[g]["verdict"] in ("PASS", "INSUFFICIENT") and groups[g]["fad"]["significant"]
+    ]
     return {
         "alpha": alpha,
         "min_untied": min_untied(alpha),

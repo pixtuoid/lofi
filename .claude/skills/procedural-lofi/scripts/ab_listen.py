@@ -40,7 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "judge"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from judge_local import JUDGED, judged_pairs
 from validate_batch import NAME, Invalid, scored, take_of, validate
-from verdict import JUDGES, tail_p
+from verdict import tail_p
 
 VERDICTS = ("cand", "base", "same")
 SIDES = ("base", "cand")
@@ -158,7 +158,7 @@ def beside(out, batch):
 
 
 def agreement(sittings):
-    """Each judge's agreement with the listener over `sittings`, each the
+    """The judge's agreement with the listener over `sittings`, each the
     batch it drew from, its pairs as listened and the judge's record of the
     same clips' pairs: of the pairs the listener picked a side of and the
     judge scored apart, how many its gain sides with, and the exact one-sided
@@ -168,17 +168,15 @@ def agreement(sittings):
     twice = sorted(f"{batch}: {t}" for (batch, t), n in held.items() if n > 1)
     if twice:
         raise SystemExit(f"pairs more than one sitting holds: {', '.join(twice)}")
-    counts = {j: Counter() for j in JUDGES}
+    agree = pairs = 0
     for _, listened, judged in sittings:
-        gains = {p["take"]: p["gains"] for p in judged if not p["identical"]}
+        gains = {p["take"]: p["gain"] for p in judged if not p["identical"]}
         for p in listened:
-            if p["verdict"] not in SIDES:
-                continue
-            for j, g in gains[take_of(p["name"])].items():
-                if g:
-                    counts[j]["pairs"] += 1
-                    counts[j]["agree"] += (g > 0) == (p["verdict"] == "cand")
-    return {j: {"agree": c["agree"], "pairs": c["pairs"], "p": tail_p(c["agree"], c["pairs"])} for j, c in counts.items()}
+            g = gains[take_of(p["name"])] if p["verdict"] in SIDES else 0
+            if g:
+                pairs += 1
+                agree += (g > 0) == (p["verdict"] == "cand")
+    return {"agree": agree, "pairs": pairs, "p": tail_p(agree, pairs)}
 
 
 def ask(prompt, choices):
@@ -272,9 +270,8 @@ def agree(args):
     for out in args.outs:
         record = json.loads((out / LISTENED).read_text())
         sittings.append((record["dir"], record["pairs"], judged_pairs(out)))
-    print(f"{'judge':<12} {'agree':>11} {'p':>8}")
-    for j, r in agreement(sittings).items():
-        print(f"{j:<12} {r['agree']:>5}/{r['pairs']:<5} {r['p']:>8.3g}")
+    r = agreement(sittings)
+    print(f"FAD agrees {r['agree']}/{r['pairs']}, p {r['p']:.3g}")
 
 
 def main():
@@ -288,7 +285,7 @@ def main():
     listen_parser.add_argument("--out", type=Path, required=True, help="the sitting: its clips and verdicts")
     listen_parser.add_argument("--pairs", type=int, default=PAIRS, help="how many pairs the sitting hears")
     listen_parser.set_defaults(run=listen)
-    agreement_parser = sub.add_parser("agreement", help="each judge's agreement with the listener")
+    agreement_parser = sub.add_parser("agreement", help="the judge's agreement with the listener")
     agreement_parser.add_argument("outs", type=Path, nargs="+", metavar="OUT", help=f"sittings, each with the judge's {JUDGED}")
     agreement_parser.set_defaults(run=agree)
     args = ap.parse_args()

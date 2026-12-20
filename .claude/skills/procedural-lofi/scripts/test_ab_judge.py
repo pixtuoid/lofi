@@ -28,7 +28,6 @@ from ab_judge import (
     stats_file,
 )
 from judge_local import RECORD, environment
-from verdict import GUARD, JUDGES
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -145,8 +144,8 @@ class Smoke(unittest.TestCase):
                 stack.enter_context(p)
             return smoke(np.zeros((self.RATE, 2), dtype=np.float32), self.RATE, 0.5)
 
-    def test_every_judge_scores_the_smoke_take(self):
-        self.assertEqual(set(self.smoke()), set(JUDGES))
+    def test_the_smoke_take_scores_a_finite_distance(self):
+        self.assertIsInstance(self.smoke(), float)
 
     def test_a_distance_that_isnt_finite_fails_the_smoke(self):
         with self.assertRaises(ValueError):
@@ -228,7 +227,7 @@ class Shards(unittest.TestCase):
         record = json.loads((self.batch / RECORD).read_text())
         self.assertEqual(set(record["corpora"]), set(self.FAD))
         for p in record["pairs"]:
-            self.assertEqual(p["base"]["scores"][GUARD], self.FAD[p["style"]], p["take"])
+            self.assertEqual(p["base"]["fad"], self.FAD[p["style"]], p["take"])
             self.assertEqual(record["corpora"][p["style"]]["refs"], str(Path("/refs", p["style"]).resolve()))
 
     def test_each_corpus_takes_its_own_styles_takes_level(self):
