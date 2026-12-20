@@ -23,8 +23,6 @@ use super::style::Style;
 
 mod form;
 
-#[cfg(test)]
-pub(crate) use form::Plays;
 pub(crate) use form::{Edge, Layer, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 
@@ -100,6 +98,21 @@ impl Instrument {
     }
 }
 
+/// Which of its song's two comp instruments plays a bar: the one the song
+/// opens on, or the one the form hands the comp to, as a thinner core may
+/// replace "the brassy harmony with a lighter plucked one" (Fields-Meyer
+/// 2025, p.131).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Hand {
+    First,
+    Second,
+}
+
+impl Hand {
+    /// Both hands, each at its index.
+    pub(crate) const ALL: [Hand; 2] = [Hand::First, Hand::Second];
+}
+
 /// Beats in one bar (4/4).
 pub(super) const BEATS_PER_BAR: f32 = 4.0;
 
@@ -165,8 +178,9 @@ pub struct Score {
     pub(super) bass: Vec<Note>,
     /// Which instrument sings the lead.
     pub(super) lead_instrument: Instrument,
-    /// Which instrument the comp plays on.
-    pub(super) comp_instrument: Instrument,
+    /// The instruments the comp plays on, at each [`Hand`]'s index: another
+    /// of its pool's in the second, or where the pool holds one, that one.
+    pub(super) comp_instruments: [Instrument; 2],
     /// The kit the drums play.
     pub(super) kit: Kit,
     /// [`Harmony`]'s tonic, which the pedal holds and the scorecard's batch
@@ -228,9 +242,9 @@ impl Score {
         self.lead_instrument.name()
     }
 
-    /// Display name of the instrument the comp plays on in this score.
+    /// Display name of the instrument the comp opens on in this score.
     pub fn comp_instrument_name(&self) -> &'static str {
-        self.comp_instrument.name()
+        self.comp_instruments[Hand::First as usize].name()
     }
 
     /// Display names of the instruments this score's style draws its lead
@@ -1641,6 +1655,23 @@ fn comp(
     out
 }
 
+/// The comp's instruments, drawn from `pool` by weight: its first, then
+/// another of the rest, or the first again where the pool holds one.
+fn comp_instruments(rng: &mut NoiseStream, pool: &[(Instrument, u32)]) -> [Instrument; 2] {
+    let (first, u) = (kind(rng.unit(), pool), rng.unit());
+    let rest: Vec<(Instrument, u32)> = (pool.iter().copied())
+        .filter(|&(instrument, _)| instrument != first)
+        .collect();
+    [
+        first,
+        if rest.is_empty() {
+            first
+        } else {
+            kind(u, &rest)
+        },
+    ]
+}
+
 /// Compose one full take from a seed — deterministic, no clock and no I/O.
 /// A [`Performance`](crate::Performance) plays it;
 /// [`render_lane`](super::synth::render_lane) renders one lane whole.
@@ -1669,10 +1700,8 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
         stream(Stage::LeadInstrument).unit(),
         writing.lead.instruments,
     );
-    let comp_instrument = kind(
-        stream(Stage::CompInstrument).unit(),
-        writing.comp.instruments,
-    );
+    let comp_instruments =
+        comp_instruments(&mut stream(Stage::CompInstrument), writing.comp.instruments);
     let kit = (writing.kit).map_or(Kit::UNIT, |kit| kit.draw(&mut stream(Stage::Kit)));
     let score = Score {
         style,
@@ -1683,7 +1712,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
         drums,
         bass,
         lead_instrument,
-        comp_instrument,
+        comp_instruments,
         kit,
         tonic_pc: harmony.tonic_pc,
     };

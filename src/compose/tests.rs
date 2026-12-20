@@ -335,7 +335,7 @@ fn every_instrument_draws_its_pools_weight() {
         (
             "comp",
             |s| s.writing.comp.instruments,
-            |s| s.comp_instrument,
+            |s| s.comp_instruments[Hand::First as usize],
         ),
     ];
     for style in STYLES {
@@ -353,6 +353,53 @@ fn every_instrument_draws_its_pools_weight() {
                     style.name
                 );
             }
+        }
+    }
+}
+
+/// A song's second comp instrument is another of its pool's, each drawn its
+/// weight's share of the rest of the pool, or, where the pool holds one, that
+/// one again.
+#[test]
+fn a_songs_second_comp_instrument_is_another_of_its_pools() {
+    const SEEDS: u64 = 400;
+    // ±3.5σ, as `every_instrument_draws_its_pools_weight` bands its draws
+    const BAND_SIGMAS: f64 = 3.5;
+    for style in STYLES {
+        let pool = style.writing.comp.instruments;
+        let total: u32 = pool.iter().map(|&(_, weight)| weight).sum();
+        let songs: Vec<[Instrument; 2]> = (0..SEEDS)
+            .map(|seed| compose(style, seed).comp_instruments)
+            .collect();
+        for [first, second] in &songs {
+            if pool.len() == 1 {
+                assert_eq!(first, second, "{}'s pool of one", style.name);
+            } else {
+                assert_ne!(first, second, "{}'s comp passes to itself", style.name);
+            }
+        }
+        if pool.len() == 1 {
+            continue;
+        }
+        for &(instrument, weight) in pool {
+            // the chance the first is another, then that this is drawn of the rest
+            let p: f64 = (pool.iter())
+                .filter(|&&(other, _)| other != instrument)
+                .map(|&(_, w)| {
+                    f64::from(w) / f64::from(total) * f64::from(weight) / f64::from(total - w)
+                })
+                .sum();
+            let n = songs
+                .iter()
+                .filter(|[_, second]| *second == instrument)
+                .count();
+            let mean = p * SEEDS as f64;
+            let sd = (mean * (1.0 - p)).sqrt();
+            assert!(
+                (n as f64 - mean).abs() <= BAND_SIGMAS * sd,
+                "{}'s second comp drew {instrument:?} {n}/{SEEDS} vs p={p:.2}",
+                style.name
+            );
         }
     }
 }
@@ -955,7 +1002,7 @@ fn every_seed_composes_the_score_it_did() {
             }
             words.extend(s.bar_chords.iter().flatten().map(|&n| u64::from(n)));
             words.push(s.lead_instrument as u64);
-            words.push(s.comp_instrument as u64);
+            words.extend(s.comp_instruments.map(|i| i as u64));
             words.extend(s.kit.factors().map(|f| u64::from(f.to_bits())));
         }
     }
@@ -963,4 +1010,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x0653_c2f4_84ba_8620;
+const EVERY_SEED_GOLDEN: u64 = 0xa53e_bfa6_89af_443c;
