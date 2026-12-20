@@ -2,7 +2,7 @@
 
 use super::voices::{ChordTone, chord, drum_hit, ep_pluck_vel};
 use super::{NoteVoice, SR, bar_onset, onset};
-use crate::compose::{Hit, Lane, Note, Score, kicks};
+use crate::compose::{Hit, Kit, Lane, Note, Score, kicks};
 use crate::dsp::NoiseStream;
 
 /// Every recipe a style's lanes sound with: the ONE authority
@@ -87,6 +87,7 @@ pub(crate) enum Part<'a> {
     /// Drum hits, played as `recipe` reads a style's sound.
     Hits {
         hits: &'a [Hit],
+        kit: Kit,
         recipe: fn(&Sound) -> HitRecipe,
         sound: &'static Sound,
     },
@@ -126,6 +127,7 @@ pub(crate) fn part(score: &Score, lane: Lane) -> Part<'_> {
         },
         Lane::Drums => Part::Hits {
             hits: &score.drums,
+            kit: score.kit,
             recipe: |sound| sound.drums,
             sound,
         },
@@ -174,9 +176,9 @@ impl Part<'_> {
                 let n = events[i];
                 (voice(n.midi, n.dur, n.vel, sr), 1.0)
             }
-            Part::Hits { hits, .. } => {
+            Part::Hits { hits, kit, .. } => {
                 let h = hits[i];
-                (drum_hit(rng, h.kind, sr), h.gain)
+                (drum_hit(rng, h.kind, &kit, sr), h.gain)
             }
             Part::Bed { .. } => (Vec::new(), 1.0),
         }
@@ -205,6 +207,24 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// The stream plays each hit with its song's kit, not the voices' own.
+    #[test]
+    fn a_streamed_hit_plays_its_songs_kit() {
+        use crate::dsp::SAMPLE_RATE;
+        let score = crate::compose::compose(&crate::style::HIPHOP, 0);
+        assert_ne!(score.kit, Kit::UNIT, "seed 0 draws the voices' own kit");
+        let drums = part(&score, Lane::Drums);
+        for (i, h) in score.drums.iter().enumerate() {
+            let hit = |kit| drum_hit(&mut NoiseStream::new(5), h.kind, kit, SAMPLE_RATE);
+            let (played, _) = drums.note(i, &mut NoiseStream::new(5), SAMPLE_RATE);
+            assert!(played == hit(&score.kit), "hit {i} left its song's kit");
+            assert!(
+                played != hit(&Kit::UNIT),
+                "hit {i} plays the voices' own kit"
+            );
         }
     }
 }

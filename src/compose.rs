@@ -114,6 +114,17 @@ pub(super) enum DrumKind {
     OpenHat,
 }
 
+#[cfg(test)]
+impl DrumKind {
+    /// Every kind, which the tests sweep.
+    pub(super) const ALL: [DrumKind; 4] = [
+        DrumKind::Kick,
+        DrumKind::Snare,
+        DrumKind::Hat,
+        DrumKind::OpenHat,
+    ];
+}
+
 /// One note a lane plays: when it sounds, in seconds into the loop, its
 /// pitch (MIDI), its velocity and how long it's held, in seconds. A note's
 /// end is the score's, as MIDI's Note Off is a message of its own
@@ -152,6 +163,8 @@ pub struct Score {
     pub(super) bass: Vec<Note>,
     /// Which instrument sings the lead.
     pub(super) lead_voice: LeadVoice,
+    /// The kit the drums play.
+    pub(super) kit: Kit,
     /// [`Harmony`]'s tonic, which the pedal holds and the scorecard's batch
     /// picks seeds by.
     pub(super) tonic_pc: u8,
@@ -260,6 +273,9 @@ pub(crate) struct Writing {
     pub(crate) bass: BassStyle,
     /// The lead voices the style draws from, each with its weight.
     pub(crate) voices: &'static [(LeadVoice, u32)],
+    /// The spread its songs' kits are drawn over; with none, each plays
+    /// [`Kit::UNIT`].
+    pub(crate) kit: Option<Kit<Spread>>,
 }
 
 pub(crate) struct HarmonyStyle {
@@ -364,7 +380,7 @@ impl Spread {
 
     /// The draw's top end.
     #[cfg(test)]
-    const fn hi(self) -> f32 {
+    pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
     }
 
@@ -375,6 +391,58 @@ impl Spread {
     /// `t`, delayed by a draw.
     fn after(self, t: f32, rng: &mut NoiseStream) -> f32 {
         t + self.base + self.span * rng.unit()
+    }
+}
+
+/// A song's own kit, as multiples of the drum voices' own falls and noise
+/// bands: how long each piece takes to fall, and where its noise's band sits. A style whose kits
+/// spread draws each from a [`Spread`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Kit<T = f32> {
+    pub(crate) kick_fall: T,
+    pub(crate) snare_fall: T,
+    pub(crate) snare_band: T,
+    pub(crate) hat_fall: T,
+    pub(crate) hat_band: T,
+}
+
+impl Kit {
+    /// The drum voices' own kit, each factor 1.
+    pub(crate) const UNIT: Self = Self {
+        kick_fall: 1.0,
+        snare_fall: 1.0,
+        snare_band: 1.0,
+        hat_fall: 1.0,
+        hat_band: 1.0,
+    };
+}
+
+#[cfg(test)]
+impl<T: Copy> Kit<T> {
+    pub(crate) fn factors(self) -> [T; 5] {
+        [
+            self.kick_fall,
+            self.snare_fall,
+            self.snare_band,
+            self.hat_fall,
+            self.hat_band,
+        ]
+    }
+}
+
+impl Kit<Spread> {
+    /// A song's kit, its factors drawn in the order they're written:
+    /// "Expressions taking multiple operands are evaluated left to right as
+    /// written in the source code"
+    /// (<https://doc.rust-lang.org/reference/expressions.html#evaluation-order-of-operands>).
+    fn draw(self, rng: &mut NoiseStream) -> Kit {
+        Kit {
+            kick_fall: self.kick_fall.draw(rng),
+            snare_fall: self.snare_fall.draw(rng),
+            snare_band: self.snare_band.draw(rng),
+            hat_fall: self.hat_fall.draw(rng),
+            hat_band: self.hat_band.draw(rng),
+        }
     }
 }
 
@@ -425,6 +493,7 @@ pub(crate) enum Stage {
     Drums = 6,
     Bass = 7,
     LeadVoice = 8,
+    Kit = 9,
 }
 
 impl Stage {
@@ -1571,6 +1640,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
     let bass = bass(&mut stream(Stage::Bass), &harmony, &writing.bass, beat_s);
     let lead_voice = kind(stream(Stage::LeadVoice).unit(), writing.voices);
+    let kit = (writing.kit).map_or(Kit::UNIT, |kit| kit.draw(&mut stream(Stage::Kit)));
     let score = Score {
         style,
         bpm,
@@ -1580,6 +1650,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
         drums,
         bass,
         lead_voice,
+        kit,
         tonic_pc: harmony.tonic_pc,
     };
     (score, harmony)
