@@ -403,19 +403,29 @@ fn a_songs_second_comp_instrument_is_another_of_its_pools() {
     }
 }
 
-/// A song's second comp, on another instrument, plays a part of its own;
-/// where the pool holds one instrument it is the first, notes and all, so the
-/// song's comp never changes.
+/// A song's second comp, on another instrument, plays a part of its own,
+/// written from a stream of its own, so a change to how many draws the first's
+/// part takes never rewrites the second's; where the pool holds one
+/// instrument it is the first, notes and all, so the song's comp never
+/// changes.
 #[test]
 fn a_songs_second_comp_writes_a_part_of_its_own() {
     for style in STYLES {
         let one = style.writing.comp.instruments.len() == 1;
         for seed in 0..64 {
-            let [first, second] = compose(style, seed).comps;
+            let (score, harmony) = composed(style, seed);
+            let [first, second] = &score.comps;
             if one {
                 assert_eq!(first, second, "{}'s seed {seed}", style.name);
             } else {
                 assert_ne!(first.notes, second.notes, "{}'s seed {seed}", style.name);
+                let own = comp(
+                    &mut Stage::SecondComp.stream(seed),
+                    &harmony.bars,
+                    &style.writing.comp,
+                    score.beat_s(),
+                );
+                assert_eq!(second.notes, own, "{}'s seed {seed}", style.name);
             }
         }
     }
@@ -1030,4 +1040,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x0d02_3a36_80d9_6f2e;
+const EVERY_SEED_GOLDEN: u64 = 0x943d_bda9_7c80_2d3c;

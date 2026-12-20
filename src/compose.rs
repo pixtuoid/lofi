@@ -550,6 +550,7 @@ pub(crate) enum Stage {
     LeadInstrument = 8,
     Kit = 9,
     CompInstrument = 10,
+    SecondComp = 11,
 }
 
 impl Stage {
@@ -1704,8 +1705,12 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let bpm = writing.bpm.draw(&mut stream(Stage::Tempo)).round();
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
-    let mut comp_rng = stream(Stage::Comp);
-    let comp_notes = comp(&mut comp_rng, &harmony.bars, &writing.comp, beat_s);
+    let comp_notes = comp(
+        &mut stream(Stage::Comp),
+        &harmony.bars,
+        &writing.comp,
+        beat_s,
+    );
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
     let bass = bass(&mut stream(Stage::Bass), &harmony, &writing.bass, beat_s);
     let lead_instrument = kind(
@@ -1714,12 +1719,16 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     );
     let [first, second] =
         comp_instruments(&mut stream(Stage::CompInstrument), writing.comp.instruments);
-    // the second comp's part is written after the first's, whose draws hold;
     // one on the first's instrument is the first
     let second_notes = if second == first {
         comp_notes.clone()
     } else {
-        comp(&mut comp_rng, &harmony.bars, &writing.comp, beat_s)
+        comp(
+            &mut stream(Stage::SecondComp),
+            &harmony.bars,
+            &writing.comp,
+            beat_s,
+        )
     };
     let comps = [
         Comp {
