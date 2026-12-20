@@ -3,7 +3,7 @@
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
 use crate::compose::{BassStyle, DrumKind, Instrument, Kit};
 use crate::dsp::biquad::butter_lowpass;
-use crate::dsp::{NoiseStream, bandpass_at, soft_bandpass_at, white_noise_gain};
+use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass_at, soft_bandpass_at, white_noise_gain};
 
 /// An electric piano's three partials: each one's fall rate; the 3rd's weight
 /// and its ratio to the note, slightly sharp of a harmonic. The 2nd's weight is
@@ -367,8 +367,8 @@ const GUITAR_HIGH_BAND: (f32, f32) = (2000.0, 6000.0);
 /// where a picking hand rests (opinion).
 const GUITAR_PICK_AT: f32 = 0.15;
 /// The bandwidth of the pick's low-pass at full velocity, which a softer
-/// pluck narrows in proportion: Jaffe and Smith's dynamic-level filter, its
-/// pole at `e^(-πL/sr)` for a bandwidth `L`
+/// pluck narrows in proportion: Jaffe and Smith's dynamic-level filter, a
+/// pole of bandwidth `L`
 /// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>).
 /// Its value is opinion, but it moves the guitar's centroid, which
 /// [`GUITAR_CAB_HZ`] is fitted with it at: a change here re-fits that.
@@ -394,7 +394,7 @@ const GUITAR_PICK_SALT: u64 = 0x4755_4954;
 /// A guitar note: the extended Karplus-Strong string
 /// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>)
 /// with four of its blocks, the dynamic-level low-pass and the pick-position
-/// comb on one period of pick noise, and a one-pole damping filter and the
+/// comb on one period of the pick, and a one-pole damping filter and the
 /// first-order tuning allpass in its loop. Its pick-direction low-pass and
 /// stiffness allpass are left out, and a body, a second polarization and
 /// sympathetic strings with them: without them the string and its cabinet
@@ -422,15 +422,26 @@ fn guitar_string(midi: u8, n: usize, vel: f32, sr: u32) -> Vec<f32> {
     let len = (period - TUNING_MIN_FRAC).floor() as usize;
     let frac = period - len as f32;
     let eta = (1.0 - frac) / (1.0 + frac);
-    let pick = guitar_pick(midi, vel, len, sr);
-    let mut line = vec![0.0f32; len];
+    let mut held = guitar_pick(midi, vel, len, sr);
+    let mut line = held.split_off(len);
     let (mut lossy, mut ap_in, mut ap_out) = (0.0f32, 0.0f32, 0.0f32);
+    let mut pass = |x: f32| {
+        lossy = gain * (1.0 - pole) * x + pole * lossy;
+        let tuned = eta * lossy + ap_in - eta * ap_out;
+        (ap_in, ap_out) = (lossy, tuned);
+        tuned
+    };
+    // the loop's filters first run over the pick's `len` samples before the
+    // note, as if the string had held it already: from rest, or over the
+    // line's samples, which repeat a whole number of samples apart where the
+    // pick repeats at its pitch, they would open the note off by an amount
+    // the rate sets
+    for &x in &held {
+        pass(x);
+    }
     (0..n)
         .map(|i| {
-            lossy = gain * (1.0 - pole) * line[i % len] + pole * lossy;
-            let tuned = eta * lossy + ap_in - eta * ap_out;
-            (ap_in, ap_out) = (lossy, tuned);
-            let y = pick.get(i).copied().unwrap_or(0.0) + tuned;
+            let y = pass(line[i % len]);
             line[i % len] = y;
             y
         })
@@ -458,33 +469,55 @@ fn guitar_loss(f0: f32, sr: f32) -> (f32, f32) {
     (gain, pole)
 }
 
-/// One period of the pick's noise for the note `(midi, vel)`, its
-/// [`guitar_pick_noise`] combed by the pick's position, `1 - z^-⌊βN+1/2⌋` for
-/// `β` [`GUITAR_PICK_AT`] and `N` the note's pitch period
-/// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>).
+/// The note `(midi, vel)`'s pick at `sr`, at samples `-len..len`: the `len`
+/// before the string starts, then its first `len`. Each harmonic
+/// under the Nyquist, the ratified rate's or `sr`'s whichever is lower,
+/// sounds at its [`guitar_pick_level`] in a phase the note's [`note_noise`]
+/// draws. Drawn a harmonic at a time, not a sample at a time, the pick is the
+/// same sound at every rate from the ratified one up, and its level hangs on
+/// no draw.
 fn guitar_pick(midi: u8, vel: f32, len: usize, sr: u32) -> Vec<f32> {
-    let raw = guitar_pick_noise(midi, vel, len, sr);
-    let period = sr as f32 / midi_freq(f32::from(midi));
-    let at = (GUITAR_PICK_AT * period).round() as usize;
-    (0..len + at)
-        .map(|i| raw.get(i).copied().unwrap_or(0.0) - i.checked_sub(at).map_or(0.0, |j| raw[j]))
-        .collect()
+    let f0 = f64::from(midi_freq(f32::from(midi)));
+    let nyquist = f64::from(SAMPLE_RATE.min(sr)) / 2.0;
+    let mut prng = note_noise(GUITAR_PICK_SALT, midi, vel);
+    let mut pick = vec![0.0f64; 2 * len];
+    for k in (1u32..).take_while(|&k| f64::from(k) * f0 < nyquist) {
+        let phase = std::f64::consts::TAU * f64::from(prng.unit());
+        let w = std::f64::consts::TAU * f64::from(k) * f0 / f64::from(sr);
+        let level = f64::from(guitar_pick_level(f0 as f32, k, vel));
+        // cos(a + w) = 2 cos(w) cos(a) - cos(a - w): one multiply a sample
+        let first = phase - len as f64 * w;
+        let (twice_cos, mut now, mut before) = (2.0 * w.cos(), first.cos(), (first - w).cos());
+        for sample in &mut pick {
+            *sample += level * now;
+            (now, before) = (twice_cos * now - before, now);
+        }
+    }
+    pick.into_iter().map(|v| v as f32).collect()
 }
 
-/// `len` samples of the note `(midi, vel)`'s [`note_noise`], through the
-/// EKS's dynamic-level low-pass: a one-pole low-pass whose bandwidth narrows
-/// with the velocity, so a softer pluck sounds darker.
-fn guitar_pick_noise(midi: u8, vel: f32, len: usize, sr: u32) -> Vec<f32> {
-    let mut prng = note_noise(GUITAR_PICK_SALT, midi, vel);
-    let white = white_noise_gain(sr);
-    let dark = (-std::f32::consts::PI * GUITAR_PICK_HZ * vel / sr as f32).exp();
-    let mut lp = 0.0f32;
-    (0..len)
-        .map(|_| {
-            lp = (1.0 - dark) * prng.norm() * white + dark * lp;
-            lp
-        })
-        .collect()
+/// The pick's amplitude at the `k`th harmonic of `f0`: the RMS amplitude, its
+/// power on average, of a harmonic of one period of unit white noise at the
+/// ratified rate, `2√(f0/SAMPLE_RATE)` (white noise's power spectral density
+/// "is a constant", <https://ccrma.stanford.edu/~jos/sasp/White_Noise_I.html>,
+/// so a period's power spreads evenly over its harmonics), through two of the
+/// EKS's blocks
+/// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>):
+/// the dynamic-level low-pass, its pole `e^(-πL/sr)` for a bandwidth `L`
+/// [`GUITAR_PICK_HZ`] times the velocity, here the magnitude response of the
+/// analog one-pole it samples, `1/√(1 + (2f/L)²)`, so a softer pluck sounds
+/// darker; and the pick-position comb at its exact delay `βN`, which the
+/// EKS rounds to a whole sample, `|1 - e^(-j2πfβ/f0)|` for `β`
+/// [`GUITAR_PICK_AT`], zero at each harmonic `k` with `kβ` whole.
+fn guitar_pick_level(f0: f32, k: u32, vel: f32) -> f32 {
+    let f = k as f32 * f0;
+    let bandwidth = GUITAR_PICK_HZ * vel;
+    let lowpass = (1.0 + (2.0 * f / bandwidth).powi(2)).sqrt().recip();
+    let comb = 2.0
+        * (std::f32::consts::PI * k as f32 * GUITAR_PICK_AT)
+            .sin()
+            .abs();
+    2.0 * (f0 / SAMPLE_RATE as f32).sqrt() * lowpass * comb
 }
 
 /// The noise the note `(midi, vel)` draws, seeded by the note XOR `salt`, so
@@ -799,8 +832,12 @@ impl Instrument {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dsp::SAMPLE_RATE;
     use crate::synth::{ROLLOFF_HZ, n_samples, onset};
+
+    /// `buf`'s mean square, in dB.
+    fn mean_square_db(buf: &[f32]) -> f64 {
+        10.0 * (buf.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>() / buf.len() as f64).log10()
+    }
 
     /// Goertzel's power at `hz`
     /// (<https://en.wikipedia.org/wiki/Goertzel_algorithm#Power-spectrum_terms>).
@@ -962,34 +999,31 @@ mod tests {
         }
     }
 
-    /// A softer pluck sounds darker, whatever its level: its pick's one-pole
-    /// low-pass narrows in proportion to its velocity, and white noise through
-    /// a one-pole low-pass, pole `a`, holds its first difference's power at
-    /// `2(1 - a)` of its own, so a soft pick's share sits nearer `SOFT / HARD`
-    /// of a hard one's than all of it. Summed over two octaves, so no one
-    /// note's noise, which its velocity seeds, decides it.
+    /// A softer pluck sounds darker, whatever its level: its pick's low-pass
+    /// narrows with its velocity, so its overtones hold less of the note
+    /// against its fundamental, wherever the note sits.
     #[test]
     fn a_softer_guitar_pluck_sounds_darker() {
-        const NOTES: std::ops::RangeInclusive<u8> = 48..=72;
+        const NOTES: std::ops::RangeInclusive<u8> = 40..=84;
+        // the lowest overtones, which carry most of a pluck's brightness
+        // (opinion)
+        const OVERTONES: std::ops::RangeInclusive<u32> = 2..=6;
         const SOFT: f32 = 0.3;
         const HARD: f32 = 0.9;
-        let nearer = f64::from(SOFT / HARD).sqrt();
-        let brightness = |vel| -> f64 {
-            let (mut slope, mut power) = (0.0, 0.0);
-            for midi in NOTES {
-                let period = SAMPLE_RATE as f32 / midi_freq(f32::from(midi));
-                let noise = guitar_pick_noise(midi, vel, period as usize, SAMPLE_RATE);
-                let pick: Vec<f64> = noise.into_iter().map(f64::from).collect();
-                slope += pick.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f64>();
-                power += pick.iter().map(|v| v * v).sum::<f64>();
-            }
-            slope / power
-        };
-        let kept = brightness(SOFT) / brightness(HARD);
-        assert!(
-            kept < nearer,
-            "a pluck at {SOFT} keeps {kept:.3} of the brightness at {HARD}"
-        );
+        const DUR_S: f32 = 0.5;
+        for midi in NOTES {
+            let f0 = f64::from(midi_freq(f32::from(midi)));
+            let overtones = |vel| {
+                let note = guitar_note(midi, DUR_S, vel, SAMPLE_RATE);
+                let at = |k: u32| power(&note, SAMPLE_RATE, f64::from(k) * f0);
+                OVERTONES.map(at).sum::<f64>() / at(1)
+            };
+            let (soft, hard) = (overtones(SOFT), overtones(HARD));
+            assert!(
+                soft < hard,
+                "MIDI {midi}: overtones {soft} of the fundamental at {SOFT}, {hard} at {HARD}"
+            );
+        }
     }
 
     /// The string's damping filter loses its set rates at DC and at the high
@@ -1048,29 +1082,41 @@ mod tests {
         }
     }
 
-    /// The pick's comb delays by its share of the note's pitch period, the
-    /// EKS's `⌊βN+1/2⌋`, however long the noise it combs. A comb `1 - z^-D`
-    /// summed every `D` samples back gives back the noise it combed, which is
-    /// silent past its end, so its tail sums to nothing only at its own `D`.
+    /// The pick silences each harmonic with a node where it strikes, and only
+    /// those: its comb, `2|sin(πkβ)|`, is zero exactly where `kβ` is whole.
     #[test]
-    fn a_guitar_pick_combs_at_its_share_of_the_pitch_period() {
-        const MIDI: u8 = 60;
-        // the sums' own rounding in f32, against the pick's peak (opinion)
-        const ROUNDED: f32 = 1e-5;
-        let period = SAMPLE_RATE as f32 / midi_freq(f32::from(MIDI));
-        let want = (GUITAR_PICK_AT * period).round() as usize;
-        for len in [period as usize / 2, period as usize * 2] {
-            let combed = guitar_pick(MIDI, 0.6, len, SAMPLE_RATE);
-            assert_eq!(combed.len() - len, want, "{len} samples of noise");
-            let peak = combed.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-            for i in len..combed.len() {
-                let back: f32 = combed[..=i].iter().rev().step_by(want).sum();
-                assert!(
-                    back.abs() < ROUNDED * peak,
-                    "{len} samples of noise: {back} at {i}, past its end"
-                );
-            }
+    fn a_guitar_pick_silences_the_harmonics_with_a_node_at_it() {
+        // A4 at a rate its period divides into whole samples, so the pick's
+        // two periods put a Goertzel bin on each harmonic
+        const MIDI: u8 = 69;
+        const RATE: u32 = 44_000;
+        // the comb's own rounding in f32, against the fundamental (opinion)
+        const SILENT: f64 = 1e-5;
+        let f0 = f64::from(midi_freq(f32::from(MIDI)));
+        let len = (f64::from(RATE) / f0) as usize;
+        assert_eq!(
+            len as f64 * f0,
+            f64::from(RATE),
+            "a period of whole samples"
+        );
+        let pick = guitar_pick(MIDI, 0.6, len, RATE);
+        let amplitude = |k: u32| power(&pick, RATE, f64::from(k) * f0).sqrt();
+        let mut nodes = 0;
+        for k in (1u32..).take_while(|&k| f64::from(k) * f0 < f64::from(RATE) / 2.0) {
+            let at = k as f32 * GUITAR_PICK_AT;
+            let node = (at.round() - at).abs() < 1e-4;
+            let level = amplitude(k) / amplitude(1);
+            assert_eq!(
+                level < SILENT,
+                node,
+                "harmonic {k}: {level} of the fundamental"
+            );
+            nodes += usize::from(node);
         }
+        assert!(
+            nodes > 0,
+            "no harmonic under the Nyquist has a node at the pick"
+        );
     }
 
     /// Every instrument a style's lead or comp draws, each once, read off the
@@ -1173,6 +1219,52 @@ mod tests {
             assert!(
                 (got - want).abs() <= 1.0,
                 "{name}: {got} Hz at {RATE} vs {want} Hz"
+            );
+        }
+    }
+
+    /// Every instrument a pool draws plays each note as loud at a rate above
+    /// the ratified one as at the ratified one.
+    #[test]
+    fn a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate() {
+        const RATE: u32 = 96_000;
+        const NOTES: std::ops::RangeInclusive<u8> = 40..=84;
+        // just past what they stray by, the guitar's top notes the most; far
+        // under a step a listener reads (opinion)
+        const STRAY_DB: f64 = 0.1;
+        let mut off = Vec::new();
+        for instrument in drawn_instruments() {
+            let voice = instrument.voice();
+            for midi in NOTES {
+                let [ratified, at] =
+                    [SAMPLE_RATE, RATE].map(|sr| mean_square_db(&voice(midi, 0.9, 0.6, sr)));
+                if (at - ratified).abs() > STRAY_DB {
+                    off.push(format!(
+                        "{instrument:?}, MIDI {midi}: {at:.2} vs {ratified:.2} dB"
+                    ));
+                }
+            }
+        }
+        assert!(off.is_empty(), "notes play apart at {RATE} Hz: {off:#?}");
+    }
+
+    /// A guitar note sounds near the midpoint of its neighbours' levels: no
+    /// draw decides a note's level, so a comp never jumps note to note, while
+    /// the string and its cabinet still dim the higher notes.
+    #[test]
+    fn a_guitar_note_sounds_as_loud_as_its_neighbours() {
+        const NOTES: std::ops::RangeInclusive<u8> = 40..=84;
+        // under a dB is no step a listener reads between notes (opinion)
+        const STEP_DB: f64 = 1.0;
+        let levels: Vec<f64> = NOTES
+            .map(|midi| mean_square_db(&guitar_note(midi, 0.9, 0.6, SAMPLE_RATE)))
+            .collect();
+        for (midi, three) in NOTES.skip(1).zip(levels.windows(3)) {
+            let between = f64::midpoint(three[0], three[2]);
+            assert!(
+                (three[1] - between).abs() < STEP_DB,
+                "MIDI {midi}: {:.2} dB, its neighbours' midpoint {between:.2} dB",
+                three[1]
             );
         }
     }
