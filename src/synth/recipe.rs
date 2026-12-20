@@ -258,6 +258,28 @@ mod tests {
         }
     }
 
+    /// Both hands of a lane play its one list of events, which the stream's
+    /// cues index whichever hand a bar is in: a part written for one hand's
+    /// instrument fails here before it strikes the wrong notes.
+    #[test]
+    fn both_hands_play_a_lanes_one_list_of_events() {
+        use crate::compose::compose;
+        use crate::dsp::SAMPLE_RATE;
+        for style in crate::style::STYLES {
+            for seed in 0..8 {
+                let score = compose(style, seed);
+                for lane in Lane::ALL {
+                    let [first, second] = Hand::ALL.map(|hand| part(&score, lane, hand));
+                    assert_eq!(
+                        first.onsets(SAMPLE_RATE),
+                        second.onsets(SAMPLE_RATE),
+                        "{style:?} seed {seed}'s {lane:?}"
+                    );
+                }
+            }
+        }
+    }
+
     /// The stream plays each hit with its song's kit, not the voices' own.
     #[test]
     fn a_streamed_hit_plays_its_songs_kit() {
