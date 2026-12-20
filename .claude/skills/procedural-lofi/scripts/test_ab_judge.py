@@ -170,11 +170,12 @@ class Shards(unittest.TestCase):
                 sf.write(self.batch / side / name, x * gain, SR, subtype="PCM_16")
         # each `Fad` built, by its corpus's style, with the takes' level it got
         self.levels = {}
-        # a pair's base and cand FADs, else its style's `FAD` on both
+        # every pair's base and cand FADs, when a test sets them
         self.pair_fads = None
 
     def fad(self, refs, takes_lufs, caches):
-        """A corpus's fake `Fad`, which scores a take its style's `FAD`."""
+        """A corpus's fake `Fad`, which scores a pair `pair_fads`, else each
+        take its style's `FAD`."""
         self.levels[refs.name] = takes_lufs
         distance = self.FAD[refs.name]
         return mock.Mock(

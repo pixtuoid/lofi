@@ -534,9 +534,9 @@ def main():
         if not v["pairs"]:
             table.append(f"{group:<8} {0:>5} {v['identical']:>4}  {label}")
             continue
-        fad, guard = v["fad_test"], v["guard"]
+        fad_test, guard = v["fad_test"], v["guard"]
         table.append(
-            f"{group:<8} {v['pairs']:>5} {v['identical']:>4}  {fad['wins']:>3}/{fad['losses']:<3} {fad['mean_delta']:+9.4f}"
+            f"{group:<8} {v['pairs']:>5} {v['identical']:>4}  {fad_test['wins']:>3}/{fad_test['losses']:<3} {fad_test['mean_delta']:+9.4f}"
             f"  {guard['wins']:>5}/{guard['losses']:<3} {guard['p']:7.4f}  {label}"
         )
     for group in result["dissent"]:
