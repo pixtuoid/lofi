@@ -719,7 +719,7 @@ fn the_peak_and_the_close_land_on_chord_tones_and_the_close_comes_home() {
     assert!(peaks > 0 && closes > 0);
 }
 
-/// Most of sleep's playlist holds its bass on one pitch (LOFI-BIBLE §3), so
+/// Most of the sleep ambient playlist holds its bass on one pitch (LOFI-BIBLE §3), so
 /// sleep's bass is a pedal on the key's tonic: a bar without it, or off the
 /// tonic, fails.
 #[test]

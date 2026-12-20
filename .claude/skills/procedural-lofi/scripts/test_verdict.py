@@ -180,8 +180,8 @@ class PerStyle(unittest.TestCase):
     N = MIN_UNTIED * 2
 
     def test_a_pairs_guard_reads_its_own_styles_margin(self):
-        # sleep's references spread ten times hiphop's, so a FAD loss between
-        # their margins is past hiphop's and under sleep's
+        # a style whose references spread ten times another's: a FAD loss between
+        # their margins is past the narrower margin and under the wider
         held = {"hiphop": HELD_ONE, "sleep": [10 * h for h in HELD_ONE]}
         loss = -2 * margin(HELD_ONE)
         for style, verdict in (("hiphop", "REGRESSION"), ("sleep", "PASS")):

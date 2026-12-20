@@ -41,7 +41,7 @@ method of https://arxiv.org/abs/2311.01616 (ICASSP 2024):
 - A distance no listener trained, so it guards the genre (`verdict.judged`)
   and judges no taste, which is the scorecard's and the owner's blind
   listen's.
-- Each style's corpus is the most viewed of a Lofi Girl playlist of its own
+- Each style's corpus is drawn from a Lofi Girl playlist of its own
   (its manifest), so this distance guards a take against drifting away from
   its style's real lofi. A change steers by its style's measures on
   `study/scorecard.py`'s rows, never by the distance.

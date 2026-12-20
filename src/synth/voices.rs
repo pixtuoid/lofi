@@ -435,7 +435,7 @@ pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
 }
 
 /// The pedal's 2nd to 5th harmonics in dB under its fundamental: the medians
-/// of the playlist's sleep pedals, measured as LOFI-BIBLE §3 records.
+/// of the sleep ambient playlist's pedals, measured as LOFI-BIBLE §3 records.
 const PEDAL_HARMONICS_DB: [f32; 4] = [-14.3, -13.7, -27.6, -33.1];
 
 /// The pedal voice: a fundamental and [`PEDAL_HARMONICS_DB`], at one level
@@ -671,8 +671,8 @@ mod tests {
         s1 * s1 + s2 * s2 - c * s1 * s2
     }
 
-    /// The pedal holds its level over each bar and into the next, as the
-    /// playlist's pedals do (LOFI-BIBLE §3): a fade at either end of its note
+    /// The pedal holds its level over each bar and into the next, as the sleep
+    /// ambient playlist's pedals do (LOFI-BIBLE §3): a fade at either end of its note
     /// would dip at every bar line, a phase left mid-cycle would click there.
     #[test]
     fn the_pedal_holds_its_level_through_a_bar_line() {
