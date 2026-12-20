@@ -741,7 +741,7 @@ impl Room {
 mod tests {
     use super::*;
     use crate::Controls;
-    use crate::compose::{DrumKind, Hit, spans_a_form};
+    use crate::compose::{DrumKind, Hit, Kit, spans_a_form};
     use crate::dsp::{SAMPLE_RATE, band_energy_share};
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
@@ -781,6 +781,7 @@ mod tests {
         }];
         let part = Part::Hits {
             hits: &hits,
+            kit: Kit::UNIT,
             recipe: |sound| sound.drums,
             sound: &HIPHOP.sound,
         };

@@ -4,7 +4,7 @@ use super::recipe::{Bed, PadTone, Part, part};
 use super::voices::{chord, drum_hit};
 use super::{NoteVoice, SR, n_samples, place, samples_at};
 use crate::compose::kicks;
-use crate::compose::{Hit, Lane, Note, Score};
+use crate::compose::{Hit, Kit, Lane, Note, Score};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, lowpass, white_noise_gain};
 
 /// Scales `buf` to peak at `peak`, and returns the gain it applied.
@@ -304,6 +304,7 @@ pub(super) fn events_stem_voiced(
 pub(super) fn drums_core(
     loop_secs: f32,
     table: &[Hit],
+    kit: &Kit,
     cutoff_hz: f32,
     drive: f32,
     peak: f32,
@@ -311,7 +312,7 @@ pub(super) fn drums_core(
 ) -> Staged {
     let mut buf = vec![0.0f32; n_samples(loop_secs)];
     for h in table {
-        let hit = drum_hit(rng, h.kind, SAMPLE_RATE);
+        let hit = drum_hit(rng, h.kind, kit, SAMPLE_RATE);
         place(&mut buf, &hit, h.at, h.gain);
     }
     master(lowpass(&buf, cutoff_hz), drive, peak)
@@ -359,11 +360,12 @@ pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -
         }
         Part::Hits {
             hits,
+            kit,
             recipe,
             sound,
         } => {
             let r = recipe(sound);
-            drums_core(loop_s, hits, r.cutoff_hz, r.drive, r.peak, rng)
+            drums_core(loop_s, hits, &kit, r.cutoff_hz, r.drive, r.peak, rng)
         }
         Part::Bed { sound, .. } => match sound.bed {
             Bed::Free => texture_bed(rng),
@@ -527,6 +529,38 @@ mod tests {
         let night = night_room_bed(loop_s, &mut NoiseStream::new(4));
         let staged = night_texture_core(loop_s, &[], &mut NoiseStream::new(4));
         assert_eq!(staged.gains, [TEXTURE_PEAK / peak(&night), 1.0], "night");
+    }
+
+    /// The whole lane plays its song's kit, not the voices' own.
+    #[test]
+    fn a_whole_drums_lane_plays_its_songs_kit() {
+        let score = crate::compose::compose(&HIPHOP, 0);
+        assert_ne!(score.kit, Kit::UNIT, "seed 0 draws the voices' own kit");
+        let r = HIPHOP.sound.drums;
+        let core = |kit| {
+            let rng = &mut NoiseStream::new(2);
+            (drums_core(
+                score.loop_secs(),
+                &score.drums,
+                kit,
+                r.cutoff_hz,
+                r.drive,
+                r.peak,
+                rng,
+            ))
+            .buf
+        };
+        let rendered = render_part(
+            &part(&score, Lane::Drums),
+            score.loop_secs(),
+            &mut NoiseStream::new(2),
+        )
+        .buf;
+        assert!(rendered == core(&score.kit), "the lane left its song's kit");
+        assert!(
+            rendered != core(&Kit::UNIT),
+            "the lane plays the voices' own kit"
+        );
     }
 
     /// A lane's staged render is its core's, brightened, with the brighten's

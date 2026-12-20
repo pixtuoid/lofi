@@ -177,7 +177,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | `study/score.sh TREE OUT`'s scorecard, top layer first; the mix's rows alone, no Modal: `--mix`; the stems' FAD rows, no Modal GPU: `--fad`; one factor's A/B: `study/ab.sh` |
 | harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
-| a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, voice weights, lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
+| a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, voice weights, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | groove feel                | `HIPHOP_GROOVES` / `SLEEP_GROOVE` templates + the swing consts |
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |

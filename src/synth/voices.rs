@@ -1,7 +1,7 @@
 //! The note and hit voices.
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
-use crate::compose::{BassStyle, DrumKind, LeadVoice};
+use crate::compose::{BassStyle, DrumKind, Kit, LeadVoice};
 use crate::dsp::{NoiseStream, bandpass_at, soft_bandpass_at, white_noise_gain};
 
 /// An electric piano's three partials: each one's fall rate; the 3rd's weight
@@ -95,8 +95,9 @@ struct Noise {
 }
 
 /// The order of the snare's wires' band, under the hats': it falls 48 dB an
-/// octave past its edges, and leaves the band over 3 kHz, where the card's
-/// split (`study/analyze.py`'s `drum_hits`) hears hats, to the hats.
+/// octave past its edges, and at the voice's own band leaves the band over
+/// 3 kHz, where the card's split (`study/analyze.py`'s `drum_hits`) hears
+/// hats, to the hats; a kit's `snare_band` over 1 raises the wires into it.
 /// Shallower, the wires read there as hats on snares no hat sits on, and too
 /// few snares stay clear of one for the card to read their rows.
 const UNDER_HATS: u8 = 8;
@@ -107,9 +108,11 @@ const UNDER_HATS: u8 = 8;
 const CHOKE_S: f32 = 0.02;
 
 impl Drum {
-    /// One hit, its noise fresh from `rng`.
-    fn hit(&self, rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
-        let n = samples_at(self.len_s, sr);
+    /// One hit, its noise fresh from `rng`, its falls and its length `fall`
+    /// times as long and its noise's band `band` times as high as the drum's
+    /// own.
+    fn hit(&self, rng: &mut NoiseStream, fall: f32, band: f32, sr: u32) -> Vec<f32> {
+        let n = samples_at(self.len_s * fall, sr);
         let white = white_noise_gain(sr);
         let raw: Vec<f32> = (0..n).map(|_| rng.norm() * white).collect();
         let Noise {
@@ -119,7 +122,7 @@ impl Drum {
             level,
             decay,
         } = self.noise;
-        let noise = soft_bandpass_at(&raw, lo_hz, hi_hz, order, sr);
+        let noise = soft_bandpass_at(&raw, lo_hz * band, hi_hz * band, order, sr);
         let tau = std::f32::consts::TAU;
         let attack_rate = self.attack_s.recip();
         let partials: Vec<Partial> = (self.body.iter())
@@ -127,7 +130,7 @@ impl Drum {
                 (body.modes.iter()).map(|m| Partial {
                     amp: 10f32.powf(m.db / 20.0) * body.level,
                     w: tau * m.hz,
-                    rate: m.rate * body.pace,
+                    rate: m.rate * body.pace / fall,
                 })
             })
             .collect();
@@ -136,7 +139,7 @@ impl Drum {
                 let t = i as f32 / sr as f32;
                 let body: f32 = partials.iter().map(|p| p.at(t)).sum();
                 let rise = 1.0 - (-t * attack_rate).exp();
-                (body + noise * level * (-t * decay).exp()) * rise
+                (body + noise * level * (-t * decay / fall).exp()) * rise
             })
             .collect();
         choke(&mut buf, sr);
@@ -190,8 +193,10 @@ const KICK_CLICK_S: f32 = 0.006;
 const KICK_CLICK_LEVEL: f32 = 0.25;
 const KICK_CLICK_RATE: f32 = 300.0;
 
-fn kick(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
-    let n = samples_at(KICK_S, sr);
+/// A kick, its level's fall ([`KICK_DECAY_RATE`]) and its length ([`KICK_S`])
+/// `fall` times as long.
+fn kick(rng: &mut NoiseStream, fall: f32, sr: u32) -> Vec<f32> {
+    let n = samples_at(KICK_S * fall, sr);
     let tau = std::f32::consts::TAU;
     let mut phase = 0.0f32;
     let mut buf: Vec<f32> = (0..n)
@@ -199,7 +204,7 @@ fn kick(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
             let t = i as f32 / sr as f32;
             let f = KICK_SWEEP_HZ * (-t * KICK_SWEEP_RATE).exp() + KICK_FLOOR_HZ;
             phase += tau * f / sr as f32;
-            phase.sin() * (-t * KICK_DECAY_RATE).exp()
+            phase.sin() * (-t * KICK_DECAY_RATE / fall).exp()
         })
         .collect();
     let white = white_noise_gain(sr);
@@ -617,13 +622,14 @@ pub(super) fn chord(tone: ChordTone, chord: &[u8; 4], bar_s: f32, sr: u32) -> Ve
     sig
 }
 
-/// Every hit's NOISE is fresh each call, drawn from `rng`.
-pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, sr: u32) -> Vec<f32> {
+/// Every hit's NOISE is fresh each call, drawn from `rng`; `kit` is the
+/// song's.
+pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, kit: &Kit, sr: u32) -> Vec<f32> {
     match kind {
-        DrumKind::Kick => kick(rng, sr),
-        DrumKind::Snare => SNARE.hit(rng, sr),
-        DrumKind::Hat => HAT.hit(rng, sr),
-        DrumKind::OpenHat => OPEN_HAT.hit(rng, sr),
+        DrumKind::Kick => kick(rng, kit.kick_fall, sr),
+        DrumKind::Snare => SNARE.hit(rng, kit.snare_fall, kit.snare_band, sr),
+        DrumKind::Hat => HAT.hit(rng, kit.hat_fall, kit.hat_band, sr),
+        DrumKind::OpenHat => OPEN_HAT.hit(rng, kit.hat_fall, kit.hat_band, sr),
     }
 }
 
@@ -801,7 +807,7 @@ mod tests {
             ("kick", DrumKind::Kick, (30.0, 200.0)),
             ("snare", DrumKind::Snare, (150.0, 260.0)),
         ] {
-            let hit = move |sr| drum_hit(&mut NoiseStream::new(3), kind, sr);
+            let hit = move |sr| drum_hit(&mut NoiseStream::new(3), kind, &Kit::UNIT, sr);
             voices.push((name.into(), Box::new(hit), band));
         }
         for (name, render, band) in voices {
@@ -814,14 +820,102 @@ mod tests {
         }
     }
 
+    /// Each of a kit's factors stretches the fall, or moves the noise's band,
+    /// of the pieces it names and leaves every other piece's hit as it was: a
+    /// factor wired to another piece sounds a kit its span wasn't drawn for.
+    #[test]
+    fn each_kit_factor_moves_only_its_pieces() {
+        let fall_s = |hit: &[f32]| {
+            let env: Vec<f32> = hit.iter().map(|v| v.abs()).collect();
+            let smooth: Vec<f32> = (env.windows(samples_at(0.003, SAMPLE_RATE)))
+                .map(|w| w.iter().sum())
+                .collect();
+            let top = smooth.iter().copied().fold(0.0, f32::max);
+            let at = smooth.iter().position(|&v| v == top).unwrap_or(0);
+            let below = smooth[at..]
+                .iter()
+                .position(|&v| v < 0.1 * top)
+                .unwrap_or(0);
+            below as f32 / SAMPLE_RATE as f32
+        };
+        let hit = |kind, kit: &Kit| drum_hit(&mut NoiseStream::new(4), kind, kit, SAMPLE_RATE);
+        // a measure moves with its factor, not in proportion to it, so a
+        // factor of `by` need only take it past `rise` times the voice's own
+        let (by, rise) = (1.5, 1.25);
+        let moves_only = |kit: Kit, pieces: &[DrumKind], measure: fn(&[f32]) -> f32| {
+            for kind in DrumKind::ALL {
+                let (was, now) = (hit(kind, &Kit::UNIT), hit(kind, &kit));
+                if pieces.contains(&kind) {
+                    let (was, now) = (measure(&was), measure(&now));
+                    assert!(now > rise * was, "{kit:?} {kind:?}: {was} to {now}");
+                } else {
+                    assert!(was == now, "{kit:?} moved {kind:?}");
+                }
+            }
+        };
+        let hats = [DrumKind::Hat, DrumKind::OpenHat];
+        let unit = Kit::UNIT;
+        let falls: [(Kit, &[DrumKind]); 3] = [
+            (
+                Kit {
+                    kick_fall: by,
+                    ..unit
+                },
+                &[DrumKind::Kick],
+            ),
+            (
+                Kit {
+                    snare_fall: by,
+                    ..unit
+                },
+                &[DrumKind::Snare],
+            ),
+            (
+                Kit {
+                    hat_fall: by,
+                    ..unit
+                },
+                &hats,
+            ),
+        ];
+        // a fall is stretched whole: a hit left at its voice's own length cuts
+        // the longer fall short
+        let length = |hit: &[f32]| hit.len() as f32;
+        for (kit, pieces) in falls {
+            moves_only(kit, pieces, fall_s);
+            moves_only(kit, pieces, length);
+        }
+        let centroid = |hit: &[f32]| crate::dsp::centroid_hz(hit);
+        moves_only(
+            Kit {
+                snare_band: by,
+                ..unit
+            },
+            &[DrumKind::Snare],
+            centroid,
+        );
+        moves_only(
+            Kit {
+                hat_band: by,
+                ..unit
+            },
+            &hats,
+            centroid,
+        );
+    }
+
     /// A hat strikes fresh noise each hit, as a kick and a snare do: a hat
     /// the same every hit reads as a machine (opinion).
     #[test]
     fn a_hat_strikes_fresh_noise_each_hit() {
         let mut rng = NoiseStream::new(0);
         for kind in [DrumKind::Hat, DrumKind::OpenHat] {
-            let first = drum_hit(&mut rng, kind, SAMPLE_RATE);
-            assert_ne!(first, drum_hit(&mut rng, kind, SAMPLE_RATE), "{kind:?}");
+            let first = drum_hit(&mut rng, kind, &Kit::UNIT, SAMPLE_RATE);
+            assert_ne!(
+                first,
+                drum_hit(&mut rng, kind, &Kit::UNIT, SAMPLE_RATE),
+                "{kind:?}"
+            );
         }
     }
 
@@ -832,13 +926,8 @@ mod tests {
         let ms = samples_at(0.001, SAMPLE_RATE);
         let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
         let mut rng = NoiseStream::new(1);
-        for kind in [
-            DrumKind::Kick,
-            DrumKind::Snare,
-            DrumKind::Hat,
-            DrumKind::OpenHat,
-        ] {
-            let hit = drum_hit(&mut rng, kind, SAMPLE_RATE);
+        for kind in DrumKind::ALL {
+            let hit = drum_hit(&mut rng, kind, &Kit::UNIT, SAMPLE_RATE);
             let (end, top) = (peak(&hit[hit.len() - ms..]), peak(&hit));
             assert!(
                 end < 1e-3 * top,
@@ -855,7 +944,7 @@ mod tests {
         let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
         let mut rng = NoiseStream::new(2);
         for (name, drum) in [("snare", &SNARE), ("hat", &HAT), ("open hat", &OPEN_HAT)] {
-            let hit = drum.hit(&mut rng, SAMPLE_RATE);
+            let hit = drum.hit(&mut rng, 1.0, 1.0, SAMPLE_RATE);
             let at = |attacks: f32| samples_at(attacks * drum.attack_s, SAMPLE_RATE);
             let (first, later) = (rms(&hit[..at(0.25)]), rms(&hit[at(1.0)..at(2.0)]));
             assert!(
@@ -865,16 +954,20 @@ mod tests {
         }
     }
 
-    /// The hat's band centers under the lowest corner the drums' chain
-    /// low-passes at: a hat that started at the corner, as one did, played
-    /// nothing the chain lets through.
+    /// The hat's band, at the highest a kit raises it, centers under the
+    /// lowest corner the drums' chain low-passes at: a hat that started at
+    /// the corner, as one did, played nothing the chain lets through.
     #[test]
     fn a_hat_sounds_under_the_drums_chain() {
         let corner = (crate::style::STYLES.iter())
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
+        let raise = (crate::style::STYLES.iter())
+            .filter_map(|style| style.writing.kit)
+            .map(|kit| kit.hat_band.hi())
+            .fold(1.0, f32::max);
         let Noise { lo_hz, hi_hz, .. } = HAT.noise;
-        let center = (lo_hz * hi_hz).sqrt();
+        let center = (lo_hz * hi_hz).sqrt() * raise;
         assert!(center < corner, "{center} Hz under {corner} Hz");
     }
 }

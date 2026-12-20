@@ -6,8 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, Comp, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, KeysStyle, Lane,
-    LeadStyle, LeadVoice, SLEEP_GROOVE, Spread, Writing,
+    BassLine, BassStyle, Comp, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, KeysStyle, Kit,
+    Lane, LeadStyle, LeadVoice, SLEEP_GROOVE, Spread, Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -88,6 +88,16 @@ pub(crate) static HIPHOP: Style = Style {
             (LeadVoice::Kalimba, 25),
             (LeadVoice::EpVel, 40),
         ],
+        // each factor's span puts its scorecard row, read off the voices' own
+        // kit and assuming the row scales with its factor, across the row's
+        // P25 to P75 (the commit that set these spans holds the card)
+        kit: Some(Kit {
+            kick_fall: Spread::between(1.0, 1.57),
+            snare_fall: Spread::between(0.77, 1.36),
+            snare_band: Spread::between(0.68, 1.27),
+            hat_fall: Spread::between(0.63, 1.08),
+            hat_band: Spread::between(0.41, 1.32),
+        }),
     },
     sound: Sound {
         pad: PadTone {
@@ -166,6 +176,8 @@ pub(crate) static SLEEP: Style = Style {
         drums: Grooves::Fixed(&SLEEP_GROOVE),
         bass: BassStyle::Pedal,
         voices: &[(LeadVoice::Vibraphone, 35), (LeadVoice::EpVel, 65)],
+        // its tracks hold no kit to measure a spread from
+        kit: None,
     },
     sound: Sound {
         pad: PadTone {
