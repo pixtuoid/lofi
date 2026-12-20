@@ -1064,6 +1064,24 @@ mod tests {
         }
     }
 
+    /// Every instrument a style's lead or comp draws, each once, read off the
+    /// pools so an instrument a pool gains is held where it can sound.
+    fn drawn_instruments() -> Vec<Instrument> {
+        let mut drawn = Vec::new();
+        for style in crate::style::STYLES {
+            let (lead, comp) = (
+                style.writing.lead.instruments,
+                style.writing.comp.instruments,
+            );
+            for &(instrument, _) in lead.iter().chain(comp) {
+                if !drawn.contains(&instrument) {
+                    drawn.push(instrument);
+                }
+            }
+        }
+        drawn
+    }
+
     #[test]
     fn voices_are_pure_finite_and_keep_their_decay_character() {
         let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
@@ -1071,20 +1089,30 @@ mod tests {
             let q = b.len() / 4;
             rms(&b[b.len() - q..]) / rms(&b[..q]).max(1e-9)
         };
-        let (kal, vib, guitar) = (
+        for instrument in drawn_instruments() {
+            let voice = instrument.voice();
+            let buf = voice(72, 2.0, 0.5, SAMPLE_RATE);
+            assert_eq!(
+                buf.len(),
+                n_samples(2.0),
+                "{instrument:?}: wrong note length"
+            );
+            assert!(
+                buf.iter().all(|v| v.is_finite()),
+                "{instrument:?}: non-finite"
+            );
+            assert!(rms(&buf) > 1e-4, "{instrument:?}: silent note");
+            // purity contract: identical inputs render identical buffers
+            assert_eq!(
+                buf,
+                voice(72, 2.0, 0.5, SAMPLE_RATE),
+                "{instrument:?}: impure"
+            );
+        }
+        let (kal, vib) = (
             kalimba_note(72, 2.0, 0.5, SAMPLE_RATE),
             vibe_note(72, 2.0, 0.5, SAMPLE_RATE),
-            guitar_note(72, 2.0, 0.5, SAMPLE_RATE),
         );
-        for (name, buf) in [("kalimba", &kal), ("vibe", &vib), ("guitar", &guitar)] {
-            assert_eq!(buf.len(), n_samples(2.0), "{name}: wrong note length");
-            assert!(buf.iter().all(|v| v.is_finite()), "{name}: non-finite");
-            assert!(rms(buf) > 1e-4, "{name}: silent note");
-        }
-        // purity contract: identical inputs render identical buffers
-        assert_eq!(kal, kalimba_note(72, 2.0, 0.5, SAMPLE_RATE));
-        assert_eq!(vib, vibe_note(72, 2.0, 0.5, SAMPLE_RATE));
-        assert_eq!(guitar, guitar_note(72, 2.0, 0.5, SAMPLE_RATE));
         // the tine dies fast, the bar rings — that ordering IS the two timbres
         assert!(
             tail_ratio(&vib) > 2.0 * tail_ratio(&kal),
@@ -1107,24 +1135,21 @@ mod tests {
         // each wide enough to hold the pitch a voice that kept counting
         // `SAMPLE_RATE` would sound at `RATE`
         let a4 = (400.0, 520.0);
-        let notes: [(&str, NoteVoice); 7] = [
-            ("ep", ep_pluck_vel),
-            ("pluck", pluck_note),
-            ("guitar", guitar_note),
-            ("kalimba", kalimba_note),
-            ("vibe", vibe_note),
-            ("line", bass_note),
-            ("pedal", pedal_note),
-        ];
         type Render = Box<dyn Fn(u32) -> Vec<f32>>;
         let mut voices: Vec<(String, Render, (f64, f64))> = Vec::new();
-        for (name, voice) in notes {
-            voices.push((name.into(), Box::new(move |sr| voice(69, 1.0, 0.8, sr)), a4));
+        let note = |voice: NoteVoice| -> Render { Box::new(move |sr| voice(69, 1.0, 0.8, sr)) };
+        for instrument in drawn_instruments() {
+            voices.push((format!("{instrument:?}"), note(instrument.voice()), a4));
         }
         for style in crate::style::STYLES {
             let tone = style.sound.chord;
             let render = move |sr| chord(tone, &[69; 4], 1.0, sr);
             voices.push((format!("{style:?} chord"), Box::new(render), a4));
+            voices.push((
+                format!("{style:?} bass"),
+                note(style.writing.bass.voice()),
+                a4,
+            ));
         }
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
