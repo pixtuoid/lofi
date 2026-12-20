@@ -965,7 +965,7 @@ mod tests {
     fn a_song_that_starts_with_no_beat_plays_its_body_whole_and_moves_no_edge() {
         let empty = Controls::default().with_intensity(TIER_INTENSITIES[0]);
         assert_eq!(lane_gain(Lane::Drums, empty.intensity), 0.0);
-        let (mut entries, mut exits, mut dips, mut thinned) = (0, 0, 0, 0);
+        let (mut entries, mut exits, mut dips, mut thinned, mut late) = (0, 0, 0, 0, 0);
         for seed in 0..512 {
             let (drawn, beatless) = (
                 song_form(seed, 0, Controls::default()),
@@ -994,14 +994,24 @@ mod tests {
                     at("the comp's chair")
                 );
             }
-            for bar in intro.chain(outro) {
-                assert_eq!(beatless.plays(bar), drawn.plays(bar), "{}", at("an end"));
+            // the lead's late entry is the beat's, so with none the intro's
+            // keys play as its opening drew them, the lead with the comp
+            for bar in intro {
+                let mut want = *drawn.plays(bar);
+                want.set(Layer::Lead, want.strikes(Lane::Comp));
+                late += usize::from(want != *drawn.plays(bar));
+                assert_eq!(*beatless.plays(bar), want, "{}", at("the intro"));
+            }
+            for bar in outro {
+                assert_eq!(beatless.plays(bar), drawn.plays(bar), "{}", at("the outro"));
             }
         }
-        // the seeds draw every edge and a thinned body, so each clear is proven
+        // the seeds draw every edge, a thinned body and a lead held out of an
+        // intro, so each clear is proven
         assert!(
-            [entries, exits, dips, thinned].iter().all(|&n| n > 0),
-            "{entries} entries, {exits} exits, {dips} dips, {thinned} thinned bodies"
+            [entries, exits, dips, thinned, late].iter().all(|&n| n > 0),
+            "{entries} entries, {exits} exits, {dips} dips, {thinned} thinned bodies, \
+             {late} intro bars holding the lead out"
         );
     }
 
@@ -1694,7 +1704,9 @@ mod tests {
     }
 
     /// A bar the form hands on strikes its song's second comp, its notes on
-    /// its instrument, and moves nothing before its first.
+    /// its instrument, and moves nothing before its first: with the comp out
+    /// before the hand-off, its bars play as a song whose comps are both the
+    /// second plays them.
     #[test]
     fn a_handed_bar_strikes_its_songs_second_comp() {
         let (seed, c) = (3, Controls::default());
@@ -1745,18 +1757,40 @@ mod tests {
             "the span struck the first comp's notes"
         );
         let mut whole = plain_song(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
-        let to = bars[handed.end];
-        let [got, want] = [&mut song, &mut whole].map(|song| play_to(song, to)[comp].clone());
+        let [got, want] = [&mut song, &mut whole].map(|song| play_to(song, next)[comp].clone());
         assert_eq!(
             got[..latch],
             want[..latch],
             "a bar before the hand-off moved"
         );
-        assert_ne!(
-            got[latch..to],
-            want[latch..to],
-            "the handed bars played the first comp"
+        // muted before the hand-off, so no first comp's note rings into it
+        let outset = |chair| {
+            let mut form = Form::plain();
+            for bar in 0..handed.end {
+                let plays = form.plays_mut(bar);
+                plays.set(Layer::Comp, handed.contains(&bar));
+                plays.set_chair(if handed.contains(&bar) {
+                    chair
+                } else {
+                    Chair::First
+                });
+            }
+            form
+        };
+        let score = song_score(seed, 0, c);
+        let mut second_only = score.clone();
+        second_only.comps = Chair::ALL.map(|_| score.comps[Chair::Second as usize].clone());
+        let [mut handed_off, mut seconds] = [(score, Chair::Second), (second_only, Chair::First)]
+            .map(|(score, chair)| {
+                Song::of(score, outset(chair), song_seed(seed, 0), c, SAMPLE_RATE).at_levels(UNITY)
+            });
+        let [got, want] =
+            [&mut handed_off, &mut seconds].map(|song| play_to(song, next)[comp].clone());
+        assert!(
+            want[latch..].iter().any(|&x| x != 0.0),
+            "the second comp is silent"
         );
+        assert_eq!(got, want, "the handed bars played another comp");
     }
 
     #[test]

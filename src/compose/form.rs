@@ -301,10 +301,15 @@ impl Form {
     /// drawn, its body whole, and no edge or dip. A body's drops and an edge
     /// move a groove; with no beat they thin R11's drums-out band further,
     /// which the judge's Empty takes heard as worse and the corpus as no
-    /// closer (the figures are in the commit that made this rule). A
-    /// hand-off thins nothing, so the comp passes as drawn.
+    /// closer (the figures are in the commit that made this rule). So does
+    /// the lead's late entry, the beat's too, so an intro's lead plays with
+    /// its comp, as its opening drew its keys. A hand-off thins nothing, so
+    /// the comp passes as drawn.
     pub(crate) fn beatless(mut self) -> Self {
-        let body = self.parts()[1].clone();
+        let [intro, body, _] = self.parts();
+        for bar in &mut self.plays[intro] {
+            bar.set(Layer::Lead, bar.has(Layer::Comp));
+        }
         for bar in &mut self.plays[body] {
             bar.layers = Plays::ALL.layers;
         }
@@ -862,6 +867,7 @@ mod tests {
     #[test]
     fn the_lead_and_the_comp_move_on_the_bodys_lines() {
         let (mut with_intro, mut late, mut rests, mut handed, mut kept) = (0, 0, 0, 0, 0);
+        let mut both = 0;
         for (seed, form) in forms() {
             let at = |what: &str| format!("seed {seed}: {what}: {form}");
             let [intro, body, _] = form.parts();
@@ -909,6 +915,9 @@ mod tests {
                 late += usize::from(entry);
                 rests += usize::from(rest);
             }
+            let rest = runs(&form, body.clone(), |p| !p.has(Layer::Lead))
+                .into_iter()
+                .find(|&(first, _)| span_starts.contains(&first));
             let second = runs(&form, 0..form.bars(), |p| p.chair() == Chair::Second);
             assert!(second.len() <= 1, "{}", at("the comp passes twice"));
             if let Some(&(first, len)) = second.first() {
@@ -920,14 +929,26 @@ mod tests {
                 );
                 handed += 1;
                 kept += usize::from(end == form.bars());
+                if let Some((rest, _)) = rest {
+                    assert_eq!(
+                        rest,
+                        first,
+                        "{}",
+                        at("the rest and the hand-off start apart")
+                    );
+                    both += 1;
+                }
             }
         }
-        // the sweep draws every move, so each rule above is proven
+        // the sweep draws every move, a hand-off handed back among them, so
+        // each rule above is proven
+        let back = handed - kept;
         assert!(
-            [with_intro, late, rests, handed, kept]
+            [with_intro, late, rests, handed, kept, back, both]
                 .iter()
                 .all(|&n| n > 0),
-            "{with_intro} with the intro, {late} late, {rests} resting, {handed} handed, {kept} kept"
+            "{with_intro} with the intro, {late} late, {rests} resting, {handed} handed, \
+             {kept} kept, {back} handed back, {both} resting with a hand-off"
         );
     }
 

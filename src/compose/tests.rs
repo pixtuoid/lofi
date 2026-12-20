@@ -410,23 +410,20 @@ fn a_songs_second_comp_instrument_is_another_of_its_pools() {
 /// changes.
 #[test]
 fn a_songs_second_comp_writes_a_part_of_its_own() {
-    for style in STYLES {
-        let one = style.writing.comp.instruments.len() == 1;
-        for seed in 0..64 {
-            let (score, harmony) = composed(style, seed);
-            let [first, second] = &score.comps;
-            if one {
-                assert_eq!(first, second, "{}'s seed {seed}", style.name);
-            } else {
-                assert_ne!(first.notes, second.notes, "{}'s seed {seed}", style.name);
-                let own = comp(
-                    &mut Stage::SecondComp.stream(seed),
-                    &harmony.bars,
-                    &style.writing.comp,
-                    score.beat_s(),
-                );
-                assert_eq!(second.notes, own, "{}'s seed {seed}", style.name);
-            }
+    for (style, seed) in songs() {
+        let (score, harmony) = composed(style, seed);
+        let [first, second] = &score.comps;
+        if style.writing.comp.instruments.len() == 1 {
+            assert_eq!(first, second, "{}'s seed {seed}", style.name);
+        } else {
+            assert_ne!(first.notes, second.notes, "{}'s seed {seed}", style.name);
+            let own = comp(
+                &mut Stage::SecondComp.stream(seed),
+                &harmony.bars,
+                &style.writing.comp,
+                score.beat_s(),
+            );
+            assert_eq!(second.notes, own, "{}'s seed {seed}", style.name);
         }
     }
 }
