@@ -30,8 +30,9 @@ held by the descriptors and LOFI-BIBLE.md. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
 TuneJury, rated a held-out reference with another style's mixed under it no
 worse than the reference itself on more than 15 % of either style's. ITU-R
-BS.1534-3 §4.1.2's post-screening excludes an assessor who rates the
-mid-range anchor over 90 on more than 15 % of the items; that a judge is
+BS.1534-3 §4.1.2's post-screening
+(https://www.itu.int/rec/R-REC-BS.1534-3-201510-I) excludes an assessor who
+rates the mid-range anchor over 90 on more than 15 % of the items; that a judge is
 such an assessor, the mixture such an anchor and "no worse" such a rating
 is opinion (the commit that removed them holds the run).
 
@@ -164,7 +165,7 @@ def floored(x, name, lufs):
 
 
 def mono_lufs(x, sr):
-    """The integrated loudness of the mono the embeddings hear."""
+    """The integrated loudness of the mono the embedding hears."""
     return pyloudnorm.Meter(sr).integrated_loudness(mono(x).astype(np.float64))
 
 
@@ -493,7 +494,7 @@ def main():
         members = g["changed"]
         v = {"pairs": len(members), "identical": g["identical"], "gates": group != "all", "verdict": g["verdict"]}
         if members:
-            v["fad"] = {**g["fad"], "mean_delta": float(np.mean([p["delta"] for p in members]))}
+            v["fad_test"] = {**g["fad_test"], "mean_delta": float(np.mean([p["delta"] for p in members]))}
             v["guard"] = g["guard"]
             v["to_explain"] = to_explain(members)
         verdict[group] = v
@@ -533,7 +534,7 @@ def main():
         if not v["pairs"]:
             table.append(f"{group:<8} {0:>5} {v['identical']:>4}  {label}")
             continue
-        fad, guard = v["fad"], v["guard"]
+        fad, guard = v["fad_test"], v["guard"]
         table.append(
             f"{group:<8} {v['pairs']:>5} {v['identical']:>4}  {fad['wins']:>3}/{fad['losses']:<3} {fad['mean_delta']:+9.4f}"
             f"  {guard['wins']:>5}/{guard['losses']:<3} {guard['p']:7.4f}  {label}"

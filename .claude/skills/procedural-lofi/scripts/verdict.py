@@ -1,5 +1,5 @@
 """The gate `ab_judge.py`'s scores pass through, in the standard library alone
-so `test_verdict.py` runs it without the judges' venv."""
+so `test_verdict.py` runs it without the judge's venv."""
 
 from itertools import count
 from math import comb
@@ -73,7 +73,7 @@ def margin(held):
 
 def grouped(pairs):
     """Each group's pairs, then every pair as "all": the changed ones, and how
-    many were byte-identical, which no judge scores."""
+    many were byte-identical, which the judge doesn't score."""
     groups = {name: [p for p in pairs if p["group"] == name] for name in sorted({p["group"] for p in pairs})}
     groups["all"] = pairs
     return {
@@ -97,7 +97,7 @@ def judged(pairs, held):
     `margin`, a test of the median against it as the sign test takes one. A
     significant one is a REGRESSION. A group with none is UNCHANGED. The
     pooled "all" group is tested alike but gates nothing, since it repeats
-    the groups' pairs. The gains' own test, with no margin, is kept as `fad`,
+    the groups' pairs. The gains' own test, with no margin, is kept as `fad_test`,
     and the gating groups it significantly favours base in that the guard
     doesn't fail are the `dissent`, which the verdict names but doesn't fail
     on."""
@@ -113,14 +113,14 @@ def judged(pairs, held):
             group["verdict"] = "UNCHANGED"
             continue
         changed = group["changed"]
-        group["fad"] = sign_test([p["gain"] for p in changed], alpha)
+        group["fad_test"] = sign_test([p["gain"] for p in changed], alpha)
         guard = group["guard"] = sign_test([p["gain"] + within[p["style"]] for p in changed], alpha)
         group["verdict"] = (
             "REGRESSION" if guard["significant"] else "INSUFFICIENT" if not guard["decidable"] else "PASS"
         )
     verdicts = {groups[g]["verdict"] for g in gating}
     dissent = [
-        g for g in gating if groups[g]["verdict"] in ("PASS", "INSUFFICIENT") and groups[g]["fad"]["significant"]
+        g for g in gating if groups[g]["verdict"] in ("PASS", "INSUFFICIENT") and groups[g]["fad_test"]["significant"]
     ]
     return {
         "alpha": alpha,
@@ -137,6 +137,6 @@ def exit_message(result):
     passes or changed nothing."""
     return {
         "REGRESSION": "cand scores worse than base",
-        "INSUFFICIENT": f"a group has fewer than {result['min_untied']} untied pairs in some test,"
+        "INSUFFICIENT": f"a group has fewer than {result['min_untied']} untied pairs in its guard's test,"
         f" too few to ever reject at {result['alpha']:.4g}",
     }.get(result["overall"])

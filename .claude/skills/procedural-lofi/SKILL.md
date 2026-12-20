@@ -212,7 +212,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
    over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
    judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
-   expected, and `agreement` reads each pair's gains alone:
+   expected, and `agreement` reads each pair's gain alone:
    ```bash
    python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
    (cd $S/judge && uvx --from "modal==$(sed -nE 's/^modal==([^ ]+).*/\1/p' modal-requirements.txt)" modal run modal_judge.py::judge \

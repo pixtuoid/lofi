@@ -170,6 +170,8 @@ class Shards(unittest.TestCase):
                 sf.write(self.batch / side / name, x * gain, SR, subtype="PCM_16")
         # each `Fad` built, by its corpus's style, with the takes' level it got
         self.levels = {}
+        # a pair's base and cand FADs, else its style's `FAD` on both
+        self.pair_fads = None
 
     def fad(self, refs, takes_lufs, caches):
         """A corpus's fake `Fad`, which scores a take its style's `FAD`."""
@@ -179,7 +181,7 @@ class Shards(unittest.TestCase):
             refs=refs,
             lufs=-20.0,
             calibration={f"{refs.name}-reference.mp3": 0.1, f"{refs.name}-other.mp3": 0.2},
-            score_pair=lambda base, cand: [distance, distance],
+            score_pair=lambda base, cand: list(self.pair_fads or (distance, distance)),
         )
 
     def run_judge(self, *flags):
@@ -214,6 +216,12 @@ class Shards(unittest.TestCase):
         plan.write_text(json.dumps({"paired": self.NAMES, "changed": self.NAMES, "shards": shards}))
         self.run_judge("--merge", str(plan))
         self.assertEqual(json.loads((self.batch / RECORD).read_text()), whole)
+
+    def test_a_cand_farther_from_its_corpus_loses(self):
+        self.pair_fads = (1.0, 1.5)
+        self.run_judge()
+        record = json.loads((self.batch / RECORD).read_text())
+        self.assertEqual({(p["delta"], p["gain"]) for p in record["pairs"]}, {(0.5, -0.5)})
 
     def test_a_shard_scores_its_takes_and_judges_nothing(self):
         rows = self.batch / "rows.json"
