@@ -445,7 +445,7 @@ fn every_seed_is_well_formed() {
         let writing = &style.writing;
         for seed in 0..SWEEP {
             let (s, h) = composed(style, seed);
-            assert_well_formed(&s, &h, seed);
+            assert_well_formed(&s, &h, comp_part(style, seed), seed);
             assert!(
                 (writing.bpm.base..=writing.bpm.hi()).contains(&s.bpm()),
                 "{style:?} seed {seed}: bpm {}",
@@ -469,7 +469,12 @@ fn every_seed_is_well_formed() {
     }
 }
 
-fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
+/// The part `seed`'s comp draws in `style`.
+fn comp_part(style: &Style, seed: u64) -> CompPart {
+    kind(Stage::CompPart.stream(seed).unit(), style.writing.comp)
+}
+
+fn assert_well_formed(s: &Score, h: &Harmony, part: CompPart, seed: u64) {
     let loop_s = s.loop_secs();
     let bar_s = s.bar_s();
     let bar_of = |at: f32| ((at / bar_s) as usize).min(GEN_LOOP_BARS - 1);
@@ -494,11 +499,20 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
         let bar = bar_of(at);
         let chord = s.bar_chords[bar];
         let ninth_pc = (h.bars[bar].root_pc + 2) % 12;
+        let held = match part {
+            CompPart::Keys(_) => {
+                (chord.iter()).any(|&c| note == c || note == c + 12 || note == c + 24)
+                    || note % 12 == ninth_pc
+            }
+            // a guitar voices the chord's own tones, on its strings' frets
+            CompPart::Guitar(_) => {
+                let frets =
+                    guitar::OPEN[0]..=guitar::OPEN[guitar::OPEN.len() - 1] + guitar::TOP_FRET;
+                pcs(&chord).contains(&(note % 12)) && frets.contains(&note)
+            }
+        };
         assert!(
-            chord
-                .iter()
-                .any(|&c| note == c || note == c + 12 || note == c + 24)
-                || note % 12 == ninth_pc,
+            held,
             "seed {seed}: comp note {note} at {at}s not a tone/ninth of {chord:?}"
         );
     }
@@ -823,8 +837,9 @@ fn a_shell_is_a_chords_third_and_seventh() {
 }
 
 #[test]
-fn hiphops_comp_plays_rolled_shell_pairs() {
-    for seed in 0..SWEEP {
+fn hiphops_keys_play_rolled_shell_pairs() {
+    let keys = (0..SWEEP).filter(|&seed| matches!(comp_part(&HIPHOP, seed), CompPart::Keys(_)));
+    for seed in keys {
         let s = compose(&HIPHOP, seed);
         assert_eq!(s.comp.len() % 2, 0, "seed {seed}: unpaired shell note");
         for pair in s.comp.chunks(2) {
@@ -963,4 +978,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x0653_c2f4_84ba_8620;
+const EVERY_SEED_GOLDEN: u64 = 0x0b14_e76d_54ba_e8fc;

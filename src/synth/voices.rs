@@ -379,7 +379,7 @@ const TUNING_MIN_FRAC: f32 = 0.1;
 /// added the guitar holds the fit).
 const GUITAR_CAB_HZ: f32 = 550.0;
 const GUITAR_CAB_ORDER: usize = 2;
-/// The guitar's level, which puts a song's comp on it as loud as on the EP.
+/// The guitar's level, which puts a song's guitar part as loud as its keys part.
 const GUITAR_LEVEL: f32 = 3.0;
 /// The pick's [`note_noise`] seed, the guitar's own.
 const GUITAR_PICK_SEED: u64 = 0x4755_4954;

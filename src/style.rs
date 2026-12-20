@@ -6,8 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompPart, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, Instrument,
-    KeysPart, Kit, Lane, LeadStyle, SLEEP_GROOVE, Spread, Voicing, Writing,
+    BassLine, BassStyle, CompPart, Density, Grooves, GuitarPart, HIPHOP_GROOVES, HarmonyStyle,
+    Instrument, KeysPart, Kit, Lane, LeadStyle, SLEEP_GROOVE, Spread, Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -87,9 +87,19 @@ pub(crate) static HIPHOP: Style = Style {
         comp: &[
             (CompPart::Keys(HIPHOP_KEYS), 50),
             (
-                CompPart::Keys(KeysPart {
-                    instrument: Instrument::Guitar,
-                    ..HIPHOP_KEYS
+                CompPart::Guitar(GuitarPart {
+                    // of the references' three guitar stems one strums the
+                    // eighths and two pick the sixteenths, too few to weigh
+                    // (opinion; the PR that wrote the guitar's part holds
+                    // their measures)
+                    strum_share: 0.5,
+                    // each share's span fitted to the onsets a second of
+                    // the references' guitar stems (the same PR)
+                    strums: Spread::between(0.7, 1.0),
+                    picks: Spread::between(0.4, 1.0),
+                    // the keys' velocities, which the guitar's string and
+                    // cabinet were fitted at
+                    velocity: HIPHOP_KEYS.velocity,
                 }),
                 50,
             ),

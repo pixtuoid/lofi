@@ -22,11 +22,13 @@ use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
 
 mod form;
+mod guitar;
 
 #[cfg(test)]
 pub(crate) use form::Plays;
 pub(crate) use form::{Edge, Layer, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
+pub(crate) use guitar::GuitarPart;
 
 /// One lane of a generated take. A take's lanes render in [`Lane::ALL`] order
 /// from one rng stream, so that order is part of the sound; a song's form
@@ -336,6 +338,7 @@ pub(crate) struct LeadStyle {
 #[derive(Clone, Copy)]
 pub(crate) enum CompPart {
     Keys(KeysPart),
+    Guitar(GuitarPart),
 }
 
 impl CompPart {
@@ -343,6 +346,7 @@ impl CompPart {
     pub(crate) const fn instrument(self) -> Instrument {
         match self {
             CompPart::Keys(keys) => keys.instrument,
+            CompPart::Guitar(_) => Instrument::Guitar,
         }
     }
 
@@ -350,6 +354,7 @@ impl CompPart {
     fn write(self, rng: &mut NoiseStream, bars: &[Chord; GEN_LOOP_BARS], beat_s: f32) -> Vec<Note> {
         match self {
             CompPart::Keys(keys) => keys.write(rng, bars, beat_s),
+            CompPart::Guitar(guitar) => guitar.write(rng, bars, beat_s),
         }
     }
 }
