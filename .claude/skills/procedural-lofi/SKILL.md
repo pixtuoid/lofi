@@ -189,14 +189,15 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 **Add-an-instrument checklist** (executed for the lead's instruments and the comp's guitar — repeat verbatim):
 1. Write the voice as a pure note fn in `synth/voices.rs`, a `NoteVoice` rendered at the rate it
    is given, physics-first then tuned by ear/fingerprint (Phase 1-2 of this skill still apply).
-   A comp's voice sets its level so its comp plays as loud as on its pool's first, as
-   `GUITAR_LEVEL` does; the synth suite's `every_comp_instrument_plays_as_loud_as_its_pools_first`
+   A comp's voice sets its level so its part plays as loud as its pool's first, as
+   `GUITAR_LEVEL` does; the synth suite's `every_comp_part_plays_as_loud_as_its_pools_first`
    holds it.
 2. Add a `compose::Instrument` variant + its arms in `Instrument::name` and `Instrument::voice`
    (the ONE dispatch).
-3. Give it a weight in the `instruments` of each part it plays, `LeadStyle` and `CompStyle` in
-   `style.rs` — the lead draws from `Stage::LeadInstrument`'s stream and the comp from
-   `Stage::CompInstrument`'s, so a new instrument never recomposes a seed's notes.
+3. Give it a weight in `style.rs`: in `LeadStyle::instruments` for the lead, and for the comp a
+   `CompPart` in `Writing::comp`, which names the instrument and how its part is written — the
+   lead draws from `Stage::LeadInstrument`'s stream and the comp from `Stage::CompPart`'s, so a
+   new instrument never recomposes a seed's notes.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
    reads the new weight off its pool.
 5. Render the batch the judge scores (`cargo run --release --example lofi_audition -- --batch

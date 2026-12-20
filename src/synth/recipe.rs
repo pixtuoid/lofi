@@ -237,7 +237,7 @@ mod tests {
                     "{style:?}'s {lane:?} left its {instrument:?}"
                 );
             }
-            for &(instrument, _) in style.writing.comp.instruments {
+            for (instrument, _) in style.writing.comp_instruments() {
                 let score = Score {
                     comp_instrument: instrument,
                     ..compose(style, 0)

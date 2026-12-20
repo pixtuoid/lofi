@@ -1208,11 +1208,8 @@ mod tests {
     fn drawn_instruments() -> Vec<Instrument> {
         let mut drawn = Vec::new();
         for style in crate::style::STYLES {
-            let (lead, comp) = (
-                style.writing.lead.instruments,
-                style.writing.comp.instruments,
-            );
-            for &(instrument, _) in lead.iter().chain(comp) {
+            let lead = style.writing.lead.instruments.iter().copied();
+            for (instrument, _) in lead.chain(style.writing.comp_instruments()) {
                 if !drawn.contains(&instrument) {
                     drawn.push(instrument);
                 }

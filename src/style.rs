@@ -6,8 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompStyle, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, Instrument,
-    Kit, Lane, LeadStyle, SLEEP_GROOVE, Spread, Voicing, Writing,
+    BassLine, BassStyle, CompPart, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, Instrument,
+    KeysPart, Kit, Lane, LeadStyle, SLEEP_GROOVE, Spread, Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -49,6 +49,18 @@ impl fmt::Debug for Style {
 #[cfg(test)]
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
+/// Hiphop's keys part, on the EP.
+const HIPHOP_KEYS: KeysPart = KeysPart {
+    instrument: Instrument::EpVel,
+    density: Density::Drawn(Spread::between(0.28, 0.38)),
+    velocity: Spread {
+        base: 0.42,
+        span: 0.30,
+    },
+    voicing: Voicing::Shell,
+    dur: 0.9,
+};
+
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     writing: Writing {
@@ -70,18 +82,18 @@ pub(crate) static HIPHOP: Style = Style {
                 (Instrument::EpVel, 40),
             ],
         },
-        comp: CompStyle {
-            density: Density::Drawn(Spread::between(0.28, 0.38)),
-            velocity: Spread {
-                base: 0.42,
-                span: 0.30,
-            },
-            voicing: Voicing::Shell,
-            dur: 0.9,
-            // as many of its playlist's typical tracks comp on a guitar as on
-            // keys (the PR that added the guitar holds their stems' split)
-            instruments: &[(Instrument::EpVel, 50), (Instrument::Guitar, 50)],
-        },
+        // as many of its playlist's typical tracks comp on a guitar as on
+        // keys (the PR that added the guitar holds their stems' split)
+        comp: &[
+            (CompPart::Keys(HIPHOP_KEYS), 50),
+            (
+                CompPart::Keys(KeysPart {
+                    instrument: Instrument::Guitar,
+                    ..HIPHOP_KEYS
+                }),
+                50,
+            ),
+        ],
         drums: Grooves::Drawn(&HIPHOP_GROOVES),
         bass: BassStyle::Line(BassLine {
             fifth_p: 0.4,
@@ -168,16 +180,19 @@ pub(crate) static SLEEP: Style = Style {
             dur: 2.2,
             instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
         },
-        comp: CompStyle {
-            density: Density::Fixed(0.15),
-            velocity: Spread {
-                base: 0.35,
-                span: 0.25,
-            },
-            voicing: Voicing::Single,
-            dur: 1.1,
-            instruments: &[(Instrument::EpVel, 1)],
-        },
+        comp: &[(
+            CompPart::Keys(KeysPart {
+                instrument: Instrument::EpVel,
+                density: Density::Fixed(0.15),
+                velocity: Spread {
+                    base: 0.35,
+                    span: 0.25,
+                },
+                voicing: Voicing::Single,
+                dur: 1.1,
+            }),
+            1,
+        )],
         drums: Grooves::Fixed(&SLEEP_GROOVE),
         bass: BassStyle::Pedal,
         // the voices' own kit: no spread is fitted to its tracks' kit yet

@@ -324,17 +324,17 @@ fn each_instrument_shows_under_a_name_of_its_own() {
 /// share of the style's songs.
 #[test]
 fn every_instrument_draws_its_pools_weight() {
-    type Pool = fn(&Style) -> &'static [(Instrument, u32)];
+    type Pool = fn(&Style) -> Vec<(Instrument, u32)>;
     type Drawn = fn(&Score) -> Instrument;
     let parts: [(&str, Pool, Drawn); 2] = [
         (
             "lead",
-            |s| s.writing.lead.instruments,
+            |s| s.writing.lead.instruments.to_vec(),
             |s| s.lead_instrument,
         ),
         (
             "comp",
-            |s| s.writing.comp.instruments,
+            |s| s.writing.comp_instruments().collect(),
             |s| s.comp_instrument,
         ),
     ];
@@ -342,7 +342,7 @@ fn every_instrument_draws_its_pools_weight() {
         let songs: Vec<Score> = (0..SHARE_SEEDS).map(|seed| compose(style, seed)).collect();
         for (part, pool, drawn) in parts {
             let total: u32 = pool(style).iter().map(|&(_, weight)| weight).sum();
-            for &(instrument, weight) in pool(style) {
+            for (instrument, weight) in pool(style) {
                 let p = f64::from(weight) / f64::from(total);
                 let n = songs.iter().filter(|s| drawn(s) == instrument).count();
                 let mean = p * SHARE_SEEDS as f64;

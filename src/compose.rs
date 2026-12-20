@@ -244,8 +244,8 @@ impl Score {
     /// Display names of the instruments this score's style draws its comp
     /// from, every one its pool holds, drawn or not.
     pub fn comp_pool_names(&self) -> Vec<&'static str> {
-        (self.style.writing.comp.instruments.iter())
-            .map(|&(instrument, _)| instrument.name())
+        (self.style.writing.comp_instruments())
+            .map(|(instrument, _)| instrument.name())
             .collect()
     }
 
@@ -292,12 +292,21 @@ pub(crate) struct Writing {
     /// The tempo window, in beats per minute, drawn once a song and rounded.
     pub(crate) bpm: Spread,
     pub(crate) lead: LeadStyle,
-    pub(crate) comp: CompStyle,
+    /// The parts its songs' comps draw from, each with its weight: a comp's
+    /// part is written for the instrument it plays on.
+    pub(crate) comp: &'static [(CompPart, u32)],
     pub(crate) drums: Grooves,
     pub(crate) bass: BassStyle,
     /// The spread its songs' kits are drawn over; with none, each plays
     /// [`Kit::UNIT`].
     pub(crate) kit: Option<Kit<Spread>>,
+}
+
+impl Writing {
+    /// The instrument each part of the comp's pool plays on, with its weight.
+    pub(crate) fn comp_instruments(&self) -> impl Iterator<Item = (Instrument, u32)> {
+        (self.comp.iter()).map(|&(part, weight)| (part.instrument(), weight))
+    }
 }
 
 pub(crate) struct HarmonyStyle {
@@ -323,18 +332,42 @@ pub(crate) struct LeadStyle {
     pub(crate) instruments: &'static [(Instrument, u32)],
 }
 
-pub(crate) struct CompStyle {
+/// A comp's part: the instrument it plays on and how it is written for it.
+#[derive(Clone, Copy)]
+pub(crate) enum CompPart {
+    Keys(KeysPart),
+}
+
+impl CompPart {
+    /// The instrument the part plays on.
+    pub(crate) const fn instrument(self) -> Instrument {
+        match self {
+            CompPart::Keys(keys) => keys.instrument,
+        }
+    }
+
+    /// The part over each bar's chord, drawn from the comp's stream.
+    fn write(self, rng: &mut NoiseStream, bars: &[Chord; GEN_LOOP_BARS], beat_s: f32) -> Vec<Note> {
+        match self {
+            CompPart::Keys(keys) => keys.write(rng, bars, beat_s),
+        }
+    }
+}
+
+/// A keys part: chords struck on the eighths.
+#[derive(Clone, Copy)]
+pub(crate) struct KeysPart {
+    pub(crate) instrument: Instrument,
     /// The chance each eighth strikes.
     pub(crate) density: Density,
     pub(crate) velocity: Spread,
     pub(crate) voicing: Voicing,
     /// How long each note is held, in seconds.
     pub(crate) dur: f32,
-    /// The instruments the comp's songs draw from, each with its weight.
-    pub(crate) instruments: &'static [(Instrument, u32)],
 }
 
 /// How a style sets the comp's density.
+#[derive(Clone, Copy)]
 pub(crate) enum Density {
     /// Drawn once a song.
     Drawn(Spread),
@@ -342,7 +375,8 @@ pub(crate) enum Density {
     Fixed(f32),
 }
 
-/// What the comp strikes on an eighth.
+/// What a keys part strikes on an eighth.
+#[derive(Clone, Copy)]
 pub(crate) enum Voicing {
     /// A rolled rootless shell, the chord's 3rd and 7th, the 7th sometimes
     /// lifted to the 9th: comping means chords, and the pad and bass own the
@@ -519,7 +553,7 @@ pub(crate) enum Stage {
     Bass = 7,
     LeadInstrument = 8,
     Kit = 9,
-    CompInstrument = 10,
+    CompPart = 10,
 }
 
 impl Stage {
@@ -1579,66 +1613,63 @@ const ROLLED_SOFTER: f32 = 0.9;
 /// The chance a shell's 7th lifts to the 9th.
 const NINTH_P: f32 = 0.2;
 
-/// The comp's stage, over each bar's chord.
-fn comp(
-    rng: &mut NoiseStream,
-    bars: &[Chord; GEN_LOOP_BARS],
-    style: &CompStyle,
-    beat_s: f32,
-) -> Vec<Note> {
-    let bar_s = beat_s * BEATS_PER_BAR;
-    let eighth = beat_s / 2.0;
-    let density = match style.density {
-        Density::Drawn(spread) => spread.draw(rng),
-        Density::Fixed(p) => p,
-    };
-    let mut out = Vec::new();
-    for (bar, chord) in bars.iter().enumerate() {
-        for e in 0..EIGHTHS_PER_BAR {
-            if !chance(rng, density) {
-                continue;
-            }
-            let mut at = bar as f32 * bar_s + e as f32 * eighth;
-            if e % 2 == 1 {
-                at += swing_delay(SWING_COMP, eighth);
-            }
-            at += COMP_LAG.draw(rng);
-            match style.voicing {
-                Voicing::Shell => {
-                    let (third, seventh) = shell_of(chord);
-                    let upper = if chance(rng, NINTH_P) {
-                        in_octave_from(seventh, (chord.root_pc + NINTH) % OCTAVE)
-                    } else {
-                        seventh
-                    };
-                    let vel = style.velocity.draw(rng);
-                    out.push(Note {
-                        at,
-                        midi: third,
-                        vel,
-                        dur: style.dur,
-                    });
-                    // a hand rolls the dyad; a sequencer stamps it
-                    out.push(Note {
-                        at: ROLL.after(at, rng),
-                        midi: upper,
-                        vel: vel * ROLLED_SOFTER,
-                        dur: style.dur,
-                    });
+impl KeysPart {
+    /// The part over each bar's chord.
+    fn write(self, rng: &mut NoiseStream, bars: &[Chord; GEN_LOOP_BARS], beat_s: f32) -> Vec<Note> {
+        let bar_s = beat_s * BEATS_PER_BAR;
+        let eighth = beat_s / 2.0;
+        let density = match self.density {
+            Density::Drawn(spread) => spread.draw(rng),
+            Density::Fixed(p) => p,
+        };
+        let mut out = Vec::new();
+        for (bar, chord) in bars.iter().enumerate() {
+            for e in 0..EIGHTHS_PER_BAR {
+                if !chance(rng, density) {
+                    continue;
                 }
-                Voicing::Single => {
-                    let note = chord.notes[pick(rng, chord.notes.len())];
-                    out.push(Note {
-                        at,
-                        midi: note,
-                        vel: style.velocity.draw(rng),
-                        dur: style.dur,
-                    });
+                let mut at = bar as f32 * bar_s + e as f32 * eighth;
+                if e % 2 == 1 {
+                    at += swing_delay(SWING_COMP, eighth);
+                }
+                at += COMP_LAG.draw(rng);
+                match self.voicing {
+                    Voicing::Shell => {
+                        let (third, seventh) = shell_of(chord);
+                        let upper = if chance(rng, NINTH_P) {
+                            in_octave_from(seventh, (chord.root_pc + NINTH) % OCTAVE)
+                        } else {
+                            seventh
+                        };
+                        let vel = self.velocity.draw(rng);
+                        out.push(Note {
+                            at,
+                            midi: third,
+                            vel,
+                            dur: self.dur,
+                        });
+                        // a hand rolls the dyad; a sequencer stamps it
+                        out.push(Note {
+                            at: ROLL.after(at, rng),
+                            midi: upper,
+                            vel: vel * ROLLED_SOFTER,
+                            dur: self.dur,
+                        });
+                    }
+                    Voicing::Single => {
+                        let note = chord.notes[pick(rng, chord.notes.len())];
+                        out.push(Note {
+                            at,
+                            midi: note,
+                            vel: self.velocity.draw(rng),
+                            dur: self.dur,
+                        });
+                    }
                 }
             }
         }
+        out
     }
-    out
 }
 
 /// Compose one full take from a seed — deterministic, no clock and no I/O.
@@ -1651,28 +1682,33 @@ pub(crate) fn compose(style: &'static Style, seed: u64) -> Score {
 /// The score `seed` composes in `style`, and the harmony it is written over,
 /// whose roots and key the score's voices don't read.
 fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
+    let part = kind(Stage::CompPart.stream(seed).unit(), style.writing.comp);
+    composed_with(style, seed, part)
+}
+
+/// The score `seed` composes in `style`, its comp playing `part` whichever
+/// its style would draw.
+#[cfg(test)]
+pub(crate) fn compose_with(style: &'static Style, seed: u64, part: CompPart) -> Score {
+    composed_with(style, seed, part).0
+}
+
+/// [`composed`], its comp playing `part` whichever its style would draw.
+fn composed_with(style: &'static Style, seed: u64, part: CompPart) -> (Score, Harmony) {
     let writing = &style.writing;
     let stream = |stage: Stage| stage.stream(seed);
     let harmony = harmony(&mut stream(Stage::Harmony), &writing.harmony);
     let bpm = writing.bpm.draw(&mut stream(Stage::Tempo)).round();
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
-    let comp = comp(
-        &mut stream(Stage::Comp),
-        &harmony.bars,
-        &writing.comp,
-        beat_s,
-    );
+    let comp = part.write(&mut stream(Stage::Comp), &harmony.bars, beat_s);
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
     let bass = bass(&mut stream(Stage::Bass), &harmony, &writing.bass, beat_s);
     let lead_instrument = kind(
         stream(Stage::LeadInstrument).unit(),
         writing.lead.instruments,
     );
-    let comp_instrument = kind(
-        stream(Stage::CompInstrument).unit(),
-        writing.comp.instruments,
-    );
+    let comp_instrument = part.instrument();
     let kit = (writing.kit).map_or(Kit::UNIT, |kit| kit.draw(&mut stream(Stage::Kit)));
     let score = Score {
         style,
