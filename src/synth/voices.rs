@@ -458,26 +458,32 @@ fn guitar_loss(f0: f32, sr: f32) -> (f32, f32) {
     (gain, pole)
 }
 
-/// One period of the pick's noise for the note `(midi, vel)`, from its
-/// [`note_noise`]; low-passed darker the softer the pluck; and combed by the
-/// pick's position, `1 - z^-⌊βN+1/2⌋` for `β` [`GUITAR_PICK_AT`] and `N` the
-/// note's pitch period
+/// One period of the pick's noise for the note `(midi, vel)`, its
+/// [`guitar_pick_noise`] combed by the pick's position, `1 - z^-⌊βN+1/2⌋` for
+/// `β` [`GUITAR_PICK_AT`] and `N` the note's pitch period
 /// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>).
 fn guitar_pick(midi: u8, vel: f32, len: usize, sr: u32) -> Vec<f32> {
-    let mut prng = note_noise(GUITAR_PICK_SALT, midi, vel);
-    let white = white_noise_gain(sr);
-    let dark = (-std::f32::consts::PI * GUITAR_PICK_HZ * vel / sr as f32).exp();
-    let mut lp = 0.0f32;
-    let raw: Vec<f32> = (0..len)
-        .map(|_| {
-            lp = (1.0 - dark) * prng.norm() * white + dark * lp;
-            lp
-        })
-        .collect();
+    let raw = guitar_pick_noise(midi, vel, len, sr);
     let period = sr as f32 / midi_freq(f32::from(midi));
     let at = (GUITAR_PICK_AT * period).round() as usize;
     (0..len + at)
         .map(|i| raw.get(i).copied().unwrap_or(0.0) - i.checked_sub(at).map_or(0.0, |j| raw[j]))
+        .collect()
+}
+
+/// `len` samples of the note `(midi, vel)`'s [`note_noise`], through the
+/// EKS's dynamic-level low-pass: a one-pole low-pass whose bandwidth narrows
+/// with the velocity, so a softer pluck sounds darker.
+fn guitar_pick_noise(midi: u8, vel: f32, len: usize, sr: u32) -> Vec<f32> {
+    let mut prng = note_noise(GUITAR_PICK_SALT, midi, vel);
+    let white = white_noise_gain(sr);
+    let dark = (-std::f32::consts::PI * GUITAR_PICK_HZ * vel / sr as f32).exp();
+    let mut lp = 0.0f32;
+    (0..len)
+        .map(|_| {
+            lp = (1.0 - dark) * prng.norm() * white + dark * lp;
+            lp
+        })
         .collect()
 }
 
@@ -960,11 +966,8 @@ mod tests {
     /// low-pass narrows in proportion to its velocity, and white noise through
     /// a one-pole low-pass, pole `a`, holds its first difference's power at
     /// `2(1 - a)` of its own, so a soft pick's share sits nearer `SOFT / HARD`
-    /// of a hard one's than all of it. Read before the comb, which shapes both
-    /// picks alike but out of proportion, by the sums every comb delay back
-    /// that `a_guitar_pick_combs_at_its_share_of_the_pitch_period` pins. Summed
-    /// over two octaves, so no one note's noise, which its velocity seeds,
-    /// decides it.
+    /// of a hard one's than all of it. Summed over two octaves, so no one
+    /// note's noise, which its velocity seeds, decides it.
     #[test]
     fn a_softer_guitar_pluck_sounds_darker() {
         const NOTES: std::ops::RangeInclusive<u8> = 48..=72;
@@ -975,19 +978,8 @@ mod tests {
             let (mut slope, mut power) = (0.0, 0.0);
             for midi in NOTES {
                 let period = SAMPLE_RATE as f32 / midi_freq(f32::from(midi));
-                let len = period as usize;
-                let delay = (GUITAR_PICK_AT * period).round() as usize;
-                let combed = guitar_pick(midi, vel, len, SAMPLE_RATE);
-                let pick: Vec<f64> = (0..len)
-                    .map(|i| {
-                        combed[..=i]
-                            .iter()
-                            .rev()
-                            .step_by(delay)
-                            .map(|&v| f64::from(v))
-                            .sum()
-                    })
-                    .collect();
+                let noise = guitar_pick_noise(midi, vel, period as usize, SAMPLE_RATE);
+                let pick: Vec<f64> = noise.into_iter().map(f64::from).collect();
                 slope += pick.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f64>();
                 power += pick.iter().map(|v| v * v).sum::<f64>();
             }
