@@ -40,7 +40,7 @@ Measurement steers a change toward a target; CI's [`judge.yml`](.github/workflow
 - `compose`: seed → a `Score` and a `Form`, each `Stage` drawn from a stream of its own. Each stream's draw order is the sound.
 - `style`: one record per style, holding every knob its songs are written, sounded and staged with.
 - `synth`: voices, the lane recipe both chains read, and the whole-lane chain behind `render_lane`.
-- `dsp`: the public primitives, dependency-free on purpose.
+- `dsp`: the public primitives, and the causal filter sections the lane chains and the voices share, dependency-free on purpose.
 - `score`: test-only frozen takes that the fingerprint pins guard.
 - `audition`: lofi's own tools' access to the parts; no contract.
 
@@ -56,7 +56,7 @@ Measurement steers a change toward a target; CI's [`judge.yml`](.github/workflow
 - [`ci.yml`](.github/workflows/ci.yml) is the gate, and runs the [`justfile`](justfile)'s recipes. `mise exec -- just setup`, once per clone, installs the tools and turns on the pre-push hook, which runs `just preflight` first.
 - [`lofi_bench`](examples/lofi_bench.rs) gates what CI can't afford: `Performance::render`'s cost, and a run of each room playing finite at a steady level. It is [REVIEW.md](REVIEW.md#must-run)'s must-run item.
 - A session pushes its own PR branches and queues its own PR as the org rules' Git bullet says. [`.mergify.yml`](.mergify.yml) is the org's queue, whose `@mergifyio queue` waits until the PR meets its `queue_conditions` ([queue](https://docs.mergify.com/commands/queue/)). A blocking finding of the org's [shared review](https://github.com/pixtuoid/.github/blob/main/.github/workflows/claude-review.yml) that it refutes is dispositioned and resolved in its thread before the review re-runs (`gh run rerun <id> --failed`). For work no Roadmap item holds it adds a draft item, never a second one for work an item holds.
-- A PR's title is its changelog line. In 0.x, `feat`/`fix` bump the patch and `!` bumps the minor ([release-plz](https://release-plz.dev/docs/config)). A changed `dsp` output takes `!`: pixtuoid's foley hears it, and no semver check does. A new `Controls` field doesn't ([`#[non_exhaustive]`](https://doc.rust-lang.org/cargo/reference/semver.html#struct-add-public-field-when-no-private)), as long as its default keeps the old sound.
+- A PR's title is its changelog line. In 0.x, `feat`/`fix` bump the patch and `!` bumps the minor ([release-plz](https://release-plz.dev/docs/config)). A changed public `dsp` output takes `!`: pixtuoid's foley hears it, and no semver check does. A new `Controls` field doesn't ([`#[non_exhaustive]`](https://doc.rust-lang.org/cargo/reference/semver.html#struct-add-public-field-when-no-private)), as long as its default keeps the old sound.
 - Releasing is the owner's: a hand-dispatched release PR, then the owner-approved `release` environment ([`release-plz.yml`](.github/workflows/release-plz.yml)).
 
 ## Conventions

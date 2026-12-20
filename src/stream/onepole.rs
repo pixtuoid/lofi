@@ -22,7 +22,7 @@ impl OnePole {
 
     /// The next output, `x` in.
     pub(crate) fn lowpass(&mut self, x: f64) -> f64 {
-        self.y = super::flush(self.pole * self.y + (1.0 - self.pole) * x);
+        self.y = crate::dsp::flush(self.pole * self.y + (1.0 - self.pole) * x);
         self.y
     }
 
@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn silence_settles_a_tilt_to_exact_zero() {
         let mut tilt = Tilt::new(1200.0, 0.8, SAMPLE_RATE);
-        let mut burst = crate::stream::burst_then_silence(1);
+        let mut burst = crate::dsp::burst_then_silence(1);
         let (first, rest) = burst.split_at_mut(1);
         tilt.process(first);
         assert!(!tilt.at_rest());
@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn a_tilt_is_chunk_invariant() {
-        crate::stream::assert_chunk_invariant(
+        crate::dsp::assert_chunk_invariant(
             1,
             || Tilt::new(1200.0, 0.8, SAMPLE_RATE),
             Tilt::process,

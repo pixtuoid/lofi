@@ -227,8 +227,8 @@ impl Ceiling {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dsp::assert_chunk_invariant;
     use crate::dsp::{NoiseStream, SAMPLE_RATE};
-    use crate::stream::assert_chunk_invariant;
 
     #[test]
     fn a_lane_rests_at_its_nearest_playing_tier() {

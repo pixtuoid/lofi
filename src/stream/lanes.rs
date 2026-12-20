@@ -7,7 +7,6 @@
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::ops::Range;
 
-use super::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use super::delay::DelayLine;
 use super::gain_of_db;
 use super::hiss::Hiss;
@@ -17,6 +16,7 @@ use super::ramp::{Ramp, Shape};
 use crate::Controls;
 use crate::compose::Lane;
 use crate::dsp::NoiseStream;
+use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL, HUM_HZ,
@@ -1029,7 +1029,7 @@ mod tests {
             tape.automation.sweep = Some(Sweep::new(points));
             tape
         };
-        crate::stream::assert_chunk_invariant(1, make, |tape, buf| tape.process(buf));
+        crate::dsp::assert_chunk_invariant(1, make, |tape, buf| tape.process(buf));
     }
 
     #[test]
@@ -1041,7 +1041,7 @@ mod tests {
             tape.automation.daylight.toward(1001, 0.0, 5003);
             tape
         };
-        crate::stream::assert_chunk_invariant(1, make, |tape, buf| tape.process(buf));
+        crate::dsp::assert_chunk_invariant(1, make, |tape, buf| tape.process(buf));
     }
 
     #[test]
