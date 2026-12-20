@@ -215,15 +215,12 @@ pub(crate) struct Timeline {
 /// untied pairs a change to one style reaches in each group that plays it.
 pub(crate) const JUDGE_MIN_UNTIED: usize = 7;
 
-/// The songs whose lead voices are every voice a style draws.
-const VOICE_POOL_SEEDS: u64 = 256;
+/// The songs over which a style draws every instrument its lead's and its
+/// comp's pools hold.
+const POOL_SEEDS: u64 = 256;
 
 /// The rooms where every lane plays, as every lane does in the tracks' stems.
 const WORKING_ROOMS: [Tier; 2] = [Tier::Moderate, Tier::Busy];
-
-/// The judge batch's seeds at each louder tier: [`JUDGE_MIN_UNTIED`] or more
-/// between them, so a change to a lane `empty` mutes still reaches the floor.
-const JUDGE_TIER_SEEDS: u64 = JUDGE_MIN_UNTIED.div_ceil(2) as u64;
 
 /// The sweeps the judge batch plays, each a group of its own: those only a
 /// listener can judge, which no closed-form test pins.
@@ -437,22 +434,29 @@ impl Batch {
                         tier: Some(Tier::Empty),
                         ..at
                     };
-                    // the louder tiers past the pool that bounds empty's seeds,
-                    // so the style's group holds each seed once: not at empty's
-                    // end, which a lead voice's weight moves, renaming them all
-                    let louder = VOICE_POOL_SEEDS;
-                    let [moderate, busy] = WORKING_ROOMS;
-                    [
-                        (Tier::Empty, 0, empty.lead_floor_seeds()),
-                        (moderate, louder, JUDGE_TIER_SEEDS),
-                        (busy, louder + JUDGE_TIER_SEEDS, JUDGE_TIER_SEEDS),
-                    ]
-                    .map(|(tier, start, seeds)| Batch {
-                        start,
-                        seeds,
-                        tier: Some(tier),
+                    // the lead sings alone at empty, over no beat or comp
+                    let lead = Batch {
+                        seeds: empty.floor_seeds(0, Score::lead_instrument_name),
                         ..empty
-                    })
+                    };
+                    // the comp plays in the working rooms, whose floor's
+                    // JUDGE_MIN_UNTIED seeds or more also carry a change to any
+                    // lane empty mutes. They start at POOL_SEEDS, past the songs
+                    // the lead's floor is counted over, so the style's group
+                    // holds each seed once: not at the lead's floor's end, which
+                    // a lead's weight moves, renaming them all; and each seed is
+                    // a run of its own, the rooms taking turns, so a seed keeps
+                    // its room however many the floor takes
+                    let comp = empty.floor_seeds(POOL_SEEDS, Score::comp_instrument_name);
+                    let rooms = (POOL_SEEDS..POOL_SEEDS + comp).map(move |start| Batch {
+                        start,
+                        seeds: 1,
+                        tier: Some(
+                            WORKING_ROOMS[(start - POOL_SEEDS) as usize % WORKING_ROOMS.len()],
+                        ),
+                        ..empty
+                    });
+                    std::iter::once(lead).chain(rooms)
                 });
                 // each take its own seeds, so its group holds each seed once
                 let sweeps = JUDGE_SWEEPS.into_iter().flat_map(move |sweep| {
@@ -476,7 +480,7 @@ impl Batch {
                         ..*self
                     };
                     // the working rooms in turn, half the takes each, as the
-                    // judge batch splits its louder tiers
+                    // judge batch splits them
                     let rooms = WORKING_ROOMS.into_iter().cycle();
                     (at.tonic_seeds().into_iter().zip(rooms)).map(move |(start, tier)| Batch {
                         start,
@@ -488,11 +492,11 @@ impl Batch {
         }
     }
 
-    /// The first seed on each tonic from [`VOICE_POOL_SEEDS`], where the judge
-    /// batch's louder tiers start, in seed order.
+    /// The first seed on each tonic from [`POOL_SEEDS`], where the judge
+    /// batch's working rooms start, in seed order.
     fn tonic_seeds(&self) -> Vec<u64> {
         let mut seeds: Vec<(u8, u64)> = Vec::new();
-        for seed in VOICE_POOL_SEEDS.. {
+        for seed in POOL_SEEDS.. {
             let tonic = self.score(seed).tonic_pc();
             if !seeds.iter().any(|&(t, _)| t == tonic) {
                 seeds.push((tonic, seed));
@@ -516,20 +520,20 @@ impl Batch {
         })
     }
 
-    /// The fewest seeds from 0 that give every lead voice the take's style
-    /// draws [`JUDGE_MIN_UNTIED`] takes: the judge's `empty` group, where the
-    /// lead sings alone over no beat or keys.
-    fn lead_floor_seeds(&self) -> u64 {
-        let voices: Vec<&str> = (0..VOICE_POOL_SEEDS)
-            .map(|seed| self.score(seed).lead_voice_name())
+    /// The fewest seeds from `start` that give every instrument of a part,
+    /// which `instrument` reads off a score, [`JUDGE_MIN_UNTIED`] takes: every
+    /// one the take's style draws over the [`POOL_SEEDS`] songs from there.
+    fn floor_seeds(&self, start: u64, instrument: fn(&Score) -> &'static str) -> u64 {
+        let drawn: Vec<&str> = (start..start + POOL_SEEDS)
+            .map(|seed| instrument(&self.score(seed)))
             .collect();
         let floor = |n: usize| {
-            (voices.iter())
-                .all(|v| voices[..n].iter().filter(|&w| w == v).count() >= JUDGE_MIN_UNTIED)
+            (drawn.iter())
+                .all(|v| drawn[..n].iter().filter(|&w| w == v).count() >= JUDGE_MIN_UNTIED)
         };
-        (1..=voices.len())
+        (1..=drawn.len())
             .find(|&n| floor(n))
-            .expect("the pool's songs give every voice the floor") as u64
+            .expect("the pool's songs give every instrument the floor") as u64
     }
 
     pub(crate) fn seeds(&self) -> Range<u64> {
@@ -895,40 +899,60 @@ mod tests {
         assert!(parsed("--style", "day").is_err());
     }
 
+    /// The lead sings alone at empty; the comp plays in the working rooms.
     #[test]
-    fn the_judge_batch_gives_every_lead_voice_the_floor_at_empty_and_no_more() {
+    fn the_judge_batch_gives_every_instrument_the_floor_where_it_plays_and_no_more() {
         let judge = parsed("--batch", "judge").expect("the batch parses").runs();
+        let parts: [(&str, fn(&Score) -> &'static str, &[Tier]); 2] = [
+            ("lead", Score::lead_instrument_name, &[Tier::Empty]),
+            ("comp", Score::comp_instrument_name, &WORKING_ROOMS),
+        ];
         for (style, (name, _)) in STYLES.iter().enumerate() {
-            let empty = (judge.iter())
-                .find(|run| run.style == style && run.tier == Some(Tier::Empty))
-                .expect("the judge batch plays each style at empty");
-            let voices = |seeds: Range<u64>| {
-                let mut counts = BTreeMap::new();
-                for seed in seeds {
-                    *counts
-                        .entry(empty.score(seed).lead_voice_name())
-                        .or_insert(0) += 1;
-                }
-                counts
-            };
-            // every voice the style draws over far more seeds than the batch has
-            let pool = voices(0..VOICE_POOL_SEEDS);
-            let short = |counts: &BTreeMap<&str, usize>| {
-                (pool.keys())
-                    .find(|v| counts.get(*v).is_none_or(|&n| n < JUDGE_MIN_UNTIED))
-                    .copied()
-            };
-            let seeds = empty.seeds();
-            assert_eq!(
-                short(&voices(seeds.clone())),
-                None,
-                "{name}'s lead voices at empty"
-            );
-            // one seed fewer would leave a voice short, so no pair is spare
-            assert!(
-                short(&voices(seeds.start..seeds.end - 1)).is_some(),
-                "{name} has spare seeds at empty"
-            );
+            for (part, instrument, rooms) in parts {
+                let runs: Vec<&Batch> = (judge.iter())
+                    .filter(|run| {
+                        run.style == style && run.sweep.is_none() && rooms.contains(&run.tier())
+                    })
+                    .collect();
+                let mut seeds: Vec<u64> = runs.iter().flat_map(|run| run.seeds()).collect();
+                seeds.sort_unstable();
+                // a score is its style's and its seed's, whatever the room
+                let counts = |seeds: &[u64]| {
+                    let mut counts = BTreeMap::new();
+                    for &seed in seeds {
+                        *counts.entry(instrument(&runs[0].score(seed))).or_insert(0) += 1;
+                    }
+                    counts
+                };
+                // every instrument the style draws over far more seeds than
+                // the batch has
+                let pool = counts(&(seeds[0]..seeds[0] + POOL_SEEDS).collect::<Vec<_>>());
+                let short = |counts: &BTreeMap<&str, usize>| {
+                    (pool.keys())
+                        .find(|v| counts.get(*v).is_none_or(|&n| n < JUDGE_MIN_UNTIED))
+                        .copied()
+                };
+                assert_eq!(short(&counts(&seeds)), None, "{name}'s {part}");
+                // one seed fewer would leave one short, so no pair is spare
+                assert!(
+                    short(&counts(&seeds[..seeds.len() - 1])).is_some(),
+                    "{name}'s {part} has spare seeds"
+                );
+            }
+        }
+    }
+
+    /// A working-room seed's room is its seed's alone, never the floor's size:
+    /// CI's judge pairs takes by name, so a pool's change that moved a seed's
+    /// room would leave its takes unpaired.
+    #[test]
+    fn a_working_room_seed_keeps_its_room_whatever_the_floor() {
+        let judge = parsed("--batch", "judge").expect("the batch parses").runs();
+        let rooms =
+            (judge.iter()).filter(|run| run.sweep.is_none() && WORKING_ROOMS.contains(&run.tier()));
+        for run in rooms {
+            let room = WORKING_ROOMS[(run.start - POOL_SEEDS) as usize % WORKING_ROOMS.len()];
+            assert_eq!((run.seeds, run.tier()), (1, room), "seed {}", run.start);
         }
     }
 
@@ -944,11 +968,11 @@ mod tests {
                 *rooms.entry(tier.name()).or_insert(0) += 1;
                 for seed in run.seeds() {
                     let tonic = run.score(seed).tonic_pc();
-                    // the first seed on its tonic from where the judge's louder
-                    // tiers start, so the card's seeds move only with the score
+                    // the first seed on its tonic from where the judge's working
+                    // rooms start, so the card's seeds move only with the score
                     assert!(
-                        seed >= VOICE_POOL_SEEDS
-                            && (VOICE_POOL_SEEDS..seed).all(|s| run.score(s).tonic_pc() != tonic),
+                        seed >= POOL_SEEDS
+                            && (POOL_SEEDS..seed).all(|s| run.score(s).tonic_pc() != tonic),
                         "{name}'s seed {seed} is not the first on its tonic"
                     );
                     tonics.push(tonic);

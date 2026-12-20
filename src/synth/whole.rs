@@ -167,7 +167,7 @@ pub(crate) const SIDECHAIN_RELEASE_S: f32 = 0.19;
 
 /// Whether `lane` plays under the kicks' sidechain.
 pub(crate) fn sidechained(lane: Lane) -> bool {
-    matches!(lane, Lane::Pad | Lane::Sparkle | Lane::Keys | Lane::Bass)
+    matches!(lane, Lane::Pad | Lane::Sparkle | Lane::Comp | Lane::Bass)
 }
 
 /// A lane's gain `since` samples into a duck to `floor`.
@@ -289,6 +289,16 @@ pub(super) fn events_stem_voiced(
     peak: f32,
     note_fn: NoteVoice,
 ) -> Staged {
+    master(
+        voiced_notes(loop_secs, events, cutoff_hz, note_fn),
+        DRIVE,
+        peak,
+    )
+}
+
+/// [`events_stem_voiced`] before its peak and tape: each of `events` through
+/// `note_fn`, low-passed.
+fn voiced_notes(loop_secs: f32, events: &[Note], cutoff_hz: f32, note_fn: NoteVoice) -> Vec<f32> {
     let mut buf = vec![0.0f32; n_samples(loop_secs)];
     for n in events {
         place(
@@ -298,7 +308,7 @@ pub(super) fn events_stem_voiced(
             1.0,
         );
     }
-    master(lowpass(&buf, cutoff_hz), DRIVE, peak)
+    lowpass(&buf, cutoff_hz)
 }
 
 pub(super) fn drums_core(
@@ -563,6 +573,51 @@ mod tests {
         );
     }
 
+    /// Every instrument a style's comp draws plays as loud as its pool's
+    /// first: the stream drives the comp lane's tape at one staged gain for
+    /// them all, so a song's comp, low-passed and driven at that gain, reads
+    /// as loud on each.
+    #[test]
+    fn every_comp_instrument_plays_as_loud_as_its_pools_first() {
+        use crate::compose::compose;
+        use crate::style::{STYLES, Style};
+        const SONGS: u64 = 12;
+        // under a dB is no step a listener reads between songs (opinion)
+        const STEP_LU: f64 = 1.0;
+        let comp = |style: &'static Style, seed, instrument| {
+            let [gain_in, _] = style.staging[Lane::Comp as usize];
+            let mut score = compose(style, seed);
+            score.comp_instrument = instrument;
+            let Part::Notes {
+                events,
+                voice,
+                recipe,
+                sound,
+            } = part(&score, Lane::Comp)
+            else {
+                panic!("the comp plays notes");
+            };
+            let notes = voiced_notes(score.loop_secs(), events, recipe(sound).cutoff_hz, voice);
+            let staged: Vec<f32> = notes.iter().map(|v| v * gain_in as f32).collect();
+            crate::audition::gated_lufs(&[&lofi_post(&staged, DRIVE)], SAMPLE_RATE)
+        };
+        for style in STYLES {
+            let [(first, _), rest @ ..] = style.writing.comp.instruments else {
+                panic!("{style:?}'s comp draws no instrument");
+            };
+            for &(instrument, _) in rest {
+                let step = (0..SONGS)
+                    .map(|seed| comp(style, seed, instrument) - comp(style, seed, *first))
+                    .sum::<f64>()
+                    / SONGS as f64;
+                assert!(
+                    step.abs() < STEP_LU,
+                    "{style:?}'s comp on the {instrument:?} {step:+.2} LU re the {first:?}"
+                );
+            }
+        }
+    }
+
     /// A lane's staged render is its core's, brightened, with the brighten's
     /// gain folded into the second, then under the sidechain if it plays
     /// under one: a bed, a chord lane and a hit lane each.
@@ -623,11 +678,11 @@ mod tests {
                 let mut rng = NoiseStream::new(9);
                 let beds = Lane::ALL.map(|l| render_lane(&score, l, &mut rng));
                 let n = n_samples(score.loop_secs());
-                let [pad, sparkle, keys, drums, texture, bass] = &beds;
+                let [pad, sparkle, comp, drums, texture, bass] = &beds;
                 for (name, bed) in [
                     ("pad", pad),
                     ("sparkle", sparkle),
-                    ("keys", keys),
+                    ("comp", comp),
                     ("drums", drums),
                     ("texture", texture),
                     ("bass", bass),
@@ -641,7 +696,7 @@ mod tests {
                 for (name, bed) in [
                     ("pad", pad),
                     ("sparkle", sparkle),
-                    ("keys", keys),
+                    ("comp", comp),
                     ("drums", drums),
                     ("bass", bass),
                 ] {

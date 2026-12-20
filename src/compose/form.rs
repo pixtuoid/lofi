@@ -31,7 +31,7 @@ impl Layer {
     pub(crate) const fn of(lane: Lane) -> Option<Layer> {
         match lane {
             Lane::Pad => Some(Layer::Pad),
-            Lane::Sparkle | Lane::Keys => Some(Layer::Keys),
+            Lane::Sparkle | Lane::Comp => Some(Layer::Keys),
             Lane::Drums => Some(Layer::Drums),
             Lane::Bass => Some(Layer::Bass),
             Lane::Texture => None,

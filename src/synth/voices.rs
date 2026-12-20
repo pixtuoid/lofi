@@ -1,7 +1,8 @@
 //! The note and hit voices.
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
-use crate::compose::{BassStyle, DrumKind, Kit, LeadVoice};
+use crate::compose::{BassStyle, DrumKind, Instrument, Kit};
+use crate::dsp::biquad::butter_lowpass;
 use crate::dsp::{NoiseStream, bandpass_at, soft_bandpass_at, white_noise_gain};
 
 /// An electric piano's three partials: each one's fall rate; the 3rd's weight
@@ -275,7 +276,7 @@ const OPEN_HAT: Drum = Drum {
 };
 
 /// The velocity-keyed 2nd-harmonic EP voice (the Rhodes "bell vs bark"), shared
-/// by the night events AND the day takes' sparkle/keys.
+/// by the night events AND the day takes' sparkle/comp.
 pub(super) fn ep_pluck_vel(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     ep_pluck_h2(
         midi,
@@ -353,9 +354,143 @@ fn pluck_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     buf
 }
 
+/// What the guitar's string loses a second: at DC, which a note's fundamental
+/// loses a little more of the higher it sits, and at the geometric centre of
+/// [`GUITAR_HIGH_BAND`]. Fitted so the comp's guitar
+/// takes lose, over 80-800 Hz and over that band from 50 to 600 ms after each
+/// onset, what the hiphop references' guitar stems do (the PR that added the
+/// guitar holds the fit).
+const GUITAR_LOW_DB_S: f32 = -5.3;
+const GUITAR_HIGH_DB_S: f32 = -60.0;
+const GUITAR_HIGH_BAND: (f32, f32) = (2000.0, 6000.0);
+/// Where the pick strikes, as a share of the string from the bridge: about
+/// where a picking hand rests (opinion).
+const GUITAR_PICK_AT: f32 = 0.15;
+/// The bandwidth of the pick's low-pass at full velocity, which a softer
+/// pluck narrows in proportion: Jaffe and Smith's dynamic-level filter, its
+/// pole at `e^(-πL/sr)` for a bandwidth `L`
+/// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>).
+/// Its value is opinion, but it moves the guitar's centroid, which
+/// [`GUITAR_CAB_HZ`] is fitted with it at: a change here re-fits that.
+const GUITAR_PICK_HZ: f32 = 600.0;
+/// How long the hand takes to stop the string when the note ends (opinion).
+const GUITAR_MUTE_S: f32 = 0.05;
+/// The least fraction of a sample the tuning allpass delays: at no delay it is
+/// a pole-zero cancellation, which round-off breaks, so its delays lie wholly
+/// above zero, as "Δ ∈ [0.1, 1.1]" does
+/// (<https://ccrma.stanford.edu/~jos/pasp/First_Order_Allpass_Interpolation.html>).
+const TUNING_MIN_FRAC: f32 = 0.1;
+/// The amp and cabinet: a Butterworth low-pass of `GUITAR_CAB_ORDER` (opinion)
+/// at `GUITAR_CAB_HZ`, its corner fitted so the comp's guitar takes sit
+/// at the references' guitar stems' spectral centroid (the PR that added the
+/// guitar holds the fit).
+const GUITAR_CAB_HZ: f32 = 550.0;
+const GUITAR_CAB_ORDER: usize = 2;
+/// The guitar's level, which puts a song's comp on it as loud as on the EP.
+const GUITAR_LEVEL: f32 = 4.91;
+/// The pick's [`note_noise`] salt, the guitar's own.
+const GUITAR_PICK_SALT: u64 = 0x4755_4954;
+
+/// A guitar note: the extended Karplus-Strong string
+/// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>)
+/// with four of its blocks, the dynamic-level low-pass and the pick-position
+/// comb on one period of pick noise, and a one-pole damping filter and the
+/// first-order tuning allpass in its loop. Its pick-direction low-pass and
+/// stiffness allpass are left out, and a body, a second polarization and
+/// sympathetic strings with them: without them the string and its cabinet
+/// reach the references' guitar stems' centroid and falls (the PR that added
+/// the guitar holds the fit).
+pub(super) fn guitar_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+    let n = samples_at(dur_s, sr);
+    let mute = env_ar(n, 0.0, GUITAR_MUTE_S, sr);
+    let mut note: Vec<f64> = (guitar_string(midi, n, vel, sr).into_iter().enumerate())
+        .map(|(i, y)| f64::from(y * mute(i) * vel * GUITAR_LEVEL))
+        .collect();
+    butter_lowpass(GUITAR_CAB_HZ, GUITAR_CAB_ORDER, sr).process(&mut note);
+    note.into_iter().map(|v| v as f32).collect()
+}
+
+/// `n` samples of the string the note `(midi, vel)` plucks, before the hand
+/// stops it and the cabinet colours it.
+fn guitar_string(midi: u8, n: usize, vel: f32, sr: u32) -> Vec<f32> {
+    let f0 = midi_freq(f32::from(midi));
+    let srf = sr as f32;
+    let (gain, pole) = guitar_loss(f0, srf);
+    let w0 = std::f32::consts::TAU * f0 / srf;
+    let loss_delay = (pole * w0.sin()).atan2(1.0 - pole * w0.cos()) / w0;
+    let period = srf / f0 - loss_delay;
+    let len = (period - TUNING_MIN_FRAC).floor() as usize;
+    let frac = period - len as f32;
+    let eta = (1.0 - frac) / (1.0 + frac);
+    let pick = guitar_pick(midi, vel, len, sr);
+    let mut line = vec![0.0f32; len];
+    let (mut lossy, mut ap_in, mut ap_out) = (0.0f32, 0.0f32, 0.0f32);
+    (0..n)
+        .map(|i| {
+            lossy = gain * (1.0 - pole) * line[i % len] + pole * lossy;
+            let tuned = eta * lossy + ap_in - eta * ap_out;
+            (ap_in, ap_out) = (lossy, tuned);
+            let y = pick.get(i).copied().unwrap_or(0.0) + tuned;
+            line[i % len] = y;
+            y
+        })
+        .collect()
+}
+
+/// The string's damping filter, `g(1 - a) / (1 - a z⁻¹)`, as `(g, a)`: `g` loses
+/// [`GUITAR_LOW_DB_S`] a second at DC, and `a` the rest of
+/// [`GUITAR_HIGH_DB_S`] at the high band's centre, a loss a second being the
+/// loss a period times the periods a second
+/// (<https://ccrma.stanford.edu/realsimple/phys_mod_overview/Loop_Filter_Estimation.html>).
+/// Held at DC, not at the fundamental, the loop never gains: from MIDI 84 up
+/// the one-pole loses more at the fundamental than the string is set to, and
+/// a `g` making up the difference would exceed one.
+fn guitar_loss(f0: f32, sr: f32) -> (f32, f32) {
+    let per_period = |db_s: f32| db_s / f0;
+    let gain = 10f32.powf(per_period(GUITAR_LOW_DB_S) / 20.0);
+    // the high band's power share of DC's, a period: (1-a)² over
+    // 1 - 2a cos ω + a², solved for a
+    let share = 10f32.powf(per_period(GUITAR_HIGH_DB_S - GUITAR_LOW_DB_S) / 10.0);
+    let (lo, hi) = GUITAR_HIGH_BAND;
+    let cos = (std::f32::consts::TAU * (lo * hi).sqrt() / sr).cos();
+    let b = 1.0 - share * cos;
+    let pole = (b - (b * b - (1.0 - share).powi(2)).sqrt()) / (1.0 - share);
+    (gain, pole)
+}
+
+/// One period of the pick's noise for the note `(midi, vel)`, from its
+/// [`note_noise`]; low-passed darker the softer the pluck; and combed by the
+/// pick's position, `1 - z^-⌊βN+1/2⌋` for `β` [`GUITAR_PICK_AT`] and `N` the
+/// note's pitch period
+/// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>).
+fn guitar_pick(midi: u8, vel: f32, len: usize, sr: u32) -> Vec<f32> {
+    let mut prng = note_noise(GUITAR_PICK_SALT, midi, vel);
+    let white = white_noise_gain(sr);
+    let dark = (-std::f32::consts::PI * GUITAR_PICK_HZ * vel / sr as f32).exp();
+    let mut lp = 0.0f32;
+    let raw: Vec<f32> = (0..len)
+        .map(|_| {
+            lp = (1.0 - dark) * prng.norm() * white + dark * lp;
+            lp
+        })
+        .collect();
+    let period = sr as f32 / midi_freq(f32::from(midi));
+    let at = (GUITAR_PICK_AT * period).round() as usize;
+    (0..len + at)
+        .map(|i| raw.get(i).copied().unwrap_or(0.0) - i.checked_sub(at).map_or(0.0, |j| raw[j]))
+        .collect()
+}
+
+/// The noise the note `(midi, vel)` draws, seeded by the note XOR `salt`, so
+/// identical notes draw identical noise and two voices' salts draw theirs
+/// apart.
+fn note_noise(salt: u64, midi: u8, vel: f32) -> NoiseStream {
+    NoiseStream::new(salt ^ (u64::from(midi) << 32) ^ u64::from(vel.to_bits()))
+}
+
 /// A struck note's noise: `len_s` of white noise in `band`, falling at
-/// `decay` per second from `level`, seeded by the note XOR `salt`, so
-/// identical notes strike identical noise and two voices' strikes differ.
+/// `decay` per second from `level`, from the note's [`note_noise`] with
+/// `salt`.
 #[derive(Clone, Copy)]
 struct Strike {
     salt: u64,
@@ -368,8 +503,7 @@ struct Strike {
 /// Adds `strike`'s noise for the note `(midi, vel)` to the head of `buf`.
 fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
     let pn = samples_at(strike.len_s, sr);
-    let mut prng =
-        NoiseStream::new(strike.salt ^ (u64::from(midi) << 32) ^ u64::from(vel.to_bits()));
+    let mut prng = note_noise(strike.salt, midi, vel);
     let white = white_noise_gain(sr);
     let raw: Vec<f32> = (0..pn).map(|_| prng.norm() * white).collect();
     let noise = bandpass_at(&raw, strike.band.0, strike.band.1, sr);
@@ -643,14 +777,15 @@ impl BassStyle {
     }
 }
 
-impl LeadVoice {
-    /// The voice that sings the lead.
+impl Instrument {
+    /// The voice fn that sounds the instrument's notes.
     pub(super) fn voice(self) -> NoteVoice {
         match self {
             Self::EpVel => ep_pluck_vel,
             Self::Pluck => pluck_note,
             Self::Kalimba => kalimba_note,
             Self::Vibraphone => vibe_note,
+            Self::Guitar => guitar_note,
         }
     }
 }
@@ -744,18 +879,204 @@ mod tests {
         );
     }
 
+    /// A guitar's string loses, a second, what it is set to lose at a low
+    /// note's fundamental, near DC, and at the partial nearest the high band's
+    /// centre; the
+    /// cabinet after it is a fixed filter, which scales each partial and
+    /// leaves its fall. A rate within a quarter of its target passes (opinion:
+    /// how far a plucked string's decay may move unheard is what Järveläinen
+    /// and Tolonen's listening tests measured, J. Audio Eng. Soc. 49(11),
+    /// 2001, listed at
+    /// <https://www.aalto.fi/en/department-of-signal-processing-and-acoustics/perception-of-musical-instrument-sounds>).
     #[test]
-    fn new_lead_voices_are_pure_finite_and_keep_their_decay_character() {
+    fn a_guitar_string_falls_at_its_set_rates() {
+        const D3: u8 = 50;
+        const DUR_S: f32 = 1.5;
+        const WINDOW_S: f32 = 0.05;
+        const SPAN_S: (f32, f32) = (0.05, 0.6);
+        const HEARD: f64 = 0.25;
+        let note = guitar_string(D3, samples_at(DUR_S, SAMPLE_RATE), 0.6, SAMPLE_RATE);
+        let f = f64::from(midi_freq(f32::from(D3)));
+        let (lo, hi) = GUITAR_HIGH_BAND;
+        let centre = f64::from((lo * hi).sqrt());
+        let high = (centre / f).round() * f;
+        // a Hann window, whose side lobes fall from -31.5 dB at about 18 dB
+        // an octave
+        // (<https://ccrma.stanford.edu/~jos/sasp/Hann_Hanning_Raised_Cosine.html>),
+        // so the fundamental's leakage stays under a partial sixty dB down
+        let db = |w: &[f32], hz: f64| {
+            let n = w.len() as f32;
+            let hann: Vec<f32> = (w.iter().enumerate())
+                .map(|(i, &x)| x * (std::f32::consts::PI * i as f32 / n).sin().powi(2))
+                .collect();
+            10.0 * power(&hann, SAMPLE_RATE, hz).log10()
+        };
+        let db_per_s = |hz: f64| {
+            let points: Vec<(f64, f64)> = (0..)
+                .map(|k| SPAN_S.0 + k as f32 * WINDOW_S)
+                .take_while(|&t| t + WINDOW_S <= SPAN_S.1)
+                .map(|t| {
+                    let w = &note[onset(t, SAMPLE_RATE)..onset(t + WINDOW_S, SAMPLE_RATE)];
+                    (f64::from(t), db(w, hz))
+                })
+                .collect();
+            let n = points.len() as f64;
+            let (mt, my) =
+                (points.iter()).fold((0.0, 0.0), |(a, b), &(t, y)| (a + t / n, b + y / n));
+            let (num, den) = points.iter().fold((0.0, 0.0), |(a, b), &(t, y)| {
+                (a + (t - mt) * (y - my), b + (t - mt) * (t - mt))
+            });
+            num / den
+        };
+        for (hz, want) in [(f, GUITAR_LOW_DB_S), (high, GUITAR_HIGH_DB_S)] {
+            let got = db_per_s(hz);
+            assert!(
+                (got / f64::from(want) - 1.0).abs() < HEARD,
+                "{hz:.0} Hz: {got:.1} dB/s, set to {want} dB/s"
+            );
+        }
+    }
+
+    /// The hand stops the string by the note's end: its last millisecond
+    /// sounds no more than the mute leaves of it there.
+    #[test]
+    fn a_guitar_note_ends_muted() {
+        const NOTES: [u8; 3] = [48, 60, 72];
+        const DUR_S: f32 = 0.9;
+        let ms = samples_at(0.001, SAMPLE_RATE);
+        let left = ms as f32 / samples_at(GUITAR_MUTE_S, SAMPLE_RATE) as f32;
+        let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        for midi in NOTES {
+            let note = guitar_note(midi, DUR_S, 0.6, SAMPLE_RATE);
+            let (end, top) = (peak(&note[note.len() - ms..]), peak(&note));
+            assert!(
+                end < left * top,
+                "MIDI {midi}: {end} at its end, {top} at its peak"
+            );
+        }
+    }
+
+    /// A softer pluck sounds darker: its pick's low-pass, unit gain at DC,
+    /// narrows in proportion to its velocity, and white noise through it keeps
+    /// power in proportion to its bandwidth, so a soft pick keeps nearer
+    /// `SOFT / HARD` of a hard one's power than all of it. Summed over two
+    /// octaves, so no one note's noise, which its velocity seeds, decides it.
+    #[test]
+    fn a_softer_guitar_pluck_sounds_darker() {
+        const NOTES: std::ops::RangeInclusive<u8> = 48..=72;
+        const SOFT: f32 = 0.3;
+        const HARD: f32 = 0.9;
+        let nearer = f64::from(SOFT / HARD).sqrt();
+        let power = |vel| -> f64 {
+            NOTES
+                .flat_map(|midi| {
+                    let period = SAMPLE_RATE as f32 / midi_freq(f32::from(midi));
+                    guitar_pick(midi, vel, period as usize, SAMPLE_RATE)
+                })
+                .map(|v| f64::from(v) * f64::from(v))
+                .sum()
+        };
+        let kept = power(SOFT) / power(HARD);
+        assert!(
+            kept < nearer,
+            "a pluck at {SOFT} keeps {kept:.3} of the power at {HARD}"
+        );
+    }
+
+    /// The string's damping filter loses its set rates at DC and at the high
+    /// band's centre, wherever the note sits, so it never gains.
+    #[test]
+    fn a_guitar_loop_loses_its_set_rates_at_any_pitch() {
+        const NOTES: [u8; 2] = [48, 72];
+        // the solve's own rounding in f32, far under any rate heard (opinion)
+        const SOLVED: f64 = 1e-3;
+        let sr = f64::from(SAMPLE_RATE);
+        let (lo, hi) = GUITAR_HIGH_BAND;
+        for midi in NOTES {
+            let f0 = midi_freq(f32::from(midi));
+            let (g, a) = guitar_loss(f0, sr as f32);
+            let (g, a) = (f64::from(g), f64::from(a));
+            let db_s = |hz: f64| {
+                let w = std::f64::consts::TAU * hz / sr;
+                let gain = g * (1.0 - a) / (1.0 - 2.0 * a * w.cos() + a * a).sqrt();
+                20.0 * gain.log10() * f64::from(f0)
+            };
+            for (hz, want) in [
+                (0.0, GUITAR_LOW_DB_S),
+                (f64::from((lo * hi).sqrt()), GUITAR_HIGH_DB_S),
+            ] {
+                let got = db_s(hz);
+                assert!(
+                    (got / f64::from(want) - 1.0).abs() < SOLVED,
+                    "MIDI {midi}, {hz:.0} Hz: {got:.3} dB/s, set to {want}"
+                );
+            }
+        }
+    }
+
+    /// A guitar's string sounds its note: the tuning takes the damping filter's
+    /// delay and the allpass's fraction out of the loop, so its fundamental
+    /// peaks within a cent of the note (opinion: the allpass's own error at
+    /// these pitches is far under that).
+    #[test]
+    fn a_guitar_string_sounds_its_note() {
+        const NOTES: [u8; 2] = [48, 72];
+        const DUR_S: f32 = 1.0;
+        const CENTS: f64 = 1.0;
+        // a peak further off lands on the search's edge, which fails too
+        const SEARCH_CENTS: f64 = 4.0 * CENTS;
+        const STEP_CENTS: f64 = 0.05;
+        for midi in NOTES {
+            let string = guitar_string(midi, samples_at(DUR_S, SAMPLE_RATE), 0.6, SAMPLE_RATE);
+            let f = f64::from(midi_freq(f32::from(midi)));
+            let level = |cents: f64| power(&string, SAMPLE_RATE, f * 2f64.powf(cents / 1200.0));
+            let steps = (SEARCH_CENTS / STEP_CENTS) as i32;
+            let got = (-steps..=steps)
+                .map(|k| f64::from(k) * STEP_CENTS)
+                .max_by(|&a, &b| level(a).total_cmp(&level(b)))
+                .unwrap();
+            assert!(got.abs() < CENTS, "MIDI {midi}: {got:+.2} cents");
+        }
+    }
+
+    /// The pick's comb delays by its share of the note's pitch period, the
+    /// EKS's `⌊βN+1/2⌋`, however long the noise it combs. A comb `1 - z^-D`
+    /// summed every `D` samples back gives back the noise it combed, which is
+    /// silent past its end, so its tail sums to nothing only at its own `D`.
+    #[test]
+    fn a_guitar_pick_combs_at_its_share_of_the_pitch_period() {
+        const MIDI: u8 = 60;
+        // the sums' own rounding in f32, against the pick's peak (opinion)
+        const ROUNDED: f32 = 1e-5;
+        let period = SAMPLE_RATE as f32 / midi_freq(f32::from(MIDI));
+        let want = (GUITAR_PICK_AT * period).round() as usize;
+        for len in [period as usize / 2, period as usize * 2] {
+            let combed = guitar_pick(MIDI, 0.6, len, SAMPLE_RATE);
+            assert_eq!(combed.len() - len, want, "{len} samples of noise");
+            let peak = combed.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+            for i in len..combed.len() {
+                let back: f32 = combed[..=i].iter().rev().step_by(want).sum();
+                assert!(
+                    back.abs() < ROUNDED * peak,
+                    "{len} samples of noise: {back} at {i}, past its end"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn voices_are_pure_finite_and_keep_their_decay_character() {
         let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
         let tail_ratio = |b: &[f32]| {
             let q = b.len() / 4;
             rms(&b[b.len() - q..]) / rms(&b[..q]).max(1e-9)
         };
-        let (kal, vib) = (
+        let (kal, vib, guitar) = (
             kalimba_note(72, 2.0, 0.5, SAMPLE_RATE),
             vibe_note(72, 2.0, 0.5, SAMPLE_RATE),
+            guitar_note(72, 2.0, 0.5, SAMPLE_RATE),
         );
-        for (name, buf) in [("kalimba", &kal), ("vibe", &vib)] {
+        for (name, buf) in [("kalimba", &kal), ("vibe", &vib), ("guitar", &guitar)] {
             assert_eq!(buf.len(), n_samples(2.0), "{name}: wrong note length");
             assert!(buf.iter().all(|v| v.is_finite()), "{name}: non-finite");
             assert!(rms(buf) > 1e-4, "{name}: silent note");
@@ -763,6 +1084,7 @@ mod tests {
         // purity contract: identical inputs render identical buffers
         assert_eq!(kal, kalimba_note(72, 2.0, 0.5, SAMPLE_RATE));
         assert_eq!(vib, vibe_note(72, 2.0, 0.5, SAMPLE_RATE));
+        assert_eq!(guitar, guitar_note(72, 2.0, 0.5, SAMPLE_RATE));
         // the tine dies fast, the bar rings — that ordering IS the two timbres
         assert!(
             tail_ratio(&vib) > 2.0 * tail_ratio(&kal),
@@ -785,9 +1107,10 @@ mod tests {
         // each wide enough to hold the pitch a voice that kept counting
         // `SAMPLE_RATE` would sound at `RATE`
         let a4 = (400.0, 520.0);
-        let notes: [(&str, NoteVoice); 6] = [
+        let notes: [(&str, NoteVoice); 7] = [
             ("ep", ep_pluck_vel),
             ("pluck", pluck_note),
+            ("guitar", guitar_note),
             ("kalimba", kalimba_note),
             ("vibe", vibe_note),
             ("line", bass_note),

@@ -7,9 +7,9 @@ use super::compose::{BEATS_PER_BAR, DrumKind, Hit, Note};
 
 /// How long a frozen take's notes are held, in seconds, by lane: the ring
 /// its pins were recorded under.
-const NIGHT_KEYS_DUR: f32 = 1.1;
+const NIGHT_COMP_DUR: f32 = 1.1;
 const NIGHT_SPARKLE_DUR: f32 = 2.2;
-pub(super) const DAY_KEYS_DUR: f32 = 0.9;
+pub(super) const DAY_COMP_DUR: f32 = 0.9;
 const DAY_SPARKLE_DUR: f32 = 2.0;
 
 /// A take's `(at_s, midi, vel)` rows as the notes its lanes play, each held
@@ -72,7 +72,7 @@ const fn hits<const N: usize>(rows: [(f32, DrumKind, f32); N]) -> [Hit; N] {
 
 pub(super) const BPM: f32 = 72.0;
 /// 8 bars of 4/4 — the progression cycles every 4 bars, the melodic
-/// foreground (sparkle/keys) varies through all 8.
+/// foreground (sparkle/comp) varies through all 8.
 pub(super) const LOOP_BARS: usize = 8;
 
 pub(super) fn beat_s() -> f32 {
@@ -109,7 +109,7 @@ pub(super) const SPARKLE_SCORE: [(f32, u8, f32); 11] = [
     (25.50, 81, 0.485836),
     (31.00, 72, 0.529090),
 ];
-pub(super) const KEYS_SCORE: [(f32, u8, f32); 25] = [
+pub(super) const COMP_SCORE: [(f32, u8, f32); 25] = [
     (1.60, 50, 0.849421),
     (2.00, 53, 0.828491),
     (3.60, 57, 0.601948),
@@ -155,7 +155,7 @@ mod tests {
         // The sums bind EVERY entry; the element pins bind the realization's
         // identity. Spot-pins alone would leave most of each table free to drift.
         assert_eq!(SPARKLE_SCORE[0], (2.00, 65, 0.407_160));
-        assert_eq!(KEYS_SCORE[0], (1.60, 50, 0.849_421));
+        assert_eq!(COMP_SCORE[0], (1.60, 50, 0.849_421));
         assert_eq!(DRUM_HAT_VELS[0], 0.521_412);
         assert_eq!(DRUM_HAT_VELS[63], 0.641_744);
         let sum3 = |t: &[(f32, u8, f32)]| {
@@ -166,7 +166,7 @@ mod tests {
         };
         let (sb, sn, sv) = sum3(&SPARKLE_SCORE);
         assert!((sb - 172.5).abs() < 1e-3 && sn == 800 && (sv - 4.868_63).abs() < 1e-4);
-        let (kb, kn, kv) = sum3(&KEYS_SCORE);
+        let (kb, kn, kv) = sum3(&COMP_SCORE);
         assert!((kb - 461.4).abs() < 1e-3 && kn == 1574 && (kv - 17.052_462).abs() < 1e-4);
         let hv: f64 = DRUM_HAT_VELS.iter().map(|&v| f64::from(v)).sum();
         assert!((hv - 40.091_282).abs() < 1e-4, "hat-vel checksum: {hv}");
@@ -175,12 +175,12 @@ mod tests {
             "the second 4 bars carry fresh sparkle events (the 8-bar variation)"
         );
         assert!(
-            KEYS_SCORE.iter().any(|&(b, _, _)| b >= 16.0),
-            "the second 4 bars carry fresh keys events"
+            COMP_SCORE.iter().any(|&(b, _, _)| b >= 16.0),
+            "the second 4 bars carry fresh comp events"
         );
         assert_eq!(DRUM_HAT_VELS.len(), LOOP_BARS * 8);
         // The one harmonic invariant that survives a regen (unlike the pins above).
-        for &(beats, note, _) in SPARKLE_SCORE.iter().chain(KEYS_SCORE.iter()) {
+        for &(beats, note, _) in SPARKLE_SCORE.iter().chain(COMP_SCORE.iter()) {
             let chord = chord_at_bar((beats / BEATS_PER_BAR) as usize);
             assert!(
                 chord
@@ -225,8 +225,8 @@ pub(super) fn night_chord_at_bar(bar: usize) -> ([u8; 4], u8) {
     )
 }
 
-pub(super) const NIGHT_KEYS: [Note; 6] = notes(
-    NIGHT_KEYS_DUR,
+pub(super) const NIGHT_COMP: [Note; 6] = notes(
+    NIGHT_COMP_DUR,
     [
         (3.9989, 53, 0.501036),
         (5.3155, 53, 0.502335),
@@ -293,13 +293,13 @@ mod night_tests {
 
     #[test]
     fn night_tables_match_the_frozen_v4_realization() {
-        let (ka, kn, kv) = sum3(&NIGHT_KEYS);
+        let (ka, kn, kv) = sum3(&NIGHT_COMP);
         assert!((ka - 71.1778).abs() < 1e-3 && kn == 336 && (kv - 2.563_291).abs() < 1e-4);
         let (sa, sn, sv) = sum3(&NIGHT_SPARKLE);
         assert!((sa - 79.853).abs() < 1e-3 && sn == 354 && (sv - 1.573_556).abs() < 1e-4);
         let (da, dg) = drum_sums(&NIGHT_DRUMS);
         assert!((da - 495.7997).abs() < 1e-3 && (dg - 14.081_426).abs() < 1e-4);
-        assert_eq!(NIGHT_KEYS[0], note(3.9989, 53, 0.501_036, NIGHT_KEYS_DUR));
+        assert_eq!(NIGHT_COMP[0], note(3.9989, 53, 0.501_036, NIGHT_COMP_DUR));
         // DrumKind carries the day takes' full kit, so the sleepy register is
         // TABLE content, not enum shape — it needs its own pin.
         assert!(
@@ -308,7 +308,7 @@ mod night_tests {
                 .all(|h| matches!(h.kind, DrumKind::Kick | DrumKind::Hat)),
             "the night groove is kick + closed hat only"
         );
-        for &Note { at, midi, .. } in NIGHT_KEYS.iter() {
+        for &Note { at, midi, .. } in NIGHT_COMP.iter() {
             let bar = (at / (night_beat_s() * BEATS_PER_BAR)) as usize;
             let (chord, _) = night_chord_at_bar(bar);
             assert!(
@@ -341,7 +341,7 @@ pub(super) struct DayTake {
     /// bar's chord tones.
     pub(super) scale_pcs: [u8; 7],
     pub(super) sparkle: &'static [Note],
-    pub(super) keys: &'static [Note],
+    pub(super) comp: &'static [Note],
     pub(super) drums: &'static [Hit],
 }
 
@@ -371,7 +371,7 @@ pub(super) static DAY2: DayTake = DayTake {
     chords: &DAY2_CHORDS,
     scale_pcs: C_MAJOR_PCS,
     sparkle: &DAY2_SPARKLE,
-    keys: &DAY2_KEYS,
+    comp: &DAY2_COMP,
     drums: &DAY2_DRUMS,
 };
 
@@ -380,7 +380,7 @@ pub(super) static DAY3: DayTake = DayTake {
     chords: &DAY3_CHORDS,
     scale_pcs: C_MAJOR_PCS,
     sparkle: &DAY3_SPARKLE,
-    keys: &DAY3_KEYS,
+    comp: &DAY3_COMP,
     drums: &DAY3_DRUMS,
 };
 
@@ -419,8 +419,8 @@ pub(super) const DAY2_SPARKLE: [Note; 21] = notes(
         (24.0902, 69, 0.334159),
     ],
 );
-pub(super) const DAY2_KEYS: [Note; 19] = notes(
-    DAY_KEYS_DUR,
+pub(super) const DAY2_COMP: [Note; 19] = notes(
+    DAY_COMP_DUR,
     [
         (1.2178, 57, 0.646912),
         (2.0058, 60, 0.492617),
@@ -563,8 +563,8 @@ pub(super) const DAY3_SPARKLE: [Note; 18] = notes(
         (24.7389, 67, 0.323412),
     ],
 );
-pub(super) const DAY3_KEYS: [Note; 15] = notes(
-    DAY_KEYS_DUR,
+pub(super) const DAY3_COMP: [Note; 15] = notes(
+    DAY_COMP_DUR,
     [
         (0.4280, 52, 0.596143),
         (0.8358, 67, 0.499108),
@@ -666,7 +666,7 @@ mod day_take_tests {
     fn day_take_tables_match_the_frozen_realizations() {
         let (sa, sn, sv) = sum3(&DAY2_SPARKLE);
         assert!((sa - 264.0197).abs() < 1e-3 && sn == 1525 && (sv - 8.381_608).abs() < 1e-4);
-        let (ka, kn, kv) = sum3(&DAY2_KEYS);
+        let (ka, kn, kv) = sum3(&DAY2_COMP);
         assert!((ka - 240.5046).abs() < 1e-3 && kn == 1208 && (kv - 10.627_011).abs() < 1e-4);
         let (da, dg) = drum_sums(&DAY2_DRUMS);
         assert!((da - 1069.4331).abs() < 1e-3 && (dg - 50.312_461).abs() < 1e-4);
@@ -674,11 +674,11 @@ mod day_take_tests {
             DAY2_SPARKLE[0],
             note(1.2049, 69, 0.353_715, DAY_SPARKLE_DUR)
         );
-        assert_eq!(DAY2_KEYS[0], note(1.2178, 57, 0.646_912, DAY_KEYS_DUR));
+        assert_eq!(DAY2_COMP[0], note(1.2178, 57, 0.646_912, DAY_COMP_DUR));
 
         let (sa, sn, sv) = sum3(&DAY3_SPARKLE);
         assert!((sa - 243.5403).abs() < 1e-3 && sn == 1319 && (sv - 6.949_387).abs() < 1e-4);
-        let (ka, kn, kv) = sum3(&DAY3_KEYS);
+        let (ka, kn, kv) = sum3(&DAY3_COMP);
         assert!((ka - 146.3348).abs() < 1e-3 && kn == 926 && (kv - 7.745_362).abs() < 1e-4);
         let (da, dg) = drum_sums(&DAY3_DRUMS);
         assert!((da - 922.5331).abs() < 1e-3 && (dg - 44.375_432).abs() < 1e-4);
@@ -686,18 +686,18 @@ mod day_take_tests {
             DAY3_SPARKLE[0],
             note(0.4268, 76, 0.438_005, DAY_SPARKLE_DUR)
         );
-        assert_eq!(DAY3_KEYS[0], note(0.4280, 52, 0.596_143, DAY_KEYS_DUR));
+        assert_eq!(DAY3_COMP[0], note(0.4280, 52, 0.596_143, DAY_COMP_DUR));
 
         for take in [&DAY2, &DAY3] {
-            // Keys are RNG-drawn from the chord pool by construction, so they
+            // Comp notes are RNG-drawn from the chord pool by construction, so they
             // get the STRICT chord-tone check.
-            for &Note { at, midi, .. } in take.keys {
+            for &Note { at, midi, .. } in take.comp {
                 let chord = take.chord_at_bar((at / take.bar_s()) as usize);
                 assert!(
                     chord
                         .iter()
                         .any(|&c| midi == c || midi == c + 12 || midi == c + 24),
-                    "keys note {midi} at {at}s is not a tone of its bar's chord {chord:?}"
+                    "comp note {midi} at {at}s is not a tone of its bar's chord {chord:?}"
                 );
             }
             // The hand-written lead uses diatonic color beyond the bar's chord,

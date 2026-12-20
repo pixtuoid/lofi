@@ -1,9 +1,9 @@
 //! The procedural sound recipes. Every constant is an owner-ratified value:
 //! change it through an A/B batch (`examples/lofi_audition.rs`) and
 //! `ab_judge.py`'s verdict, which the commit records. The voices render into
-//! mono f32 buffers, FFT-backed, never inside an audio callback, since
-//! callers render ahead: a voice renders one note at the rate it is given as
-//! the engine reaches it, and [`render_lane`] a whole lane at
+//! mono f32 buffers, never inside an audio callback, since callers render
+//! ahead: a voice renders one note at the rate it is given as the engine
+//! reaches it, and [`render_lane`] a whole lane at
 //! [`SAMPLE_RATE`] for lofi's own tools. The engine plays the same recipe
 //! through `stream::lanes`' causal chains.
 
@@ -79,7 +79,7 @@ pub(crate) use whole::WOW;
 #[cfg(test)]
 mod tests {
     use super::frozen::{
-        night_drums, night_keys, night_pad, night_sparkle, night_texture, stem_drums, stem_keys,
+        night_comp, night_drums, night_pad, night_sparkle, night_texture, stem_comp, stem_drums,
         stem_pad, stem_sparkle,
     };
     use super::whole::texture_bed;
@@ -92,11 +92,11 @@ mod tests {
             ("texture", texture_bed(&mut rng).buf),
             ("pad", stem_pad()),
             ("sparkle", stem_sparkle()),
-            ("keys", stem_keys()),
+            ("comp", stem_comp()),
             ("drums", stem_drums(&mut rng)),
             ("night_pad", night_pad()),
             ("night_sparkle", night_sparkle()),
-            ("night_keys", night_keys()),
+            ("night_comp", night_comp()),
             ("night_drums", night_drums(&mut rng)),
             ("night_texture", night_texture(&mut rng)),
             // The 8 day2/day3 take-stems are checked in

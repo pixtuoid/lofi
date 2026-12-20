@@ -858,14 +858,14 @@ mod tests {
     }
 
     #[test]
-    fn rain_darkens_the_sparkle_keys_and_drums_top_and_leaves_the_rest() {
+    fn rain_darkens_the_sparkle_comp_and_drums_top_and_leaves_the_rest() {
         let n = samples_at(2.0, SAMPLE_RATE);
         let mut rng = NoiseStream::new(21);
         let noise: Vec<f64> = (0..n).map(|_| f64::from(rng.norm()) * 0.3).collect();
         for lane in [
             Lane::Pad,
             Lane::Sparkle,
-            Lane::Keys,
+            Lane::Comp,
             Lane::Drums,
             Lane::Bass,
         ] {
@@ -928,7 +928,7 @@ mod tests {
     }
 
     /// The lanes whose colour grades with the daylight.
-    const GRADED: [Lane; 4] = [Lane::Sparkle, Lane::Keys, Lane::Bass, Lane::Drums];
+    const GRADED: [Lane; 4] = [Lane::Sparkle, Lane::Comp, Lane::Bass, Lane::Drums];
 
     /// `lane`'s tone corner and drive in `style`'s recipe.
     fn recipe(style: &Style, lane: Lane) -> (f32, f64) {
@@ -937,7 +937,7 @@ mod tests {
         match lane {
             Lane::Drums => (sound.drums.cutoff_hz, f64::from(sound.drums.drive)),
             Lane::Sparkle => note(sound.sparkle),
-            Lane::Keys => note(sound.keys),
+            Lane::Comp => note(sound.comp),
             Lane::Bass => note(sound.bass),
             Lane::Pad | Lane::Texture => panic!("{lane:?} doesn't grade"),
         }
@@ -1209,7 +1209,7 @@ mod tests {
         // misses it by 4.5 LU
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
-            (&HIPHOP, [-13.00, -18.20, -17.33, -20.91, -34.91, -11.99]),
+            (&HIPHOP, [-13.00, -18.20, -16.67, -20.57, -34.91, -11.99]),
             (&SLEEP, [-11.92, -20.24, -17.52, -22.83, -36.13, -10.65]),
         ];
         let sr = SAMPLE_RATE;

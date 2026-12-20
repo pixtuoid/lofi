@@ -13,11 +13,11 @@ use crate::dsp::flush;
 use crate::synth::samples_at;
 
 /// How far under its dry lane each wet lane's return reads on the fold. The
-/// order is opinion: the pad wettest, then the keys, then the lead, which
+/// order is opinion: the pad wettest, then the comp, then the lead, which
 /// stays nearest. The depth is the judge's: the three moved wetter together,
 /// a step at a time, until the genre guard dissented from the next.
 const PAD_RETURN_UNDER_LU: f64 = 4.0;
-const KEYS_RETURN_UNDER_LU: f64 = 6.0;
+const COMP_RETURN_UNDER_LU: f64 = 6.0;
 const SPARKLE_RETURN_UNDER_LU: f64 = 9.6;
 
 /// Each wet lane's send into the plate, in dB on its mix level, set to put
@@ -25,7 +25,7 @@ const SPARKLE_RETURN_UNDER_LU: f64 = 9.6;
 /// sets its lane's wetness, so it moves as a sound change the judge scores;
 /// `lofi_measure --pins` prints each beside the send a run gives now.
 const PAD_SEND_DB: f64 = 0.8;
-const KEYS_SEND_DB: f64 = -0.3;
+const COMP_SEND_DB: f64 = -0.3;
 const SPARKLE_SEND_DB: f64 = -7.1;
 
 /// `lane`'s send into the plate in dB on its mix level, and how far under
@@ -34,7 +34,7 @@ const SPARKLE_SEND_DB: f64 = -7.1;
 pub(crate) fn wet(lane: Lane) -> Option<(f64, f64)> {
     match lane {
         Lane::Pad => Some((PAD_SEND_DB, PAD_RETURN_UNDER_LU)),
-        Lane::Keys => Some((KEYS_SEND_DB, KEYS_RETURN_UNDER_LU)),
+        Lane::Comp => Some((COMP_SEND_DB, COMP_RETURN_UNDER_LU)),
         Lane::Sparkle => Some((SPARKLE_SEND_DB, SPARKLE_RETURN_UNDER_LU)),
         Lane::Drums | Lane::Bass | Lane::Texture => None,
     }

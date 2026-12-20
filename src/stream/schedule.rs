@@ -1224,7 +1224,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rain_latch_darkens_the_sparkle_keys_and_drums_over_its_ramp() {
+    fn a_rain_latch_darkens_the_sparkle_comp_and_drums_over_its_ramp() {
         let (seed, c) = (3, Controls::default());
         let bars = plain_bars(seed, 0, c);
         let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
@@ -2005,16 +2005,16 @@ mod tests {
         let dip = song_form(seed, 0, c).dip().expect("a dip");
         let beat = samples_at(song.score.beat_s(), SAMPLE_RATE);
         let (line, next) = (song.window.bars[dip], song.window.bars[dip + 1]);
-        let keys = index(Lane::Keys);
+        let comp = index(Lane::Comp);
         let path = corners(&mut song, next + beat + 2 * COEFF_BLOCK, c);
-        let own = corner_at(&path, line - COEFF_BLOCK, keys);
+        let own = corner_at(&path, line - COEFF_BLOCK, comp);
         assert_eq!(
-            corner_at(&path, line + beat + COEFF_BLOCK, keys),
+            corner_at(&path, line + beat + COEFF_BLOCK, comp),
             FILTERED_HZ,
             "the dip never closed"
         );
         assert_eq!(
-            corner_at(&path, next + beat + COEFF_BLOCK, keys),
+            corner_at(&path, next + beat + COEFF_BLOCK, comp),
             own,
             "the dip never reopened"
         );

@@ -35,10 +35,10 @@ pub use form::{Form, spans_a_form};
 pub enum Lane {
     /// Sustained chord bed.
     Pad,
-    /// The lead voice's melody.
+    /// The lead's melody.
     Sparkle,
-    /// The keys part under the melody.
-    Keys,
+    /// The comp under the melody, over each bar's chord.
+    Comp,
     /// The drum kit.
     Drums,
     /// The ambient texture bed.
@@ -52,7 +52,7 @@ impl Lane {
     pub const ALL: [Lane; 6] = [
         Lane::Pad,
         Lane::Sparkle,
-        Lane::Keys,
+        Lane::Comp,
         Lane::Drums,
         Lane::Texture,
         Lane::Bass,
@@ -61,7 +61,7 @@ impl Lane {
     /// Each lane's name in [`Lane::ALL`] order: the ONE spelling lofi prints
     /// and its tools' `--solo` accepts.
     pub const NAMES: [&'static str; Lane::ALL.len()] =
-        ["pad", "sparkle", "keys", "drums", "texture", "bass"];
+        ["pad", "sparkle", "comp", "drums", "texture", "bass"];
 
     /// The lane's name.
     pub const fn name(self) -> &'static str {
@@ -69,31 +69,33 @@ impl Lane {
     }
 }
 
-/// The add-an-instrument seam: a new timbre = one synth voice fn, one variant
-/// here with its arms in [`LeadVoice::name`] and `LeadVoice::voice`, a weight
-/// in a style's `voices`, a listen batch.
+/// An instrument the lead or the comp sounds on. Adding one: the
+/// `procedural-lofi` skill's add-an-instrument checklist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum LeadVoice {
+pub(crate) enum Instrument {
     /// The velocity-keyed EP (the ratified night/day-take Rhodes).
     EpVel,
     /// Plucked-string lead ("nylon" family).
     Pluck,
-    /// Plucked-tine lead (hiphop pool) — inharmonic cantilever overtones + a
-    /// resonator-body thump.
+    /// Plucked tine — inharmonic cantilever overtones + a resonator-body
+    /// thump.
     Kalimba,
-    /// Struck-bar lead (sleep pool) — double-octave tuned partials with the
-    /// fan tremolo baked in.
+    /// Struck bar — double-octave tuned partials with the fan tremolo baked
+    /// in.
     Vibraphone,
+    /// A clean electric guitar's plucked string.
+    Guitar,
 }
 
-impl LeadVoice {
-    /// The voice's display name.
+impl Instrument {
+    /// The instrument's display name.
     const fn name(self) -> &'static str {
         match self {
-            LeadVoice::EpVel => "ep",
-            LeadVoice::Pluck => "pluck",
-            LeadVoice::Kalimba => "kalimba",
-            LeadVoice::Vibraphone => "vibe",
+            Instrument::EpVel => "ep",
+            Instrument::Pluck => "pluck",
+            Instrument::Kalimba => "kalimba",
+            Instrument::Vibraphone => "vibe",
+            Instrument::Guitar => "guitar",
         }
     }
 }
@@ -146,8 +148,8 @@ pub(super) struct Hit {
     pub(super) gain: f32,
 }
 
-/// One composed song — tempo, lead voice, chords and every lane's events —
-/// that `synth`'s voices play.
+/// One composed song — tempo, chords, every lane's events, and the instruments
+/// and kit they sound on — that `synth`'s voices play.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Score {
     pub(super) style: &'static Style,
@@ -156,13 +158,15 @@ pub struct Score {
     pub(super) bar_chords: [[u8; 4]; GEN_LOOP_BARS],
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    pub(super) keys: Vec<Note>,
+    pub(super) comp: Vec<Note>,
     pub(super) drums: Vec<Hit>,
     /// The bass lane, as its style's [`BassStyle`] plays it: a line's notes,
     /// or a pedal's tonic struck each bar and held through it.
     pub(super) bass: Vec<Note>,
     /// Which instrument sings the lead.
-    pub(super) lead_voice: LeadVoice,
+    pub(super) lead_instrument: Instrument,
+    /// Which instrument the comp plays on.
+    pub(super) comp_instrument: Instrument,
     /// The kit the drums play.
     pub(super) kit: Kit,
     /// [`Harmony`]'s tonic, which the pedal holds and the scorecard's batch
@@ -220,8 +224,13 @@ impl Score {
     }
 
     /// Display name of the lead instrument this score drew.
-    pub fn lead_voice_name(&self) -> &'static str {
-        self.lead_voice.name()
+    pub fn lead_instrument_name(&self) -> &'static str {
+        self.lead_instrument.name()
+    }
+
+    /// Display name of the instrument the comp plays on in this score.
+    pub fn comp_instrument_name(&self) -> &'static str {
+        self.comp_instrument.name()
     }
 
     /// The name of the style this score was written in.
@@ -261,18 +270,15 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
     kicks
 }
 
-/// Every knob a style's songs are written with, one part per stage, so each
-/// stage reads only its own.
+/// Every knob a style's songs are written with.
 pub(crate) struct Writing {
     pub(crate) harmony: HarmonyStyle,
     /// The tempo window, in beats per minute, drawn once a song and rounded.
     pub(crate) bpm: Spread,
     pub(crate) lead: LeadStyle,
-    pub(crate) keys: KeysStyle,
+    pub(crate) comp: CompStyle,
     pub(crate) drums: Grooves,
     pub(crate) bass: BassStyle,
-    /// The lead voices the style draws from, each with its weight.
-    pub(crate) voices: &'static [(LeadVoice, u32)],
     /// The spread its songs' kits are drawn over; with none, each plays
     /// [`Kit::UNIT`].
     pub(crate) kit: Option<Kit<Spread>>,
@@ -297,18 +303,22 @@ pub(crate) struct LeadStyle {
     pub(crate) velocity: Spread,
     /// How long each note is held, in seconds.
     pub(crate) dur: f32,
+    /// The instruments the lead's songs draw from, each with its weight.
+    pub(crate) instruments: &'static [(Instrument, u32)],
 }
 
-pub(crate) struct KeysStyle {
+pub(crate) struct CompStyle {
     /// The chance each eighth strikes.
     pub(crate) density: Density,
     pub(crate) velocity: Spread,
-    pub(crate) comp: Comp,
+    pub(crate) voicing: Voicing,
     /// How long each note is held, in seconds.
     pub(crate) dur: f32,
+    /// The instruments the comp's songs draw from, each with its weight.
+    pub(crate) instruments: &'static [(Instrument, u32)],
 }
 
-/// How a style sets the keys' density.
+/// How a style sets the comp's density.
 pub(crate) enum Density {
     /// Drawn once a song.
     Drawn(Spread),
@@ -316,8 +326,8 @@ pub(crate) enum Density {
     Fixed(f32),
 }
 
-/// What the keys strike on an eighth.
-pub(crate) enum Comp {
+/// What the comp strikes on an eighth.
+pub(crate) enum Voicing {
     /// A rolled rootless shell, the chord's 3rd and 7th, the 7th sometimes
     /// lifted to the 9th: comping means chords, and the pad and bass own the
     /// low end, so two voices keep 250-500 Hz controlled.
@@ -489,11 +499,12 @@ pub(crate) enum Stage {
     Harmony = 2,
     Tempo = 3,
     Lead = 4,
-    Keys = 5,
+    Comp = 5,
     Drums = 6,
     Bass = 7,
-    LeadVoice = 8,
+    LeadInstrument = 8,
     Kit = 9,
+    CompInstrument = 10,
 }
 
 impl Stage {
@@ -1218,8 +1229,8 @@ pub(crate) const SLEEP_GROOVE: GrooveTemplate = GrooveTemplate {
 
 const DRAG_KICK_S: f32 = 0.015;
 const SWING_KICK: f32 = 0.53;
-/// The keys' swing: their own knob, set where the kick's is.
-const SWING_KEYS: f32 = 0.53;
+/// The comp's swing: its own knob, set where the kick's is.
+const SWING_COMP: f32 = 0.53;
 
 const GHOST_KICK: Kick = Kick {
     beats: [3.75; 2],
@@ -1541,7 +1552,7 @@ fn bass_line(
 
 /// The comp's lag behind the grid, its roll between the shell's two voices,
 /// both in seconds, and the rolled voice's softer velocity.
-const KEYS_LAG: Spread = Spread {
+const COMP_LAG: Spread = Spread {
     base: 0.010,
     span: 0.020,
 };
@@ -1553,11 +1564,11 @@ const ROLLED_SOFTER: f32 = 0.9;
 /// The chance a shell's 7th lifts to the 9th.
 const NINTH_P: f32 = 0.2;
 
-/// The keys stage: the comp over each bar's chord.
-fn keys(
+/// The comp's stage, over each bar's chord.
+fn comp(
     rng: &mut NoiseStream,
     bars: &[Chord; GEN_LOOP_BARS],
-    style: &KeysStyle,
+    style: &CompStyle,
     beat_s: f32,
 ) -> Vec<Note> {
     let bar_s = beat_s * BEATS_PER_BAR;
@@ -1574,11 +1585,11 @@ fn keys(
             }
             let mut at = bar as f32 * bar_s + e as f32 * eighth;
             if e % 2 == 1 {
-                at += swing_delay(SWING_KEYS, eighth);
+                at += swing_delay(SWING_COMP, eighth);
             }
-            at += KEYS_LAG.draw(rng);
-            match style.comp {
-                Comp::Shell => {
+            at += COMP_LAG.draw(rng);
+            match style.voicing {
+                Voicing::Shell => {
                     let (third, seventh) = shell_of(chord);
                     let upper = if chance(rng, NINTH_P) {
                         in_octave_from(seventh, (chord.root_pc + NINTH) % OCTAVE)
@@ -1600,7 +1611,7 @@ fn keys(
                         dur: style.dur,
                     });
                 }
-                Comp::Single => {
+                Voicing::Single => {
                     let note = chord.notes[pick(rng, chord.notes.len())];
                     out.push(Note {
                         at,
@@ -1631,25 +1642,33 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let bpm = writing.bpm.draw(&mut stream(Stage::Tempo)).round();
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
-    let keys = keys(
-        &mut stream(Stage::Keys),
+    let comp = comp(
+        &mut stream(Stage::Comp),
         &harmony.bars,
-        &writing.keys,
+        &writing.comp,
         beat_s,
     );
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
     let bass = bass(&mut stream(Stage::Bass), &harmony, &writing.bass, beat_s);
-    let lead_voice = kind(stream(Stage::LeadVoice).unit(), writing.voices);
+    let lead_instrument = kind(
+        stream(Stage::LeadInstrument).unit(),
+        writing.lead.instruments,
+    );
+    let comp_instrument = kind(
+        stream(Stage::CompInstrument).unit(),
+        writing.comp.instruments,
+    );
     let kit = (writing.kit).map_or(Kit::UNIT, |kit| kit.draw(&mut stream(Stage::Kit)));
     let score = Score {
         style,
         bpm,
         bar_chords: harmony.bars.map(|c| c.notes),
         sparkle,
-        keys,
+        comp,
         drums,
         bass,
-        lead_voice,
+        lead_instrument,
+        comp_instrument,
         kit,
         tonic_pc: harmony.tonic_pc,
     };
