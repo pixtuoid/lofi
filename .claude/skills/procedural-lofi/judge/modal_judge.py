@@ -60,16 +60,16 @@ CPU = 2.0
 MEMORY_MIB = 12288
 JUDGE_TIMEOUT_S = 4500
 
-# the rehearsal's limit, ten times its wall time on a T4, which the commit
-# that set it records, so a hung model ends it, not JUDGE_TIMEOUT_S later
-# (opinion)
+# the rehearsal's limit, ten times its wall time on a T4 with the learned
+# panel loaded beside the embedding, which the commit that set it records,
+# so a hung model ends it, not JUDGE_TIMEOUT_S later (opinion)
 REHEARSAL_TIMEOUT_S = 650
 
 # the warm-up pair `build` judges: a take at lofi's own rate (`SAMPLE_RATE`
 # in src/dsp.rs), the one a batch's takes arrive at
 WARMUP_RATE = 44100
 # a few of the embedding's 10 s windows (fadtk's
-# `CLAPLaionModel._get_embedding`), so it embeds whole ones (opinion)
+# `CLAPLaionModel._get_embedding`) (opinion)
 WARMUP_S = 30
 # the noise's RMS: the pair sits louder than any reference, so `Fad` builds
 # its statistics at the quietest reference's level, which every real batch's

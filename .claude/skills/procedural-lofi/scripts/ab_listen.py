@@ -10,9 +10,9 @@ sitting beside OUT drew from the same batch: `agreement` refuses a pair two
 sittings of a batch hold.
 
 The clips land in OUT as a batch of their own, base/ and cand/ beside any
-COMMIT the source's sides hold, so the judges score what was heard rather
+COMMIT the source's sides hold, so the judge scores what was heard rather
 than whole takes no one sat through; `agreement` then reads, over any
-sittings, how often each judge sides with the listener (SKILL.md's GENERATOR
+sittings, how often its FAD sides with the listener (SKILL.md's GENERATOR
 loop step 5 runs both). Verdicts save after each pair, and a rerun with the
 same OUT resumes.
 

@@ -207,9 +207,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    uvx --from "uv==$(sed -nE 's/^uv==([^ ]+).*/\1/p' $S/judge/modal-requirements.txt)" uv pip install --python $J/bin/python --require-hashes -r $L --build-constraints $L --require-build-hashes
    $J/bin/python $S/scripts/ab_judge.py DIR --refs REFS
    ```
-   The owner's blind listen is optional and, when given, overrides the judge. A sitting calibrates the
-   judges: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
-   beside it drew, and the judge scoring those same clips measures how often each judge sides with the owner,
+   The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the
+   judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
+   beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
    over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
    judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
    expected, and `agreement` reads each pair's gains alone:

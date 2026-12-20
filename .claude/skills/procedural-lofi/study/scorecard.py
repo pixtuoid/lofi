@@ -22,7 +22,7 @@ split decides. `fad` prints only the stems' FAD rows, from DIR's
 
 The melody rows read the other stem's top line, lead and comp together, not
 our lead alone: its register follows LOFI-BIBLE R7. The judge's FAD reads a
-mono fold, so the side rows are the card's alone. That they read harmony poorly is opinion, from #65's factor runs.
+mono fold, so the side rows are the card's alone. That it reads harmony poorly is opinion, from #65's factor runs.
 """
 
 import json

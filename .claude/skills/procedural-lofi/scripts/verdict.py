@@ -119,7 +119,7 @@ def judged(pairs, held):
             group["verdict"] = "UNCHANGED"
             continue
         changed = group["changed"]
-        group["judges"] = {j: sign_test([p["gains"][j] for p in changed if j in p["gains"]], alpha) for j in JUDGES}
+        group["judges"] = {j: sign_test([p["gains"][j] for p in changed], alpha) for j in JUDGES}
         gains = {"guard": [p["gains"][GUARD] + within[p["style"]] for p in changed]}
         group["tests"] = {g: sign_test(gains[g], alpha) for g in GATES}
         group["verdict"] = (

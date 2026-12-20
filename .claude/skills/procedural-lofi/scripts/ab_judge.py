@@ -29,9 +29,10 @@ never an objective to maximize: lofi's character (hiss, crackle, roll-off) is
 held by the descriptors and LOFI-BIBLE.md. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
 TuneJury, rated a held-out reference with another style's mixed under it no
-worse than the reference itself on more of either style's than ITU-R
-BS.1534-3's post-screening seats an assessor at (§4.1.2's 15 %), so neither
-told a style from another (the commit that removed them holds the run).
+worse than the reference itself on more than 15 % of either style's, the
+share past which ITU-R BS.1534-3 §4.1.2's post-screening excludes an
+assessor; that a style mixture is such an anchor is opinion (the commit that
+removed them holds the run).
 
 Per-song FAD over fadtk (https://github.com/microsoft/fadtk, MIT), the
 method of https://arxiv.org/abs/2311.01616 (ICASSP 2024):
@@ -101,7 +102,8 @@ RESAMPLE = {
 }
 
 # the floor every take gets before anything scores it: white noise over both
-# engines' numerical floors, which the embedding hears and a listener
+# engines' numerical floors, which the embedding hears (6fee79e's gain proof:
+# FAD lost 28/35 pairs to a floor the music moved against) and a listener
 # can't (inaudible is opinion). It was calibrated at this RMS in dBFS
 # under takes at this integrated loudness, lofi_audition's `TARGET_LUFS` then,
 # and keeps that distance under each take's own loudness: the engines'
@@ -332,10 +334,8 @@ class Fad:
 
 
 def judge_device():
-    """The device fadtk's models run on, as its `ModelLoader` picks it
-    (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L38),
-    deterministic on CUDA."""
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    """The device fadtk runs the embedding on, deterministic on CUDA."""
+    device = clap().device
     if device.type == "cuda":
         # cuDNN "can be a source of nondeterminism", and the algorithm it
         # picks "may be nondeterministic, unless ... cudnn.deterministic =
@@ -437,7 +437,7 @@ def scored_rows(args, names, sides):
         b, c = row["base"]["scores"], row["cand"]["scores"]
         row["deltas"] = {j: c[j] - b[j] for j in c}
         # nearer the corpus is better, so a gain is a fall in FAD
-        row["gains"] = {j: -d if j == GUARD else d for j, d in row["deltas"].items()}
+        row["gains"] = {j: -d for j, d in row["deltas"].items()}
         print(f"scored {name}", flush=True)
     return {"seat": seat, "rows": rows}
 
@@ -494,8 +494,7 @@ def main():
         v = {"pairs": len(members), "identical": g["identical"], "gates": group != "all", "verdict": g["verdict"]}
         if members:
             for j, test in g["judges"].items():
-                deltas = [p["deltas"][j] for p in members if j in p["deltas"]]
-                v[j] = {**test, "mean_delta": float(np.mean(deltas)) if deltas else None}
+                v[j] = {**test, "mean_delta": float(np.mean([p["deltas"][j] for p in members]))}
             v.update(g["tests"])
             v["to_explain"] = to_explain(members)
         verdict[group] = v
@@ -522,7 +521,7 @@ def main():
         worst = int(np.argmax(np.abs(p["bands_delta_db"])))
         table.append(
             f"{p['take'].removeprefix('gen_'):<{width}}"
-            + "".join(f" {d[j]:+6.3f}" if j in d else f" {'-':>6}" for j in JUDGES)
+            + "".join(f" {d[j]:+6.3f}" for j in JUDGES)
             + f" {p['bands_delta_db'][worst]:+8.1f} {round(BANDS_HZ[worst]):>6}"
             f" {b['centroid_hz']:6.0f}/{c['centroid_hz']:<6.0f}"
             f" {b['crest_db']:5.1f}/{c['crest_db']:<5.1f}"
@@ -547,7 +546,7 @@ def main():
         table.append(
             f"DISSENT {group}: significantly for base on its own test, and no gate in {group} fails:"
             f" {', '.join(against)}"
-            + (f" ({GUARD} under the guard's margin)" if GUARD in against else "")
+            + f" ({GUARD} under the guard's margin)"
         )
     if changed:
         table.append(f"alpha {result['alpha']:.4g} a test, so one needs {result['min_untied']} untied pairs to ever reject\n")

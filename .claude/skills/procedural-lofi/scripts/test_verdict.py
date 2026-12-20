@@ -174,8 +174,10 @@ class Guard(unittest.TestCase):
         self.assertEqual(result["overall"], "PASS")
         self.assertEqual(result["dissent"], {"hiphop": [GUARD]})
 
-    def test_a_move_past_the_margin_is_a_regression(self):
-        self.assertEqual(self.guarded(-2 * margin(HELD_ONE))["overall"], "REGRESSION")
+    def test_a_move_past_the_margin_is_a_regression_and_no_dissent(self):
+        result = self.guarded(-2 * margin(HELD_ONE))
+        self.assertEqual(result["overall"], "REGRESSION")
+        self.assertEqual(result["dissent"], {})
 
     def test_a_move_toward_the_corpus_passes(self):
         result = self.guarded(margin(HELD_ONE))
