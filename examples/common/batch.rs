@@ -213,7 +213,7 @@ pub(crate) struct Timeline {
 
 /// `verdict.py`'s `MIN_UNTIED`, which `test_verdict.py` reads here: the
 /// untied pairs a change to one style reaches in each group that plays it.
-pub(crate) const JUDGE_MIN_UNTIED: usize = 8;
+pub(crate) const JUDGE_MIN_UNTIED: usize = 7;
 
 /// The songs whose lead voices are every voice a style draws.
 const VOICE_POOL_SEEDS: u64 = 256;

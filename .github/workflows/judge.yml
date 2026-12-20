@@ -222,7 +222,7 @@ jobs:
               PASS | REGRESSION | INSUFFICIENT | UNCHANGED)
                 outcome="$got"
                 table=$(jq -r '.table // ""' "$verdict" | tr -d '`')
-                dissent=$(jq -r '.record.dissent // {} | to_entries | map("\(.key): \(.value | join(", "))") | join("; ")' "$verdict" | tr -cd 'a-z_,:; ')
+                dissent=$(jq -r '.record.dissent // [] | join(", ")' "$verdict" | tr -cd 'a-z_, ')
                 ;;
               *) outcome="infra failure" ;;
             esac
@@ -238,7 +238,7 @@ jobs:
             echo "**lofi judge: $outcome**"
             echo
             echo "head \`$HEAD_SHA\` · merge-base \`$MERGE_BASE\` · judge at \`$JUDGE_AT\`"
-            [ -z "$dissent" ] || printf "\n**DISSENT: %s.** Each judge named significantly favours base on its own test, and no gate in its group fails.\n" "$dissent"
+            [ -z "$dissent" ] || printf "\n**DISSENT: %s.** FAD significantly favours base on its own test in each group named, under the guard's margin, so none fails.\n" "$dissent"
             if [ -n "$table" ]; then
               echo
               echo "<details><summary>scores</summary>"

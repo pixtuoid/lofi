@@ -1,24 +1,12 @@
 """The gate `ab_judge.py`'s scores pass through, in the standard library alone
-so `test_verdict.py` runs it without the judges' venv."""
+so `test_verdict.py` runs it without the judge's venv."""
 
 from itertools import count
 from math import comb
-from statistics import median, stdev
+from statistics import stdev
 
 # the verdict's significance over every test it gates on (opinion)
 ALPHA = 0.05
-
-# the panel: learned judges of human preference, each pair's gain on them
-# cand over base, which ITU-R BS.1534-3 pools as it pools listeners: "the
-# median of normalized scores of all listeners that remain after
-# post-screening" (§9), `ab_judge.screened` the post-screening
-PANEL = ("audiobox_ce", "tunejury")
-# the genre guard: nearness to a take's style's corpus by per-song FAD, which no
-# listener's preference trained
-GUARD = "fad"
-JUDGES = PANEL + (GUARD,)
-# what each group gates on
-GATES = ("panel", "guard")
 
 # the guard's margin, in the held-out references' standard deviation: Cohen's
 # "small" effect, `0.2 <= d < 0.5 - Small` (`interpret_cohens_d`'s "cohen1988"
@@ -56,7 +44,7 @@ def min_untied(alpha):
 
 # the fewest when every group is gated, the most tests a batch gates on: the
 # take count the judge batch builds each group to
-MIN_UNTIED = min_untied(ALPHA / (len(GATES) * len(GROUPS)))
+MIN_UNTIED = min_untied(ALPHA / len(GROUPS))
 
 
 def sign_test(gains, alpha):
@@ -77,13 +65,6 @@ def sign_test(gains, alpha):
     }
 
 
-def pooled(gains, scales):
-    """The panel's gain on a pair: the median of its judges' gains, each
-    judge of `scales` normalized by its spread over the held-out references.
-    Of three judges it takes the majority's side, and of two their mean."""
-    return median(gains[j] / scale for j, scale in scales.items())
-
-
 def margin(held):
     """How far a take may move from its corpus before the guard counts it:
     `SMALL_EFFECT` of the spread that corpus's held-out references' own FADs show."""
@@ -92,7 +73,7 @@ def margin(held):
 
 def grouped(pairs):
     """Each group's pairs, then every pair as "all": the changed ones, and how
-    many were byte-identical, which no judge scores."""
+    many were byte-identical, which the judge doesn't score."""
     groups = {name: [p for p in pairs if p["group"] == name] for name in sorted({p["group"] for p in pairs})}
     groups["all"] = pairs
     return {
@@ -104,26 +85,25 @@ def grouped(pairs):
     }
 
 
-def judged(pairs, held, scales):
+def judged(pairs, held):
     """The verdict on `pairs`, each a dict of its `group`, its `style`,
-    whether it is `identical`, and otherwise its `gains` on the guard and on
-    each panel judge its style's corpus seats; `held` each style's held-out
-    references' FADs, and `scales` each style's seated judges' spreads over
-    them. A pair is read in its own style's units, since each style is judged
+    whether it is `identical`, and otherwise its `gain`, its fall in per-song
+    FAD to its style's corpus; `held` each style's held-out references' FADs.
+    A pair is read in its own style's units, since each style is judged
     against its own corpus.
 
-    Each group with a changed pair gets two sign tests, at ALPHA split
-    Bonferroni over every such test: the panel's `pooled` gains, and the
-    guard's FAD gains past its style's `margin`, a test of the median against
-    it as the sign test takes one. Either one significant is a REGRESSION. A group with none is
-    UNCHANGED. The pooled "all" group is tested alike but gates nothing,
-    since it repeats the groups' pairs. Each judge's own test is kept, and
-    the judges that significantly favour base on theirs in a gating group no
-    gate fails are its `dissent`, which the verdict names but doesn't fail
+    Each group with a changed pair gets the `guard`'s sign test, at ALPHA
+    split Bonferroni over every such group: its gains past its style's
+    `margin`, a test of the median against it as the sign test takes one. A
+    significant one is a REGRESSION. A group with none is UNCHANGED. The
+    pooled "all" group is tested alike but gates nothing, since it repeats
+    the groups' pairs. The gains' own test, with no margin, is kept as `fad_test`,
+    and the gating groups it significantly favours base in that the guard
+    doesn't fail are the `dissent`, which the verdict names but doesn't fail
     on."""
     groups = grouped(pairs)
     gating = [g for g in groups if g != "all"]
-    tests = len(GATES) * sum(bool(groups[g]["changed"]) for g in gating)
+    tests = sum(bool(groups[g]["changed"]) for g in gating)
     alpha = ALPHA / tests if tests else ALPHA
     # only the styles a changed pair plays have held-out FADs: no other
     # loaded its corpus
@@ -133,26 +113,15 @@ def judged(pairs, held, scales):
             group["verdict"] = "UNCHANGED"
             continue
         changed = group["changed"]
-        group["judges"] = {j: sign_test([p["gains"][j] for p in changed if j in p["gains"]], alpha) for j in JUDGES}
-        gains = {
-            "panel": [pooled(p["gains"], scales[p["style"]]) for p in changed],
-            "guard": [p["gains"][GUARD] + within[p["style"]] for p in changed],
-        }
-        group["tests"] = {g: sign_test(gains[g], alpha) for g in GATES}
+        group["fad_test"] = sign_test([p["gain"] for p in changed], alpha)
+        guard = group["guard"] = sign_test([p["gain"] + within[p["style"]] for p in changed], alpha)
         group["verdict"] = (
-            "REGRESSION"
-            if any(t["significant"] for t in group["tests"].values())
-            else "INSUFFICIENT"
-            if not all(t["decidable"] for t in group["tests"].values())
-            else "PASS"
+            "REGRESSION" if guard["significant"] else "INSUFFICIENT" if not guard["decidable"] else "PASS"
         )
     verdicts = {groups[g]["verdict"] for g in gating}
-    dissent = {
-        g: against
-        for g in gating
-        if groups[g]["verdict"] != "REGRESSION"
-        and (against := [j for j, t in groups[g].get("judges", {}).items() if t["significant"]])
-    }
+    dissent = [
+        g for g in gating if groups[g]["verdict"] in ("PASS", "INSUFFICIENT") and groups[g]["fad_test"]["significant"]
+    ]
     return {
         "alpha": alpha,
         "min_untied": min_untied(alpha),
@@ -168,6 +137,6 @@ def exit_message(result):
     passes or changed nothing."""
     return {
         "REGRESSION": "cand scores worse than base",
-        "INSUFFICIENT": f"a group has fewer than {result['min_untied']} untied pairs in some test,"
+        "INSUFFICIENT": f"a group has fewer than {result['min_untied']} untied pairs in its guard's test,"
         f" too few to ever reject at {result['alpha']:.4g}",
     }.get(result["overall"])

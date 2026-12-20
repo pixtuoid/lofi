@@ -203,7 +203,7 @@ class Publishing(unittest.TestCase):
     def test_the_record_publishes_its_own_table_masked_and_no_corpus_name(self):
         record = {
             "dir": "/batch",
-            "judges": {"fad": {"embedding": "clap"}},
+            "judge": {"embedding": "clap"},
             "corpora": {
                 "hiphop": {
                     "refs": "/refs/hiphop",
@@ -212,16 +212,16 @@ class Publishing(unittest.TestCase):
                 },
                 "sleep": {"refs": "/refs/sleep", "lufs": -30.0, "fad_calibration": {"Another-Artist-Slow.mp3": 0.3}},
             },
-            "table": "take dCE\nhiphop_empty_hiphop_000 +0.01\nnearest Some-Artist-Some-Title, Another-Artist-Slow",
+            "table": "take dFAD\nhiphop_empty_hiphop_000 +0.01\nnearest Some-Artist-Some-Title, Another-Artist-Slow",
             "overall": "PASS",
         }
         got = published(record, self.CORPORA)
         self.assertEqual(got["outcome"], "PASS")
-        self.assertEqual(got["table"], "take dCE\nhiphop_empty_hiphop_000 +0.01\nnearest hiphop#0, sleep#0")
+        self.assertEqual(got["table"], "take dFAD\nhiphop_empty_hiphop_000 +0.01\nnearest hiphop#0, sleep#0")
         self.assertEqual(
             got["record"],
             {
-                "judges": {"fad": {"embedding": "clap"}},
+                "judge": {"embedding": "clap"},
                 "corpora": {
                     "hiphop": {"lufs": -20.0, "fad_calibration": [0.2, 0.4]},
                     "sleep": {"lufs": -30.0, "fad_calibration": [0.3]},
@@ -233,7 +233,7 @@ class Publishing(unittest.TestCase):
 
 class Reading(unittest.TestCase):
     def test_reads_the_pairs_of_the_record_a_run_wrote(self):
-        pairs = [{"take": "gen_hiphop_busy_hiphop_000", "identical": False, "gains": {"fad": 0.1}}]
+        pairs = [{"take": "gen_hiphop_busy_hiphop_000", "identical": False, "gain": 0.1}]
         with tempfile.TemporaryDirectory() as out:
             (Path(out) / JUDGED).write_text(json.dumps(published({"table": "", "overall": "PASS", "pairs": pairs}, {})))
             self.assertEqual(judged_pairs(out), pairs)
@@ -261,16 +261,16 @@ class Dealing(unittest.TestCase):
 
 
 class Merging(unittest.TestCase):
-    JUDGES = {"fad": {"embedding": "clap"}}
+    JUDGE = {"embedding": "clap"}
     HIPHOP = {"lufs": -20.0}
 
-    def shard(self, *names, judges=JUDGES, corpora=None):
+    def shard(self, *names, judge=JUDGE, corpora=None):
         corpora = corpora or {"hiphop": self.HIPHOP}
-        return {"seat": {"judges": judges, "corpora": corpora}, "rows": {name: {"take": name} for name in names}}
+        return {"seat": {"judge": judge, "corpora": corpora}, "rows": {name: {"take": name} for name in names}}
 
     def test_the_rows_join_under_the_seat_the_shards_share(self):
         seat, rows = merged([self.shard(PAIRS[1]), self.shard(PAIRS[0])], PAIRS)
-        self.assertEqual(seat, {"judges": self.JUDGES, "corpora": {"hiphop": self.HIPHOP}})
+        self.assertEqual(seat, {"judge": self.JUDGE, "corpora": {"hiphop": self.HIPHOP}})
         self.assertEqual(set(rows), set(PAIRS))
 
     def test_each_corpus_a_shard_read_joins_the_seat(self):
@@ -293,9 +293,9 @@ class Merging(unittest.TestCase):
             merged([self.shard(PAIRS[0]), self.shard(PAIRS[1], corpora=other)], PAIRS)
 
     def test_a_shard_run_in_another_environment_is_refused(self):
-        other = {"fad": {"embedding": "other"}}
+        other = {"embedding": "other"}
         with self.assertRaises(SystemExit):
-            merged([self.shard(PAIRS[0]), self.shard(PAIRS[1], judges=other)], PAIRS)
+            merged([self.shard(PAIRS[0]), self.shard(PAIRS[1], judge=other)], PAIRS)
 
     def test_a_batch_with_no_pair_to_score_has_no_seat_and_no_rows(self):
         self.assertEqual(merged([], []), ({}, {}))

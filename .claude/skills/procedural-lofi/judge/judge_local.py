@@ -87,7 +87,7 @@ def batch_key(root, paired, sent, code):
 
 def environment():
     """The Python and every package the judge runs on, which compute its
-    numbers as much as its models do: a lock bump, or an image rebuilt on
+    numbers as much as its model does: a lock bump, or an image rebuilt on
     another Python, keys new caches and new verdicts."""
     return [platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
 
@@ -108,7 +108,7 @@ def dealt(pairs):
 
 def merged(shards, changed):
     """The seat `shards` share and their rows by take: one environment the
-    judges ran in, and each corpus a shard read. A shard takes its own takes'
+    judge ran in, and each corpus a shard read. A shard takes its own takes'
     level in each corpus, and a row is comparable to another only under one
     environment and one reading of its corpus, so anything but each pair in
     `changed` once, so read, ends the run rather than reach a verdict."""
@@ -118,14 +118,14 @@ def merged(shards, changed):
     seats = [shard["seat"] for shard in shards]
     if not seats:
         return {}, {}
-    if any(seat["judges"] != seats[0]["judges"] for seat in seats):
+    if any(seat["judge"] != seats[0]["judge"] for seat in seats):
         sys.exit("the shards ran in different environments")
     corpora = {}
     for seat in seats:
         for style, corpus in seat["corpora"].items():
             if corpora.setdefault(style, corpus) != corpus:
                 sys.exit(f"the shards read the {style} corpus differently")
-    return {"judges": seats[0]["judges"], "corpora": dict(sorted(corpora.items()))}, dict(rows)
+    return {"judge": seats[0]["judge"], "corpora": dict(sorted(corpora.items()))}, dict(rows)
 
 
 def redact(text, corpora):
