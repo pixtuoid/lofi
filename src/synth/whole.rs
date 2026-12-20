@@ -531,9 +531,6 @@ mod tests {
         assert_eq!(staged.gains, [TEXTURE_PEAK / peak(&night), 1.0], "night");
     }
 
-    /// A lane's staged render is its core's, brightened, with the brighten's
-    /// gain folded into the second, then under the sidechain if it plays
-    /// under one: a bed, a chord lane and a hit lane each.
     /// The whole lane plays its song's kit, not the voices' own.
     #[test]
     fn a_whole_drums_lane_plays_its_songs_kit() {
@@ -566,6 +563,9 @@ mod tests {
         );
     }
 
+    /// A lane's staged render is its core's, brightened, with the brighten's
+    /// gain folded into the second, then under the sidechain if it plays
+    /// under one: a bed, a chord lane and a hit lane each.
     #[test]
     fn a_staged_lane_is_its_core_brightened() {
         let score = crate::compose::compose(&HIPHOP, 0);
