@@ -246,8 +246,8 @@ mod tests {
     use crate::dsp::{band_energy_share, centroid_hz};
 
     /// The least 3.5-6.5 kHz share a day drum stem holds with its hats: its
-    /// kick's click and its snare alone hold under two thirds of it.
-    const HATS_FLOOR: f32 = 0.001;
+    /// kick's click and its snare alone hold four fifths of it at most.
+    const HATS_FLOOR: f32 = 0.0006;
     /// How far a stem's band share may stray from its pin: over a platform's
     /// last-bit `sin` and `exp`, which move the rendered stems (opinion).
     const BAND_TOLERANCE: f32 = 0.10;
@@ -284,8 +284,8 @@ mod tests {
             (
                 "drums",
                 stem_drums(&mut NoiseStream::new(4)),
-                149.2,
-                &[(62.5, 125.0, 0.620), (125.0, 250.0, 0.012)],
+                154.5,
+                &[(62.5, 125.0, 0.578), (125.0, 250.0, 0.117)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
@@ -310,8 +310,7 @@ mod tests {
             low > mid && mid > high,
             "drums must stay kick-dominant: {low:.3} > {mid:.3} > {high:.3}"
         );
-        // 3.5-6.5k holds the hats, as voices.rs's `UNDER_HATS` keeps it: the
-        // coarse octave bands cannot see them
+        // 3.5-6.5k holds the hats, which the coarse octave bands cannot see
         let hats = band_energy_share(&drums, 3500.0, 6500.0);
         assert!(
             hats > HATS_FLOOR,
@@ -361,8 +360,8 @@ mod tests {
             (
                 "night_drums",
                 night_drums(&mut NoiseStream::new(4)),
-                76.1,
-                &[(62.0, 125.0, 0.700), (125.0, 250.0, 0.008)],
+                87.6,
+                &[(62.0, 125.0, 0.623), (125.0, 250.0, 0.127)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
@@ -409,8 +408,8 @@ mod tests {
             (
                 "day2_drums",
                 day_take_drums(&score::DAY2, &mut NoiseStream::new(4)),
-                162.2,
-                &[(62.5, 125.0, 0.615), (125.0, 250.0, 0.014)],
+                180.5,
+                &[(62.5, 125.0, 0.563), (125.0, 250.0, 0.115)],
             ),
             (
                 "day3_pad",
@@ -434,8 +433,8 @@ mod tests {
             (
                 "day3_drums",
                 day_take_drums(&score::DAY3, &mut NoiseStream::new(4)),
-                129.9,
-                &[(62.5, 125.0, 0.635), (125.0, 250.0, 0.011)],
+                145.2,
+                &[(62.5, 125.0, 0.575), (125.0, 250.0, 0.118)],
             ),
         ];
         for (name, buf, ref_centroid, bands) in cases {
@@ -455,8 +454,7 @@ mod tests {
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }
-            // 3.5-6.5k holds the hats, as voices.rs's `UNDER_HATS` keeps it;
-            // night's few closed hats hold less than the floor under its
+            // 3.5-6.5k holds the hats; night's few closed hats hold less than the floor under its
             // kicks, so the day takes' check guards the voice
             if name.ends_with("drums") {
                 let hats = band_energy_share(&buf, 3500.0, 6500.0);
