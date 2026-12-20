@@ -260,7 +260,7 @@ fn a_song_draws_its_kit_inside_its_styles_spread() {
     for style in STYLES {
         let kits: Vec<Kit> = (0..SWEEP).map(|seed| compose(style, seed).kit).collect();
         let Some(spread) = style.writing.kit else {
-            assert!(kits.iter().all(|&k| k == Kit::RECIPE), "{style:?}");
+            assert!(kits.iter().all(|&k| k == Kit::UNIT), "{style:?}");
             continue;
         };
         for kit in &kits {

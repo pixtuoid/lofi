@@ -95,8 +95,9 @@ struct Noise {
 }
 
 /// The order of the snare's wires' band, under the hats': it falls 48 dB an
-/// octave past its edges, and leaves the band over 3 kHz, where the card's
-/// split (`study/analyze.py`'s `drum_hits`) hears hats, to the hats.
+/// octave past its edges, and at the voice's own band leaves the band over
+/// 3 kHz, where the card's split (`study/analyze.py`'s `drum_hits`) hears
+/// hats, to the hats; a kit's `snare_band` over 1 raises the wires into it.
 /// Shallower, the wires read there as hats on snares no hat sits on, and too
 /// few snares stay clear of one for the card to read their rows.
 const UNDER_HATS: u8 = 8;
@@ -806,7 +807,7 @@ mod tests {
             ("kick", DrumKind::Kick, (30.0, 200.0)),
             ("snare", DrumKind::Snare, (150.0, 260.0)),
         ] {
-            let hit = move |sr| drum_hit(&mut NoiseStream::new(3), kind, &Kit::RECIPE, sr);
+            let hit = move |sr| drum_hit(&mut NoiseStream::new(3), kind, &Kit::UNIT, sr);
             voices.push((name.into(), Box::new(hit), band));
         }
         for (name, render, band) in voices {
@@ -839,11 +840,11 @@ mod tests {
         };
         let hit = |kind, kit: &Kit| drum_hit(&mut NoiseStream::new(4), kind, kit, SAMPLE_RATE);
         // a measure moves with its factor, not in proportion to it, so a
-        // factor of `by` need only take it past `rise` times the recipe's
+        // factor of `by` need only take it past `rise` times the voice's own
         let (by, rise) = (1.5, 1.25);
         let moves_only = |kit: Kit, pieces: &[DrumKind], measure: fn(&[f32]) -> f32| {
             for kind in DrumKind::ALL {
-                let (was, now) = (hit(kind, &Kit::RECIPE), hit(kind, &kit));
+                let (was, now) = (hit(kind, &Kit::UNIT), hit(kind, &kit));
                 if pieces.contains(&kind) {
                     let (was, now) = (measure(&was), measure(&now));
                     assert!(now > rise * was, "{kit:?} {kind:?}: {was} to {now}");
@@ -853,31 +854,31 @@ mod tests {
             }
         };
         let hats = [DrumKind::Hat, DrumKind::OpenHat];
-        let recipe = Kit::RECIPE;
+        let unit = Kit::UNIT;
         let falls: [(Kit, &[DrumKind]); 3] = [
             (
                 Kit {
                     kick_fall: by,
-                    ..recipe
+                    ..unit
                 },
                 &[DrumKind::Kick],
             ),
             (
                 Kit {
                     snare_fall: by,
-                    ..recipe
+                    ..unit
                 },
                 &[DrumKind::Snare],
             ),
             (
                 Kit {
                     hat_fall: by,
-                    ..recipe
+                    ..unit
                 },
                 &hats,
             ),
         ];
-        // a fall is stretched whole: a hit left at its recipe's length cuts
+        // a fall is stretched whole: a hit left at its voice's own length cuts
         // the longer fall short
         let length = |hit: &[f32]| hit.len() as f32;
         for (kit, pieces) in falls {
@@ -888,7 +889,7 @@ mod tests {
         moves_only(
             Kit {
                 snare_band: by,
-                ..recipe
+                ..unit
             },
             &[DrumKind::Snare],
             centroid,
@@ -896,7 +897,7 @@ mod tests {
         moves_only(
             Kit {
                 hat_band: by,
-                ..recipe
+                ..unit
             },
             &hats,
             centroid,
@@ -909,10 +910,10 @@ mod tests {
     fn a_hat_strikes_fresh_noise_each_hit() {
         let mut rng = NoiseStream::new(0);
         for kind in [DrumKind::Hat, DrumKind::OpenHat] {
-            let first = drum_hit(&mut rng, kind, &Kit::RECIPE, SAMPLE_RATE);
+            let first = drum_hit(&mut rng, kind, &Kit::UNIT, SAMPLE_RATE);
             assert_ne!(
                 first,
-                drum_hit(&mut rng, kind, &Kit::RECIPE, SAMPLE_RATE),
+                drum_hit(&mut rng, kind, &Kit::UNIT, SAMPLE_RATE),
                 "{kind:?}"
             );
         }
@@ -926,7 +927,7 @@ mod tests {
         let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
         let mut rng = NoiseStream::new(1);
         for kind in DrumKind::ALL {
-            let hit = drum_hit(&mut rng, kind, &Kit::RECIPE, SAMPLE_RATE);
+            let hit = drum_hit(&mut rng, kind, &Kit::UNIT, SAMPLE_RATE);
             let (end, top) = (peak(&hit[hit.len() - ms..]), peak(&hit));
             assert!(
                 end < 1e-3 * top,

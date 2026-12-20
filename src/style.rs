@@ -88,7 +88,7 @@ pub(crate) static HIPHOP: Style = Style {
             (LeadVoice::Kalimba, 25),
             (LeadVoice::EpVel, 40),
         ],
-        // each factor's span puts its scorecard row, read off the recipe's own
+        // each factor's span puts its scorecard row, read off the voices' own
         // kit and assuming the row scales with its factor, across the row's
         // P25 to P75 (the commit that set these spans holds the card)
         kit: Some(Kit {

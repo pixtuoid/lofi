@@ -209,4 +209,22 @@ mod tests {
             }
         }
     }
+
+    /// The stream plays each hit with its song's kit, not the voices' own.
+    #[test]
+    fn a_streamed_hit_plays_its_songs_kit() {
+        use crate::dsp::SAMPLE_RATE;
+        let score = crate::compose::compose(&crate::style::HIPHOP, 0);
+        assert_ne!(score.kit, Kit::UNIT, "seed 0 draws the voices' own kit");
+        let drums = part(&score, Lane::Drums);
+        for (i, h) in score.drums.iter().enumerate() {
+            let hit = |kit| drum_hit(&mut NoiseStream::new(5), h.kind, kit, SAMPLE_RATE);
+            let (played, _) = drums.note(i, &mut NoiseStream::new(5), SAMPLE_RATE);
+            assert!(played == hit(&score.kit), "hit {i} left its song's kit");
+            assert!(
+                played != hit(&Kit::UNIT),
+                "hit {i} plays the voices' own kit"
+            );
+        }
+    }
 }

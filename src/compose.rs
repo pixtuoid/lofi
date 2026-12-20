@@ -274,7 +274,7 @@ pub(crate) struct Writing {
     /// The lead voices the style draws from, each with its weight.
     pub(crate) voices: &'static [(LeadVoice, u32)],
     /// The spread its songs' kits are drawn over; with none, each plays
-    /// [`Kit::RECIPE`].
+    /// [`Kit::UNIT`].
     pub(crate) kit: Option<Kit<Spread>>,
 }
 
@@ -394,8 +394,8 @@ impl Spread {
     }
 }
 
-/// A song's own kit, as multiples of its style's drum recipe: how long each
-/// piece takes to fall, and where its noise's band sits. A style whose kits
+/// A song's own kit, as multiples of the drum voices' own falls and noise
+/// bands: how long each piece takes to fall, and where its noise's band sits. A style whose kits
 /// spread draws each from a [`Spread`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Kit<T = f32> {
@@ -407,8 +407,8 @@ pub(crate) struct Kit<T = f32> {
 }
 
 impl Kit {
-    /// The recipe's own kit.
-    pub(crate) const RECIPE: Self = Self {
+    /// The drum voices' own kit, each factor 1.
+    pub(crate) const UNIT: Self = Self {
         kick_fall: 1.0,
         snare_fall: 1.0,
         snare_band: 1.0,
@@ -1640,7 +1640,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
     let bass = bass(&mut stream(Stage::Bass), &harmony, &writing.bass, beat_s);
     let lead_voice = kind(stream(Stage::LeadVoice).unit(), writing.voices);
-    let kit = (writing.kit).map_or(Kit::RECIPE, |kit| kit.draw(&mut stream(Stage::Kit)));
+    let kit = (writing.kit).map_or(Kit::UNIT, |kit| kit.draw(&mut stream(Stage::Kit)));
     let score = Score {
         style,
         bpm,

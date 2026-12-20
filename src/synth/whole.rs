@@ -534,6 +534,38 @@ mod tests {
     /// A lane's staged render is its core's, brightened, with the brighten's
     /// gain folded into the second, then under the sidechain if it plays
     /// under one: a bed, a chord lane and a hit lane each.
+    /// The whole lane plays its song's kit, not the voices' own.
+    #[test]
+    fn a_whole_drums_lane_plays_its_songs_kit() {
+        let score = crate::compose::compose(&HIPHOP, 0);
+        assert_ne!(score.kit, Kit::UNIT, "seed 0 draws the voices' own kit");
+        let r = HIPHOP.sound.drums;
+        let core = |kit| {
+            let rng = &mut NoiseStream::new(2);
+            (drums_core(
+                score.loop_secs(),
+                &score.drums,
+                kit,
+                r.cutoff_hz,
+                r.drive,
+                r.peak,
+                rng,
+            ))
+            .buf
+        };
+        let rendered = render_part(
+            &part(&score, Lane::Drums),
+            score.loop_secs(),
+            &mut NoiseStream::new(2),
+        )
+        .buf;
+        assert!(rendered == core(&score.kit), "the lane left its song's kit");
+        assert!(
+            rendered != core(&Kit::UNIT),
+            "the lane plays the voices' own kit"
+        );
+    }
+
     #[test]
     fn a_staged_lane_is_its_core_brightened() {
         let score = crate::compose::compose(&HIPHOP, 0);

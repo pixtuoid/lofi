@@ -92,7 +92,7 @@ pub(crate) fn stem_drums(rng: &mut NoiseStream) -> Vec<f32> {
     drums_core(
         score::loop_secs(),
         &hits,
-        &Kit::RECIPE,
+        &Kit::UNIT,
         r.cutoff_hz,
         r.drive,
         r.peak,
@@ -174,7 +174,7 @@ pub(crate) fn night_sparkle() -> Vec<f32> {
 pub(crate) fn night_drums(rng: &mut NoiseStream) -> Vec<f32> {
     let drums = Part::Hits {
         hits: &score::NIGHT_DRUMS,
-        kit: Kit::RECIPE,
+        kit: Kit::UNIT,
         recipe: |sound| sound.drums,
         sound: &SLEEP.sound,
     };
@@ -233,7 +233,7 @@ pub(super) fn day_take_keys(take: &score::DayTake) -> Vec<f32> {
 pub(super) fn day_take_drums(take: &score::DayTake, rng: &mut NoiseStream) -> Vec<f32> {
     let drums = Part::Hits {
         hits: take.drums,
-        kit: Kit::RECIPE,
+        kit: Kit::UNIT,
         recipe: |sound| sound.drums,
         sound: &HIPHOP.sound,
     };

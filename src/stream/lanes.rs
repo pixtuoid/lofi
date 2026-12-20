@@ -781,7 +781,7 @@ mod tests {
         }];
         let part = Part::Hits {
             hits: &hits,
-            kit: Kit::RECIPE,
+            kit: Kit::UNIT,
             recipe: |sound| sound.drums,
             sound: &HIPHOP.sound,
         };
