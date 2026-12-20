@@ -3,22 +3,17 @@ so `test_verdict.py` runs it without the judges' venv."""
 
 from itertools import count
 from math import comb
-from statistics import median, stdev
+from statistics import stdev
 
 # the verdict's significance over every test it gates on (opinion)
 ALPHA = 0.05
 
-# the panel: learned judges of human preference, each pair's gain on them
-# cand over base, which ITU-R BS.1534-3 pools as it pools listeners: "the
-# median of normalized scores of all listeners that remain after
-# post-screening" (§9), `ab_judge.screened` the post-screening
-PANEL = ("audiobox_ce", "tunejury")
-# the genre guard: nearness to a take's style's corpus by per-song FAD, which no
-# listener's preference trained
+# the genre guard, the one judge: nearness to a take's style's corpus by
+# per-song FAD
 GUARD = "fad"
-JUDGES = PANEL + (GUARD,)
+JUDGES = (GUARD,)
 # what each group gates on
-GATES = ("panel", "guard")
+GATES = ("guard",)
 
 # the guard's margin, in the held-out references' standard deviation: Cohen's
 # "small" effect, `0.2 <= d < 0.5 - Small` (`interpret_cohens_d`'s "cohen1988"
@@ -77,13 +72,6 @@ def sign_test(gains, alpha):
     }
 
 
-def pooled(gains, scales):
-    """The panel's gain on a pair: the median of its judges' gains, each
-    judge of `scales` normalized by its spread over the held-out references.
-    Of three judges it takes the majority's side, and of two their mean."""
-    return median(gains[j] / scale for j, scale in scales.items())
-
-
 def margin(held):
     """How far a take may move from its corpus before the guard counts it:
     `SMALL_EFFECT` of the spread that corpus's held-out references' own FADs show."""
@@ -104,23 +92,21 @@ def grouped(pairs):
     }
 
 
-def judged(pairs, held, scales):
+def judged(pairs, held):
     """The verdict on `pairs`, each a dict of its `group`, its `style`,
-    whether it is `identical`, and otherwise its `gains` on the guard and on
-    each panel judge its style's corpus seats; `held` each style's held-out
-    references' FADs, and `scales` each style's seated judges' spreads over
-    them. A pair is read in its own style's units, since each style is judged
-    against its own corpus.
+    whether it is `identical`, and otherwise its `gains` on each judge; `held`
+    each style's held-out references' FADs. A pair is read in its own style's
+    units, since each style is judged against its own corpus.
 
-    Each group with a changed pair gets two sign tests, at ALPHA split
-    Bonferroni over every such test: the panel's `pooled` gains, and the
-    guard's FAD gains past its style's `margin`, a test of the median against
-    it as the sign test takes one. Either one significant is a REGRESSION. A group with none is
+    Each group with a changed pair gets a sign test on each of `GATES`, at
+    ALPHA split Bonferroni over every such test: the guard's FAD gains past
+    its style's `margin`, a test of the median against it as the sign test
+    takes one. A significant one is a REGRESSION. A group with none is
     UNCHANGED. The pooled "all" group is tested alike but gates nothing,
-    since it repeats the groups' pairs. Each judge's own test is kept, and
-    the judges that significantly favour base on theirs in a gating group no
-    gate fails are its `dissent`, which the verdict names but doesn't fail
-    on."""
+    since it repeats the groups' pairs. Each judge's own test, with no
+    margin, is kept, and the judges that significantly favour base on theirs
+    in a gating group no gate fails are its `dissent`, which the verdict names
+    but doesn't fail on."""
     groups = grouped(pairs)
     gating = [g for g in groups if g != "all"]
     tests = len(GATES) * sum(bool(groups[g]["changed"]) for g in gating)
@@ -134,10 +120,7 @@ def judged(pairs, held, scales):
             continue
         changed = group["changed"]
         group["judges"] = {j: sign_test([p["gains"][j] for p in changed if j in p["gains"]], alpha) for j in JUDGES}
-        gains = {
-            "panel": [pooled(p["gains"], scales[p["style"]]) for p in changed],
-            "guard": [p["gains"][GUARD] + within[p["style"]] for p in changed],
-        }
+        gains = {"guard": [p["gains"][GUARD] + within[p["style"]] for p in changed]}
         group["tests"] = {g: sign_test(gains[g], alpha) for g in GATES}
         group["verdict"] = (
             "REGRESSION"

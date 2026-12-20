@@ -311,29 +311,20 @@ class Agreement(unittest.TestCase):
         return [{"name": wav("hiphop", i), "verdict": v} for i, v in enumerate(verdicts)]
 
     def test_counts_a_judge_with_the_listener_where_its_gain_points_to_the_side_picked(self):
+        # the tie and the pairs heard as neither side count for nothing
         sitting = (
-            self.listened(["cand", "base", "cand", "same", None]),
-            self.judged(
-                [
-                    {"audiobox_ce": 0.1, "tunejury": -0.2, "fad": 0.0},
-                    {"audiobox_ce": -0.1, "tunejury": -0.2, "fad": 0.3},
-                    {"audiobox_ce": 0.2, "tunejury": 0.1, "fad": -0.1},
-                    {"audiobox_ce": 0.2, "tunejury": 0.1, "fad": 0.1},
-                    {"audiobox_ce": 0.2, "tunejury": 0.1, "fad": 0.1},
-                ]
-            ),
+            self.listened(["cand", "base", "cand", "cand", "same", None]),
+            self.judged([{"fad": g} for g in (0.1, 0.3, 0.2, 0.0, 0.1, 0.1)]),
         )
-        result = agreement([("batch", *sitting)])
-        self.assertEqual({j: (r["agree"], r["pairs"]) for j, r in result.items()}, {"audiobox_ce": (3, 3), "tunejury": (2, 3), "fad": (0, 2)})
-        self.assertEqual({j: r["p"] for j, r in result.items()}, {"audiobox_ce": 1 / 8, "tunejury": 1 / 2, "fad": 1.0})
+        self.assertEqual(agreement([("batch", *sitting)]), {"fad": {"agree": 2, "pairs": 3, "p": 1 / 2}})
 
     def test_reads_each_batchs_sitting_against_its_own_judging_of_a_name_both_hold(self):
-        cand = ("a", self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
-        base = ("b", self.listened(["base"]), self.judged([{"tunejury": -0.1}]))
-        self.assertEqual(agreement([cand, base])["tunejury"], {"agree": 2, "pairs": 2, "p": 1 / 4})
+        cand = ("a", self.listened(["cand"]), self.judged([{"fad": 0.1}]))
+        base = ("b", self.listened(["base"]), self.judged([{"fad": -0.1}]))
+        self.assertEqual(agreement([cand, base])["fad"], {"agree": 2, "pairs": 2, "p": 1 / 4})
 
     def test_refuses_a_pair_two_sittings_of_its_batch_hold(self):
-        sitting = ("batch", self.listened(["cand"]), self.judged([{"tunejury": 0.1}]))
+        sitting = ("batch", self.listened(["cand"]), self.judged([{"fad": 0.1}]))
         with self.assertRaises(SystemExit):
             agreement([sitting, sitting])
 
@@ -346,7 +337,7 @@ class Agreement(unittest.TestCase):
         scored `gain` by the judge's record beside it."""
         out.mkdir()
         (out / LISTENED).write_text(json.dumps({"dir": batch, "pairs": self.listened([verdict])}))
-        record = {"table": "", "overall": "INSUFFICIENT", "pairs": self.judged([{"audiobox_ce": gain}])}
+        record = {"table": "", "overall": "INSUFFICIENT", "pairs": self.judged([{"fad": gain}])}
         (out / JUDGED).write_text(json.dumps(published(record, {})))
         return out
 
@@ -355,7 +346,7 @@ class Agreement(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(printed):
             outs = [self.sitting(Path(tmp) / "a", "a", "cand", 0.1), self.sitting(Path(tmp) / "b", "b", "base", -0.1)]
             agree(Namespace(outs=outs))
-        self.assertRegex(printed.getvalue(), r"audiobox_ce +2/2 ")
+        self.assertRegex(printed.getvalue(), r"fad +2/2 ")
 
     def test_refuses_two_sittings_of_one_batch_that_hold_one_pair(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):

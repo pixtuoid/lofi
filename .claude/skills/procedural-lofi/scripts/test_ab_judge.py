@@ -19,27 +19,16 @@ import soundfile as sf
 from ab_judge import (
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
-    ANCHOR_RIPPLE_DB,
-    SCREEN_ANCHOR_HZ,
-    SCREEN_SHARE,
-    WINDOW_S,
-    anchor_filter,
     cached_quietest,
-    cached_screen,
     floored,
     main,
     mono_lufs,
     quietest_file,
-    screened,
-    screen_file,
-    screened_out,
     smoke,
     stats_file,
-    windows,
 )
 from judge_local import RECORD, environment
-from scipy import signal
-from verdict import GUARD, JUDGES, PANEL
+from verdict import GUARD, JUDGES
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -68,73 +57,6 @@ class Floor(unittest.TestCase):
         x = take()
         self.assertTrue(np.array_equal(floored(x, NAME, -20.0), floored(x, NAME, -20.0)))
         self.assertFalse(np.array_equal(floored(x, NAME, -20.0), floored(x, "gen_hiphop_empty_hiphop_001.wav", -20.0)))
-
-
-class Windows(unittest.TestCase):
-    def test_two_rates_cut_a_take_into_as_many_windows_weighted_by_its_length(self):
-        # a window's edge either side, and a take under a sample of one window
-        for n in (WINDOW_S * SR - 1, WINDOW_S * SR, WINDOW_S * SR + 1, 3 * WINDOW_S * SR + 7, 1):
-            x = np.zeros((n, 2), dtype=np.float32)
-            (high, weights), (low, _) = windows(x, SR, 48000), windows(x, SR, 24000)
-            self.assertEqual(len(high), len(low), n)
-            self.assertAlmostEqual(float(weights.sum()), n / SR / WINDOW_S, delta=1 / 24000, msg=n)
-
-
-class Anchors(unittest.TestCase):
-    def response_db(self, sos, hz):
-        _, h = signal.sosfreqz(sos, worN=np.atleast_1d(hz), fs=SR)
-        return 20 * np.log10(np.abs(h))
-
-    def test_the_standard_anchor_meets_bs1534s_filter(self):
-        sos = anchor_filter(SR, 3500)
-        passband = self.response_db(sos, np.linspace(20, 3500, 400))
-        self.assertLessEqual(passband.max() - passband.min(), ANCHOR_RIPPLE_DB + 1e-6)
-        self.assertLessEqual(self.response_db(sos, 4000)[0], -25)
-        self.assertLessEqual(self.response_db(sos, 4500)[0], -50)
-
-
-class Dull:
-    """A judge that hears only what an anchor keeps."""
-
-    def score(self, x, sr):
-        return float(np.sum(signal.sosfilt(signal.butter(4, 1000, "lowpass", fs=sr, output="sos"), x[:, 0]) ** 2))
-
-
-class Bright:
-    """A judge that hears only what an anchor cuts."""
-
-    def score(self, x, sr):
-        return float(np.sum(signal.sosfilt(signal.butter(4, 8000, "highpass", fs=sr, output="sos"), x[:, 0]) ** 2))
-
-
-class Screening(unittest.TestCase):
-    def test_a_judge_that_rates_every_anchor_unimpaired_is_screened_out_and_one_that_hears_them_is_kept(self):
-        items = [(gain * take(1), SR) for gain in (1.0, 2.0, 4.0)]
-        screen = screened({"dull": Dull(), "bright": Bright()}, items)
-        self.assertEqual(set(screen["dull"]["anchors"].values()), {1.0})
-        self.assertEqual(set(screen["bright"]["anchors"].values()), {0.0})
-        # so only the anchors screen it out
-        self.assertGreater(screen["dull"]["scale"], 0)
-        self.assertEqual(screened_out(screen), ["dull"])
-
-    def test_only_the_mid_range_anchor_past_bs1534s_share_screens_out(self):
-        screen = {
-            "at": {"anchors": {3500: 0.0, 7000: SCREEN_SHARE}, "scale": 1.0},
-            "low": {"anchors": {3500: 0.5, 7000: 0.0}, "scale": 1.0},
-            "past": {"anchors": {3500: 0.0, 7000: 0.2}, "scale": 1.0},
-        }
-        self.assertEqual(screened_out(screen), ["past"])
-
-    def test_a_judge_that_scores_every_reference_alike_is_screened_out(self):
-        screen = {"flat": {"anchors": {3500: 0.0, 7000: 0.0}, "scale": 0.0}}
-        self.assertEqual(screened_out(screen), ["flat"])
-
-    def test_a_judges_scale_is_its_scores_spread_over_the_items(self):
-        rng = np.random.default_rng(3)
-        items = [((0.1 * rng.standard_normal((SR, 2))).astype(np.float32) * gain, SR) for gain in (1.0, 2.0, 4.0)]
-        screen = screened({"bright": Bright()}, items)
-        energies = [Bright().score(x, sr) for x, sr in items]
-        self.assertAlmostEqual(screen["bright"]["scale"], float(np.std(energies, ddof=1)), places=6)
 
 
 class CorpusCache(unittest.TestCase):
@@ -181,18 +103,6 @@ class CorpusCache(unittest.TestCase):
         self.assertIsNone(cached_quietest(self.caches, self.SHA, self.QUIETEST))
         self.assertEqual(list(self.caches.iterdir()), [])
 
-    def test_a_read_only_cache_without_the_judges_screening_asks_for_provision(self):
-        fad = mock.Mock(manifest_sha=self.SHA)
-        with mock.patch("tempfile.TemporaryFile", side_effect=OSError(errno.EROFS, "Read-only file system")):
-            with self.assertRaises(SystemExit) as refused:
-                cached_screen(self.caches, fad, {})
-        self.assertIn("run provision", str(refused.exception.code))
-
-    def test_a_cached_screening_reads_back_as_built(self):
-        screen = {"deaf": {"anchors": {3500: 1.0, 7000: 1.0}, "scale": 0.5}}
-        screen_file(self.caches, self.SHA).write_text(json.dumps(screen))
-        self.assertEqual(cached_screen(self.caches, mock.Mock(manifest_sha=self.SHA), {}), screen)
-
     def test_a_cache_not_yet_made_is_made_and_keeps_no_probe(self):
         caches = self.caches / "fad-cache"
         self.assertIsNone(cached_quietest(caches, self.SHA, self.QUIETEST))
@@ -203,7 +113,6 @@ class CorpusCache(unittest.TestCase):
             return (
                 quietest_file(self.caches, self.SHA),
                 stats_file(self.caches, self.SHA, self.QUIETEST),
-                screen_file(self.caches, self.SHA),
             )
 
         def installed(version):
@@ -218,20 +127,16 @@ class CorpusCache(unittest.TestCase):
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
 
 
-
 class Smoke(unittest.TestCase):
     RATE = 48000
 
-    def smoke(self, audiobox=1.0, distance=None):
-        """`smoke` over fake models: Audiobox scoring `audiobox`, TuneJury
-        0.5, and fadtk's distance `distance` (its own when None)."""
+    def smoke(self, distance=None):
+        """`smoke` over a fake embedding, and fadtk's distance `distance`
+        (its own when None)."""
         frames = np.random.default_rng(0).standard_normal((8, 4))
         model = mock.Mock(sr=self.RATE, get_embedding=mock.Mock(return_value=frames))
         patches = [
             mock.patch("ab_judge.clap", return_value=model),
-            mock.patch("ab_judge.judge_device", return_value="cpu"),
-            mock.patch("ab_judge.Audiobox", return_value=mock.Mock(score=mock.Mock(return_value=audiobox))),
-            mock.patch("ab_judge.TuneJury", return_value=mock.Mock(score=mock.Mock(return_value=0.5))),
         ]
         if distance is not None:
             patches.append(mock.patch("ab_judge.calc_frechet_distance", return_value=distance))
@@ -242,10 +147,6 @@ class Smoke(unittest.TestCase):
 
     def test_every_judge_scores_the_smoke_take(self):
         self.assertEqual(set(self.smoke()), set(JUDGES))
-
-    def test_a_panel_score_that_isnt_finite_fails_the_smoke(self):
-        with self.assertRaises(ValueError):
-            self.smoke(audiobox=float("nan"))
 
     def test_a_distance_that_isnt_finite_fails_the_smoke(self):
         with self.assertRaises(ValueError):
@@ -270,13 +171,6 @@ class Shards(unittest.TestCase):
                 sf.write(self.batch / side / name, x * gain, SR, subtype="PCM_16")
         # each `Fad` built, by its corpus's style, with the takes' level it got
         self.levels = {}
-        # each corpus's screening, which seats every judge unless a test says
-        self.screens = {style: self.screen() for style in self.FAD}
-
-    @staticmethod
-    def screen(*out):
-        """A screening that seats every panel judge but `out`."""
-        return {name: {"scale": 2.0, "anchors": {SCREEN_ANCHOR_HZ: float(name in out)}} for name in PANEL}
 
     def fad(self, refs, takes_lufs, caches):
         """A corpus's fake `Fad`, which scores a take its style's `FAD`."""
@@ -290,21 +184,16 @@ class Shards(unittest.TestCase):
         )
 
     def run_judge(self, *flags):
-        """`main` over fake judges, each score a function of the take alone,
-        as a shard's must be for the merge to change nothing."""
-        heard = lambda x, sr: float(np.abs(x).sum())
-        model = mock.Mock(num_features=4)
+        """`main` over a fake corpus, each score a function of the take
+        alone, as a shard's must be for the merge to change nothing."""
+        model = mock.Mock()
         model.name = "clap"
-        panel = mock.Mock(score=heard)
         argv = ["ab_judge", str(self.batch), "--refs", "/refs", "--corpus-cache", "/cache", *flags]
         with (
             mock.patch("sys.argv", argv),
             mock.patch("ab_judge.judge_device", return_value="cpu"),
             mock.patch("ab_judge.clap", return_value=model),
             mock.patch("ab_judge.Fad", side_effect=self.fad),
-            mock.patch("ab_judge.Audiobox", return_value=panel),
-            mock.patch("ab_judge.TuneJury", return_value=panel),
-            mock.patch("ab_judge.cached_screen", side_effect=lambda caches, fad, judges: self.screens[fad.refs.name]),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             try:
@@ -341,18 +230,6 @@ class Shards(unittest.TestCase):
         for p in record["pairs"]:
             self.assertEqual(p["base"]["scores"][GUARD], self.FAD[p["style"]], p["take"])
             self.assertEqual(record["corpora"][p["style"]]["refs"], str(Path("/refs", p["style"]).resolve()))
-
-    def test_a_corpus_scores_its_takes_by_the_judges_it_seats_alone(self):
-        self.screens["sleep"] = self.screen("audiobox_ce")
-        self.run_judge()
-        for p in json.loads((self.batch / RECORD).read_text())["pairs"]:
-            seated = {"tunejury", GUARD} if p["style"] == "sleep" else set(JUDGES)
-            self.assertEqual(set(p["base"]["scores"]), seated, p["take"])
-
-    def test_a_corpus_that_seats_no_judge_judges_nothing(self):
-        self.screens["sleep"] = self.screen(*PANEL)
-        self.run_judge()
-        self.assertFalse((self.batch / RECORD).exists())
 
     def test_each_corpus_takes_its_own_styles_takes_level(self):
         # the sleep take twice as loud on both sides, so a level pooled over

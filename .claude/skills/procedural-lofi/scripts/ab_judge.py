@@ -2,8 +2,8 @@
 """Judges an A/B batch of a sound change by measurement. Pairs the takes a
 baseline batch and a candidate batch share by name (rendered as SKILL.md's
 GENERATOR loop step 5 says, which also sets up the venv this runs in),
-scores both sides with a panel of learned judges and their distance from
-real lofi, describes each pair, and writes the verdict.
+scores both sides by their distance from real lofi, describes each pair,
+and writes the verdict.
 
 Usage: $J/bin/python ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--score-identical]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
@@ -11,8 +11,7 @@ Usage: $J/bin/python ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--score
   REFS holds each style's reference corpus at REFS/STYLE: audio/ and its
   manifest.json of sha256s. A take is read against the corpus of the style
   its name carries.
-  CACHE holds each corpus's FAD statistics and the judges' screening on it,
-  built on a miss.
+  CACHE holds each corpus's FAD statistics, built on a miss.
   --score-identical scores byte-identical pairs too: the proof that they tie.
   --shard ROWS TAKE... and --merge PLAN split a run across containers, for
   `modal_judge.py`, whose caller has validated the batch: the first scores
@@ -27,30 +26,17 @@ nothing.
 
 A score is a guard against regression from a base batch to a candidate,
 never an objective to maximize: lofi's character (hiss, crackle, roll-off) is
-held by the descriptors and LOFI-BIBLE.md. A judge sits on a style's panel
-only while ITU-R BS.1534-3's post-screening seats it on that style's held-out
-references (`screened`), as §4.1.2 excludes an assessor "from the aggregated
-responses", and it weighs in its own spread over them. Each measure's blind
-spots:
-
-Audiobox Aesthetics (https://arxiv.org/abs/2502.05139):
-- It hears 16 kHz mono ("we re-sample all input waveform to 16kHz and
-  single-channel", §3; `sample_rate = 16000` at
-  https://github.com/facebookresearch/audiobox-aesthetics/blob/2618e9d451b456e9328b39495b5e6234678aa550/src/audiobox_aesthetics/infer.py#L85),
-  so nothing above 8 kHz and no stereo.
-- "we did not use any synthetic data to train" it (§4.2.2), and on
-  PAM-music its CE correlates r = 0.661 with human CE (Table 4).
-
-TuneJury (https://arxiv.org/abs/2606.17006):
-- A v1 preprint (its abs page), trained on "~17.5K human-rated A vs. B
-  pairs" of text-to-music, at "0.7086 pairwise accuracy" on its held-out
-  pairs (the README at the commit `TuneJury` cites).
-- It hears mono, its encoders at 48 and 24 kHz (its score.py).
-- Its text branch is zeroed: lofi's takes have no prompt.
+held by the descriptors and LOFI-BIBLE.md. No learned judge of preference
+sits beside the distance: the two that did, Audiobox Aesthetics' CE and
+TuneJury, rated a held-out reference with another style's mixed under it no
+worse than the reference itself on more of either style's than ITU-R
+BS.1534-3's post-screening seats an assessor at (§4.1.2's 15 %), so neither
+told a style from another (the commit that removed them holds the run).
 
 Per-song FAD over fadtk (https://github.com/microsoft/fadtk, MIT), the
 method of https://arxiv.org/abs/2311.01616 (ICASSP 2024):
-- A distance no listener trained, so it guards the genre and never votes
+- A distance no listener trained, so it guards the genre and judges no
+  taste, which is the scorecard's and the owner's blind listen's
   (`verdict.judged`).
 - Each style's corpus is the most viewed of a Lofi Girl playlist of its own
   (its manifest), so this distance guards a take against drifting away from
@@ -60,8 +46,7 @@ method of https://arxiv.org/abs/2311.01616 (ICASSP 2024):
   https://arxiv.org/abs/2311.01616), so both takes of a pair are scored on
   equally many frames.
 
-The weights' licences: Audiobox Aesthetics CC-BY 4.0, LAION-CLAP CC0 1.0,
-and TuneJury and MERT-v1-330M CC-BY-NC 4.0 (each Hugging Face card at the
+The weights' licence: LAION-CLAP CC0 1.0 (its Hugging Face card at the
 revision pinned below).
 """
 
@@ -79,13 +64,10 @@ import numpy as np
 import pyloudnorm
 import soundfile as sf
 import torch
-import torch.nn.functional as F
 import torchaudio
-from audiobox_aesthetics.infer import initialize_predictor
 from fadtk.fad import calc_embd_statistics, calc_frechet_distance
 from huggingface_hub import hf_hub_download
 from scipy import signal
-from transformers import AutoModel, Wav2Vec2FeatureExtractor
 
 # no __pycache__ beside it, since the next batch renders from a clean tree
 sys.dont_write_bytecode = True
@@ -94,17 +76,14 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 from judge_local import RECORD, environment, merged
 from validate_batch import NAME, Invalid, scored, take_of, validate
-from verdict import GUARD, JUDGES, PANEL, exit_message, judged
+from verdict import GUARD, JUDGES, exit_message, judged
 
-# each checkpoint at the revision this judge was ratified on
-AUDIOBOX = ("facebook/audiobox-aesthetics", "9b1dd8e5df9af7216e836a98974fe3b82c56ded6")
+# the checkpoint at the revision this judge was ratified on
 LAION_CLAP = (
     "lukewys/laion_clap",
     "b3708341862f581175dba5c356a4ebf74a9b6651",
     "music_audioset_epoch_15_esc_90.14.pt",
 )
-TUNEJURY = ("TuneJury/tunejury", "a36a6adaad4a9786a12c3e5fd82501f2f2dc54ff", "tunejury.pt")
-MERT = ("m-a-p/MERT-v1-330M", "5240c2708a5acaee1007f43fb9735c7dcd0b78c9")
 
 # fadtk's LAION-CLAP music embedding ("L-CLAP mus"): "CLAP and L-CLAP
 # outperform other embeddings for AQ and MQ MOS prediction" (§4.4 of
@@ -122,8 +101,8 @@ RESAMPLE = {
 }
 
 # the floor every take gets before anything scores it: white noise over both
-# engines' numerical floors, which a learned judge scores and a listener
-# can't hear (inaudible is opinion). It was calibrated at this RMS in dBFS
+# engines' numerical floors, which the embedding hears and a listener
+# can't (inaudible is opinion). It was calibrated at this RMS in dBFS
 # under takes at this integrated loudness, lofi_audition's `TARGET_LUFS` then,
 # and keeps that distance under each take's own loudness: the engines'
 # numerical floors scale with the music, and a pure gain change must move a
@@ -133,37 +112,10 @@ FLOOR_CALIBRATED_DBFS = -70.0
 FLOOR_CALIBRATED_LUFS = -18.0
 FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
-# Audiobox's own window, `make_inference_batch(wavs, 10, 10, ...)` in its
-# infer.py: every judge scores a take as consecutive windows this long
-WINDOW_S = 10
-# windows per forward pass, which bounds a judge's device memory (opinion)
-JUDGE_BATCH = 6
-# TuneJury's hidden layers, its model.py's default
-TUNEJURY_HIDDEN = (1024, 512, 256, 128)
-
-# ITU-R BS.1534-3's anchors (§5.1): "The standard anchor is a low-pass
-# filtered version of the original signal with a cut-off frequency of 3.5 kHz;
-# the mid quality anchor has a cut-off frequency of 7 kHz", the first with
-# "Maximum pass band ripple = 0.1 dB, Minimum attenuation at 4 kHz = 25 dB,
-# Minimum attenuation at 4.5 kHz = 50 dB". Both are cut 50 dB down by 4 kHz's
-# ratio to 3.5, which meets both edges; the 7 kHz one's is opinion
-ANCHORS_HZ = (3500, 7000)
-ANCHOR_RIPPLE_DB = 0.1
-ANCHOR_STOP_DB = 50
-ANCHOR_STOP_RATIO = 4000 / 3500
-# §4.1.2's post-screening: "an assessor should be excluded from the
-# aggregated responses if he or she rates the mid-range anchor for more than
-# 15% of the test items higher than a score of 90". A judge is an assessor,
-# and an anchor it scores at or over its reference is one it rates as
-# unimpaired, since a judge grades on no scale of 100 (opinion). The 3.5 kHz
-# anchor's share is kept beside it, screening nothing
-SCREEN_ANCHOR_HZ = ANCHORS_HZ[1]
-SCREEN_SHARE = 0.15
-
 # the TO-EXPLAIN threshold (opinion)
 TO_EXPLAIN_DB = 3.0
 # each judge's column in the table
-LABELS = {"audiobox_ce": "CE", "tunejury": "TJ", "fad": "FAD"}
+LABELS = {GUARD: "FAD"}
 
 # third octaves on base-2 centres, 1000·2^(k/3) Hz: 20 Hz to 16 kHz
 BANDS_HZ = [1000 * 2 ** (k / 3) for k in range(-17, 13)]
@@ -246,126 +198,6 @@ def clicks_per_min(mid, sr):
     return starts.size / (mid.size / sr / 60)
 
 
-def windows(x, sr, rate):
-    """The mono of `x`, at `sr`, resampled to `rate` and cut into `WINDOW_S`
-    windows, the last zero-padded, with the share of each the take fills: a
-    take's score is its windows' scores weighted so, as Audiobox averages its
-    own. Any two rates cut a take into equally many windows, since each holds
-    `WINDOW_S` and resampling rounds a length up."""
-    heard = torch.from_numpy(np.ascontiguousarray(mono(x), dtype=np.float32))
-    wav = torchaudio.functional.resample(heard, sr, rate)
-    clip = WINDOW_S * rate
-    cut = [wav[i : i + clip] for i in range(0, wav.shape[-1], clip)]
-    weights = torch.tensor([w.shape[-1] / clip for w in cut])
-    return torch.stack([F.pad(w, (0, clip - w.shape[-1])) for w in cut]), weights
-
-
-def anchor_filter(sr, cutoff_hz):
-    """The elliptic low-pass, as second-order sections at `sr`, that cuts
-    BS.1534-3's anchor at `cutoff_hz`."""
-    order, edge = signal.ellipord(cutoff_hz, cutoff_hz * ANCHOR_STOP_RATIO, ANCHOR_RIPPLE_DB, ANCHOR_STOP_DB, fs=sr)
-    return signal.ellip(order, ANCHOR_RIPPLE_DB, ANCHOR_STOP_DB, edge, fs=sr, output="sos")
-
-
-def anchor(x, sr, cutoff_hz):
-    """BS.1534-3's low-pass anchor of `x` at `cutoff_hz`, as loud as `x`, so a
-    judge hears the band it lost, not a level (opinion)."""
-    y = signal.sosfilt(anchor_filter(sr, cutoff_hz), x, axis=0).astype(np.float32)
-    return y * np.float32(10 ** ((mono_lufs(x, sr) - mono_lufs(y, sr)) / 20))
-
-
-def screened(judges, items):
-    """Each judge on `items`, each `(x, sr)`: its share of them whose anchor
-    it scores at or over the item itself, an anchor of `ANCHORS_HZ` at a time,
-    which is how often it rates an impaired take unimpaired; and its scores'
-    spread over them, its unit in the panel's pooled gain."""
-    unimpaired = {name: dict.fromkeys(ANCHORS_HZ, 0) for name in judges}
-    heard = {name: [] for name in judges}
-    for x, sr in items:
-        anchors = {hz: anchor(x, sr, hz) for hz in ANCHORS_HZ}
-        for name, judge in judges.items():
-            heard[name].append(judge.score(x, sr))
-            for hz, y in anchors.items():
-                unimpaired[name][hz] += judge.score(y, sr) >= heard[name][-1]
-    return {
-        name: {"anchors": {hz: n / len(items) for hz, n in unimpaired[name].items()}, "scale": float(np.std(heard[name], ddof=1))}
-        for name in judges
-    }
-
-
-def seated(screen):
-    """`PANEL`'s judges a corpus's `screened` shares seat, its panel, in
-    `PANEL`'s order."""
-    return [name for name in PANEL if name not in screened_out(screen)]
-
-
-def screened_out(screen):
-    """The judges BS.1534-3's post-screening excludes, by `screened`'s shares
-    on its mid-range anchor, and any that scores the held-out references
-    alike, which tells them apart no more than it has a unit to pool in."""
-    return [
-        name
-        for name, judge in screen.items()
-        if judge["anchors"][SCREEN_ANCHOR_HZ] > SCREEN_SHARE or not judge["scale"] > 0
-    ]
-
-
-class Audiobox:
-    """Audiobox Aesthetics' CE axis, its content enjoyment."""
-
-    def __init__(self):
-        self.model = initialize_predictor(hf_hub_download(AUDIOBOX[0], "checkpoint.pt", revision=AUDIOBOX[1]))
-
-    def score(self, x, sr):
-        # Audiobox reads a path with `torchaudio.load`
-        # (https://github.com/facebookresearch/audiobox-aesthetics/blob/2618e9d451b456e9328b39495b5e6234678aa550/src/audiobox_aesthetics/infer.py#L32-L45),
-        # which "relies on TorchCodec" since TorchAudio 2.9
-        # (https://docs.pytorch.org/audio/2.11.0/generated/torchaudio.load.html),
-        # so it gets a tensor
-        return self.model.forward([{"path": torch.from_numpy(np.atleast_2d(x.T).copy()), "sample_rate": sr}])[0]["CE"]
-
-
-class TuneJury:
-    """TuneJury's reward from its audio branches alone. Its scorer zeroes the
-    text branch for an empty prompt, the protocol §4.2 of
-    https://arxiv.org/abs/2606.17006 gives audio its prompts don't describe."""
-
-    def __init__(self, clap, device):
-        # the head as `TuneJury.__init__` builds it, over its encoders'
-        # embeddings in its order: CLAP's audio, MERT's, CLAP's text
-        # (https://github.com/yonghyunk1m/TuneJury/blob/9dd8ea3e4a72f358ce311a6a856194ca6932c89e/tunejury/model.py,
-        # its score.py's `_extract_features`)
-        self.processor = Wav2Vec2FeatureExtractor.from_pretrained(MERT[0], revision=MERT[1])
-        self.mert = AutoModel.from_pretrained(MERT[0], revision=MERT[1], trust_remote_code=True).to(device).eval()
-        layers, width = [], 2 * clap.num_features + self.mert.config.hidden_size
-        for hidden in TUNEJURY_HIDDEN:
-            layers += [torch.nn.Linear(width, hidden), torch.nn.BatchNorm1d(hidden), torch.nn.ReLU(), torch.nn.Dropout()]
-            width = hidden
-        self.head = torch.nn.Sequential(*layers, torch.nn.Linear(width, 1))
-        repo, rev, file = TUNEJURY
-        state = torch.load(hf_hub_download(repo, file, revision=rev), map_location="cpu", weights_only=True)
-        self.head.load_state_dict({k.removeprefix("net."): v for k, v in state.items()})
-        self.head.to(device).eval()
-        self.clap = clap
-        self.device = device
-
-    def score(self, x, sr):
-        """The take's windows' reward, averaged as `windows` weights them."""
-        clap, weights = windows(x, sr, self.clap.sr)
-        mert, _ = windows(x, sr, self.processor.sampling_rate)
-        rewards = []
-        with torch.inference_mode():
-            for c, m in zip(clap.split(JUDGE_BATCH), mert.split(JUDGE_BATCH), strict=True):
-                audio = torch.from_numpy(self.clap.model.get_audio_embedding_from_data(x=c.numpy(), use_tensor=False))
-                heard = self.processor(list(m.numpy()), sampling_rate=self.processor.sampling_rate, return_tensors="pt")
-                # MERT's last layer pooled over time, as its score.py pools it
-                music = self.mert(**heard.to(self.device)).last_hidden_state.mean(dim=1).float().cpu()
-                features = torch.cat([audio, music, torch.zeros_like(audio)], dim=1)
-                rewards.append(self.head(features.to(self.device))[:, 0].float().cpu())
-        rewards = torch.cat(rewards)
-        return float((rewards * weights).sum() / weights.sum())
-
-
 def key(*built):
     return hashlib.sha256(json.dumps([*built, environment()]).encode()).hexdigest()[:16]
 
@@ -407,35 +239,10 @@ def cached_quietest(caches, manifest_sha, takes_lufs):
     return quietest
 
 
-def screen_file(caches, manifest_sha):
-    # keyed by everything a screening is built from
-    built = (PANEL, AUDIOBOX, TUNEJURY, MERT, LAION_CLAP, HOLDOUT, WINDOW_S, ANCHORS_HZ, ANCHOR_RIPPLE_DB, ANCHOR_STOP_DB, ANCHOR_STOP_RATIO)
-    return caches / f"{manifest_sha}-screen-{key(*built)}.json"
-
-
-def cached_screen(caches, fad, judges):
-    """`screened`'s shares for `judges` on the held-out references, read from
-    `caches` or built into it. Building needs a cache this run can write, as
-    `cached_quietest` tries one, and the remote judge's can't."""
-    path = screen_file(caches, fad.manifest_sha)
-    if path.exists():
-        screen = json.loads(path.read_text())
-        for judge in screen.values():
-            judge["anchors"] = {int(hz): share for hz, share in judge["anchors"].items()}
-        return screen
-    try:
-        tempfile.TemporaryFile(dir=caches).close()
-    except OSError:
-        sys.exit("the corpus cache lacks the judges' screening and is read-only: run provision")
-    shares = screened(judges, [fad.read(fad.refs, {"file": f}) for f in sorted(fad.calibration)])
-    path.write_text(json.dumps(shares) + "\n")
-    return shares
-
-
 @functools.cache
 def clap():
     """fadtk's LAION-CLAP music model, at the pinned checkpoint, loaded once:
-    every corpus's `Fad` and TuneJury hear through it."""
+    every corpus's `Fad` hears through it."""
     # fadtk loads whatever sits at its checkpoint path and downloads a missing
     # one from the repo's head
     # (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L303-L310),
@@ -525,8 +332,10 @@ class Fad:
 
 
 def judge_device():
-    """The device Audiobox's own `setup_model` picks, deterministic on CUDA."""
-    device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+    """The device fadtk's models run on, as its `ModelLoader` picks it
+    (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L38),
+    deterministic on CUDA."""
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if device.type == "cuda":
         # cuDNN "can be a source of nondeterminism", and the algorithm it
         # picks "may be nondeterministic, unless ... cudnn.deterministic =
@@ -538,11 +347,9 @@ def judge_device():
 
 
 def smoke(x, sr, quieter):
-    """Every model the judge runs, each once on `x`, and fadtk's distance from
-    `x` to `x` at the `quieter` gain, with no corpus to hand: what a new
-    environment must still do. Its scores, or a ValueError if one isn't
-    finite."""
-    device = judge_device()
+    """fadtk's distance from `x` to `x` at the `quieter` gain, with no corpus
+    to hand: what a new environment must still do. Its score, or a
+    ValueError if it isn't finite."""
     model = clap()
 
     def frames(take):
@@ -550,10 +357,9 @@ def smoke(x, sr, quieter):
         return model.get_embedding(torchaudio.transforms.Resample(sr, model.sr, **RESAMPLE)(wav)[0].numpy())
 
     near = calc_frechet_distance(*calc_embd_statistics(frames(x)), *calc_embd_statistics(frames(x * quieter)))
-    scores = dict(zip(PANEL, (Audiobox().score(x, sr), TuneJury(model, device).score(x, sr)), strict=True))
-    scores[GUARD] = float(near)
-    if not all(np.isfinite(v) for v in scores.values()):
-        raise ValueError(f"a judge scored the smoke take {scores}")
+    scores = {GUARD: float(near)}
+    if not np.isfinite(near):
+        raise ValueError(f"the judge scored the smoke take {scores}")
     return scores
 
 
@@ -587,8 +393,8 @@ def read_commit(side):
 
 
 def scored_rows(args, names, sides):
-    """The seat a run's judges take and `names`' rows, every judge loaded
-    once and each take read against its style's corpus. A corpus's level is
+    """The seat a run's judge takes and `names`' rows, each take read
+    against its style's corpus. A corpus's level is
     its style's takes' among `names` alone, which `merged` holds to one
     across a run's shards."""
     device = judge_device()
@@ -599,19 +405,8 @@ def scored_rows(args, names, sides):
     for style, taken in sorted(by_style.items()):
         takes_lufs = float(np.median([mono_lufs(*sf.read(d / n, dtype="float32")) for n in taken for _, d in sides]))
         corpora[style] = Fad(args.refs / style, takes_lufs, args.corpus_cache)
-    loaded = dict(zip(PANEL, (Audiobox(), TuneJury(clap(), device)), strict=True))
-    screens = {style: cached_screen(args.corpus_cache, fad, loaded) for style, fad in corpora.items()}
-    panels = {style: seated(screen) for style, screen in screens.items()}
-    for style, judges in panels.items():
-        if not judges:
-            sys.exit(
-                f"every judge rated BS.1534-3's mid-range anchor of {style}'s held-out references unimpaired past"
-                f" §4.1.2's {SCREEN_SHARE:.0%}, or scored them alike ({screens[style]}), so no panel sits on {style}"
-            )
     seat = {
         "judges": {
-            "audiobox": {"package": version("audiobox_aesthetics"), "checkpoint": AUDIOBOX},
-            "tunejury": {"checkpoint": TUNEJURY, "encoders": [LAION_CLAP, MERT]},
             "fad": {"package": version("fadtk"), "embedding": clap().name, "checkpoint": LAION_CLAP},
             "torch": version("torch"),
             "device": str(device),
@@ -620,8 +415,6 @@ def scored_rows(args, names, sides):
             style: {
                 "refs": str(fad.refs.resolve()),
                 "lufs": fad.lufs,
-                "screen": screens[style],
-                "panel": panels[style],
                 "fad_calibration": fad.calibration,
             }
             for style, fad in corpora.items()
@@ -635,11 +428,11 @@ def scored_rows(args, names, sides):
         takes = {}
         for side, d in sides:
             x, sr = sf.read(d / name, dtype="float32")
-            # the descriptors measure the take as rendered, the judges hear it floored
+            # the descriptors measure the take as rendered, the embedding hears it floored
             row[side] = describe(x, sr)
             takes[side] = floored(x, name, mono_lufs(x, sr)), sr
-            row[side]["scores"] = {j: loaded[j].score(*takes[side]) for j in panels[style]}
-        row["base"]["scores"][GUARD], row["cand"]["scores"][GUARD] = fad.score_pair(takes["base"], takes["cand"])
+        for (side, _), score in zip(sides, fad.score_pair(takes["base"], takes["cand"]), strict=True):
+            row[side]["scores"] = {GUARD: score}
         row["bands_delta_db"] = [c - b for b, c in zip(row["base"]["bands_db"], row["cand"]["bands_db"])]
         b, c = row["base"]["scores"], row["cand"]["scores"]
         row["deltas"] = {j: c[j] - b[j] for j in c}
@@ -657,7 +450,7 @@ def main():
         "--corpus-cache",
         type=Path,
         default=Path(sys.prefix) / "corpus-cache",
-        help="each corpus's FAD statistics and the judges' screening, built here on a miss (default: the venv's)",
+        help="each corpus's FAD statistics, built here on a miss (default: the venv's)",
     )
     ap.add_argument("--score-identical", action="store_true", help="score byte-identical pairs too")
     mode = ap.add_mutually_exclusive_group()
@@ -693,9 +486,8 @@ def main():
     record = {"dir": str(args.dir.resolve()), "commits": commits, "floor_re_take_db": FLOOR_RE_TAKE_DB, **seat}
     corpora = seat.get("corpora", {})
     held = {style: list(corpus["fad_calibration"].values()) for style, corpus in corpora.items()}
-    scales = {style: {name: corpus["screen"][name]["scale"] for name in corpus["panel"]} for style, corpus in corpora.items()}
 
-    result = judged(pairs, held, scales)
+    result = judged(pairs, held)
     verdict = {}
     for group, g in result["groups"].items():
         members = g["changed"]
@@ -739,17 +531,16 @@ def main():
             f" {b[HAT_FLUX_KEY]:5.2f}/{c[HAT_FLUX_KEY]:<5.2f}"
         )
     table.append(f"\n{'group':<8} {'pairs':>5} {'same':>4} " + "".join(f" {LABELS[j] + ' w/l':>7}" for j in JUDGES)
-          + f" {'mean d' + LABELS[GUARD]:>9}  {'panel w/l/t':>11} {'p':>7}  {'guard w/l':>9} {'p':>7}  verdict")
+          + f" {'mean d' + LABELS[GUARD]:>9}  {'guard w/l':>9} {'p':>7}  verdict")
     for group, v in verdict.items():
         label = v["verdict"] if v["gates"] else f"({v['verdict']}, not gating)"
         if not v["pairs"]:
             table.append(f"{group:<8} {0:>5} {v['identical']:>4}  {label}")
             continue
         judges = " ".join(f"{v[j]['wins']:>3}/{v[j]['losses']:<3}" for j in JUDGES)
-        panel, guard = v["panel"], v["guard"]
+        guard = v["guard"]
         table.append(
             f"{group:<8} {v['pairs']:>5} {v['identical']:>4}  {judges} {v[GUARD]['mean_delta']:+9.4f}"
-            f"  {panel['wins']:>5}/{panel['losses']}/{panel['ties']:<3} {panel['p']:7.4f}"
             f"  {guard['wins']:>5}/{guard['losses']:<3} {guard['p']:7.4f}  {label}"
         )
     for group, against in result["dissent"].items():
@@ -766,8 +557,7 @@ def main():
             f"{LABELS[GUARD]} calibration, {style}: {len(fads)} held-out references, median {np.median(fads):.4f}"
             f" ({min(fads):.4f}..{max(fads):.4f}), so its guard's margin is {result['margin'][style]:.4f};"
             f" takes: base median {np.median([p['base']['scores'][GUARD] for p in mine]):.4f},"
-            f" cand median {np.median([p['cand']['scores'][GUARD] for p in mine]):.4f};"
-            f" its panel {', '.join(corpora[style]['panel'])}"
+            f" cand median {np.median([p['cand']['scores'][GUARD] for p in mine]):.4f}"
         )
     for group, v in verdict.items():
         for t in v.get("to_explain", []):
