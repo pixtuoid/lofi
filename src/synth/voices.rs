@@ -671,8 +671,8 @@ mod tests {
         s1 * s1 + s2 * s2 - c * s1 * s2
     }
 
-    /// The pedal holds its level over each bar and into the next, as the
-    /// playlist's pedals do (LOFI-BIBLE §3): a fade at either end of its note
+    /// The pedal holds its level over each bar and into the next, as the sleep
+    /// ambient playlist's pedals do (LOFI-BIBLE §3): a fade at either end of its note
     /// would dip at every bar line, a phase left mid-cycle would click there.
     #[test]
     fn the_pedal_holds_its_level_through_a_bar_line() {

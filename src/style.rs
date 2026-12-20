@@ -176,7 +176,7 @@ pub(crate) static SLEEP: Style = Style {
         drums: Grooves::Fixed(&SLEEP_GROOVE),
         bass: BassStyle::Pedal,
         voices: &[(LeadVoice::Vibraphone, 35), (LeadVoice::EpVel, 65)],
-        // its tracks hold no kit to measure a spread from
+        // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
     },
     sound: Sound {
