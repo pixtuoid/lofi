@@ -899,6 +899,7 @@ mod tests {
                 );
             }
             with_intro += usize::from(form.entry().is_none() && leads > 0);
+            let mut rest_start = None;
             for (first, len) in runs(&form, body.clone(), |p| !p.has(Layer::Lead)) {
                 let entry = first == body.start && [PHRASE_BARS / 2, PHRASE_BARS].contains(&len);
                 let rest = span_starts.contains(&first) && first + len == span_end;
@@ -914,10 +915,10 @@ mod tests {
                 );
                 late += usize::from(entry);
                 rests += usize::from(rest);
+                if rest {
+                    rest_start = Some(first);
+                }
             }
-            let rest = runs(&form, body.clone(), |p| !p.has(Layer::Lead))
-                .into_iter()
-                .find(|&(first, _)| span_starts.contains(&first));
             let second = runs(&form, 0..form.bars(), |p| p.chair() == Chair::Second);
             assert!(second.len() <= 1, "{}", at("the comp passes twice"));
             if let Some(&(first, len)) = second.first() {
@@ -929,9 +930,9 @@ mod tests {
                 );
                 handed += 1;
                 kept += usize::from(end == form.bars());
-                if let Some((rest, _)) = rest {
+                if let Some(rest_start) = rest_start {
                     assert_eq!(
-                        rest,
+                        rest_start,
                         first,
                         "{}",
                         at("the rest and the hand-off start apart")

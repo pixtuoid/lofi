@@ -1764,7 +1764,7 @@ mod tests {
             "a bar before the hand-off moved"
         );
         // muted before the hand-off, so no first comp's note rings into it
-        let outset = |chair| {
+        let comp_from_hand_off = |chair| {
             let mut form = Form::plain();
             for bar in 0..handed.end {
                 let plays = form.plays_mut(bar);
@@ -1782,7 +1782,14 @@ mod tests {
         second_only.comps = Chair::ALL.map(|_| score.comps[Chair::Second as usize].clone());
         let [mut handed_off, mut seconds] = [(score, Chair::Second), (second_only, Chair::First)]
             .map(|(score, chair)| {
-                Song::of(score, outset(chair), song_seed(seed, 0), c, SAMPLE_RATE).at_levels(UNITY)
+                Song::of(
+                    score,
+                    comp_from_hand_off(chair),
+                    song_seed(seed, 0),
+                    c,
+                    SAMPLE_RATE,
+                )
+                .at_levels(UNITY)
             });
         let [got, want] =
             [&mut handed_off, &mut seconds].map(|song| play_to(song, next)[comp].clone());

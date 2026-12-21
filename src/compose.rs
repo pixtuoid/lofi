@@ -1719,7 +1719,6 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     );
     let [first, second] =
         comp_instruments(&mut stream(Stage::CompInstrument), writing.comp.instruments);
-    // one on the first's instrument is the first
     let second_notes = if second == first {
         comp_notes.clone()
     } else {

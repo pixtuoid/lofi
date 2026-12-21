@@ -196,8 +196,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    (the ONE dispatch).
 3. Give it a weight in the `instruments` of each part it plays, `LeadStyle` and `CompStyle` in
    `style.rs` — the lead draws from `Stage::LeadInstrument`'s stream and the comp's two chairs
-   from `Stage::CompInstrument`'s, so a new instrument never recomposes a seed's notes, but in a
-   comp pool of one, whose songs' second chair then writes a part of its own, a sound change.
+   from `Stage::CompInstrument`'s, so a new instrument never recomposes a seed's notes, but one
+   added to a comp pool of one does: each song's second comp then writes a part of its own from
+   `Stage::SecondComp`.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
    reads the new weight off its pool.
 5. Render the batch the judge scores (`cargo run --release --example lofi_audition -- --batch
