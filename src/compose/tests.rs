@@ -26,13 +26,6 @@ fn line_styles() -> impl Iterator<Item = &'static Style> {
     (STYLES.into_iter()).filter(|style| matches!(style.writing.bass, BassStyle::Line(_)))
 }
 
-/// Whether two voices sound muddy together: the lower one under its
-/// interval's floor in [`LOW_INTERVAL_LIMITS`].
-fn muddy(a: u8, b: u8) -> bool {
-    let (lo, hi) = (a.min(b), a.max(b));
-    (LOW_INTERVAL_LIMITS.get(usize::from(hi - lo))).is_some_and(|&floor| lo < floor)
-}
-
 /// The pitch classes of `chord`'s notes.
 fn pcs(chord: &[u8; 4]) -> [u8; 4] {
     chord.map(|n| n % 12)
@@ -469,11 +462,6 @@ fn every_seed_is_well_formed() {
     }
 }
 
-/// The part `seed`'s comp draws in `style`.
-fn comp_part(style: &Style, seed: u64) -> CompPart {
-    kind(Stage::CompPart.stream(seed).unit(), style.writing.comp)
-}
-
 fn assert_well_formed(s: &Score, h: &Harmony, part: CompPart, seed: u64) {
     let loop_s = s.loop_secs();
     let bar_s = s.bar_s();
@@ -498,17 +486,17 @@ fn assert_well_formed(s: &Score, h: &Harmony, part: CompPart, seed: u64) {
     for &Note { at, midi: note, .. } in &s.comp {
         let bar = bar_of(at);
         let chord = s.bar_chords[bar];
-        let ninth_pc = (h.bars[bar].root_pc + 2) % 12;
+        let ninth_pc = (h.bars[bar].root_pc + NINTH) % OCTAVE;
         let held = match part {
             CompPart::Keys(_) => {
-                (chord.iter()).any(|&c| note == c || note == c + 12 || note == c + 24)
-                    || note % 12 == ninth_pc
+                (chord.iter()).any(|&c| note == c || note == c + OCTAVE || note == c + 2 * OCTAVE)
+                    || note % OCTAVE == ninth_pc
             }
             // a guitar voices the chord's own tones, on its strings' frets
             CompPart::Guitar(_) => {
                 let frets =
                     guitar::OPEN[0]..=guitar::OPEN[guitar::OPEN.len() - 1] + guitar::TOP_FRET;
-                pcs(&chord).contains(&(note % 12)) && frets.contains(&note)
+                pcs(&chord).contains(&(note % OCTAVE)) && frets.contains(&note)
             }
         };
         assert!(
@@ -978,4 +966,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x0b14_e76d_54ba_e8fc;
+const EVERY_SEED_GOLDEN: u64 = 0x8647_a215_0e3b_a1b8;

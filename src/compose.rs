@@ -544,6 +544,13 @@ const LOW_INTERVAL_LIMITS: [u8; 17] = [
     0, 52, 51, 48, 46, 46, 46, 34, 43, 41, 41, 41, 0, 40, 39, 36, 34,
 ];
 
+/// Whether two voices sound muddy together: the lower one under its
+/// interval's floor in [`LOW_INTERVAL_LIMITS`].
+fn muddy(a: u8, b: u8) -> bool {
+    let (lo, hi) = (a.min(b), a.max(b));
+    (LOW_INTERVAL_LIMITS.get(usize::from(hi - lo))).is_some_and(|&floor| lo < floor)
+}
+
 /// The stages a song is composed in. Each draws from its own stream, keyed
 /// by its fixed id, so a change to one stage's draws moves no other stage's,
 /// and a stage can join, leave or move without re-rolling the rest.
@@ -1687,8 +1694,12 @@ pub(crate) fn compose(style: &'static Style, seed: u64) -> Score {
 /// The score `seed` composes in `style`, and the harmony it is written over,
 /// whose roots and key the score's voices don't read.
 fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
-    let part = kind(Stage::CompPart.stream(seed).unit(), style.writing.comp);
-    composed_with(style, seed, part)
+    composed_with(style, seed, comp_part(style, seed))
+}
+
+/// The part `seed`'s comp draws in `style`.
+fn comp_part(style: &Style, seed: u64) -> CompPart {
+    kind(Stage::CompPart.stream(seed).unit(), style.writing.comp)
 }
 
 /// The score `seed` composes in `style`, its comp playing `part` whichever
