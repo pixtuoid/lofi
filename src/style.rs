@@ -107,8 +107,7 @@ pub(crate) static HIPHOP: Style = Style {
                 CompPart::Piano(PianoPart {
                     // fitted to the strikes a beat of the references' piano
                     // stems, theirs and the part's read by one transcriber
-                    // (the PR that wrote the piano's part holds their
-                    // measures)
+                    // (the PR that added the piano holds their measures)
                     fills: Spread::between(0.15, 0.55),
                     // the keys' velocities, which the piano's hammer was
                     // fitted at

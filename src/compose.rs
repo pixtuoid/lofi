@@ -110,7 +110,7 @@ impl Instrument {
 /// Beats in one bar (4/4).
 pub(super) const BEATS_PER_BAR: f32 = 4.0;
 
-/// Eighth notes in one bar: the comp's and the hats' slots.
+/// Eighth notes in one bar: the keys' and a strum's slots, and the hats'.
 const EIGHTHS_PER_BAR: usize = 8;
 /// Sixteenth notes in one bar: the bass's steps and the piano's slots.
 const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
@@ -1633,6 +1633,18 @@ const ROLL: Spread = Spread {
 };
 const ROLLED_SOFTER: f32 = 0.9;
 
+/// When a comp stroke set on the grid at `at` sounds: a pair's second
+/// `swung` late by the comp's swing, and every stroke late by a drawn
+/// [`COMP_LAG`].
+fn comp_onset(rng: &mut NoiseStream, at: f32, swung: bool, eighth_s: f32) -> f32 {
+    let swing = if swung {
+        swing_delay(SWING_COMP, eighth_s)
+    } else {
+        0.0
+    };
+    at + swing + COMP_LAG.draw(rng)
+}
+
 /// A dyad a hand strikes at `at`, `first` and then `second` [`ROLL`] after
 /// it and softer: a hand rolls the dyad; a sequencer stamps it.
 fn rolled(
@@ -1669,6 +1681,19 @@ fn hold_until_restruck(notes: &mut [Note], end: f32) {
     }
 }
 
+/// Whether each of a bar's `notes`, in the order struck, sounds until its
+/// pitch is struck again or the bar ends at `end`: what a part that calls
+/// [`hold_until_restruck`] writes.
+#[cfg(test)]
+fn held_until_restruck(notes: &[Note], end: f32) -> bool {
+    const SLACK_S: f32 = 1e-4;
+    (notes.iter().enumerate()).all(|(i, n)| {
+        let next = notes[i + 1..].iter().find(|m| m.midi == n.midi);
+        let until = next.map_or(end, |m| m.at);
+        n.dur > 0.0 && (n.at + n.dur - until).abs() < SLACK_S
+    })
+}
+
 /// The chance a shell's 7th lifts to the 9th.
 const NINTH_P: f32 = 0.2;
 
@@ -1687,11 +1712,12 @@ impl KeysPart {
                 if !chance(rng, density) {
                     continue;
                 }
-                let mut at = bar as f32 * bar_s + e as f32 * eighth;
-                if e % 2 == 1 {
-                    at += swing_delay(SWING_COMP, eighth);
-                }
-                at += COMP_LAG.draw(rng);
+                let at = comp_onset(
+                    rng,
+                    bar as f32 * bar_s + e as f32 * eighth,
+                    e % 2 == 1,
+                    eighth,
+                );
                 match self.voicing {
                     Voicing::Shell => {
                         let (third, seventh) = shell_of(chord);

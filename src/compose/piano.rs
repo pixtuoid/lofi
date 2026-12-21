@@ -1,13 +1,13 @@
-//! A piano's comp part, written for two hands as the hiphop references'
-//! piano stems play theirs: the left hand strikes the chord's shell on every
-//! beat, the right hand fills a share of the sixteenths between with the
-//! chord's tones over it, one at a time, and the pedal holds each bar's
-//! chord (the PR that wrote the piano's part holds the stems' measures).
+//! A piano's comp part, written for two hands: the left hand strikes the
+//! chord's shell on every beat (opinion), the right hand fills a share of the
+//! sixteenths between with the chord's tones over it, one at a time, and the
+//! pedal holds each bar's chord. Its strikes a beat, register and leaps are
+//! fitted to the hiphop references' piano stems' (the PR that added the
+//! piano holds their measures).
 
 use super::{
-    BEATS_PER_BAR, COMP_LAG, Chord, GEN_LOOP_BARS, Note, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STEPS_PER_BEAT, SWING_COMP, Spread, chance, chord_tones_in, hold_until_restruck, pick, rolled,
-    shell_of, swing_delay,
+    BEATS_PER_BAR, Chord, GEN_LOOP_BARS, Note, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, STEPS_PER_BEAT,
+    Spread, chance, chord_tones_in, comp_onset, hold_until_restruck, pick, rolled, shell_of,
 };
 use crate::dsp::NoiseStream;
 
@@ -22,8 +22,7 @@ pub(crate) struct PianoPart {
 
 /// How far over the shell's lower note the right hand reaches, in
 /// semitones, fitted so its notes' register and the leaps between them sit
-/// within the stems' (the PR that wrote the piano's part holds their
-/// measures).
+/// within the stems' (the PR that added the piano holds their measures).
 const REACH: u8 = 21;
 
 impl PianoPart {
@@ -50,12 +49,8 @@ impl PianoPart {
                 if !on_beat && !chance(rng, fills) {
                     continue;
                 }
-                let mut at = start + slot as f32 * sixteenth;
                 // LOFI-BIBLE's swing delays "every even 16th", a pair's second
-                if slot % 2 == 1 {
-                    at += swing_delay(SWING_COMP, eighth);
-                }
-                at += COMP_LAG.draw(rng);
+                let at = comp_onset(rng, start + slot as f32 * sixteenth, slot % 2 == 1, eighth);
                 let vel = self.velocity.draw(rng);
                 if on_beat {
                     notes.extend(rolled(rng, at, (third, seventh), vel, 0.0));
@@ -80,7 +75,7 @@ impl PianoPart {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{OCTAVE, muddy};
+    use super::super::{OCTAVE, held_until_restruck, muddy};
     use super::*;
 
     /// A song's piano part over a loop at `fills`, its bars' chords and its
@@ -221,12 +216,7 @@ mod tests {
                     .map(|(_, n)| n)
                     .collect();
                 let end = (bar + 1) as f32 * beat_s * BEATS_PER_BAR;
-                for (i, n) in played.iter().enumerate() {
-                    let next = played[i + 1..].iter().find(|m| m.midi == n.midi);
-                    let until = next.map_or(end, |m| m.at);
-                    assert!(n.dur > 0.0, "seed {seed}: a silent note");
-                    assert!((n.at + n.dur - until).abs() < 1e-4, "seed {seed} bar {bar}");
-                }
+                assert!(held_until_restruck(&played, end), "seed {seed} bar {bar}");
             }
         }
     }
