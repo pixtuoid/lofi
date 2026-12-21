@@ -313,8 +313,9 @@ impl Form {
     /// and an edge move a groove; with no beat they thin R11's drums-out band
     /// further, which the judge's Empty takes heard as worse and the corpus as
     /// no closer (the figures are in the commit that made this rule). The
-    /// lead's entry and its rest are the groove's moves too. A hand-off thins
-    /// nothing, so the comp passes as drawn.
+    /// lead's entry and its rest thin it the same way, an extension no judge
+    /// run has scored apart (opinion). A hand-off thins nothing, so the comp
+    /// passes as drawn.
     pub(crate) fn beatless(mut self) -> Self {
         let [intro, body, _] = self.parts();
         for bar in &mut self.plays[intro] {
