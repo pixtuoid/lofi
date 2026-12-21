@@ -508,9 +508,9 @@ mod tests {
         assert!(top < 0.001, "HF must die past the 6.5k rolloff: {top:.5}");
     }
 
-    /// The tape adds a line little 3rd harmonic over the line's own, so the
-    /// bass lane sounds what its voice is fitted to: the shared drive's tanh
-    /// wrote its own over it.
+    /// The tape adds little to a line's own 3rd harmonic, so the bass lane
+    /// sounds what its voice is fitted to: the shared drive's tanh wrote a 3rd
+    /// of its own over it.
     #[test]
     fn a_lines_tape_adds_little_third() {
         const A1: u8 = 33;

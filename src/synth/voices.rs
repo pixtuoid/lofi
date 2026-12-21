@@ -946,22 +946,30 @@ mod tests {
         );
     }
 
-    /// A line rings its 2nd and 3rd harmonics toward where the playlist's
-    /// lines sound them (LOFI-BIBLE §3), well under where the string plucked
-    /// at a fifth of its length that it replaced rang them (the PR that set
-    /// the line holds both).
+    /// A line rings its 2nd and 3rd harmonics near where the playlist's
+    /// lines sound them (LOFI-BIBLE §3), on either side, well clear of where
+    /// the string plucked at a fifth of its length that it replaced rang them
+    /// (the PR that set the line holds both).
     #[test]
-    fn a_lines_2nd_and_3rd_sit_toward_the_playlists() {
+    fn a_lines_2nd_and_3rd_sit_near_the_playlists() {
         const A1: u8 = 33;
         const RINGING: (f32, f32) = (0.1, 0.35);
+        // the 2nd's and the 3rd's dB under the fundamental
+        const THEIRS: [f64; 2] = [-15.0, -30.0];
+        const STRINGS: [f64; 2] = [-8.0, -16.0];
         let f = f64::from(midi_freq(f32::from(A1)));
         let note = bass_note(A1, 1.0, 0.8, SAMPLE_RATE);
         let w = &note[onset(RINGING.0, SAMPLE_RATE)..onset(RINGING.1, SAMPLE_RATE)];
         let db = |k: f64| 10.0 * (power(w, SAMPLE_RATE, k * f) / power(w, SAMPLE_RATE, f)).log10();
-        let (second, third) = (db(2.0), db(3.0));
-        // halfway from the string's levels to the playlist's (opinion)
-        assert!(second < -11.5, "2nd harmonic at {second:.1} dB");
-        assert!(third < -23.0, "3rd harmonic at {third:.1} dB");
+        for ((k, theirs), string) in [2.0, 3.0].into_iter().zip(THEIRS).zip(STRINGS) {
+            let level = db(k);
+            // closer to theirs than halfway to the string's (opinion)
+            let within = (string - theirs).abs() / 2.0;
+            assert!(
+                (level - theirs).abs() < within,
+                "harmonic {k} at {level:.1} dB, theirs {theirs}"
+            );
+        }
     }
 
     /// A guitar note, as the comp plays it, loses a second what its string is
