@@ -205,6 +205,9 @@ const fn bars(n: usize) -> NonZeroUsize {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Form {
     intro: End,
+    /// The layers its intro was drawn with, before the lead's entry held the
+    /// lead out of it.
+    opening: Plays,
     phrases: usize,
     outro: Outro,
     /// Whether the last bar of phrase [`DIP_PHRASE`] low-passes.
@@ -213,9 +216,17 @@ pub struct Form {
 }
 
 impl Form {
-    fn new(intro: End, phrases: usize, outro: Outro, dip: bool, plays: Vec<Plays>) -> Self {
+    fn new(
+        intro: End,
+        opening: Plays,
+        phrases: usize,
+        outro: Outro,
+        dip: bool,
+        plays: Vec<Plays>,
+    ) -> Self {
         let form = Self {
             intro,
+            opening,
             phrases,
             outro,
             dip,
@@ -297,18 +308,17 @@ impl Form {
         self.entry().is_some() || self.exit().is_some() || self.dip
     }
 
-    /// The form a band with no beat plays: its intro and outro layered as
-    /// drawn, its body whole, and no edge or dip. A body's drops and an edge
-    /// move a groove; with no beat they thin R11's drums-out band further,
-    /// which the judge's Empty takes heard as worse and the corpus as no
-    /// closer (the figures are in the commit that made this rule). So does
-    /// the lead's late entry, the beat's too, so an intro's lead plays with
-    /// its comp, as its opening drew its keys. A hand-off thins nothing, so
-    /// the comp passes as drawn.
+    /// The form a band with no beat plays: its intro as its opening drew it,
+    /// its outro as drawn, its body whole, and no edge or dip. A body's drops
+    /// and an edge move a groove; with no beat they thin R11's drums-out band
+    /// further, which the judge's Empty takes heard as worse and the corpus as
+    /// no closer (the figures are in the commit that made this rule). The
+    /// lead's entry and its rest are the groove's moves too. A hand-off thins
+    /// nothing, so the comp passes as drawn.
     pub(crate) fn beatless(mut self) -> Self {
         let [intro, body, _] = self.parts();
         for bar in &mut self.plays[intro] {
-            bar.set(Layer::Lead, bar.has(Layer::Comp));
+            bar.layers = self.opening.layers;
         }
         for bar in &mut self.plays[body] {
             bar.layers = Plays::ALL.layers;
@@ -345,6 +355,7 @@ impl Form {
         let plays = vec![Plays::ALL; PLAIN_PHRASES * PHRASE_BARS];
         Self::new(
             End::Cold,
+            Plays::ALL,
             PLAIN_PHRASES,
             Outro::Ends(End::Cold),
             false,
@@ -726,7 +737,14 @@ pub(crate) fn arrange(seed: u64) -> Form {
             bar.chair = Chair::Second;
         }
     }
-    Form::new(intro, phrases, outro, dip && !dip_phrase_cut, plays)
+    Form::new(
+        intro,
+        intro_plays,
+        phrases,
+        outro,
+        dip && !dip_phrase_cut,
+        plays,
+    )
 }
 
 #[cfg(test)]
@@ -761,15 +779,18 @@ mod tests {
     }
 
     #[test]
-    fn every_lane_and_layer_sits_at_its_index() {
-        // `name` reads a lane's or a layer's name, and `Plays` a layer, at its
-        // discriminant, which must be its place
+    fn every_lane_layer_and_chair_sits_at_its_index() {
+        // `name` reads a lane's or a layer's name, `Plays` a layer and a score
+        // a chair's comp, at its discriminant, which must be its place
         for (i, lane) in Lane::ALL.into_iter().enumerate() {
             assert_eq!(lane as usize, i, "{lane:?}");
             assert_eq!(lane.name(), Lane::NAMES[i]);
         }
         for (i, layer) in Layer::ALL.into_iter().enumerate() {
             assert_eq!(layer as usize, i, "{layer:?}");
+        }
+        for (i, chair) in Chair::ALL.into_iter().enumerate() {
+            assert_eq!(chair as usize, i, "{chair:?}");
         }
     }
 
@@ -862,8 +883,9 @@ mod tests {
 
     /// The lead enters on a line: with the intro, with the body, or half a
     /// phrase or a phrase into it, and an intro the band plays through its
-    /// edge carries it; after that it leaves only for the thinning's span. The comp plays the whole body, handed to its song's
-    /// second comp for that span, or from it to the song's end.
+    /// edge carries it; after that it leaves only for the thinning's span.
+    /// The comp plays the whole body, handed to its song's second comp for
+    /// that span, or from it to the song's end.
     #[test]
     fn the_lead_and_the_comp_move_on_the_bodys_lines() {
         let (mut with_intro, mut late, mut rests, mut handed, mut kept) = (0, 0, 0, 0, 0);
@@ -951,6 +973,34 @@ mod tests {
             "{with_intro} with the intro, {late} late, {rests} resting, {handed} handed, \
              {kept} kept, {back} handed back, {both} resting with a hand-off"
         );
+    }
+
+    /// A beatless intro plays the layers its form's stream drew for its
+    /// opening, whatever the lead's entry held out of it.
+    #[test]
+    fn a_beatless_intro_plays_as_its_opening_drew_it() {
+        let mut held = 0;
+        for (seed, form) in forms() {
+            let opening = match kind(Stage::Form.stream(seed).unit(), &INTRO_KINDS) {
+                Opening::Sparse(plays) => plays,
+                Opening::Edged(_) | Opening::Cold => Plays::ALL,
+            };
+            let [intro, ..] = form.parts();
+            held += usize::from(
+                intro
+                    .clone()
+                    .any(|bar| form.plays(bar).layers != opening.layers),
+            );
+            let beatless = form.clone().beatless();
+            for bar in intro {
+                assert_eq!(
+                    beatless.plays(bar).layers,
+                    opening.layers,
+                    "seed {seed}: bar {bar}: {form}"
+                );
+            }
+        }
+        assert!(held > 0, "no intro held its lead out");
     }
 
     #[test]

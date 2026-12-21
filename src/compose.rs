@@ -183,7 +183,7 @@ pub struct Score {
     /// Its two comps, at each [`Chair`]'s index: the second on another of its
     /// pool's instruments, with a part of its own, or where the pool holds
     /// one instrument, the first again.
-    pub(super) comps: [Comp; 2],
+    pub(super) comps: [Comp; Chair::ALL.len()],
     pub(super) drums: Vec<Hit>,
     /// The bass lane, as its style's [`BassStyle`] plays it: a line's notes,
     /// or a pedal's tonic struck each bar and held through it.
@@ -1674,7 +1674,10 @@ fn comp(
 
 /// The comp's instruments, drawn from `pool` by weight: its first, then
 /// another of the rest, or the first again where the pool holds one.
-fn comp_instruments(rng: &mut NoiseStream, pool: &[(Instrument, u32)]) -> [Instrument; 2] {
+fn comp_instruments(
+    rng: &mut NoiseStream,
+    pool: &[(Instrument, u32)],
+) -> [Instrument; Chair::ALL.len()] {
     let (first, u) = (kind(rng.unit(), pool), rng.unit());
     let rest: Vec<(Instrument, u32)> = (pool.iter().copied())
         .filter(|&(instrument, _)| instrument != first)

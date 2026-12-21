@@ -965,7 +965,7 @@ mod tests {
     fn a_song_that_starts_with_no_beat_plays_its_body_whole_and_moves_no_edge() {
         let empty = Controls::default().with_intensity(TIER_INTENSITIES[0]);
         assert_eq!(lane_gain(Lane::Drums, empty.intensity), 0.0);
-        let (mut entries, mut exits, mut dips, mut thinned, mut late) = (0, 0, 0, 0, 0);
+        let (mut entries, mut exits, mut dips, mut thinned) = (0, 0, 0, 0);
         for seed in 0..512 {
             let (drawn, beatless) = (
                 song_form(seed, 0, Controls::default()),
@@ -975,7 +975,7 @@ mod tests {
             entries += usize::from(drawn.entry().is_some());
             exits += usize::from(drawn.exit().is_some());
             dips += usize::from(drawn.dip().is_some());
-            let [intro, body, outro] = drawn.parts();
+            let [_, body, outro] = drawn.parts();
             assert_eq!(beatless.parts(), drawn.parts(), "{}", at("parts"));
             assert_eq!(
                 (beatless.entry(), beatless.exit(), beatless.dip()),
@@ -994,24 +994,14 @@ mod tests {
                     at("the comp's chair")
                 );
             }
-            // the lead's late entry is the beat's, so with none the intro's
-            // keys play as its opening drew them, the lead with the comp
-            for bar in intro {
-                let mut want = *drawn.plays(bar);
-                want.set(Layer::Lead, want.strikes(Lane::Comp));
-                late += usize::from(want != *drawn.plays(bar));
-                assert_eq!(*beatless.plays(bar), want, "{}", at("the intro"));
-            }
             for bar in outro {
                 assert_eq!(beatless.plays(bar), drawn.plays(bar), "{}", at("the outro"));
             }
         }
-        // the seeds draw every edge, a thinned body and a lead held out of an
-        // intro, so each clear is proven
+        // the seeds draw every edge and a thinned body, so each clear is proven
         assert!(
-            [entries, exits, dips, thinned, late].iter().all(|&n| n > 0),
-            "{entries} entries, {exits} exits, {dips} dips, {thinned} thinned bodies, \
-             {late} intro bars holding the lead out"
+            [entries, exits, dips, thinned].iter().all(|&n| n > 0),
+            "{entries} entries, {exits} exits, {dips} dips, {thinned} thinned bodies"
         );
     }
 
