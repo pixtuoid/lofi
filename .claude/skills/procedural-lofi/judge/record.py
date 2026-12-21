@@ -1,7 +1,7 @@
 """What the judge decides beside its scores: the record it writes, the key a
-verdict is kept under, the environment that keys every cache built in the
-judge's venv, the rename each of their files lands by, and what a PR body
-carries of it. In the standard library alone, so `test_record.py` runs it with
+verdict is kept under, what keys a cache (the code that builds it, and the
+environment of the judge's venv), the rename each file of theirs lands by,
+and what a PR body carries of it. In the standard library alone, so `test_record.py` runs it with
 no venv."""
 
 import hashlib
@@ -28,6 +28,12 @@ UNSCORED = "Unscored: no take renders a song seam or a mid-song daylight or inte
 
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def identity(sources):
+    """What keys a cache the files `sources` build: each file's sha256, in
+    turn, so no edit moves bytes from one file to the next unseen."""
+    return sha256(json.dumps([sha256(p.read_bytes()) for p in sources]).encode())
 
 
 def written(path, write):

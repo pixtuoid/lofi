@@ -16,7 +16,6 @@ statistics or as a distance. The references' embeddings are kept in the venv
 under the key of what decided them, so a card embeds only its takes.
 """
 
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -31,7 +30,7 @@ import embedded
 import hearing
 import stemdistance
 from embedded import flattened, nested
-from record import written
+from record import identity, written
 from stemdistance import distances, heard, printed, without_kitless_drums
 from stemsplit import indexed, picked, powers
 
@@ -46,8 +45,7 @@ def kept_file(split_id, refs):
     judge's hearing (`hearing.DIGEST`), and the bytes of this file,
     `stemdistance.py` and `embedded.py`, which decide which part of a stem is
     heard and how its frames are stored."""
-    sources = (__file__, stemdistance.__file__, embedded.__file__)
-    code = hashlib.sha256(b"".join(Path(f).read_bytes() for f in sources)).hexdigest()
+    code = identity(Path(f) for f in (__file__, stemdistance.__file__, embedded.__file__))
     return KEPT / f"{ab_judge.key(split_id, hearing.DIGEST, code, {key: root.name for key, root in refs.items()})}.npz"
 
 

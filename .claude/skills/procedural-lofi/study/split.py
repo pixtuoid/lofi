@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 from corpus import digest
 from separate import loaded, separated, written
-from stemsplit import ID, STORE, corpus_tracks, kept, pending, written_index
+from stemsplit import STORE, corpus_tracks, kept, pending, written_index
 
 
 def main():
@@ -50,7 +50,7 @@ def main():
         written(partial, separated(model, path), model.samplerate)
         kept(partial, STORE / sha)
         print(key, flush=True)
-    written_index(args.dir, ID, {key: STORE / sha for key, (_, sha) in tracks.items()})
+    written_index(args.dir, {key: STORE / sha for key, (_, sha) in tracks.items()})
 
 
 if __name__ == "__main__":

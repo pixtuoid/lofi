@@ -15,6 +15,7 @@ from record import (
     RECORD,
     UNSCORED,
     batch_key,
+    identity,
     judged_pairs,
     summary,
     verdict_key,
@@ -171,6 +172,21 @@ class Writing(unittest.TestCase):
             with self.assertRaises(OSError):
                 written(kept, cut_short)
             self.assertEqual(kept.read_bytes(), b"whole")
+
+
+
+class Identity(unittest.TestCase):
+    def test_each_files_bytes_are_its_own_however_the_files_split_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp, "a"), Path(tmp, "b")
+
+            def of(first, second):
+                a.write_bytes(first)
+                b.write_bytes(second)
+                return identity((a, b))
+
+            self.assertNotEqual(of(b"ab", b"c"), of(b"a", b"bc"))
+            self.assertNotEqual(of(b"a", b"b"), of(b"a", b"c"))
 
 
 if __name__ == "__main__":

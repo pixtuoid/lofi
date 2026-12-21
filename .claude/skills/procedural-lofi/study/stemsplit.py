@@ -3,7 +3,6 @@ splits and the index it hands their readers, in the standard library alone so
 `split.py`, every reader of the stems, and the study's tests name the same
 split."""
 
-import hashlib
 import json
 import os
 import shutil
@@ -13,16 +12,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "judge"))
 from corpus import verified
+from record import identity
 
 # what decides a stem's samples beside its audio: the code that splits it,
 # its settings with it, and the packages that code runs on
 SOURCES = (HERE / "separate.py", HERE / "split-requirements.txt")
-
-
-def identity(sources):
-    """The ID of the split `sources` make: each file's sha256, in turn."""
-    digests = [hashlib.sha256(p.read_bytes()).hexdigest() for p in sources]
-    return hashlib.sha256(json.dumps(digests).encode()).hexdigest()
 
 
 # a measure records the ID its stems came from
@@ -39,10 +33,10 @@ INDEX = "stems.json"
 POWERS = "powers.json"
 
 
-def written_index(directory, split_id, stems):
-    """Writes `directory`'s `INDEX`: `split_id` and each key's stems
+def written_index(directory, stems):
+    """Writes `directory`'s `INDEX`: the split's `ID` and each key's stems
     directory, as `stems` holds them."""
-    index = {"split_id": split_id, "stems": {key: str(root) for key, root in sorted(stems.items())}}
+    index = {"split_id": ID, "stems": {key: str(root) for key, root in sorted(stems.items())}}
     (directory / INDEX).write_text(json.dumps(index, indent=0) + "\n")
 
 

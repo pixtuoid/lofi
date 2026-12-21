@@ -10,9 +10,22 @@ import unittest
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 
-from stemsplit import ID, INDEX, SOURCES, STORE, corpus_tracks, identity, indexed, kept, pending, picked, written_index
+from record import identity
+from stemsplit import (
+    ID,
+    INDEX,
+    SOURCES,
+    STORE,
+    corpus_tracks,
+    indexed,
+    kept,
+    pending,
+    picked,
+    written_index,
+)
 
 
 class Identity(unittest.TestCase):
@@ -50,7 +63,7 @@ class Index(unittest.TestCase):
     def test_what_split_writes_is_what_its_readers_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             stems = {"sleep-000": Path("/store/aa"), "take-a": Path("/store/bb")}
-            written_index(Path(tmp), ID, stems)
+            written_index(Path(tmp), stems)
             self.assertTrue((Path(tmp) / INDEX).is_file())
             self.assertEqual(indexed(Path(tmp)), (ID, stems))
 

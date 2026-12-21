@@ -68,7 +68,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 JUDGE = HERE.parent / "judge"
 sys.path[:0] = [str(HERE), str(JUDGE)]
-from corpus import MANIFEST, verified
+from corpus import MANIFEST, digest, verified
 from hearing import (
     DIGEST,
     LAION_CLAP,
@@ -226,7 +226,7 @@ class Fad:
     def __init__(self, refs, takes_lufs, caches):
         tracks = verified(refs)
         self.refs = refs
-        self.manifest_sha = hashlib.sha256((refs / MANIFEST).read_bytes()).hexdigest()
+        self.manifest_sha = digest(refs / MANIFEST)
         self.model = clap()
         caches.mkdir(parents=True, exist_ok=True)
         # judges that need one corpus's statistics at once build them once:
