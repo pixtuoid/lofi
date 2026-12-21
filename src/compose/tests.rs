@@ -886,9 +886,10 @@ fn a_seeded_groove_lays_every_hit_where_it_did() {
 
 const GOLDEN: u64 = 0xf07e_5f74_f00f_fbfc;
 
-/// Both styles' first eight seeds, every event, the harmonic timeline, the
-/// instruments and the kit as f32 bits. `compose` runs no transcendental function, so these bits hold on every
-/// platform (Rust RFC 3514), unlike the synth's.
+/// Both styles' first eight seeds: every event, the harmonic timeline, the
+/// instruments' discriminants and the kit's f32 bits. `compose` runs no
+/// transcendental function, so these bits hold on every platform (Rust RFC
+/// 3514), unlike the synth's.
 #[test]
 fn every_seed_composes_the_score_it_did() {
     let mut words: Vec<u64> = Vec::new();

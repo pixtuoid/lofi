@@ -166,8 +166,8 @@ mod tests {
         };
         let (sb, sn, sv) = sum3(&SPARKLE_SCORE);
         assert!((sb - 172.5).abs() < 1e-3 && sn == 800 && (sv - 4.868_63).abs() < 1e-4);
-        let (kb, kn, kv) = sum3(&COMP_SCORE);
-        assert!((kb - 461.4).abs() < 1e-3 && kn == 1574 && (kv - 17.052_462).abs() < 1e-4);
+        let (cb, cn, cv) = sum3(&COMP_SCORE);
+        assert!((cb - 461.4).abs() < 1e-3 && cn == 1574 && (cv - 17.052_462).abs() < 1e-4);
         let hv: f64 = DRUM_HAT_VELS.iter().map(|&v| f64::from(v)).sum();
         assert!((hv - 40.091_282).abs() < 1e-4, "hat-vel checksum: {hv}");
         assert!(
@@ -293,8 +293,8 @@ mod night_tests {
 
     #[test]
     fn night_tables_match_the_frozen_v4_realization() {
-        let (ka, kn, kv) = sum3(&NIGHT_COMP);
-        assert!((ka - 71.1778).abs() < 1e-3 && kn == 336 && (kv - 2.563_291).abs() < 1e-4);
+        let (ca, cn, cv) = sum3(&NIGHT_COMP);
+        assert!((ca - 71.1778).abs() < 1e-3 && cn == 336 && (cv - 2.563_291).abs() < 1e-4);
         let (sa, sn, sv) = sum3(&NIGHT_SPARKLE);
         assert!((sa - 79.853).abs() < 1e-3 && sn == 354 && (sv - 1.573_556).abs() < 1e-4);
         let (da, dg) = drum_sums(&NIGHT_DRUMS);
@@ -666,8 +666,8 @@ mod day_take_tests {
     fn day_take_tables_match_the_frozen_realizations() {
         let (sa, sn, sv) = sum3(&DAY2_SPARKLE);
         assert!((sa - 264.0197).abs() < 1e-3 && sn == 1525 && (sv - 8.381_608).abs() < 1e-4);
-        let (ka, kn, kv) = sum3(&DAY2_COMP);
-        assert!((ka - 240.5046).abs() < 1e-3 && kn == 1208 && (kv - 10.627_011).abs() < 1e-4);
+        let (ca, cn, cv) = sum3(&DAY2_COMP);
+        assert!((ca - 240.5046).abs() < 1e-3 && cn == 1208 && (cv - 10.627_011).abs() < 1e-4);
         let (da, dg) = drum_sums(&DAY2_DRUMS);
         assert!((da - 1069.4331).abs() < 1e-3 && (dg - 50.312_461).abs() < 1e-4);
         assert_eq!(
@@ -678,8 +678,8 @@ mod day_take_tests {
 
         let (sa, sn, sv) = sum3(&DAY3_SPARKLE);
         assert!((sa - 243.5403).abs() < 1e-3 && sn == 1319 && (sv - 6.949_387).abs() < 1e-4);
-        let (ka, kn, kv) = sum3(&DAY3_COMP);
-        assert!((ka - 146.3348).abs() < 1e-3 && kn == 926 && (kv - 7.745_362).abs() < 1e-4);
+        let (ca, cn, cv) = sum3(&DAY3_COMP);
+        assert!((ca - 146.3348).abs() < 1e-3 && cn == 926 && (cv - 7.745_362).abs() < 1e-4);
         let (da, dg) = drum_sums(&DAY3_DRUMS);
         assert!((da - 922.5331).abs() < 1e-3 && (dg - 44.375_432).abs() < 1e-4);
         assert_eq!(

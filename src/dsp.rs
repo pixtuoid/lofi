@@ -1,9 +1,7 @@
 //! Minimal DSP kernel for the procedural synth — brickwall band filters,
 //! spectral-envelope noise shaping, its spectral measures, and a deterministic
-//! noise stream. Its public filters take a whole buffer — one voice's note,
-//! one foley one-shot — never a stream, so none runs per audio frame; the
-//! causal sections in `biquad` run on a lane chain's blocks and on a voice's
-//! note alike.
+//! noise stream. Its FFT filters take a whole buffer — one voice's note, one
+//! foley one-shot — never a stream, so none runs per audio frame.
 //! Dependency-free on purpose: a consumer's wasm ships this module, and an FFT
 //! crate is a download every visitor pays.
 
@@ -42,8 +40,8 @@ pub(crate) fn burst_then_silence(silence_secs: u32) -> Vec<f64> {
 }
 
 /// Panics unless a fresh `make()` driven by `process` gives bit-identical
-/// output over one call and over every chunking the render path can see,
-/// over a burst then `tail_secs` of silence.
+/// output over one call and over chunkings from a sample at a time to more
+/// than a lane chain's block, over a burst then `tail_secs` of silence.
 #[cfg(test)]
 pub(crate) fn assert_chunk_invariant<P>(
     tail_secs: u32,

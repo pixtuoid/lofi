@@ -2,8 +2,10 @@
 """Freeze the ratified composition's random realization into Rust const tables
 (src/score.rs input), so the Rust port is deterministic data, not a re-roll.
 
-Mirrors the seeded draw ORDER inside synth_audition.py's stem fns 1:1 — if those
-fns change, re-run this AND re-audition (a new realization = a new take).
+Mirrors the seeded draw ORDER inside the stem fns phase2_audition.py renders
+1:1: its stem_sparkle8 and stem_keys8, and synth_audition.py's stem_drums, which
+it patches to its own LOOP_BARS. If those fns change, re-run this AND
+re-audition (a new realization = a new take).
 """
 
 import numpy as np
