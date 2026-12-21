@@ -10,13 +10,13 @@ of the card.
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
-stems came from, the sha256 of every lock the skill holds, and each row's
-quartiles, nothing else, so no track is in this public repo, and null for a
-row none of its tracks measures. `score` reads the takes whose keys start with PREFIX, as
+stems came from, the sha256 of every lock the skill holds and the corpus's
+pin (`corpus.MANIFESTS`), and each row's quartiles, nothing else, so no track
+is in this public repo, and null for a row none of its tracks measures. `score` reads the takes whose keys start with PREFIX, as
 `score.sh` leaves them in DIR, against STYLE's, and refuses targets whose
 stems were split another way than the takes'. Every card refuses targets
 measured under other locks than this checkout's, whose venvs measure the
-takes. A row is off when our median leaves the tracks' interquartile range,
+takes, or from another corpus than the one it pins. A row is off when our median leaves the tracks' interquartile range,
 and its gap counts those ranges from their median. `mix` prints only the rows
 the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
 split decides. `fad` prints only the stems' FAD rows, from DIR's
@@ -35,8 +35,9 @@ from statistics import median, quantiles
 
 # `-I` keeps the script's own directory off the path
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so grid.py and
-# the judge's record.py are put on it
+# the judge's corpus.py and record.py are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
+from corpus import MANIFESTS
 from grid import has_kit
 from record import sha256
 
@@ -291,10 +292,10 @@ def locks():
 
 def target(style):
     """`style`'s entry in `targets.json`, refused when its tracks were measured
-    under other locks than this checkout's."""
+    under other locks than this checkout's, or aren't the corpus it pins."""
     entry = load(TARGETS)[style]
-    if entry["locks"] != locks():
-        sys.exit(f"{style}'s tracks were measured under other locks than this checkout's: targets.sh measures them anew")
+    if entry["locks"] != locks() or entry["corpus"] != MANIFESTS[style]:
+        sys.exit(f"{style}'s tracks were measured under other locks or from another corpus than this checkout's: targets.sh measures them anew")
     return entry
 
 
@@ -305,7 +306,7 @@ def main(args):
         if split_id(found) is None:
             sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = {"split_id": split_id(found), "locks": locks(), "layers": targets(found)}
+        made[style] = {"split_id": split_id(found), "locks": locks(), "corpus": MANIFESTS[style], "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]

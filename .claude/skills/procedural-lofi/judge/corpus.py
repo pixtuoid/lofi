@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A style's private corpus: its audio/ and its manifest, which lists each
-track's file and sha256. The judge, the study's split and `targets.sh` read a
-corpus through it alike, in the standard library alone so `test_corpus.py`
+track's file and sha256, a manifest `MANIFESTS` pins by its own. The judge,
+the study's split and `targets.sh` read a corpus through it alike, in the standard library alone so `test_corpus.py`
 runs it with no venv. Run as a script, it prints each track's path:
 
   corpus.py REFS/STYLE
@@ -13,6 +13,16 @@ import sys
 from pathlib import Path
 
 MANIFEST = "manifest.json"
+# Each style's corpus, by its manifest's sha256: the directory a reader is
+# given is named for its style alone, so another corpus there reads as the
+# style's own. A new corpus for a style re-measures targets.json, whose
+# entries record the pin they were measured from.
+MANIFESTS = {
+    "asian": "7e58dcdceb462f2c13aaab94b3ec56e3eda1620036dffd680254e622ee4ba5c8",
+    "hiphop": "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0",
+    "jazz": "8457f992d276010ab8272a804f757ae90c604658cd64617b18135f86db8c3bfd",
+    "sleep": "dfe2674860484455375b6d78c0b2d3864e37e22556849bb27dafb7c322af2795",
+}
 
 
 def digest(path):
@@ -25,7 +35,10 @@ def digest(path):
 
 def verified(corpus):
     """Each track of `corpus` in its manifest's order, its path and sha256,
-    once its file matches the manifest's; refuses the corpus otherwise."""
+    once the manifest is its style's and each file matches it; refuses the
+    corpus otherwise."""
+    if digest(corpus / MANIFEST) != MANIFESTS.get(corpus.name):
+        sys.exit(f"{corpus}'s manifest isn't {corpus.name}'s (corpus.MANIFESTS); refusing the corpus")
     found = []
     for i, track in enumerate(json.loads((corpus / MANIFEST).read_text())["tracks"]):
         path = corpus / "audio" / track["file"]

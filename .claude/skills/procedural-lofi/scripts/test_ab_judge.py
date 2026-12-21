@@ -116,6 +116,7 @@ class CorpusCache(unittest.TestCase):
         built = []
         with (
             mock.patch("ab_judge.clap"),
+            mock.patch.dict("corpus.MANIFESTS", {"hiphop": sha}),
             mock.patch("ab_judge.quietest", side_effect=AssertionError("measured again")),
             mock.patch("ab_judge.corpus_statistics", side_effect=AssertionError("built again")),
             lock_file(self.caches, sha).open("a") as other,

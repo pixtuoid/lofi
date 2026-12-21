@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
@@ -84,7 +85,8 @@ class Corpus(unittest.TestCase):
                 (corpus / "audio" / name).write_bytes(name.encode())
                 tracks.append({"file": name, "sha256": hashlib.sha256(name.encode()).hexdigest()})
             (corpus / "manifest.json").write_text(json.dumps({"tracks": tracks}))
-            found = corpus_tracks(corpus)
+            with mock.patch.dict("corpus.MANIFESTS", {"sleep": hashlib.sha256((corpus / "manifest.json").read_bytes()).hexdigest()}):
+                found = corpus_tracks(corpus)
         self.assertEqual(list(found), ["sleep-000", "sleep-001"])
         self.assertEqual(found["sleep-000"], (corpus / "audio" / "b.flac", tracks[0]["sha256"]))
 

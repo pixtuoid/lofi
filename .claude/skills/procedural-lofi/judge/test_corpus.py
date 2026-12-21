@@ -31,29 +31,41 @@ class Verified(unittest.TestCase):
         (root / corpus.MANIFEST).write_text(json.dumps({"tracks": tracks}))
         return root
 
+    def pinned(self, root):
+        return mock.patch.dict(corpus.MANIFESTS, {root.name: digest(root / corpus.MANIFEST)})
+
     def test_each_track_in_its_manifests_order_with_its_sha256(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.corpus(tmp, {"b.flac": b"b", "a.flac": b"a"}, {"b.flac": b"b", "a.flac": b"a"})
-            self.assertEqual(verified(root), [(root / "audio" / "b.flac", sha(b"b")), (root / "audio" / "a.flac", sha(b"a"))])
+            with self.pinned(root):
+                found = verified(root)
+            self.assertEqual(found, [(root / "audio" / "b.flac", sha(b"b")), (root / "audio" / "a.flac", sha(b"a"))])
 
     def test_a_track_unlike_its_manifest_is_refused_by_index_not_name(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.corpus(tmp, {"a.flac": b"a", "b.flac": b"changed"}, {"a.flac": b"a", "b.flac": b"b"})
-            with self.assertRaisesRegex(SystemExit, "reference 1 .* doesn't match") as refused:
+            with self.pinned(root), self.assertRaisesRegex(SystemExit, "reference 1 .* doesn't match") as refused:
                 verified(root)
         self.assertNotIn("b.flac", str(refused.exception))
 
     def test_a_missing_track_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.corpus(tmp, {}, {"a.flac": b"a"})
-            with self.assertRaisesRegex(SystemExit, "reference 0 .* missing"):
+            with self.pinned(root), self.assertRaisesRegex(SystemExit, "reference 0 .* missing"):
                 verified(root)
+
+    def test_a_corpus_not_its_styles_is_refused_whatever_its_tracks(self):
+        for case, pins in {"another manifest": {"sleep": sha(b"another")}, "a style with none": {}}.items():
+            with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
+                root = self.corpus(tmp, {"a.flac": b"a"}, {"a.flac": b"a"})
+                with mock.patch.dict(corpus.MANIFESTS, pins, clear=True), self.assertRaisesRegex(SystemExit, "isn't sleep's"):
+                    verified(root)
 
     def test_run_as_a_script_it_lists_each_tracks_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.corpus(tmp, {"b.flac": b"b", "a.flac": b"a"}, {"b.flac": b"b", "a.flac": b"a"})
             out = io.StringIO()
-            with mock.patch("sys.argv", ["corpus.py", str(root)]), redirect_stdout(out):
+            with self.pinned(root), mock.patch("sys.argv", ["corpus.py", str(root)]), redirect_stdout(out):
                 corpus.main()
         self.assertEqual(out.getvalue().splitlines(), [str(root / "audio" / "b.flac"), str(root / "audio" / "a.flac")])
 
