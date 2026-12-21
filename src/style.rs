@@ -7,7 +7,7 @@ use std::fmt;
 
 use crate::compose::{
     BassLine, BassStyle, CompPart, Density, Grooves, GuitarPart, HIPHOP_GROOVES, HarmonyStyle,
-    Instrument, KeysPart, Kit, Lane, LeadStyle, SLEEP_GROOVE, Spread, Voicing, Writing,
+    Instrument, KeysPart, Kit, Lane, LeadStyle, PianoPart, SLEEP_GROOVE, Spread, Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -104,9 +104,15 @@ pub(crate) static HIPHOP: Style = Style {
                 39,
             ),
             (
-                CompPart::Keys(KeysPart {
-                    instrument: Instrument::Piano,
-                    ..HIPHOP_KEYS
+                CompPart::Piano(PianoPart {
+                    // fitted so the part's strikes a beat span the
+                    // references' piano stems', each read by one
+                    // transcriber (the PR that wrote the piano's part holds
+                    // their measures)
+                    fills: Spread::between(0.15, 0.55),
+                    // the keys' velocities, which the piano's hammer was
+                    // fitted at
+                    velocity: HIPHOP_KEYS.velocity,
                 }),
                 32,
             ),

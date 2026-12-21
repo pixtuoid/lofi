@@ -23,12 +23,14 @@ use super::style::Style;
 
 mod form;
 mod guitar;
+mod piano;
 
 #[cfg(test)]
 pub(crate) use form::Plays;
 pub(crate) use form::{Edge, Layer, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 pub(crate) use guitar::GuitarPart;
+pub(crate) use piano::PianoPart;
 
 /// One lane of a generated take. A take's lanes render in [`Lane::ALL`] order
 /// from one rng stream, so that order is part of the sound; a song's form
@@ -342,6 +344,7 @@ pub(crate) struct LeadStyle {
 pub(crate) enum CompPart {
     Keys(KeysPart),
     Guitar(GuitarPart),
+    Piano(PianoPart),
 }
 
 impl CompPart {
@@ -350,6 +353,7 @@ impl CompPart {
         match self {
             CompPart::Keys(keys) => keys.instrument,
             CompPart::Guitar(_) => Instrument::Guitar,
+            CompPart::Piano(_) => Instrument::Piano,
         }
     }
 
@@ -358,6 +362,7 @@ impl CompPart {
         match self {
             CompPart::Keys(keys) => keys.write(rng, bars, beat_s),
             CompPart::Guitar(guitar) => guitar.write(rng, bars, beat_s),
+            CompPart::Piano(piano) => piano.write(rng, bars, beat_s),
         }
     }
 }
@@ -1625,6 +1630,31 @@ const ROLL: Spread = Spread {
     span: 0.008,
 };
 const ROLLED_SOFTER: f32 = 0.9;
+
+/// A dyad a hand strikes at `at`, `first` and then `second` [`ROLL`] after
+/// it and softer: a hand rolls the dyad; a sequencer stamps it.
+fn rolled(
+    rng: &mut NoiseStream,
+    at: f32,
+    (first, second): (u8, u8),
+    vel: f32,
+    dur: f32,
+) -> [Note; 2] {
+    [
+        Note {
+            at,
+            midi: first,
+            vel,
+            dur,
+        },
+        Note {
+            at: ROLL.after(at, rng),
+            midi: second,
+            vel: vel * ROLLED_SOFTER,
+            dur,
+        },
+    ]
+}
 /// The chance a shell's 7th lifts to the 9th.
 const NINTH_P: f32 = 0.2;
 
@@ -1657,19 +1687,7 @@ impl KeysPart {
                             seventh
                         };
                         let vel = self.velocity.draw(rng);
-                        out.push(Note {
-                            at,
-                            midi: third,
-                            vel,
-                            dur: self.dur,
-                        });
-                        // a hand rolls the dyad; a sequencer stamps it
-                        out.push(Note {
-                            at: ROLL.after(at, rng),
-                            midi: upper,
-                            vel: vel * ROLLED_SOFTER,
-                            dur: self.dur,
-                        });
+                        out.extend(rolled(rng, at, (third, upper), vel, self.dur));
                     }
                     Voicing::Single => {
                         let note = chord.notes[pick(rng, chord.notes.len())];

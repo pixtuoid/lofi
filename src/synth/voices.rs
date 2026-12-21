@@ -610,8 +610,8 @@ const PIANO_UNISON_CENTS: f32 = 2.0;
 /// How long the damper takes to stop the strings when the key is let go
 /// (opinion).
 const PIANO_DAMPER_S: f32 = 0.1;
-/// The piano's level, which puts a song's comp on it as loud as on the EP.
-const PIANO_LEVEL: f32 = 0.97;
+/// The piano's level, which puts its part as loud as the keys part on the EP.
+const PIANO_LEVEL: f32 = 0.84;
 
 /// A piano note: its strings' partials as modes, each a decaying sinusoid
 /// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>), a

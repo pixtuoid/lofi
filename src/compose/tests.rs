@@ -493,6 +493,8 @@ fn assert_well_formed(s: &Score, h: &Harmony, part: CompPart, seed: u64) {
                     guitar::OPEN[0]..=guitar::OPEN[guitar::OPEN.len() - 1] + guitar::TOP_FRET;
                 pcs(&chord).contains(&(note % OCTAVE)) && frets.contains(&note)
             }
+            // a piano's hands strike the chord's own tones
+            CompPart::Piano(_) => pcs(&chord).contains(&(note % OCTAVE)),
         };
         assert!(
             held,
@@ -961,4 +963,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x5b9b_9ef2_4d4c_8c36;
+const EVERY_SEED_GOLDEN: u64 = 0xad2a_d380_da4c_837f;
