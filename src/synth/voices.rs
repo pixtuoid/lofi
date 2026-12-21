@@ -1104,58 +1104,97 @@ mod tests {
         }
     }
 
+    /// A rate the periods of A3, A4 and A5 divide into whole samples, so a
+    /// pick's two periods put a Goertzel bin on each of their harmonics.
+    const WHOLE_PERIOD_RATE: u32 = 44_000;
+
+    /// The pick of `(midi, vel)` at [`WHOLE_PERIOD_RATE`], harmonic by
+    /// harmonic under its Nyquist: each one's number, whether it has a node
+    /// at the pick (`kβ` whole), and its amplitude.
+    fn pick_harmonics(midi: u8, vel: f32) -> Vec<(u32, bool, f64)> {
+        let rate = f64::from(WHOLE_PERIOD_RATE);
+        let f0 = f64::from(midi_freq(f32::from(midi)));
+        let len = (rate / f0) as usize;
+        assert_eq!(
+            len as f64 * f0,
+            rate,
+            "MIDI {midi}: a period of whole samples"
+        );
+        let pick = guitar_pick(midi, vel, len, WHOLE_PERIOD_RATE);
+        (1u32..)
+            .take_while(|&k| f64::from(k) * f0 < rate / 2.0)
+            .map(|k| {
+                let at = k as f32 * GUITAR_PICK_AT;
+                let node = (at.round() - at).abs() < 1e-4;
+                let amplitude = power(&pick, WHOLE_PERIOD_RATE, f64::from(k) * f0).sqrt();
+                (k, node, amplitude)
+            })
+            .collect()
+    }
+
     /// The pick silences each harmonic with a node where it strikes, and only
     /// those: its comb, `2|sin(πkβ)|`, is zero exactly where `kβ` is whole.
     #[test]
     fn a_guitar_pick_silences_the_harmonics_with_a_node_at_it() {
-        // A4 at a rate its period divides into whole samples, so the pick's
-        // two periods put a Goertzel bin on each harmonic
-        const MIDI: u8 = 69;
-        const RATE: u32 = 44_000;
         // the comb's own rounding in f32, against the fundamental (opinion)
         const SILENT: f64 = 1e-5;
-        let f0 = f64::from(midi_freq(f32::from(MIDI)));
-        let len = (f64::from(RATE) / f0) as usize;
-        assert_eq!(
-            len as f64 * f0,
-            f64::from(RATE),
-            "a period of whole samples"
-        );
-        let pick = guitar_pick(MIDI, 0.6, len, RATE);
-        let amplitude = |k: u32| power(&pick, RATE, f64::from(k) * f0).sqrt();
-        let mut nodes = 0;
-        for k in (1u32..).take_while(|&k| f64::from(k) * f0 < f64::from(RATE) / 2.0) {
-            let at = k as f32 * GUITAR_PICK_AT;
-            let node = (at.round() - at).abs() < 1e-4;
-            let level = amplitude(k) / amplitude(1);
+        let harmonics = pick_harmonics(69, 0.6);
+        let fundamental = harmonics[0].2;
+        for &(k, node, amplitude) in &harmonics {
+            let level = amplitude / fundamental;
             assert_eq!(
                 level < SILENT,
                 node,
                 "harmonic {k}: {level} of the fundamental"
             );
-            nodes += usize::from(node);
         }
         assert!(
-            nodes > 0,
+            harmonics.iter().any(|&(_, node, _)| node),
             "no harmonic under the Nyquist has a node at the pick"
         );
     }
 
-    /// The dynamic-level low-pass at its two ends: "At maximum level L=1, the
-    /// lowpass filter is bypassed", and at none it is the one-pole alone, "the
+    /// The dynamic-level low-pass by the source's law: "At maximum level L=1,
+    /// the lowpass filter is bypassed"; at none it is the one-pole alone, "the
     /// 1st-order Butterworth lowpass with cut-off frequency" the fundamental,
-    /// which passes half its power there.
+    /// which passes half its power there; and between, the one-pole's output
+    /// "linearly panned with its input", `L·L₀(L)·x + (1 - L)·y` for
+    /// `L₀(L) = L^(1/3)`, at the cut-off and far above it, where `L·L₀(L)` of
+    /// the pick is left, "a desired dynamic level at the Nyquist limit".
     #[test]
-    fn the_dynamic_level_lowpass_passes_a_full_pluck_and_cuts_at_the_fundamental() {
-        let harmonics = (SAMPLE_RATE / 2) as f32 / midi_freq(f32::from(E2));
-        for k in 1..=harmonics as u32 {
-            assert_eq!(guitar_dynamic_level_lowpass(k, 1.0), 1.0, "harmonic {k}");
+    fn the_dynamic_level_lowpass_follows_the_sources_law() {
+        // f32's rounding of either side's law, a few ulps of a gain near one (opinion)
+        const ROUNDING: f32 = 1e-6;
+        let top = ((SAMPLE_RATE / 2) as f32 / midi_freq(f32::from(E2))) as u32;
+        for k in 1..=top {
+            assert_eq!(
+                guitar_dynamic_level_lowpass(k, 1.0),
+                1.0,
+                "harmonic {k} at full level"
+            );
         }
         let at_cut_off = guitar_dynamic_level_lowpass(1, 0.0);
         assert!(
-            (at_cut_off - std::f32::consts::FRAC_1_SQRT_2).abs() < f32::EPSILON,
-            "{at_cut_off} at the fundamental"
+            (at_cut_off - std::f32::consts::FRAC_1_SQRT_2).abs() < ROUNDING,
+            "{at_cut_off} at the fundamental at no level"
         );
+        for vel in [0.3f32, 0.6] {
+            let at_nyquist = vel.powf(4.0 / 3.0);
+            // (1 - L)/(1 + j) = (1 - L)(1 - j)/2
+            let wet = (1.0 - vel) / 2.0;
+            let want = (at_nyquist + wet).hypot(wet);
+            let got = guitar_dynamic_level_lowpass(1, vel);
+            assert!(
+                (got - want).abs() < ROUNDING,
+                "{vel}: {got} at the cut-off, not {want}"
+            );
+            // the one-pole's share there is under (1 - L)/k
+            let far = guitar_dynamic_level_lowpass(top, vel);
+            assert!(
+                (far - at_nyquist).abs() < (1.0 - vel) / top as f32,
+                "{vel}: {far} at harmonic {top}, not {at_nyquist}"
+            );
+        }
     }
 
     /// Harmonic by harmonic, a pluck's pick at any velocity is its full-level
@@ -1163,34 +1202,18 @@ mod tests {
     /// softer pluck darkens alike at every pitch.
     #[test]
     fn a_guitar_pick_takes_the_dynamic_level_lowpass_at_each_harmonic() {
-        // A3, A4 and A5 at a rate their periods divide into whole samples, so
-        // the pick's two periods put a Goertzel bin on each harmonic
-        const NOTES: [u8; 3] = [57, 69, 81];
-        const RATE: u32 = 44_000;
-        // the pick's f32 rounding, far under a step a listener reads (opinion)
+        // the pick's f32 rounding, far under [`AUDIBLE_STEP_DB`] (opinion)
         const ALIKE: f64 = 1e-4;
-        for midi in NOTES {
-            let f0 = f64::from(midi_freq(f32::from(midi)));
-            let len = (f64::from(RATE) / f0) as usize;
-            assert_eq!(
-                len as f64 * f0,
-                f64::from(RATE),
-                "MIDI {midi}: a period of whole samples"
-            );
-            let amplitudes = |vel| {
-                let pick = guitar_pick(midi, vel, len, RATE);
-                move |k: u32| power(&pick, RATE, f64::from(k) * f0).sqrt()
-            };
-            let full = amplitudes(1.0);
+        for midi in [57, 69, 81] {
+            let full = pick_harmonics(midi, 1.0);
             for vel in [0.3, 0.6] {
-                let pluck = amplitudes(vel);
+                let pluck = pick_harmonics(midi, vel);
                 // a harmonic with a node at the pick sounds at neither
-                let sounding = (1u32..).take_while(|&k| f64::from(k) * f0 < f64::from(RATE) / 2.0);
-                for k in sounding.filter(|&k| {
-                    let at = k as f32 * GUITAR_PICK_AT;
-                    (at.round() - at).abs() > 1e-4
-                }) {
-                    let got = pluck(k) / full(k);
+                for (&(k, node, soft), &(_, _, hard)) in pluck.iter().zip(&full) {
+                    if node {
+                        continue;
+                    }
+                    let got = soft / hard;
                     let want = f64::from(guitar_dynamic_level_lowpass(k, vel));
                     assert!(
                         (got / want - 1.0).abs() < ALIKE,
