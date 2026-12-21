@@ -3,8 +3,6 @@
 //! <https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf>). Each song
 //! owns one, built empty, which rings out with the song's tails.
 
-use std::f64::consts::TAU;
-
 use super::allpass::Allpass;
 use super::delay::DelayLine;
 use super::onepole::OnePole;
@@ -271,7 +269,7 @@ impl Plate {
         }
         let leaving = self.halves.each_ref().map(Half::leaving);
         // a quadrature pair, "to decrease the correlation" between the halves
-        let turn = TAU * (LFO_HZ * self.frame as f64 / f64::from(self.sr)).fract();
+        let turn = super::turn(LFO_HZ, self.frame, self.sr);
         let lfo = [turn.sin(), turn.cos()];
         let (decay, dd2) = (self.decay, self.decay_diffusion_2);
         for (h, half) in self.halves.iter_mut().enumerate() {

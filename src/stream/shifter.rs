@@ -14,9 +14,8 @@
 //! Each song owns one shifter, built empty, which rings out with its tails,
 //! as its plate does.
 
-use std::f64::consts::TAU;
-
-use crate::dsp::flush;
+use super::BLOCK;
+use crate::dsp::biquad::{Cascade, allpass_chain};
 
 /// How fast the side turns against its mid. Opinion: slow enough that a
 /// held partial is heard to drift across the image, not as a tremolo, a turn
@@ -40,46 +39,17 @@ const PAIR: [[f64; 4]; 2] = [
     ],
 ];
 
-/// One of the pair's sections, `(a² − z⁻²) / (1 − a² z⁻²)`, as its
-/// one-multiplication recurrence `y = a²(x + y[n−2]) − x[n−2]`.
-#[derive(Debug, Clone, Copy)]
-struct Section {
-    a2: f64,
-    /// The last two inputs and outputs, newest first.
-    x: [f64; 2],
-    y: [f64; 2],
-}
-
-impl Section {
-    fn new(a: f64) -> Self {
-        Self {
-            a2: a * a,
-            x: [0.0; 2],
-            y: [0.0; 2],
-        }
-    }
-
-    fn step(&mut self, x: f64) -> f64 {
-        let y = flush(self.a2 * (x + self.y[1]) - self.x[1]);
-        self.x = [x, self.x[0]];
-        self.y = [y, self.y[0]];
-        y
-    }
-
-    fn at_rest(&self) -> bool {
-        self.x.iter().chain(&self.y).all(|&v| v == 0.0)
-    }
-}
-
 /// A song's side shifter: its side through [`PAIR`] is an analytic signal,
 /// the second chain its real part and the first its imaginary, as Niemitalo's
 /// Equation 4 pairs them; that signal turned by [`SHIFT_HZ`], its real part
 /// taken, is the side shifted up.
 #[derive(Debug)]
 pub(crate) struct Shifter {
-    pair: [[Section; 4]; 2],
+    pair: [Cascade; 2],
     /// The first chain's last output, which it plays a frame late.
     late: f64,
+    /// The first chain's frames over a call.
+    imag: Vec<f64>,
     sr: u32,
     /// Frames played: the turn's clock, which starts with the song.
     frame: u64,
@@ -88,8 +58,9 @@ pub(crate) struct Shifter {
 impl Shifter {
     pub(crate) fn new(sr: u32) -> Self {
         Self {
-            pair: PAIR.map(|chain| chain.map(Section::new)),
+            pair: PAIR.map(|chain| allpass_chain(&chain)),
             late: 0.0,
+            imag: Vec::with_capacity(BLOCK),
             sr,
             frame: 0,
         }
@@ -97,22 +68,22 @@ impl Shifter {
 
     /// `side`, shifted in place.
     pub(crate) fn process(&mut self, side: &mut [f64]) {
-        for x in side {
-            let input = *x;
-            let [imag, real] = (self.pair.each_mut())
-                .map(|chain| chain.iter_mut().fold(input, |x, section| section.step(x)));
+        let [first, second] = &mut self.pair;
+        self.imag.clear();
+        self.imag.extend_from_slice(side);
+        first.process(&mut self.imag);
+        second.process(side);
+        for (real, &imag) in side.iter_mut().zip(&self.imag) {
             let imag = std::mem::replace(&mut self.late, imag);
-            let (sin, cos) =
-                (TAU * (SHIFT_HZ * self.frame as f64 / f64::from(self.sr)).fract()).sin_cos();
-            *x = real * cos - imag * sin;
+            let (sin, cos) = super::turn(SHIFT_HZ, self.frame, self.sr).sin_cos();
+            *real = *real * cos - imag * sin;
             self.frame += 1;
         }
     }
 
-    /// Whether every section holds only zeros, so silence in plays silence
-    /// out.
+    /// Whether both chains hold only zeros, so silence in plays silence out.
     pub(crate) fn at_rest(&self) -> bool {
-        self.late == 0.0 && self.pair.iter().flatten().all(Section::at_rest)
+        self.late == 0.0 && self.pair.iter().all(Cascade::at_rest)
     }
 }
 

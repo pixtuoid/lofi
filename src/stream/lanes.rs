@@ -54,12 +54,9 @@ pub(crate) const FILTERED_HZ: f32 = 800.0;
 /// is opinion: no measurement or LISTEN set it.
 const BED_CROSSFADE_S: f32 = 0.03;
 
-/// The phase in radians, within one cycle, of a sine at `hz` `n` frames into a
-/// song at `sr`: counted in f64 and reduced before it narrows, since `n` passes
-/// f32's exact integers within minutes at a high rate.
+/// [`turn`](super::turn) for an f32 voice, reduced before it narrows.
 fn phase(hz: f32, n: usize, sr: u32) -> f32 {
-    let cycles = f64::from(hz) * n as f64 / f64::from(sr);
-    (TAU * cycles.fract()) as f32
+    super::turn(f64::from(hz), n as u64, sr) as f32
 }
 
 /// One lane's chain for one song, from the song's first frame.
