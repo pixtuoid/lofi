@@ -49,8 +49,8 @@ def batch_key(root, paired, sent, code):
     """The key a verdict on `root`'s pairs `paired` is kept under, before its
     environment joins it (`verdict_key`): the pairs, the ones `sent` and both
     sides' bytes of each, and every file of the judge under `code`, its
-    directories, bytecode aside, so an edit to the judge scores anew, one to
-    the corpus each style's pin (`corpus.MANIFESTS`) names among them. No
+    directories, bytecode aside, so an edit to the judge scores anew, a new
+    pin in `corpus.MANIFESTS` among them. No
     COMMIT is in it: a head that renders the same bytes at a new commit reads
     the verdict they already have."""
     takes = {}

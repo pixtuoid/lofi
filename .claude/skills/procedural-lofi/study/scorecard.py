@@ -10,12 +10,13 @@ of the card.
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
-stems came from and the pin (`corpus.MANIFESTS`) of the corpus it split, the
-sha256 of every lock the skill holds, and each row's quartiles, nothing else, so no track
+stems came from, the `stemsplit.provenance` its run recorded (the pin of the
+corpus it split, and the sha256 of every lock the skill holds), and each
+row's quartiles, nothing else, so no track
 is in this public repo, and null for a row none of its tracks measures. `score` reads the takes whose keys start with PREFIX, as
 `score.sh` leaves them in DIR, against STYLE's, and refuses targets whose
 stems were split another way than the takes'. Every card refuses targets
-measured under other than this checkout's `provenance`. A row is off when our median leaves the tracks' interquartile range,
+measured under other than this checkout's `pinned`. A row is off when our median leaves the tracks' interquartile range,
 and its gap counts those ranges from their median. `mix` prints only the rows
 the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
 split decides. `fad` prints only the stems' FAD rows, from DIR's
@@ -33,16 +34,14 @@ from pathlib import Path
 from statistics import median, quantiles
 
 # `-I` keeps the script's own directory off the path
-# (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so grid.py and
-# the judge's corpus.py and record.py are put on it
+# (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
+# grid.py and stemsplit.py, and the judge's corpus.py, are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
 from corpus import MANIFESTS
 from grid import has_kit
-from record import sha256
-from stemsplit import indexed_corpus
+from stemsplit import indexed_provenance, provenance
 
 HERE = Path(__file__).resolve().parent
-SKILL = HERE.parent
 TARGETS = HERE / "targets.json"
 STUDY, TIMBRE, BASS, STEMFAD = "study", "timbre", "bass", "stemfad"
 TRIADS = ("maj", "min")
@@ -283,25 +282,17 @@ def split_id(found):
     return ids.pop() if len(ids) == 1 else None
 
 
-def locks():
-    """Every lock the skill holds, `venv.sh`'s `NAME-requirements.txt`, by its
-    path in the skill, at its sha256: each one's packages make a measure, the
-    split's through the stems its ID keys too."""
-    return {str(lock.relative_to(SKILL)): sha256(lock.read_bytes()) for lock in sorted(SKILL.rglob("*-requirements.txt"))}
-
-
-def provenance(style):
-    """What `style`'s targets must have been measured under for this
-    checkout's cards to read them: its locks, whose venvs measure the takes,
-    and the corpus it pins."""
-    return {"locks": locks(), "corpus": MANIFESTS[style]}
+def pinned(style):
+    """The `provenance` this checkout's cards hold `style`'s targets to: the
+    corpus it pins, and its locks, whose venvs measure the takes."""
+    return provenance(MANIFESTS[style])
 
 
 def target(style):
     """`style`'s entry in `targets.json`, refused when its tracks were measured
-    under other than this checkout's `provenance`."""
+    under other than this checkout's `pinned`."""
     entry = load(TARGETS)[style]
-    if any(entry.get(key) != value for key, value in provenance(style).items()):
+    if any(entry.get(key) != value for key, value in pinned(style).items()):
         sys.exit(f"{style}'s tracks were measured under other locks or from another corpus than this checkout's: targets.sh measures them anew")
     return entry
 
@@ -313,7 +304,7 @@ def main(args):
         if split_id(found) is None:
             sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = {"split_id": split_id(found), "corpus": indexed_corpus(folder), "locks": locks(), "layers": targets(found)}
+        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]

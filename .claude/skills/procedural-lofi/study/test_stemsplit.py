@@ -22,8 +22,9 @@ from stemsplit import (
     STORE,
     corpus_tracks,
     indexed,
-    indexed_corpus,
+    indexed_provenance,
     kept,
+    locks,
     pending,
     picked,
     requested,
@@ -69,7 +70,7 @@ class Index(unittest.TestCase):
             written_index(Path(tmp), "p", stems)
             self.assertTrue((Path(tmp) / INDEX).is_file())
             self.assertEqual(indexed(Path(tmp)), (ID, stems))
-            self.assertEqual(indexed_corpus(Path(tmp)), "p")
+            self.assertEqual(indexed_provenance(Path(tmp)), {"corpus": "p", "locks": locks()})
 
     def test_picks_the_keys_a_prefix_names_and_refuses_none(self):
         stems = {"sleep-001": None, "take-a": None, "sleep-000": None}
@@ -94,6 +95,23 @@ class Corpus(unittest.TestCase):
         self.assertEqual(found["sleep-000"], (corpus / "audio" / "b.flac", tracks[0]["sha256"]))
 
 
+class Locks(unittest.TestCase):
+    def test_the_locks_are_every_lock_the_skill_holds_each_at_its_own_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp)
+            for lock in ("judge/a-requirements.txt", "study/deep/a-requirements.txt"):
+                Path(skill, lock).parent.mkdir(parents=True, exist_ok=True)
+                Path(skill, lock).write_text("x==1\n")
+            Path(skill, "study/a-requirements.in").write_text("x\n")
+            with mock.patch("stemsplit.SKILL", skill):
+                before = locks()
+                Path(skill, "judge/a-requirements.txt").write_text("x==2\n")
+                after = locks()
+        self.assertEqual(set(before), {"judge/a-requirements.txt", "study/deep/a-requirements.txt"})
+        self.assertNotEqual(before["judge/a-requirements.txt"], after["judge/a-requirements.txt"])
+        self.assertEqual(before["study/deep/a-requirements.txt"], after["study/deep/a-requirements.txt"])
+
+
 class Requested(unittest.TestCase):
     def corpus(self, tmp):
         corpus = Path(tmp) / "sleep"
@@ -101,19 +119,19 @@ class Requested(unittest.TestCase):
         (corpus / "audio" / "a.flac").write_bytes(b"a")
         track = {"file": "a.flac", "sha256": hashlib.sha256(b"a").hexdigest()}
         (corpus / "manifest.json").write_text(json.dumps({"tracks": [track]}))
-        pin = {"sleep": hashlib.sha256((corpus / "manifest.json").read_bytes()).hexdigest()}
-        return corpus, pin, mock.patch.dict("corpus.MANIFESTS", pin)
+        pins = {"sleep": hashlib.sha256((corpus / "manifest.json").read_bytes()).hexdigest()}
+        return corpus, pins, mock.patch.dict("corpus.MANIFESTS", pins)
 
     def test_takes_may_follow_the_corpus_as_score_sh_passes_them(self):
         with tempfile.TemporaryDirectory() as tmp:
-            corpus, pin, pinned = self.corpus(tmp)
+            corpus, pins, pinned = self.corpus(tmp)
             take = Path(tmp) / "t.wav"
             take.write_bytes(b"t")
             with pinned:
-                directory, split, tracks = requested([tmp, "--corpus", str(corpus), f"take-t={take}"])
+                directory, pin, tracks = requested([tmp, "--corpus", str(corpus), f"take-t={take}"])
             alone = requested([tmp, f"take-t={take}"])[1]
         self.assertEqual(directory, Path(tmp))
-        self.assertEqual(split, pin["sleep"])
+        self.assertEqual(pin, pins["sleep"])
         self.assertIsNone(alone)
         self.assertEqual(tracks, {
             "sleep-000": (corpus / "audio" / "a.flac", hashlib.sha256(b"a").hexdigest()),

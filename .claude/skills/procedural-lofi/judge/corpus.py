@@ -16,7 +16,7 @@ MANIFEST = "manifest.json"
 # Each style's corpus, by its manifest's sha256: the directory a reader is
 # given is named for its style alone, so another corpus there reads as the
 # style's own. A new corpus for a style re-measures targets.json, whose
-# entries record the pin they were measured from.
+# entries record the pin their split verified.
 MANIFESTS = {
     "asian": "7e58dcdceb462f2c13aaab94b3ec56e3eda1620036dffd680254e622ee4ba5c8",
     "hiphop": "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0",

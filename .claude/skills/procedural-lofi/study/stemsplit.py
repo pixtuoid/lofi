@@ -11,9 +11,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+SKILL = HERE.parent
 sys.path.insert(0, str(HERE.parent / "judge"))
 from corpus import MANIFESTS, digest, verified
-from record import identity
+from record import identity, sha256
 
 # what decides a stem's samples beside its audio: the code that splits it,
 # its settings with it, and the packages that code runs on
@@ -27,19 +28,33 @@ ID = identity(SOURCES)
 # reads only stems split its own way. A cache: deleting it costs a split
 STORE = Path.home() / ".cache" / "lofi-stems" / ID
 # what `split.py` writes into the directory it is given, the one each reader
-# of the stems is given: the split's ID, the pin of the corpus it split, and
-# each track's stems by key, a reference's `STYLE-NNN`, its manifest index,
-# and a take's `take-NAME`
+# of the stems is given: the split's ID, what the run measures under
+# (`provenance`), and each track's stems by key, a reference's `STYLE-NNN`,
+# its manifest index, and a take's `take-NAME`
 INDEX = "stems.json"
 # each stem's power, which its split records beside it
 POWERS = "powers.json"
 
 
-def written_index(directory, corpus, stems):
-    """Writes `directory`'s `INDEX`: the split's `ID`, `corpus`, the pin
-    (`corpus.MANIFESTS`) of the corpus it split, None for takes alone, and
-    each key's stems directory, as `stems` holds them."""
-    index = {"split_id": ID, "corpus": corpus, "stems": {key: str(root) for key, root in sorted(stems.items())}}
+def locks():
+    """Every lock the skill holds, `venv.sh`'s `NAME-requirements.txt`, by its
+    path in the skill, at its sha256: each one's packages make a measure, the
+    split's through the stems its ID keys too."""
+    return {str(lock.relative_to(SKILL)): sha256(lock.read_bytes()) for lock in sorted(SKILL.rglob("*-requirements.txt"))}
+
+
+def provenance(pin):
+    """What a run that splits the corpus `pin` names (`corpus.MANIFESTS`),
+    None for takes alone, measures under: that pin, and every lock the skill
+    holds, whose venvs `venv.sh` built for the run before its split."""
+    return {"corpus": pin, "locks": locks()}
+
+
+def written_index(directory, pin, stems):
+    """Writes `directory`'s `INDEX`: the split's `ID`, the `provenance` of a
+    run that splits the corpus `pin` names, and each key's stems directory,
+    as `stems` holds them."""
+    index = {"split_id": ID, "provenance": provenance(pin), "stems": {key: str(root) for key, root in sorted(stems.items())}}
     (directory / INDEX).write_text(json.dumps(index, indent=0) + "\n")
 
 
@@ -50,10 +65,10 @@ def indexed(directory):
     return index["split_id"], {key: Path(root) for key, root in index["stems"].items()}
 
 
-def indexed_corpus(directory):
-    """The pin of the corpus `directory`'s split verified, as `INDEX` holds
-    it, so the targets measured there name the corpus they came from."""
-    return json.loads((directory / INDEX).read_text())["corpus"]
+def indexed_provenance(directory):
+    """The `provenance` of the run that split `directory`'s stems, as `INDEX`
+    holds it, so the targets it measured name what measured them."""
+    return json.loads((directory / INDEX).read_text())["provenance"]
 
 
 def picked(stems, prefix):
