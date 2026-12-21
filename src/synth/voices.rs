@@ -1110,7 +1110,7 @@ mod tests {
 
     /// The pick of `(midi, vel)` at [`WHOLE_PERIOD_RATE`], harmonic by
     /// harmonic under its Nyquist: each one's number, whether it has a node
-    /// at the pick (`kβ` whole), and its amplitude.
+    /// at the pick (`kβ` whole), and its Goertzel magnitude.
     fn pick_harmonics(midi: u8, vel: f32) -> Vec<(u32, bool, f64)> {
         let rate = f64::from(WHOLE_PERIOD_RATE);
         let f0 = f64::from(midi_freq(f32::from(midi)));
@@ -1154,46 +1154,26 @@ mod tests {
         );
     }
 
-    /// The dynamic-level low-pass by the source's law: "At maximum level L=1,
-    /// the lowpass filter is bypassed"; at none it is the one-pole alone, "the
-    /// 1st-order Butterworth lowpass with cut-off frequency" the fundamental,
-    /// which passes half its power there; and between, the one-pole's output
-    /// "linearly panned with its input", `L·L₀(L)·x + (1 - L)·y` for
-    /// `L₀(L) = L^(1/3)`, at the cut-off and far above it, where `L·L₀(L)` of
-    /// the pick is left, "a desired dynamic level at the Nyquist limit".
+    /// [`guitar_dynamic_level_lowpass`] holds its source's law at every
+    /// harmonic under the Nyquist, from no level to full.
     #[test]
     fn the_dynamic_level_lowpass_follows_the_sources_law() {
-        // f32's rounding of either side's law, a few ulps of a gain near one (opinion)
+        // f32's rounding of the law, against its f64 form (opinion)
         const ROUNDING: f32 = 1e-6;
         let top = ((SAMPLE_RATE / 2) as f32 / midi_freq(f32::from(E2))) as u32;
-        for k in 1..=top {
-            assert_eq!(
-                guitar_dynamic_level_lowpass(k, 1.0),
-                1.0,
-                "harmonic {k} at full level"
-            );
-        }
-        let at_cut_off = guitar_dynamic_level_lowpass(1, 0.0);
-        assert!(
-            (at_cut_off - std::f32::consts::FRAC_1_SQRT_2).abs() < ROUNDING,
-            "{at_cut_off} at the fundamental at no level"
-        );
-        for vel in [0.3f32, 0.6] {
-            let at_nyquist = vel.powf(4.0 / 3.0);
-            // (1 - L)/(1 + j) = (1 - L)(1 - j)/2
-            let wet = (1.0 - vel) / 2.0;
-            let want = (at_nyquist + wet).hypot(wet);
-            let got = guitar_dynamic_level_lowpass(1, vel);
-            assert!(
-                (got - want).abs() < ROUNDING,
-                "{vel}: {got} at the cut-off, not {want}"
-            );
-            // the one-pole's share there is under (1 - L)/k
-            let far = guitar_dynamic_level_lowpass(top, vel);
-            assert!(
-                (far - at_nyquist).abs() < (1.0 - vel) / top as f32,
-                "{vel}: {far} at harmonic {top}, not {at_nyquist}"
-            );
+        for vel in [0.0f32, 0.3, 0.6, 1.0] {
+            let level = f64::from(vel);
+            for k in 1..=top {
+                let k64 = f64::from(k);
+                // (1 - L)/(1 + jk) = (1 - L)(1 - jk)/(1 + k²)
+                let wet = (1.0 - level) / (1.0 + k64 * k64);
+                let want = (level.powf(4.0 / 3.0) + wet).hypot(wet * k64) as f32;
+                let got = guitar_dynamic_level_lowpass(k, vel);
+                assert!(
+                    (got - want).abs() < ROUNDING,
+                    "{vel}, harmonic {k}: {got}, not {want}"
+                );
+            }
         }
     }
 
