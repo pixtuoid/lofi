@@ -20,9 +20,9 @@ use crate::dsp::NoiseStream;
 use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
-    DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL, HUM_HZ,
-    HUM_SWELL_HZ, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S,
-    TILT_HZ, TILT_LIFT, WARPS, room_tone, samples_at, sidechain_gain, sidechained,
+    DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL, PadTone,
+    Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT,
+    WARPS, samples_at, sidechain_gain, sidechained,
 };
 
 /// The order of each slope that stands in for a whole-lane brickwall.
@@ -49,9 +49,9 @@ fn next_block(n: usize, end: usize) -> usize {
 /// roll-off around 800 Hz" (Organised Sound 27(1), 2022, §3.1).
 pub(crate) const FILTERED_HZ: f32 = 800.0;
 
-/// How long a song's texture bed crossfades into the next song's, so the hum,
-/// one sine that each song starts at its own phase, doesn't jump. The length
-/// is opinion: no measurement or LISTEN set it.
+/// How long a song's texture bed crossfades into the next song's, so its
+/// hiss doesn't cut off mid-wave, a click at every seam. The length is
+/// opinion: no measurement or LISTEN set it.
 const BED_CROSSFADE_S: f32 = 0.03;
 
 /// [`phase`](super::phase) for an f32 voice, reduced before it narrows.
@@ -653,7 +653,7 @@ impl Duck {
     }
 }
 
-/// The texture's chain: its bed of hiss, room tone and the lane's crackle,
+/// The texture's chain: its bed of hiss and the lane's crackle,
 /// crossfaded at the song's ends and ducked under the night kicks, then the
 /// tilt; and its side.
 #[derive(Debug)]
@@ -666,16 +666,13 @@ pub(crate) struct Room {
     /// The song's length, and the bed's crossfade past each end, in frames.
     len: usize,
     crossfade: usize,
-    sr: u32,
 }
 
 /// The room's side: a hiss as loud as the bed's, drawn from a stream of its
 /// own, so the two channels hiss apart, `L = M + S` and `R = M − S`
 /// uncorrelated, as two tracks of tape do (opinion; the references' "other"
 /// stems, their beds among them, read nearly uncorrelated, as the PR that
-/// added it measured). The hum and the crackle stay in the bed, centred: a
-/// side drawn off the bed through a decorrelator pans each of the hum's
-/// partials by the phase at its frequency, which left the hum to one side.
+/// added it measured). The crackle stays in the bed, centred.
 #[derive(Debug)]
 struct Side {
     hiss: Hiss,
@@ -701,7 +698,6 @@ impl Room {
             tilt: tilt(),
             len,
             crossfade: samples_at(BED_CROSSFADE_S, sr),
-            sr,
         }
     }
 
@@ -735,7 +731,7 @@ impl Room {
         side.hiss.fill(&mut side.out[..bed], &mut side.noise);
         for (i, n) in (from..from + bed).enumerate() {
             let (fade, duck) = (self.crossfade_gain(n), self.duck.gain(n));
-            let sum = hissed[i] * f64::from(HISS_LEVEL) + self.hum(n) + buf[i];
+            let sum = hissed[i] * f64::from(HISS_LEVEL) + buf[i];
             buf[i] = sum * fade * gain_in * duck;
             let hiss = &mut self.side.out[i];
             *hiss = *hiss * f64::from(HISS_LEVEL) * fade * gain_in * duck;
@@ -746,12 +742,6 @@ impl Room {
         for x in buf.iter_mut().chain(&mut self.side.out) {
             *x *= gain_out;
         }
-    }
-
-    /// The room tone on frame `n`.
-    fn hum(&self, n: usize) -> f64 {
-        let (hum, swell) = (phase(HUM_HZ, n, self.sr), phase(HUM_SWELL_HZ, n, self.sr));
-        f64::from(room_tone(hum, swell))
     }
 
     /// The bed's gain on frame `n`: an equal-power fade in from the song's
@@ -781,7 +771,7 @@ mod tests {
     use super::*;
     use crate::Controls;
     use crate::compose::{Chair, DrumKind, Hit, Kit, spans_a_form};
-    use crate::dsp::{SAMPLE_RATE, band_energy_share, power};
+    use crate::dsp::{SAMPLE_RATE, band_energy_share};
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
     use crate::synth::{WOW, part};
@@ -1194,7 +1184,6 @@ mod tests {
         let exact = |hz: f32, n: usize| {
             (TAU * f64::from(hz) * n as f64 / f64::from(sr)).rem_euclid(TAU) as f32
         };
-        let room = Room::new(0, &[], [1.0, 1.0], NoiseStream::new(0), sr);
         let pad = HIPHOP.sound.pad;
         let own = Tone::Fixed {
             corner_hz: pad.cutoff_hz,
@@ -1202,26 +1191,22 @@ mod tests {
         };
         let automation = Automation::new(Controls::default(), None);
         let tape = Tape::new(own, Some(pad), false, [1.0, 1.0], None, &automation, sr);
+        // a step and a half of f32 near 1, so a phase that rounds the other
+        // way still passes
+        let tolerance = 1.5 * f64::from(f32::EPSILON);
         let mut off = Vec::new();
         for n in [(1 << 24) + 1, (1 << 24) + 3, (1 << 26) + 5, (1 << 27) + 7] {
-            let hum = f64::from(room_tone(exact(HUM_HZ, n), exact(HUM_SWELL_HZ, n)));
-            let swell = f64::from(pad.swell(exact(pad.swell_hz, n)));
-            for (name, got, want, tolerance) in [
-                ("hum", room.hum(n), hum, 1e-8),
-                // a step and a half of f32 near 1, so a phase that rounds
-                // the other way still passes
-                ("swell", tape.swell(n), swell, 1.5 * f64::from(f32::EPSILON)),
-            ] {
-                if (got - want).abs() >= tolerance {
-                    off.push(format!("{name} at {n}: {:e} off", (got - want).abs()));
-                }
+            let want = f64::from(pad.swell(exact(pad.swell_hz, n)));
+            let got = tape.swell(n);
+            if (got - want).abs() >= tolerance {
+                off.push(format!("swell at {n}: {:e} off", (got - want).abs()));
             }
         }
         assert!(off.is_empty(), "the song clock slipped: {off:#?}");
     }
 
     #[test]
-    fn the_rooms_side_hisses_apart_from_its_bed_and_keeps_out_its_hum() {
+    fn the_rooms_side_hisses_apart_from_its_bed() {
         let sr = SAMPLE_RATE;
         let len = samples_at(60.0, sr);
         let mut room = Room::new(len, &[], [1.0, 1.0], NoiseStream::new(1), sr);
@@ -1234,19 +1219,12 @@ mod tests {
             bed.extend_from_slice(&buf);
             side.extend_from_slice(&room.side.out);
         }
-        // the hum's own bin over the take
-        let hum = |x: &[f64]| 10.0 * power(x, sr, f64::from(HUM_HZ)).log10();
-        let under = hum(&bed) - hum(&side);
-        assert!(under > 30.0, "the side hums {under:.1} dB under the bed");
-        // the hiss's power, its first difference's, which the hum's 90 Hz
-        // barely reaches
-        let hiss = |x: &[f64]| x.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f64>();
-        let level = 10.0 * (hiss(&side) / hiss(&bed)).log10();
+        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+        let level = 10.0 * (dot(&side, &side) / dot(&bed, &bed)).log10();
         assert!(
             level.abs() < 0.5,
             "the side hisses {level:.2} dB off the bed"
         );
-        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
         let r = dot(&bed, &side) / (dot(&bed, &bed) * dot(&side, &side)).sqrt();
         assert!(r.abs() < 0.01, "the side follows the bed: r = {r:.4}");
     }
@@ -1320,8 +1298,8 @@ mod tests {
         // misses it by 4.5 LU
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
-            (&HIPHOP, [-13.00, -18.20, -16.48, -20.57, -34.91, -11.99]),
-            (&SLEEP, [-11.92, -20.24, -17.52, -22.83, -36.13, -10.65]),
+            (&HIPHOP, [-13.00, -18.20, -16.48, -20.57, -35.52, -11.99]),
+            (&SLEEP, [-11.92, -20.24, -17.52, -22.83, -36.84, -10.65]),
         ];
         let sr = SAMPLE_RATE;
         let mut off = Vec::new();
@@ -1354,5 +1332,64 @@ mod tests {
             }
         }
         assert!(off.is_empty(), "lanes off their whole-lane level: {off:#?}");
+    }
+
+    /// The strongest steady line in `buf` from 40 to 200 Hz: its bin's
+    /// power, summed over `buf`'s whole frames of 2¹⁶, in dB over the median
+    /// of the bins within 10 Hz of it.
+    fn steady_line_db(buf: &[f32], sr: u32) -> f64 {
+        const FRAME: usize = 1 << 16;
+        let tw = crate::dsp::twiddles::<f64>(FRAME);
+        let mut power = vec![0.0f64; FRAME / 2];
+        for frame in buf.as_chunks::<FRAME>().0 {
+            let mut re: Vec<f64> = frame.iter().map(|&v| f64::from(v)).collect();
+            let mut im = vec![0.0; FRAME];
+            crate::dsp::fft(&mut re, &mut im, &tw, false);
+            for (p, (r, i)) in power.iter_mut().zip(re.iter().zip(&im)) {
+                *p += r * r + i * i;
+            }
+        }
+        let bin = |hz: f64| (hz * FRAME as f64 / f64::from(sr)).round() as usize;
+        let reach = bin(10.0);
+        (bin(40.0)..=bin(200.0))
+            .map(|k| {
+                let mut around = power[k - reach..=k + reach].to_vec();
+                around.sort_by(f64::total_cmp);
+                10.0 * (power[k] / around[reach]).log10()
+            })
+            .fold(f64::NEG_INFINITY, f64::max)
+    }
+
+    #[test]
+    fn the_texture_sounds_no_pitch_in_either_chain() {
+        // everything pitched is the score's, in its song's key, so a fixed
+        // line in the bed sits off every key but its own; a bed of noise
+        // reads its bins' scatter, a few dB, and the bound sits well over
+        // that (opinion)
+        const LINE_DB: f64 = 12.0;
+        let sr = SAMPLE_RATE;
+        let texture = Lane::Texture as usize;
+        let mut lines = Vec::new();
+        for style in crate::style::STYLES {
+            for seed in [0, 7] {
+                let score = crate::compose::compose(style, seed);
+                let whole =
+                    crate::synth::render_lane(&score, Lane::Texture, &mut NoiseStream::new(9));
+                let mut run = Schedule::plain(seed, 0, sr);
+                run.start_song_at(controls(style), UNITY);
+                let stream = lanes(&mut run, whole.len()).swap_remove(texture);
+                for (chain, buf) in [("whole-lane", whole), ("stream", stream)] {
+                    lines.push((
+                        format!("{style:?} seed {seed} {chain}"),
+                        steady_line_db(&buf, sr),
+                    ));
+                }
+            }
+        }
+        // a bed too short for a frame, or silent, reads no line at all
+        let off: Vec<_> = (lines.iter())
+            .filter(|(_, db)| !(db.is_finite() && *db <= LINE_DB))
+            .collect();
+        assert!(off.is_empty(), "the texture sounds a line: {lines:#?}");
     }
 }

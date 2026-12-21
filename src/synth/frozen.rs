@@ -514,14 +514,6 @@ mod tests {
             seam <= body_median * 8.0,
             "wrap must read as adjacent samples: seam {seam} vs median {body_median}"
         );
-        let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
-        let w = n_samples(0.01);
-        let head = rms(&tex[..w]);
-        let tail = rms(&tex[n - w..]);
-        assert!(
-            (head - tail).abs() <= 0.10 * head.max(tail),
-            "no level step across the wrap: head {head:.5} vs tail {tail:.5}"
-        );
         let kt = NIGHT_BED.ducks()[2];
         let i = n_samples(kt);
         let w = n_samples(0.05);

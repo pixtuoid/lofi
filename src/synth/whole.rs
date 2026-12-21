@@ -38,23 +38,6 @@ pub(crate) const CRACKLE_POPS_PER_SEC: f32 = 0.18;
 pub(crate) const HISS_HZ: f32 = 3800.0;
 pub(crate) const HISS_LEVEL: f32 = 0.010;
 
-/// The room hum's pitch, and the rate its level swells at.
-pub(crate) const HUM_HZ: f32 = 90.0;
-pub(crate) const HUM_SWELL_HZ: f32 = 0.4;
-
-/// The faint warm room hum under the hiss, at the hum's and its swell's
-/// phases in radians: the caller keeps the clock, since the whole-lane beds'
-/// f32 clock is ratified and a song's outruns f32.
-pub(crate) fn room_tone(hum: f32, swell: f32) -> f32 {
-    hum.sin() * (1.0 + 0.2 * swell.sin()) * 0.006
-}
-
-/// [`room_tone`] `t` seconds into a whole-lane bed.
-fn bed_room_tone(t: f32) -> f32 {
-    let tau = std::f32::consts::TAU;
-    room_tone(tau * HUM_HZ * t, tau * HUM_SWELL_HZ * t)
-}
-
 /// One vinyl-crackle pop at `sr`, and the gain it mixes in at.
 pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> (Vec<f32>, f32) {
     let pn = samples_at(0.003 + 0.004 * rng.unit(), sr);
@@ -65,9 +48,9 @@ pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> (Vec<f32>, f32) {
     (pop, 0.03 + 0.06 * rng.unit())
 }
 
-/// The vinyl/room texture bed: tape hiss + a faint warm room hum + sparse soft
-/// crackle. Its crackle draws from the caller's stream ON PURPOSE — unpitched, so
-/// variation is a feature; everything melodic comes from the [`Score`].
+/// The vinyl/room texture bed: tape hiss + sparse soft crackle. Its crackle
+/// draws from the caller's stream ON PURPOSE — unpitched, so variation is a
+/// feature; everything melodic comes from the [`Score`].
 pub(crate) fn texture_bed(rng: &mut NoiseStream) -> Staged {
     let n = BED_LOOP_SAMPLES;
     let mut buf = room_bed(n, n, rng);
@@ -84,15 +67,13 @@ const TEXTURE_PEAK: f32 = 0.45;
 /// The latest a crackle pop starts, before the bed's end.
 const LAST_POP_BEFORE_END_S: f32 = 0.01;
 
-/// The room's bed: `total` samples of hiss over the room tone, then the
-/// crackle's pops over its first `n`, drawn from `rng` in that order.
+/// The room's bed: `total` samples of hiss, then the crackle's pops over its
+/// first `n`, drawn from `rng` in that order.
 fn room_bed(n: usize, total: usize, rng: &mut NoiseStream) -> Vec<f32> {
     let raw: Vec<f32> = (0..total).map(|_| rng.norm()).collect();
-    let hiss = lowpass(&raw, HISS_HZ);
-    let mut buf: Vec<f32> = hiss
+    let mut buf: Vec<f32> = lowpass(&raw, HISS_HZ)
         .iter()
-        .enumerate()
-        .map(|(i, hiss)| hiss * HISS_LEVEL + bed_room_tone(i as f32 / SR))
+        .map(|hiss| hiss * HISS_LEVEL)
         .collect();
     let n_pops = (n as f32 / SR * CRACKLE_POPS_PER_SEC) as usize;
     for _ in 0..n_pops {
@@ -219,11 +200,12 @@ fn night_room_bed(loop_secs: f32, rng: &mut NoiseStream) -> Vec<f32> {
     // CONTINUATION of the tail into the head; a head-only crossfade of unrelated
     // content leaves the discontinuity in place
     let mut buf = room_bed(n, n + f, rng);
-    // CORRELATED content (the pre-roll continues the same stream), so a linear
-    // blend suffices — no equal-power law needed
+    // the pre-roll continues the tail, but it and the head are unrelated
+    // noise, whose powers add, so an equal-power blend holds the level that a
+    // linear one dips
     for j in 0..f {
-        let a = j as f32 / f as f32;
-        buf[j] = buf[n + j] * (1.0 - a) + buf[j] * a;
+        let a = j as f32 / f as f32 * std::f32::consts::FRAC_PI_2;
+        buf[j] = buf[n + j] * a.cos() + buf[j] * a.sin();
     }
     buf.truncate(n);
     buf
@@ -540,6 +522,30 @@ mod tests {
         let night = night_room_bed(loop_s, &mut NoiseStream::new(4));
         let staged = night_texture_core(loop_s, &[], &mut NoiseStream::new(4));
         assert_eq!(staged.gains, [TEXTURE_PEAK / peak(&night), 1.0], "night");
+    }
+
+    /// The night bed's splice holds the bed's level: its window reads as
+    /// loud as the window after it. One seed's noise scatters more than a
+    /// step would, so the median over seeds reads it.
+    #[test]
+    fn the_night_beds_splice_holds_its_level() {
+        // ln of the level's ratio; a linear blend of the unrelated pre-roll
+        // and head dips it about 0.2 (opinion: the bound between)
+        const STEP: f32 = 0.1;
+        let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
+        let f = n_samples(NIGHT_TEXTURE_SPLICE_S);
+        let mut steps: Vec<f32> = (0..16)
+            .map(|seed| {
+                let bed = night_room_bed(score::night_loop_secs(), &mut NoiseStream::new(seed));
+                (rms(&bed[..f]) / rms(&bed[f..2 * f])).ln()
+            })
+            .collect();
+        steps.sort_by(f32::total_cmp);
+        let median = f32::midpoint(steps[7], steps[8]);
+        assert!(
+            median.abs() <= STEP,
+            "the splice steps the level: {median:.3}"
+        );
     }
 
     /// The whole lane plays its song's kit, not the voices' own.
