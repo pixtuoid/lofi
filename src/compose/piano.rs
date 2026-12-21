@@ -80,7 +80,7 @@ impl PianoPart {
 
 #[cfg(test)]
 mod tests {
-    use super::super::OCTAVE;
+    use super::super::{OCTAVE, muddy};
     use super::*;
 
     /// A song's piano part over a loop at `fills`, its bars' chords and its
@@ -181,6 +181,29 @@ mod tests {
                         .filter(|(slot, _)| slot % STEPS_PER_BEAT != 0)
                         .count();
                     assert_eq!(off, want, "seed {seed} bar {bar} at {share}");
+                }
+            }
+        }
+    }
+
+    /// No two keys a piano holds at once sound muddy, the pedal holding the
+    /// left hand's shell under the right hand's tones: the chords' voicing
+    /// floor keeps both hands clear, and a hand that reached under it would
+    /// not be.
+    #[test]
+    fn no_two_keys_a_piano_holds_sound_muddy() {
+        for seed in 0..64 {
+            let (notes, _, _) = part(Spread::between(1.0, 1.0), seed);
+            for (i, a) in notes.iter().enumerate() {
+                for b in &notes[i + 1..] {
+                    let together = a.at < b.at + b.dur && b.at < a.at + a.dur;
+                    assert!(
+                        !(together && muddy(a.midi, b.midi)),
+                        "seed {seed}: {} and {} at {}s",
+                        a.midi,
+                        b.midi,
+                        b.at
+                    );
                 }
             }
         }
