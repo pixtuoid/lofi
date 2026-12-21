@@ -250,9 +250,10 @@ fn forward_spectrum(buf: &[f32], sr: u32) -> (Vec<f32>, Vec<f32>, Twiddles, f32)
     (re, im, tw, sr as f32 / n as f32)
 }
 
-/// Mirror-aware frequency of FFT bin `k` in an `n`-point spectrum: bins above
-/// `n/2` are NEGATIVE frequencies, folded back to `n − k`. A copy that drops the
-/// fold band-passes the wrong half of the spectrum.
+/// The frequency of FFT bin `k` in an `n`-point spectrum, bins above `n/2`
+/// folded back to `n − k`. [`spectrum`]'s bins stop at `n/2`, so only
+/// [`shaped_noise_loop`]'s gains reach past it, where the fold mirrors the
+/// band under Nyquist for its smoothing to read.
 fn bin_freq(k: usize, n: usize, hz_per_bin: f32) -> f32 {
     (if k <= n / 2 { k } else { n - k }) as f32 * hz_per_bin
 }
@@ -701,6 +702,15 @@ mod tests {
         let killed = bandpass_at(&t, hz - 200.0, hz - 20.0, sr);
         assert!(rms(&kept) > 0.5, "in-band tone survives at {sr}");
         assert!(rms(&killed) < 0.01, "out-of-band tone dies at {sr}");
+        // the band runs from lo_hz up to hi_hz, both included: the tone sits
+        // on its bin, so an edge on it keeps it whole or drops it whole
+        for (lo, hi) in [(hz - 20.0, hz), (hz, hz + 20.0)] {
+            let edge = bandpass_at(&t, lo, hi, sr);
+            assert!(
+                rms(&edge) > 0.5,
+                "a tone on the band's edge survives, {lo}-{hi} Hz"
+            );
+        }
     }
 
     /// A bin the band drops is gone, even one whose sum overflowed, which
@@ -766,6 +776,49 @@ mod tests {
             rms(&warped) > 0.9 * rms(&tone),
             "warble must not lose power"
         );
+    }
+
+    /// Each `(hz, dev)` pair moves the read head `dev·SR/(2π·hz)` samples at
+    /// `hz`, as the doc says: a ramp read back is the head's own position,
+    /// since linear interpolation is exact on a line.
+    #[test]
+    fn warp_resample_moves_the_read_head_by_each_pairs_excursion() {
+        let n = SAMPLE_RATE as usize;
+        let ramp: Vec<f32> = (0..n).map(|i| i as f32).collect();
+        let warps = [(0.7, 0.0025), (8.0, 0.0006)];
+        let read = warp_resample(&ramp, &warps);
+        let sr = f64::from(SAMPLE_RATE);
+        // two f32 steps at the ramp's top: the head sums in f32, and the read
+        // rounds once more
+        let within = 2.0 * f64::from(f32::EPSILON) * n as f64;
+        for (i, &got) in read.iter().enumerate() {
+            let head = i as f64
+                + (warps.iter())
+                    .map(|&(hz, dev)| {
+                        let (hz, dev) = (f64::from(hz), f64::from(dev));
+                        let tau = std::f64::consts::TAU;
+                        dev * sr / (tau * hz) * (tau * hz * i as f64 / sr).sin()
+                    })
+                    .sum::<f64>();
+            let want = head.clamp(0.0, (n - 1) as f64);
+            assert!(
+                (f64::from(got) - want).abs() < within,
+                "frame {i}: read {got}, not {want}"
+            );
+        }
+    }
+
+    /// Each output averages the `window / 2` inputs either side of it, fewer
+    /// where the buffer ends: the doc's span, which [`EDGE_SMOOTHING_HZ`]
+    /// sizes.
+    #[test]
+    fn a_moving_average_spans_half_its_window_each_side() {
+        let x = [0.0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0];
+        let want = [0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0];
+        assert_eq!(moving_average(&x, 4), want);
+        let x = [4.0, 0.0, 0.0, 0.0, 0.0];
+        let want = [4.0 / 3.0, 1.0, 0.8, 0.0, 0.0];
+        assert_eq!(moving_average(&x, 4), want);
     }
 
     /// The octave edges a fingerprint reads power shares between, in Hz.
