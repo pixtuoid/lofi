@@ -1596,9 +1596,10 @@ mod tests {
     }
 
     /// The snare's shell rings over the kick's knock and its wires reach past
-    /// 4 kHz, where the playlist's snares sit (the PR that set them holds
-    /// their spectrum, and the recorded kit's): the recorded kit's shell rang
-    /// in the knock, and its wires stopped short of 4 kHz.
+    /// 4 kHz, as the playlist's snares' do (the PR that set them holds their
+    /// spectrum, and the untuned snare's): the recorded kit's modes, untuned,
+    /// rang in the knock, and wires cut at 48 dB an octave past 2.2 kHz
+    /// stopped short of 4 kHz.
     #[test]
     fn a_snare_is_clear_of_the_knock_and_its_wires_reach_the_top() {
         let snare = drum_hit(
@@ -1608,8 +1609,8 @@ mod tests {
             SAMPLE_RATE,
         );
         let (knock, top) = (band_db(&snare, KNOCK_HZ), band_db(&snare, (4000.0, 8000.0)));
-        // a hundredth and a thousandth, each well clear of the recorded
-        // kit's (opinion)
+        // a hundredth and a thousandth, each well clear of the untuned
+        // snare's (opinion)
         assert!(knock < -20.0, "{knock:.1} dB in the knock");
         assert!(top > -30.0, "{top:.1} dB at 4-8 kHz");
     }
