@@ -1261,10 +1261,13 @@ mod tests {
         let levels: Vec<f64> = NOTES
             .map(|midi| mean_square_db(&guitar_note(midi, 0.9, 0.6, SAMPLE_RATE)))
             .collect();
+        // a step between two notes leaves each half of it off its
+        // neighbours' midpoint
+        let half_step = STEP_DB / 2.0;
         for (midi, three) in NOTES.skip(1).zip(levels.windows(3)) {
             let between = f64::midpoint(three[0], three[2]);
             assert!(
-                (three[1] - between).abs() < STEP_DB,
+                (three[1] - between).abs() < half_step,
                 "MIDI {midi}: {:.2} dB, its neighbours' midpoint {between:.2} dB",
                 three[1]
             );
