@@ -233,6 +233,22 @@ impl Score {
         self.comp_instrument.name()
     }
 
+    /// Display names of the instruments this score's style draws its lead
+    /// from, every one its pool holds, drawn or not.
+    pub fn lead_pool_names(&self) -> Vec<&'static str> {
+        (self.style.writing.lead.instruments.iter())
+            .map(|&(instrument, _)| instrument.name())
+            .collect()
+    }
+
+    /// Display names of the instruments this score's style draws its comp
+    /// from, every one its pool holds, drawn or not.
+    pub fn comp_pool_names(&self) -> Vec<&'static str> {
+        (self.style.writing.comp.instruments.iter())
+            .map(|&(instrument, _)| instrument.name())
+            .collect()
+    }
+
     /// The name of the style this score was written in.
     pub fn style_name(&self) -> &'static str {
         self.style.name

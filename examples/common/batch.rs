@@ -212,7 +212,8 @@ pub(crate) struct Timeline {
 }
 
 /// `verdict.py`'s `MIN_UNTIED`, which `test_verdict.py` reads here: the
-/// untied pairs a change to one style reaches in each group that plays it.
+/// untied pairs a change to one instrument alone reaches in each group that
+/// plays it.
 pub(crate) const JUDGE_MIN_UNTIED: usize = 7;
 
 /// The songs over which a style draws every instrument its lead's and its
@@ -233,12 +234,6 @@ fn working_room(start: u64) -> Tier {
 /// The sweeps the judge batch plays, each a group of its own: those only a
 /// listener can judge, which no closed-form test pins.
 const JUDGE_SWEEPS: [Sweep; 2] = [Sweep::Twilight, Sweep::Rain];
-
-/// The seeds each take of a judged sweep plays: a take holds one style, as
-/// the twilight sweep's do one each, so a change to one style alone still
-/// reaches [`JUDGE_MIN_UNTIED`]; the room above it is for the pairs a change
-/// leaves tied (opinion).
-const JUDGE_SWEEP_SEEDS: u64 = 12;
 
 /// The lanes' noise seed: any fixed value, so a take renders alike on every run
 /// and a base and a candidate render differ only by their change.
@@ -463,14 +458,25 @@ impl Batch {
                     });
                     std::iter::once(lead).chain(rooms)
                 });
-                // each take its own seeds, so its group holds each seed once
+                // a sweep's take plays its style's lead and comp, so it plays
+                // the larger of their floors, from a start of its own that no
+                // pool's weights move: a floor's change adds or drops songs at
+                // its own take's end alone, renaming no other take, and as a
+                // floor never passes POOL_SEEDS its group holds each seed once
                 let sweeps = JUDGE_SWEEPS.into_iter().flat_map(move |sweep| {
-                    (0..sweep.starts().len()).map(move |sweep_start| Batch {
-                        sweep: Some(sweep),
-                        sweep_start,
-                        seeds: JUDGE_SWEEP_SEEDS,
-                        start: sweep_start as u64 * JUDGE_SWEEP_SEEDS,
-                        ..at
+                    (0..sweep.starts().len()).map(move |sweep_start| {
+                        let take = Batch {
+                            sweep: Some(sweep),
+                            sweep_start,
+                            start: sweep_start as u64 * POOL_SEEDS,
+                            ..at
+                        };
+                        let floor = |part| take.floor_seeds(take.start, part);
+                        Batch {
+                            seeds: floor(Score::lead_instrument_name)
+                                .max(floor(Score::comp_instrument_name)),
+                            ..take
+                        }
                     })
                 });
                 tiers.chain(sweeps).collect()
@@ -904,16 +910,38 @@ mod tests {
         assert!(parsed("--style", "day").is_err());
     }
 
-    /// The lead sings alone at empty; the comp plays in the working rooms.
+    /// The lead sings alone at empty and the comp plays in the working rooms;
+    /// a sweep's take plays both, as many seeds as the part that needs more.
     #[test]
     fn the_judge_batch_gives_every_instrument_the_floor_where_it_plays_and_no_more() {
+        /// A part's name, the instrument a score draws for it, and its pool.
+        type Part = (
+            &'static str,
+            fn(&Score) -> &'static str,
+            fn(&Score) -> Vec<&'static str>,
+        );
+        /// The first instrument of `part`'s pool that fewer than
+        /// [`JUDGE_MIN_UNTIED`] of `run`'s `seeds` play: the pool's own, so one
+        /// it holds but never draws is short too.
+        fn short(run: &Batch, (_, drawn, pool): Part, seeds: &[u64]) -> Option<&'static str> {
+            // a score is its style's and its seed's, whatever the room
+            let played: Vec<&str> = seeds.iter().map(|&seed| drawn(&run.score(seed))).collect();
+            (pool(&run.score(seeds[0])).into_iter())
+                .find(|v| played.iter().filter(|&w| w == v).count() < JUDGE_MIN_UNTIED)
+        }
         let judge = parsed("--batch", "judge").expect("the batch parses").runs();
-        let parts: [(&str, fn(&Score) -> &'static str, &[Tier]); 2] = [
-            ("lead", Score::lead_instrument_name, &[Tier::Empty]),
-            ("comp", Score::comp_instrument_name, &WORKING_ROOMS),
+        let parts: [(Part, &[Tier]); 2] = [
+            (
+                ("lead", Score::lead_instrument_name, Score::lead_pool_names),
+                &[Tier::Empty],
+            ),
+            (
+                ("comp", Score::comp_instrument_name, Score::comp_pool_names),
+                &WORKING_ROOMS,
+            ),
         ];
         for (style, (name, _)) in STYLES.iter().enumerate() {
-            for (part, instrument, rooms) in parts {
+            for (part @ (part_name, ..), rooms) in parts {
                 let runs: Vec<&Batch> = (judge.iter())
                     .filter(|run| {
                         run.style == style && run.sweep.is_none() && rooms.contains(&run.tier())
@@ -921,29 +949,25 @@ mod tests {
                     .collect();
                 let mut seeds: Vec<u64> = runs.iter().flat_map(|run| run.seeds()).collect();
                 seeds.sort_unstable();
-                // a score is its style's and its seed's, whatever the room
-                let counts = |seeds: &[u64]| {
-                    let mut counts = BTreeMap::new();
-                    for &seed in seeds {
-                        *counts.entry(instrument(&runs[0].score(seed))).or_insert(0) += 1;
-                    }
-                    counts
-                };
-                // every instrument the style draws over far more seeds than
-                // the batch has
-                let pool = counts(&(seeds[0]..seeds[0] + POOL_SEEDS).collect::<Vec<_>>());
-                let short = |counts: &BTreeMap<&str, usize>| {
-                    (pool.keys())
-                        .find(|v| counts.get(*v).is_none_or(|&n| n < JUDGE_MIN_UNTIED))
-                        .copied()
-                };
-                assert_eq!(short(&counts(&seeds)), None, "{name}'s {part}");
+                assert_eq!(short(runs[0], part, &seeds), None, "{name}'s {part_name}");
                 // one seed fewer would leave one short, so no pair is spare
                 assert!(
-                    short(&counts(&seeds[..seeds.len() - 1])).is_some(),
-                    "{name}'s {part} has spare seeds"
+                    short(runs[0], part, &seeds[..seeds.len() - 1]).is_some(),
+                    "{name}'s {part_name} has spare seeds"
                 );
             }
+        }
+        for run in judge.iter().filter(|run| run.sweep.is_some()) {
+            let take = (run.group_name(), run.mix_name());
+            let seeds: Vec<u64> = run.seeds().collect();
+            for (part @ (part_name, ..), _) in parts {
+                assert_eq!(short(run, part, &seeds), None, "{take:?}'s {part_name}");
+            }
+            assert!(
+                (parts.iter())
+                    .any(|&(part, _)| short(run, part, &seeds[..seeds.len() - 1]).is_some()),
+                "{take:?} has spare seeds"
+            );
         }
     }
 
@@ -1005,10 +1029,6 @@ mod tests {
                 .filter(|run| run.sweep == Some(sweep))
                 .collect();
             assert_eq!(runs.len(), sweep.starts().len(), "{sweep:?}'s takes");
-            assert!(
-                (runs.iter()).all(|run| run.seeds().count() as u64 == JUDGE_SWEEP_SEEDS),
-                "{sweep:?}'s seeds per take"
-            );
         }
         assert!(
             judge
@@ -1035,21 +1055,6 @@ mod tests {
             seeds.sort_unstable();
             seeds.dedup();
             assert_eq!(seeds.len(), all, "{group} plays a seed twice");
-        }
-    }
-
-    #[test]
-    fn a_change_to_one_style_alone_reaches_the_floor_in_every_group_that_plays_it() {
-        let judge = parsed("--batch", "judge").expect("the batch parses").runs();
-        let mut takes: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-        for run in &judge {
-            for seed in run.seeds() {
-                let style = run.score(seed).style_name();
-                *takes.entry((run.group_name(), style)).or_insert(0) += 1;
-            }
-        }
-        for ((group, style), n) in takes {
-            assert!(n >= JUDGE_MIN_UNTIED, "{group} plays {n} {style} takes");
         }
     }
 
