@@ -89,15 +89,12 @@ class Keys(unittest.TestCase):
         (self.code[0] / "scripts.py").rename(self.code[1] / "scripts.py")
         self.assertNotEqual(self.key(), before)
 
-    def test_another_selection_of_a_corpus_or_environment_moves_the_key_and_their_order_doesnt(self):
+    def test_another_environment_or_batch_moves_the_key(self):
         key = self.key()
-        manifests = {"hiphop": b'{"tracks": [1]}', "sleep": b'{"tracks": [2]}'}
         installed = ["3.12.15", "torch==2.14.1"]
-        before = verdict_key(key, manifests, installed)
-        self.assertEqual(verdict_key(key, dict(reversed(manifests.items())), installed), before)
-        self.assertNotEqual(verdict_key(key, {**manifests, "sleep": b'{"tracks": [3]}'}, installed), before)
-        self.assertNotEqual(verdict_key(key, manifests, ["3.12.16", "torch==2.14.1"]), before)
-        self.assertNotEqual(verdict_key("0" * 64, manifests, installed), before)
+        before = verdict_key(key, installed)
+        self.assertNotEqual(verdict_key(key, ["3.12.16", "torch==2.14.1"]), before)
+        self.assertNotEqual(verdict_key("0" * 64, installed), before)
 
 
 # a record `summary` reads, a reference name and path in it

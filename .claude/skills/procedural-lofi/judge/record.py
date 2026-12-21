@@ -47,9 +47,10 @@ def written(path, write):
 
 def batch_key(root, paired, sent, code):
     """The key a verdict on `root`'s pairs `paired` is kept under, before its
-    corpora join it (`verdict_key`): the pairs, the ones `sent` and both
+    environment joins it (`verdict_key`): the pairs, the ones `sent` and both
     sides' bytes of each, and every file of the judge under `code`, its
-    directories, bytecode aside, so an edit to the judge scores anew. No
+    directories, bytecode aside, so an edit to the judge scores anew, one to
+    the corpus each style's pin (`corpus.MANIFESTS`) names among them. No
     COMMIT is in it: a head that renders the same bytes at a new commit reads
     the verdict they already have."""
     takes = {}
@@ -72,12 +73,10 @@ def environment():
     return [platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
 
 
-def verdict_key(key, manifests, installed):
-    """`batch_key`'s `key` joined by each style's corpus `manifests` holds
-    as bytes and the `environment` `installed`, so another selection of a
-    corpus, or another environment, scores anew."""
-    digests = {style: sha256(manifest) for style, manifest in manifests.items()}
-    return sha256(json.dumps({"batch": key, "manifests": digests, "environment": installed}, sort_keys=True).encode())
+def verdict_key(key, installed):
+    """`batch_key`'s `key` joined by the `environment` `installed`, so another
+    environment scores anew."""
+    return sha256(json.dumps({"batch": key, "environment": installed}, sort_keys=True).encode())
 
 
 def summary(record):

@@ -211,9 +211,6 @@ class Judging(unittest.TestCase):
                 x = np.random.default_rng(i).standard_normal((SR, 2)) / 8
                 sf.write(self.batch / side / name, x * gain, SR, subtype="PCM_16")
         self.refs = Path(self.dir.name) / "refs"
-        for style in self.FAD:
-            (self.refs / style).mkdir(parents=True)
-            (self.refs / style / "manifest.json").write_text(json.dumps({"tracks": [style]}))
         self.verdicts = Path(self.dir.name) / "verdicts"
         # each `Fad` built, by its corpus's style, with the takes' level it got
         self.levels = {}
@@ -261,19 +258,6 @@ class Judging(unittest.TestCase):
         kept = json.loads((self.batch / RECORD).read_text())
         self.assertEqual(kept["commits"], {"base": "1" * 40, "cand": "1" * 40})
         self.assertEqual({**kept, "commits": first["commits"]}, first)
-
-    def test_another_corpus_selection_scores_anew(self):
-        self.run_judge()
-        (self.refs / "sleep" / "manifest.json").write_text(json.dumps({"tracks": ["other"]}))
-        self.assertEqual(self.run_judge(), len(self.FAD))
-
-    def test_another_selection_of_a_corpus_nothing_scored_reads_keeps_the_verdict(self):
-        # hiphop's takes alike on both sides, so sleep's alone is scored
-        for name in self.NAMES[:2]:
-            (self.batch / "cand" / name).write_bytes((self.batch / "base" / name).read_bytes())
-        self.assertEqual(self.run_judge(), 1)
-        (self.refs / "hiphop" / "manifest.json").write_text(json.dumps({"tracks": ["other"]}))
-        self.assertEqual(self.run_judge(), 0)
 
     def test_the_summary_a_pr_body_carries_is_written_beside_the_record(self):
         self.run_judge()

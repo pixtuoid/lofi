@@ -55,10 +55,17 @@ class Verified(unittest.TestCase):
                 verified(root)
 
     def test_a_corpus_not_its_styles_is_refused_whatever_its_tracks(self):
-        for case, pins in {"another manifest": {"sleep": sha(b"another")}, "a style with none": {}}.items():
+        cases = {
+            "another manifest": ({"sleep": sha(b"another")}, True),
+            "a style with none": ({}, True),
+            "a style with none, and no manifest": ({}, False),
+        }
+        for case, (pins, manifest) in cases.items():
             with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
                 root = self.corpus(tmp, {"a.flac": b"a"}, {"a.flac": b"a"})
-                with mock.patch.dict(corpus.MANIFESTS, pins, clear=True), self.assertRaisesRegex(SystemExit, "isn't sleep's"):
+                if not manifest:
+                    (root / corpus.MANIFEST).unlink()
+                with mock.patch.dict(corpus.MANIFESTS, pins, clear=True), self.assertRaisesRegex(SystemExit, "^sleep's manifest isn't"):
                     verified(root)
 
     def test_run_as_a_script_it_lists_each_tracks_path(self):

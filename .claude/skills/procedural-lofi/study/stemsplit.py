@@ -12,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "judge"))
-from corpus import digest, verified
+from corpus import MANIFESTS, digest, verified
 from record import identity
 
 # what decides a stem's samples beside its audio: the code that splits it,
@@ -27,17 +27,19 @@ ID = identity(SOURCES)
 # reads only stems split its own way. A cache: deleting it costs a split
 STORE = Path.home() / ".cache" / "lofi-stems" / ID
 # what `split.py` writes into the directory it is given, the one each reader
-# of the stems is given: the split's ID and each track's stems by key, a
-# reference's `STYLE-NNN`, its manifest index, and a take's `take-NAME`
+# of the stems is given: the split's ID, the pin of the corpus it split, and
+# each track's stems by key, a reference's `STYLE-NNN`, its manifest index,
+# and a take's `take-NAME`
 INDEX = "stems.json"
 # each stem's power, which its split records beside it
 POWERS = "powers.json"
 
 
-def written_index(directory, stems):
-    """Writes `directory`'s `INDEX`: the split's `ID` and each key's stems
-    directory, as `stems` holds them."""
-    index = {"split_id": ID, "stems": {key: str(root) for key, root in sorted(stems.items())}}
+def written_index(directory, corpus, stems):
+    """Writes `directory`'s `INDEX`: the split's `ID`, `corpus`, the pin
+    (`corpus.MANIFESTS`) of the corpus it split, None for takes alone, and
+    each key's stems directory, as `stems` holds them."""
+    index = {"split_id": ID, "corpus": corpus, "stems": {key: str(root) for key, root in sorted(stems.items())}}
     (directory / INDEX).write_text(json.dumps(index, indent=0) + "\n")
 
 
@@ -46,6 +48,12 @@ def indexed(directory):
     holds."""
     index = json.loads((directory / INDEX).read_text())
     return index["split_id"], {key: Path(root) for key, root in index["stems"].items()}
+
+
+def indexed_corpus(directory):
+    """The pin of the corpus `directory`'s split verified, as `INDEX` holds
+    it, so the targets measured there name the corpus they came from."""
+    return json.loads((directory / INDEX).read_text())["corpus"]
 
 
 def picked(stems, prefix):
@@ -68,9 +76,9 @@ def corpus_tracks(corpus):
 
 
 def requested(argv):
-    """The DIR `split.py`'s arguments `argv` name and each track they name by
-    its key, its path and its sha256: a corpus's references (`corpus_tracks`)
-    and each take, KEY=WAV."""
+    """The DIR `split.py`'s arguments `argv` name, the pin of the corpus they
+    name, None for none, and each track they name by its key, its path and its
+    sha256: a corpus's references (`corpus_tracks`) and each take, KEY=WAV."""
     ap = argparse.ArgumentParser(prog="split.py", description="Split tracks into stems.")
     ap.add_argument("dir", type=Path, help="where to write the stems' index")
     ap.add_argument("--corpus", type=Path, help="a style's corpus: audio/ and its manifest")
@@ -84,7 +92,7 @@ def requested(argv):
         if (sha := digest(Path(path))) is None:
             sys.exit(f"split.py: {key}'s {path} is no file")
         tracks[key] = (Path(path), sha)
-    return args.dir, tracks
+    return args.dir, MANIFESTS[args.corpus.name] if args.corpus else None, tracks
 
 
 def pending(tracks, store):

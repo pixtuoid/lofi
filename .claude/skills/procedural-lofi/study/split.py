@@ -29,7 +29,7 @@ from stemsplit import STORE, kept, pending, requested, written_index
 
 
 def main():
-    directory, tracks = requested(sys.argv[1:])
+    directory, corpus, tracks = requested(sys.argv[1:])
     STORE.mkdir(parents=True, exist_ok=True)
     model = None
     for sha, (key, path) in pending(tracks, STORE).items():
@@ -38,7 +38,7 @@ def main():
         written(partial, separated(model, path), model.samplerate)
         kept(partial, STORE / sha)
         print(key, flush=True)
-    written_index(directory, {key: STORE / sha for key, (_, sha) in tracks.items()})
+    written_index(directory, corpus, {key: STORE / sha for key, (_, sha) in tracks.items()})
 
 
 if __name__ == "__main__":

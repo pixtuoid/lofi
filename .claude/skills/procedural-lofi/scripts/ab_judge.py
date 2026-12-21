@@ -481,8 +481,7 @@ def main():
         print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
     changed = scored(takes, args.score_identical)
     commits = {side: read_commit(d) for side, d in sides}
-    manifests = {s: (args.refs / s / MANIFEST).read_bytes() for s in {NAME.fullmatch(n)["style"] for n in changed}}
-    kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes.paired, changed, (HERE, JUDGE)), manifests, environment())}.json"
+    kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes.paired, changed, (HERE, JUDGE)), environment())}.json"
     if kept.is_file():
         record = json.loads(kept.read_text())
         print(f"kept: these bytes were judged under this judge, these corpora and this environment ({kept.name}); nothing scored")

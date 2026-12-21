@@ -37,8 +37,8 @@ def verified(corpus):
     """Each track of `corpus` in its manifest's order, its path and sha256,
     once the manifest is its style's and each file matches it; refuses the
     corpus otherwise."""
-    if digest(corpus / MANIFEST) != MANIFESTS.get(corpus.name):
-        sys.exit(f"{corpus}'s manifest isn't {corpus.name}'s (corpus.MANIFESTS); refusing the corpus")
+    if corpus.name not in MANIFESTS or digest(corpus / MANIFEST) != MANIFESTS[corpus.name]:
+        sys.exit(f"{corpus.name}'s manifest isn't the one corpus.MANIFESTS pins; refusing the corpus")
     found = []
     for i, track in enumerate(json.loads((corpus / MANIFEST).read_text())["tracks"]):
         path = corpus / "audio" / track["file"]

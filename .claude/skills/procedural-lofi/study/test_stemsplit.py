@@ -22,6 +22,7 @@ from stemsplit import (
     STORE,
     corpus_tracks,
     indexed,
+    indexed_corpus,
     kept,
     pending,
     picked,
@@ -65,9 +66,10 @@ class Index(unittest.TestCase):
     def test_what_split_writes_is_what_its_readers_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             stems = {"sleep-000": Path("/store/aa"), "take-a": Path("/store/bb")}
-            written_index(Path(tmp), stems)
+            written_index(Path(tmp), "p", stems)
             self.assertTrue((Path(tmp) / INDEX).is_file())
             self.assertEqual(indexed(Path(tmp)), (ID, stems))
+            self.assertEqual(indexed_corpus(Path(tmp)), "p")
 
     def test_picks_the_keys_a_prefix_names_and_refuses_none(self):
         stems = {"sleep-001": None, "take-a": None, "sleep-000": None}
@@ -100,16 +102,19 @@ class Requested(unittest.TestCase):
         track = {"file": "a.flac", "sha256": hashlib.sha256(b"a").hexdigest()}
         (corpus / "manifest.json").write_text(json.dumps({"tracks": [track]}))
         pin = {"sleep": hashlib.sha256((corpus / "manifest.json").read_bytes()).hexdigest()}
-        return corpus, mock.patch.dict("corpus.MANIFESTS", pin)
+        return corpus, pin, mock.patch.dict("corpus.MANIFESTS", pin)
 
     def test_takes_may_follow_the_corpus_as_score_sh_passes_them(self):
         with tempfile.TemporaryDirectory() as tmp:
-            corpus, pinned = self.corpus(tmp)
+            corpus, pin, pinned = self.corpus(tmp)
             take = Path(tmp) / "t.wav"
             take.write_bytes(b"t")
             with pinned:
-                directory, tracks = requested([tmp, "--corpus", str(corpus), f"take-t={take}"])
+                directory, split, tracks = requested([tmp, "--corpus", str(corpus), f"take-t={take}"])
+            alone = requested([tmp, f"take-t={take}"])[1]
         self.assertEqual(directory, Path(tmp))
+        self.assertEqual(split, pin["sleep"])
+        self.assertIsNone(alone)
         self.assertEqual(tracks, {
             "sleep-000": (corpus / "audio" / "a.flac", hashlib.sha256(b"a").hexdigest()),
             "take-t": (take, hashlib.sha256(b"t").hexdigest()),

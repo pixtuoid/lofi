@@ -1,12 +1,12 @@
 {
  "asian": {
   "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "corpus": "7e58dcdceb462f2c13aaab94b3ec56e3eda1620036dffd680254e622ee4ba5c8",
   "locks": {
    "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
    "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
    "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
   },
-  "corpus": "7e58dcdceb462f2c13aaab94b3ec56e3eda1620036dffd680254e622ee4ba5c8",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -318,12 +318,12 @@
  },
  "hiphop": {
   "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "corpus": "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0",
   "locks": {
    "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
    "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
    "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
   },
-  "corpus": "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -635,12 +635,12 @@
  },
  "jazz": {
   "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "corpus": "8457f992d276010ab8272a804f757ae90c604658cd64617b18135f86db8c3bfd",
   "locks": {
    "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
    "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
    "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
   },
-  "corpus": "8457f992d276010ab8272a804f757ae90c604658cd64617b18135f86db8c3bfd",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -852,12 +852,12 @@
  },
  "sleep": {
   "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "corpus": "dfe2674860484455375b6d78c0b2d3864e37e22556849bb27dafb7c322af2795",
   "locks": {
    "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
    "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
    "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
   },
-  "corpus": "dfe2674860484455375b6d78c0b2d3864e37e22556849bb27dafb7c322af2795",
   "layers": {
    "1 harmony": {
     "triads %": [
