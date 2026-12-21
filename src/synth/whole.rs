@@ -573,17 +573,17 @@ mod tests {
         );
     }
 
-    /// Every instrument a style's comp draws plays as loud as its pool's
-    /// first: the stream drives the comp lane's tape at one staged gain for
-    /// them all, so a song's comp, low-passed and driven at that gain, reads
-    /// as loud on each.
+    /// Every instrument a style's comp draws plays, over the style's songs, as
+    /// loud as its pool's first: the stream drives the comp lane's tape at one
+    /// staged gain for them all, so the comp, low-passed and driven at that
+    /// gain, reads as loud on each. A song's register still moves one
+    /// instrument against the other, so the songs' mean is what is bounded.
     #[test]
     fn every_comp_instrument_plays_as_loud_as_its_pools_first() {
         use crate::compose::compose;
         use crate::style::{STYLES, Style};
+        use crate::synth::AUDIBLE_STEP_DB;
         const SONGS: u64 = 12;
-        // under a dB is no step a listener reads between songs (opinion)
-        const STEP_LU: f64 = 1.0;
         let comp = |style: &'static Style, seed, instrument| {
             let [gain_in, _] = style.staging[Lane::Comp as usize];
             let mut score = compose(style, seed);
@@ -610,8 +610,9 @@ mod tests {
                     .map(|seed| comp(style, seed, instrument) - comp(style, seed, *first))
                     .sum::<f64>()
                     / SONGS as f64;
+                // a step of loudness in LU is one of level in dB
                 assert!(
-                    step.abs() < STEP_LU,
+                    step.abs() < AUDIBLE_STEP_DB,
                     "{style:?}'s comp on the {instrument:?} {step:+.2} LU re the {first:?}"
                 );
             }
