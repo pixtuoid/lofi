@@ -5,9 +5,9 @@
 //! chord (the PR that wrote the piano's part holds the stems' measures).
 
 use super::{
-    BEATS_PER_BAR, COMP_LAG, Chord, EIGHTHS_PER_BAR, GEN_LOOP_BARS, Note, SIXTEENTH_BEATS,
-    STEPS_PER_BEAT, SWING_COMP, Spread, chance, chord_tones_in, pick, rolled, shell_of,
-    swing_delay,
+    BEATS_PER_BAR, COMP_LAG, Chord, GEN_LOOP_BARS, Note, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
+    STEPS_PER_BEAT, SWING_COMP, Spread, chance, chord_tones_in, hold_until_restruck, pick, rolled,
+    shell_of, swing_delay,
 };
 use crate::dsp::NoiseStream;
 
@@ -25,9 +25,6 @@ pub(crate) struct PianoPart {
 /// within the stems' (the PR that wrote the piano's part holds their
 /// measures).
 const REACH: u8 = 21;
-
-/// The sixteenths in a bar.
-const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
 
 impl PianoPart {
     /// The part over each bar's chord.
@@ -74,12 +71,7 @@ impl PianoPart {
             // a key rings until it is struck again or the pedal lifts for the
             // next bar's chord (opinion: the pedal changes with the harmony)
             let end = start + bar_s;
-            for i in 0..notes.len() {
-                let next = (notes[i + 1..].iter())
-                    .find(|n| n.midi == notes[i].midi)
-                    .map_or(end, |n| n.at);
-                notes[i].dur = next.min(end) - notes[i].at;
-            }
+            hold_until_restruck(&mut notes, end);
             out.extend(notes);
         }
         out

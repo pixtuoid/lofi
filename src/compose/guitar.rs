@@ -10,7 +10,8 @@
 
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chord, EIGHTHS_PER_BAR, GEN_LOOP_BARS, Note, OCTAVE, SIXTEENTH_BEATS,
-    STEPS_PER_BEAT, SWING_COMP, Spread, VOICING_FLOOR, chance, muddy, shell_of, swing_delay,
+    STEPS_PER_BEAT, SWING_COMP, Spread, VOICING_FLOOR, chance, hold_until_restruck, muddy, shell_of,
+    swing_delay,
 };
 use crate::dsp::NoiseStream;
 
@@ -399,12 +400,7 @@ impl GuitarPart {
             // shape for the next bar's; a shape sounds no pitch twice, so a
             // pitch is its string
             let end = start + bar_s;
-            for i in 0..notes.len() {
-                let next = (notes[i + 1..].iter())
-                    .find(|n| n.midi == notes[i].midi)
-                    .map_or(end, |n| n.at);
-                notes[i].dur = next.min(end) - notes[i].at;
-            }
+            hold_until_restruck(&mut notes, end);
             out.extend(notes);
         }
         out

@@ -112,6 +112,8 @@ pub(super) const BEATS_PER_BAR: f32 = 4.0;
 
 /// Eighth notes in one bar: the comp's and the hats' slots.
 const EIGHTHS_PER_BAR: usize = 8;
+/// Sixteenth notes in one bar: the bass's steps and the piano's slots.
+const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
 
 /// Drum event kinds. The sleep groove plays no open hat (the sleepy register);
 /// the hiphop grooves carry the full kit.
@@ -1495,7 +1497,7 @@ const PICKUP_VELOCITY: Spread = Spread {
 /// Each 16th of a bar from its downbeat, the chance a line's bar starts a
 /// note there: the tracks' mean bass onsets a bar on each, `analyze.py`'s
 /// bass `steps`, as the commit that set it records.
-const BASS_STEP_P: [f32; 16] = [
+const BASS_STEP_P: [f32; SIXTEENTHS_PER_BAR] = [
     0.392, 0.226, 0.122, 0.111, 0.191, 0.119, 0.163, 0.117, 0.210, 0.150, 0.128, 0.133, 0.191,
     0.131, 0.130, 0.125,
 ];
@@ -1654,6 +1656,17 @@ fn rolled(
             dur,
         },
     ]
+}
+
+/// Holds each of a bar's `notes`, in the order struck, until its pitch is
+/// struck again or the bar ends at `end`.
+fn hold_until_restruck(notes: &mut [Note], end: f32) {
+    for i in 0..notes.len() {
+        let next = (notes[i + 1..].iter())
+            .find(|n| n.midi == notes[i].midi)
+            .map_or(end, |n| n.at);
+        notes[i].dur = next.min(end) - notes[i].at;
+    }
 }
 /// The chance a shell's 7th lifts to the 9th.
 const NINTH_P: f32 = 0.2;
