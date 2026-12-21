@@ -1228,9 +1228,16 @@ mod tests {
                 }
             }
             for ((lane, mut got), want) in Lane::ALL.iter().zip(lufs).zip(want) {
+                // the median would hide a seed or two that isn't finite
+                if got.iter().any(|v| !v.is_finite()) {
+                    off.push(format!(
+                        "{style:?} {lane:?}: a seed isn't finite: {got:.2?}"
+                    ));
+                    continue;
+                }
                 got.sort_by(f64::total_cmp);
                 let median = f64::midpoint(got[got.len() / 2 - 1], got[got.len() / 2]);
-                if (median - want).abs() > TOLERANCE_LU || median.is_nan() {
+                if (median - want).abs() > TOLERANCE_LU {
                     off.push(format!("{style:?} {lane:?}: {median:.2} vs {want}"));
                 }
             }

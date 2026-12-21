@@ -213,8 +213,8 @@ fn each_styles_lead_register_is_its_frozen_takes() {
 }
 
 /// A lead sparser than its comp lets the comp take the top line, which then
-/// hops between them: hiphop sings LOFI-BIBLE R10's density, sleep under it
-/// but over its comp's single tones.
+/// hops between them: each style's lead sounds more notes a bar than its comp
+/// strikes eighths, hiphop's at LOFI-BIBLE R10's density and sleep's under it.
 #[test]
 fn a_lead_sings_over_its_comp_and_less_in_sleep() {
     let per_bar = |style, part: fn(&Score) -> usize| {
@@ -222,13 +222,19 @@ fn a_lead_sings_over_its_comp_and_less_in_sleep() {
         notes as f32 / (SWEEP as usize * GEN_LOOP_BARS) as f32
     };
     let lead = |s: &Score| s.sparkle.len();
+    // a rolled shell's two notes and the comp's lag stay inside their eighth
+    let strikes = |s: &Score| {
+        let eighth = s.beat_s() * EIGHTH_BEATS;
+        let eighths: BTreeSet<usize> = s.comp.iter().map(|n| (n.at / eighth) as usize).collect();
+        eighths.len()
+    };
+    for style in STYLES {
+        let (notes, struck) = (per_bar(style, lead), per_bar(style, strikes));
+        assert!(notes > struck, "{style:?}: {notes} against {struck}");
+    }
     let (hiphop, sleep) = (per_bar(&HIPHOP, lead), per_bar(&SLEEP, lead));
-    let sleep_comp = per_bar(&SLEEP, |s| s.comp.len());
     assert!((2.0..=4.0).contains(&hiphop), "{hiphop}");
-    assert!(
-        (sleep_comp..hiphop).contains(&sleep),
-        "{sleep} against {sleep_comp} and {hiphop}"
-    );
+    assert!(sleep < hiphop, "{sleep} against {hiphop}");
 }
 
 /// Two of a bar's lead notes closer than [`MIN_GAP_BEATS`] would smear into one
@@ -280,13 +286,16 @@ fn a_song_draws_its_kit_inside_its_styles_spread() {
     }
 }
 
+/// The seeds a drawn share is counted over, and the band its count keeps to
+/// about its mean, in binomial standard deviations: a biased or misplaced draw
+/// fails, an unlucky sample does not.
+const SHARE_SEEDS: u64 = 400;
+const BAND_SIGMAS: f64 = 3.5;
+
 /// Each instrument in the pool of a style's lead or comp sounds its weight's
 /// share of the style's songs.
 #[test]
 fn every_instrument_draws_its_pools_weight() {
-    const SEEDS: u64 = 400;
-    // ±3.5σ, so a biased or misplaced draw fails but an unlucky sample does not
-    const BAND_SIGMAS: f64 = 3.5;
     type Pool = fn(&Style) -> &'static [(Instrument, u32)];
     type Drawn = fn(&Score) -> Instrument;
     let parts: [(&str, Pool, Drawn); 2] = [
@@ -302,17 +311,17 @@ fn every_instrument_draws_its_pools_weight() {
         ),
     ];
     for style in STYLES {
-        let songs: Vec<Score> = (0..SEEDS).map(|seed| compose(style, seed)).collect();
+        let songs: Vec<Score> = (0..SHARE_SEEDS).map(|seed| compose(style, seed)).collect();
         for (part, pool, drawn) in parts {
             let total: u32 = pool(style).iter().map(|&(_, weight)| weight).sum();
             for &(instrument, weight) in pool(style) {
                 let p = f64::from(weight) / f64::from(total);
                 let n = songs.iter().filter(|s| drawn(s) == instrument).count();
-                let mean = p * SEEDS as f64;
+                let mean = p * SHARE_SEEDS as f64;
                 let sd = (mean * (1.0 - p)).sqrt();
                 assert!(
                     (n as f64 - mean).abs() <= BAND_SIGMAS * sd,
-                    "{}'s {part} drew {instrument:?} {n}/{SEEDS} vs p={p:.2}",
+                    "{}'s {part} drew {instrument:?} {n}/{SHARE_SEEDS} vs p={p:.2}",
                     style.name
                 );
             }
@@ -323,12 +332,9 @@ fn every_instrument_draws_its_pools_weight() {
 #[test]
 fn a_line_starts_its_notes_as_bass_step_p_weighs_each_16th() {
     // a bar's root in its first beat by each 16th's share of that beat's
-    // weights, then each later 16th by its own chance; each band is ±3.5σ
-    // over every bar of `SEEDS` seeds, so a misplaced or misweighted draw fails
-    // but an unlucky sample does not
-    const SEEDS: u64 = 400;
+    // weights, then each later 16th by its own chance, over every bar
     let mut onsets = [0usize; BASS_STEP_P.len()];
-    for seed in 0..SEEDS {
+    for seed in 0..SHARE_SEEDS {
         let s = compose(&HIPHOP, seed);
         let (bar_s, step_s) = (s.bar_s(), s.beat_s() * SIXTEENTH_BEATS);
         let mut first_beat = [0usize; GEN_LOOP_BARS];
@@ -344,13 +350,13 @@ fn a_line_starts_its_notes_as_bass_step_p_weighs_each_16th() {
             "seed {seed}: a bar without one root in its first beat"
         );
     }
-    let bars = (SEEDS as usize * GEN_LOOP_BARS) as f64;
+    let bars = (SHARE_SEEDS as usize * GEN_LOOP_BARS) as f64;
     let first: f32 = BASS_STEP_P[..STEPS_PER_BEAT].iter().sum();
     for (step, (&n, &p)) in onsets.iter().zip(&BASS_STEP_P).enumerate() {
         let p = f64::from(if step < STEPS_PER_BEAT { p / first } else { p });
         let (mean, sd) = (bars * p, (bars * p * (1.0 - p)).sqrt());
         assert!(
-            (n as f64 - mean).abs() <= 3.5 * sd,
+            (n as f64 - mean).abs() <= BAND_SIGMAS * sd,
             "16th {step}: {n} onsets over {bars} bars vs p={p:.3}"
         );
     }
@@ -796,8 +802,10 @@ fn hiphops_comp_plays_rolled_shell_pairs() {
         for pair in s.comp.chunks(2) {
             let (a, b) = (pair[0], pair[1]);
             let roll = b.at - a.at;
+            // a difference of two f32 onsets is off by at most an ulp of the later
+            let ulp = b.at * f32::EPSILON;
             assert!(
-                (0.010..=0.022).contains(&roll),
+                (ROLL.base - ulp..=ROLL.hi() + ulp).contains(&roll),
                 "seed {seed}: shell roll {roll}s outside the hand's range"
             );
             assert!(
