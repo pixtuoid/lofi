@@ -142,7 +142,9 @@ jobs:
   # venv `study/venv.sh` syncs to judge-requirements.txt, so a lock bump that
   # breaks it, a Dependabot PR's included, fails here before it breaks the next
   # verdict. A PR that touches none of it passes, as does main, which reruns
-  # nothing its PR ran, so ci-gate can need it: a skipped job reads red there.
+  # nothing its PR ran, so ci-gate can need it: a skipped job reads red there
+  # ("skipped and cancelled red too",
+  # github.com/pixtuoid/.github/blob/main/.github/actions/require-jobs/action.yml).
   judge-env:
     runs-on: macos-latest
     # the venv's install and the model's download, with room

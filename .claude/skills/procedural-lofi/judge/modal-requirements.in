@@ -1,5 +1,5 @@
-# The Modal client the study's scripts run `modal run` with, hash-locked in
-# modal-requirements.txt.
+# The Modal client whose version the study's scripts run `modal run` at,
+# read from modal-requirements.txt.
 modal==1.7.0
 # the uv the study's image installs with, here so that Dependabot moves it;
 # modal_judge.py reads it from modal-requirements.txt
