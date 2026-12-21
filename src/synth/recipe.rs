@@ -29,8 +29,8 @@ pub(crate) struct PadTone {
 
 impl PadTone {
     /// The swell's gain at its phase in radians: the caller keeps the clock,
-    /// since the whole-lane beds' f32 clock is ratified and a song's outruns
-    /// f32.
+    /// since [`bed_swell`](Self::bed_swell)'s f32 clock is ratified and a
+    /// song's outruns f32.
     pub(crate) fn swell(self, phase: f32) -> f32 {
         1.0 + self.swell_depth * phase.sin()
     }

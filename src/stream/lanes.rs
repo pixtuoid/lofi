@@ -1334,28 +1334,24 @@ mod tests {
         assert!(off.is_empty(), "lanes off their whole-lane level: {off:#?}");
     }
 
-    /// The strongest steady line in `buf` from 40 to 200 Hz: its bin's
-    /// power, summed over `buf`'s whole frames of 2¹⁶, in dB over the median
-    /// of the bins within 10 Hz of it.
-    fn steady_line_db(buf: &[f32], sr: u32) -> f64 {
+    /// The strongest line in `buf`'s mean spectrum: a bin's power, summed
+    /// over `buf`'s whole frames of 2¹⁶, in dB over the median of the bins
+    /// within 10 Hz of it.
+    fn line_db(buf: &[f32], sr: u32) -> f64 {
         const FRAME: usize = 1 << 16;
-        let tw = crate::dsp::twiddles::<f64>(FRAME);
         let mut power = vec![0.0f64; FRAME / 2];
         for frame in buf.as_chunks::<FRAME>().0 {
-            let mut re: Vec<f64> = frame.iter().map(|&v| f64::from(v)).collect();
-            let mut im = vec![0.0; FRAME];
-            crate::dsp::fft(&mut re, &mut im, &tw, false);
+            let (re, im) = crate::audition::transform(frame);
             for (p, (r, i)) in power.iter_mut().zip(re.iter().zip(&im)) {
                 *p += r * r + i * i;
             }
         }
-        let bin = |hz: f64| (hz * FRAME as f64 / f64::from(sr)).round() as usize;
-        let reach = bin(10.0);
-        (bin(40.0)..=bin(200.0))
+        let reach = (10.0 * FRAME as f64 / f64::from(sr)).round() as usize;
+        (reach..FRAME / 2 - reach)
             .map(|k| {
                 let mut around = power[k - reach..=k + reach].to_vec();
-                around.sort_by(f64::total_cmp);
-                10.0 * (power[k] / around[reach]).log10()
+                let (_, median, _) = around.select_nth_unstable_by(reach, f64::total_cmp);
+                10.0 * (power[k] / *median).log10()
             })
             .fold(f64::NEG_INFINITY, f64::max)
     }
@@ -1374,15 +1370,12 @@ mod tests {
             for seed in [0, 7] {
                 let score = crate::compose::compose(style, seed);
                 let whole =
-                    crate::synth::render_lane(&score, Lane::Texture, &mut NoiseStream::new(9));
+                    crate::synth::render_lane(&score, Lane::Texture, &mut NoiseStream::new(seed));
                 let mut run = Schedule::plain(seed, 0, sr);
                 run.start_song_at(controls(style), UNITY);
                 let stream = lanes(&mut run, whole.len()).swap_remove(texture);
                 for (chain, buf) in [("whole-lane", whole), ("stream", stream)] {
-                    lines.push((
-                        format!("{style:?} seed {seed} {chain}"),
-                        steady_line_db(&buf, sr),
-                    ));
+                    lines.push((format!("{style:?} seed {seed} {chain}"), line_db(&buf, sr)));
                 }
             }
         }
