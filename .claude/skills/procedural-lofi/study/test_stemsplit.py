@@ -25,6 +25,7 @@ from stemsplit import (
     kept,
     pending,
     picked,
+    requested,
     written_index,
 )
 
@@ -89,6 +90,34 @@ class Corpus(unittest.TestCase):
                 found = corpus_tracks(corpus)
         self.assertEqual(list(found), ["sleep-000", "sleep-001"])
         self.assertEqual(found["sleep-000"], (corpus / "audio" / "b.flac", tracks[0]["sha256"]))
+
+
+class Requested(unittest.TestCase):
+    def corpus(self, tmp):
+        corpus = Path(tmp) / "sleep"
+        (corpus / "audio").mkdir(parents=True)
+        (corpus / "audio" / "a.flac").write_bytes(b"a")
+        track = {"file": "a.flac", "sha256": hashlib.sha256(b"a").hexdigest()}
+        (corpus / "manifest.json").write_text(json.dumps({"tracks": [track]}))
+        pin = {"sleep": hashlib.sha256((corpus / "manifest.json").read_bytes()).hexdigest()}
+        return corpus, mock.patch.dict("corpus.MANIFESTS", pin)
+
+    def test_takes_may_follow_the_corpus_as_score_sh_passes_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus, pinned = self.corpus(tmp)
+            take = Path(tmp) / "t.wav"
+            take.write_bytes(b"t")
+            with pinned:
+                directory, tracks = requested([tmp, "--corpus", str(corpus), f"take-t={take}"])
+        self.assertEqual(directory, Path(tmp))
+        self.assertEqual(tracks, {
+            "sleep-000": (corpus / "audio" / "a.flac", hashlib.sha256(b"a").hexdigest()),
+            "take-t": (take, hashlib.sha256(b"t").hexdigest()),
+        })
+
+    def test_a_take_that_is_no_file_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(SystemExit, "take-t's .* is no file"):
+            requested([tmp, f"take-t={Path(tmp) / 'missing.wav'}"])
 
 
 class Store(unittest.TestCase):

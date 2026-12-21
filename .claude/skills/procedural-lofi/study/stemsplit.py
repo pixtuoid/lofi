@@ -3,6 +3,7 @@ splits and the index it hands their readers, in the standard library alone so
 `split.py`, every reader of the stems, and the study's tests name the same
 split."""
 
+import argparse
 import json
 import os
 import shutil
@@ -11,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "judge"))
-from corpus import verified
+from corpus import digest, verified
 from record import identity
 
 # what decides a stem's samples beside its audio: the code that splits it,
@@ -64,6 +65,26 @@ def corpus_tracks(corpus):
     """Each reference of `corpus` (`corpus.verified`) by its key,
     `STYLE-NNN`, its manifest index: its path and its sha256."""
     return {f"{corpus.name}-{i:03d}": track for i, track in enumerate(verified(corpus))}
+
+
+def requested(argv):
+    """The DIR `split.py`'s arguments `argv` name and each track they name by
+    its key, its path and its sha256: a corpus's references (`corpus_tracks`)
+    and each take, KEY=WAV."""
+    ap = argparse.ArgumentParser(prog="split.py", description="Split tracks into stems.")
+    ap.add_argument("dir", type=Path, help="where to write the stems' index")
+    ap.add_argument("--corpus", type=Path, help="a style's corpus: audio/ and its manifest")
+    ap.add_argument("takes", nargs="*", metavar="KEY=WAV", help="a take of our own")
+    # the takes follow --corpus, as score.sh passes them
+    # (https://docs.python.org/3/library/argparse.html#intermixed-parsing)
+    args = ap.parse_intermixed_args(argv)
+    tracks = corpus_tracks(args.corpus) if args.corpus else {}
+    for take in args.takes:
+        key, _, path = take.partition("=")
+        if (sha := digest(Path(path))) is None:
+            sys.exit(f"split.py: {key}'s {path} is no file")
+        tracks[key] = (Path(path), sha)
+    return args.dir, tracks
 
 
 def pending(tracks, store):

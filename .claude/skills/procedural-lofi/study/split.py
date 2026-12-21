@@ -18,30 +18,18 @@ track's first split and a card reads the same stems on every run. Stems are
 derived from copyrighted audio: they stay in the store, outside the repo.
 """
 
-import argparse
 import os
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
-from corpus import digest
 from separate import loaded, separated, written
-from stemsplit import STORE, corpus_tracks, kept, pending, written_index
+from stemsplit import STORE, kept, pending, requested, written_index
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Split tracks into stems.")
-    ap.add_argument("dir", type=Path, help="where to write the stems' index")
-    ap.add_argument("--corpus", type=Path, help="a style's corpus: audio/ and its manifest")
-    ap.add_argument("takes", nargs="*", metavar="KEY=WAV", help="a take of our own")
-    args = ap.parse_args()
-    tracks = corpus_tracks(args.corpus) if args.corpus else {}
-    for take in args.takes:
-        key, _, path = take.partition("=")
-        if (sha := digest(Path(path))) is None:
-            sys.exit(f"split.py: {key}'s {path} is no file")
-        tracks[key] = (Path(path), sha)
+    directory, tracks = requested(sys.argv[1:])
     STORE.mkdir(parents=True, exist_ok=True)
     model = None
     for sha, (key, path) in pending(tracks, STORE).items():
@@ -50,7 +38,7 @@ def main():
         written(partial, separated(model, path), model.samplerate)
         kept(partial, STORE / sha)
         print(key, flush=True)
-    written_index(args.dir, {key: STORE / sha for key, (_, sha) in tracks.items()})
+    written_index(directory, {key: STORE / sha for key, (_, sha) in tracks.items()})
 
 
 if __name__ == "__main__":
