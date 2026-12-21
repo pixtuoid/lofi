@@ -221,28 +221,37 @@ fn each_styles_lead_register_is_its_frozen_takes() {
 }
 
 /// A lead sparser than its comp lets the comp take the top line, which then
-/// hops between them: each style's lead sounds more notes a bar than its comp
-/// strikes eighths, hiphop's at LOFI-BIBLE R10's density and sleep's under it.
+/// hops between them: each style's lead sounds more notes a bar than each of
+/// its comps strikes eighths, hiphop's at LOFI-BIBLE R10's density and sleep's
+/// under it.
 #[test]
 fn a_lead_sings_over_its_comp_and_less_in_sleep() {
-    let per_bar = |style, part: fn(&Score) -> usize| {
+    let per_bar = |style, part: &dyn Fn(&Score) -> usize| {
         let notes: usize = (0..SWEEP).map(|seed| part(&compose(style, seed))).sum();
         notes as f32 / (SWEEP as usize * GEN_LOOP_BARS) as f32
     };
     let lead = |s: &Score| s.sparkle.len();
     // a rolled shell's two notes and the comp's lag stay inside their eighth
-    let strikes = |s: &Score| {
-        let eighth = s.beat_s() * EIGHTH_BEATS;
-        let eighths: BTreeSet<usize> = (s.comps[Chair::First as usize].notes.iter())
-            .map(|n| (n.at / eighth) as usize)
-            .collect();
-        eighths.len()
+    let strikes = |chair: Chair| {
+        move |s: &Score| {
+            let eighth = s.beat_s() * EIGHTH_BEATS;
+            let eighths: BTreeSet<usize> = (s.comps[chair as usize].notes.iter())
+                .map(|n| (n.at / eighth) as usize)
+                .collect();
+            eighths.len()
+        }
     };
     for style in STYLES {
-        let (notes, struck) = (per_bar(style, lead), per_bar(style, strikes));
-        assert!(notes > struck, "{style:?}: {notes} against {struck}");
+        let notes = per_bar(style, &lead);
+        for chair in Chair::ALL {
+            let struck = per_bar(style, &strikes(chair));
+            assert!(
+                notes > struck,
+                "{style:?}'s {chair:?} comp: {notes} against {struck}"
+            );
+        }
     }
-    let (hiphop, sleep) = (per_bar(&HIPHOP, lead), per_bar(&SLEEP, lead));
+    let (hiphop, sleep) = (per_bar(&HIPHOP, &lead), per_bar(&SLEEP, &lead));
     assert!((2.0..=4.0).contains(&hiphop), "{hiphop}");
     assert!(sleep < hiphop, "{sleep} against {hiphop}");
 }
