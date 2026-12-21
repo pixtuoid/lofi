@@ -510,7 +510,7 @@ mod tests {
 
     /// The tape adds a line little 3rd harmonic over the line's own, so the
     /// bass lane sounds what its voice is fitted to: the shared drive's tanh
-    /// wrote one 9 dB over it.
+    /// wrote its own over it.
     #[test]
     fn a_lines_tape_adds_little_third() {
         const A1: u8 = 33;
@@ -614,9 +614,10 @@ mod tests {
             else {
                 panic!("the comp plays notes");
             };
-            let notes = voiced_notes(score.loop_secs(), events, recipe(sound).cutoff_hz, voice);
+            let recipe = recipe(sound);
+            let notes = voiced_notes(score.loop_secs(), events, recipe.cutoff_hz, voice);
             let staged: Vec<f32> = notes.iter().map(|v| v * gain_in as f32).collect();
-            crate::audition::gated_lufs(&[&lofi_post(&staged, DRIVE)], SAMPLE_RATE)
+            crate::audition::gated_lufs(&[&lofi_post(&staged, recipe.drive)], SAMPLE_RATE)
         };
         for style in STYLES {
             let [(first, _), rest @ ..] = style.writing.comp.instruments else {

@@ -148,8 +148,8 @@ pub(crate) static HIPHOP: Style = Style {
             peak: 0.8,
         },
         // the tape barely drives a line, whose voice sounds the playlist's
-        // lines' harmonics itself: the shared drive's tanh wrote a 3rd 9 dB
-        // over them (`a_lines_tape_adds_little_third`)
+        // lines' harmonics itself: the shared drive's tanh wrote a 3rd over
+        // them (`a_lines_tape_adds_little_third`)
         bass: Recipe {
             cutoff_hz: 900.0,
             drive: 0.3,

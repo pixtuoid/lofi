@@ -988,7 +988,7 @@ mod tests {
     }
 
     #[test]
-    fn a_grade_is_its_ends_recipe_at_each_end_and_brighter_by_day_between() {
+    fn a_grade_is_its_ends_recipe_at_each_end_and_moves_one_way_between() {
         for lane in GRADED {
             // in a song of either style, as the grade reads no song's style
             for (end, daylight) in Grade::ENDS.into_iter().zip([0.0, 1.0]) {

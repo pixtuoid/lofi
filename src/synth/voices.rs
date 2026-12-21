@@ -946,12 +946,12 @@ mod tests {
         );
     }
 
-    /// A line sounds its harmonics as far under its fundamental as the
-    /// playlist's lines do, its 2nd 15 dB and its 3rd 30 dB (LOFI-BIBLE §3):
-    /// a string plucked at a fifth of its length sounded them 8 and 16 dB
-    /// under.
+    /// A line rings its 2nd and 3rd harmonics toward where the playlist's
+    /// lines sound them (LOFI-BIBLE §3), well under where the string plucked
+    /// at a fifth of its length that it replaced rang them (the PR that set
+    /// the line holds both).
     #[test]
-    fn a_line_is_darker_than_a_plucked_string() {
+    fn a_lines_2nd_and_3rd_sit_toward_the_playlists() {
         const A1: u8 = 33;
         const RINGING: (f32, f32) = (0.1, 0.35);
         let f = f64::from(midi_freq(f32::from(A1)));
