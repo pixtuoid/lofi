@@ -1668,6 +1668,7 @@ fn hold_until_restruck(notes: &mut [Note], end: f32) {
         notes[i].dur = next.min(end) - notes[i].at;
     }
 }
+
 /// The chance a shell's 7th lifts to the 9th.
 const NINTH_P: f32 = 0.2;
 

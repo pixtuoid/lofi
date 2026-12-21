@@ -84,7 +84,7 @@ pub(crate) static HIPHOP: Style = Style {
         },
         // each instrument's mean share of its playlist's typical tracks'
         // melodic stems, the EP's that of the stem Logic Pro's split puts it
-        // in (the PR that added the piano holds the split)
+        // in (the PR that added the guitar holds their stems' split)
         comp: &[
             (CompPart::Keys(HIPHOP_KEYS), 29),
             (
@@ -105,10 +105,10 @@ pub(crate) static HIPHOP: Style = Style {
             ),
             (
                 CompPart::Piano(PianoPart {
-                    // fitted so the part's strikes a beat span the
-                    // references' piano stems', each read by one
-                    // transcriber (the PR that wrote the piano's part holds
-                    // their measures)
+                    // fitted to the strikes a beat of the references' piano
+                    // stems, theirs and the part's read by one transcriber
+                    // (the PR that wrote the piano's part holds their
+                    // measures)
                     fills: Spread::between(0.15, 0.55),
                     // the keys' velocities, which the piano's hammer was
                     // fitted at
