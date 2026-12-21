@@ -610,7 +610,9 @@ mod tests {
                     .map(|seed| comp(style, seed, instrument) - comp(style, seed, *first))
                     .sum::<f64>()
                     / SONGS as f64;
-                // a step of loudness in LU is one of level in dB
+                // a step of LUs, which tell LKFS readings apart, is one of dB:
+                // "The LKFS unit is equivalent to a decibel" (BS.1770-5, the
+                // source `audition::loudness` cites)
                 assert!(
                     step.abs() < AUDIBLE_STEP_DB,
                     "{style:?}'s comp on the {instrument:?} {step:+.2} LU re the {first:?}"

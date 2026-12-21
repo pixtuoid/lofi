@@ -391,8 +391,8 @@ const GUITAR_PICK_SEED: u64 = 0x4755_4954;
 /// first-order tuning allpass in its loop. Its pick-direction low-pass and
 /// stiffness allpass are left out, and a body, a second polarization and
 /// sympathetic strings with them: without them the string and its cabinet
-/// reach the references' guitar stems' centroid and falls (the PR that added
-/// the guitar holds the fit).
+/// are fitted to the references' guitar stems' falls and centroid
+/// ([`GUITAR_LOW_DB_S`], [`GUITAR_CAB_HZ`]).
 fn guitar_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let mute = env_ar(n, 0.0, GUITAR_MUTE_S, sr);
@@ -496,7 +496,7 @@ fn guitar_pick(midi: u8, vel: f32, len: usize, sr: u32) -> Vec<f32> {
 /// so a period's power spreads evenly over its harmonics), through two of the
 /// EKS's blocks
 /// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>):
-/// the dynamic-level low-pass, [`guitar_level_filter`], at the velocity; and
+/// the dynamic-level low-pass, [`guitar_dynamic_level_lowpass`], at the velocity; and
 /// the pick-position comb at its exact delay `βN`, which the EKS rounds to a
 /// whole sample, `|1 - e^(-j2πfβ/f0)|` for `β` [`GUITAR_PICK_AT`], zero at
 /// each harmonic `k` with `kβ` whole.
@@ -505,24 +505,25 @@ fn guitar_pick_level(f0: f32, k: u32, vel: f32) -> f32 {
         * (std::f32::consts::PI * k as f32 * GUITAR_PICK_AT)
             .sin()
             .abs();
-    2.0 * (f0 / SAMPLE_RATE as f32).sqrt() * guitar_level_filter(k, vel) * comb
+    2.0 * (f0 / SAMPLE_RATE as f32).sqrt() * guitar_dynamic_level_lowpass(k, vel) * comb
 }
 
 /// Jaffe and Smith's dynamic-level low-pass at the `k`th harmonic of a pluck
-/// at `level` `L`, a note's velocity, which scales its amplitude linearly as
-/// `L` does: a one-pole whose cut-off is the fundamental, its pole "set such
-/// that the gain is the same for all fundamental frequencies", its output
-/// "linearly panned with its input", `L·L₀(L)·x + (1 - L)·y` for
-/// `L₀(L) = L^(1/3)`
+/// at velocity `vel`, which it takes as their `L`, set "to achieve a desired
+/// dynamic level at the Nyquist limit": a one-pole whose cut-off is the
+/// fundamental, its pole "set such that the gain is the same for all
+/// fundamental frequencies", its output "linearly panned with its input",
+/// `L·L₀(L)·x + (1 - L)·y` for `L₀(L) = L^(1/3)`
 /// (<https://ccrma.stanford.edu/realsimple/faust_strings/Dynamic_Level_Lowpass_Filter.html>);
-/// here the magnitude response of the analog one-pole it samples,
-/// `|L·L₀(L) + (1 - L)/(1 + jk)|`. So a softer pluck sounds darker alike at
-/// every pitch, and a full one passes the pick as it is.
-fn guitar_level_filter(k: u32, level: f32) -> f32 {
-    let dry = level * level.cbrt();
+/// here its analog prototype's magnitude response at the harmonic,
+/// `|L·L₀(L) + (1 - L)/(1 + jk)|`, which a pick drawn a harmonic at a time
+/// takes with no digital filter. So a softer pluck darkens alike at every
+/// pitch, and a full one passes the pick as it is.
+fn guitar_dynamic_level_lowpass(k: u32, vel: f32) -> f32 {
+    let dry = vel * vel.cbrt();
     let k = k as f32;
     // (1 - L)/(1 + jk) = (1 - L)(1 - jk)/(1 + k²)
-    let wet = (1.0 - level) / (1.0 + k * k);
+    let wet = (1.0 - vel) / (1.0 + k * k);
     (dry + wet).hypot(wet * k)
 }
 
@@ -1016,9 +1017,9 @@ mod tests {
         }
     }
 
-    /// A softer pluck sounds darker, whatever its level: its pick's level
-    /// low-pass takes more of it the softer it is, so its overtones hold less
-    /// of the note against its fundamental, wherever the note sits.
+    /// A softer pluck sounds darker, wherever the note sits: the dynamic-level
+    /// low-pass takes more of its pick's overtones the softer it is, and the
+    /// string and the cabinet after it treat either pluck alike.
     #[test]
     fn a_softer_guitar_pluck_sounds_darker() {
         // the lowest overtones, which carry most of a pluck's brightness
@@ -1140,13 +1141,63 @@ mod tests {
         );
     }
 
-    /// "At maximum level L=1, the lowpass filter is bypassed": a full-level
-    /// pluck's pick reaches the string as the comb leaves it.
+    /// The dynamic-level low-pass at its two ends: "At maximum level L=1, the
+    /// lowpass filter is bypassed", and at none it is the one-pole alone, "the
+    /// 1st-order Butterworth lowpass with cut-off frequency" the fundamental,
+    /// which passes half its power there.
     #[test]
-    fn a_full_level_guitar_pluck_passes_its_pick_unfiltered() {
+    fn the_dynamic_level_lowpass_passes_a_full_pluck_and_cuts_at_the_fundamental() {
         let harmonics = (SAMPLE_RATE / 2) as f32 / midi_freq(f32::from(E2));
         for k in 1..=harmonics as u32 {
-            assert_eq!(guitar_level_filter(k, 1.0), 1.0, "harmonic {k}");
+            assert_eq!(guitar_dynamic_level_lowpass(k, 1.0), 1.0, "harmonic {k}");
+        }
+        let at_cut_off = guitar_dynamic_level_lowpass(1, 0.0);
+        assert!(
+            (at_cut_off - std::f32::consts::FRAC_1_SQRT_2).abs() < f32::EPSILON,
+            "{at_cut_off} at the fundamental"
+        );
+    }
+
+    /// Harmonic by harmonic, a pluck's pick at any velocity is its full-level
+    /// pick times the dynamic-level low-pass at the harmonic's number, so a
+    /// softer pluck darkens alike at every pitch.
+    #[test]
+    fn a_guitar_pick_takes_the_dynamic_level_lowpass_at_each_harmonic() {
+        // A3, A4 and A5 at a rate their periods divide into whole samples, so
+        // the pick's two periods put a Goertzel bin on each harmonic
+        const NOTES: [u8; 3] = [57, 69, 81];
+        const RATE: u32 = 44_000;
+        // the pick's f32 rounding, far under a step a listener reads (opinion)
+        const ALIKE: f64 = 1e-4;
+        for midi in NOTES {
+            let f0 = f64::from(midi_freq(f32::from(midi)));
+            let len = (f64::from(RATE) / f0) as usize;
+            assert_eq!(
+                len as f64 * f0,
+                f64::from(RATE),
+                "MIDI {midi}: a period of whole samples"
+            );
+            let amplitudes = |vel| {
+                let pick = guitar_pick(midi, vel, len, RATE);
+                move |k: u32| power(&pick, RATE, f64::from(k) * f0).sqrt()
+            };
+            let full = amplitudes(1.0);
+            for vel in [0.3, 0.6] {
+                let pluck = amplitudes(vel);
+                // a harmonic with a node at the pick sounds at neither
+                let sounding = (1u32..).take_while(|&k| f64::from(k) * f0 < f64::from(RATE) / 2.0);
+                for k in sounding.filter(|&k| {
+                    let at = k as f32 * GUITAR_PICK_AT;
+                    (at.round() - at).abs() > 1e-4
+                }) {
+                    let got = pluck(k) / full(k);
+                    let want = f64::from(guitar_dynamic_level_lowpass(k, vel));
+                    assert!(
+                        (got / want - 1.0).abs() < ALIKE,
+                        "MIDI {midi} at {vel}, harmonic {k}: {got} of the full pluck's, not {want}"
+                    );
+                }
+            }
         }
     }
 
@@ -1208,9 +1259,10 @@ mod tests {
         );
     }
 
-    /// Every voice peaks at a rate above the ratified one where it does at the
-    /// ratified one, finite at both: one that kept counting `SAMPLE_RATE`
-    /// would sound off its pitch.
+    /// Every voice that sounds a pitch, each pooled instrument, each style's
+    /// chord and bass, the kick and the snare, peaks at a rate above the
+    /// ratified one where it does at the ratified one, finite at both: one
+    /// that kept counting `SAMPLE_RATE` would sound off its pitch.
     #[test]
     fn a_voice_at_48_khz_peaks_where_it_does_at_the_ratified_rate() {
         const RATE: u32 = 48_000;

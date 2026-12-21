@@ -921,8 +921,8 @@ mod tests {
             fn(&Score) -> Vec<&'static str>,
         );
         /// The first instrument of `part`'s pool that fewer than
-        /// [`JUDGE_MIN_UNTIED`] of `run`'s `seeds` play: the pool's own, so one
-        /// it holds but never draws is short too.
+        /// [`JUDGE_MIN_UNTIED`] of `seeds` play, each scored in `run`'s style:
+        /// the pool's own, so one it holds but never draws is short too.
         fn short(run: &Batch, (_, drawn, pool): Part, seeds: &[u64]) -> Option<&'static str> {
             // a score is its style's and its seed's, whatever the room
             let played: Vec<&str> = seeds.iter().map(|&seed| drawn(&run.score(seed))).collect();
