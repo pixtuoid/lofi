@@ -3,10 +3,13 @@
 venv's Python as SKILL.md's GENERATOR loop step 5 gets it."""
 
 import contextlib
+import fcntl
+import hashlib
 import io
 import json
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -18,10 +21,14 @@ import soundfile as sf
 from ab_judge import (
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
+    HOLDOUT,
+    Fad,
     floored,
+    lock_file,
     main,
     mono_lufs,
     quietest_file,
+    seeded,
     smoke,
     stats_file,
 )
@@ -84,6 +91,53 @@ class CorpusCache(unittest.TestCase):
         with installed("2"):
             elsewhere = files()
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
+
+    def test_a_judge_waits_for_another_building_its_corpus_then_reads_what_it_kept(self):
+        refs = Path(self.tmp.name) / "refs" / "hiphop"
+        (refs / "audio").mkdir(parents=True)
+        tracks = []
+        for i in range(HOLDOUT + 2):
+            sf.write(refs / "audio" / f"{i}.wav", take(1), SR, subtype="PCM_16")
+            tracks.append({"file": f"{i}.wav", "sha256": hashlib.sha256((refs / "audio" / f"{i}.wav").read_bytes()).hexdigest()})
+        (refs / "manifest.json").write_text(json.dumps({"tracks": tracks}))
+        sha = hashlib.sha256((refs / "manifest.json").read_bytes()).hexdigest()
+        mu = np.arange(3.0)
+        built = []
+        with (
+            mock.patch("ab_judge.clap"),
+            mock.patch("ab_judge.mono_lufs", side_effect=AssertionError("measured again")),
+            mock.patch.object(Fad, "embed", side_effect=AssertionError("built again")),
+            lock_file(self.caches, sha).open("a") as other,
+        ):
+            fcntl.flock(other, fcntl.LOCK_EX)
+            judge = threading.Thread(target=lambda: built.append(Fad(refs, 0.0, self.caches)))
+            judge.start()
+            judge.join(timeout=1)
+            self.assertTrue(judge.is_alive(), "didn't wait for the other judge's build")
+            quietest_file(self.caches, sha).write_text(json.dumps({"lufs": self.QUIETEST}))
+            with stats_file(self.caches, sha, self.QUIETEST).open("wb") as f:
+                np.savez(f, lufs=self.QUIETEST, mu=mu, cov=np.eye(3), held=np.array(["0.wav"]), held_fad=np.array([0.5]))
+            fcntl.flock(other, fcntl.LOCK_UN)
+            judge.join()
+        np.testing.assert_array_equal(built[0].mu, mu)
+
+
+class Seeding(unittest.TestCase):
+    def test_the_checkpoint_link_replaces_whatever_sits_there(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pinned, other = Path(tmp, "pinned.pt"), Path(tmp, "other.pt")
+            pinned.write_bytes(b"pinned")
+            other.write_bytes(b"other")
+            at = Path(tmp, "checkpoints", "model.pt")
+            seeded(pinned, at)
+            self.assertEqual(at.resolve(), pinned.resolve())
+            at.unlink()
+            at.symlink_to(other)
+            # another judge's link landing between the check and the write
+            with mock.patch.object(Path, "unlink"):
+                seeded(pinned, at)
+            self.assertEqual(at.resolve(), pinned.resolve())
+            self.assertEqual(sorted(p.name for p in at.parent.iterdir()), ["model.pt"])
 
 
 class Smoke(unittest.TestCase):

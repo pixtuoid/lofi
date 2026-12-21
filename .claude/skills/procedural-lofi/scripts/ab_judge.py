@@ -54,6 +54,8 @@ revision pinned below).
 """
 
 import argparse
+import contextlib
+import fcntl
 import functools
 import hashlib
 import json
@@ -226,10 +228,24 @@ def stats_file(caches, manifest_sha, lufs):
     return caches / f"{manifest_sha}-{key(LAION_CLAP, EMBEDDING, HOLDOUT, RESAMPLE)}-{lufs:.2f}.npz"
 
 
+def lock_file(caches, manifest_sha):
+    return caches / f"{manifest_sha}.lock"
+
+
+@contextlib.contextmanager
+def locked(path):
+    """An exclusive lock on `path`, which a process holds until it closes the
+    file or exits (https://man7.org/linux/man-pages/man2/flock.2.html), so a
+    judge killed mid-build leaves none behind."""
+    with path.open("a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def written(path, write):
     """Calls `write` on a file beside `path`, then renames it over `path`, so
-    two judges on one machine never read a half-written cache
-    (https://docs.python.org/3/library/os.html#os.replace)."""
+    no judge reads a half-written file, of a judge still writing it or killed
+    while it wrote (https://docs.python.org/3/library/os.html#os.replace)."""
     partial = path.with_name(f".{path.name}.{os.getpid()}")
     write(partial)
     os.replace(partial, path)
@@ -244,15 +260,23 @@ def clap():
     # (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L303-L310),
     # so only a link to the pinned one may sit there
     repo, rev, file = LAION_CLAP
-    pinned = Path(hf_hub_download(repo, file, revision=rev))
-    seeded = Path(fadtk.model_loader.__file__).parent / ".model-checkpoints" / file
-    if not (seeded.is_symlink() and seeded.resolve() == pinned.resolve()):
-        seeded.unlink(missing_ok=True)
-        seeded.parent.mkdir(parents=True, exist_ok=True)
-        seeded.symlink_to(pinned)
+    seeded(Path(hf_hub_download(repo, file, revision=rev)), Path(fadtk.model_loader.__file__).parent / ".model-checkpoints" / file)
     model = fadtk.model_loader.CLAPLaionModel(EMBEDDING)
     model.load_model()
     return model
+
+
+def seeded(pinned, at):
+    """Links `at` to `pinned` unless it is already, renaming the link over
+    whatever sits there, so judges seeding one venv at once each leave it
+    whole (https://docs.python.org/3/library/os.html#os.replace)."""
+    if at.is_symlink() and at.resolve() == pinned.resolve():
+        return
+    at.parent.mkdir(parents=True, exist_ok=True)
+    link = at.with_name(f".{at.name}.{os.getpid()}")
+    link.unlink(missing_ok=True)
+    link.symlink_to(pinned)
+    os.replace(link, at)
 
 
 class Fad:
@@ -263,9 +287,6 @@ class Fad:
     def __init__(self, refs, takes_lufs, caches):
         manifest = (refs / "manifest.json").read_bytes()
         manifest_sha = hashlib.sha256(manifest).hexdigest()
-        caches.mkdir(parents=True, exist_ok=True)
-        cached = quietest_file(caches, manifest_sha)
-        quietest = json.loads(cached.read_text())["lufs"] if cached.exists() else None
         tracks = json.loads(manifest)["tracks"]
         # by index: the corpus's names are private, and a log is pasted
         for i, t in enumerate(tracks):
@@ -276,6 +297,19 @@ class Fad:
                 sys.exit(f"reference {i} of {refs.name}'s manifest doesn't match its sha256; refusing the corpus")
         self.model = clap()
         self.refs, self.manifest_sha = refs, manifest_sha
+        caches.mkdir(parents=True, exist_ok=True)
+        # judges that need one corpus's statistics at once build them once:
+        # the rest wait, then read what the first kept
+        with locked(lock_file(caches, manifest_sha)):
+            self.statistics(tracks, takes_lufs, caches)
+
+    def statistics(self, tracks, takes_lufs, caches):
+        """The corpus's level, frame statistics and held-out references' FADs
+        for takes at `takes_lufs`, as `caches` keeps them, else built and
+        kept there."""
+        refs, manifest_sha = self.refs, self.manifest_sha
+        cached = quietest_file(caches, manifest_sha)
+        quietest = json.loads(cached.read_text())["lufs"] if cached.exists() else None
         if quietest is None:
             quietest = min(mono_lufs(*self.read(refs, t)) for t in tracks)
             written(cached, lambda f: f.write_text(json.dumps({"lufs": quietest}) + "\n"))
