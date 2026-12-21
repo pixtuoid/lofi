@@ -220,10 +220,10 @@ class Judging(unittest.TestCase):
         alone; returns how many corpora it built."""
         model = mock.Mock()
         model.name = "clap"
+        model.device = "cpu"
         argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--corpus-cache", "/cache", "--verdicts", str(self.verdicts), *flags]
         with (
             mock.patch("sys.argv", argv),
-            mock.patch("ab_judge.judge_device", return_value="cpu"),
             mock.patch("ab_judge.clap", return_value=model),
             mock.patch("ab_judge.Fad", side_effect=self.fad) as built,
             contextlib.redirect_stdout(io.StringIO()),

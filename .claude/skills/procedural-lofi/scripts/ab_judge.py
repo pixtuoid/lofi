@@ -377,19 +377,6 @@ class Fad:
         return [self.distance(f[np.linspace(0, len(f) - 1, n).round().astype(int)]) for f in frames]
 
 
-def judge_device():
-    """The device fadtk runs the embedding on, deterministic on CUDA."""
-    device = clap().device
-    if device.type == "cuda":
-        # cuDNN "can be a source of nondeterminism", and the algorithm it
-        # picks "may be nondeterministic, unless ... cudnn.deterministic =
-        # True" (https://docs.pytorch.org/docs/2.14/notes/randomness.html),
-        # which would let two identical takes' scores differ
-        torch.backends.cudnn.benchmark = False
-        torch.backends.cudnn.deterministic = True
-    return device
-
-
 def smoke():
     """fadtk's distance from a seeded noise take to itself `SMOKE_QUIETER`
     as loud, with no corpus to hand: what a new environment must still do.
@@ -439,7 +426,6 @@ def read_commit(side):
 def scored_rows(args, names, sides):
     """The seat a run's judge takes and `names`' rows, each take read
     against its style's corpus at its style's takes' level."""
-    device = judge_device()
     by_style = {}
     for name in names:
         by_style.setdefault(NAME.fullmatch(name)["style"], []).append(name)
@@ -453,7 +439,7 @@ def scored_rows(args, names, sides):
             "embedding": clap().name,
             "checkpoint": LAION_CLAP,
             "torch": version("torch"),
-            "device": str(device),
+            "device": str(clap().device),
         },
         "corpora": {
             style: {
