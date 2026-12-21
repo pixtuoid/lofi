@@ -80,9 +80,10 @@ impl Controls {
 /// What [`Performance::render_probed`] shows of the mix as it plays.
 pub(crate) trait Probe {
     /// The lanes' sums, in [`Lane::ALL`](crate::compose::Lane::ALL) order,
-    /// and the plate's stereo return over a step, as they enter the mix:
-    /// before [`Performance::MASTER_GAIN`] and the ceiling.
-    fn step(&mut self, lanes: &[Vec<f64>; LANES], plate: &[Vec<f64>; 2]);
+    /// and the plates' mid over a step, as they enter the mix: before
+    /// [`Performance::MASTER_GAIN`] and the ceiling. The songs' side enters
+    /// too, but cancels on the fold.
+    fn step(&mut self, lanes: &[Vec<f64>; LANES], plate: &[f64]);
 
     /// The gain the ceiling plays the next frame out at, a step's frames each
     /// heard after the step.
@@ -97,7 +98,7 @@ pub(crate) trait Probe {
 
 /// What [`Performance::render`] shows: nothing.
 impl Probe for () {
-    fn step(&mut self, _: &[Vec<f64>; LANES], _: &[Vec<f64>; 2]) {}
+    fn step(&mut self, _: &[Vec<f64>; LANES], _: &[f64]) {}
 
     fn gain(&mut self, _: f64) {}
 }
@@ -197,7 +198,7 @@ impl Performance {
                 .limit_heard(&mut self.mix, |gain| probe.gain(gain));
             probe.limited(&self.mix);
             for (frame, x) in out[done..].iter_mut().zip(&self.mix) {
-                *frame = x.map(|side| self.ceiling.clamp(side));
+                *frame = x.map(|x| self.ceiling.clamp(x));
             }
             done += self.mix.len();
         }
@@ -210,11 +211,12 @@ impl Performance {
     fn mix_next(&mut self, max: usize) {
         let n = self.schedule.step(self.asked.clamped(), max);
         let (lanes, plate) = (self.schedule.sums(), self.schedule.returned());
+        let side = self.schedule.side();
         self.mix.clear();
         self.mix.extend((0..n).map(|i| {
-            let dry = lanes.iter().map(|lane| lane[i]).sum::<f64>();
-            // the dry lanes centred, the plate's return on its own sides
-            [0, 1].map(|side| (dry + plate[side][i]) * Self::MASTER_GAIN)
+            let mid = lanes.iter().map(|lane| lane[i]).sum::<f64>() + plate[i];
+            // the side added left and taken right, so it cancels on the fold
+            [mid + side[i], mid - side[i]].map(|x| x * Self::MASTER_GAIN)
         }));
     }
 
@@ -301,18 +303,29 @@ mod tests {
         audition::fold(frames).iter().any(|&x| x != 0.0)
     }
 
-    /// `p`'s next `frames` frames: its mix before the ceiling, and the two
-    /// parts it is made of, the lanes' dry sum and the plate's return.
-    fn mixed(p: &mut Performance, frames: usize) -> (Vec<[f64; 2]>, Vec<f64>, Vec<[f64; 2]>) {
-        let (mut mix, mut dry, mut plate) = (Vec::new(), Vec::new(), Vec::new());
+    /// The parts of a mix: the lanes' dry sum, the songs' side, and the
+    /// plates' mid.
+    #[derive(Default)]
+    struct Parts {
+        dry: Vec<f64>,
+        side: Vec<f64>,
+        plate: Vec<f64>,
+    }
+
+    /// `p`'s next `frames` frames: its mix before the ceiling, and the parts
+    /// it is made of.
+    fn mixed(p: &mut Performance, frames: usize) -> (Vec<[f64; 2]>, Parts) {
+        let (mut mix, mut parts) = (Vec::new(), Parts::default());
         while mix.len() < frames {
             p.mix_next(frames - mix.len());
             mix.extend_from_slice(&p.mix);
             let (lanes, wet) = (p.schedule.sums(), p.schedule.returned());
-            dry.extend((0..p.mix.len()).map(|i| lanes.iter().map(|lane| lane[i]).sum::<f64>()));
-            plate.extend((0..p.mix.len()).map(|i| [wet[0][i], wet[1][i]]));
+            let n = p.mix.len();
+            (parts.dry).extend((0..n).map(|i| lanes.iter().map(|lane| lane[i]).sum::<f64>()));
+            parts.side.extend_from_slice(p.schedule.side());
+            parts.plate.extend_from_slice(wet);
         }
-        (mix, dry, plate)
+        (mix, parts)
     }
 
     #[test]
@@ -348,7 +361,7 @@ mod tests {
                     lane.extend_from_slice(sum);
                 }
             }
-            let (_, got, _) = mixed(&mut Performance::plain(seed, c), frames);
+            let (_, Parts { dry: got, .. }) = mixed(&mut Performance::plain(seed, c), frames);
             let first_diff = (0..frames).position(|i| {
                 let lanes: f64 = (unity.iter().zip(gains))
                     .map(|(lane, gain)| f64::from(gain) * lane[i])
@@ -482,7 +495,7 @@ mod tests {
     }
 
     impl Probe for Ceilinged {
-        fn step(&mut self, _: &[Vec<f64>; LANES], _: &[Vec<f64>; 2]) {}
+        fn step(&mut self, _: &[Vec<f64>; LANES], _: &[f64]) {}
 
         fn gain(&mut self, gain: f64) {
             self.gains.push(gain);
@@ -534,24 +547,26 @@ mod tests {
     }
 
     #[test]
-    fn render_plays_the_dry_lanes_centred_under_the_plate_limited_and_clamped() {
+    fn render_plays_the_mid_and_side_limited_and_clamped() {
         let (seed, c) = (8, Controls::default().with_intensity(1.0));
         let frames = 10 * SAMPLE_RATE as usize;
         let got = next(&mut Performance::new(seed, c), frames);
-        let (mut mix, dry, plate) = mixed(&mut Performance::new(seed, c), frames);
-        // one dry value on both sides, the plate's own on each
-        let centred = (0..frames).position(|i| {
-            mix[i] != plate[i].map(|side| (dry[i] + side) * Performance::MASTER_GAIN)
+        let (mut mix, Parts { dry, side, plate }) = mixed(&mut Performance::new(seed, c), frames);
+        // the dry lanes and the plates as the mid, the side added left and
+        // taken right
+        let apart = (0..frames).position(|i| {
+            let (mid, gain) = (dry[i] + plate[i], Performance::MASTER_GAIN);
+            mix[i] != [(mid + side[i]) * gain, (mid - side[i]) * gain]
         });
-        assert_eq!(centred, None, "the dry lanes play apart");
+        assert_eq!(apart, None, "the mix plays off its mid and side");
         assert!(
-            plate.iter().any(|[l, r]| l != r),
-            "no plate plays, so nothing proves the sides"
+            plate.iter().any(|&x| x != 0.0) && side.iter().any(|&s| s != 0.0),
+            "no plate or no side plays, so nothing proves the mix"
         );
         let mut ceiling = Ceiling::new(SAMPLE_RATE);
         ceiling.limit(&mut mix);
         let first_diff = (got.iter().zip(&mix)).position(|(frame, x)| {
-            frame.map(f32::to_bits) != x.map(|side| ceiling.clamp(side).to_bits())
+            frame.map(f32::to_bits) != x.map(|x| ceiling.clamp(x).to_bits())
         });
         assert_eq!(first_diff, None);
     }

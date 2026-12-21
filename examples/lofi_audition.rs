@@ -2,8 +2,8 @@
 //! `ab_judge.py` judges the COMPOSER, not one take. A take is the first
 //! `--songs` songs of a seed's run at one of pixtuoid's tiers, or under a named
 //! `--sweep` of control calls, through either engine (`batch::Engine`): a
-//! stream take carries the plate on its two sides, a whole-lane one is dry and
-//! centred.
+//! stream take carries its songs' side, the lanes', room's and plate's, on
+//! its two channels, a whole-lane one is dry and centred.
 //!
 //! Usage:
 //!   cargo run --release --example lofi_audition -- \

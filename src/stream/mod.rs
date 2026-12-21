@@ -2,6 +2,7 @@
 //! [`Performance::render`](crate::Performance::render) plays the same frames
 //! however it is chunked.
 
+pub(crate) mod allpass;
 pub(crate) mod delay;
 pub(crate) mod hiss;
 pub(crate) mod lanes;
@@ -11,6 +12,8 @@ pub(crate) mod plate;
 pub(crate) mod rain;
 pub(crate) mod ramp;
 pub(crate) mod schedule;
+pub(crate) mod shifter;
+pub(crate) mod widener;
 
 use crate::compose::Lane;
 
