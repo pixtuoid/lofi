@@ -87,6 +87,8 @@ pub(crate) enum Instrument {
     Vibraphone,
     /// A clean electric guitar's plucked string.
     Guitar,
+    /// A soft, felted piano's struck strings.
+    Piano,
 }
 
 impl Instrument {
@@ -98,6 +100,7 @@ impl Instrument {
             Instrument::Kalimba => "kalimba",
             Instrument::Vibraphone => "vibe",
             Instrument::Guitar => "guitar",
+            Instrument::Piano => "piano",
         }
     }
 }

@@ -961,4 +961,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x1966_ca7f_5152_d59b;
+const EVERY_SEED_GOLDEN: u64 = 0x5b9b_9ef2_4d4c_8c36;

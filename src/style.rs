@@ -82,10 +82,11 @@ pub(crate) static HIPHOP: Style = Style {
                 (Instrument::EpVel, 40),
             ],
         },
-        // as many of its playlist's typical tracks comp on a guitar as on
-        // keys (the PR that added the guitar holds their stems' split)
+        // each instrument's mean share of its playlist's typical tracks'
+        // melodic stems, the EP's that of the stem Logic Pro's split puts it
+        // in (the PR that added the piano holds the split)
         comp: &[
-            (CompPart::Keys(HIPHOP_KEYS), 50),
+            (CompPart::Keys(HIPHOP_KEYS), 29),
             (
                 CompPart::Guitar(GuitarPart {
                     // opinion: the references' guitar stems don't show how
@@ -100,7 +101,14 @@ pub(crate) static HIPHOP: Style = Style {
                     // cabinet were fitted at
                     velocity: HIPHOP_KEYS.velocity,
                 }),
-                50,
+                39,
+            ),
+            (
+                CompPart::Keys(KeysPart {
+                    instrument: Instrument::Piano,
+                    ..HIPHOP_KEYS
+                }),
+                32,
             ),
         ],
         drums: Grooves::Drawn(&HIPHOP_GROOVES),
