@@ -1,6 +1,12 @@
 {
  "asian": {
-  "split_id": "179a48fe8bcd5b12de2ba1d31448f746b8b15137121ca557eed937bd1887555f",
+  "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "locks": {
+   "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
+   "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
+   "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
+  },
+  "corpus": "7e58dcdceb462f2c13aaab94b3ec56e3eda1620036dffd680254e622ee4ba5c8",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -102,7 +108,7 @@
     ],
     "bass on an off-eighth": [
      0.132,
-     0.174,
+     0.172,
      0.22
     ],
     "bass with a kick": [
@@ -130,7 +136,7 @@
     "on eighth grid": [
      0.49,
      0.525,
-     0.568
+     0.569
     ],
     "top-line median MIDI": [
      63.0,
@@ -165,19 +171,19 @@
    },
    "4 source": {
     "drums FAD": [
-     0.375,
-     0.395,
-     0.422
+     0.382,
+     0.401,
+     0.428
     ],
     "bass FAD": [
-     0.277,
-     0.294,
-     0.35
+     0.282,
+     0.299,
+     0.355
     ],
     "other FAD": [
-     0.367,
-     0.407,
-     0.46
+     0.373,
+     0.413,
+     0.466
     ],
     "kick decay ms": [
      110.3,
@@ -311,7 +317,13 @@
   }
  },
  "hiphop": {
-  "split_id": "179a48fe8bcd5b12de2ba1d31448f746b8b15137121ca557eed937bd1887555f",
+  "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "locks": {
+   "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
+   "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
+   "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
+  },
+  "corpus": "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -402,30 +414,30 @@
      3.282
     ],
     "bass legato": [
-     0.714,
+     0.719,
      0.861,
-     0.939
+     0.941
     ],
     "bass on a beat": [
      0.293,
-     0.379,
+     0.377,
      0.466
     ],
     "bass on an off-eighth": [
      0.127,
      0.185,
-     0.244
+     0.247
     ],
     "bass with a kick": [
-     0.053,
-     0.098,
+     0.054,
+     0.1,
      0.153
     ]
    },
    "3 melody": {
     "pentatonic share": [
      0.797,
-     0.85,
+     0.851,
      0.909
     ],
     "step share": [
@@ -434,7 +446,7 @@
      0.402
     ],
     "top-line onsets /bar": [
-     6.165,
+     6.172,
      7.565,
      9.105
     ],
@@ -446,7 +458,7 @@
     "top-line median MIDI": [
      60.75,
      62.0,
-     64.5
+     64.125
     ],
     "repeat at 4 bars": [
      0.07,
@@ -465,7 +477,7 @@
     ],
     "polyphony": [
      2.902,
-     3.38,
+     3.385,
      3.8
     ],
     "other median MIDI": [
@@ -476,19 +488,19 @@
    },
    "4 source": {
     "drums FAD": [
-     0.367,
-     0.404,
-     0.433
+     0.373,
+     0.41,
+     0.439
     ],
     "bass FAD": [
-     0.328,
-     0.386,
-     0.413
+     0.331,
+     0.392,
+     0.419
     ],
     "other FAD": [
-     0.4,
-     0.434,
-     0.633
+     0.406,
+     0.44,
+     0.639
     ],
     "kick decay ms": [
      88.4,
@@ -553,7 +565,7 @@
      37.459
     ],
     "other %": [
-     28.799,
+     28.798,
      37.828,
      48.241
     ]
@@ -622,7 +634,13 @@
   }
  },
  "jazz": {
-  "split_id": "179a48fe8bcd5b12de2ba1d31448f746b8b15137121ca557eed937bd1887555f",
+  "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "locks": {
+   "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
+   "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
+   "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
+  },
+  "corpus": "8457f992d276010ab8272a804f757ae90c604658cd64617b18135f86db8c3bfd",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -680,12 +698,12 @@
    "3 melody": {
     "pentatonic share": [
      0.7,
-     0.753,
+     0.752,
      0.811
     ],
     "step share": [
      0.237,
-     0.286,
+     0.284,
      0.342
     ],
     "top-line onsets /bar": null,
@@ -712,14 +730,14 @@
    "4 source": {
     "drums FAD": null,
     "bass FAD": [
-     0.168,
-     0.198,
-     0.214
+     0.172,
+     0.202,
+     0.219
     ],
     "other FAD": [
-     0.219,
-     0.236,
-     0.256
+     0.224,
+     0.241,
+     0.261
     ],
     "kick decay ms": null,
     "snare centroid Hz": null,
@@ -833,7 +851,13 @@
   }
  },
  "sleep": {
-  "split_id": "179a48fe8bcd5b12de2ba1d31448f746b8b15137121ca557eed937bd1887555f",
+  "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "locks": {
+   "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
+   "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
+   "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
+  },
+  "corpus": "dfe2674860484455375b6d78c0b2d3864e37e22556849bb27dafb7c322af2795",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -924,7 +948,7 @@
      2.777
     ],
     "bass legato": [
-     0.645,
+     0.642,
      0.782,
      0.908
     ],
@@ -982,7 +1006,7 @@
     ],
     "repeat at 16 bars": [
      0.032,
-     0.069,
+     0.071,
      0.118
     ],
     "polyphony": [
@@ -998,19 +1022,19 @@
    },
    "4 source": {
     "drums FAD": [
-     0.374,
-     0.389,
-     0.422
+     0.379,
+     0.395,
+     0.428
     ],
     "bass FAD": [
-     0.251,
-     0.305,
-     0.325
+     0.256,
+     0.309,
+     0.329
     ],
     "other FAD": [
-     0.354,
-     0.394,
-     0.44
+     0.359,
+     0.399,
+     0.445
     ],
     "kick decay ms": [
      106.55,
