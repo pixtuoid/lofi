@@ -1126,8 +1126,8 @@ mod tests {
             .map(|k| {
                 let at = k as f32 * GUITAR_PICK_AT;
                 let node = (at.round() - at).abs() < 1e-4;
-                let amplitude = power(&pick, WHOLE_PERIOD_RATE, f64::from(k) * f0).sqrt();
-                (k, node, amplitude)
+                let magnitude = power(&pick, WHOLE_PERIOD_RATE, f64::from(k) * f0).sqrt();
+                (k, node, magnitude)
             })
             .collect()
     }
@@ -1140,8 +1140,8 @@ mod tests {
         const SILENT: f64 = 1e-5;
         let harmonics = pick_harmonics(69, 0.6);
         let fundamental = harmonics[0].2;
-        for &(k, node, amplitude) in &harmonics {
-            let level = amplitude / fundamental;
+        for &(k, node, magnitude) in &harmonics {
+            let level = magnitude / fundamental;
             assert_eq!(
                 level < SILENT,
                 node,
@@ -1155,20 +1155,19 @@ mod tests {
     }
 
     /// [`guitar_dynamic_level_lowpass`] holds its source's law at every
-    /// harmonic under the Nyquist, from no level to full.
+    /// harmonic under the Nyquist, at velocities from 0 to 1.
     #[test]
     fn the_dynamic_level_lowpass_follows_the_sources_law() {
         // f32's rounding of the law, against its f64 form (opinion)
         const ROUNDING: f32 = 1e-6;
         let top = ((SAMPLE_RATE / 2) as f32 / midi_freq(f32::from(E2))) as u32;
-        for vel in [0.0f32, 0.3, 0.6, 1.0] {
-            let level = f64::from(vel);
+        for vel in [0.0f64, 0.3, 0.6, 1.0] {
             for k in 1..=top {
                 let k64 = f64::from(k);
                 // (1 - L)/(1 + jk) = (1 - L)(1 - jk)/(1 + k²)
-                let wet = (1.0 - level) / (1.0 + k64 * k64);
-                let want = (level.powf(4.0 / 3.0) + wet).hypot(wet * k64) as f32;
-                let got = guitar_dynamic_level_lowpass(k, vel);
+                let wet = (1.0 - vel) / (1.0 + k64 * k64);
+                let want = (vel.powf(4.0 / 3.0) + wet).hypot(wet * k64) as f32;
+                let got = guitar_dynamic_level_lowpass(k, vel as f32);
                 assert!(
                     (got - want).abs() < ROUNDING,
                     "{vel}, harmonic {k}: {got}, not {want}"
