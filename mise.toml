@@ -29,5 +29,5 @@ uv = "latest"
 node = "latest"
 
 [settings]
-# the cooldown dependabot.yml gives the actions and the locks, for `latest` too
+# the cooldown dependabot.yml gives its version updates, for `latest` too
 minimum_release_age = "7d"
