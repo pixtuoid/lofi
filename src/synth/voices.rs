@@ -174,13 +174,14 @@ impl Partial {
 /// The kick, a TR-909's: a sine whose pitch "has an instant Attack and slow
 /// Decay", and on its front noise that "passes through a low-pass filter"
 /// (<https://www.soundonsound.com/techniques/practical-bass-drum-synthesis>).
-/// Its pitch starts `KICK_SWEEP_HZ` over `KICK_FLOOR_HZ` and falls to it at
+/// Its pitch starts `KICK_SWEEP_HZ` over `KICK_FLOOR_HZ`, where LOFI-BIBLE.md
+/// §3 measures the playlist's kicks' power, and falls to it at
 /// `KICK_SWEEP_RATE`; its level holds for `KICK_HOLD_S`, then falls at
-/// `KICK_DECAY_RATE`, for `KICK_S`. Each is fitted so the kick sits where the
-/// playlist's kicks do as Logic Pro's split reads six of its tracks: their
-/// pitch, their knock at 120-250 Hz, the level they hold before they fall
-/// (the PR that set them holds the fit). LOFI-BIBLE.md §3 holds why it stays
-/// a sub and its click.
+/// `KICK_DECAY_RATE`, for `KICK_S`. The sweep, the hold and the fall are
+/// fitted so the kick sits where the playlist's kicks do as Logic Pro's split
+/// reads six of its tracks: their knock at 120-250 Hz, the level they hold
+/// before they fall (the PR that set them holds the fit). LOFI-BIBLE.md §3
+/// holds why it stays a sub and its click.
 const KICK_S: f32 = 0.2;
 const KICK_FLOOR_HZ: f32 = 50.0;
 const KICK_SWEEP_HZ: f32 = 150.0;
@@ -230,9 +231,9 @@ fn kick(rng: &mut NoiseStream, fall: f32, sr: u32) -> Vec<f32> {
 }
 
 /// The snare: the recorded kit's snare's head modes, tuned up to where the
-/// playlist's shells ring, and its wires, noise whose band reaches over 4 kHz
-/// as its snares' does, each fitted to six of its tracks as Logic Pro's split
-/// reads them (the PR that set them holds the fit).
+/// playlist's shells ring, and its wires, noise whose skirt reaches over
+/// 4 kHz as its snares' does, each fitted to six of its tracks as Logic
+/// Pro's split reads them (the PR that set them holds the fit).
 const SNARE: Drum = Drum {
     len_s: 0.2,
     attack_s: 0.003,
@@ -1308,7 +1309,7 @@ mod tests {
         }
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
-            ("snare", DrumKind::Snare, (150.0, 260.0)),
+            ("snare", DrumKind::Snare, (280.0, 340.0)),
         ] {
             let hit = move |sr| drum_hit(&mut NoiseStream::new(3), kind, &Kit::UNIT, sr);
             voices.push((name.into(), Box::new(hit), band));
@@ -1590,7 +1591,7 @@ mod tests {
             SAMPLE_RATE,
         );
         let top = band_db(&kick, (4000.0, SAMPLE_RATE as f32 / 2.0));
-        // a tenth of the white click's share (opinion)
+        // a tenth of a white click's share of the hit alone (opinion)
         assert!(top < -30.0, "{top:.1} dB over 4 kHz");
     }
 
