@@ -834,6 +834,10 @@ mod tests {
     use super::*;
     use crate::synth::{ROLLOFF_HZ, n_samples, onset};
 
+    /// The notes the voice tests sweep: from a guitar's low open string, E2,
+    /// up past the leads' highest note.
+    const SWEEP: std::ops::RangeInclusive<u8> = 40..=84;
+
     /// `buf`'s mean square, in dB.
     fn mean_square_db(buf: &[f32]) -> f64 {
         10.0 * (buf.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>() / buf.len() as f64).log10()
@@ -1004,14 +1008,13 @@ mod tests {
     /// against its fundamental, wherever the note sits.
     #[test]
     fn a_softer_guitar_pluck_sounds_darker() {
-        const NOTES: std::ops::RangeInclusive<u8> = 40..=84;
         // the lowest overtones, which carry most of a pluck's brightness
         // (opinion)
         const OVERTONES: std::ops::RangeInclusive<u32> = 2..=6;
         const SOFT: f32 = 0.3;
         const HARD: f32 = 0.9;
         const DUR_S: f32 = 0.5;
-        for midi in NOTES {
+        for midi in SWEEP {
             let f0 = f64::from(midi_freq(f32::from(midi)));
             let overtones = |vel| {
                 let note = guitar_note(midi, DUR_S, vel, SAMPLE_RATE);
@@ -1228,14 +1231,13 @@ mod tests {
     #[test]
     fn a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate() {
         const RATE: u32 = 96_000;
-        const NOTES: std::ops::RangeInclusive<u8> = 40..=84;
         // just past what they stray by, the guitar's top notes the most; far
         // under a step a listener reads (opinion)
         const STRAY_DB: f64 = 0.1;
         let mut off = Vec::new();
         for instrument in drawn_instruments() {
             let voice = instrument.voice();
-            for midi in NOTES {
+            for midi in SWEEP {
                 let [ratified, at] =
                     [SAMPLE_RATE, RATE].map(|sr| mean_square_db(&voice(midi, 0.9, 0.6, sr)));
                 // a NaN level would compare under any bound
@@ -1255,16 +1257,15 @@ mod tests {
     /// the string and its cabinet still dim the higher notes.
     #[test]
     fn a_guitar_note_sounds_as_loud_as_its_neighbours() {
-        const NOTES: std::ops::RangeInclusive<u8> = 40..=84;
         // under a dB is no step a listener reads between notes (opinion)
         const STEP_DB: f64 = 1.0;
-        let levels: Vec<f64> = NOTES
+        let levels: Vec<f64> = SWEEP
             .map(|midi| mean_square_db(&guitar_note(midi, 0.9, 0.6, SAMPLE_RATE)))
             .collect();
         // a step between two notes leaves each half of it off its
         // neighbours' midpoint
         let half_step = STEP_DB / 2.0;
-        for (midi, three) in NOTES.skip(1).zip(levels.windows(3)) {
+        for (midi, three) in SWEEP.skip(1).zip(levels.windows(3)) {
             let between = f64::midpoint(three[0], three[2]);
             assert!(
                 (three[1] - between).abs() < half_step,
