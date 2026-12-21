@@ -1238,7 +1238,9 @@ mod tests {
             for midi in NOTES {
                 let [ratified, at] =
                     [SAMPLE_RATE, RATE].map(|sr| mean_square_db(&voice(midi, 0.9, 0.6, sr)));
-                if (at - ratified).abs() > STRAY_DB {
+                // a NaN level would compare under any bound
+                let stray = (at - ratified).abs();
+                if !stray.is_finite() || stray > STRAY_DB {
                     off.push(format!(
                         "{instrument:?}, MIDI {midi}: {at:.2} vs {ratified:.2} dB"
                     ));
