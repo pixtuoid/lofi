@@ -68,9 +68,8 @@ const FAR_MOVE: f32 = 5.0;
 
 /// The paper's `β`, which it gives no value: what each string a shape sounds
 /// takes off its cost, for "a richer harmony". The paper heard its term sound
-/// too many strings; at half a fret of the hand's move a string, no song of
-/// hiphop's first 256 leaves the first seven frets for an extra string
-/// (opinion).
+/// too many strings; this value is opinion, and the PR that wrote the
+/// guitar's part holds what it measured.
 const STRING_GAIN: f32 = 0.5;
 
 /// The pitch `string` sounds stopped at `fret`.
@@ -109,8 +108,9 @@ fn fingered(shape: &Shape) -> bool {
     })
 }
 
-/// Every shape that voices `chord`, the paper's playable set narrowed to it
-/// (its §2.2, §2.3): the chord's root lowest, every other note one of its
+/// Every shape that voices `chord` by the paper's rules for a playable
+/// shape (its §2.2, §2.3), generated rather than drawn from its hand-made
+/// forms: the chord's root lowest, every other note one of its
 /// tones over it, its third and seventh sounding, its stopped frets within
 /// [`HAND_SPAN`] of each other and [`fingered`], and no pitch on two strings.
 /// The strings it sounds are adjacent, so a strum crosses none it leaves
@@ -272,7 +272,7 @@ const _: () = assert!(FEWEST_STRINGS > THUMB_STRINGS);
 
 /// The share of a strum's period between one string and the next: "2.2% of
 /// the total period" (<https://patents.google.com/patent/US7420114B1/en>),
-/// its period the time between strokes, here an eighth.
+/// its period a down and an up stroke, here a beat.
 const STRING_GAP: f32 = 0.022;
 
 /// An upstroke's velocity under a downstroke's: the strum's downstrokes fall
@@ -369,13 +369,13 @@ impl GuitarPart {
                 match stroke {
                     Stroke::Down => {
                         for (k, &string) in strings.iter().enumerate() {
-                            strike(at + k as f32 * STRING_GAP * eighth, string, vel);
+                            strike(at + k as f32 * STRING_GAP * beat_s, string, vel);
                         }
                     }
                     Stroke::Up => {
                         for (k, &string) in strings.iter().rev().enumerate() {
                             strike(
-                                at + k as f32 * STRING_GAP * eighth,
+                                at + k as f32 * STRING_GAP * beat_s,
                                 string,
                                 vel * UPSTROKE_SOFTER,
                             );
@@ -417,7 +417,7 @@ mod tests {
     }
 
     /// A guitar finds a shape for every chord a song plays, each one the
-    /// paper's playable set holds and a strum crosses whole.
+    /// paper's rules allow and a strum crosses whole.
     #[test]
     fn every_chord_has_a_shape_and_each_is_playable() {
         for chord in chords() {
@@ -492,17 +492,19 @@ mod tests {
         start(&hand[0]) + hand.iter().map(emission).sum::<f32>() + moves
     }
 
-    /// The hand is the least costly over a loop's chords: no pair of shapes
-    /// for its first two chords costs less.
+    /// The hand is the least costly over a loop's first three chords, the
+    /// fewest whose path is traced back more than one step: no three shapes
+    /// for them cost less.
     #[test]
     fn the_hand_costs_least() {
         for degrees in MAJOR_LOOPS.iter().chain(&MINOR_LOOPS) {
             for key in [0, 5, 7] {
-                let chords = [degrees[0].voiced(key), degrees[1].voiced(key)];
+                let chords = [0, 1, 2].map(|bar| degrees[bar % degrees.len()].voiced(key));
                 let got = cost(&hand(&chords));
-                let (a, b) = (shapes(&chords[0]), shapes(&chords[1]));
+                let [a, b, c] = chords.each_ref().map(shapes);
                 let least = (a.iter())
-                    .flat_map(|x| b.iter().map(move |y| cost(&[*x, *y])))
+                    .flat_map(|x| b.iter().map(move |y| (x, y)))
+                    .flat_map(|(x, y)| c.iter().map(move |z| cost(&[*x, *y, *z])))
                     .fold(f32::INFINITY, f32::min);
                 assert_eq!(got, least, "{degrees:?} in {key}");
             }
@@ -539,13 +541,13 @@ mod tests {
     }
 
     /// A strum sounds its bar's whole shape, down low to high or up high to
-    /// low, a string every [`STRING_GAP`] of an eighth, and each bar opens
-    /// on a downstroke.
+    /// low, a string every [`STRING_GAP`] of a beat, and each bar opens on a
+    /// downstroke.
     #[test]
     fn a_strum_crosses_its_shape_a_string_at_a_time() {
         for seed in 0..16 {
             let (notes, hand, beat_s) = part(true, seed);
-            let gap = STRING_GAP * beat_s / 2.0;
+            let gap = STRING_GAP * beat_s;
             for (bar, shape) in hand.iter().enumerate() {
                 let pitches: Vec<u8> = sounding(shape).iter().map(|s| s.1).collect();
                 let played = in_bar(&notes, bar, beat_s);

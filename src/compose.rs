@@ -359,7 +359,7 @@ impl CompPart {
     }
 }
 
-/// A keys part: chords struck on the eighths.
+/// A keys part: struck on the eighths, as its `voicing` says.
 #[derive(Clone, Copy)]
 pub(crate) struct KeysPart {
     pub(crate) instrument: Instrument,
@@ -371,7 +371,7 @@ pub(crate) struct KeysPart {
     pub(crate) dur: f32,
 }
 
-/// How a style sets the comp's density.
+/// How a keys part sets its density.
 #[derive(Clone, Copy)]
 pub(crate) enum Density {
     /// Drawn once a song.

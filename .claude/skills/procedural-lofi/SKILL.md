@@ -195,9 +195,10 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 2. Add a `compose::Instrument` variant + its arms in `Instrument::name` and `Instrument::voice`
    (the ONE dispatch).
 3. Give it a weight in `style.rs`: in `LeadStyle::instruments` for the lead, and for the comp a
-   `CompPart` in `Writing::comp`, which names the instrument and how its part is written — the
-   lead draws from `Stage::LeadInstrument`'s stream and the comp from `Stage::CompPart`'s, so a
-   new instrument never recomposes a seed's notes.
+   `CompPart` in `Writing::comp`, which names the instrument and how its part is written. The
+   lead draws from `Stage::LeadInstrument`'s stream, so a new lead instrument never recomposes a
+   seed's notes; the comp draws its part from `Stage::CompPart`'s, so a new comp part recomposes
+   the comp of each seed whose draw it moves, and the every-seed golden moves with it.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
    reads the new weight off its pool.
 5. Render the batch the judge scores (`cargo run --release --example lofi_audition -- --batch
