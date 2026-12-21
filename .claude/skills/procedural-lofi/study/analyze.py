@@ -2,48 +2,27 @@
 bass, the harmony, the top line. A take of our own goes through the same code,
 so its known score is this measure's control.
 
-  modal run analyze.py::run --out DIR --prefix PREFIX
+  analyze.py INDEX PREFIX DIR
 
-PREFIX picks the stems: a style's references, `STYLE-`, or a commit's takes,
-`take-NAME_`; both go through the same code.
+INDEX is `split.py`'s; PREFIX picks the stems: a style's references, `STYLE-`,
+or a card's takes, `take-`; both go through the same code. It runs in
+the venv `venv.sh` makes of analyze-requirements.txt.
 
-Each track's statistics, its drum grid and chord counts among them, come home
-in DIR's study*.json, which stays private: only their quartiles are committed,
+Each track's statistics, its drum grid and chord counts among them, land in
+DIR's study*.json, which stays private: only their quartiles are committed,
 in targets.json. Its notes are discarded.
 """
 
 import json
 import sys
+import tempfile
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import modal
-
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grid import BEATS_PER_BAR, STEPS, STEPS_PER_BEAT, has_kit, likeness, placed, placement, without_grid
-from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
-
-STUDY = "/study"
-CONCURRENT = 24
-TIMEOUT_S = 1200
-
-image = (
-    # Modal 1.7.0 runs no Function Image on Python 3.10
-    # (https://modal.com/docs/reference/changelog, "1.7.0 (2026-12-01)"), and
-    # 3.11 is the newest the basic-pitch pin below runs on: there it needs
-    # tensorflow<2.15.1 (https://pypi.org/pypi/basic-pitch/0.4.0/json), whose
-    # newest has wheels up to cp311 (https://pypi.org/pypi/tensorflow/2.15.0/json).
-    # basic-pitch's backend follows the Python, so a change to this Image's
-    # Python or pins re-measures targets.json
-    modal.Image.debian_slim(python_version="3.11")
-    .apt_install("ffmpeg", "libsndfile1")
-    .pip_install("torch==2.5.1", "torchaudio==2.5.1", index_url="https://download.pytorch.org/whl/cpu")
-    .pip_install("basic-pitch==0.4.0", "soundfile==0.12.1", "numpy<2", "beat-this==1.1.0", "lv-chordia==1.1.0")
-    # Modal 1.0 mounts the App's own module alone
-    # (https://modal.com/docs/guide/modal-1-0-migration)
-    .add_local_python_source("grid", "stemsplit")
-)
-app = modal.App("lofi-study-analyze", image=image)
-study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION, create_if_missing=True)
+from stemsplit import indexed, picked, powers
 
 SR = 22050
 HOP = 256
@@ -79,9 +58,10 @@ MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
 OVERLAP_S = 0.03
 LEAD_MIN_S = 0.06
 PENTATONIC = {"major": {0, 2, 4, 7, 9}, "minor": {0, 3, 5, 7, 10}}
-CPU = 4.0
-MEMORY_MIB = 8192
 ERROR_CHARS = 300
+# a track's analysis peaks at 4.1 GB and keeps 4.7 cores busy on the owner's
+# Mac (measured), so four fill its 15 cores within its 24 GB
+WORKERS = 4
 PITCH_CLASSES = 12
 NMF_INIT_LO, NMF_INIT_HI = 0.5, 1.0
 NMF_FLOOR = 1e-9
@@ -406,20 +386,22 @@ def bounce(root, names, out):
     return out
 
 
-@app.function(
-    cpu=CPU, memory=MEMORY_MIB, timeout=TIMEOUT_S, max_containers=CONCURRENT,
-    volumes={STUDY: study.with_mount_options(read_only=True)},
-)
-def one(key):
+def one(key, root, split_id):
+    with tempfile.TemporaryDirectory() as tmp:
+        return analysed(key, root, split_id, Path(tmp))
+
+
+def analysed(key, root, split_id, tmp):
+    """Track `key`'s row, from its stems in `root`, split under `split_id`,
+    its bounces written into `tmp`."""
     import numpy as np
 
-    root = Path(STUDY) / STEMS_DIR / key
-    powers = json.loads((root / "done").read_text())
-    mix = bounce(root, ("drums", "bass", "other", "vocals"), f"/tmp/{key}-mix.wav")
-    pitched = bounce(root, ("bass", "other"), f"/tmp/{key}-pitched.wav")
+    held = powers(root)
+    mix = bounce(root, ("drums", "bass", "other", "vocals"), tmp / "mix.wav")
+    pitched = bounce(root, ("bass", "other"), tmp / "pitched.wav")
     drums = stem(root, "drums")
     times, voices, levels = drum_hits(drums)
-    if has_kit(powers):
+    if has_kit(held):
         beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices)
     else:
         # no kit, no beat to track: a fixed grid at the prior's tempo segments
@@ -435,8 +417,8 @@ def one(key):
     n_bars = max(1, (bar_times.size - 1) // BEATS_PER_BAR)
     row = {
         "key": key,
-        "split_id": ID,
-        "powers": powers,
+        "split_id": split_id,
+        "powers": held,
         "tempo": round(tempo, 1),
         "beats": int(beats.size),
         "downbeat": downbeat,
@@ -455,16 +437,21 @@ def one(key):
         "polyphony": round(sum(e - s for s, e, _, _ in other_notes) / max(float(bar_times[-1] - bar_times[0]), 1.0), 2),
         "melody": melody(skyline(other_notes, sixteenths), tonic, mode, n_bars),
     }
-    return row if has_kit(powers) else without_grid(row)
+    return row if has_kit(held) else without_grid(row)
 
 
-
-@app.local_entrypoint()
-def run(out: str, prefix: str):
-    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}")) if k.startswith(prefix))
-    if not keys:
-        sys.exit(f"analyze.py: no stems of this split start with {prefix!r}: stems.py splits them")
-    rows = list(one.map(keys, return_exceptions=True))
+def main(index, prefix, out):
+    split_id, stems = indexed(index)
+    keys = picked(stems, prefix)
+    with ProcessPoolExecutor(WORKERS) as pool:
+        futures = [pool.submit(one, key, stems[key], split_id) for key in keys]
+        rows = []
+        for f in futures:
+            try:
+                rows.append(f.result())
+            # a track's failure is reported, and fails the run below
+            except Exception as e:
+                rows.append(e)
     good = [r for r in rows if isinstance(r, dict)]
     print(f"{len(good)} of {len(keys)} analysed")
     for key, row in zip(keys, rows):
@@ -478,3 +465,9 @@ def run(out: str, prefix: str):
     # the good rows are kept, but a card over them would read like one over every take
     if len(good) != len(keys):
         sys.exit(f"analyze.py: {len(keys) - len(good)} of {len(keys)} failed")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    main(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]))

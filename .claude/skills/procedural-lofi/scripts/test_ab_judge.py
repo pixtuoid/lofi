@@ -33,7 +33,7 @@ from ab_judge import (
     stats_file,
     written,
 )
-from judge_local import RECORD, SUMMARY, environment
+from record import RECORD, SUMMARY, environment
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -84,7 +84,7 @@ class CorpusCache(unittest.TestCase):
 
         def installed(version):
             torch = mock.Mock(version=version, metadata={"Name": "Torch"})
-            return mock.patch("judge_local.distributions", return_value=[torch])
+            return mock.patch("record.distributions", return_value=[torch])
 
         with installed("1"):
             self.assertIn("torch==1", environment())

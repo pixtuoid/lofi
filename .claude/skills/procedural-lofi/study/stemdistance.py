@@ -1,8 +1,6 @@
 """How a stem is heard and set against a style's references: per-song FAD over
-ab_judge's CLAP embedding, which `stemfad.py` runs on Modal and `localfad.py`
-on this machine, so one change to how a stem is measured reaches both. It
-imports the standard library and `grid` alone, so its tests run without a
-venv."""
+ab_judge's CLAP embedding, which `stemfad.py` runs. It imports the standard
+library and `grid` alone, so its tests run without a venv."""
 
 from statistics import median
 
@@ -70,12 +68,6 @@ def references(keys, refs_prefix):
     return found
 
 
-def unembedded(frames, keys):
-    """The tracks of `keys` that `frames` holds no embeddings of, a track left
-    with no stem among them."""
-    return [k for k in keys if not frames.get(k)]
-
-
 def held_out(keys):
     """The references `keys` split into the held-out tracks, which say what a
     real track scores, and the rest, whose frames the distances read
@@ -91,10 +83,7 @@ def frechet(known):
     quantity, with `COV_FLOOR` on the covariances every time, where fadtk adds
     its own only when the product is singular
     (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/fad.py#L94-L99,
-    the commit of fadtk 1.1.0, which `judge-requirements.in` pins). fadtk
-    isn't called:
-    `stemfad.py::run`'s entrypoint holds numpy and scipy alone (`score.sh`'s
-    `modal_run`)."""
+    the commit of fadtk 1.1.0, which `judge-requirements.in` pins)."""
     import numpy as np
     from scipy import linalg
 
@@ -131,12 +120,6 @@ def distances(frames, refs_prefix, prefix, against=frechet):
         groups = {"held": [v for k, v in rows.items() if k in held], "takes": [v for k, v in rows.items() if prefix and k.startswith(prefix)]}
         report[name] = {g: (round(median(v), 3), len(v)) for g, v in groups.items() if v}
     return by_track, report
-
-
-def takes_of(by_track, prefix):
-    """The rows of `by_track` for the takes `prefix` picks; the held-out
-    references' rows, which say what a real track scores, are left out."""
-    return {k: row for k, row in by_track.items() if prefix and k.startswith(prefix)}
 
 
 def printed(report):

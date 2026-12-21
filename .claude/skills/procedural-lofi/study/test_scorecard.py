@@ -17,7 +17,7 @@ sys.path.insert(0, str(HERE))
 
 import scorecard
 from grid import without_grid
-from scorecard import BASS, LAYERS, LOCAL_STEMFAD, STEMFAD, STUDY, TARGETS, TIMBRE, card, main, outside_key, path, row, targets
+from scorecard import BASS, LAYERS, STEMFAD, STUDY, TARGETS, TIMBRE, card, main, outside_key, path, row, targets
 from stemsplit import ID
 
 # stems' powers with a kit and with only a separation's residue
@@ -342,15 +342,18 @@ class Scorecard(unittest.TestCase):
         self.assertEqual(shown, {label for _, rows in LAYERS for label, source, _ in rows if source == TIMBRE})
         self.assertRegex(printed.getvalue(), r"hiss floor dB\s.*\s212\.00\s")
 
-    def test_the_fad_card_reads_this_machines_stem_distances_and_prints_only_their_rows(self):
+    def test_the_fad_card_reads_the_takes_stem_distances_and_prints_only_their_rows(self):
         with tempfile.TemporaryDirectory() as tmp:
             committed = Path(tmp, "targets.json")
             layers = {layer: {label: [1.0, 2.0, 3.0] for label, _, _ in rows} for layer, rows in LAYERS}
             committed.write_text(json.dumps({"hiphop": {"split_id": "s", "layers": layers}}))
-            Path(tmp, LOCAL_STEMFAD).write_text(json.dumps({"take-a": {"drums": 0.4, "bass": 2.5, "other": 9.0, "split_id": "s"}}))
+            Path(tmp, "stemfad.json").write_text(json.dumps({
+                "take-a": {"drums": 0.4, "bass": 2.5, "other": 9.0, "split_id": "s"},
+                "hiphop-000": {"drums": 0.4, "bass": 2.5, "other": 1.0, "split_id": "s"},
+            }))
             printed = io.StringIO()
             with mock.patch.object(scorecard, "TARGETS", committed), contextlib.redirect_stdout(printed):
-                main(["fad", tmp, "hiphop"])
+                main(["fad", tmp, "take-", "hiphop"])
         shown = {line.split("  ")[0] for line in printed.getvalue().splitlines() if line[:1].isalpha()}
         self.assertEqual(shown, {label for _, rows in LAYERS for label, source, _ in rows if source == STEMFAD})
         self.assertRegex(printed.getvalue(), r"other FAD\s.*\s9\.00\s")
@@ -359,9 +362,9 @@ class Scorecard(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             committed = Path(tmp, "targets.json")
             committed.write_text(json.dumps({"hiphop": {"split_id": "s", "layers": {}}}))
-            Path(tmp, LOCAL_STEMFAD).write_text(json.dumps({"take-a": {"drums": 0.4, "split_id": "t"}}))
+            Path(tmp, "stemfad.json").write_text(json.dumps({"take-a": {"drums": 0.4, "split_id": "t"}}))
             with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaises(SystemExit) as refused:
-                main(["fad", tmp, "hiphop"])
+                main(["fad", tmp, "take-", "hiphop"])
             self.assertIn("targets.sh", str(refused.exception))
 
     def test_a_track_without_a_kit_loses_exactly_the_rows_read_off_a_grid_or_a_hit(self):

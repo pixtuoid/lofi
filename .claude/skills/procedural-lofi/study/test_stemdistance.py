@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from grid import MIN_KIT_SHARE
-from stemdistance import HOLDOUT_EVERY, MIDDLE_S, distances, held_out, middle, references, takes_of, unembedded, without_kitless_drums
+from stemdistance import HOLDOUT_EVERY, MIDDLE_S, distances, held_out, middle, references, without_kitless_drums
 
 
 def by_count(known):
@@ -57,12 +57,6 @@ class Distances(unittest.TestCase):
         self.assertIsNone(report["drums"])
         self.assertNotIn("take-a", by_track)
 
-    def test_the_takes_rows_leave_out_the_held_out_references(self):
-        frames = self.REFS | {"take-a": {"bass": [[0.0]] * 3}}
-        by_track, _ = distances(frames, "sleep-", "take-", by_count)
-        self.assertEqual(takes_of(by_track, "take-"), {"take-a": by_track["take-a"]})
-        self.assertEqual(takes_of(by_track, ""), {})
-
     def test_with_no_reference_there_is_nothing_to_read_against(self):
         with self.assertRaisesRegex(ValueError, "sleep-"):
             distances({"take-a": {"bass": [[0.0]]}}, "sleep-", "take-", by_count)
@@ -73,12 +67,6 @@ class References(unittest.TestCase):
         self.assertEqual(references(["take-a", "sleep-001", "sleep-000"], "sleep-"), ["sleep-001", "sleep-000"])
         with self.assertRaisesRegex(ValueError, "targets.sh"):
             references(["take-a"], "sleep-")
-
-    def test_a_reference_with_stems_but_no_embedding_is_named(self):
-        frames = {"sleep-000": {"bass": [[0.0]]}}
-        self.assertEqual(unembedded(frames, ["sleep-000", "sleep-001"]), ["sleep-001"])
-        self.assertEqual(unembedded(frames, ["sleep-000"]), [])
-        self.assertEqual(unembedded(frames | {"sleep-001": {}}, ["sleep-000", "sleep-001"]), ["sleep-001"])
 
 
 class Middle(unittest.TestCase):

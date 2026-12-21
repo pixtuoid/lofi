@@ -1,7 +1,6 @@
 """What the judge decides beside its scores: the record it writes, the key a
-verdict is kept under, and what a PR body carries of it; and what the study's
-Modal scripts share. In the standard library alone, so `test_judge_local.py`
-runs it with no venv."""
+verdict is kept under, and what a PR body carries of it. In the standard
+library alone, so `test_record.py` runs it with no venv."""
 
 import hashlib
 import json
@@ -11,19 +10,6 @@ from importlib.metadata import distributions
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-
-# the T4s one of the study's jobs takes at once, under the Starter plan's 10
-# GPUs (https://modal.com/pricing), so a second job still gets one (opinion)
-SHARDS = 8
-
-# the Volumes the study mounts, at the version Modal recommends "for all new
-# Volumes" (https://modal.com/docs/guide/volumes): `from_name` creates v1 when
-# none is named, and a version named "must match an existing Volume"
-# (https://modal.com/docs/sdk/py/latest/Volume)
-MODELS_VOLUME = "lofi-judge-models"
-REFS_VOLUME = "lofi-judge-refs"
-JUDGE_VOLUME_VERSION = 2
-
 
 # what `ab_judge.py` writes into the batch it judged: its record, and what a
 # PR body carries of it
@@ -102,20 +88,3 @@ def judged_pairs(batch):
     if not record.is_file():
         raise SystemExit(f"{record} is missing: judge {batch} first")
     return json.loads(record.read_text())["pairs"]
-
-
-def dealt(items):
-    """`items` dealt to `SHARDS` containers, or one each if fewer."""
-    return [items[i::SHARDS] for i in range(min(SHARDS, len(items)))]
-
-
-def replaced(corpus, held, local):
-    """Why `upload_refs` refuses `corpus`'s manifest `local` over the one the
-    refs Volume `held`, or None: its stems, keyed by manifest index, would
-    read the old one."""
-    if held in (None, local):
-        return None
-    return (
-        f"the refs Volume holds another {corpus} corpus: a new selection replaces it, so remove /{corpus}"
-        f" there and /stems/*/{corpus}-* on the study Volume first"
-    )

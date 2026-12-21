@@ -1,7 +1,5 @@
-"""How a track's audio splits into stems, which `stems.py` runs on Modal's GPU
-over a whole track and `localsplit.py` on this machine over the middle
-`stemdistance.MIDDLE_S` a stem's FAD reads, so one change to the split reaches
-both."""
+"""How a track's audio splits into stems, with `stemsplit`'s settings, which
+`split.py` runs."""
 
 import json
 
@@ -32,8 +30,8 @@ def separated(model, data, rate, device):
 
 
 def written(out, stems, rate):
-    """Writes `stems` into `out`, each as a FLAC and their powers last into
-    `done`, which marks a finished split; returns the powers."""
+    """Writes `stems` into `out`, each as a FLAC, and their powers into
+    `done`; returns the powers."""
     out.mkdir(parents=True, exist_ok=True)
     powers = {}
     for stem, audio in stems.items():

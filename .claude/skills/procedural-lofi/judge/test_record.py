@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The judge's standard-library logic's tests: `python3 -I test_judge_local.py`, with no venv."""
+"""The judge's record's tests: `python3 -I test_record.py`, with no venv."""
 
 import json
 import re
@@ -11,14 +11,11 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from judge_local import (
+from record import (
     RECORD,
-    SHARDS,
     UNSCORED,
     batch_key,
-    dealt,
     judged_pairs,
-    replaced,
     summary,
     verdict_key,
 )
@@ -150,21 +147,6 @@ class Reading(unittest.TestCase):
             judged_pairs(batch)
 
 
-class Dealing(unittest.TestCase):
-    def test_every_item_goes_to_one_shard_of_the_most_a_job_takes(self):
-        items = list(range(95))
-        shards = dealt(items)
-        self.assertEqual(len(shards), SHARDS)
-        self.assertEqual(sorted(item for shard in shards for item in shard), items)
-
-    def test_the_shards_differ_by_at_most_one_item(self):
-        sizes = [len(shard) for shard in dealt(list(range(95)))]
-        self.assertLessEqual(max(sizes) - min(sizes), 1)
-
-    def test_fewer_items_than_shards_take_one_each_and_no_empty_one(self):
-        self.assertEqual(dealt(["a", "b"]), [["a"], ["b"]])
-
-
 class RustCopies(unittest.TestCase):
     def test_the_smoke_take_is_at_lofis_rate(self):
         root = Path(__file__).resolve().parents[4]
@@ -173,17 +155,6 @@ class RustCopies(unittest.TestCase):
         self.assertIsNotNone(rust, "no SAMPLE_RATE in src/dsp.rs")
         self.assertIsNotNone(py, "no SMOKE_RATE in ab_judge.py")
         self.assertEqual(int(py[1]), int(rust[1].replace("_", "")))
-
-
-class Replaced(unittest.TestCase):
-    def test_a_corpus_the_volume_lacks_or_holds_alike_uploads(self):
-        self.assertIsNone(replaced("sleep", None, b"{}"))
-        self.assertIsNone(replaced("sleep", b"{}", b"{}"))
-
-    def test_a_corpus_the_volume_holds_otherwise_is_refused_and_says_what_to_clear(self):
-        refusal = replaced("sleep", b'{"tracks": [1]}', b'{"tracks": [2]}')
-        self.assertIn("/sleep", refusal)
-        self.assertIn("/stems/*/sleep-*", refusal)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 # Syncs the venv of LOCK, a NAME-requirements.txt, and prints its Python: made
 # on the Python the lock was compiled for, then exactly the lock, hashes
 # checked, so nothing the lock dropped stays installed to key the judge's
-# caches (`judge_local.environment`), as packages a lock had dropped once did.
+# caches (`record.environment`), as packages a lock had dropped once did.
 #
 #   venv.sh LOCK
 #

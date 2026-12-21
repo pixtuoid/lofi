@@ -1,7 +1,0 @@
-# The Modal client whose version the study's scripts run `modal run` at,
-# read from modal-requirements.txt.
-modal==1.7.0
-# the uv the study's image installs with, here so that Dependabot moves it;
-# modal_judge.py reads it from modal-requirements.txt, and study/venv.sh runs
-# mise.toml's instead
-uv==0.13.13

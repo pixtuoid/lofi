@@ -18,11 +18,12 @@ cargo-binstall = "latest"
 # output (opinion); bumped by hand with API_NIGHTLY, since no bot reads
 # mise.toml
 "cargo:cargo-public-api" = "0.52.0"
-# runs the stdlib tests in CI's lint job, and the study's scripts in a shell
-# that activates mise, as their uvx already needs; the judge's venv and each
-# Modal image hold the version their pins allow
+# runs the stdlib tests in CI's lint job, and the study's stdlib scripts in a
+# shell that activates mise; each venv holds the Python its lock was compiled
+# for
 python = "latest"
-# compiles the judge's locks, and makes and syncs study/venv.sh's venvs
+# compiles the judge's and the study's locks, and makes the venvs
+# study/venv.sh syncs to them
 uv = "latest"
 # runs lofi_bench's wasm build (examples/lofi_bench.mjs)
 node = "latest"

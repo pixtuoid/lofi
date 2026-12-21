@@ -7,14 +7,14 @@ and writes the verdict.
 
 Usage: $J -I ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--verdicts KEPT] [--score-identical]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
-  `judge_local.RECORD` into DIR, and beside it `judge_local.SUMMARY`, what a
+  `record.RECORD` into DIR, and beside it `record.SUMMARY`, what a
   PR body carries of it, and prints its table.
   REFS holds each style's reference corpus at REFS/STYLE: audio/ and its
   manifest.json of sha256s. A take is read against the corpus of the style
   its name carries.
   CACHE holds each corpus's FAD statistics, built on a miss.
   KEPT holds each verdict under the key of what decided it
-  (`judge_local.verdict_key`), so bytes judged before, at another commit
+  (`record.verdict_key`), so bytes judged before, at another commit
   too, read their verdict instead of scoring again.
   --score-identical scores byte-identical pairs too: the proof that they tie.
 
@@ -79,7 +79,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 JUDGE = HERE.parent / "judge"
 sys.path[:0] = [str(HERE), str(JUDGE)]
-from judge_local import (
+from record import (
     DISSENT,
     RECORD,
     SUMMARY,

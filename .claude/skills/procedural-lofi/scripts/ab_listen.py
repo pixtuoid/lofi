@@ -38,7 +38,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "judge"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from judge_local import RECORD, judged_pairs
+from record import RECORD, judged_pairs
 from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import tail_p
 

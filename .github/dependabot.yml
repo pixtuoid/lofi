@@ -19,8 +19,8 @@ updates:
     cooldown:
       default-days: 7
 
-  # The judge's two `uv pip compile` locks, which the uv ecosystem recompiles
-  # with the flags each one's header names (dependabot-core's
+  # The judge's `uv pip compile` lock, which the uv ecosystem recompiles with
+  # the flags its header names (dependabot-core's
   # uv/lib/dependabot/uv/file_updater/compile_file_updater.rb).
   - package-ecosystem: uv
     directory: /.claude/skills/procedural-lofi/judge

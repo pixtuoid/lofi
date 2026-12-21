@@ -1,11 +1,15 @@
-"""Which split makes a take's stems, on Modal (`stems.py`) or this machine
-(`localsplit.py`), where the Volume keeps them and how a take's name reaches
-them, in the standard library alone so every reader of the stems, and the
-study's tests, name the same split."""
+"""How a track's audio splits into stems and where its stems are kept, in the
+standard library alone so `split.py`, every reader of the stems, and the
+study's tests name the same split."""
 
 import hashlib
 import json
 import os
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
 
 # Rouard et al., ICASSP 2023; "achieves a SDR of 9.00 dB on the MUSDB HQ test
 # set" (https://github.com/facebookresearch/demucs)
@@ -16,62 +20,79 @@ MODEL = "htdemucs_ft"
 # and a card read the draw as the sound
 SHIFTS = 0
 OVERLAP = 0.25
-# the image's packages and GPU make the stems too: deterministic kernels give
-# the same stems only on one release and platform
-# (https://pytorch.org/docs/2.0/notes/randomness.html)
-PACKAGES = ["torch==2.0.1", "torchaudio==2.0.2", "demucs==4.0.1", "soundfile==0.12.1", "numpy<2"]
-# `PACKAGES` on this machine: torch 2.0.1 reads `packaging` from pkg_resources
-# when packaging isn't installed
-# (https://github.com/pytorch/pytorch/blob/v2.0.1/torch/torch_version.py#L22-L28),
-# which demucs's einops reaches by comparing torch's version
-# (https://github.com/arogozhnikov/einops/blob/v0.8.2/einops/_torch_specific.py#L108,
-# the einops `PACKAGES` resolved to); observed: `PACKAGES` alone raised
-# `ModuleNotFoundError: No module named 'pkg_resources'` there. Modal's split
-# runs on `PACKAGES`, so `ID` stays its.
-LOCAL_PACKAGES = [*PACKAGES, "packaging==26.4"]
-# the newest Python `PACKAGES`'s torch has wheels for
-# (https://pypi.org/pypi/torch/2.0.1/json)
-PYTHON = "3.11"
-GPU = "T4"
-SPLIT = {"model": MODEL, "shifts": SHIFTS, "overlap": OVERLAP, "packages": PACKAGES, "gpu": GPU}
+# the split's environment, which makes the stems as much as its settings do
+LOCK = HERE / "split-requirements.txt"
+# Apple's GPU: it splits at 4.7x real time on this Mac, its CPU at 0.8x
+# (measured), so a corpus takes an hour, not six
+DEVICE = "mps"
+SPLIT = {
+    "model": MODEL,
+    "shifts": SHIFTS,
+    "overlap": OVERLAP,
+    "lock": hashlib.sha256(LOCK.read_bytes()).hexdigest(),
+    "device": DEVICE,
+}
 # a measure records the ID its stems came from
 ID = hashlib.sha256(json.dumps(SPLIT, sort_keys=True).encode()).hexdigest()
-# the Volume keeps a split's stems under its ID, as `ab_judge.py` keeps a
-# verdict under the key of what decided it: a checkout reads only stems split
-# its own way, whatever another one splits
-STEMS_DIR = f"stems/{ID}"
-# the Volume the study's scripts mount: v2, where "multiple paths can
-# point to the same inode" (https://modal.com/docs/guide/volumes), so a take's
-# name links the stems its bytes split into rather than copy them
-VOLUME = "lofi-study"
-VOLUME_VERSION = 2
-# `judge_local`'s, which `stems.py`'s image, holding no `judge/`, can't import
-REFS_VOLUME = "lofi-judge-refs"
-REFS_VERSION = 2
-# a take's stems under its bytes' sha256, so a take that renders as it did at
-# another commit reads the stems it already has instead of taking a GPU again
-TAKES_DIR = f"takes/{ID}"
+# a track's stems, under the split's ID and its audio's sha256: a take that
+# renders as it did at another commit reads the stems it has, and a checkout
+# reads only stems split its own way. A cache: deleting it costs a split
+STORE = Path.home() / ".cache" / "lofi-stems" / ID
+# what `split.py` writes for its readers: the split's ID and each track's
+# stems by key, a reference's `STYLE-NNN`, its manifest index, and a take's
+# `take-NAME`
+INDEX = "stems.json"
 
 
-def local_id(device, window_s):
-    """The ID of a split on this machine's `device`, of the middle `window_s`
-    of each take: never `ID`, so a card never reads such stems as Modal's."""
-    local = {**SPLIT, "gpu": device, "window_s": window_s}
-    return hashlib.sha256(json.dumps(local, sort_keys=True).encode()).hexdigest()
+def indexed(path):
+    """The split ID and each key's stems directory an `INDEX` file holds."""
+    index = json.loads(Path(path).read_text())
+    return index["split_id"], {key: Path(d) for key, d in index["stems"].items()}
 
 
-def to_split(takes, held):
-    """The takes to split, `takes` mapping a take's key to its bytes' sha256:
-    one for each sha256 `held` lacks, keyed by it."""
-    return {digest: key for key, digest in sorted(takes.items()) if digest not in held}
+def picked(stems, prefix):
+    """The keys of `stems` that start with `prefix`, sorted; refuses none."""
+    keys = sorted(k for k in stems if k.startswith(prefix))
+    if not keys:
+        raise SystemExit(f"no stems start with {prefix!r}: split.py splits them")
+    return keys
 
 
-def link_takes(root, takes):
-    """Links each take's key in `takes` to the stems of its bytes' sha256,
-    under `root`, the Volume's mount, replacing what its key held."""
-    for key, digest in takes.items():
-        out = root / STEMS_DIR / key
-        out.mkdir(parents=True, exist_ok=True)
-        for stem in (root / TAKES_DIR / digest).iterdir():
-            (out / stem.name).unlink(missing_ok=True)
-            os.link(stem, out / stem.name)
+def powers(root):
+    """The powers of the stems in `root`, which their split recorded."""
+    return json.loads((root / "done").read_text())
+
+
+def digest(path):
+    """`path`'s sha256, or None where no file is."""
+    if not path.is_file():
+        return None
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def corpus_tracks(corpus):
+    """Each reference of `corpus`, its audio/ and manifest.json, by its key,
+    `STYLE-NNN`, its manifest index: its path and its sha256, once its file
+    matches the manifest's."""
+    tracks = json.loads((corpus / "manifest.json").read_text())["tracks"]
+    found = {}
+    for i, t in enumerate(tracks):
+        path = corpus / "audio" / t["file"]
+        if digest(path) != t["sha256"]:
+            # by index: the corpus's names are private
+            sys.exit(f"reference {i} of {corpus.name}'s manifest is missing or doesn't match its sha256")
+        found[f"{corpus.name}-{i:03d}"] = (path, t["sha256"])
+    return found
+
+
+def kept(partial, dest):
+    """Moves the split in `partial` to `dest`, or drops it where another run
+    put one there first: a split lands whole or not at all, so a concurrent
+    run never reads half of one."""
+    try:
+        # a directory renamed onto a missing name, atomically on POSIX
+        # (https://docs.python.org/3/library/os.html#os.rename)
+        os.rename(partial, dest)
+    except OSError:
+        shutil.rmtree(partial)
