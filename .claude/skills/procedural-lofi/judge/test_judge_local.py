@@ -166,12 +166,12 @@ class Dealing(unittest.TestCase):
 
 
 class RustCopies(unittest.TestCase):
-    def test_the_warm_up_take_is_at_lofis_rate(self):
+    def test_the_smoke_take_is_at_lofis_rate(self):
         root = Path(__file__).resolve().parents[4]
         rust = re.search(r"pub const SAMPLE_RATE: u32 = ([\d_]+);", (root / "src" / "dsp.rs").read_text())
-        py = re.search(r"^WARMUP_RATE = (\d+)$", (root / ".claude/skills/procedural-lofi/scripts/ab_judge.py").read_text(), re.M)
+        py = re.search(r"^SMOKE_RATE = (\d+)$", (root / ".claude/skills/procedural-lofi/scripts/ab_judge.py").read_text(), re.M)
         self.assertIsNotNone(rust, "no SAMPLE_RATE in src/dsp.rs")
-        self.assertIsNotNone(py, "no WARMUP_RATE in ab_judge.py")
+        self.assertIsNotNone(py, "no SMOKE_RATE in ab_judge.py")
         self.assertEqual(int(py[1]), int(rust[1].replace("_", "")))
 
 

@@ -27,8 +27,6 @@ from verdict import (
 
 # where the judge batch's matrix and its groups are spelled in Rust
 BATCH_RS = HERE.parents[3] / "examples" / "common" / "batch.rs"
-# where the PR comment reads the verdicts back
-
 
 # held-out FADs whose spread sets a margin far under a unit gain
 HELD_ONE = [0.5, 0.6]

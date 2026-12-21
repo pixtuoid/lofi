@@ -5,7 +5,7 @@ GENERATOR loop step 5 says, which also sets up the venv this runs in),
 scores both sides by their distance from real lofi, describes each pair,
 and writes the verdict.
 
-Usage: $J/bin/python ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--verdicts KEPT] [--score-identical]
+Usage: $J -I ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--verdicts KEPT] [--score-identical]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
   `judge_local.RECORD` into DIR, and beside it `judge_local.SUMMARY`, what a
   PR body carries of it, and prints its table.
@@ -79,7 +79,15 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 JUDGE = HERE.parent / "judge"
 sys.path[:0] = [str(HERE), str(JUDGE)]
-from judge_local import RECORD, SUMMARY, batch_key, environment, summary, verdict_key
+from judge_local import (
+    DISSENT,
+    RECORD,
+    SUMMARY,
+    batch_key,
+    environment,
+    summary,
+    verdict_key,
+)
 from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import exit_message, judged
 
@@ -119,14 +127,14 @@ FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
 # a batch's takes arrive at
-WARMUP_RATE = 44100
+SMOKE_RATE = 44100
 # a few of the embedding's 10 s windows (fadtk's
 # `CLAPLaionModel._get_embedding`) (opinion)
-WARMUP_S = 30
+SMOKE_S = 30
 # the noise's RMS (opinion)
-WARMUP_LEVEL = 0.25
+SMOKE_LEVEL = 0.25
 # the gain the smoke's take is set against, so the distance isn't to itself
-WARMUP_QUIETER = 0.5
+SMOKE_QUIETER = 0.5
 
 # the TO-EXPLAIN threshold (opinion)
 TO_EXPLAIN_DB = 3.0
@@ -267,16 +275,18 @@ def clap():
 
 
 def seeded(pinned, at):
-    """Links `at` to `pinned` unless it is already, renaming the link over
-    whatever sits there, so judges seeding one venv at once each leave it
-    whole (https://docs.python.org/3/library/os.html#os.replace)."""
+    """Links `at` to `pinned` unless it is already, `written` over whatever
+    sits there, so judges seeding one venv at once each leave it whole."""
     if at.is_symlink() and at.resolve() == pinned.resolve():
         return
     at.parent.mkdir(parents=True, exist_ok=True)
-    link = at.with_name(f".{at.name}.{os.getpid()}")
-    link.unlink(missing_ok=True)
-    link.symlink_to(pinned)
-    os.replace(link, at)
+
+    def link(partial):
+        # a link a killed judge of this pid left
+        partial.unlink(missing_ok=True)
+        partial.symlink_to(pinned)
+
+    written(at, link)
 
 
 class Fad:
@@ -381,17 +391,17 @@ def judge_device():
 
 
 def smoke():
-    """fadtk's distance from a seeded noise take to itself `WARMUP_QUIETER`
+    """fadtk's distance from a seeded noise take to itself `SMOKE_QUIETER`
     as loud, with no corpus to hand: what a new environment must still do.
     Its score, or a ValueError if it isn't finite."""
     model = clap()
-    take = WARMUP_LEVEL * np.random.default_rng(0).standard_normal(WARMUP_S * WARMUP_RATE).astype(np.float32)
+    take = SMOKE_LEVEL * np.random.default_rng(0).standard_normal(SMOKE_S * SMOKE_RATE).astype(np.float32)
 
     def frames(x):
-        wav = torchaudio.transforms.Resample(WARMUP_RATE, model.sr, **RESAMPLE)(torch.from_numpy(x)[None])[0]
+        wav = torchaudio.transforms.Resample(SMOKE_RATE, model.sr, **RESAMPLE)(torch.from_numpy(x)[None])[0]
         return model.get_embedding(wav.numpy())
 
-    near = float(calc_frechet_distance(*calc_embd_statistics(frames(take)), *calc_embd_statistics(frames(take * WARMUP_QUIETER))))
+    near = float(calc_frechet_distance(*calc_embd_statistics(frames(take)), *calc_embd_statistics(frames(take * SMOKE_QUIETER))))
     if not np.isfinite(near):
         raise ValueError(f"the judge scored the smoke take {near}")
     return near
@@ -539,7 +549,7 @@ def record_of(args, takes, changed, sides):
             f"  {guard['wins']:>5}/{guard['losses']:<3} {guard['p']:7.4f}  {label}"
         )
     for group in result["dissent"]:
-        table.append(f"DISSENT {group}: FAD significantly for base on its own test, under the guard's margin")
+        table.append(f"DISSENT {group}: {DISSENT}")
     if changed:
         table.append(f"alpha {result['alpha']:.4g} a test, so one needs {result['min_untied']} untied pairs to ever reject\n")
     for style, fads in held.items():

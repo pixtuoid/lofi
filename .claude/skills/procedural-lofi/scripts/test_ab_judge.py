@@ -31,6 +31,7 @@ from ab_judge import (
     seeded,
     smoke,
     stats_file,
+    written,
 )
 from judge_local import RECORD, SUMMARY, environment
 
@@ -120,6 +121,18 @@ class CorpusCache(unittest.TestCase):
             fcntl.flock(other, fcntl.LOCK_UN)
             judge.join()
         np.testing.assert_array_equal(built[0].mu, mu)
+
+    def test_a_write_cut_short_leaves_what_was_kept(self):
+        kept = self.caches / "kept.npz"
+        kept.write_bytes(b"whole")
+
+        def cut_short(partial):
+            partial.write_bytes(b"ha")
+            raise OSError("the disk filled")
+
+        with self.assertRaises(OSError):
+            written(kept, cut_short)
+        self.assertEqual(kept.read_bytes(), b"whole")
 
 
 class Seeding(unittest.TestCase):

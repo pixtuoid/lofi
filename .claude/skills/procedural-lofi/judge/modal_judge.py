@@ -25,7 +25,7 @@ REMOTE_SCRIPTS, REMOTE_JUDGE = "/root/scripts", "/root/judge"
 HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE.parent / "scripts" if modal.is_local() else Path(REMOTE_SCRIPTS)
 JUDGE = HERE if modal.is_local() else Path(REMOTE_JUDGE)
-MODELS, REFS = "/models", "/refs"
+MODELS = "/models"
 sys.path.insert(0, str(JUDGE))
 from judge_local import JUDGE_VOLUME_VERSION, MODELS_VOLUME, REFS_VOLUME, replaced, sha256
 
