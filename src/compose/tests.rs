@@ -213,10 +213,10 @@ fn each_styles_lead_register_is_its_frozen_takes() {
     }
 }
 
-/// Hiphop's lead sings LOFI-BIBLE R10's density, and sleep's, in its sleepier
-/// register, under it.
+/// Hiphop's lead sounds LOFI-BIBLE R10's two to four notes a bar, and sleep's
+/// fewer.
 #[test]
-fn hiphops_lead_sings_r10s_density_and_sleeps_less() {
+fn hiphops_lead_sings_r10s_density_and_less_in_sleep() {
     let per_bar = |style| {
         let notes: usize = (0..SWEEP)
             .map(|seed| compose(style, seed).sparkle.len())
