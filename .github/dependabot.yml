@@ -19,15 +19,22 @@ updates:
     cooldown:
       default-days: 7
 
-  # The judge's `uv pip compile` lock, which the uv ecosystem recompiles with
-  # the flags its header names (dependabot-core's
-  # uv/lib/dependabot/uv/file_updater/compile_file_updater.rb). Its packages
+  # The skill's `uv pip compile` locks, which the uv ecosystem recompiles with
+  # the flags each header names (dependabot-core's
+  # uv/lib/dependabot/uv/file_updater/compile_file_updater.rb). Their packages
   # make the study's measures, so a bump re-measures targets.json, which
-  # `scorecard.locks` holds it to: a limit of 0 opens no version update, and
+  # `scorecard.locks` holds them to: a limit of 0 opens no version update, and
   # security updates still open
   # (https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates).
   - package-ecosystem: uv
-    directory: /.claude/skills/procedural-lofi/judge
+    directories:
+      - /.claude/skills/procedural-lofi/judge
+      - /.claude/skills/procedural-lofi/study
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
+    # No version update opens to delay: zizmor's dependabot-cooldown audit, in
+    # the org's workflow-lint, holds every update entry to one
+    # (https://github.com/zizmorcore/zizmor/blob/v1.33.1/crates/zizmor/src/audit/dependabot_cooldown.rs#L163-L179).
+    cooldown:
+      default-days: 7

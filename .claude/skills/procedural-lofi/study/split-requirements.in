@@ -2,7 +2,7 @@
 # dependencies and hashes included, and study/venv.sh syncs the split's venv to
 # it. Its bytes are in stemsplit.ID, since the packages make the stems as much
 # as the split's settings do, so a bump splits every track anew and
-# re-measures targets.json; no bot bumps it for that reason.
+# re-measures targets.json.
 # It compiles for Python 3.11, the newest torch 2.0.1 has wheels for
 # (https://pypi.org/pypi/torch/2.0.1/json).
 torch==2.0.1

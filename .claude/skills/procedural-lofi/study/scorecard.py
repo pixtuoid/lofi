@@ -10,9 +10,9 @@ of the card.
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
-stems came from, the sha256 of each of `LOCKS`, and each row's quartiles,
-nothing else, so no track is in this public repo, and null for a row none of
-its tracks measures. `score` reads the takes whose keys start with PREFIX, as
+stems came from, the sha256 of every lock the skill holds, and each row's
+quartiles, nothing else, so no track is in this public repo, and null for a
+row none of its tracks measures. `score` reads the takes whose keys start with PREFIX, as
 `score.sh` leaves them in DIR, against STYLE's, and refuses targets whose
 stems were split another way than the takes'. Every card refuses targets
 measured under other locks than this checkout's, whose venvs measure the
@@ -41,9 +41,8 @@ from grid import has_kit
 from record import sha256
 
 HERE = Path(__file__).resolve().parent
+SKILL = HERE.parent
 TARGETS = HERE / "targets.json"
-# the locks whose packages make a measure; the split's own is in its ID
-LOCKS = (HERE / "analyze-requirements.txt", HERE.parent / "judge" / "judge-requirements.txt")
 STUDY, TIMBRE, BASS, STEMFAD = "study", "timbre", "bass", "stemfad"
 TRIADS = ("maj", "min")
 MAJOR_SCALE = (0, 2, 4, 5, 7, 9, 11)
@@ -284,8 +283,10 @@ def split_id(found):
 
 
 def locks():
-    """Each of `LOCKS` by name, at its sha256."""
-    return {lock.name: sha256(lock.read_bytes()) for lock in LOCKS}
+    """Every lock the skill holds, `venv.sh`'s `NAME-requirements.txt`, by its
+    path in the skill, at its sha256: each one's packages make a measure, the
+    split's through the stems its ID keys too."""
+    return {str(lock.relative_to(SKILL)): sha256(lock.read_bytes()) for lock in sorted(SKILL.rglob("*-requirements.txt"))}
 
 
 def target(style):

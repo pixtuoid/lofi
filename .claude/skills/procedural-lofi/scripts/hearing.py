@@ -6,7 +6,6 @@ reference and a stem are heard alike, so every cache built from what it hears
 packages that compute them (`record.environment`)."""
 
 import functools
-import hashlib
 import sys
 from pathlib import Path
 
@@ -20,7 +19,7 @@ from fadtk.fad import calc_embd_statistics, calc_frechet_distance
 from huggingface_hub import hf_hub_download
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge"))
-from record import written
+from record import identity, written
 
 # the checkpoint at the revision this judge was ratified on; the weights'
 # licence is CC0 1.0 (its Hugging Face card at this revision)
@@ -48,7 +47,7 @@ HOLDOUT = 12
 
 # these bytes decide a frame, and what is built from frames, as much as the
 # audio does
-DIGEST = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+DIGEST = identity((Path(__file__),))
 
 
 @functools.cache

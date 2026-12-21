@@ -1,8 +1,8 @@
 # The analysis's direct pins. analyze-requirements.txt locks them, transitive
 # dependencies and hashes included, and study/venv.sh syncs analyze.py's venv to
-# it. The packages make the measures, so a bump re-measures targets.json; no
-# bot bumps it for that reason. It compiles for Python 3.11, the newest the
-# basic-pitch pin runs on everywhere: off macOS it needs tensorflow<2.15.1
+# it. The packages make the measures, so a bump re-measures targets.json. It
+# compiles for Python 3.11, the newest the basic-pitch pin runs on everywhere:
+# off macOS it needs tensorflow<2.15.1
 # (https://pypi.org/pypi/basic-pitch/0.4.0/json), whose newest has wheels up to
 # cp311 (https://pypi.org/pypi/tensorflow/2.15.0/json).
 torch==2.5.1

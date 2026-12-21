@@ -301,6 +301,21 @@ class Scorecard(unittest.TestCase):
                 with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "score.sh"):
                     main(["score", tmp, "take-", "sleep"])
 
+    def test_the_locks_are_every_lock_the_skill_holds_each_at_its_own_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp)
+            for lock in ("judge/a-requirements.txt", "study/deep/a-requirements.txt"):
+                Path(skill, lock).parent.mkdir(parents=True, exist_ok=True)
+                Path(skill, lock).write_text("x==1\n")
+            Path(skill, "study/a-requirements.in").write_text("x\n")
+            with mock.patch.object(scorecard, "SKILL", skill):
+                before = locks()
+                Path(skill, "judge/a-requirements.txt").write_text("x==2\n")
+                after = locks()
+        self.assertEqual(set(before), {"judge/a-requirements.txt", "study/deep/a-requirements.txt"})
+        self.assertNotEqual(before["judge/a-requirements.txt"], after["judge/a-requirements.txt"])
+        self.assertEqual(before["study/deep/a-requirements.txt"], after["study/deep/a-requirements.txt"])
+
     def test_every_card_refuses_targets_measured_under_other_locks_than_this_checkouts(self):
         files = {
             "study-take.json": {"take-0": {"split_id": "s"}},
