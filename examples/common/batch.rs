@@ -222,6 +222,14 @@ const POOL_SEEDS: u64 = 256;
 /// The rooms where every lane plays, as every lane does in the tracks' stems.
 const WORKING_ROOMS: [Tier; 2] = [Tier::Moderate, Tier::Busy];
 
+/// The working room the judge batch's seed `start`, from [`POOL_SEEDS`],
+/// plays in, the rooms taking turns: a seed's room is its seed's alone, never
+/// the floor's size, since the judge pairs takes by name, and a pool's change
+/// that moved a seed's room would leave its takes unpaired.
+fn working_room(start: u64) -> Tier {
+    WORKING_ROOMS[(start - POOL_SEEDS) as usize % WORKING_ROOMS.len()]
+}
+
 /// The sweeps the judge batch plays, each a group of its own: those only a
 /// listener can judge, which no closed-form test pins.
 const JUDGE_SWEEPS: [Sweep; 2] = [Sweep::Twilight, Sweep::Rain];
@@ -445,15 +453,12 @@ impl Batch {
                     // the lead's floor is counted over, so the style's group
                     // holds each seed once: not at the lead's floor's end, which
                     // a lead's weight moves, renaming them all; and each seed is
-                    // a run of its own, the rooms taking turns, so a seed keeps
-                    // its room however many the floor takes
+                    // a run of its own, in its working_room
                     let comp = empty.floor_seeds(POOL_SEEDS, Score::comp_instrument_name);
                     let rooms = (POOL_SEEDS..POOL_SEEDS + comp).map(move |start| Batch {
                         start,
                         seeds: 1,
-                        tier: Some(
-                            WORKING_ROOMS[(start - POOL_SEEDS) as usize % WORKING_ROOMS.len()],
-                        ),
+                        tier: Some(working_room(start)),
                         ..empty
                     });
                     std::iter::once(lead).chain(rooms)
@@ -942,16 +947,14 @@ mod tests {
         }
     }
 
-    /// A working-room seed's room is its seed's alone, never the floor's size:
-    /// CI's judge pairs takes by name, so a pool's change that moved a seed's
-    /// room would leave its takes unpaired.
+    /// Each working-room take is one seed, in its [`working_room`].
     #[test]
     fn a_working_room_seed_keeps_its_room_whatever_the_floor() {
         let judge = parsed("--batch", "judge").expect("the batch parses").runs();
         let rooms =
             (judge.iter()).filter(|run| run.sweep.is_none() && WORKING_ROOMS.contains(&run.tier()));
         for run in rooms {
-            let room = WORKING_ROOMS[(run.start - POOL_SEEDS) as usize % WORKING_ROOMS.len()];
+            let room = working_room(run.start);
             assert_eq!((run.seeds, run.tier()), (1, room), "seed {}", run.start);
         }
     }
