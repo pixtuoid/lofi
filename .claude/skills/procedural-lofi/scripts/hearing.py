@@ -1,0 +1,97 @@
+"""How the judge hears audio: its mono at a level, resampled as fadtk does,
+through fadtk's LAION-CLAP music embedding. A take, a reference and a stem
+are heard alike, so every cache of their frames is keyed by `DIGEST`, beside
+the packages that compute them (`record.environment`)."""
+
+import functools
+import hashlib
+import sys
+from pathlib import Path
+
+import fadtk.model_loader
+import numpy as np
+import pyloudnorm
+import torch
+import torchaudio
+from huggingface_hub import hf_hub_download
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge"))
+from record import written
+
+# the checkpoint at the revision this judge was ratified on; the weights'
+# licence is CC0 1.0 (its Hugging Face card at this revision)
+LAION_CLAP = (
+    "lukewys/laion_clap",
+    "b3708341862f581175dba5c356a4ebf74a9b6651",
+    "music_audioset_epoch_15_esc_90.14.pt",
+)
+
+# fadtk's LAION-CLAP music embedding ("L-CLAP mus"): "CLAP and L-CLAP
+# outperform other embeddings for AQ and MQ MOS prediction" (§4.4 of
+# https://arxiv.org/abs/2311.01616)
+EMBEDDING = "music"
+# fadtk's own resampler to a model's rate, `load_audio` in its fad.py
+RESAMPLE = {
+    "lowpass_filter_width": 64,
+    "rolloff": 0.9475937167399596,
+    "resampling_method": "sinc_interp_kaiser",
+    "beta": 14.769656459379492,
+}
+
+# these bytes decide a frame as much as the audio does
+DIGEST = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+@functools.cache
+def clap():
+    """fadtk's LAION-CLAP music model, at the pinned checkpoint, loaded once."""
+    # fadtk loads whatever sits at its checkpoint path and downloads a missing
+    # one from the repo's head
+    # (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L303-L310),
+    # so only a link to the pinned one may sit there
+    repo, rev, file = LAION_CLAP
+    seeded(Path(hf_hub_download(repo, file, revision=rev)), Path(fadtk.model_loader.__file__).parent / ".model-checkpoints" / file)
+    model = fadtk.model_loader.CLAPLaionModel(EMBEDDING)
+    model.load_model()
+    return model
+
+
+def seeded(pinned, at):
+    """Links `at` to `pinned` unless it is already, `written` over whatever
+    sits there, so judges seeding one venv at once each leave it whole."""
+    if at.is_symlink() and at.resolve() == pinned.resolve():
+        return
+    at.parent.mkdir(parents=True, exist_ok=True)
+
+    def link(partial):
+        # a link a killed judge of this pid left
+        partial.unlink(missing_ok=True)
+        partial.symlink_to(pinned)
+
+    written(at, link)
+
+
+def channels(x):
+    """`(left, right)` of a frames × channels take; a mono take is both."""
+    return (x, x) if x.ndim == 1 else (x[:, 0], x[:, 1])
+
+
+def mono(x):
+    left, right = channels(x)
+    return (left + right) / 2
+
+
+def mono_lufs(x, sr):
+    """The integrated loudness of the mono the embedding hears."""
+    return pyloudnorm.Meter(sr).integrated_loudness(mono(x).astype(np.float64))
+
+
+def embedded(model, x, sr):
+    """`model`'s frames of `x`, a mono signal at `sr`."""
+    wav = torchaudio.transforms.Resample(sr, model.sr, **RESAMPLE)(torch.from_numpy(x.astype(np.float32))[None])[0]
+    return model.get_embedding(wav.numpy())
+
+
+def heard(model, x, sr, lufs):
+    """`model`'s frames of `x`, a take at `sr`, as its mono at `lufs`."""
+    return embedded(model, mono(x).astype(np.float64) * 10 ** ((lufs - mono_lufs(x, sr)) / 20), sr)

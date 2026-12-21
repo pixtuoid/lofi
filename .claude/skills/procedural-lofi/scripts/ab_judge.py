@@ -48,30 +48,20 @@ method of https://arxiv.org/abs/2311.01616 (ICASSP 2024):
 - FAD is biased by its sample size (§3.3 of
   https://arxiv.org/abs/2311.01616), so both takes of a pair are scored on
   equally many frames.
-
-The weights' licence: LAION-CLAP CC0 1.0 (its Hugging Face card at the
-revision pinned below).
 """
 
 import argparse
 import contextlib
 import fcntl
-import functools
 import hashlib
 import json
-import os
 import sys
 from importlib.metadata import version
 from pathlib import Path
 
-import fadtk.model_loader
 import numpy as np
-import pyloudnorm
 import soundfile as sf
-import torch
-import torchaudio
 from fadtk.fad import calc_embd_statistics, calc_frechet_distance
-from huggingface_hub import hf_hub_download
 from scipy import signal
 
 # no __pycache__ beside it, since the next batch renders from a clean tree
@@ -79,6 +69,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 JUDGE = HERE.parent / "judge"
 sys.path[:0] = [str(HERE), str(JUDGE)]
+from hearing import DIGEST, LAION_CLAP, channels, clap, embedded, heard, mono_lufs
 from record import (
     DISSENT,
     RECORD,
@@ -87,31 +78,14 @@ from record import (
     environment,
     summary,
     verdict_key,
+    written,
 )
 from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import exit_message, judged
 
-# the checkpoint at the revision this judge was ratified on
-LAION_CLAP = (
-    "lukewys/laion_clap",
-    "b3708341862f581175dba5c356a4ebf74a9b6651",
-    "music_audioset_epoch_15_esc_90.14.pt",
-)
-
-# fadtk's LAION-CLAP music embedding ("L-CLAP mus"): "CLAP and L-CLAP
-# outperform other embeddings for AQ and MQ MOS prediction" (§4.4 of
-# https://arxiv.org/abs/2311.01616)
-EMBEDDING = "music"
 # reference tracks left out of the statistics, so their own per-song FAD
 # shows what real lofi scores (the controller's proposal)
 HOLDOUT = 12
-# fadtk's own resampler to a model's rate, `load_audio` in its fad.py
-RESAMPLE = {
-    "lowpass_filter_width": 64,
-    "rolloff": 0.9475937167399596,
-    "resampling_method": "sinc_interp_kaiser",
-    "beta": 14.769656459379492,
-}
 
 # the floor every take gets before anything scores it: white noise over both
 # engines' numerical floors, which the embedding hears (6fee79e's gain proof)
@@ -162,16 +136,6 @@ CLICK_MADS = 12
 CLICK_GAP_S = 0.005
 
 
-def channels(x):
-    """`(left, right)` of a frames × channels take; a mono take is both."""
-    return (x, x) if x.ndim == 1 else (x[:, 0], x[:, 1])
-
-
-def mono(x):
-    left, right = channels(x)
-    return (left + right) / 2
-
-
 def floored(x, name, lufs):
     """`x`, whose integrated loudness is `lufs`, over white noise
     `FLOOR_RE_TAKE_DB` under it, the same in each channel and seeded by the
@@ -181,11 +145,6 @@ def floored(x, name, lufs):
     noise = np.random.default_rng(seed).standard_normal(len(x)).astype(np.float32)
     noise *= np.float32(10 ** ((lufs + FLOOR_RE_TAKE_DB) / 20))
     return x + (noise if x.ndim == 1 else noise[:, None])
-
-
-def mono_lufs(x, sr):
-    """The integrated loudness of the mono the embedding hears."""
-    return pyloudnorm.Meter(sr).integrated_loudness(mono(x).astype(np.float64))
 
 
 def describe(x, sr):
@@ -225,15 +184,15 @@ def key(*built):
 
 
 def quietest_file(caches, manifest_sha):
-    # the corpus and the loudness meter set it, and measuring it decodes every
-    # track
-    return caches / f"{manifest_sha}-quietest-{key()}.json"
+    # the corpus and the hearing's loudness meter set it, and measuring it
+    # decodes every track
+    return caches / f"{manifest_sha}-quietest-{key(DIGEST)}.json"
 
 
 def stats_file(caches, manifest_sha, lufs):
     # keyed by everything the statistics are built from; the level is one any
     # batch louder than the quietest reference shares
-    return caches / f"{manifest_sha}-{key(LAION_CLAP, EMBEDDING, HOLDOUT, RESAMPLE)}-{lufs:.2f}.npz"
+    return caches / f"{manifest_sha}-{key(DIGEST, HOLDOUT)}-{lufs:.2f}.npz"
 
 
 def lock_file(caches, manifest_sha):
@@ -248,45 +207,6 @@ def locked(path):
     with path.open("a") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         yield
-
-
-def written(path, write):
-    """Calls `write` on a file beside `path`, then renames it over `path`, so
-    no judge reads a half-written file, of a judge still writing it or killed
-    while it wrote (https://docs.python.org/3/library/os.html#os.replace)."""
-    partial = path.with_name(f".{path.name}.{os.getpid()}")
-    write(partial)
-    os.replace(partial, path)
-
-
-@functools.cache
-def clap():
-    """fadtk's LAION-CLAP music model, at the pinned checkpoint, loaded once:
-    every corpus's `Fad` hears through it."""
-    # fadtk loads whatever sits at its checkpoint path and downloads a missing
-    # one from the repo's head
-    # (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L303-L310),
-    # so only a link to the pinned one may sit there
-    repo, rev, file = LAION_CLAP
-    seeded(Path(hf_hub_download(repo, file, revision=rev)), Path(fadtk.model_loader.__file__).parent / ".model-checkpoints" / file)
-    model = fadtk.model_loader.CLAPLaionModel(EMBEDDING)
-    model.load_model()
-    return model
-
-
-def seeded(pinned, at):
-    """Links `at` to `pinned` unless it is already, `written` over whatever
-    sits there, so judges seeding one venv at once each leave it whole."""
-    if at.is_symlink() and at.resolve() == pinned.resolve():
-        return
-    at.parent.mkdir(parents=True, exist_ok=True)
-
-    def link(partial):
-        # a link a killed judge of this pid left
-        partial.unlink(missing_ok=True)
-        partial.symlink_to(pinned)
-
-    written(at, link)
 
 
 class Fad:
@@ -356,11 +276,7 @@ class Fad:
 
     def embed(self, x, sr):
         """`x`'s frames of the embedding, at the one level every input shares."""
-        heard = mono(x).astype(np.float64)
-        heard *= 10 ** ((self.lufs - mono_lufs(x, sr)) / 20)
-        wav = torch.from_numpy(heard.astype(np.float32))[None]
-        wav = torchaudio.transforms.Resample(sr, self.model.sr, **RESAMPLE)(wav)[0]
-        return self.model.get_embedding(wav.numpy())
+        return heard(self.model, x, sr, self.lufs)
 
     def distance(self, frames):
         mu, cov = calc_embd_statistics(frames)
@@ -383,12 +299,12 @@ def smoke():
     Its score, or a ValueError if it isn't finite."""
     model = clap()
     take = SMOKE_LEVEL * np.random.default_rng(0).standard_normal(SMOKE_S * SMOKE_RATE).astype(np.float32)
-
-    def frames(x):
-        wav = torchaudio.transforms.Resample(SMOKE_RATE, model.sr, **RESAMPLE)(torch.from_numpy(x)[None])[0]
-        return model.get_embedding(wav.numpy())
-
-    near = float(calc_frechet_distance(*calc_embd_statistics(frames(take)), *calc_embd_statistics(frames(take * SMOKE_QUIETER))))
+    near = float(
+        calc_frechet_distance(
+            *calc_embd_statistics(embedded(model, take, SMOKE_RATE)),
+            *calc_embd_statistics(embedded(model, take * SMOKE_QUIETER, SMOKE_RATE)),
+        )
+    )
     if not np.isfinite(near):
         raise ValueError(f"the judge scored the smoke take {near}")
     return near

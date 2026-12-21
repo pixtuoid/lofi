@@ -4,6 +4,7 @@ library alone, so `test_record.py` runs it with no venv."""
 
 import hashlib
 import json
+import os
 import platform
 import sys
 from importlib.metadata import distributions
@@ -25,6 +26,15 @@ UNSCORED = "Unscored: no take renders a song seam or a mid-song daylight or inte
 
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def written(path, write):
+    """Calls `write` on a file beside `path`, then renames it over `path`, so
+    no judge reads a half-written file, of a judge still writing it or killed
+    while it wrote (https://docs.python.org/3/library/os.html#os.replace)."""
+    partial = path.with_name(f".{path.name}.{os.getpid()}")
+    write(partial)
+    os.replace(partial, path)
 
 
 def batch_key(root, paired, sent, code):

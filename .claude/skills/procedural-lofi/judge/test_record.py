@@ -18,6 +18,7 @@ from record import (
     judged_pairs,
     summary,
     verdict_key,
+    written,
 )
 from test_validate_batch import write_wav
 
@@ -155,6 +156,21 @@ class RustCopies(unittest.TestCase):
         self.assertIsNotNone(rust, "no SAMPLE_RATE in src/dsp.rs")
         self.assertIsNotNone(py, "no SMOKE_RATE in ab_judge.py")
         self.assertEqual(int(py[1]), int(rust[1].replace("_", "")))
+
+
+class Writing(unittest.TestCase):
+    def test_a_write_cut_short_leaves_what_was_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kept = Path(tmp, "kept.npz")
+            kept.write_bytes(b"whole")
+
+            def cut_short(partial):
+                partial.write_bytes(b"ha")
+                raise OSError("the disk filled")
+
+            with self.assertRaises(OSError):
+                written(kept, cut_short)
+            self.assertEqual(kept.read_bytes(), b"whole")
 
 
 if __name__ == "__main__":

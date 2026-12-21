@@ -1,5 +1,5 @@
 """How a stem is heard and set against a style's references: per-song FAD over
-ab_judge's CLAP embedding, which `stemfad.py` runs. It imports the standard
+the judge's hearing (scripts/hearing.py), which `stemfad.py` runs. It imports the standard
 library and `grid` alone, so its tests run without a venv."""
 
 from statistics import median
@@ -22,30 +22,24 @@ def middle(x, sr):
     return x[max(mid - half, 0) : mid + half]
 
 
-def embedding(model, ab_judge, x, sr):
-    """The CLAP frames of the middle `MIDDLE_S` of `x`, a stem at `sr`, mono
-    and resampled as `ab_judge.Fad.embed` hears a take, but at the fixed
-    `LEVEL_LUFS`, not a run's shared level; None for a silent stem."""
+def embedding(model, hearing, x, sr):
+    """The CLAP frames of the middle `MIDDLE_S` of `x`, a stem at `sr`, as
+    `hearing` hears a take, but at the fixed `LEVEL_LUFS`, not a run's shared
+    level; None for a silent stem."""
     import numpy as np
-    import torch
-    import torchaudio
 
     x = middle(x, sr)
-    lufs = ab_judge.mono_lufs(x, sr)
-    if not np.isfinite(lufs):
+    if not np.isfinite(hearing.mono_lufs(x, sr)):
         return None
-    leveled = ab_judge.mono(x).astype(np.float64) * 10 ** ((LEVEL_LUFS - lufs) / 20)
-    wav = torch.from_numpy(leveled.astype(np.float32))[None]
-    wav = torchaudio.transforms.Resample(sr, model.sr, **ab_judge.RESAMPLE)(wav)[0]
-    return model.get_embedding(wav.numpy()).astype(np.float32).tolist()
+    return hearing.heard(model, x, sr, LEVEL_LUFS).astype(np.float32).tolist()
 
 
-def heard(model, ab_judge, read):
+def heard(model, hearing, read):
     """A track's CLAP frames by stem, `read(name)` giving stem `name`'s audio
     and rate; a silent stem holds none."""
     frames = {}
     for name in STEMS:
-        rows = embedding(model, ab_judge, *read(name))
+        rows = embedding(model, hearing, *read(name))
         if rows is not None:
             frames[name] = rows
     return frames

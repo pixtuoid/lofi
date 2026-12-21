@@ -108,24 +108,27 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          # what builds the venv, what the next step runs in it, or what runs that
+          # what builds the venv, what the next step runs in it (the study's
+          # stemfad.py, whose siblings it imports, so the whole study), or what
+          # runs that
           touched=false
           if ! git diff --quiet "$BASE" HEAD -- \
             .claude/skills/procedural-lofi/judge \
             .claude/skills/procedural-lofi/scripts \
-            .claude/skills/procedural-lofi/study/venv.sh \
+            .claude/skills/procedural-lofi/study \
             mise.toml \
             .github/workflows/ci.yml; then
             touched=true
           fi
           echo "touched=$touched" >>"$GITHUB_OUTPUT"
       - if: steps.scope.outputs.touched == 'true'
-        name: The judge's tests, then its model on a noise take, in a venv of the lock
+        name: The judge's tests and the stems', then its model on a noise take, in a venv of the lock
         run: |
           set -euo pipefail
           skill=.claude/skills/procedural-lofi
           python=$("$skill/study/venv.sh" "$skill/judge/judge-requirements.txt")
           "$python" -I "$skill/scripts/test_ab_judge.py"
+          "$python" -I "$skill/study/test_stemfad.py"
           "$python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ab_judge; print("smoke FAD:", ab_judge.smoke())' "$skill/scripts"
 
   # so a toolchain bump can't raise the real floor under the declared one

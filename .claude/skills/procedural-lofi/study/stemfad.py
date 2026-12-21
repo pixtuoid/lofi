@@ -1,6 +1,6 @@
 """Which stem sits furthest from a style's Lofi Girl playlist: per-song FAD
-over ab_judge's CLAP embedding, one stem at a time, each take's stem against
-the style's references'.
+over the judge's hearing (`hearing.heard`), one stem at a time, each take's
+stem against the style's references'.
 
   stemfad.py INDEX STYLE PREFIX DIR
 
@@ -28,8 +28,10 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "scripts")]
 import ab_judge
 import embedded
+import hearing
 import stemdistance
 from embedded import flattened, nested
+from record import written
 from stemdistance import distances, heard, printed, without_kitless_drums
 from stemsplit import indexed, picked, powers
 
@@ -40,18 +42,19 @@ KEPT = Path(sys.prefix) / "stemfad"
 
 def kept_file(split_id, refs):
     """Where the references `refs`, each key's stems directory, keep their
-    embeddings: keyed by the stems, their split, the venv (`ab_judge.key`), and
-    the bytes of this file, `ab_judge.py`, `stemdistance.py` and
-    `embedded.py`, which decide how a stem is heard, embedded and stored."""
-    sources = (__file__, ab_judge.__file__, stemdistance.__file__, embedded.__file__)
+    embeddings: keyed by the stems, their split, the venv (`ab_judge.key`), the
+    judge's hearing (`hearing.DIGEST`), and the bytes of this file,
+    `stemdistance.py` and `embedded.py`, which decide which part of a stem is
+    heard and how its frames are stored."""
+    sources = (__file__, stemdistance.__file__, embedded.__file__)
     code = hashlib.sha256(b"".join(Path(f).read_bytes() for f in sources)).hexdigest()
-    return KEPT / f"{ab_judge.key(split_id, code, {key: root.name for key, root in refs.items()})}.npz"
+    return KEPT / f"{ab_judge.key(split_id, hearing.DIGEST, code, {key: root.name for key, root in refs.items()})}.npz"
 
 
 def embedded_frames(stems):
     """The CLAP frames of each of `stems`, a key's stems directory, by stem."""
     return {
-        key: heard(ab_judge.clap(), ab_judge, lambda name, root=root: sf.read(root / f"{name}.flac", dtype="float32"))
+        key: heard(hearing.clap(), hearing, lambda name, root=root: sf.read(root / f"{name}.flac", dtype="float32"))
         for key, root in stems.items()
     }
 
@@ -69,7 +72,7 @@ def references(split_id, refs):
             np.savez(f, **{name: np.array(rows, dtype=np.float32) for name, rows in flattened(frames).items()})
 
     KEPT.mkdir(parents=True, exist_ok=True)
-    ab_judge.written(kept, save)
+    written(kept, save)
     print(f"{len(refs)} references embedded")
     return frames
 

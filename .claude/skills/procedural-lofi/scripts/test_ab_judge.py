@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ab_judge.py's tests that need its venv: `$J -I test_ab_judge.py`, $J the
+"""The judge's tests that need its venv: `$J -I test_ab_judge.py`, $J the
 venv's Python as SKILL.md's GENERATOR loop step 5 gets it."""
 
 import contextlib
@@ -28,11 +28,10 @@ from ab_judge import (
     main,
     mono_lufs,
     quietest_file,
-    seeded,
     smoke,
     stats_file,
-    written,
 )
+from hearing import seeded
 from record import RECORD, SUMMARY, environment
 
 SR = 44100
@@ -93,6 +92,18 @@ class CorpusCache(unittest.TestCase):
             elsewhere = files()
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
 
+    def test_no_cache_built_under_another_hearing_is_read(self):
+        def files():
+            return (
+                quietest_file(self.caches, self.SHA),
+                stats_file(self.caches, self.SHA, self.QUIETEST),
+            )
+
+        here = files()
+        with mock.patch("ab_judge.DIGEST", "another hearing"):
+            elsewhere = files()
+        self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
+
     def test_a_judge_waits_for_another_building_its_corpus_then_reads_what_it_kept(self):
         refs = Path(self.tmp.name) / "refs" / "hiphop"
         (refs / "audio").mkdir(parents=True)
@@ -121,18 +132,6 @@ class CorpusCache(unittest.TestCase):
             fcntl.flock(other, fcntl.LOCK_UN)
             judge.join()
         np.testing.assert_array_equal(built[0].mu, mu)
-
-    def test_a_write_cut_short_leaves_what_was_kept(self):
-        kept = self.caches / "kept.npz"
-        kept.write_bytes(b"whole")
-
-        def cut_short(partial):
-            partial.write_bytes(b"ha")
-            raise OSError("the disk filled")
-
-        with self.assertRaises(OSError):
-            written(kept, cut_short)
-        self.assertEqual(kept.read_bytes(), b"whole")
 
 
 class Seeding(unittest.TestCase):
