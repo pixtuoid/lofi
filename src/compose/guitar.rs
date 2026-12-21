@@ -2,10 +2,11 @@
 //! hand shape, the shapes chosen so the fretting hand moves least, and one
 //! figure a song keeps, strummed or picked, over every bar.
 //!
-//! The shapes and their costs are Sakai, Segawa and Kitahara's, "Tablature
+//! The shapes' search and costs are Sakai, Segawa and Kitahara's, "Tablature
 //! generation from lead sheets for finger-style solo guitar", SMC 2024
 //! (<https://smcnetwork.org/smc2024/papers/SMC2024_paper_id55.pdf>, "the
-//! paper" below), less its melody: a comp sounds none.
+//! paper" below), less its melody: a comp sounds none. [`shapes`] names the
+//! rules for a shape that are this crate's own.
 
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chord, EIGHTHS_PER_BAR, GEN_LOOP_BARS, Note, OCTAVE, SIXTEENTH_BEATS,
@@ -35,7 +36,8 @@ const STRINGS: usize = 6;
 pub(super) const OPEN: [u8; STRINGS] = [40, 45, 50, 55, 59, 64];
 
 /// A hand shape: the fret each string is stopped at, low to high, 0 open and
-/// `None` unplayed, the paper's fingering vector `v` (its §2.1).
+/// `None` unplayed: the paper's fingering vector `v` (its §2.1) reversed, as
+/// its §2.2.2 examples count from the high string, and its `-1` `None`.
 type Shape = [Option<u8>; STRINGS];
 
 /// The highest fret a shape stops, the paper's `v(m) = 1, ..., 14`.
@@ -108,13 +110,15 @@ fn fingered(shape: &Shape) -> bool {
     })
 }
 
-/// Every shape that voices `chord` by the paper's rules for a playable
-/// shape (its §2.2, §2.3), generated rather than drawn from its hand-made
-/// forms: the chord's root lowest, every other note one of its
-/// tones over it, its third and seventh sounding, its stopped frets within
-/// [`HAND_SPAN`] of each other and [`fingered`], and no pitch on two strings.
-/// The strings it sounds are adjacent, so a strum crosses none it leaves
-/// silent (opinion), and no two of its notes sound [`muddy`].
+/// Every shape that voices `chord`, generated rather than drawn from the
+/// paper's hand-made forms. By the paper's rules for a playable shape (its
+/// §2.2, §2.3): the chord's root lowest, every other note one of its tones
+/// over it, and its stopped frets within [`HAND_SPAN`] of each other. By this
+/// crate's own (opinion): no pitch on two strings, which the paper asks of a
+/// shape of two notes (its §2.2.1); its third and seventh sounding, the keys'
+/// [`shell_of`], so the chord's quality is heard; its frets [`fingered`]; the
+/// strings it sounds adjacent, so a strum crosses none it leaves silent; and
+/// no two of its notes [`muddy`].
 fn shapes(chord: &Chord) -> Vec<Shape> {
     let tones = chord.notes.map(|n| n % OCTAVE);
     let (third, seventh) = shell_of(chord);
@@ -417,7 +421,7 @@ mod tests {
     }
 
     /// A guitar finds a shape for every chord a song plays, each one the
-    /// paper's rules allow and a strum crosses whole.
+    /// rules of [`shapes`] allow and a strum crosses whole.
     #[test]
     fn every_chord_has_a_shape_and_each_is_playable() {
         for chord in chords() {

@@ -193,7 +193,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    `GUITAR_LEVEL` does; the synth suite's `every_comp_part_plays_as_loud_as_its_pools_first`
    holds it.
 2. Add a `compose::Instrument` variant + its arms in `Instrument::name` and `Instrument::voice`
-   (the ONE dispatch).
+   (the ONE dispatch). A comp part written its own way, as the guitar's is, also adds a
+   `CompPart` variant, its arms in `CompPart::instrument` and `CompPart::write`, and its writer
+   (`compose::guitar`).
 3. Give it a weight in `style.rs`: in `LeadStyle::instruments` for the lead, and for the comp a
    `CompPart` in `Writing::comp`, which names the instrument and how its part is written. The
    lead draws from `Stage::LeadInstrument`'s stream, so a new lead instrument never recomposes a
