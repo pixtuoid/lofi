@@ -316,7 +316,7 @@ const PLUCK_H4_RATIO: f32 = 4.21;
 const PLUCK_H4_RATE: f32 = 22.0;
 /// The pick's noise click.
 const PLUCK_PICK: Strike = Strike {
-    salt: 0,
+    seed: 0,
     len_s: 0.006,
     band: (2000.0, 5000.0),
     decay: 700.0,
@@ -388,8 +388,8 @@ const GUITAR_CAB_HZ: f32 = 550.0;
 const GUITAR_CAB_ORDER: usize = 2;
 /// The guitar's level, which puts a song's comp on it as loud as on the EP.
 const GUITAR_LEVEL: f32 = 4.91;
-/// The pick's [`note_noise`] salt, the guitar's own.
-const GUITAR_PICK_SALT: u64 = 0x4755_4954;
+/// The pick's [`note_noise`] seed, the guitar's own.
+const GUITAR_PICK_SEED: u64 = 0x4755_4954;
 
 /// A guitar note: the extended Karplus-Strong string
 /// (<https://ccrma.stanford.edu/~jos/pasp/Extended_Karplus_Strong_Algorithm.html>)
@@ -479,7 +479,7 @@ fn guitar_loss(f0: f32, sr: f32) -> (f32, f32) {
 fn guitar_pick(midi: u8, vel: f32, len: usize, sr: u32) -> Vec<f32> {
     let f0 = f64::from(midi_freq(f32::from(midi)));
     let nyquist = f64::from(SAMPLE_RATE.min(sr)) / 2.0;
-    let mut prng = note_noise(GUITAR_PICK_SALT, midi, vel);
+    let mut prng = note_noise(GUITAR_PICK_SEED, midi, vel);
     let mut pick = vec![0.0f64; 2 * len];
     for k in (1u32..).take_while(|&k| f64::from(k) * f0 < nyquist) {
         let phase = std::f64::consts::TAU * f64::from(prng.unit());
@@ -520,19 +520,19 @@ fn guitar_pick_level(f0: f32, k: u32, vel: f32) -> f32 {
     2.0 * (f0 / SAMPLE_RATE as f32).sqrt() * lowpass * comb
 }
 
-/// The noise the note `(midi, vel)` draws, seeded by the note XOR `salt`, so
-/// identical notes draw identical noise and two voices' salts draw theirs
+/// The noise the note `(midi, vel)` draws, seeded by the note XOR `seed`, so
+/// identical notes draw identical noise and two voices' seeds draw theirs
 /// apart.
-fn note_noise(salt: u64, midi: u8, vel: f32) -> NoiseStream {
-    NoiseStream::new(salt ^ (u64::from(midi) << 32) ^ u64::from(vel.to_bits()))
+fn note_noise(seed: u64, midi: u8, vel: f32) -> NoiseStream {
+    NoiseStream::new(seed ^ (u64::from(midi) << 32) ^ u64::from(vel.to_bits()))
 }
 
 /// A struck note's noise: `len_s` of white noise in `band`, falling at
 /// `decay` per second from `level`, from the note's [`note_noise`] with
-/// `salt`.
+/// `seed`.
 #[derive(Clone, Copy)]
 struct Strike {
-    salt: u64,
+    seed: u64,
     len_s: f32,
     band: (f32, f32),
     decay: f32,
@@ -542,7 +542,7 @@ struct Strike {
 /// Adds `strike`'s noise for the note `(midi, vel)` to the head of `buf`.
 fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
     let pn = samples_at(strike.len_s, sr);
-    let mut prng = note_noise(strike.salt, midi, vel);
+    let mut prng = note_noise(strike.seed, midi, vel);
     let white = white_noise_gain(sr);
     let raw: Vec<f32> = (0..pn).map(|_| prng.norm() * white).collect();
     let noise = bandpass_at(&raw, strike.band.0, strike.band.1, sr);
@@ -657,7 +657,7 @@ const KALIMBA_H3_RATIO: f32 = 16.5;
 const KALIMBA_H3_RATE: f32 = 40.0;
 /// The resonator body's thump.
 const KALIMBA_THUMP: Strike = Strike {
-    salt: 0x4B41_4C49,
+    seed: 0x4B41_4C49,
     len_s: 0.010,
     band: (120.0, 700.0),
     decay: 350.0,
@@ -723,7 +723,7 @@ const VIBE_H3_RATIO: f32 = 9.8;
 const VIBE_H3_RATE: f32 = 18.0;
 /// The mallet's strike.
 const VIBE_MALLET: Strike = Strike {
-    salt: 0x5649_4245,
+    seed: 0x5649_4245,
     len_s: 0.008,
     band: (600.0, 1800.0),
     decay: 500.0,
