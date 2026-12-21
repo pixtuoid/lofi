@@ -2,11 +2,11 @@
 bass, the harmony, the top line. A take of our own goes through the same code,
 so its known score is this measure's control.
 
-  analyze.py INDEX PREFIX DIR
+  analyze.py DIR PREFIX
 
-INDEX is `split.py`'s; PREFIX picks the stems: a style's references, `STYLE-`,
-or a card's takes, `take-`; both go through the same code. It runs in
-the venv `venv.sh` makes of analyze-requirements.txt.
+DIR holds `split.py`'s index; PREFIX picks the stems: a style's references,
+`STYLE-`, or a card's takes, `take-`; both go through the same code. It runs
+in the venv `venv.sh` makes of analyze-requirements.txt.
 
 Each track's statistics, its drum grid and chord counts among them, land in
 DIR's study*.json, which stays private: only their quartiles are committed,
@@ -59,8 +59,8 @@ OVERLAP_S = 0.03
 LEAD_MIN_S = 0.06
 PENTATONIC = {"major": {0, 2, 4, 7, 9}, "minor": {0, 3, 5, 7, 10}}
 ERROR_CHARS = 300
-# a track's analysis peaks at 4.1 GB and keeps 4.7 cores busy on the owner's
-# Mac (measured), so four fill its 15 cores within its 24 GB
+# as many tracks at once as fill the owner's Mac's cores within its memory
+# (the commit that set it records a track's peak of both)
 WORKERS = 4
 PITCH_CLASSES = 12
 NMF_INIT_LO, NMF_INIT_HI = 0.5, 1.0
@@ -440,8 +440,8 @@ def analysed(key, root, split_id, tmp):
     return row if has_kit(held) else without_grid(row)
 
 
-def main(index, prefix, out):
-    split_id, stems = indexed(index)
+def main(directory, prefix):
+    split_id, stems = indexed(directory)
     keys = picked(stems, prefix)
     with ProcessPoolExecutor(WORKERS) as pool:
         futures = [pool.submit(one, key, stems[key], split_id) for key in keys]
@@ -457,7 +457,7 @@ def main(index, prefix, out):
     for key, row in zip(keys, rows):
         if not isinstance(row, dict):
             print("failed:", key, repr(row)[:ERROR_CHARS])
-    path = Path(out, f"study-{prefix.strip('-')}.json")
+    path = directory / f"study-{prefix.strip('-')}.json"
     # the file is the prefix's, so this run's rows are all of it: a corpus
     # selected anew keeps none of the old one's
     path.write_text(json.dumps({r["key"]: r for r in good}, indent=0) + "\n")
@@ -468,6 +468,6 @@ def main(index, prefix, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 3:
         sys.exit(__doc__)
-    main(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]))
+    main(Path(sys.argv[1]), sys.argv[2])

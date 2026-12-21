@@ -1,11 +1,11 @@
 """What the bass stem is made of, track by track: where its power sits, how its
 notes hold, and how much of it is overtones you can hear on a small speaker.
 
-  basstone.py INDEX PREFIX DIR
+  basstone.py DIR PREFIX
 
-INDEX is `split.py`'s, and PREFIX picks the stems, as `analyze.py`'s do. It
-runs in the judge's venv, and writes DIR's basstone.json: numbers, each beside
-the ID of the split its stems came from.
+DIR holds `split.py`'s index, and PREFIX picks the stems, as `analyze.py`'s
+do. It runs in the judge's venv, and writes DIR's basstone.json: numbers,
+each beside the ID of the split its stems came from.
 """
 
 import json
@@ -51,14 +51,14 @@ def one(root, split_id):
     }
 
 
-def main(index, prefix, out):
-    split_id, stems = indexed(index)
+def main(directory, prefix):
+    split_id, stems = indexed(directory)
     rows = {key: one(stems[key], split_id) for key in picked(stems, prefix)}
-    Path(out, "basstone.json").write_text(json.dumps(rows, indent=0) + "\n")
+    (directory / "basstone.json").write_text(json.dumps(rows, indent=0) + "\n")
     print(len(rows), "read")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 3:
         sys.exit(__doc__)
-    main(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]))
+    main(Path(sys.argv[1]), sys.argv[2])

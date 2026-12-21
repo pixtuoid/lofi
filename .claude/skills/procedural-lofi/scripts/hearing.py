@@ -1,7 +1,9 @@
-"""How the judge hears audio: its mono at a level, resampled as fadtk does,
-through fadtk's LAION-CLAP music embedding. A take, a reference and a stem
-are heard alike, so every cache of their frames is keyed by `DIGEST`, beside
-the packages that compute them (`record.environment`)."""
+"""How the judge hears audio and how far apart it hears two: a file's samples,
+their mono at a level, resampled as fadtk does, through fadtk's LAION-CLAP
+music embedding, and the Fréchet distance between frame statistics. A take, a
+reference and a stem are heard alike, so every cache built from what it hears
+(a corpus's statistics, a stem's frames) is keyed by `DIGEST`, beside the
+packages that compute them (`record.environment`)."""
 
 import functools
 import hashlib
@@ -11,8 +13,10 @@ from pathlib import Path
 import fadtk.model_loader
 import numpy as np
 import pyloudnorm
+import soundfile as sf
 import torch
 import torchaudio
+from fadtk.fad import calc_embd_statistics, calc_frechet_distance
 from huggingface_hub import hf_hub_download
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "judge"))
@@ -38,7 +42,12 @@ RESAMPLE = {
     "beta": 14.769656459379492,
 }
 
-# these bytes decide a frame as much as the audio does
+# reference tracks left out of a corpus's statistics, so their own per-song
+# FAD shows what real lofi scores (the controller's proposal)
+HOLDOUT = 12
+
+# these bytes decide a frame, and what is built from frames, as much as the
+# audio does
 DIGEST = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
@@ -95,3 +104,32 @@ def embedded(model, x, sr):
 def heard(model, x, sr, lufs):
     """`model`'s frames of `x`, a take at `sr`, as its mono at `lufs`."""
     return embedded(model, mono(x).astype(np.float64) * 10 ** ((lufs - mono_lufs(x, sr)) / 20), sr)
+
+
+def read(path):
+    """The samples at `path`, frames by channels, and their rate."""
+    return sf.read(path, dtype="float32")
+
+
+def quietest(paths):
+    """The integrated loudness of the quietest of `paths`, as `mono_lufs`
+    measures it."""
+    return min(mono_lufs(*read(p)) for p in paths)
+
+
+def distance(stats, frames):
+    """The Fréchet distance from `stats`, a mean and a covariance, to
+    `frames`' statistics: fadtk's `score_individual` quantity."""
+    return float(calc_frechet_distance(*stats, *calc_embd_statistics(frames)))
+
+
+def corpus_statistics(model, tracks, lufs):
+    """The frame statistics of a corpus's `tracks`, each a path and its
+    sha256, heard at `lufs`, but for the `HOLDOUT` of the lowest sha256s, a
+    choice no manifest order moves; and each of those held-out tracks'
+    distance from them, by file name."""
+    held = {sha for _, sha in sorted(tracks, key=lambda t: t[1])[:HOLDOUT]}
+    frames = np.concatenate([heard(model, *read(path), lufs) for path, sha in tracks if sha not in held])
+    stats = calc_embd_statistics(frames)
+    calibration = {path.name: distance(stats, heard(model, *read(path), lufs)) for path, sha in tracks if sha in held}
+    return stats, dict(sorted(calibration.items()))

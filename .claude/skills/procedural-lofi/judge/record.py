@@ -1,6 +1,8 @@
 """What the judge decides beside its scores: the record it writes, the key a
-verdict is kept under, and what a PR body carries of it. In the standard
-library alone, so `test_record.py` runs it with no venv."""
+verdict is kept under, the environment that keys every cache built in the
+judge's venv, the rename each of their files lands by, and what a PR body
+carries of it. In the standard library alone, so `test_record.py` runs it with
+no venv."""
 
 import hashlib
 import json

@@ -11,8 +11,8 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest import mock
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -21,7 +21,6 @@ import soundfile as sf
 from ab_judge import (
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
-    HOLDOUT,
     Fad,
     floored,
     lock_file,
@@ -31,7 +30,7 @@ from ab_judge import (
     smoke,
     stats_file,
 )
-from hearing import seeded
+from hearing import HOLDOUT, corpus_statistics, seeded
 from record import RECORD, SUMMARY, environment
 
 SR = 44100
@@ -117,8 +116,8 @@ class CorpusCache(unittest.TestCase):
         built = []
         with (
             mock.patch("ab_judge.clap"),
-            mock.patch("ab_judge.mono_lufs", side_effect=AssertionError("measured again")),
-            mock.patch.object(Fad, "embed", side_effect=AssertionError("built again")),
+            mock.patch("ab_judge.quietest", side_effect=AssertionError("measured again")),
+            mock.patch("ab_judge.corpus_statistics", side_effect=AssertionError("built again")),
             lock_file(self.caches, sha).open("a") as other,
         ):
             fcntl.flock(other, fcntl.LOCK_EX)
@@ -131,7 +130,25 @@ class CorpusCache(unittest.TestCase):
                 np.savez(f, lufs=self.QUIETEST, mu=mu, cov=np.eye(3), held=np.array(["0.wav"]), held_fad=np.array([0.5]))
             fcntl.flock(other, fcntl.LOCK_UN)
             judge.join()
-        np.testing.assert_array_equal(built[0].mu, mu)
+        np.testing.assert_array_equal(built[0].stats[0], mu)
+
+
+class CorpusStatistics(unittest.TestCase):
+    def test_the_held_out_references_are_the_lowest_sha256s_whatever_their_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tracks = []
+            for i in range(HOLDOUT + 2):
+                path = Path(tmp, f"{i}.wav")
+                sf.write(path, np.random.default_rng(i).standard_normal((SR, 2)) / 8, SR, subtype="PCM_16")
+                tracks.append((path, hashlib.sha256(path.read_bytes()).hexdigest()))
+            model = mock.Mock(sr=SR, get_embedding=lambda wav: np.random.default_rng(int(abs(wav).sum() * 1e3)).standard_normal((4, 3)))
+            stats, calibration = corpus_statistics(model, tracks, -20.0)
+            again = corpus_statistics(model, list(reversed(tracks)), -20.0)
+        lowest = sorted(tracks, key=lambda t: t[1])[:HOLDOUT]
+        self.assertEqual(list(calibration), sorted(p.name for p, _ in lowest))
+        self.assertEqual(list(again[1]), list(calibration))
+        np.testing.assert_allclose(list(again[1].values()), list(calibration.values()))
+        np.testing.assert_allclose(again[0][0], stats[0])
 
 
 class Seeding(unittest.TestCase):
@@ -162,7 +179,7 @@ class Smoke(unittest.TestCase):
         model = mock.Mock(sr=self.RATE, get_embedding=mock.Mock(return_value=frames))
         patches = [mock.patch("ab_judge.clap", return_value=model)]
         if distance is not None:
-            patches.append(mock.patch("ab_judge.calc_frechet_distance", return_value=distance))
+            patches.append(mock.patch("hearing.calc_frechet_distance", return_value=distance))
         with contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)

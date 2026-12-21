@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The split's ID, its store, and the index `split.py` hands its readers:
-`python3 -I test_stemsplit.py`, with no venv."""
+"""The split's ID, its store, which tracks a run splits, and the index
+`split.py` hands its readers: `python3 -I test_stemsplit.py`, with no venv."""
 
 import hashlib
 import json
@@ -12,26 +12,47 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import stemsplit
-from stemsplit import ID, LOCK, SPLIT, STORE, corpus_tracks, indexed, kept, picked
+from stemsplit import ID, INDEX, SOURCES, STORE, corpus_tracks, identity, indexed, kept, pending, picked, written_index
 
 
 class Identity(unittest.TestCase):
-    def test_the_id_names_the_locks_bytes_and_the_device(self):
-        self.assertEqual(SPLIT["device"], stemsplit.DEVICE)
-        self.assertEqual(len(SPLIT["lock"]), 64)
-        self.assertTrue(LOCK.is_file())
+    def test_an_edit_to_any_source_of_the_split_is_another_split(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copies = [Path(tmp, p.name) for p in SOURCES]
+            for source, copy in zip(SOURCES, copies, strict=True):
+                copy.write_bytes(source.read_bytes())
+            self.assertEqual(identity(copies), ID)
+            seen = {ID}
+            for copy in copies:
+                copy.write_bytes(copy.read_bytes() + b"\n")
+                seen.add(identity(copies))
+        self.assertEqual(len(seen), len(SOURCES) + 1)
 
     def test_the_store_is_the_ids_own(self):
         self.assertEqual(STORE.name, ID)
 
 
-class Index(unittest.TestCase):
-    def test_reads_the_split_and_each_keys_stems(self):
+class Pending(unittest.TestCase):
+    def test_a_track_whose_bytes_the_store_holds_is_not_split_again(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / stemsplit.INDEX
-            path.write_text(json.dumps({"split_id": ID, "stems": {"sleep-000": "/store/aa"}}))
-            self.assertEqual(indexed(path), (ID, {"sleep-000": Path("/store/aa")}))
+            store = Path(tmp)
+            (store / "aa").mkdir()
+            tracks = {"take-g1-card_a": (Path("a.wav"), "aa"), "take-g2-card_b": (Path("b.wav"), "bb")}
+            self.assertEqual(pending(tracks, store), {"bb": ("take-g2-card_b", Path("b.wav"))})
+
+    def test_tracks_of_identical_bytes_split_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tracks = {"take-g1-card_a": (Path("a.wav"), "aa"), "take-g1-card_b": (Path("b.wav"), "aa")}
+            self.assertEqual(list(pending(tracks, Path(tmp))), ["aa"])
+
+
+class Index(unittest.TestCase):
+    def test_what_split_writes_is_what_its_readers_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stems = {"sleep-000": Path("/store/aa"), "take-a": Path("/store/bb")}
+            written_index(Path(tmp), ID, stems)
+            self.assertTrue((Path(tmp) / INDEX).is_file())
+            self.assertEqual(indexed(Path(tmp)), (ID, stems))
 
     def test_picks_the_keys_a_prefix_names_and_refuses_none(self):
         stems = {"sleep-001": None, "take-a": None, "sleep-000": None}
@@ -41,34 +62,18 @@ class Index(unittest.TestCase):
 
 
 class Corpus(unittest.TestCase):
-    def corpus(self, tmp, files, listed):
-        corpus = Path(tmp) / "sleep"
-        (corpus / "audio").mkdir(parents=True)
-        for name, data in files.items():
-            (corpus / "audio" / name).write_bytes(data)
-        tracks = [{"file": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in listed.items()]
-        (corpus / "manifest.json").write_text(json.dumps({"tracks": tracks}))
-        return corpus
-
     def test_keys_each_reference_by_its_manifest_index(self):
         with tempfile.TemporaryDirectory() as tmp:
-            corpus = self.corpus(tmp, {"b.flac": b"b", "a.flac": b"a"}, {"b.flac": b"b", "a.flac": b"a"})
+            corpus = Path(tmp) / "sleep"
+            (corpus / "audio").mkdir(parents=True)
+            tracks = []
+            for name in ("b.flac", "a.flac"):
+                (corpus / "audio" / name).write_bytes(name.encode())
+                tracks.append({"file": name, "sha256": hashlib.sha256(name.encode()).hexdigest()})
+            (corpus / "manifest.json").write_text(json.dumps({"tracks": tracks}))
             found = corpus_tracks(corpus)
         self.assertEqual(list(found), ["sleep-000", "sleep-001"])
-        self.assertEqual(found["sleep-000"], (corpus / "audio" / "b.flac", hashlib.sha256(b"b").hexdigest()))
-
-    def test_a_reference_unlike_its_manifest_is_refused_by_index_not_name(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            corpus = self.corpus(tmp, {"a.flac": b"a", "b.flac": b"changed"}, {"a.flac": b"a", "b.flac": b"b"})
-            with self.assertRaisesRegex(SystemExit, "reference 1 ") as refused:
-                corpus_tracks(corpus)
-        self.assertNotIn("b.flac", str(refused.exception))
-
-    def test_a_missing_reference_is_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            corpus = self.corpus(tmp, {}, {"a.flac": b"a"})
-            with self.assertRaisesRegex(SystemExit, "reference 0 "):
-                corpus_tracks(corpus)
+        self.assertEqual(found["sleep-000"], (corpus / "audio" / "b.flac", tracks[0]["sha256"]))
 
 
 class Store(unittest.TestCase):
@@ -92,6 +97,13 @@ class Store(unittest.TestCase):
             kept(self.split(tmp, "2", b"second"), dest)
             self.assertEqual((dest / "bass.flac").read_bytes(), b"first")
             self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["sha"])
+
+    def test_a_split_that_cannot_land_fails_rather_than_reading_as_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            partial = self.split(tmp, "1", b"first")
+            with self.assertRaises(OSError):
+                kept(partial, Path(tmp) / "missing" / "sha")
+            self.assertFalse(partial.exists())
 
 
 if __name__ == "__main__":

@@ -2,12 +2,12 @@
 over the judge's hearing (`hearing.heard`), one stem at a time, each take's
 stem against the style's references'.
 
-  stemfad.py INDEX STYLE PREFIX DIR
+  stemfad.py DIR STYLE PREFIX
 
-INDEX is `split.py`'s, holding STYLE's references, `STYLE-NNN`, and the takes
-PREFIX picks, none for an empty PREFIX. It runs in the judge's venv and writes
-DIR's stemfad.json: the held-out references' distances and the takes', each
-track's beside the ID of the split its stems came from.
+DIR holds `split.py`'s index of STYLE's references, `STYLE-NNN`, and of the
+takes PREFIX picks, none for an empty PREFIX. It runs in the judge's venv and
+writes DIR's stemfad.json: the held-out references' distances and the
+takes', each track's beside the ID of the split its stems came from.
 
 Held-out references say what a real track scores, stem by stem, so a take's
 distance reads against that and not against a number on its own. A track
@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
+from fadtk.fad import calc_embd_statistics
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "scripts")]
@@ -54,7 +54,7 @@ def kept_file(split_id, refs):
 def embedded_frames(stems):
     """The CLAP frames of each of `stems`, a key's stems directory, by stem."""
     return {
-        key: heard(hearing.clap(), hearing, lambda name, root=root: sf.read(root / f"{name}.flac", dtype="float32"))
+        key: heard(hearing.clap(), hearing, lambda name, root=root: hearing.read(root / f"{name}.flac"))
         for key, root in stems.items()
     }
 
@@ -77,23 +77,26 @@ def references(split_id, refs):
     return frames
 
 
-def main(index, style, prefix, out):
-    split_id, stems = indexed(index)
-    refs = {key: stems[key] for key in picked(stems, f"{style}-")}
-    frames = references(split_id, refs)
-    if prefix:
-        frames |= embedded_frames({key: stems[key] for key in picked(stems, prefix)})
-    try:
-        by_track, report = distances(without_kitless_drums(frames, lambda key: powers(stems[key])), f"{style}-", prefix)
-    except ValueError as e:
-        sys.exit(f"stemfad.py: {e}")
+def against(known):
+    """A track's distance from the references' frames `known`, pooled: the
+    judge's (`hearing.distance`)."""
+    stats = calc_embd_statistics(np.concatenate([np.array(rows) for rows in known]))
+    return lambda rows: hearing.distance(stats, np.array(rows))
+
+
+def main(directory, style, prefix):
+    split_id, stems = indexed(directory)
+    refs = picked(stems, f"{style}-")
+    takes = picked(stems, prefix) if prefix else []
+    frames = references(split_id, {key: stems[key] for key in refs}) | embedded_frames({key: stems[key] for key in takes})
+    by_track, report = distances(without_kitless_drums(frames, lambda key: powers(stems[key])), refs, takes, against)
     printed(report)
     for row in by_track.values():
         row["split_id"] = split_id
-    (out / "stemfad.json").write_text(json.dumps(by_track, indent=0) + "\n")
+    (directory / "stemfad.json").write_text(json.dumps(by_track, indent=0) + "\n")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
+    if len(sys.argv) != 4:
         sys.exit(__doc__)
-    main(Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]))
+    main(Path(sys.argv[1]), sys.argv[2], sys.argv[3])

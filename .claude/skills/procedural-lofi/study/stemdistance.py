@@ -1,6 +1,6 @@
 """How a stem is heard and set against a style's references: per-song FAD over
-the judge's hearing (scripts/hearing.py), which `stemfad.py` runs. It imports the standard
-library and `grid` alone, so its tests run without a venv."""
+the judge's hearing (scripts/hearing.py), which `stemfad.py` runs. It imports
+the standard library and `grid` alone, so its tests run without a venv."""
 
 from statistics import median
 
@@ -12,7 +12,6 @@ STEMS = ("drums", "bass", "other")
 MIDDLE_S = 60
 LEVEL_LUFS = -23.0
 HOLDOUT_EVERY = 9
-COV_FLOOR = 1e-6
 
 
 def middle(x, sr):
@@ -54,14 +53,6 @@ def without_kitless_drums(frames, powers):
     return frames
 
 
-def references(keys, refs_prefix):
-    """The keys of `keys` that are references, `refs_prefix`'s."""
-    found = [k for k in keys if k.startswith(refs_prefix)]
-    if not found:
-        raise ValueError(f"no stems of this split start with {refs_prefix!r}: targets.sh splits them")
-    return found
-
-
 def held_out(keys):
     """The references `keys` split into the held-out tracks, which say what a
     real track scores, and the rest, whose frames the distances read
@@ -71,36 +62,13 @@ def held_out(keys):
     return held, [k for k in keys if k not in held]
 
 
-def frechet(known):
-    """The Fréchet distance from the statistics of `known`, the training
-    references' frames, to a track's frames: fadtk's `score_individual`
-    quantity, with `COV_FLOOR` on the covariances every time, where fadtk adds
-    its own only when the product is singular
-    (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/fad.py#L94-L99,
-    the commit of fadtk 1.1.0, which `judge-requirements.in` pins)."""
-    import numpy as np
-    from scipy import linalg
-
-    def stats(rows):
-        return rows.mean(axis=0), np.cov(rows, rowvar=False)
-
-    mu1, cov1 = stats(np.concatenate([np.array(rows) for rows in known]))
-
-    def distance(rows):
-        mu2, cov2 = stats(np.array(rows))
-        floor = np.eye(cov1.shape[0]) * COV_FLOOR
-        mean = linalg.sqrtm((cov1 + floor) @ (cov2 + floor))
-        return float(((mu1 - mu2) ** 2).sum() + np.trace(cov1 + cov2 - 2 * mean.real))
-
-    return distance
-
-
-def distances(frames, refs_prefix, prefix, against=frechet):
-    """Each held-out reference's and take's distance, stem by stem, from the
-    training references', `frames` holding each track's frames by stem; and,
-    by stem, the median and count of the held-out tracks' and of the takes
-    `prefix` picks, or None for a stem no training reference holds."""
-    held, train = held_out(references(frames, refs_prefix))
+def distances(frames, refs, takes, against):
+    """Each held-out reference's and each take's distance, stem by stem, from
+    the training references', `frames` holding each track's frames by stem
+    and `against(known)` giving a track's distance from the frames `known`;
+    and, by stem, the median and count of the held-out references' and of
+    the takes', or None for a stem no training reference holds."""
+    held, train = held_out(refs)
     by_track, report = {}, {}
     for name in STEMS:
         known = [frames[k][name] for k in train if name in frames[k]]
@@ -108,10 +76,10 @@ def distances(frames, refs_prefix, prefix, against=frechet):
             report[name] = None
             continue
         distance = against(known)
-        rows = {k: distance(frames[k][name]) for k in frames if k not in train and name in frames[k]}
+        rows = {k: distance(frames[k][name]) for k in [*held, *takes] if name in frames[k]}
         for key, value in rows.items():
             by_track.setdefault(key, {})[name] = value
-        groups = {"held": [v for k, v in rows.items() if k in held], "takes": [v for k, v in rows.items() if prefix and k.startswith(prefix)]}
+        groups = {"held": [rows[k] for k in held if k in rows], "takes": [rows[k] for k in takes if k in rows]}
         report[name] = {g: (round(median(v), 3), len(v)) for g, v in groups.items() if v}
     return by_track, report
 

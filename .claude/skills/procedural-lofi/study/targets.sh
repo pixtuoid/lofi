@@ -17,14 +17,16 @@ split_python=$("$here/venv.sh" "$here/split-requirements.txt")
 analyze_python=$("$here/venv.sh" "$here/analyze-requirements.txt")
 judge_python=$("$here/venv.sh" "$here/../judge/judge-requirements.txt")
 
-"$split_python" -I "$here/split.py" "$out/stems.json" --corpus "$corpus"
-"$analyze_python" -I "$here/analyze.py" "$out/stems.json" "$style-" "$out"
-"$judge_python" -I "$here/basstone.py" "$out/stems.json" "$style-" "$out"
-"$judge_python" -I "$here/stemfad.py" "$out/stems.json" "$style" "" "$out"
-# the manifest's tracks, not whatever else sits in audio/
+"$split_python" -I "$here/split.py" "$out" --corpus "$corpus"
+"$analyze_python" -I "$here/analyze.py" "$out" "$style-"
+"$judge_python" -I "$here/basstone.py" "$out" "$style-"
+"$judge_python" -I "$here/stemfad.py" "$out" "$style" ""
+# the manifest's tracks, not whatever else sits in audio/; listed apart, so
+# a refused corpus fails the run
+listed=$(python3 -I "$here/../judge/corpus.py" "$corpus")
 files=()
 while IFS= read -r file; do
-    files+=("$corpus/audio/$file")
-done < <(python3 -I -c 'import json, sys; print("\n".join(t["file"] for t in json.load(open(sys.argv[1]))["tracks"]))' "$corpus/manifest.json")
+    files+=("$file")
+done <<<"$listed"
 "$judge_python" -I "$here/timbre.py" "$out/timbre.json" "${files[@]}"
 python3 -I "$here/scorecard.py" targets "$style" "$out"

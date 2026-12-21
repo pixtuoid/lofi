@@ -57,15 +57,15 @@ for style in "${styles[@]}"; do
         for take in "${takes[@]}"; do
             keyed+=("take-$(basename "$take" .wav)=$take")
         done
-        "$split_python" -I "$here/split.py" "$dir/stems.json" --corpus "$refs/$style" "${keyed[@]}"
+        "$split_python" -I "$here/split.py" "$dir" --corpus "$refs/$style" "${keyed[@]}"
     fi
     case $mode in
     card)
-        "$analyze_python" -I "$here/analyze.py" "$dir/stems.json" take- "$dir"
-        "$judge_python" -I "$here/basstone.py" "$dir/stems.json" take- "$dir"
+        "$analyze_python" -I "$here/analyze.py" "$dir" take-
+        "$judge_python" -I "$here/basstone.py" "$dir" take-
         ;;
     esac
-    [ "$mode" = mix ] || "$judge_python" -I "$here/stemfad.py" "$dir/stems.json" "$style" take- "$dir"
+    [ "$mode" = mix ] || "$judge_python" -I "$here/stemfad.py" "$dir" "$style" take-
     [ "$mode" = fad ] || "$judge_python" -I "$here/timbre.py" "$dir/timbre.json" "${takes[@]}"
     echo "== $style"
     case $mode in
