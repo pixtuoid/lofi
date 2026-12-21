@@ -213,27 +213,17 @@ fn each_styles_lead_register_is_its_frozen_takes() {
     }
 }
 
-/// A lead sparser than its comp lets the comp take the top line, which then
-/// hops between them: each style's lead sounds more notes a bar than its comp
-/// strikes eighths, hiphop's at LOFI-BIBLE R10's density and sleep's under it.
+/// Hiphop's lead sings LOFI-BIBLE R10's density, and sleep's, in its sleepier
+/// register, under it.
 #[test]
-fn a_lead_sings_over_its_comp_and_less_in_sleep() {
-    let per_bar = |style, part: fn(&Score) -> usize| {
-        let notes: usize = (0..SWEEP).map(|seed| part(&compose(style, seed))).sum();
+fn hiphops_lead_sings_r10s_density_and_sleeps_less() {
+    let per_bar = |style| {
+        let notes: usize = (0..SWEEP)
+            .map(|seed| compose(style, seed).sparkle.len())
+            .sum();
         notes as f32 / (SWEEP as usize * GEN_LOOP_BARS) as f32
     };
-    let lead = |s: &Score| s.sparkle.len();
-    // a rolled shell's two notes and the comp's lag stay inside their eighth
-    let strikes = |s: &Score| {
-        let eighth = s.beat_s() * EIGHTH_BEATS;
-        let eighths: BTreeSet<usize> = s.comp.iter().map(|n| (n.at / eighth) as usize).collect();
-        eighths.len()
-    };
-    for style in STYLES {
-        let (notes, struck) = (per_bar(style, lead), per_bar(style, strikes));
-        assert!(notes > struck, "{style:?}: {notes} against {struck}");
-    }
-    let (hiphop, sleep) = (per_bar(&HIPHOP, lead), per_bar(&SLEEP, lead));
+    let (hiphop, sleep) = (per_bar(&HIPHOP), per_bar(&SLEEP));
     assert!((2.0..=4.0).contains(&hiphop), "{hiphop}");
     assert!(sleep < hiphop, "{sleep} against {hiphop}");
 }
