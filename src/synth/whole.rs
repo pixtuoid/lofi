@@ -1,6 +1,6 @@
 //! The whole-lane chain behind `render_lane`.
 
-use super::recipe::{Bed, PadTone, Part, part};
+use super::recipe::{Bed, PadTone, Part, Recipe, part};
 use super::voices::{chord, drum_hit};
 use super::{NoteVoice, SR, n_samples, place, samples_at};
 use crate::compose::kicks;
@@ -111,8 +111,8 @@ pub(crate) const WARPS: [(f32, f32); 2] = [WOW, (8.0, 0.0006)];
 /// it by name, not by place.
 pub(crate) const WOW: (f32, f32) = (0.7, 0.0025);
 
-/// The tape drive of every musical lane but the drums, which a style's
-/// [`HitRecipe`](super::recipe::HitRecipe) gives their own.
+/// The tape drive of the pad, and of every lane whose
+/// [`Recipe`] keeps it.
 pub(crate) const DRIVE: f32 = 1.6;
 
 /// The tape's head bump: the band it lifts, low enough to catch the bass
@@ -281,18 +281,17 @@ pub(super) fn pad_core(
 }
 
 /// A note lane's stem over a loop `loop_secs` long: each of `events` through
-/// `note_fn`, then the stem's low-pass, its peak and the tape.
+/// `note_fn`, then `recipe`'s low-pass, its peak and its tape.
 pub(super) fn events_stem_voiced(
     loop_secs: f32,
     events: &[Note],
-    cutoff_hz: f32,
-    peak: f32,
+    recipe: Recipe,
     note_fn: NoteVoice,
 ) -> Staged {
     master(
-        voiced_notes(loop_secs, events, cutoff_hz, note_fn),
-        DRIVE,
-        peak,
+        voiced_notes(loop_secs, events, recipe.cutoff_hz, note_fn),
+        recipe.drive,
+        recipe.peak,
     )
 }
 
@@ -311,13 +310,13 @@ fn voiced_notes(loop_secs: f32, events: &[Note], cutoff_hz: f32, note_fn: NoteVo
     lowpass(&buf, cutoff_hz)
 }
 
+/// The drums' stem over a loop `loop_secs` long: each hit of `table` on
+/// `kit`, then `recipe`'s low-pass, its peak and its tape.
 pub(super) fn drums_core(
     loop_secs: f32,
     table: &[Hit],
     kit: &Kit,
-    cutoff_hz: f32,
-    drive: f32,
-    peak: f32,
+    recipe: Recipe,
     rng: &mut NoiseStream,
 ) -> Staged {
     let mut buf = vec![0.0f32; n_samples(loop_secs)];
@@ -325,7 +324,7 @@ pub(super) fn drums_core(
         let hit = drum_hit(rng, h.kind, kit, SAMPLE_RATE);
         place(&mut buf, &hit, h.at, h.gain);
     }
-    master(lowpass(&buf, cutoff_hz), drive, peak)
+    master(lowpass(&buf, recipe.cutoff_hz), recipe.drive, recipe.peak)
 }
 
 /// Render one lane of `score`'s loop to mono f32 at [`SAMPLE_RATE`], peaking
@@ -365,19 +364,13 @@ pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -
             voice,
             recipe,
             sound,
-        } => {
-            let r = recipe(sound);
-            events_stem_voiced(loop_s, events, r.cutoff_hz, r.peak, voice)
-        }
+        } => events_stem_voiced(loop_s, events, recipe(sound), voice),
         Part::Hits {
             hits,
             kit,
             recipe,
             sound,
-        } => {
-            let r = recipe(sound);
-            drums_core(loop_s, hits, &kit, r.cutoff_hz, r.drive, r.peak, rng)
-        }
+        } => drums_core(loop_s, hits, &kit, recipe(sound), rng),
         Part::Bed { sound, .. } => match sound.bed {
             Bed::Free => texture_bed(rng),
             Bed::Breathing => night_texture_core(loop_s, &part.ducks(), rng),
@@ -391,6 +384,7 @@ mod tests {
     use crate::dsp::{band_energy_share, centroid_hz};
     use crate::score;
     use crate::style::HIPHOP;
+    use crate::synth::voices::bass_note;
 
     #[test]
     fn a_late_kicks_dip_wraps_the_loop() {
@@ -514,6 +508,31 @@ mod tests {
         assert!(top < 0.001, "HF must die past the 6.5k rolloff: {top:.5}");
     }
 
+    /// The tape adds a line little 3rd harmonic over the line's own, so the
+    /// bass lane sounds what its voice is fitted to: the shared drive's tanh
+    /// wrote one 9 dB over it.
+    #[test]
+    fn a_lines_tape_adds_little_third() {
+        const A1: u8 = 33;
+        const DUR_S: f32 = 2.0;
+        let f = crate::synth::midi_freq(f32::from(A1));
+        let third_db = |buf: &[f32]| {
+            let at = |hz: f32| band_energy_share(buf, hz * 0.95, hz * 1.05);
+            10.0 * (at(3.0 * f) / at(f)).log10()
+        };
+        let note = Note {
+            at: 0.0,
+            midi: A1,
+            vel: 0.8,
+            dur: DUR_S,
+        };
+        let voice = bass_note(A1, DUR_S, 0.8, SAMPLE_RATE);
+        let lane = events_stem_voiced(DUR_S, &[note], HIPHOP.sound.bass, bass_note).buf;
+        let added = third_db(&lane) - third_db(&voice);
+        // 3 dB, twice its power, is a harmonic the tape writes (opinion)
+        assert!(added < 3.0, "the tape adds {added:.1} dB of 3rd harmonic");
+    }
+
     /// The tape's two normalizations, as the staging stands in for them: the
     /// first sets the input's peak, and the second the taped buffer's.
     #[test]
@@ -547,18 +566,15 @@ mod tests {
     fn a_whole_drums_lane_plays_its_songs_kit() {
         let score = crate::compose::compose(&HIPHOP, 0);
         assert_ne!(score.kit, Kit::UNIT, "seed 0 draws the voices' own kit");
-        let r = HIPHOP.sound.drums;
         let core = |kit| {
             let rng = &mut NoiseStream::new(2);
-            (drums_core(
+            drums_core(
                 score.loop_secs(),
                 &score.drums,
                 kit,
-                r.cutoff_hz,
-                r.drive,
-                r.peak,
+                HIPHOP.sound.drums,
                 rng,
-            ))
+            )
             .buf
         };
         let rendered = render_part(

@@ -53,16 +53,14 @@ pub(crate) fn stem_pad() -> Vec<f32> {
 }
 
 pub(crate) fn stem_sparkle() -> Vec<f32> {
-    let r = HIPHOP.sound.sparkle;
     let events = anchor_events(&score::SPARKLE_SCORE, ANCHOR_LEAD_DUR_S);
     let loop_s = score::loop_secs();
-    events_stem_voiced(loop_s, &events, r.cutoff_hz, r.peak, ep_pluck).buf
+    events_stem_voiced(loop_s, &events, HIPHOP.sound.sparkle, ep_pluck).buf
 }
 
 pub(crate) fn stem_comp() -> Vec<f32> {
-    let r = HIPHOP.sound.comp;
     let events = anchor_events(&score::COMP_SCORE, score::DAY_COMP_DUR);
-    events_stem_voiced(score::loop_secs(), &events, r.cutoff_hz, r.peak, ep_pluck).buf
+    events_stem_voiced(score::loop_secs(), &events, HIPHOP.sound.comp, ep_pluck).buf
 }
 
 /// The day-1 anchor's kick/snare/swung-hat groove, its hat velocities the
@@ -88,14 +86,11 @@ pub(crate) fn stem_drums(rng: &mut NoiseStream) -> Vec<f32> {
             hits.push(hit(at, kind, score::DRUM_HAT_VELS[bar * 8 + eighth]));
         }
     }
-    let r = HIPHOP.sound.drums;
     drums_core(
         score::loop_secs(),
         &hits,
         &Kit::UNIT,
-        r.cutoff_hz,
-        r.drive,
-        r.peak,
+        HIPHOP.sound.drums,
         rng,
     )
     .buf

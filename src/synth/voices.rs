@@ -573,48 +573,47 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
     }
 }
 
+/// The levels of a fundamental and of its harmonics, the 2nd on, each
+/// `harmonics_db` under it: a bass voice's partials.
+fn harmonic_levels(harmonics_db: &[f32]) -> impl Iterator<Item = f32> + '_ {
+    std::iter::once(1.0).chain(harmonics_db.iter().map(|db| 10f32.powf(db / 20.0)))
+}
+
 /// A line's attack length, and the share of the note its release takes: a
 /// sub held at full level up to the next root reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
-/// A line's string: how many partials it sounds, the fraction of its
-/// length it is plucked at, and its partials' fall per second: a floor, and
-/// what each hertz a partial sounds at adds.
-const BASS_PARTIALS: usize = 8;
-const BASS_PLUCK_AT: f32 = 0.2;
+/// A line's 2nd to 5th harmonics in dB under its fundamental, set so its
+/// lane's long-term spectrum sounds them where six hiphop tracks' lines do,
+/// as Logic Pro's split reads them (LOFI-BIBLE §3). Its partials' fall per
+/// second: a floor, and what each hertz a partial sounds at adds.
+const BASS_HARMONICS_DB: [f32; 4] = [-12.7, -27.6, -38.8, -50.9];
 const BASS_DECAY: f32 = 0.2;
 const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// A line's voice: a string plucked at `BASS_PLUCK_AT`, "an initial string
-/// displacement and a zero initial velocity distribution"
-/// (<https://ccrma.stanford.edu/~jos/pasp/Ideal_Plucked_String.html>), that
-/// displacement taken to be the triangle the pluck pulls the string into
-/// (opinion): its partials at that triangle's Fourier sine coefficients, the
-/// n-th at sin(nπp)/n², each falling faster the higher it sounds, since a
-/// string's "damping typically increases with frequency"
+/// A line's voice: a fundamental and [`BASS_HARMONICS_DB`], each falling
+/// faster the higher it sounds, since a string's "damping typically increases
+/// with frequency"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
-/// Its partials take that triangle's levels but not the pluck's phase, which
-/// would start each at its peak, at rest: each starts at zero, not at its peak
-/// as a [`Partial`] does, since at their peaks the harmonics line up at the top
-/// of every period, raising the lane's crest so far that its whole-lane
-/// loudness would need a peak past full scale. Its soft attack lets the kick
-/// keep the transient.
+/// Each partial starts at zero, not at its peak as a [`Partial`] does, since
+/// at their peaks the harmonics line up at the top of every period, raising
+/// the lane's crest so far that its whole-lane loudness would need a peak
+/// past full scale. Its soft attack lets the kick keep the transient.
 pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
-    let pi = std::f32::consts::PI;
     let env = env_ar(n, BASS_ATTACK_S, dur_s * BASS_RELEASE_SHARE, sr);
-    let fundamental = (pi * BASS_PLUCK_AT).sin();
-    let partials: [(f32, f32, f32); BASS_PARTIALS] = std::array::from_fn(|i| {
-        let k = (i + 1) as f32;
-        let hz = k * f;
-        let level = (k * pi * BASS_PLUCK_AT).sin() / (k * k) / fundamental;
-        (
-            std::f32::consts::TAU * hz,
-            level,
-            BASS_DECAY + BASS_DECAY_PER_HZ * hz,
-        )
-    });
+    let partials: Vec<(f32, f32, f32)> = harmonic_levels(&BASS_HARMONICS_DB)
+        .enumerate()
+        .map(|(i, level)| {
+            let hz = (i + 1) as f32 * f;
+            (
+                std::f32::consts::TAU * hz,
+                level,
+                BASS_DECAY + BASS_DECAY_PER_HZ * hz,
+            )
+        })
+        .collect();
     (0..n)
         .map(|i| {
             let t = i as f32 / sr as f32;
@@ -640,9 +639,7 @@ pub(super) fn pedal_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let cycles = (midi_freq(f32::from(midi)) * n as f32 / sr as f32).round();
     let w = std::f32::consts::TAU * cycles / n as f32;
-    let levels: Vec<f32> = std::iter::once(1.0)
-        .chain(PEDAL_HARMONICS_DB.iter().map(|db| 10f32.powf(db / 20.0)))
-        .collect();
+    let levels: Vec<f32> = harmonic_levels(&PEDAL_HARMONICS_DB).collect();
     (0..n)
         .map(|i| {
             let sig: f32 = (levels.iter().enumerate())
@@ -947,6 +944,24 @@ mod tests {
             fall < 0.8,
             "2nd harmonic's share of the fundamental {early:.4} -> {late:.4} (x{fall:.4})"
         );
+    }
+
+    /// A line sounds its harmonics as far under its fundamental as the
+    /// playlist's lines do, its 2nd 15 dB and its 3rd 30 dB (LOFI-BIBLE §3):
+    /// a string plucked at a fifth of its length sounded them 8 and 16 dB
+    /// under.
+    #[test]
+    fn a_line_is_darker_than_a_plucked_string() {
+        const A1: u8 = 33;
+        const RINGING: (f32, f32) = (0.1, 0.35);
+        let f = f64::from(midi_freq(f32::from(A1)));
+        let note = bass_note(A1, 1.0, 0.8, SAMPLE_RATE);
+        let w = &note[onset(RINGING.0, SAMPLE_RATE)..onset(RINGING.1, SAMPLE_RATE)];
+        let db = |k: f64| 10.0 * (power(w, SAMPLE_RATE, k * f) / power(w, SAMPLE_RATE, f)).log10();
+        let (second, third) = (db(2.0), db(3.0));
+        // halfway from the string's levels to the playlist's (opinion)
+        assert!(second < -11.5, "2nd harmonic at {second:.1} dB");
+        assert!(third < -23.0, "3rd harmonic at {third:.1} dB");
     }
 
     /// A guitar note, as the comp plays it, loses a second what its string is

@@ -105,11 +105,7 @@ impl Chain {
                 };
                 tape(own, Some(pad), duck)
             }
-            Part::Notes { recipe, .. } => {
-                let ends = Grade::ENDS.map(|style| recipe(&style.sound).cutoff_hz);
-                tape(Tone::Graded(Grade::new(ends, [DRIVE; 2])), None, duck)
-            }
-            Part::Hits { recipe, .. } => {
+            Part::Notes { recipe, .. } | Part::Hits { recipe, .. } => {
                 let [night, day] = Grade::ENDS.map(|style| recipe(&style.sound));
                 tape(
                     Tone::Graded(Grade::new(
@@ -981,14 +977,14 @@ mod tests {
     /// `lane`'s tone corner and drive in `style`'s recipe.
     fn recipe(style: &Style, lane: Lane) -> (f32, f64) {
         let sound = &style.sound;
-        let note = |r: crate::synth::NoteRecipe| (r.cutoff_hz, f64::from(DRIVE));
-        match lane {
-            Lane::Drums => (sound.drums.cutoff_hz, f64::from(sound.drums.drive)),
-            Lane::Sparkle => note(sound.sparkle),
-            Lane::Comp => note(sound.comp),
-            Lane::Bass => note(sound.bass),
+        let r = match lane {
+            Lane::Drums => sound.drums,
+            Lane::Sparkle => sound.sparkle,
+            Lane::Comp => sound.comp,
+            Lane::Bass => sound.bass,
             Lane::Pad | Lane::Texture => panic!("{lane:?} doesn't grade"),
-        }
+        };
+        (r.cutoff_hz, f64::from(r.drive))
     }
 
     #[test]
@@ -1006,6 +1002,7 @@ mod tests {
             }
             let tape = graded_tape(&HIPHOP, lane, 1.0);
             let grade = tape.tape.grade().expect("the lane grades");
+            let (night_drive, day_drive) = (grade.drive(0.0), grade.drive(1.0));
             let steps: Vec<(f32, f64)> = (0..=16)
                 .map(|i| f64::from(i) / 16.0)
                 .map(|t| (grade.corner_hz(t), grade.drive(t)))
@@ -1013,7 +1010,11 @@ mod tests {
             assert!(
                 steps
                     .windows(2)
-                    .all(|w| w[1].0 > w[0].0 && w[1].1 >= w[0].1),
+                    // a drive moves one way, a line's down by day, where
+                    // its voice sounds its own harmonics
+                    .all(
+                        |w| w[1].0 > w[0].0 && (w[1].1 - w[0].1) * (day_drive - night_drive) >= 0.0
+                    ),
                 "{lane:?} grades out of order: {steps:?}"
             );
             // halfway in daylight is halfway in octaves
@@ -1137,7 +1138,7 @@ mod tests {
     fn a_tape_saturates_bumps_rolls_off_and_tilts() {
         let sr = SAMPLE_RATE;
         // the drums' tone, the brightest, so the roll-off is what shapes the top
-        let crate::synth::HitRecipe {
+        let crate::synth::Recipe {
             cutoff_hz: cutoff,
             drive,
             ..
@@ -1320,7 +1321,7 @@ mod tests {
         // misses it by 4.5 LU
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
-            (&HIPHOP, [-13.00, -18.20, -16.48, -19.60, -34.91, -11.99]),
+            (&HIPHOP, [-13.00, -18.20, -16.48, -19.60, -34.91, -13.62]),
             (&SLEEP, [-11.92, -20.24, -17.52, -20.77, -36.13, -10.65]),
         ];
         let sr = SAMPLE_RATE;
