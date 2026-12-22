@@ -603,9 +603,9 @@ const PIANO_FLOOR: f32 = 0.01;
 /// (<https://ccrma.stanford.edu/~jos/pasp/Piano_String_Wave_Equation.html>),
 /// fitted with [`PIANO_HAMMER_HZ`] so the comp's piano takes' bands fall as
 /// the stems' do. Its loss that "increases with frequency", "R₂", is left
-/// out: fitted beside this one, it sped the highest partial a comp note
-/// sounds over [`PIANO_FLOOR`] by about a ninth, short of a fall a listener
-/// tells apart (opinion: the bound the voices' falls tests hold).
+/// out: fitted beside this one, it sped no partial a comp note sounds over
+/// [`PIANO_FLOOR`] by as much as a listener tells apart (opinion: the bound
+/// the voices' falls tests hold; the PR that added the piano holds the fit).
 const PIANO_FALL_DB_S: f32 = -12.5;
 /// Each partial's aftersound, the slower of the two modes a struck unison
 /// rings in (<https://ccrma.stanford.edu/~jos/pasp/Coupled_Strings.html>):
