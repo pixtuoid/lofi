@@ -4,8 +4,7 @@
 use super::delay::DelayLine;
 use crate::dsp::flush;
 
-/// A lattice all-pass, `w = x + g·d`, `y = d − g·w`, `d` being `w` delayed:
-/// flat in magnitude, so it diffuses without colouring.
+/// A lattice all-pass, `w = x + g·d`, `y = d − g·w`, `d` being `w` delayed.
 #[derive(Debug)]
 pub(crate) struct Allpass {
     pub(crate) line: DelayLine,

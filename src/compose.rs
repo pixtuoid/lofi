@@ -23,9 +23,7 @@ use super::style::Style;
 
 mod form;
 
-#[cfg(test)]
-pub(crate) use form::Plays;
-pub(crate) use form::{Edge, Layer, PHRASE_BARS, arrange};
+pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 
 /// One lane of a generated take. A take's lanes render in [`Lane::ALL`] order
@@ -77,8 +75,7 @@ pub(crate) enum Instrument {
     EpVel,
     /// Plucked-string lead ("nylon" family).
     Pluck,
-    /// Plucked tine — inharmonic cantilever overtones + a resonator-body
-    /// thump.
+    /// Plucked tine.
     Kalimba,
     /// Struck bar — double-octave tuned partials with the fan tremolo baked
     /// in.
@@ -98,6 +95,22 @@ impl Instrument {
             Instrument::Guitar => "guitar",
         }
     }
+}
+
+/// Which of its song's two comps plays a bar, as a band seats its first
+/// and second chairs: the one the song opens on, or the one the form hands
+/// the comp to, as a thinner core may
+/// replace "the brassy harmony with a lighter plucked one" (Fields-Meyer
+/// 2025, p.131).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Chair {
+    First,
+    Second,
+}
+
+impl Chair {
+    /// Both chairs, each at its index.
+    pub(crate) const ALL: [Chair; 2] = [Chair::First, Chair::Second];
 }
 
 /// Beats in one bar (4/4).
@@ -139,6 +152,14 @@ pub(super) struct Note {
     pub(super) dur: f32,
 }
 
+/// One of a song's comps: the instrument it plays on, and the part written
+/// for it.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Comp {
+    pub(super) instrument: Instrument,
+    pub(super) notes: Vec<Note>,
+}
+
 /// One drum hit: when it lands, in seconds into the loop, its drum and its
 /// gain.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -158,15 +179,16 @@ pub struct Score {
     pub(super) bar_chords: [[u8; 4]; GEN_LOOP_BARS],
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    pub(super) comp: Vec<Note>,
+    /// Its two comps, at each [`Chair`]'s index: the second on another of its
+    /// pool's instruments, with a part of its own, or where the pool holds
+    /// one instrument, the first again.
+    pub(super) comps: [Comp; Chair::ALL.len()],
     pub(super) drums: Vec<Hit>,
     /// The bass lane, as its style's [`BassStyle`] plays it: a line's notes,
     /// or a pedal's tonic struck each bar and held through it.
     pub(super) bass: Vec<Note>,
     /// Which instrument sings the lead.
     pub(super) lead_instrument: Instrument,
-    /// Which instrument the comp plays on.
-    pub(super) comp_instrument: Instrument,
     /// The kit the drums play.
     pub(super) kit: Kit,
     /// [`Harmony`]'s tonic, which the pedal holds and the scorecard's batch
@@ -184,8 +206,8 @@ pub(super) const GEN_LOOP_BARS: usize = 8;
 const STATEMENT_BARS: usize = 4;
 
 /// Bars the lead sings before its line comes round: a statement and its
-/// answer, which opens on the statement's first notes, as a period's
-/// antecedent and consequent each begin "with the same basic motif"
+/// answer, which begin alike ([`QUOTE_NOTES`]), as a period's antecedent and
+/// consequent each begin "with the same basic motif"
 /// (<https://en.wikipedia.org/wiki/Period_(music)>).
 const PERIOD_BARS: usize = 2 * STATEMENT_BARS;
 
@@ -228,9 +250,16 @@ impl Score {
         self.lead_instrument.name()
     }
 
-    /// Display name of the instrument the comp plays on in this score.
+    /// Display name of the instrument the comp opens on in this score.
     pub fn comp_instrument_name(&self) -> &'static str {
-        self.comp_instrument.name()
+        self.comps[Chair::First as usize].instrument.name()
+    }
+
+    /// Display name of its second comp's instrument, where that is another:
+    /// the comp plays it over the bars its form hands it on.
+    pub fn second_comp_instrument_name(&self) -> Option<&'static str> {
+        let [first, second] = &self.comps;
+        (second.instrument != first.instrument).then(|| second.instrument.name())
     }
 
     /// Display names of the instruments this score's style draws its lead
@@ -298,6 +327,7 @@ pub(crate) struct Writing {
     /// The spread its songs' kits are drawn over; with none, each plays
     /// [`Kit::UNIT`].
     pub(crate) kit: Option<Kit<Spread>>,
+    pub(crate) form: FormStyle,
 }
 
 pub(crate) struct HarmonyStyle {
@@ -364,9 +394,9 @@ pub(crate) enum Grooves {
 pub(crate) enum BassStyle {
     /// A line under each bar's chord, [`bass_line`]'s.
     Line(BassLine),
-    /// A pedal, "a sustained tone, typically in the bass", on the tonic, where
-    /// pedals "are usually" (<https://en.wikipedia.org/wiki/Pedal_point>):
-    /// the key's tonic held through every bar, whatever its chord.
+    /// A pedal, "a sustained tone, typically in the bass", "usually on either
+    /// the tonic or the dominant" (<https://en.wikipedia.org/wiki/Pedal_point>):
+    /// the key's tonic, held through every bar, whatever its chord.
     Pedal,
 }
 
@@ -520,6 +550,7 @@ pub(crate) enum Stage {
     LeadInstrument = 8,
     Kit = 9,
     CompInstrument = 10,
+    SecondComp = 11,
 }
 
 impl Stage {
@@ -772,6 +803,18 @@ fn nearest(pool: &[u8], target: u8) -> u8 {
         .expect("pool is never empty within the register windows")
 }
 
+/// Nearest member of `pool` to `target`, unless that member lies past a
+/// fifth from `prev`: then the one nearest `prev`, itself past a fifth where
+/// `pool` holds nothing nearer.
+fn nearest_unless_past_a_fifth(pool: &[u8], prev: u8, target: u8) -> u8 {
+    let n = nearest(pool, target);
+    if (i16::from(n) - i16::from(prev)).abs() > i16::from(FIFTH) {
+        nearest(pool, prev)
+    } else {
+        n
+    }
+}
+
 /// Nearest note of `pool`'s pitch classes to `n` inside `[lo, hi]`: a
 /// pentatonic's widest gap is a minor third, so the outward search lands
 /// within ±2.
@@ -828,7 +871,8 @@ const DROP_P: f32 = 0.10;
 /// a beat each, in the statement's first and third bars.
 const FALLBACK_STATEMENT: [(usize, f32); 2] = [(0, 1.0), (2, 2.0)];
 
-/// The statement's first notes, which the answer opens by quoting.
+/// How many of the statement's first bar's notes, at most, the answer's first
+/// bar opens by quoting: as many as both bars sing.
 const QUOTE_NOTES: usize = 2;
 /// The answer's peak, in the bar after the quote.
 const PEAK_BAR: usize = STATEMENT_BARS + 1;
@@ -864,9 +908,11 @@ const LEAD_ACCENT: Spread = Spread {
 /// in order, that applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Role {
-    /// The answer opens on the statement's opening notes.
+    /// The answer's opening quote of the statement, at most [`QUOTE_NOTES`]
+    /// long.
     Quote,
-    /// The period's last note returns near the opening, onto a chord tone.
+    /// The period's last bar's last note returns near the opening, onto a chord
+    /// tone.
     Close,
     /// The answer's peak: a lift onto a chord tone.
     Peak,
@@ -1040,12 +1086,7 @@ fn melody(
                     let tones = if strong { strong_tones } else { &tones };
                     let drift = *DRIFT.start() + pick(rng, DRIFT.count()) as i16;
                     let target = (i16::from(prev) + drift).clamp(i16::from(lo), i16::from(hi));
-                    let n = nearest(tones, target as u8);
-                    if (i16::from(n) - i16::from(prev)).abs() > i16::from(FIFTH) {
-                        nearest(tones, prev)
-                    } else {
-                        n
-                    }
+                    nearest_unless_past_a_fifth(tones, prev, target as u8)
                 }
                 Role::Passing => {
                     let k = if coin(rng) { 1 } else { -1 };
@@ -1641,6 +1682,26 @@ fn comp(
     out
 }
 
+/// The comp's instruments, drawn from `pool` by weight: its first, then
+/// another of the rest, or the first again where the pool holds one.
+fn comp_instruments(
+    rng: &mut NoiseStream,
+    pool: &[(Instrument, u32)],
+) -> [Instrument; Chair::ALL.len()] {
+    let (first, u) = (kind(rng.unit(), pool), rng.unit());
+    let rest: Vec<(Instrument, u32)> = (pool.iter().copied())
+        .filter(|&(instrument, _)| instrument != first)
+        .collect();
+    [
+        first,
+        if rest.is_empty() {
+            first
+        } else {
+            kind(u, &rest)
+        },
+    ]
+}
+
 /// Compose one full take from a seed — deterministic, no clock and no I/O.
 /// A [`Performance`](crate::Performance) plays it;
 /// [`render_lane`](super::synth::render_lane) renders one lane whole.
@@ -1657,7 +1718,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let bpm = writing.bpm.draw(&mut stream(Stage::Tempo)).round();
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
-    let comp = comp(
+    let comp_notes = comp(
         &mut stream(Stage::Comp),
         &harmony.bars,
         &writing.comp,
@@ -1669,21 +1730,38 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
         stream(Stage::LeadInstrument).unit(),
         writing.lead.instruments,
     );
-    let comp_instrument = kind(
-        stream(Stage::CompInstrument).unit(),
-        writing.comp.instruments,
-    );
+    let [first, second] =
+        comp_instruments(&mut stream(Stage::CompInstrument), writing.comp.instruments);
+    let second_notes = if second == first {
+        comp_notes.clone()
+    } else {
+        comp(
+            &mut stream(Stage::SecondComp),
+            &harmony.bars,
+            &writing.comp,
+            beat_s,
+        )
+    };
+    let comps = [
+        Comp {
+            instrument: first,
+            notes: comp_notes,
+        },
+        Comp {
+            instrument: second,
+            notes: second_notes,
+        },
+    ];
     let kit = (writing.kit).map_or(Kit::UNIT, |kit| kit.draw(&mut stream(Stage::Kit)));
     let score = Score {
         style,
         bpm,
         bar_chords: harmony.bars.map(|c| c.notes),
         sparkle,
-        comp,
+        comps,
         drums,
         bass,
         lead_instrument,
-        comp_instrument,
         kit,
         tonic_pc: harmony.tonic_pc,
     };

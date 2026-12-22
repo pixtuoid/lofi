@@ -1132,4 +1132,12 @@ mod tests {
             "the ceiling did more than back the mix up: {off:#?}"
         );
     }
+
+    /// The Rust API Guidelines' C-DEBUG-NONEMPTY
+    /// (<https://rust-lang.github.io/api-guidelines/debuggability.html#debug-representation-is-never-empty-c-debug-nonempty>).
+    #[test]
+    fn a_performances_debug_is_never_empty() {
+        let performance = Performance::new(1, Controls::default());
+        assert!(format!("{performance:?}").starts_with("Performance {"));
+    }
 }
