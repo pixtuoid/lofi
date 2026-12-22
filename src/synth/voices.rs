@@ -574,13 +574,12 @@ const PIANO_STRIKE_AT: f32 = 0.125;
 const PIANO_FELT_P: f32 = 3.7;
 const PIANO_FELT_P_PER_KEY: f32 = 0.015;
 const PIANO_KEY_ONE_MIDI: f32 = 21.0;
-/// The corner of the hammer's filter at full velocity, fitted so a note's
-/// 2nd to 4th partials sit under its fundamental as the hiphop references'
-/// piano stems' lone notes' do, at the middle of the comp's velocities: a
-/// corner in hertz, whatever the key, darkens their higher notes as it does
-/// the stems'. [`PIANO_FALL_DB_S`] is fitted with it so the comp's piano
-/// takes' bands fall as the stems' do (the PR that added the piano holds the
-/// fit).
+/// The corner of the hammer's filter at full velocity, fitted to the levels
+/// of the 2nd to 4th partials in the hiphop references' piano stems' lone
+/// notes, at those notes' pitches and the middle of the comp's velocities: a
+/// corner in hertz, whatever the key, darkens a higher note as theirs darken.
+/// [`PIANO_FALL_DB_S`] is fitted with it so the comp's piano takes' bands
+/// fall as the stems' do (the PR that added the piano holds the fit).
 const PIANO_HAMMER_HZ: f32 = 570.0;
 /// The quietest partial a note sounds, as its hammer's gain re its
 /// fundamental's: a partial forty dB down is lost under the lane's other
@@ -1424,14 +1423,12 @@ mod tests {
     /// A piano note's fundamental sounds at its velocity whatever its key and
     /// however hard its blow: the hammer's filter shapes the partials over
     /// it, and a soft high note whose corner falls under its fundamental
-    /// doesn't vanish from its part. Within a decibel: the partials' falls
-    /// part by a tenth of one over the window.
+    /// doesn't vanish from its part.
     #[test]
     fn a_piano_fundamental_sounds_at_its_velocity_whatever_its_key() {
         const NOTES: [u8; 2] = [48, 79];
         const VELS: [f32; 2] = [0.4, 0.9];
         const WINDOW_S: f32 = 0.1;
-        const DB: f64 = 1.0;
         let level = |midi: u8, vel: f32| {
             let note = piano_note(midi, WINDOW_S, vel, SAMPLE_RATE);
             let f = f64::from(midi_freq(f32::from(midi)));
@@ -1443,7 +1440,10 @@ mod tests {
         let (lo, hi) = (levels.iter()).fold((f64::MAX, f64::MIN), |(lo, hi), l| {
             (lo.min(l.2), hi.max(l.2))
         });
-        assert!(hi - lo < DB, "fundamental re velocity: {levels:.1?}");
+        assert!(
+            hi - lo < AUDIBLE_STEP_DB,
+            "fundamental re velocity: {levels:.1?}"
+        );
     }
 
     /// A harder blow sounds brighter, whatever its level: the hammer's felt

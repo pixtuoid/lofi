@@ -1694,6 +1694,18 @@ fn held_until_restruck(notes: &[Note], end: f32) -> bool {
     })
 }
 
+/// The notes of `notes` in bar `bar`.
+#[cfg(test)]
+fn in_bar(notes: &[Note], bar: usize, beat_s: f32) -> Vec<Note> {
+    let bar_s = beat_s * BEATS_PER_BAR;
+    let range = bar as f32 * bar_s..(bar + 1) as f32 * bar_s;
+    notes
+        .iter()
+        .copied()
+        .filter(|n| range.contains(&n.at))
+        .collect()
+}
+
 /// The chance a shell's 7th lifts to the 9th.
 const NINTH_P: f32 = 0.2;
 

@@ -21,8 +21,8 @@ pub(crate) struct PianoPart {
 }
 
 /// How far over the shell's lower note the right hand reaches, in
-/// semitones, fitted so its notes' register and the leaps between them sit
-/// within the stems' (the PR that added the piano holds their measures).
+/// semitones, fitted to the register of the stems' notes and the leaps
+/// between them (the PR that added the piano holds their measures).
 const REACH: u8 = 21;
 
 impl PianoPart {
@@ -75,7 +75,7 @@ impl PianoPart {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{OCTAVE, held_until_restruck, muddy};
+    use super::super::{OCTAVE, held_until_restruck, in_bar, muddy};
     use super::*;
 
     /// A song's piano part over a loop at `fills`, its bars' chords and its
@@ -95,12 +95,10 @@ mod tests {
     }
 
     /// The notes of bar `bar`, each with the sixteenth it is struck on.
-    fn in_bar(notes: &[Note], bar: usize, beat_s: f32) -> Vec<(usize, Note)> {
-        let bar_s = beat_s * BEATS_PER_BAR;
-        let start = bar as f32 * bar_s;
+    fn slotted(notes: &[Note], bar: usize, beat_s: f32) -> Vec<(usize, Note)> {
+        let start = bar as f32 * beat_s * BEATS_PER_BAR;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
-        (notes.iter().copied())
-            .filter(|n| (start..start + bar_s).contains(&n.at))
+        (in_bar(notes, bar, beat_s).into_iter())
             .map(|n| (((n.at - start) / sixteenth) as usize, n))
             .collect()
     }
@@ -115,7 +113,7 @@ mod tests {
             let (notes, bars, beat_s) = part(SOME, seed);
             for (bar, chord) in bars.iter().enumerate() {
                 let (third, seventh) = shell_of(chord);
-                let played = in_bar(&notes, bar, beat_s);
+                let played = slotted(&notes, bar, beat_s);
                 for beat in 0..SIXTEENTHS_PER_BAR / STEPS_PER_BEAT {
                     let mut struck: Vec<u8> = (played.iter())
                         .filter(|(slot, _)| *slot == beat * STEPS_PER_BEAT)
@@ -141,7 +139,7 @@ mod tests {
                 let (third, seventh) = shell_of(chord);
                 let low = third.min(seventh);
                 let pcs = chord.notes.map(|n| n % OCTAVE);
-                let right: Vec<(usize, Note)> = (in_bar(&notes, bar, beat_s).into_iter())
+                let right: Vec<(usize, Note)> = (slotted(&notes, bar, beat_s).into_iter())
                     .filter(|(slot, _)| slot % STEPS_PER_BEAT != 0)
                     .collect();
                 for (slot, n) in &right {
@@ -172,7 +170,7 @@ mod tests {
             for seed in 0..8 {
                 let (notes, _, beat_s) = part(Spread::between(share, share), seed);
                 for bar in 0..GEN_LOOP_BARS {
-                    let off = (in_bar(&notes, bar, beat_s).into_iter())
+                    let off = (slotted(&notes, bar, beat_s).into_iter())
                         .filter(|(slot, _)| slot % STEPS_PER_BEAT != 0)
                         .count();
                     assert_eq!(off, want, "seed {seed} bar {bar} at {share}");
@@ -211,10 +209,7 @@ mod tests {
         for seed in 0..16 {
             let (notes, _, beat_s) = part(SOME, seed);
             for bar in 0..GEN_LOOP_BARS {
-                let played: Vec<Note> = in_bar(&notes, bar, beat_s)
-                    .into_iter()
-                    .map(|(_, n)| n)
-                    .collect();
+                let played = in_bar(&notes, bar, beat_s);
                 let end = (bar + 1) as f32 * beat_s * BEATS_PER_BAR;
                 assert!(held_until_restruck(&played, end), "seed {seed} bar {bar}");
             }

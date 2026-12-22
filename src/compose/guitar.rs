@@ -410,7 +410,9 @@ impl GuitarPart {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{COMP_LAG, GEN_LOOP_BARS, MAJOR_LOOPS, MINOR_LOOPS, held_until_restruck};
+    use super::super::{
+        COMP_LAG, GEN_LOOP_BARS, MAJOR_LOOPS, MINOR_LOOPS, held_until_restruck, in_bar,
+    };
     use super::*;
 
     /// Every chord the grammars voice, in every key.
@@ -531,17 +533,6 @@ mod tests {
         let bars = harmony.bars;
         let notes = guitar.write(&mut NoiseStream::new(seed), &bars, beat_s);
         (notes, hand(&bars), beat_s)
-    }
-
-    /// The notes of `notes` in bar `bar`.
-    fn in_bar(notes: &[Note], bar: usize, beat_s: f32) -> Vec<Note> {
-        let bar_s = beat_s * BEATS_PER_BAR;
-        let range = bar as f32 * bar_s..(bar + 1) as f32 * bar_s;
-        notes
-            .iter()
-            .copied()
-            .filter(|n| range.contains(&n.at))
-            .collect()
     }
 
     /// A strum sounds its bar's whole shape, down low to high or up high to

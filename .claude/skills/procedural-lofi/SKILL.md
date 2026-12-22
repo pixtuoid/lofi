@@ -186,7 +186,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | song form (intro, sections, outro, edges) | `compose::form`'s consts; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | see the checklist below                                  |
 
-**Add-an-instrument checklist** (executed for the lead's instruments and the comp's guitar — repeat verbatim):
+**Add-an-instrument checklist** (executed for the lead's instruments and the comp's guitar and piano — repeat verbatim):
 1. Write the voice as a pure note fn in `synth/voices.rs`, a `NoteVoice` rendered at the rate it
    is given, physics-first then tuned by ear/fingerprint (Phase 1-2 of this skill still apply).
    A comp's voice sets its level so its part plays as loud as its pool's first, as
