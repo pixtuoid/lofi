@@ -153,7 +153,8 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 2. Install: `python3 -m venv .venv && .venv/bin/pip install numpy scipy` (+ `yt-dlp`,
    `ffmpeg` for grabbing references).
 3. Pick and *character-confirm* a reference, and fingerprint it (Phase 1).
-4. Prototype the voices in numpy (Phase 0) toward the fingerprint; re-measure to convergence.
+4. Prototype the voices in numpy (Phase 0) and shape them to the fingerprint until a
+   re-measurement converges (Phase 2).
 5. Human listens once. On yes, freeze the take + checksum (Phase 3).
 6. Port to your runtime; keep the fingerprint tests as the oracle; synthesize at launch,
    loop the frozen composition, gate stems by busy-ness.

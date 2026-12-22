@@ -320,11 +320,10 @@ mod night_tests {
 // TEST ANCHORS, not dead code: the library is all-generative and never plays
 // these frozen takes, but their tables + the pins over them are what prove the
 // SHARED cores (pad/events/drums renderers) still produce the ratified sound.
-// Same freeze contract as night — humanization baked into the at-seconds
-// timestamps; their exporter was not kept either, and a regen needs a fresh
-// A/B verdict. Day 2 "morning": royal-road IV-V-iii-vi in C, boom-bap
-// backbeats on 2&4, a hand-written lead motif. Day 3 "golden hour": I-vi-ii-V
-// turnaround with voice-led inversions, half-time.
+// Their humanization is baked into the at-seconds timestamps, as the night's
+// is. Day 2 "morning": royal-road IV-V-iii-vi in C, boom-bap backbeats on 2&4,
+// a hand-written lead motif. Day 3 "golden hour": I-vi-ii-V turnaround with
+// voice-led inversions, half-time.
 
 /// Every day take is 8 bars of 4/4.
 pub(super) const DAY_TAKE_LOOP_BARS: usize = 8;
@@ -382,8 +381,7 @@ pub(super) static DAY3: DayTake = DayTake {
     drums: &DAY3_DRUMS,
 };
 
-// frozen take A; do not hand-edit — a regen is a NEW take
-// and needs a fresh A/B verdict
+// frozen take A
 pub(super) const DAY2_BPM: f32 = 76.0;
 pub(super) const DAY2_CHORDS: [[u8; 4]; 4] = [
     [53, 57, 60, 64],
@@ -529,8 +527,7 @@ pub(super) const DAY2_DRUMS: [Hit; 85] = hits([
     (24.8879, DrumKind::OpenHat, 0.473727),
 ]);
 
-// frozen take B; do not hand-edit — a regen is a NEW take
-// and needs a fresh A/B verdict
+// frozen take B
 pub(super) const DAY3_BPM: f32 = 74.0;
 pub(super) const DAY3_CHORDS: [[u8; 4]; 4] = [
     [48, 52, 55, 59],
