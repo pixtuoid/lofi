@@ -567,18 +567,25 @@ mod tests {
     }
 
     /// The open hats among the hats Logic Pro's split gives six of hiphop's
-    /// tracks.
+    /// tracks. Ours is its loop's last hat.
     #[test]
     fn a_hat_opens_as_rarely_as_the_tracks() {
         let (mut open, mut hats) = (0, 0);
         for seed in 0..SONGS {
-            for hit in &compose(&HIPHOP, seed).drums {
-                open += u32::from(hit.kind == DrumKind::OpenHat);
-                hats += u32::from(matches!(hit.kind, DrumKind::Hat | DrumKind::OpenHat));
-            }
+            let kinds: Vec<_> = (compose(&HIPHOP, seed).drums.iter())
+                .map(|hit| hit.kind)
+                .filter(|kind| matches!(kind, DrumKind::Hat | DrumKind::OpenHat))
+                .collect();
+            let (last, before) = kinds.split_last().unwrap();
+            assert!(
+                !before.contains(&DrumKind::OpenHat),
+                "seed {seed}: a hat opens before the loop's last"
+            );
+            open += u32::from(*last == DrumKind::OpenHat);
+            hats += kinds.len();
         }
         assert!(open > 0, "no hat opens");
-        let ours = f64::from(open) / f64::from(hats);
+        let ours = f64::from(open) / hats as f64;
         assert_as_often_as_the_tracks("open hats", ours, [1, 724]);
     }
 }
