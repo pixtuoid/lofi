@@ -504,7 +504,7 @@ mod tests {
     }
 
     #[test]
-    fn the_returns_two_sides_correlate_little_for_noise_in() {
+    fn the_returns_two_channels_correlate_little_for_noise_in() {
         let sr = SAMPLE_RATE;
         let mut rng = NoiseStream::new(3);
         let noise: Vec<f64> = (0..samples_at(8.0, sr))

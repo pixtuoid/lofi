@@ -1553,15 +1553,15 @@ mod tests {
         parts.widener.process(&spread, &mut want);
         parts.plate.process(&sent, &mut wet);
         parts.plate_duck.reach(phrase, true);
-        let mut plates = 0.0f64;
+        let mut plate_peak = 0.0f64;
         for (n, (s, (l, r))) in want.iter_mut().zip(wet[0].iter().zip(&wet[1])).enumerate() {
             let gain = parts.plate_duck.gain(n);
             let plate = (l * gain - r * gain) / 2.0;
-            plates = plates.max(plate.abs());
+            plate_peak = plate_peak.max(plate.abs());
             *s += plate;
         }
         assert!(
-            spread.iter().any(|&x| x != 0.0) && plates > 0.0,
+            spread.iter().any(|&x| x != 0.0) && plate_peak > 0.0,
             "no lane plays wide or no plate answers, so nothing proves the side"
         );
         parts.shifter.process(&mut want);
