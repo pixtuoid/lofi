@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The judge's standard-library logic's tests: `python3 -I test_judge_local.py`, with no venv."""
+"""The judge's record's tests: `python3 -I test_record.py`, with no venv."""
 
 import json
 import re
@@ -11,16 +11,15 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from judge_local import (
+from record import (
     RECORD,
-    SHARDS,
     UNSCORED,
     batch_key,
-    dealt,
+    identity,
     judged_pairs,
-    replaced,
     summary,
     verdict_key,
+    written,
 )
 from test_validate_batch import write_wav
 
@@ -90,15 +89,12 @@ class Keys(unittest.TestCase):
         (self.code[0] / "scripts.py").rename(self.code[1] / "scripts.py")
         self.assertNotEqual(self.key(), before)
 
-    def test_another_selection_of_a_corpus_or_environment_moves_the_key_and_their_order_doesnt(self):
+    def test_another_environment_or_batch_moves_the_key(self):
         key = self.key()
-        manifests = {"hiphop": b'{"tracks": [1]}', "sleep": b'{"tracks": [2]}'}
         installed = ["3.12.15", "torch==2.14.1"]
-        before = verdict_key(key, manifests, installed)
-        self.assertEqual(verdict_key(key, dict(reversed(manifests.items())), installed), before)
-        self.assertNotEqual(verdict_key(key, {**manifests, "sleep": b'{"tracks": [3]}'}, installed), before)
-        self.assertNotEqual(verdict_key(key, manifests, ["3.12.16", "torch==2.14.1"]), before)
-        self.assertNotEqual(verdict_key("0" * 64, manifests, installed), before)
+        before = verdict_key(key, installed)
+        self.assertNotEqual(verdict_key(key, ["3.12.16", "torch==2.14.1"]), before)
+        self.assertNotEqual(verdict_key("0" * 64, installed), before)
 
 
 # a record `summary` reads, a reference name and path in it
@@ -150,21 +146,6 @@ class Reading(unittest.TestCase):
             judged_pairs(batch)
 
 
-class Dealing(unittest.TestCase):
-    def test_every_item_goes_to_one_shard_of_the_most_a_job_takes(self):
-        items = list(range(95))
-        shards = dealt(items)
-        self.assertEqual(len(shards), SHARDS)
-        self.assertEqual(sorted(item for shard in shards for item in shard), items)
-
-    def test_the_shards_differ_by_at_most_one_item(self):
-        sizes = [len(shard) for shard in dealt(list(range(95)))]
-        self.assertLessEqual(max(sizes) - min(sizes), 1)
-
-    def test_fewer_items_than_shards_take_one_each_and_no_empty_one(self):
-        self.assertEqual(dealt(["a", "b"]), [["a"], ["b"]])
-
-
 class RustCopies(unittest.TestCase):
     def test_the_smoke_take_is_at_lofis_rate(self):
         root = Path(__file__).resolve().parents[4]
@@ -175,15 +156,34 @@ class RustCopies(unittest.TestCase):
         self.assertEqual(int(py[1]), int(rust[1].replace("_", "")))
 
 
-class Replaced(unittest.TestCase):
-    def test_a_corpus_the_volume_lacks_or_holds_alike_uploads(self):
-        self.assertIsNone(replaced("sleep", None, b"{}"))
-        self.assertIsNone(replaced("sleep", b"{}", b"{}"))
+class Writing(unittest.TestCase):
+    def test_a_write_cut_short_leaves_what_was_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kept = Path(tmp, "kept.npz")
+            kept.write_bytes(b"whole")
 
-    def test_a_corpus_the_volume_holds_otherwise_is_refused_and_says_what_to_clear(self):
-        refusal = replaced("sleep", b'{"tracks": [1]}', b'{"tracks": [2]}')
-        self.assertIn("/sleep", refusal)
-        self.assertIn("/stems/*/sleep-*", refusal)
+            def cut_short(partial):
+                partial.write_bytes(b"ha")
+                raise OSError("the disk filled")
+
+            with self.assertRaises(OSError):
+                written(kept, cut_short)
+            self.assertEqual(kept.read_bytes(), b"whole")
+
+
+
+class Identity(unittest.TestCase):
+    def test_each_files_bytes_are_its_own_however_the_files_split_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp, "a"), Path(tmp, "b")
+
+            def of(first, second):
+                a.write_bytes(first)
+                b.write_bytes(second)
+                return identity((a, b))
+
+            self.assertNotEqual(of(b"ab", b"c"), of(b"a", b"bc"))
+            self.assertNotEqual(of(b"a", b"b"), of(b"a", b"c"))
 
 
 if __name__ == "__main__":

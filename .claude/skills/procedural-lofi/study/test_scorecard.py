@@ -17,8 +17,8 @@ sys.path.insert(0, str(HERE))
 
 import scorecard
 from grid import without_grid
-from scorecard import BASS, LAYERS, LOCAL_STEMFAD, STEMFAD, STUDY, TARGETS, TIMBRE, card, main, outside_key, path, row, targets
-from stemsplit import ID
+from scorecard import BASS, LAYERS, STEMFAD, STUDY, TARGETS, TIMBRE, card, main, outside_key, path, pinned, row, targets
+from stemsplit import ID, locks, written_index
 
 # stems' powers with a kit and with only a separation's residue
 KIT = {"drums": 2, "bass": 3, "other": 5}
@@ -220,6 +220,12 @@ class Scorecard(unittest.TestCase):
         for style, entry in committed.items():
             self.assertEqual(entry["split_id"], ID, style)
 
+    def test_every_styles_committed_targets_were_measured_under_what_this_checkout_pins(self):
+        committed = json.loads(TARGETS.read_text())
+        self.assertTrue(committed)
+        for style, entry in committed.items():
+            self.assertEqual({key: entry[key] for key in pinned(style)}, pinned(style), style)
+
     def test_every_styles_committed_targets_cover_every_row_in_order(self):
         committed = json.loads(TARGETS.read_text())
         self.assertTrue(committed)
@@ -248,11 +254,15 @@ class Scorecard(unittest.TestCase):
             }
             for name, rows in files.items():
                 Path(refs, name).write_text(json.dumps(rows))
+            with mock.patch("stemsplit.locks", return_value={"lock": "its run's"}):
+                written_index(refs, "split's", {})
             with mock.patch.object(scorecard, "TARGETS", committed):
                 main(["targets", "sleep", str(refs)])
             made = json.loads(committed.read_text())
         self.assertEqual(made["other"], {"kept": {}})
         self.assertEqual(made["sleep"]["split_id"], "s")
+        self.assertEqual(made["sleep"]["locks"], {"lock": "its run's"})
+        self.assertEqual(made["sleep"]["corpus"], "split's")
         self.assertEqual(made["sleep"]["layers"]["2 rhythm"]["tempo bpm"], [73.75, 77.5, 81.25])
 
     def test_targets_refuse_tracks_whose_measures_come_from_stems_split_more_than_one_way(self):
@@ -282,7 +292,7 @@ class Scorecard(unittest.TestCase):
         for case, (study, fad) in cases.items():
             with self.subTest(case), tempfile.TemporaryDirectory() as tmp:
                 committed = Path(tmp, "targets.json")
-                committed.write_text(json.dumps({"sleep": {"split_id": "s", "layers": {}}}))
+                committed.write_text(json.dumps({"sleep": {"split_id": "s", **pinned("sleep"), "layers": {}}}))
                 files = {
                     "study-take.json": {"take-0": study},
                     "timbre.json": {},
@@ -293,6 +303,26 @@ class Scorecard(unittest.TestCase):
                     Path(tmp, name).write_text(json.dumps(held))
                 with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "score.sh"):
                     main(["score", tmp, "take-", "sleep"])
+
+    def test_every_card_refuses_targets_measured_under_other_locks_or_from_another_corpus(self):
+        files = {
+            "study-take.json": {"take-0": {"split_id": "s"}},
+            "timbre.json": {},
+            "basstone.json": {},
+            "stemfad.json": {"take-0": {"split_id": "s"}},
+        }
+        held = {"split_id": "s", **pinned("sleep")}
+        others = {f"lock {name}": {"locks": {**locks(), name: "t"}} for name in locks()} | {key: {key: "t"} for key in pinned("sleep")}
+        for case, other in others.items():
+            for args in (["score", "take-"], ["mix"], ["fad", "take-"]):
+                with self.subTest(case, card=args[0]), tempfile.TemporaryDirectory() as tmp:
+                    committed = Path(tmp, "targets.json")
+                    entry = {**held, **other, "layers": {}}
+                    committed.write_text(json.dumps({"sleep": entry}))
+                    for file, rows in files.items():
+                        Path(tmp, file).write_text(json.dumps(rows))
+                    with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "targets.sh"):
+                        main([args[0], tmp, *args[1:], "sleep"])
 
     def test_a_row_its_styles_tracks_never_measure_says_so(self):
         target = {"2 rhythm": {"kicks /bar": None}}
@@ -333,7 +363,7 @@ class Scorecard(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             committed = Path(tmp, "targets.json")
             layers = {layer: {label: [1.0, 2.0, 3.0] for label, _, _ in rows} for layer, rows in LAYERS}
-            committed.write_text(json.dumps({"hiphop": {"split_id": "s", "layers": layers}}))
+            committed.write_text(json.dumps({"hiphop": {"split_id": "s", **pinned("hiphop"), "layers": layers}}))
             Path(tmp, "timbre.json").write_text(json.dumps({"in/a_0.wav": FIXTURE[TIMBRE]}))
             printed = io.StringIO()
             with mock.patch.object(scorecard, "TARGETS", committed), contextlib.redirect_stdout(printed):
@@ -342,15 +372,18 @@ class Scorecard(unittest.TestCase):
         self.assertEqual(shown, {label for _, rows in LAYERS for label, source, _ in rows if source == TIMBRE})
         self.assertRegex(printed.getvalue(), r"hiss floor dB\s.*\s212\.00\s")
 
-    def test_the_fad_card_reads_this_machines_stem_distances_and_prints_only_their_rows(self):
+    def test_the_fad_card_reads_the_takes_stem_distances_and_prints_only_their_rows(self):
         with tempfile.TemporaryDirectory() as tmp:
             committed = Path(tmp, "targets.json")
             layers = {layer: {label: [1.0, 2.0, 3.0] for label, _, _ in rows} for layer, rows in LAYERS}
-            committed.write_text(json.dumps({"hiphop": {"split_id": "s", "layers": layers}}))
-            Path(tmp, LOCAL_STEMFAD).write_text(json.dumps({"take-a": {"drums": 0.4, "bass": 2.5, "other": 9.0, "split_id": "s"}}))
+            committed.write_text(json.dumps({"hiphop": {"split_id": "s", **pinned("hiphop"), "layers": layers}}))
+            Path(tmp, "stemfad.json").write_text(json.dumps({
+                "take-a": {"drums": 0.4, "bass": 2.5, "other": 9.0, "split_id": "s"},
+                "hiphop-000": {"drums": 0.4, "bass": 2.5, "other": 1.0, "split_id": "s"},
+            }))
             printed = io.StringIO()
             with mock.patch.object(scorecard, "TARGETS", committed), contextlib.redirect_stdout(printed):
-                main(["fad", tmp, "hiphop"])
+                main(["fad", tmp, "take-", "hiphop"])
         shown = {line.split("  ")[0] for line in printed.getvalue().splitlines() if line[:1].isalpha()}
         self.assertEqual(shown, {label for _, rows in LAYERS for label, source, _ in rows if source == STEMFAD})
         self.assertRegex(printed.getvalue(), r"other FAD\s.*\s9\.00\s")
@@ -358,10 +391,10 @@ class Scorecard(unittest.TestCase):
     def test_the_fad_card_refuses_distances_read_against_another_splits_references(self):
         with tempfile.TemporaryDirectory() as tmp:
             committed = Path(tmp, "targets.json")
-            committed.write_text(json.dumps({"hiphop": {"split_id": "s", "layers": {}}}))
-            Path(tmp, LOCAL_STEMFAD).write_text(json.dumps({"take-a": {"drums": 0.4, "split_id": "t"}}))
+            committed.write_text(json.dumps({"hiphop": {"split_id": "s", **pinned("hiphop"), "layers": {}}}))
+            Path(tmp, "stemfad.json").write_text(json.dumps({"take-a": {"drums": 0.4, "split_id": "t"}}))
             with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaises(SystemExit) as refused:
-                main(["fad", tmp, "hiphop"])
+                main(["fad", tmp, "take-", "hiphop"])
             self.assertIn("targets.sh", str(refused.exception))
 
     def test_a_track_without_a_kit_loses_exactly_the_rows_read_off_a_grid_or_a_hit(self):

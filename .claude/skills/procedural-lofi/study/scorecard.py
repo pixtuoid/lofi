@@ -6,19 +6,21 @@ of the card.
   scorecard.py targets STYLE DIR
   scorecard.py score DIR PREFIX STYLE
   scorecard.py mix DIR STYLE
-  scorecard.py fad DIR STYLE
+  scorecard.py fad DIR PREFIX STYLE
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
-stems came from and each row's quartiles, nothing else, so no track is in this public
-repo, and null for a row none of its tracks measures. `score` reads the takes
-whose keys start with PREFIX, as `score.sh` leaves them in DIR, against
-STYLE's, and refuses targets whose stems were split another way than the
-takes'. A row is off when our median leaves the tracks' interquartile range,
+stems came from, the `stemsplit.provenance` its run recorded (the pin of the
+corpus it split, and the sha256 of every lock the skill holds), and each
+row's quartiles, nothing else, so no track
+is in this public repo, and null for a row none of its tracks measures. `score` reads the takes whose keys start with PREFIX, as
+`score.sh` leaves them in DIR, against STYLE's, and refuses targets whose
+stems were split another way than the takes'. Every card refuses targets
+measured under other than this checkout's `pinned`. A row is off when our median leaves the tracks' interquartile range,
 and its gap counts those ranges from their median. `mix` prints only the rows
 the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
 split decides. `fad` prints only the stems' FAD rows, from DIR's
-`LOCAL_STEMFAD`, which `localfad.py` reads off stems split on this machine.
+stemfad.json alone.
 
 The melody rows read the other stem's top line, lead and comp together, not
 our lead alone: its register follows LOFI-BIBLE R7. The judge's FAD reads a
@@ -32,16 +34,16 @@ from pathlib import Path
 from statistics import median, quantiles
 
 # `-I` keeps the script's own directory off the path
-# (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so grid.py is put on it
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
+# grid.py and stemsplit.py, and the judge's corpus.py, are put on it
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
+from corpus import MANIFESTS
 from grid import has_kit
+from stemsplit import indexed_provenance, provenance
 
 HERE = Path(__file__).resolve().parent
 TARGETS = HERE / "targets.json"
 STUDY, TIMBRE, BASS, STEMFAD = "study", "timbre", "bass", "stemfad"
-# `localfad.py`'s distances, apart from `stemfad.py`'s, which a full card of
-# the same commit writes into the same DIR
-LOCAL_STEMFAD = "stemfad-local.json"
 TRIADS = ("maj", "min")
 MAJOR_SCALE = (0, 2, 4, 5, 7, 9, 11)
 MINOR_SCALE = (0, 2, 3, 5, 7, 8, 10)
@@ -256,16 +258,19 @@ def load(file):
     return json.loads(Path(file).read_text())
 
 
+def mine(rows, prefix):
+    return {k: v for k, v in rows.items() if k.startswith(prefix)}
+
+
 def measured(folder, prefix):
     """The measures in `folder` of the tracks whose keys start with `prefix`,
     by source and track. `timbre.json` keys its rows by path, so its folder
     holds only theirs."""
-    mine = lambda rows: {k: v for k, v in rows.items() if k.startswith(prefix)}
     return {
-        STUDY: mine(load(folder / f"study-{prefix.strip('-')}.json")),
+        STUDY: mine(load(folder / f"study-{prefix.strip('-')}.json"), prefix),
         TIMBRE: load(folder / "timbre.json"),
-        BASS: mine(load(folder / "basstone.json")),
-        STEMFAD: mine(load(folder / "stemfad.json")),
+        BASS: mine(load(folder / "basstone.json"), prefix),
+        STEMFAD: mine(load(folder / "stemfad.json"), prefix),
     }
 
 
@@ -277,6 +282,21 @@ def split_id(found):
     return ids.pop() if len(ids) == 1 else None
 
 
+def pinned(style):
+    """The `provenance` this checkout's cards hold `style`'s targets to: the
+    corpus it pins, and its locks, whose venvs measure the takes."""
+    return provenance(MANIFESTS[style])
+
+
+def target(style):
+    """`style`'s entry in `targets.json`, refused when its tracks were measured
+    under other than this checkout's `pinned`."""
+    entry = load(TARGETS)[style]
+    if any(entry.get(key) != value for key, value in pinned(style).items()):
+        sys.exit(f"{style}'s tracks were measured under other locks or from another corpus than this checkout's: targets.sh measures them anew")
+    return entry
+
+
 def main(args):
     if args[:1] == ["targets"] and len(args) == 3:
         style, folder = args[1], Path(args[2])
@@ -284,20 +304,20 @@ def main(args):
         if split_id(found) is None:
             sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = {"split_id": split_id(found), "layers": targets(found)}
+        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]
-        entry, found = load(TARGETS)[style], measured(folder, prefix)
+        entry, found = target(style), measured(folder, prefix)
         if split_id(found) != entry["split_id"]:
             sys.exit(f"{prefix}'s stems were split another way than {style}'s tracks': score.sh measures takes, and targets.sh tracks, under this checkout's split")
         show(card(entry["layers"], found))
     elif args[:1] == ["mix"] and len(args) == 3:
         folder, style = Path(args[1]), args[2]
-        show(card(load(TARGETS)[style]["layers"], {TIMBRE: load(folder / "timbre.json")}))
-    elif args[:1] == ["fad"] and len(args) == 3:
-        folder, style = Path(args[1]), args[2]
-        entry, found = load(TARGETS)[style], {STEMFAD: load(folder / LOCAL_STEMFAD)}
+        show(card(target(style)["layers"], {TIMBRE: load(folder / "timbre.json")}))
+    elif args[:1] == ["fad"] and len(args) == 4:
+        folder, prefix, style = Path(args[1]), args[2], args[3]
+        entry, found = target(style), {STEMFAD: mine(load(folder / "stemfad.json"), prefix)}
         if split_id(found) != entry["split_id"]:
             sys.exit(f"these distances read references split another way than {style}'s tracks': targets.sh measures tracks under this checkout's split")
         show(card(entry["layers"], found))

@@ -5,30 +5,29 @@
 #
 #   targets.sh STYLE REFS OUT
 #
-# REFS is the corpus, its audio/ and manifest.json, never committed; OUT stays
-# outside the repo. A reference's stems are keyed STYLE-NNN on the Volume.
+# REFS holds each style's corpus at REFS/STYLE, its audio/ and manifest.json,
+# never committed; OUT stays outside the repo, and two runs at once need two,
+# since each writes the same files there.
 set -euo pipefail
 
-style=$1 refs=$(cd "$2" && pwd) out=$3
+style=$1 corpus=$(cd "$2/$1" && pwd) out=$3
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-modal_version=$(sed -nE 's/^modal==([^ ]+).*/\1/p' "$here/../judge/modal-requirements.txt")
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
+split_python=$("$here/venv.sh" "$here/../venvs/split")
+analyze_python=$("$here/venv.sh" "$here/../venvs/analyze")
+judge_python=$("$here/venv.sh" "$here/../venvs/judge")
 
-modal_run() {
-    uvx --with numpy --with scipy --from "modal==$modal_version" modal run "$@" </dev/null
-}
-
-cd "$here"
-modal_run ../judge/modal_judge.py::upload_refs --refs-dir "$refs" --corpus "$style"
-modal_run stems.py::split --corpus "$style"
-modal_run analyze.py::run --prefix "$style-" --out "$out"
-modal_run basstone.py::run --prefix "$style-" --out "$out"
-modal_run stemfad.py::run --corpus "$style" --out "$out"
-# the manifest's tracks, not whatever else sits in audio/
+"$split_python" -I "$here/split.py" "$out" --corpus "$corpus"
+"$analyze_python" -I "$here/analyze.py" "$out" "$style-"
+"$judge_python" -I "$here/basstone.py" "$out" "$style-"
+"$judge_python" -I "$here/stemfad.py" "$out" "$style" ""
+# the manifest's tracks, not whatever else sits in audio/; listed apart, so
+# a refused corpus fails the run
+listed=$(python3 -I "$here/../judge/corpus.py" "$corpus")
 files=()
 while IFS= read -r file; do
-    files+=("$refs/audio/$file")
-done < <(python3 -I -c 'import json, sys; print("\n".join(t["file"] for t in json.load(open(sys.argv[1]))["tracks"]))' "$refs/manifest.json")
-"$("$here/venv.sh" "$here/../judge/judge-requirements.txt")" -I timbre.py "$out/timbre.json" "${files[@]}"
-python3 -I scorecard.py targets "$style" "$out"
+    files+=("$file")
+done <<<"$listed"
+"$judge_python" -I "$here/timbre.py" "$out/timbre.json" "${files[@]}"
+python3 -I "$here/scorecard.py" targets "$style" "$out"

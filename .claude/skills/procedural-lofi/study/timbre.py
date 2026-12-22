@@ -6,20 +6,19 @@ usage: timbre.py OUT.json FILE...   in the judge's venv
 
 import json
 import sys
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import librosa
 import numpy as np
 from scipy import signal
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "scripts")]
 from ab_judge import clicks_per_min
+from workers import pool
 
 SR = 44100
 HOP = 441  # 10 ms
 WIDTH_BANDS = {"<125": (20, 125), "125-500": (125, 500), "500-2k": (500, 2000), "2k-8k": (2000, 8000)}
-# ab_judge.py's click meter
 SILENT_DB = -50.0
 WORKERS = 8
 BAND_ORDER = 4
@@ -106,8 +105,8 @@ def one(path):
 
 def main():
     out, files = Path(sys.argv[1]), sys.argv[2:]
-    with ProcessPoolExecutor(WORKERS) as pool:
-        rows = dict(pool.map(one, files))
+    with pool(WORKERS) as workers:
+        rows = dict(workers.map(one, files))
     out.write_text(json.dumps(rows, indent=0) + "\n")
     failed = sum("error" in r for r in rows.values())
     print(len(rows), "read,", failed, "failed")
