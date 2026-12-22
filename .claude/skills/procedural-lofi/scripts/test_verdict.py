@@ -27,6 +27,7 @@ from verdict import (
 
 # where the judge batch's matrix and its groups are spelled in Rust
 BATCH_RS = HERE.parents[3] / "examples" / "common" / "batch.rs"
+STYLE_RS = HERE.parents[3] / "src" / "style.rs"
 
 # held-out FADs whose spread sets a margin far under a unit gain
 HELD_ONE = [0.5, 0.6]
@@ -185,7 +186,7 @@ class PerStyle(unittest.TestCase):
 
 
 class RustCopies(unittest.TestCase):
-    """The values `examples/common/batch.rs` spells for the judge batch."""
+    """The values the Rust sources spell for the judge batch."""
 
     def test_the_judge_batch_is_built_to_this_min_untied(self):
         rust = re.search(r"const JUDGE_MIN_UNTIED: usize = (\d+);", BATCH_RS.read_text())
@@ -194,11 +195,10 @@ class RustCopies(unittest.TestCase):
 
     def test_the_styles_then_the_sweeps_are_the_judge_batchs_groups(self):
         text = BATCH_RS.read_text()
-        styles = re.search(r"const STYLES: \[\(&str, f32\); \d+\] = \[(.*)\];", text)
         sweeps = re.search(r"const JUDGE_SWEEPS: \[Sweep; \d+\] = \[(.*)\];", text)
-        self.assertIsNotNone(styles, f"no STYLES in {BATCH_RS}")
         self.assertIsNotNone(sweeps, f"no JUDGE_SWEEPS in {BATCH_RS}")
-        self.assertEqual(tuple(re.findall(r'"([a-z]+)"', styles[1])), STYLES)
+        styles = re.findall(r'^    name: "([a-z]+)",$', STYLE_RS.read_text(), re.MULTILINE)
+        self.assertEqual(tuple(styles), STYLES)
         names = list(STYLES)
         for variant in re.findall(r"Sweep::(\w+)", sweeps[1]):
             name = re.search(rf'Sweep::{variant} => "([a-z]+)"', text)

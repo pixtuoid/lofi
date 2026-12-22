@@ -368,7 +368,8 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
-    use batch::{STYLES, Sweep};
+    use batch::Sweep;
+    use pixtuoid_lofi::audition::STYLES;
     use pixtuoid_lofi::{Controls, audition};
 
     #[test]
