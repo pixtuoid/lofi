@@ -67,10 +67,12 @@ def batch_key(root, paired, sent, code):
 
 
 def environment():
-    """The Python and every package the judge runs on, which compute its
-    numbers as much as its model does: a lock bump, or a venv built on
-    another Python, keys new caches and new verdicts."""
-    return [platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
+    """The system, the Python and every package the judge runs on, which
+    compute its numbers as much as its model does: a macOS update, whose Metal
+    kernels embed (https://github.com/actions/runner-images/issues/14380), a
+    lock bump, or a venv built on another Python, keys new caches and new
+    verdicts."""
+    return [platform.platform(), platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
 
 
 def verdict_key(key, installed):

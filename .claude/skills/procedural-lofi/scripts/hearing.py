@@ -2,8 +2,8 @@
 their mono at a level, resampled as fadtk does, through fadtk's LAION-CLAP
 music embedding, and the Fréchet distance between frame statistics. A take, a
 reference and a stem are heard alike, so every cache built from what it hears
-(a corpus's statistics, a stem's frames) is keyed by `DIGEST`, beside the
-packages that compute them (`record.environment`)."""
+(a corpus's statistics, a take's or a stem's frames) is keyed by `DIGEST`,
+beside the system and packages that compute them (`record.environment`)."""
 
 import functools
 import sys
@@ -33,8 +33,8 @@ LAION_CLAP = (
 # outperform other embeddings for AQ and MQ MOS prediction" (§4.4 of
 # https://arxiv.org/abs/2311.01616)
 EMBEDDING = "music"
-# Apple's GPU, the owner's Mac's, since the embedding is nearly all a judge's
-# time
+# Apple's GPU, the owner's Mac's, so a take embeds in a fraction of the CPU's
+# time (the commit that set it records both)
 DEVICE = "mps"
 # fadtk's own resampler to a model's rate, `load_audio` in its fad.py
 RESAMPLE = {
@@ -133,12 +133,13 @@ def quietest(paths):
     return min(mono_lufs(*read(p)) for p in paths)
 
 
-def statistics(frames):
-    """`frames`' mean and covariance, in float64. fadtk takes them in the
-    float16 it keeps frames in, whose means' part of a distance moves in steps
-    of 2.4e-4 where a take's stands, so a hair between two devices' frames
-    could move a score a whole step. pytorch-fid and TorchMetrics take them in
-    float64
+def frame_statistics(frames):
+    """`frames`' mean and covariance, in float64. fadtk's mean stays in the
+    float16 it rounds frames to
+    (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L46-L48,
+    fad.py#L48 beside it), so a take's distance moves in steps of 2.4e-4, and a
+    hair between two devices' frames can move it a whole one. pytorch-fid and
+    TorchMetrics take both in float64
     (https://github.com/mseitzer/pytorch-fid/blob/b9c18118d082cbd263c1b8963fc4221dc1cbb659/src/pytorch_fid/fid_score.py#L155,
     https://github.com/Lightning-AI/torchmetrics/blob/1802f1d2798181cb3deca1fb9c406e0c1dcd4b52/src/torchmetrics/image/fid.py#L396)."""
     return calc_embd_statistics(frames.astype(np.float64))
@@ -146,9 +147,9 @@ def statistics(frames):
 
 def distance(stats, frames):
     """The Fréchet distance from `stats`, a mean and a covariance, to
-    `frames`' `statistics`: fadtk's `score_individual` quantity, but for their
-    precision."""
-    return float(calc_frechet_distance(*stats, *statistics(frames)))
+    `frames`' `frame_statistics`: fadtk's `score_individual` quantity, but for
+    its mean's precision."""
+    return float(calc_frechet_distance(*stats, *frame_statistics(frames)))
 
 
 def corpus_statistics(model, tracks, lufs):
@@ -158,6 +159,6 @@ def corpus_statistics(model, tracks, lufs):
     distance from them, by file name."""
     held = {sha for _, sha in sorted(tracks, key=lambda t: t[1])[:HOLDOUT]}
     frames = np.concatenate([heard(model, *read(path), lufs) for path, sha in tracks if sha not in held])
-    stats = statistics(frames)
+    stats = frame_statistics(frames)
     calibration = {path.name: distance(stats, heard(model, *read(path), lufs)) for path, sha in tracks if sha in held}
     return stats, dict(sorted(calibration.items()))

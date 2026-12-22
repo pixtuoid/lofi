@@ -77,7 +77,7 @@ def references(split_id, refs):
 def against(known):
     """A track's distance from the references' frames `known`, pooled: the
     judge's (`hearing.distance`)."""
-    stats = hearing.statistics(np.concatenate([np.array(rows) for rows in known]))
+    stats = hearing.frame_statistics(np.concatenate([np.array(rows) for rows in known]))
     return lambda rows: hearing.distance(stats, np.array(rows))
 
 

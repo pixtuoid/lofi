@@ -5,7 +5,7 @@ GENERATOR loop step 5 says, which also sets up the venv this runs in),
 scores both sides by their distance from real lofi, describes each pair,
 and writes the verdict.
 
-Usage: $J -I ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--verdicts KEPT] [--score-identical]
+Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
   `record.RECORD` into DIR, and beside it `record.SUMMARY`, what a
   PR body carries of it, and prints its table.
@@ -17,7 +17,6 @@ Usage: $J -I ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--verdicts KEPT
   KEPT holds each verdict under the key of what decided it
   (`record.verdict_key`), so bytes judged before, at another commit
   too, read their verdict instead of scoring again.
-  --score-identical scores byte-identical pairs too: the proof that they tie.
 
 The verdict is the controller's proposal (opinion), `verdict.judged`'s, and
 this exits non-zero on REGRESSION or INSUFFICIENT. The owner's blind listen,
@@ -77,11 +76,11 @@ from hearing import (
     corpus_statistics,
     distance,
     embedded,
+    frame_statistics,
     heard,
     mono_lufs,
     quietest,
     read,
-    statistics,
 )
 from record import (
     DISSENT,
@@ -93,7 +92,7 @@ from record import (
     verdict_key,
     written,
 )
-from validate_batch import NAME, Invalid, scored, take_of, validate
+from validate_batch import NAME, Invalid, take_of, validate
 from verdict import exit_message, judged
 
 # the floor every take gets before anything scores it: white noise over both
@@ -227,8 +226,8 @@ def locked(path):
 
 class Fad:
     """Per-song FAD from a take to one style's reference corpus, over fadtk's
-    LAION-CLAP embedding: the Fréchet distance between the corpus's frame
-    statistics and the take's, as fadtk's `score_individual` takes it."""
+    LAION-CLAP embedding: `hearing.distance` from the corpus's frame statistics
+    to the take's frames."""
 
     def __init__(self, refs, takes_lufs, caches):
         tracks = verified(refs)
@@ -304,7 +303,7 @@ def smoke(device):
     must still do. Its score, or a ValueError if it isn't finite."""
     model = clap(device)
     take = SMOKE_LEVEL * np.random.default_rng(0).standard_normal(SMOKE_S * SMOKE_RATE).astype(np.float32)
-    near = distance(statistics(embedded(model, take, SMOKE_RATE)), embedded(model, take * SMOKE_QUIETER, SMOKE_RATE))
+    near = distance(frame_statistics(embedded(model, take, SMOKE_RATE)), embedded(model, take * SMOKE_QUIETER, SMOKE_RATE))
     if not np.isfinite(near):
         raise ValueError(f"the judge scored the smoke take {near}")
     return near
@@ -348,7 +347,7 @@ def scored_rows(args, names, sides):
     corpora = {}
     for style, taken in sorted(by_style.items()):
         takes_lufs = float(np.median([mono_lufs(*read(d / n)) for n in taken for _, d in sides]))
-        corpora[style] = Fad(args.refs / style, takes_lufs, args.corpus_cache)
+        corpora[style] = Fad(args.refs / style, takes_lufs, args.cache)
     seat = {
         "judge": {
             "package": version("fadtk"),
@@ -477,9 +476,9 @@ def main():
     ap.add_argument("dir", type=Path, help="the batch: base/ and cand/ of same-named takes")
     ap.add_argument("--refs", type=Path, required=True, help="each style's reference corpus at REFS/STYLE")
     ap.add_argument(
-        "--corpus-cache",
+        "--cache",
         type=Path,
-        default=Path(sys.prefix) / "corpus-cache",
+        default=Path(sys.prefix) / "cache",
         help="each corpus's FAD statistics and each take's frames, built here on a miss (default: the venv's)",
     )
     ap.add_argument(
@@ -488,7 +487,6 @@ def main():
         default=Path(sys.prefix) / "verdicts",
         help="each verdict, under the key of what decided it (default: the venv's)",
     )
-    ap.add_argument("--score-identical", action="store_true", help="score byte-identical pairs too")
     args = ap.parse_args()
     sides = (("base", args.dir / "base"), ("cand", args.dir / "cand"))
     try:
@@ -497,7 +495,7 @@ def main():
         sys.exit(f"invalid batch: {e}")
     if takes.new or takes.gone:
         print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
-    changed = scored(takes, args.score_identical)
+    changed = takes.differ
     commits = {side: read_commit(d) for side, d in sides}
     kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes.paired, changed, (HERE, JUDGE)), environment())}.json"
     if kept.is_file():

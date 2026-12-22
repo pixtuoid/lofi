@@ -23,6 +23,7 @@ from ab_judge import (
     FLOOR_CALIBRATED_LUFS,
     Fad,
     floored,
+    frames_file,
     lock_file,
     main,
     mono_lufs,
@@ -30,7 +31,7 @@ from ab_judge import (
     smoke,
     stats_file,
 )
-from hearing import HOLDOUT, corpus_statistics, distance, seeded, statistics
+from hearing import HOLDOUT, corpus_statistics, distance, frame_statistics, seeded
 from record import RECORD, SUMMARY, environment
 
 SR = 44100
@@ -73,34 +74,29 @@ class CorpusCache(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_no_cache_built_under_other_packages_is_read(self):
-        def files():
-            return (
-                quietest_file(self.caches, self.SHA),
-                stats_file(self.caches, self.SHA, self.QUIETEST),
-            )
+    def files(self):
+        return (
+            quietest_file(self.caches, self.SHA),
+            stats_file(self.caches, self.SHA, self.QUIETEST),
+            frames_file(self.caches, take(1), SR, self.QUIETEST),
+        )
 
+    def test_no_cache_built_under_other_packages_is_read(self):
         def installed(version):
             torch = mock.Mock(version=version, metadata={"Name": "Torch"})
             return mock.patch("record.distributions", return_value=[torch])
 
         with installed("1"):
             self.assertIn("torch==1", environment())
-            here = files()
+            here = self.files()
         with installed("2"):
-            elsewhere = files()
+            elsewhere = self.files()
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
 
     def test_no_cache_built_under_another_hearing_is_read(self):
-        def files():
-            return (
-                quietest_file(self.caches, self.SHA),
-                stats_file(self.caches, self.SHA, self.QUIETEST),
-            )
-
-        here = files()
+        here = self.files()
         with mock.patch("ab_judge.DIGEST", "another hearing"):
-            elsewhere = files()
+            elsewhere = self.files()
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
 
     def test_a_judge_waits_for_another_building_its_corpus_then_reads_what_it_kept(self):
@@ -168,15 +164,13 @@ class KeptFrames(unittest.TestCase):
         np.testing.assert_array_equal(again, first)
         self.assertEqual(again.dtype, first.dtype)
 
-    def test_whatever_moves_a_takes_frames_hears_it_again(self):
+    def test_other_samples_or_another_rate_or_level_are_heard(self):
         self.embed(take(1))
         self.embed(take(1) / 2)
         self.embed(take(1), sr=48000)
         # under the hundredth a corpus's statistics are named to
         self.embed(take(1), lufs=self.LUFS - 0.001)
-        with mock.patch("ab_judge.DIGEST", "another hearing"):
-            self.embed(take(1))
-        self.assertEqual(len(self.heard), 5)
+        self.assertEqual(len(self.heard), 4)
 
 
 class Precision(unittest.TestCase):
@@ -188,7 +182,7 @@ class Precision(unittest.TestCase):
         farther[:, :128] += np.spacing(far[0, 0])
         want = float((farther[0].astype(np.float64) ** 2).sum() - (far[0].astype(np.float64) ** 2).sum())
         self.assertLess(want, np.spacing(np.float16(0.4)) / 2)
-        corpus = statistics(np.zeros((4, 512), dtype=np.float16))
+        corpus = frame_statistics(np.zeros((4, 512), dtype=np.float16))
         self.assertAlmostEqual(distance(corpus, farther) - distance(corpus, far), want, places=7)
 
 
@@ -298,7 +292,7 @@ class Judging(unittest.TestCase):
         model = mock.Mock()
         model.name = "clap"
         model.device = "cpu"
-        argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--corpus-cache", "/cache", "--verdicts", str(self.verdicts), *flags]
+        argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--cache", "/cache", "--verdicts", str(self.verdicts), *flags]
         with (
             mock.patch("sys.argv", argv),
             mock.patch("ab_judge.clap", return_value=model),
