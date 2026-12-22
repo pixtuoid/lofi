@@ -12,7 +12,8 @@ Usage: $J -I ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--verdicts KEPT
   REFS holds each style's reference corpus at REFS/STYLE: audio/ and its
   manifest.json of sha256s. A take is read against the corpus of the style
   its name carries.
-  CACHE holds each corpus's FAD statistics, built on a miss.
+  CACHE holds each corpus's FAD statistics and each take's frames, built on a
+  miss.
   KEPT holds each verdict under the key of what decided it
   (`record.verdict_key`), so bytes judged before, at another commit
   too, read their verdict instead of scoring again.
@@ -204,6 +205,12 @@ def stats_file(caches, manifest_sha, lufs):
     return caches / f"{manifest_sha}-{key(DIGEST)}-{lufs:.2f}.npz"
 
 
+def frames_file(caches, x, sr, lufs):
+    # all that a take's frames are heard from: the samples the embedding gets,
+    # their rate, the level and the hearing
+    return caches / f"{hashlib.sha256(x.tobytes()).hexdigest()}-{key(DIGEST, sr, lufs)}-frames.npy"
+
+
 def lock_file(caches, manifest_sha):
     return caches / f"{manifest_sha}.lock"
 
@@ -225,7 +232,7 @@ class Fad:
 
     def __init__(self, refs, takes_lufs, caches):
         tracks = verified(refs)
-        self.refs = refs
+        self.refs, self.caches = refs, caches
         self.manifest_sha = digest(refs / MANIFEST)
         self.model = clap()
         caches.mkdir(parents=True, exist_ok=True)
@@ -269,8 +276,19 @@ class Fad:
         written(cache, save)
 
     def embed(self, x, sr):
-        """`x`'s frames of the embedding, at the one level every input shares."""
-        return heard(self.model, x, sr, self.lufs)
+        """`x`'s frames of the embedding, at the one level every input shares,
+        kept, since a base's takes come back with every variant judged
+        against it."""
+        kept = frames_file(self.caches, x, sr, self.lufs)
+        if not kept.exists():
+            frames = heard(self.model, x, sr, self.lufs)
+
+            def save(partial):
+                with partial.open("wb") as f:
+                    np.save(f, frames)
+
+            written(kept, save)
+        return np.load(kept)
 
     def score_pair(self, base, cand):
         """Both takes' FAD on equally many embedding frames, the longer's
@@ -280,11 +298,11 @@ class Fad:
         return [distance(self.stats, f[np.linspace(0, len(f) - 1, n).round().astype(int)]) for f in frames]
 
 
-def smoke():
+def smoke(device):
     """fadtk's distance from a seeded noise take to itself `SMOKE_QUIETER`
-    as loud, with no corpus to hand: what a new environment must still do.
-    Its score, or a ValueError if it isn't finite."""
-    model = clap()
+    as loud, heard on `device`, with no corpus to hand: what a new environment
+    must still do. Its score, or a ValueError if it isn't finite."""
+    model = clap(device)
     take = SMOKE_LEVEL * np.random.default_rng(0).standard_normal(SMOKE_S * SMOKE_RATE).astype(np.float32)
     near = distance(calc_embd_statistics(embedded(model, take, SMOKE_RATE)), embedded(model, take * SMOKE_QUIETER, SMOKE_RATE))
     if not np.isfinite(near):
@@ -462,7 +480,7 @@ def main():
         "--corpus-cache",
         type=Path,
         default=Path(sys.prefix) / "corpus-cache",
-        help="each corpus's FAD statistics, built here on a miss (default: the venv's)",
+        help="each corpus's FAD statistics and each take's frames, built here on a miss (default: the venv's)",
     )
     ap.add_argument(
         "--verdicts",

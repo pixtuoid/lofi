@@ -33,6 +33,9 @@ LAION_CLAP = (
 # outperform other embeddings for AQ and MQ MOS prediction" (§4.4 of
 # https://arxiv.org/abs/2311.01616)
 EMBEDDING = "music"
+# Apple's GPU, the owner's Mac's, since the embedding is nearly all a judge's
+# time
+DEVICE = "mps"
 # fadtk's own resampler to a model's rate, `load_audio` in its fad.py
 RESAMPLE = {
     "lowpass_filter_width": 64,
@@ -50,16 +53,30 @@ HOLDOUT = 12
 DIGEST = identity((Path(__file__),))
 
 
+class Clap(fadtk.model_loader.CLAPLaionModel):
+    """fadtk's model on `device`. fadtk takes CUDA or else the CPU, and brings
+    frames back from CUDA alone
+    (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L38-L43)."""
+
+    def __init__(self, device):
+        super().__init__(EMBEDDING)
+        self.device = torch.device(device)
+
+    def _get_embedding(self, audio):
+        return super()._get_embedding(audio).cpu()
+
+
 @functools.cache
-def clap():
-    """fadtk's LAION-CLAP music model, at the pinned checkpoint, loaded once."""
+def clap(device=DEVICE):
+    """fadtk's LAION-CLAP music model, at the pinned checkpoint, loaded once a
+    `device`."""
     # fadtk loads whatever sits at its checkpoint path and downloads a missing
     # one from the repo's head
     # (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L303-L310),
     # so only a link to the pinned one may sit there
     repo, rev, file = LAION_CLAP
     seeded(Path(hf_hub_download(repo, file, revision=rev)), Path(fadtk.model_loader.__file__).parent / ".model-checkpoints" / file)
-    model = fadtk.model_loader.CLAPLaionModel(EMBEDDING)
+    model = Clap(device)
     model.load_model()
     return model
 

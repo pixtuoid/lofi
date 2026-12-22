@@ -134,6 +134,51 @@ class CorpusCache(unittest.TestCase):
         np.testing.assert_array_equal(built[0].stats[0], mu)
 
 
+class KeptFrames(unittest.TestCase):
+    """A take's frames, which `Fad` keeps beside its corpus's statistics."""
+
+    LUFS = -20.0
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.caches = Path(tmp.name)
+        self.heard = []
+
+    def hear(self, model, x, sr, lufs):
+        self.heard.append((sr, lufs))
+        return np.full((4, 3), len(self.heard), dtype=np.float16)
+
+    def embed(self, x, sr=SR, lufs=LUFS):
+        """`x`'s frames, as a judge started anew at `lufs` reads them."""
+        with (
+            mock.patch("ab_judge.clap"),
+            mock.patch("ab_judge.verified"),
+            mock.patch("ab_judge.digest", return_value="c" * 64),
+            mock.patch("ab_judge.quietest", return_value=0.0),
+            mock.patch("ab_judge.corpus_statistics", return_value=((np.zeros(3), np.eye(3)), {"0.wav": 0.5})),
+            mock.patch("ab_judge.heard", side_effect=self.hear),
+        ):
+            return Fad(Path("hiphop"), lufs, self.caches).embed(x, sr)
+
+    def test_a_take_heard_before_is_read_and_not_heard_again(self):
+        first = self.embed(take(1))
+        again = self.embed(take(1))
+        self.assertEqual(len(self.heard), 1)
+        np.testing.assert_array_equal(again, first)
+        self.assertEqual(again.dtype, first.dtype)
+
+    def test_whatever_moves_a_takes_frames_hears_it_again(self):
+        self.embed(take(1))
+        self.embed(take(1) / 2)
+        self.embed(take(1), sr=48000)
+        # under the hundredth a corpus's statistics are named to
+        self.embed(take(1), lufs=self.LUFS - 0.001)
+        with mock.patch("ab_judge.DIGEST", "another hearing"):
+            self.embed(take(1))
+        self.assertEqual(len(self.heard), 5)
+
+
 class CorpusStatistics(unittest.TestCase):
     def test_the_held_out_references_are_the_lowest_sha256s_whatever_their_order(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -178,16 +223,21 @@ class Smoke(unittest.TestCase):
         (its own when None)."""
         frames = np.random.default_rng(0).standard_normal((8, 4))
         model = mock.Mock(sr=self.RATE, get_embedding=mock.Mock(return_value=frames))
-        patches = [mock.patch("ab_judge.clap", return_value=model)]
+        self.clap = mock.Mock(return_value=model)
+        patches = [mock.patch("ab_judge.clap", self.clap)]
         if distance is not None:
             patches.append(mock.patch("hearing.calc_frechet_distance", return_value=distance))
         with contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
-            return smoke()
+            return smoke("cpu")
 
     def test_the_smoke_take_scores_a_finite_distance(self):
         self.assertIsInstance(self.smoke(), float)
+
+    def test_the_smoke_runs_on_the_device_it_is_given(self):
+        self.smoke()
+        self.clap.assert_called_once_with("cpu")
 
     def test_a_distance_that_isnt_finite_fails_the_smoke(self):
         with self.assertRaises(ValueError):
