@@ -1,0 +1,61 @@
+name: codspeed
+
+# Compares what `Performance::render` costs on a PR with what it costs on main.
+# CodSpeed counts instructions and simulates the cache
+# (https://codspeed.io/docs/instruments/cpu), and AGENTS.md's Workflow says when
+# its check stands in for `lofi_bench`.
+on:
+  # A PR is compared with the latest base commit that has a run
+  # (https://codspeed.io/docs/features/understanding-the-metrics#pull-request),
+  # so a push that can't move the render needs none.
+  push:
+    branches: [main]
+    paths: &render-paths
+      - "src/**"
+      - "bench/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".github/workflows/codspeed.yml"
+  pull_request:
+    paths: *render-paths
+
+permissions: {}
+
+concurrency:
+  # main's runs in their own groups, so merges close together each get one
+  group: codspeed-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  benchmark:
+    # the queue's draft PR waits for no result of this one
+    if: ${{ !startsWith(github.head_ref, 'mergify/merge-queue/') }}
+    # one Ubuntu release for a PR's run and main's, since a new one moves the
+    # count
+    # (https://codspeed.io/docs/instruments/cpu/regression-causes#toolchain-updates)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pixtuoid/.github/.github/actions/setup-rust@main
+      # At the lockfile's version, which its compat crate shares: it sets the
+      # build's flags
+      # (https://github.com/CodSpeedHQ/codspeed-rust/blob/v6.1.0/crates/cargo-codspeed/src/build.rs#L203-L254),
+      # so a version of its own could move the count between a PR's run and
+      # main's.
+      - run: |
+          set -euo pipefail
+          version=$(cargo metadata --format-version 1 --locked |
+            jq -er '.packages[] | select(.name == "codspeed-criterion-compat").version')
+          cargo install --locked cargo-codspeed --version "$version"
+      - run: cargo codspeed build -p pixtuoid-lofi-bench
+      - uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
+        with:
+          mode: simulation
+          run: cargo codspeed run -p pixtuoid-lofi-bench
