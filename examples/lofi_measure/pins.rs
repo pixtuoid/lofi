@@ -9,11 +9,11 @@ use std::ops::Range;
 use std::thread;
 
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{self, LUFS_SEEDS, Lane, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD};
-use pixtuoid_lofi::dsp::SAMPLE_RATE;
+use pixtuoid_lofi::audition::{
+    self, LUFS_SEEDS, Lane, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD, median,
+};
 
-use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, STYLES, Tier, heard_score, lane_gains};
-use crate::staging::median;
+use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, STYLES, Tier, lane_gains};
 use crate::{frames_lufs, mono_lufs, parse, staging};
 
 /// The seeds the plate's sends were measured over, both styles.
@@ -137,7 +137,9 @@ fn plate() {
         let mut gaps = Vec::new();
         for (style, _) in STYLES {
             let batch = batch(Engine::Stream, tier, style, PLATE_SEEDS);
-            gaps.extend(over(PLATE_SEEDS, |seed| unity_gap(&batch, seed, lane)));
+            gaps.extend(over(PLATE_SEEDS, |seed| {
+                audition::return_under(seed, batch.controls(), lane)
+            }));
         }
         let gap = median(gaps);
         println!(
@@ -146,16 +148,4 @@ fn plate() {
             gap - under,
         );
     }
-}
-
-/// How far under `lane` as its song plays it its plate return at unity reads
-/// on the fold, over `seed`'s first song's second phrase, the first one its
-/// own tails ring into.
-fn unity_gap(batch: &Batch, seed: u64, lane: Lane) -> f64 {
-    let controls = batch.controls();
-    let score = heard_score(seed, 0, controls);
-    let phrase = audition::samples_at(score.phrase_secs(), SAMPLE_RATE);
-    let (dry, wet) = audition::lane_and_return(seed, 0, controls, lane, 2 * phrase);
-    let second = phrase..2 * phrase;
-    mono_lufs(&dry[second.clone()]) - mono_lufs(&audition::fold(&wet)[second])
 }

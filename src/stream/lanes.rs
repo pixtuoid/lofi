@@ -1228,7 +1228,7 @@ mod tests {
                     lufs.push(crate::audition::gated_lufs(&[&lane], sr));
                 }
             }
-            for ((lane, mut got), want) in Lane::ALL.iter().zip(lufs).zip(want) {
+            for ((lane, got), want) in Lane::ALL.iter().zip(lufs).zip(want) {
                 // the median would hide a seed or two that isn't finite
                 if got.iter().any(|v| !v.is_finite()) {
                     off.push(format!(
@@ -1236,8 +1236,7 @@ mod tests {
                     ));
                     continue;
                 }
-                got.sort_by(f64::total_cmp);
-                let median = f64::midpoint(got[got.len() / 2 - 1], got[got.len() / 2]);
+                let median = crate::audition::median(got);
                 if (median - want).abs() > TOLERANCE_LU {
                     off.push(format!("{style:?} {lane:?}: {median:.2} vs {want}"));
                 }

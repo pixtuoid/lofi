@@ -105,7 +105,7 @@ pub fn song_bars(seed: u64, k: u64) -> usize {
 /// dipping under its kicks as it does playing, with the lane alone sending.
 /// The plate is linear, so the wet lanes' returns at their sends sum to the
 /// song's.
-pub fn lane_and_return(
+pub(crate) fn lane_and_return(
     seed: u64,
     k: u64,
     controls: Controls,

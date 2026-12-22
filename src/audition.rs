@@ -13,7 +13,7 @@ pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
 pub use crate::stream::plate::wet as plate_wet;
-pub use crate::stream::schedule::{bar_frames, lane_and_return, song_bars, song_form, song_score};
+pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
 pub use crate::synth::{Staged, render_lane, samples_at, staged_lane};
 
 /// Each lane's noise for a whole-lane take seeded at `seed`: one fork of the
@@ -33,6 +33,7 @@ use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
+use crate::stream::schedule::lane_and_return;
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played
@@ -156,6 +157,27 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     let mut im = vec![0.0; n];
     crate::dsp::fft(&mut re, &mut im, &crate::dsp::twiddles(n), false);
     (re, im)
+}
+
+/// How far under `lane` its plate return at unity reads on the fold, in LU, as
+/// `seed`'s first song plays the two under `controls`: over the song's second
+/// phrase, the first one its own tails ring into.
+pub fn return_under(seed: u64, controls: Controls, lane: Lane) -> f64 {
+    let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
+    let (dry, wet) = lane_and_return(seed, 0, controls, lane, 2 * phrase);
+    let lufs = |mono: &[f32]| gated_lufs(&[mono, mono], SAMPLE_RATE);
+    lufs(&dry[phrase..]) - lufs(&fold(&wet)[phrase..])
+}
+
+/// The median of `values`, the middle two's mean when they are even.
+pub fn median(mut values: Vec<f64>) -> f64 {
+    values.sort_by(f64::total_cmp);
+    let mid = values.len() / 2;
+    if values.len().is_multiple_of(2) {
+        f64::midpoint(values[mid - 1], values[mid])
+    } else {
+        values[mid]
+    }
 }
 
 /// The gated loudness `lofi_audition` renders a mix take at, its peak allowing,
@@ -307,6 +329,40 @@ mod tests {
     fn a_song_refuses_a_call_past_its_end() {
         let c = Controls::default();
         song(1, 0, c, &[(song_len(1, 0, c), c)]);
+    }
+
+    /// Each send was set from its target, whose depth is the judge's, so a
+    /// return off its target is a wetness no judge heard.
+    #[test]
+    fn every_wet_lanes_return_reads_its_target_under_its_lane() {
+        // opinion, and under the 2 LU between the two nearest targets, so one
+        // lane's can't pass for another's
+        const TOLERANCE_LU: f64 = 1.5;
+        for lane in [Lane::Pad, Lane::Comp, Lane::Sparkle] {
+            let (send, under) = plate_wet(lane).expect("a wet lane sends");
+            let read: Vec<f64> = [0.0, 1.0]
+                .map(|daylight| Controls::default().with_daylight(daylight))
+                .into_iter()
+                .flat_map(|c| (0..6).map(move |seed| return_under(seed, c, lane) - send))
+                .collect();
+            assert!(
+                read.iter().all(|gap| gap.is_finite()),
+                "a silent {}: {read:.2?}",
+                lane.name()
+            );
+            let median = median(read);
+            assert!(
+                (median - under).abs() < TOLERANCE_LU,
+                "the {}'s return reads {median:.2} LU under it, for {under}",
+                lane.name()
+            );
+        }
+    }
+
+    #[test]
+    fn a_median_is_the_middle_value_or_the_middle_twos_mean() {
+        assert_eq!(median(vec![4.0, 1.0, 2.0]), 2.0);
+        assert_eq!(median(vec![8.0, 1.0, 2.0, 4.0]), 3.0);
     }
 
     /// Three readings a unit apart spread by exactly one over n − 1, the
