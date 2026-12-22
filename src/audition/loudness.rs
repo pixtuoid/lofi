@@ -86,7 +86,7 @@ pub fn mono_lufs(mono: &[f32]) -> f64 {
 }
 
 /// Stereo `frames` as the one mono a spectrum and the judge read:
-/// (L + R) / 2, as `ab_judge.py`'s `mono` folds a take, so a centred frame
+/// (L + R) / 2, as `hearing.py`'s `mono` folds a take, so a centred frame
 /// reads its left channel exactly.
 pub fn fold(frames: &[Frame]) -> Vec<f32> {
     frames
