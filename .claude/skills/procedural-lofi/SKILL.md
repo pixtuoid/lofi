@@ -133,8 +133,9 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   measure them *temporally* (level vs. bed, onset rate) or you'll "match" a reference and
   still be missing its soul.
 - **Head-only crossfade ≠ a seamless loop.** Fading the *start* of a loop back over its end
-  leaves the wrap audible. A real seamless loop synthesizes a genuine *continuation* past the
-  loop point and blends that in.
+  leaves the wrap audible. A noise bed is filtered between copies of itself, as `synth::whole`'s
+  `room_bed` is, so its ends meet: blending in a continuation past the loop point hides the step
+  but mixes two unrelated noises, whose level dips in a linear blend.
 - **Two frozen copies of one truth desync silently.** Derive the copy from its source, as the
   night bed's duck list reads the drums' kicks, or a later edit to one drifts from the other
   with no error.
