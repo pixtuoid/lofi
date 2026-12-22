@@ -41,14 +41,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # cargo-codspeed and the compat crate ship under one version, so the
-      # lockfile pins both
-      - id: pins
-        run: echo "codspeed=$(yq -p toml -oy '.package[] | select(.name == "codspeed-criterion-compat") | .version' bench/Cargo.lock)" >>"$GITHUB_OUTPUT"
-      - uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
+      - uses: pixtuoid/.github/.github/actions/setup-rust@main
+      - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          cache: false
-          bins: cargo-codspeed@${{ steps.pins.outputs.codspeed }}
+          tools: github:CodSpeedHQ/codspeed-rust
       - run: cargo codspeed build
         working-directory: bench
       - uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1

@@ -18,6 +18,9 @@ cargo-binstall = "latest"
 # output (opinion); bumped by hand with API_NIGHTLY, since no bot reads
 # mise.toml
 "cargo:cargo-public-api" = "0.52.0"
+# builds and runs bench/ for codspeed.yml, which its author ships as a bare
+# binary
+"github:CodSpeedHQ/codspeed-rust" = { version = "latest", bin = "cargo-codspeed" }
 # runs the stdlib tests in CI's lint job, and the study's scripts in a shell
 # that activates mise, as their uvx already needs; the judge's venv and each
 # Modal image hold the version their pins allow
