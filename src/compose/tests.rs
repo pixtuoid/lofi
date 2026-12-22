@@ -586,9 +586,9 @@ fn sung(s: &Score) -> Vec<Sung> {
     out
 }
 
-/// The rules that outrank the walk: the answer's quote of the statement's
-/// first notes, the close on the period's last bar, and the peak opening
-/// the bar after the quote.
+/// The rules that outrank the walk: the answer's quote ([`QUOTE_NOTES`]), the
+/// close on the period's last bar, and the peak opening the bar after the
+/// quote.
 fn outranks_the_walk(line: &[Sung], j: usize) -> bool {
     let n = &line[j];
     let head = line.iter().filter(|m| m.bar == 0).count().min(QUOTE_NOTES);

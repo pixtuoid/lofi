@@ -78,7 +78,7 @@ For the bed and each voice in it:
 Build your oscillators/noise-shapers and drive their parameters until a re-measurement of
 *your* output lands within a few percentage points of the reference fingerprint. The
 `LOFI-BIBLE.md` gives you the starting parameter values per voice; the fingerprint tells
-you which way to push them. Search the literature for the *physics* (inharmonic cantilever
+you which way to push them. Search the literature for the *physics* (inharmonic tine
 modes for a kalimba, tape wow/flutter + head-bump for the lofi chain) but *tune to the
 reference*, not to the physics ideal.
 
