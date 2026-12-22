@@ -28,7 +28,7 @@ fn line_styles() -> impl Iterator<Item = &'static Style> {
 
 /// The pitch classes of `chord`'s notes.
 fn pcs(chord: &[u8; 4]) -> [u8; 4] {
-    chord.map(|n| n % 12)
+    chord.map(|n| n % OCTAVE)
 }
 
 #[test]
@@ -582,7 +582,7 @@ fn assert_well_formed(s: &Score, h: &Harmony, parts: [CompPart; Chair::ALL.len()
     }
     for &Note { at, midi: note, .. } in &s.sparkle {
         assert!(
-            h.melody_pcs.contains(&(note % 12)),
+            h.melody_pcs.contains(&(note % OCTAVE)),
             "seed {seed}: lead note {note} at {at}s outside LOFI-BIBLE R9's pool {:?}",
             h.melody_pcs
         );
@@ -706,7 +706,7 @@ fn strong_beats_sing_chord_tones_unless_a_rule_outranks_them() {
                 }
                 checked += 1;
                 assert!(
-                    pcs(&s.bar_chords[n.bar]).contains(&(n.note % 12)),
+                    pcs(&s.bar_chords[n.bar]).contains(&(n.note % OCTAVE)),
                     "{style:?} seed {seed}: strong note {} in bar {} off its chord",
                     n.note,
                     n.bar
@@ -815,10 +815,10 @@ fn the_peak_and_the_close_land_on_chord_tones_and_the_close_comes_home() {
                 .collect();
             let distance = |n: u8| (i16::from(n) - i16::from(first.note)).abs();
             let nearer = (lead.lo..=lead.hi)
-                .filter(|n| chord.contains(&(n % 12)))
+                .filter(|n| chord.contains(&(n % OCTAVE)))
                 .find(|&n| distance(n) < distance(last.note));
             assert!(
-                chord.contains(&(last.note % 12)) && nearer.is_none(),
+                chord.contains(&(last.note % OCTAVE)) && nearer.is_none(),
                 "{style:?} seed {seed}: the close {} isn't the chord tone nearest the opening {}",
                 last.note,
                 first.note
@@ -934,8 +934,8 @@ fn hiphops_keys_play_rolled_shell_pairs() {
                     "seed {seed}: the rolled upper voice rides softer"
                 );
                 assert_ne!(
-                    a.midi % 12,
-                    b.midi % 12,
+                    a.midi % OCTAVE,
+                    b.midi % OCTAVE,
                     "seed {seed}: shell voices collapsed"
                 );
             }
