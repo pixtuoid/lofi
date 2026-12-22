@@ -24,8 +24,8 @@ pub fn lane_noise(seed: u64) -> [crate::dsp::NoiseStream; Lane::ALL.len()] {
     Lane::ALL.map(|_| noise.fork())
 }
 
-/// Each style's name, its record's, paired with a daylight that plays it.
-pub const STYLES: [(&str, f32); crate::style::STYLES.len()] = [("hiphop", 1.0), ("sleep", 0.0)];
+/// Each style's name, paired with a daylight that plays it.
+pub const STYLES: [(&str, f32); style::STYLES.len()] = [(HIPHOP.name, 1.0), (SLEEP.name, 0.0)];
 
 /// `score` as a room whose drums don't sound plays it.
 pub fn unbeaten(score: &Score) -> Score {
@@ -37,6 +37,7 @@ use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
 use crate::stream::schedule::lane_and_return;
+use crate::style::{self, HIPHOP, SLEEP};
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played

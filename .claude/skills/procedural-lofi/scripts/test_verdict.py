@@ -26,7 +26,7 @@ from verdict import (
 )
 
 # where the judge batch's styles, and its matrix and sweeps, are spelled in Rust
-AUDITION_RS = HERE.parents[3] / "src" / "audition.rs"
+STYLE_RS = HERE.parents[3] / "src" / "style.rs"
 BATCH_RS = HERE.parents[3] / "examples" / "common" / "batch.rs"
 
 # held-out FADs whose spread sets a margin far under a unit gain
@@ -195,11 +195,10 @@ class RustCopies(unittest.TestCase):
 
     def test_the_styles_then_the_sweeps_are_the_judge_batchs_groups(self):
         text = BATCH_RS.read_text()
-        styles = re.search(r"const STYLES: \[\(&str, f32\); [^\]]+\]\s*=\s*\[(.*)\];", AUDITION_RS.read_text())
+        styles = re.findall(r'static \w+: Style = Style \{\s*name: "([a-z]+)"', STYLE_RS.read_text())
         sweeps = re.search(r"const JUDGE_SWEEPS: \[Sweep; \d+\] = \[(.*)\];", text)
-        self.assertIsNotNone(styles, f"no STYLES in {AUDITION_RS}")
         self.assertIsNotNone(sweeps, f"no JUDGE_SWEEPS in {BATCH_RS}")
-        self.assertEqual(tuple(re.findall(r'"([a-z]+)"', styles[1])), STYLES)
+        self.assertEqual(tuple(styles), STYLES, f"the styles {STYLE_RS} names")
         names = list(STYLES)
         for variant in re.findall(r"Sweep::(\w+)", sweeps[1]):
             name = re.search(rf'Sweep::{variant} => "([a-z]+)"', text)
