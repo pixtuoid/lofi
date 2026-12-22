@@ -94,7 +94,7 @@ pub(crate) static HIPHOP: Style = Style {
                     strum_share: 0.5,
                     // each chance's span fitted to the onsets a second of
                     // the references' guitar stems (the same PR)
-                    strums: Spread::between(0.7, 1.0),
+                    strums: Spread::between(0.6, 0.9),
                     picks: Spread::between(0.4, 1.0),
                     // the keys' velocities, which the guitar's string and
                     // cabinet were fitted at
