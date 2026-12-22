@@ -895,7 +895,11 @@ mod tests {
         };
 
         for edged in [&fades_in, &fades_out, &dips] {
-            assert_eq!(spans_a_form([&mutes, edged]), Ok(()), "{edged}");
+            assert_eq!(
+                spans_a_form([&mutes, &mutes, edged, edged]),
+                Ok(()),
+                "{edged}"
+            );
             let e = spans_a_form([&whole, edged]).unwrap_err();
             assert!(e.starts_with("no song mutes a layer"), "{edged}: {e}");
         }
