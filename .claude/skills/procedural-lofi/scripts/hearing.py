@@ -28,7 +28,7 @@ from record import identity
 # lukewys/laion_clap's music_audioset_epoch_15_esc_90.14.pt (the commit that
 # set it records the comparison). LAION's own conversion holds other weights
 # (https://huggingface.co/openmirlab/larger_clap_music, "Why")
-CLAP = ("openmirlab/larger_clap_music", "a6e30276b0e2f8a187f05255946c4f09bc144fc3")
+WEIGHTS = ("openmirlab/larger_clap_music", "a6e30276b0e2f8a187f05255946c4f09bc144fc3")
 # Apple's GPU, the owner's Mac's, so a take embeds in a fraction of the CPU's
 # time (the commit that set it records both)
 DEVICE = "mps"
@@ -59,7 +59,7 @@ class Clap:
     """LAION-CLAP's music model on `device`."""
 
     def __init__(self, device):
-        repo, revision = CLAP
+        repo, revision = WEIGHTS
         self.device = device
         self.extractor = ClapFeatureExtractor.from_pretrained(repo, revision=revision)
         self.model = ClapModel.from_pretrained(repo, revision=revision).to(device)
@@ -81,7 +81,7 @@ def clap(device=DEVICE):
 
 def windows(wav, size, hop):
     """`wav` in windows of `size` samples, one each `hop`, zeros past its end,
-    in 16 bits, as LAION's own example feeds the model
+    rounded to 16 bits, as LAION's own example rounds what it feeds the model
     (https://github.com/LAION-AI/CLAP/blob/main/README.md, "quantize before send
     it in to the model")."""
     wav = (np.clip(wav, -1, 1) * INT16_MAX).astype(np.int16) / np.float32(INT16_MAX)
@@ -128,8 +128,10 @@ def quietest(paths):
 def against(frames):
     """The Fréchet distance of a take's frames from `frames`, a function of
     the take's: fadtk's `score_individual` quantity, by TorchMetrics, which
-    takes both sides' statistics in float64."""
-    # the frames are features already, and the size says how many of them
+    sums both sides' statistics in float64
+    (https://github.com/Lightning-AI/torchmetrics/blob/v1.9.0/src/torchmetrics/image/fid.py#L376-L396)."""
+    # a frame is a feature vector already, so nothing extracts one, and the
+    # size gives its length
     # (https://lightning.ai/docs/torchmetrics/v1.9.0/image/frechet_inception_distance.html,
     # `input_img_size`)
     fid = FrechetInceptionDistance(torch.nn.Identity(), reset_real_features=False, input_img_size=frames.shape[1:])

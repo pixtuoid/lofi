@@ -191,6 +191,11 @@ class Windows(unittest.TestCase):
         np.testing.assert_array_equal(np.array(got) > 0, [[1, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 0]])
         self.assertEqual(got[0].dtype, np.float32)
 
+    def test_a_sample_is_clipped_at_full_scale_and_rounded_to_16_bits(self):
+        step = 1 / 32767
+        (got,) = windows(np.array([2, -2, 0.4 * step, 1.4 * step], dtype=np.float32), size=4, hop=4)
+        np.testing.assert_allclose(got, [1, -1, 0, step], rtol=1e-6)
+
 
 class CorpusFrames(unittest.TestCase):
     def test_the_held_out_references_are_the_lowest_sha256s_whatever_their_order(self):
@@ -278,7 +283,6 @@ class Judging(unittest.TestCase):
         """`main` over a fake corpus, each score a function of the take
         alone; returns how many corpora it built."""
         model = mock.Mock()
-        model.name = "clap"
         model.device = "cpu"
         argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--cache", "/cache", "--verdicts", str(self.verdicts)]
         with (

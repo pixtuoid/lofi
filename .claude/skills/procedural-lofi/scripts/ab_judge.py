@@ -68,8 +68,8 @@ JUDGE = HERE.parent / "judge"
 sys.path[:0] = [str(HERE), str(JUDGE)]
 from corpus import MANIFEST, digest, verified
 from hearing import (
-    CLAP,
     DIGEST,
+    WEIGHTS,
     against,
     channels,
     clap,
@@ -108,7 +108,7 @@ FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
 # a batch's takes arrive at
 SMOKE_RATE = 44100
-# a few of the embedding's windows (opinion)
+# a few times as long as a window (opinion)
 SMOKE_S = 30
 # the noise's RMS (opinion)
 SMOKE_LEVEL = 0.25
@@ -345,7 +345,7 @@ def scored_rows(args, names, sides):
         corpora[style] = Fad(args.refs / style, takes_lufs, args.cache)
     seat = {
         "judge": {
-            "checkpoint": CLAP,
+            "checkpoint": WEIGHTS,
             "transformers": version("transformers"),
             "torch": version("torch"),
             "device": clap().device,
@@ -473,7 +473,7 @@ def main():
         "--cache",
         type=Path,
         default=Path(sys.prefix) / "cache",
-        help="each corpus's FAD statistics and each take's frames, built here on a miss (default: the venv's)",
+        help="each corpus's and each take's frames, heard on a miss (default: the venv's)",
     )
     ap.add_argument(
         "--verdicts",
