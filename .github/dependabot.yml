@@ -19,6 +19,18 @@ updates:
     cooldown:
       default-days: 7
 
+  # bench/'s dependencies; the library has none to bump.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      bench:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+
   # The skill's venvs, each a uv project, since the dependency graph takes a
   # compiled requirements.txt for pip's, whose security updates run pip-compile
   # and never read this entry; uv's read uv.lock

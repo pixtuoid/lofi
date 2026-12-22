@@ -2,3 +2,12 @@
 # Only a merged release PR releases: the default (`true`) releases on every run.
 # release-plz.yml's `release-merge` job runs the same test first to spare a runner.
 release_always = false
+# Only the library releases, so a tag stays `v{{ version }}`, which
+# release-plz.yml reads: release-plz 0.5.0 counts an unpublished member toward
+# the workspace's packages and would prefix each tag with the package's name
+# (https://github.com/release-plz/release-plz/issues/2254).
+release = false
+
+[[package]]
+name = "pixtuoid-lofi"
+release = true

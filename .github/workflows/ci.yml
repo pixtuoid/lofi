@@ -38,12 +38,12 @@ jobs:
       - name: the packaged examples and their tests build
         run: |
           set -euo pipefail
-          version=$(cargo metadata --format-version 1 --no-deps --locked | jq -r '.packages[0].version')
+          version=$(cargo metadata --format-version 1 --no-deps --locked | jq -er '.packages[] | select(.name == "pixtuoid-lofi").version')
           manifest="target/package/pixtuoid-lofi-$version/Cargo.toml"
           cargo build --locked --examples --manifest-path "$manifest"
           cargo test --locked --examples --no-run --manifest-path "$manifest"
       - name: no dependency, as Cargo.toml's description promises
-        run: test "$(cargo metadata --format-version 1 --no-deps --locked | jq '.packages[0].dependencies | length')" = 0
+        run: test "$(cargo metadata --format-version 1 --no-deps --locked | jq '.packages[] | select(.name == "pixtuoid-lofi").dependencies | length')" = 0
       # .gitignore is the one list of audio extensions; `-c -i` lists "only
       # those files matching an exclude pattern" (git-ls-files), any case
       - name: no audio file is ever committed

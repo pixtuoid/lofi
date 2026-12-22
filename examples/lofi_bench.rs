@@ -1,8 +1,9 @@
-//! Local gates for what CI can't afford: `Performance::render`'s cost, and a
-//! run of each room playing finite at a steady level. Never in CI, which
-//! would spend minutes on them and whose shared runners' clocks time their
-//! neighbors too (opinion). Exits non-zero when a gate fails, and names the
-//! machine, since the times are only its.
+//! Local gates for what CI can't hold: the share of a core
+//! `Performance::render` takes in real time, and a run of each room playing
+//! finite at a steady level. Never in CI, which would spend minutes on them
+//! and whose shared runners' clocks time their neighbors too (opinion). Exits
+//! non-zero when a gate fails, and names the machine, since the times are only
+//! its.
 //!
 //! Usage, natively, then on wasm32 under Node, through a harness that lends the
 //! build what its wasm32 `host` imports:
