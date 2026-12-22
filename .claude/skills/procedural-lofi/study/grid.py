@@ -20,21 +20,22 @@ def placed(t, beats):
     return int(round((at % BEATS_PER_BAR) * STEPS_PER_BEAT + phase * STEPS_PER_BEAT)) % STEPS, phase, span
 
 
-def placement(starts, beats, kicks, near_s, n_bars):
+def placement(starts, beats, kicks, n_bars):
     """Where `starts` fall on the grid `beats` lays: each 16th's onsets a bar
-    over `n_bars`, the share on a beat and on an off-eighth, and the share
-    nearer one of `kicks` than `near_s`."""
-    steps = [where[0] for where in (placed(t, beats) for t in starts) if where]
-    with_kick = [len(kicks) > 0 and min(abs(k - t) for k in kicks) < near_s for t in starts]
+    over `n_bars`, and the shares on a beat, on an off-eighth, and with one of
+    `kicks`, nearer it than half a 16th: a bass speaks later than the kick it
+    is struck with."""
+    on_grid = [(t, where) for t in starts if (where := placed(t, beats))]
+    steps = [step for _, (step, _, _) in on_grid]
 
     def share(held):
-        return round(sum(held) / len(steps), 3) if steps else None
+        return round(sum(held) / len(on_grid), 3) if on_grid else None
 
     return {
         "steps": [round(steps.count(step) / max(n_bars, 1), 3) for step in range(STEPS)],
         "on_beat_share": share(step % STEPS_PER_BEAT == 0 for step in steps),
         "off_eighth_share": share(step % STEPS_PER_BEAT == STEPS_PER_BEAT // 2 for step in steps),
-        "with_kick_share": round(sum(with_kick) / len(starts), 3) if starts else None,
+        "with_kick_share": share(any(abs(k - t) < span / STEPS_PER_BEAT / 2 for k in kicks) for t, (_, _, span) in on_grid),
     }
 
 
