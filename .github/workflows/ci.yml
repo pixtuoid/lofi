@@ -95,7 +95,7 @@ jobs:
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          tools: just aqua:nextest-rs/nextest/cargo-nextest
+          tools: just uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
       # The judge runs on a Mac (`study/ab.sh`), in a venv `study/venv.sh` syncs
       # to judge-requirements.txt, so a lock bump that breaks it, a Dependabot
@@ -119,10 +119,6 @@ jobs:
             touched=true
           fi
           echo "touched=$touched" >>"$GITHUB_OUTPUT"
-      - if: steps.judge.outputs.touched == 'true'
-        uses: pixtuoid/.github/.github/actions/setup-tools@main
-        with:
-          tools: uv
       - if: steps.judge.outputs.touched == 'true'
         name: The judge's tests, then its model on a noise take, in a venv of the lock
         run: |
