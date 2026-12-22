@@ -243,24 +243,32 @@ mod tests {
     use super::super::{
         DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, STATEMENT_BARS, Score, compose,
     };
-    use super::{KICK_JITTER, KICK_LAG};
+    use super::{
+        HIT_ACCENT, KICK_JITTER, KICK_LAG, SIXTEENTHS_PER_BAR, SNARE_JITTER, STEPS_PER_BEAT,
+    };
     use crate::style::{HIPHOP, SLEEP, STYLES};
 
     /// The songs each share is read over.
     const SONGS: u64 = 2000;
 
-    /// The hits of `kinds` in each of `score`'s bars, timed from the bar's
-    /// line, a hit that anticipates a bar in the bar it anticipates.
-    fn bars(score: &Score, kinds: &[DrumKind]) -> Vec<Vec<f32>> {
+    /// The hits of `kinds` in each of `score`'s bars, a hit that anticipates a
+    /// bar in the bar it anticipates: how far past the bar's line, and its gain.
+    fn hits(score: &Score, kinds: &[DrumKind]) -> Vec<Vec<(f32, f32)>> {
         let bar_s = score.bar_s();
         let mut bars = vec![Vec::new(); GEN_LOOP_BARS];
-        for &Hit { at, kind, .. } in &score.drums {
+        for &Hit { at, kind, gain } in &score.drums {
             if kinds.contains(&kind) {
                 let bar = ((at + HAT_JITTER_S) / bar_s) as usize;
-                bars[bar].push(at - bar as f32 * bar_s);
+                bars[bar].push((at - bar as f32 * bar_s, gain));
             }
         }
         bars
+    }
+
+    /// Where each of [`hits`] falls.
+    fn bars(score: &Score, kinds: &[DrumKind]) -> Vec<Vec<f32>> {
+        let places = |bar: Vec<(f32, f32)>| bar.into_iter().map(|(at, _)| at).collect();
+        hits(score, kinds).into_iter().map(places).collect()
     }
 
     /// Whether two bars strike the same slots, each hit within the widest
@@ -296,6 +304,92 @@ mod tests {
                     assert!(
                         statement.iter().zip(answer).all(|(a, b)| alike(a, b)),
                         "{style:?} seed {seed}: {kind:?} {statement:?} then {answer:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A track's hats keep each place's level from bar to bar, and either the
+    /// beats' or the off-beats' may be the louder; its kicks keep one
+    /// (LOFI-BIBLE §2).
+    #[test]
+    fn a_songs_hats_and_kicks_keep_each_places_level() {
+        // a hit's own accent, over its bar's snare's
+        let accents = (HIT_ACCENT.hi() / HIT_ACCENT.base).powi(2) + 1e-4;
+        let range = |gains: &[f32]| {
+            (gains.iter()).fold((f32::MAX, 0.0f32), |(lo, hi), &g| (lo.min(g), hi.max(g)))
+        };
+        for style in STYLES {
+            let mut louder = [0; 2];
+            for seed in 0..64 {
+                let score = compose(style, seed);
+                let mut hats: [Vec<f32>; STEPS_PER_BEAT] = Default::default();
+                let mut kicks: [Vec<f32>; 2] = Default::default();
+                let [snare_bars, kick_bars] =
+                    [DrumKind::Snare, DrumKind::Kick].map(|kind| hits(&score, &[kind]));
+                let hat_bars = hits(&score, &[DrumKind::Hat, DrumKind::OpenHat]);
+                for ((snares, kick_bar), hat_bar) in
+                    (snare_bars.iter().zip(&kick_bars)).zip(&hat_bars)
+                {
+                    let snare = snares[0].1;
+                    for (i, (_, gain)) in hat_bar.iter().enumerate() {
+                        let step = i * SIXTEENTHS_PER_BAR / hat_bar.len();
+                        hats[step % STEPS_PER_BEAT].push(gain / snare);
+                    }
+                    for (i, (_, gain)) in kick_bar.iter().enumerate() {
+                        kicks[usize::from(i > 0)].push(gain / snare);
+                    }
+                }
+                for place in hats.iter().chain(&kicks) {
+                    let (lo, hi) = range(place);
+                    assert!(
+                        hi <= lo * accents,
+                        "{style:?} seed {seed}: one place's hits play from {lo} to {hi}"
+                    );
+                }
+                let (beats, off_beats) = (&hats[0], &hats[STEPS_PER_BEAT / 2]);
+                if !off_beats.is_empty() {
+                    let (beats, off_beats) = (range(beats), range(off_beats));
+                    louder[0] += u32::from(beats.0 > off_beats.1);
+                    louder[1] += u32::from(off_beats.0 > beats.1);
+                }
+            }
+            assert!(
+                louder.iter().all(|&songs| songs > 0),
+                "{style:?}: songs whose beats' hats are the louder, and whose off-beats': {louder:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_kick_strikes_every_downbeat() {
+        for style in STYLES {
+            for seed in 0..SONGS {
+                for (bar, kicks) in
+                    (bars(&compose(style, seed), &[DrumKind::Kick]).iter()).enumerate()
+                {
+                    assert!(
+                        (kicks.first()).is_some_and(|&at| at <= KICK_LAG.hi() + KICK_JITTER.hi()),
+                        "{style:?} seed {seed}: bar {bar}'s kicks {kicks:?} leave its downbeat out"
+                    );
+                }
+            }
+        }
+    }
+
+    /// The tracks' snare lands with their hats on the beat, neither dragged
+    /// nor swung (LOFI-BIBLE §2).
+    #[test]
+    fn a_snare_lands_on_its_beat() {
+        for style in STYLES {
+            for seed in 0..64 {
+                let score = compose(style, seed);
+                for at in bars(&score, &[DrumKind::Snare]).concat() {
+                    let late = at - (at / score.beat_s()).round() * score.beat_s();
+                    assert!(
+                        (SNARE_JITTER.base - 1e-5..=SNARE_JITTER.hi() + 1e-5).contains(&late),
+                        "{style:?} seed {seed}: a snare lands {late} s off its beat"
                     );
                 }
             }

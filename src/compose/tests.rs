@@ -517,7 +517,7 @@ fn every_seed_is_well_formed() {
                 );
             }
             let kinds = |k: DrumKind| s.drums.iter().any(|&Hit { kind, .. }| kind == k);
-            assert!(kinds(DrumKind::Snare), "seed {seed}: no backbeat");
+            assert!(kinds(DrumKind::Snare), "seed {seed}: no snare");
             if *style == SLEEP {
                 assert!(
                     !kinds(DrumKind::OpenHat),
