@@ -193,8 +193,8 @@ class Windows(unittest.TestCase):
 
     def test_a_sample_is_clipped_at_full_scale_and_quantized_toward_zero(self):
         step = 1 / 32767
-        (got,) = windows(np.array([2, -2, 0.6 * step, 1.6 * step], dtype=np.float32), size=4, hop=4)
-        np.testing.assert_allclose(got, [1, -1, 0, step], rtol=1e-6)
+        (got,) = windows(np.array([2, -2, 0.6 * step, -1.6 * step], dtype=np.float32), size=4, hop=4)
+        np.testing.assert_allclose(got, [1, -1, 0, -step], rtol=1e-6)
 
 
 class CorpusFrames(unittest.TestCase):
