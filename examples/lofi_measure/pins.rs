@@ -2,31 +2,20 @@
 //! loudness spreads, the solo's safe level, the plate's sends and the
 //! staging, each printed beside the value the source holds, and the
 //! whole-lane rows as the level test should hold them. A sound change moves
-//! them, and no test reads them off a run.
+//! them.
 
 use std::num::NonZero;
 use std::ops::Range;
 use std::thread;
 
-use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{
-    self, LUFS_SEEDS, Lane, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD, median,
+    self, LUFS_SEEDS, Lane, PLATE_SEEDS, PLATE_TIERS, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD, median,
+    mono_lufs,
 };
+use pixtuoid_lofi::{Controls, Frame};
 
 use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, STYLES, Tier, lane_gains};
-use crate::{frames_lufs, mono_lufs, parse, staging};
-
-/// The seeds the plate's sends were measured over, both styles.
-const PLATE_SEEDS: Range<u64> = 0..6;
-
-/// The tier each wet lane's return is read at, the commit that set the
-/// sends': the pad and comp at `moderate`, and the lead at `empty`, where it
-/// plays alone.
-const PLATE_TIERS: [(Lane, Tier); 3] = [
-    (Lane::Pad, Tier::Moderate),
-    (Lane::Comp, Tier::Moderate),
-    (Lane::Sparkle, Tier::Empty),
-];
+use crate::{frames_lufs, parse, staging};
 
 /// Prints each pinned constant as the source holds it, from a run.
 pub(crate) fn print() {
@@ -132,13 +121,15 @@ fn safe_lufs(take: &[Frame]) -> f64 {
 /// unity, the median over [`PLATE_SEEDS`] in both styles.
 fn plate() {
     println!("// the plate's sends, each from its return at unity over PLATE_SEEDS");
-    for (lane, tier) in PLATE_TIERS {
+    for (lane, intensity) in PLATE_TIERS {
         let (held, under) = audition::plate_wet(lane).expect("a wet lane sends");
         let mut gaps = Vec::new();
-        for (style, _) in STYLES {
-            let batch = batch(Engine::Stream, tier, style, PLATE_SEEDS);
+        for (_, daylight) in STYLES {
+            let controls = Controls::default()
+                .with_daylight(daylight)
+                .with_intensity(intensity);
             gaps.extend(over(PLATE_SEEDS, |seed| {
-                audition::return_under(seed, batch.controls(), lane)
+                audition::return_under(seed, controls, lane)
             }));
         }
         let gap = median(gaps);

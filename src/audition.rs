@@ -7,7 +7,7 @@ use std::ops::Range;
 
 mod loudness;
 
-pub use loudness::{channels, fold, gated_lufs};
+pub use loudness::{channels, fold, gated_lufs, mono_lufs};
 
 pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
@@ -165,8 +165,7 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
 pub fn return_under(seed: u64, controls: Controls, lane: Lane) -> f64 {
     let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
     let (dry, wet) = lane_and_return(seed, 0, controls, lane, 2 * phrase);
-    let lufs = |mono: &[f32]| gated_lufs(&[mono, mono], SAMPLE_RATE);
-    lufs(&dry[phrase..]) - lufs(&fold(&wet)[phrase..])
+    mono_lufs(&dry[phrase..]) - mono_lufs(&fold(&wet)[phrase..])
 }
 
 /// The median of `values`, the middle two's mean when they are even.
@@ -193,6 +192,19 @@ pub const LUFS_SEEDS: Range<u64> = 0..24;
 /// seed's first song: a texture bed's peak, which its gain follows, is its
 /// loudest few pops, so fewer seeds' median wanders with them.
 pub const STAGING_SEEDS: Range<u64> = 0..256;
+
+/// The seeds the plate's sends were measured over, in both styles, each
+/// seed's first song.
+pub const PLATE_SEEDS: Range<u64> = 0..6;
+
+/// Each wet lane and the intensity its return is read at, the commit that set
+/// the sends': the pad and comp at pixtuoid's Moderate, and the lead at its
+/// Empty, where it plays alone.
+pub const PLATE_TIERS: [(Lane, f32); 3] = [
+    (Lane::Pad, TIER_INTENSITIES[1]),
+    (Lane::Comp, TIER_INTENSITIES[1]),
+    (Lane::Sparkle, TIER_INTENSITIES[0]),
+];
 
 /// How much the whole-lane mix's gated loudness varied across
 /// [`LUFS_SEEDS`], as [`lufs_sd`] reads it, at an intensity and a daylight:
@@ -227,6 +239,7 @@ pub fn lufs_sd(lufs: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::synth::AUDIBLE_STEP_DB;
 
     #[test]
     fn every_lane_draws_its_own_noise() {
@@ -332,18 +345,24 @@ mod tests {
     }
 
     /// Each send was set from its target, whose depth is the judge's, so a
-    /// return off its target is a wetness no judge heard.
+    /// return an audible step off its target is a wetness no judge heard.
     #[test]
     fn every_wet_lanes_return_reads_its_target_under_its_lane() {
-        // opinion, and under the 2 LU between the two nearest targets, so one
-        // lane's can't pass for another's
-        const TOLERANCE_LU: f64 = 1.5;
-        for lane in [Lane::Pad, Lane::Comp, Lane::Sparkle] {
+        assert_eq!(
+            Lane::ALL.map(|lane| plate_wet(lane).is_some()),
+            Lane::ALL.map(|lane| PLATE_TIERS.iter().any(|&(wet, _)| wet == lane)),
+            "a lane sends that no reading set, or a wet one is dry"
+        );
+        for (lane, intensity) in PLATE_TIERS {
             let (send, under) = plate_wet(lane).expect("a wet lane sends");
             let read: Vec<f64> = [0.0, 1.0]
-                .map(|daylight| Controls::default().with_daylight(daylight))
                 .into_iter()
-                .flat_map(|c| (0..6).map(move |seed| return_under(seed, c, lane) - send))
+                .flat_map(|daylight| {
+                    let controls = Controls::default()
+                        .with_daylight(daylight)
+                        .with_intensity(intensity);
+                    PLATE_SEEDS.map(move |seed| return_under(seed, controls, lane) - send)
+                })
                 .collect();
             assert!(
                 read.iter().all(|gap| gap.is_finite()),
@@ -352,8 +371,9 @@ mod tests {
             );
             let median = median(read);
             assert!(
-                (median - under).abs() < TOLERANCE_LU,
-                "the {}'s return reads {median:.2} LU under it, for {under}",
+                (median - under).abs() < AUDIBLE_STEP_DB,
+                "the {}'s return reads {median:.2} LU under it, for {under}: \
+                 `lofi_measure --pins` prints the send that puts it there",
                 lane.name()
             );
         }

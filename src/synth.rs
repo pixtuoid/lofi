@@ -76,10 +76,9 @@ pub use whole::{Staged, render_lane, staged_lane};
 #[cfg(test)]
 pub(crate) use whole::WOW;
 
-/// A level step a listener reads, between two notes or two songs: under a dB
-/// is none (opinion).
+/// A level step a listener reads: under a dB is none (opinion).
 #[cfg(test)]
-const AUDIBLE_STEP_DB: f64 = 1.0;
+pub(crate) const AUDIBLE_STEP_DB: f64 = 1.0;
 
 #[cfg(test)]
 mod tests {
