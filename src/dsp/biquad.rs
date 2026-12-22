@@ -1,5 +1,5 @@
 //! The lane chains' and the voices' filters, Butterworth slopes and the
-//! cookbook's band-pass:
+//! cookbook's band-pass, and the side shifter's all-pass chains:
 //! causal, so nothing rings before an onset. `dsp`'s public brickwalls keep
 //! their output: pixtuoid's foley hears it.
 
@@ -174,6 +174,18 @@ pub(crate) fn cookbook_bandpass(lo_hz: f32, hi_hz: f32, sr: u32) -> Cascade {
         -2.0 * cos,
         1.0 - alpha,
     ])])
+}
+
+/// Second-order all-passes `(a² − z⁻²) / (1 − a² z⁻²)`, one for each of
+/// `a`, run one after another: one chain of a pair whose phases differ by a
+/// quarter turn across a band, as Niemitalo's do
+/// (<https://yehar.com/blog/hilbert>).
+pub(crate) fn allpass_chain(a: &[f64]) -> Cascade {
+    Cascade(
+        (a.iter())
+            .map(|&a| Biquad::cookbook([a * a, 0.0, -1.0, 1.0, 0.0, -a * a]))
+            .collect(),
+    )
 }
 
 #[cfg(test)]

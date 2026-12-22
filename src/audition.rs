@@ -185,11 +185,9 @@ impl Stems {
 }
 
 impl Probe for Stems {
-    fn step(&mut self, lanes: &[Vec<f64>; LANES], plate: &[Vec<f64>; 2]) {
-        let [left, right] = plate;
+    fn step(&mut self, lanes: &[Vec<f64>; LANES], plate: &[f64]) {
         self.pending.extend(
-            (left.iter().zip(right).enumerate())
-                .map(|(i, (l, r))| (lanes.each_ref().map(|lane| lane[i]), l.midpoint(*r))),
+            (plate.iter().enumerate()).map(|(i, &x)| (lanes.each_ref().map(|lane| lane[i]), x)),
         );
     }
 
@@ -337,7 +335,7 @@ mod tests {
         let (late, gain) = (lookahead(SAMPLE_RATE), 0.5);
         let lanes: [Vec<f64>; LANES] = std::array::from_fn(|k| vec![k as f64 + 1.0]);
         let mut stems = Stems::default();
-        stems.step(&lanes, &[vec![1.0], vec![3.0]]);
+        stems.step(&lanes, &[2.0]);
         for _ in 0..late {
             stems.gain(1.0);
         }
