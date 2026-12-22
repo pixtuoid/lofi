@@ -100,8 +100,9 @@ mod tests {
         );
     }
 
-    /// A snippet mixes into what the buffer holds, at its gain, and what runs
-    /// past the buffer's end is dropped.
+    /// A lane's notes overlap, so each adds to what the buffer holds, and a
+    /// tail past the buffer's end is dropped, or it would ring into the loop's
+    /// seam.
     #[test]
     fn a_placed_snippet_adds_into_the_buffer() {
         let mut buf = [1.0; 2];
