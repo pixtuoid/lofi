@@ -273,6 +273,8 @@ mod tests {
     fn a_wav_holds_the_takes_samples_left_then_right() {
         let path = std::env::temp_dir().join(format!("lofi-wav-{}.wav", std::process::id()));
         write_wav(&path, &[[0.5, -0.5], [0.0, 1.0], [-1.0, 0.25]]).expect("the take writes");
+        let len = fs::metadata(&path).expect("the take is there").len();
+        assert_eq!(Some(len), wav_len(3).map(u64::from));
         let mut wav = WavReader::open(&path).expect("the take reads back");
         assert_eq!(wav.spec(), WAV);
         let samples: Vec<i16> = (wav.samples())
