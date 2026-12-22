@@ -1317,22 +1317,23 @@ mod tests {
     }
 
     /// The strongest line in `buf`'s mean spectrum: a bin's power, summed
-    /// over `buf`'s whole `FRAME`s, in dB over the median of the bins within
+    /// over `buf`'s whole `WINDOW`s, in dB over the median of the bins within
     /// `REACH_HZ` of it.
     fn line_db(buf: &[f32], sr: u32) -> f64 {
-        const FRAME: usize = 1 << 16;
-        // wide enough that a line leaves the median alone, narrow enough that
-        // the bed's own slope does (opinion)
+        const WINDOW: usize = 1 << 16;
+        // wide enough that a line near `LINE_DB` leaves the median alone (an
+        // untapered window's leakage lifts it under a louder line), narrow
+        // enough that the bed's own slope does (opinion)
         const REACH_HZ: f64 = 10.0;
-        let mut power = vec![0.0f64; FRAME / 2];
-        for frame in buf.as_chunks::<FRAME>().0 {
-            let (re, im) = crate::audition::transform(frame);
+        let mut power = vec![0.0f64; WINDOW / 2];
+        for window in buf.as_chunks::<WINDOW>().0 {
+            let (re, im) = crate::audition::transform(window);
             for (p, (r, i)) in power.iter_mut().zip(re.iter().zip(&im)) {
                 *p += r * r + i * i;
             }
         }
-        let reach = (REACH_HZ * FRAME as f64 / f64::from(sr)).round() as usize;
-        (reach..FRAME / 2 - reach)
+        let reach = (REACH_HZ * WINDOW as f64 / f64::from(sr)).round() as usize;
+        (reach..WINDOW / 2 - reach)
             .map(|k| {
                 let median = crate::audition::median(power[k - reach..=k + reach].to_vec());
                 10.0 * (power[k] / median).log10()
@@ -1362,7 +1363,7 @@ mod tests {
                 }
             }
         }
-        // a bed too short for a frame, or silent, reads no line at all
+        // a bed too short for a window, or silent, reads no line at all
         let off: Vec<_> = (lines.iter())
             .filter(|(_, db)| !(db.is_finite() && *db <= LINE_DB))
             .collect();
