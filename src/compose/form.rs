@@ -1192,4 +1192,38 @@ mod tests {
             "intro 0 · body 32: drums 7 · outro 0 · handed 8-15"
         );
     }
+
+    #[test]
+    fn songs_span_a_form_only_where_one_mutes_and_one_fades_or_filters() {
+        let phrase = bars(PHRASE_BARS);
+        // a hand-off mutes no layer, and an end with no edge fades or filters none
+        let mut whole = Form {
+            intro: End::Plain(phrase),
+            phrases: PLAIN_PHRASES - 2,
+            outro: Outro::Ends(End::Plain(phrase)),
+            ..Form::plain()
+        };
+        whole.plays[7].set_chair(Chair::Second);
+        let mut mutes = whole.clone();
+        mutes.plays[7].set(Layer::Drums, false);
+        let fades_in = whole.clone().with_edges(Some(Edge::Fade), None);
+        let filters_out = whole.clone().with_edges(None, Some(Edge::Filter));
+        let dips = Form {
+            dip: true,
+            ..whole.clone()
+        };
+
+        for edged in [&fades_in, &filters_out, &dips] {
+            // two of each: a second one must not cancel the first
+            assert_eq!(
+                spans_a_form([&mutes, &mutes, edged, edged]),
+                Ok(()),
+                "{edged}"
+            );
+            let e = spans_a_form([&whole, edged]).unwrap_err();
+            assert!(e.starts_with("no song mutes a layer"), "{edged}: {e}");
+        }
+        let e = spans_a_form([&whole, &mutes]).unwrap_err();
+        assert!(e.starts_with("no song fades or filters"), "{e}");
+    }
 }

@@ -15,13 +15,15 @@ fn normalize(buf: &mut [f32], peak: f32) -> f32 {
     gain
 }
 
-/// A whole-lane render and the gains its peak normalizations applied: the
-/// first, which sets the level into the drive (the texture's, into the duck),
-/// and the product of the rest. The stream's staging stands in for the two.
+/// A whole-lane render and the gains its peak normalizations applied.
 #[derive(Debug)]
-pub(crate) struct Staged {
-    pub(crate) buf: Vec<f32>,
-    pub(crate) gains: [f32; 2],
+pub struct Staged {
+    /// The render.
+    pub buf: Vec<f32>,
+    /// The first gain, which sets the level into the drive (the texture's,
+    /// into the duck), and the product of the rest. The stream's staging
+    /// stands in for the two.
+    pub gains: [f32; 2],
 }
 
 /// Seamless-loop length for the texture bed. Must stay a power of two: its FFT
@@ -338,7 +340,7 @@ pub fn render_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Vec<f32>
 }
 
 /// [`render_lane`], with the gains its peak normalizations applied.
-pub(crate) fn staged_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Staged {
+pub fn staged_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Staged {
     let mut staged = render_part(&part(score, lane, Chair::First), score.loop_secs(), rng);
     staged.gains[1] *= brighten(&mut staged.buf);
     if sidechained(lane) {
@@ -586,8 +588,8 @@ mod tests {
         use crate::synth::AUDIBLE_STEP_DB;
         const SONGS: u64 = 12;
         let comp = |style: &'static Style, seed, instrument| {
-            let [gain_in, _] = style.staging[Lane::Comp as usize];
             let mut score = compose(style, seed);
+            let [gain_in, _] = score.staging(Lane::Comp);
             score.comps[Chair::First as usize].instrument = instrument;
             let Part::Notes {
                 events,

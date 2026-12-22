@@ -1,6 +1,53 @@
 # pixtuoid-lofi
 
-A seed composes an endless run of lofi songs, synthesized from constants. No samples, no dependencies, deterministic. Cut from [pixtuoid](https://github.com/pixtuoid/pixtuoid), whose terminal office it scores; history kept.
+Endless lofi, played by code. There are no recordings inside: every drum hit, chord and guitar note is worked out while you listen, and the songs keep coming for as long as you leave it on.
+
+**Hear it now:** open [pixtuoid.dev](https://pixtuoid.dev/) and click the speaker in the bottom-right corner. It is the soundtrack of [pixtuoid](https://github.com/pixtuoid/pixtuoid), a little pixel office for your coding agents. If your system is set to reduce motion, the page stays still and shows no speaker; [save some songs](#save-some-songs) instead.
+
+## The goal
+
+Lofi you can leave on all day without getting tired of it, made in the open, so anyone can see how it works, use it and build on it.
+
+## The idea
+
+Other projects make lofi with code too. What we add is a yardstick: the lofi people already love.
+
+Each of our styles has a Lofi Girl playlist to learn from. We measure how that music sounds, how fast it is, how bright, how wide, how loud the drums are, and hold ours up against it each time we change the sound. The numbers show where we are still off, and a person's ear has the last word. The songs are our own.
+
+## How a song is made
+
+In layers, each resting on the one below:
+
+```mermaid
+---
+config:
+  flowchart:
+    wrappingWidth: 600
+---
+flowchart BT
+  accTitle: The layers of a lofi song
+  accDescr: From the bottom up, the instruments, the playing, the chords and melody, the song, the style, then the mix, which is what you hear.
+  L1["<b>1 · Instruments</b><br/>drums, bass, guitar, electric piano, vibraphone…"]
+  L2["<b>2 · Playing</b><br/>the beat, the bass line, the rhythm of the chords"]
+  L3["<b>3 · Chords and melody</b><br/>the tune, and the harmony under it"]
+  L4["<b>4 · The song</b><br/>how it begins and ends, and who plays when"]
+  L5["<b>5 · The style</b><br/>hip-hop by day, sleepy by night"]
+  MIX["<b>The mix</b><br/>balance, echo and stereo"]
+  OUT(["What you hear"])
+  L1 --> L2 --> L3 --> L4 --> L5 --> MIX --> OUT
+```
+
+The style is picked first, by the time of day, and shapes every layer under it. When one song ends, a new one begins. The music also follows the room: tell it the time of day, how busy it is and whether it's raining, and it adjusts as it plays.
+
+## Save some songs
+
+In a clone of this repo, this writes four of them to wav files:
+
+```sh
+cargo run --release --example lofi_audition -- --seeds 4
+```
+
+## Use it in your own program
 
 ```sh
 cargo add pixtuoid-lofi
@@ -9,26 +56,25 @@ cargo add pixtuoid-lofi
 ```rust
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
+// 7 is the seed: another number, other songs
 let mut music = Performance::new(7, Controls::default().with_intensity(1.0));
+
+// fill a chunk with the next bit of music; your program does this over and over
 let mut chunk = [Frame::default(); 1024];
 music.render(&mut chunk);
 assert_eq!(music.position(), 1024);
 ```
 
-`render` fills `[left, right]` frames at `dsp::SAMPLE_RATE`, mixed and under lofi's own ceiling; playback is the caller's.
+It brings in no other crates, and it doesn't play the sound itself: your program sends each chunk to the speakers. Each `Frame` is one left and one right sample, at `dsp::SAMPLE_RATE` a second.
 
-## Determinism
+[The docs of `Controls`](https://docs.rs/pixtuoid-lofi/latest/pixtuoid_lofi/struct.Controls.html) say what each one changes in the music.
 
-The same seed gives the same score, event for event and bit for bit, on every platform: the composer uses no transcendental function, and `+ - * /` are exact IEEE 754-2008 per [Rust RFC 3514](https://rust-lang.github.io/rfcs/3514-float-semantics.html). Rendered audio is not bit-identical: `sin` and `exp` have "non-deterministic" precision that "varies by platform, Rust version, and can even differ within the same execution" ([`f32::sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin)), so renders match by spectral fingerprint, not by bit.
+The same seed, given the same `Controls` at the same moments, writes the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do.
 
-## Listening
+## Work on it
 
-```sh
-cargo run --release --example lofi_audition -- --seeds 4
-```
-
-Writes one wav per seed, as pixtuoid's office plays it; the example's header lists its flags.
+[AGENTS.md](https://github.com/pixtuoid/lofi/blob/main/AGENTS.md) has the map of the code and how the sound gets better.
 
 ## License
 
-MIT.
+MIT
