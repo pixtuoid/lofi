@@ -1496,7 +1496,7 @@ mod tests {
     }
 
     /// Every voice that sounds a pitch, each pooled instrument, each style's
-    /// chord and bass, the kick and the snare, peaks at a rate above the
+    /// chord, the bass, the kick and the snare, peaks at a rate above the
     /// ratified one where it does at the ratified one, finite at both: one
     /// that kept counting `SAMPLE_RATE` would sound off its pitch.
     #[test]
@@ -1522,8 +1522,8 @@ mod tests {
             let tone = style.sound.chord;
             let render = move |sr| chord(tone, &[69; 4], 1.0, sr);
             voices.push((format!("{style:?} chord"), Box::new(render), a4));
-            voices.push((format!("{style:?} bass"), note(bass_note), a4));
         }
+        voices.push(("bass".into(), note(bass_note), a4));
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
             ("snare", DrumKind::Snare, (280.0, 340.0)),

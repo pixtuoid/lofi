@@ -131,8 +131,8 @@ struct Groove {
 pub(super) fn kicks_by_step(hits: &[Hit], beat_s: f32) -> BTreeMap<usize, f32> {
     let step_s = SIXTEENTH_BEATS * beat_s;
     (kicks(hits).into_iter())
-        // early by less than this, late by less than a 16th
-        .map(|at| (((at + HAT_JITTER_S) / step_s) as usize, at))
+        // no earlier than its jitter's start, late by less than a 16th
+        .map(|at| (((at - KICK_JITTER.base) / step_s) as usize, at))
         .collect()
 }
 

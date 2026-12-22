@@ -148,7 +148,7 @@ pub(crate) static HIPHOP: Style = Style {
             snare_gain: 0.85,
         },
         bass: BassPart {
-            kick_p: Spread::between(0.0, 0.6),
+            on_kick_p: Spread::between(0.0, 0.6),
             off_kick_p: Spread::between(0.0, 0.2),
             tone_p: 0.3,
             pickup_p: 0.2,
@@ -283,7 +283,7 @@ pub(crate) static SLEEP: Style = Style {
             snare_gain: 0.43,
         },
         bass: BassPart {
-            kick_p: Spread::between(0.0, 0.8),
+            on_kick_p: Spread::between(0.0, 0.8),
             off_kick_p: Spread::between(0.0, 0.1),
             tone_p: 0.2,
             pickup_p: 0.05,
