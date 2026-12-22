@@ -54,11 +54,6 @@ pub(crate) const FILTERED_HZ: f32 = 800.0;
 /// opinion: no measurement or LISTEN set it.
 const BED_CROSSFADE_S: f32 = 0.03;
 
-/// [`phase`](super::phase) for an f32 voice, reduced before it narrows.
-fn phase(hz: f32, n: usize, sr: u32) -> f32 {
-    super::phase(f64::from(hz), n as u64, sr) as f32
-}
-
 /// One lane's chain for one song, from the song's first frame.
 #[derive(Debug)]
 pub(crate) enum Chain {
@@ -579,7 +574,8 @@ impl Tape {
     /// The pad's swell on frame `n`; 1 on every other lane.
     fn swell(&self, n: usize) -> f64 {
         self.pad.map_or(1.0, |pad| {
-            f64::from(pad.swell(phase(pad.swell_hz, n, self.sr)))
+            let phase = super::phase(f64::from(pad.swell_hz), n as u64, self.sr);
+            f64::from(pad.swell(phase as f32))
         })
     }
 

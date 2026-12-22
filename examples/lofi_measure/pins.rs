@@ -1,8 +1,8 @@
-//! What a run measures, beside the constants the source holds for it. The
-//! loudness spreads, the solo's safe level and the whole-lane rows are the
-//! measurement, so a sound change that moves them re-pins them. The plate's
-//! sends and the staging are levels the judge scored, so what a run reads is
-//! no value to paste over them. No test reads any of them off a run.
+//! The constants the source pins to a run's measurement, measured again: the
+//! loudness spreads, the solo's safe level, the plate's sends and the
+//! staging, each printed beside the value the source holds, and the
+//! whole-lane rows as the level test should hold them. A sound change moves
+//! them, each as its own doc says, and no test reads them off a run.
 
 use std::num::NonZero;
 use std::ops::Range;
