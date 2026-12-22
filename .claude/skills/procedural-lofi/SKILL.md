@@ -175,6 +175,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
 | a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
 | the guitar's part (hand shapes, strum, pick) | `compose::guitar`'s rules and consts; its strum share and chances: `style.rs` |
+| the piano's part (the left hand's shell, the right hand's reach) | `compose::piano`'s rules and consts; its fills: `style.rs` |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | groove feel                | `HIPHOP_GROOVES` / `SLEEP_GROOVE` templates + the swing consts |
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
