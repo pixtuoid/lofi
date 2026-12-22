@@ -1025,12 +1025,21 @@ mod tests {
         }
     }
 
+    /// A song's score and its form are written in one style, sleep's below
+    /// dusk and hiphop's from it.
     #[test]
-    fn a_song_is_composed_for_the_night_below_dusk_and_the_day_from_it() {
-        let at =
-            |daylight: f32| song_score(1, 0, Controls::default().with_daylight(daylight)).style;
-        assert_eq!(at(Controls::DUSK), &HIPHOP);
-        assert_eq!(at(Controls::DUSK.next_down()), &SLEEP);
+    fn a_song_is_written_for_the_night_below_dusk_and_the_day_from_it() {
+        let (seed, k) = (1, 0);
+        let drawn = |style: &Style| arrange(song_seed(seed, k), &style.writing.form);
+        assert_ne!(drawn(&HIPHOP), drawn(&SLEEP), "the styles draw one form");
+        for (daylight, style) in [
+            (Controls::DUSK, &HIPHOP),
+            (Controls::DUSK.next_down(), &SLEEP),
+        ] {
+            let controls = Controls::default().with_daylight(daylight);
+            assert_eq!(song_score(seed, k, controls).style, style);
+            assert_eq!(song_form(seed, k, controls), drawn(style));
+        }
     }
 
     #[test]

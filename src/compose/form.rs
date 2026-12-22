@@ -585,8 +585,8 @@ pub(crate) enum LeadEntry {
     Body(usize),
 }
 
-/// How a style's songs bring their lead in and out by section, which its
-/// playlist's lead stems set; the rest of the grammar is every style's.
+/// How a style's songs bring their lead in and out by section; the rest of
+/// the grammar is every style's.
 pub(crate) struct FormStyle {
     /// Where the lead enters, each with its weight.
     pub(crate) lead_entries: &'static [(LeadEntry, u32)],
@@ -595,11 +595,9 @@ pub(crate) struct FormStyle {
 }
 
 /// A song hands its comp to its second for the thinning's span with this
-/// chance, and keeps it there to the song's end with `HAND_KEPT_P`
-/// (opinion): of the four references Logic Pro split into instruments, three
-/// move a harmony instrument in or out within a minute, one passing the chords
-/// on for good and one handing them back (the PR that made this rule holds
-/// the read).
+/// chance, and keeps it there to the song's end with `HAND_KEPT_P`: fitted to
+/// LOFI-BIBLE R11's harmony-instrument read, whose references pass the chords
+/// on for good as often as they hand them back (opinion).
 const HAND_P: f32 = 0.6;
 const HAND_KEPT_P: f32 = 0.5;
 
@@ -744,12 +742,12 @@ mod tests {
     use crate::compose::{band, compose, fnv1a};
     use crate::style::{HIPHOP, SLEEP, STYLES};
 
-    /// The forms every test here sweeps: hiphop's, whose lead draws every
-    /// entry and rest. A style's form moves its lead alone
-    /// (`a_styles_form_moves_its_lead_alone`), so the rest of every style's
-    /// forms are these, whatever the tempo.
+    /// How many seeds the sweeps here take.
     const FORMS: u64 = 512;
 
+    /// Hiphop's forms, whose lead draws every entry and rest. A style's form
+    /// moves its lead alone (`a_styles_form_moves_its_lead_alone`), so the
+    /// rest of every style's forms are these, whatever the tempo.
     fn forms() -> impl Iterator<Item = (u64, Form)> {
         (0..FORMS).map(|seed| (seed, arrange(seed, &HIPHOP.writing.form)))
     }
@@ -1002,9 +1000,8 @@ mod tests {
         }
     }
 
-    /// Sleep's lead plays wherever its keys play, as every style's did before
-    /// a style's lead moved: the lead-stem read finds too few leads in its
-    /// playlist, and none in our own takes, to set its entry or its rests.
+    /// Sleep's lead never moves apart from its keys (`SLEEP`'s `form` says
+    /// why).
     #[test]
     fn sleeps_lead_plays_wherever_its_keys_play() {
         for seed in 0..FORMS {

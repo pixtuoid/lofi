@@ -107,18 +107,16 @@ pub(crate) static HIPHOP: Style = Style {
             // p.140), practitioners bring in "one element at a time for four
             // or eight bar phrases"
             // (<https://www.native-instruments.com/blogs/blog/lo-fi-hip-hop-beats>),
-            // and the references' lead stems enter with the beat or 8 or 16
-            // bars after it, so a phrase late weighs most (opinion; the PR
-            // that made this rule holds the read)
+            // and LOFI-BIBLE R11's lead stems enter on a phrase's line, most
+            // often a phrase after the beat (opinion)
             lead_entries: &[
                 (LeadEntry::Intro, 1),
                 (LeadEntry::Body(0), 1),
                 (LeadEntry::Body(PHRASE_BARS / 2), 1),
                 (LeadEntry::Body(PHRASE_BARS), 2),
             ],
-            // every reference whose lead stem stands out of its mix leaves it
-            // for 4 to 16 bars mid-body (opinion; the PR that made this rule
-            // holds the read)
+            // every lead stem LOFI-BIBLE R11 reads sits out part of the body
+            // (opinion)
             lead_rest_p: 0.75,
         },
     },
@@ -202,11 +200,10 @@ pub(crate) static SLEEP: Style = Style {
         bass: BassStyle::Pedal,
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
-        // the lead plays wherever its keys play: the lead-stem read that sets
-        // hiphop's finds a lead in 2 of the playlist's 48 tracks and in none
-        // of our 8 hiphop takes, so it can't set these, and the judge scores
-        // this lead ahead of hiphop's entries and rests (the PR that set these
-        // holds both reads)
+        // the lead plays wherever its keys play: the lead-stem read behind
+        // hiphop's can't read this playlist's (LOFI-BIBLE R11), and the judge
+        // scores this lead ahead of hiphop's entries and rests (the PR that
+        // set these holds the run)
         form: FormStyle {
             lead_entries: &[(LeadEntry::Intro, 1)],
             lead_rest_p: 0.0,
