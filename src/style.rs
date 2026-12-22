@@ -30,8 +30,9 @@ pub(crate) struct Style {
     /// A gain sets its lane's level in the stream, so it moves as a sound
     /// change the judge scores; `lofi_measure --pins` prints each beside the
     /// median of its normalizations over `audition::STAGING_SEEDS`, and how
-    /// far apart they sit. That gap is judged too (#45), so a change that
-    /// moves the medians scales each gain by its median's move.
+    /// far apart they sit. That gap is judged too (#45): a change both engines
+    /// play scales each gain by its median's move, and one only the whole lane
+    /// plays leaves it, or a tool's fix would move the stream's level.
     pub(crate) staging: [[f64; 2]; Lane::ALL.len()],
 }
 
