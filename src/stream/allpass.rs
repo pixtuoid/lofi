@@ -40,3 +40,27 @@ impl Allpass {
         self.step_from(x, g, d, 0.0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dsp::NoiseStream;
+
+    #[test]
+    fn a_lattice_stretched_by_whole_frames_is_the_lattice_of_that_length() {
+        const DELAY: usize = 8;
+        const G: f64 = 0.5;
+        for len in [DELAY - 3, DELAY, DELAY + 3] {
+            let stretch = len as f64 - DELAY as f64;
+            let mut stretched = Allpass::new(DELAY, 3.0);
+            let mut whole = Allpass::new(len, 0.0);
+            let mut noise = NoiseStream::new(1);
+            // past the longest lattice's own delay, so what it stores is heard
+            for n in 0..4 * DELAY {
+                let x = f64::from(noise.norm());
+                let got = stretched.step_stretched(x, G, stretch);
+                assert_eq!(got, whole.step(x, G, 0.0), "{len} long, frame {n}");
+            }
+        }
+    }
+}
