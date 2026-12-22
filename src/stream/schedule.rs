@@ -113,7 +113,7 @@ pub fn lane_and_return(
     frames: usize,
 ) -> (Vec<f32>, Vec<Frame>) {
     let mut song = Song::new(seed, k, controls, SAMPLE_RATE);
-    let mut alone = Song::new(seed, k, controls, SAMPLE_RATE).reverb;
+    let mut alone = Song::new(seed, k, controls, SAMPLE_RATE).plate_return;
     let (mut dry, mut wet) = (Vec::with_capacity(frames), Vec::with_capacity(frames));
     let (mut scratch, mut returned) = (Scratch::new(), [Vec::new(), Vec::new()]);
     while song.played < frames {
@@ -459,7 +459,7 @@ struct Song {
     /// long rain takes to arrive, in frames.
     automation: Automation,
     rain_ramp: usize,
-    reverb: Reverb,
+    plate_return: PlateReturn,
     /// The music lanes' level through the intro's edge and the outro's, each
     /// held at 1 where its edge is plain.
     edges: [Ramp; 2],
@@ -472,12 +472,12 @@ fn edge_at(edges: &[Ramp; 2], n: usize) -> f64 {
 
 /// A song's plate, which rings out with its tails, and its return's
 /// sidechain, as its lanes'.
-struct Reverb {
+struct PlateReturn {
     plate: Plate,
     duck: Duck,
 }
 
-impl Reverb {
+impl PlateReturn {
     /// The return to `sent`, the song's frames from `from` on, into `wet`,
     /// dipping under each kick it reaches, sounded where `drums_present`.
     fn process(&mut self, sent: &[f64], from: usize, drums_present: bool, wet: &mut [Vec<f64>; 2]) {
@@ -593,7 +593,7 @@ impl Song {
             grade_ramp: samples_at(GRADE_RAMP_BARS * score.bar_s(), sr),
             automation,
             rain_ramp: samples_at(RAIN_RAMP_BARS * score.bar_s(), sr),
-            reverb: Reverb {
+            plate_return: PlateReturn {
                 plate: Plate::new(sr),
                 duck: Duck::new(
                     &kicks,
@@ -791,7 +791,8 @@ impl Song {
                 }
             }
         }
-        (self.reverb).process(sent, self.played, self.present[Lane::Drums as usize], wet);
+        self.plate_return
+            .process(sent, self.played, self.present[Lane::Drums as usize], wet);
         for (sum, wet) in plates.iter_mut().zip(wet.iter()) {
             for (s, x) in sum.iter_mut().zip(wet) {
                 *s += x;
@@ -806,7 +807,7 @@ impl Song {
         self.played >= self.window.len
             && self.rings.iter().all(|ring| ring.0.is_empty())
             && self.chains.iter().all(|chain| chain.at_rest(self.played))
-            && self.reverb.plate.at_rest()
+            && self.plate_return.plate.at_rest()
     }
 }
 
@@ -1873,8 +1874,8 @@ mod tests {
                     }
                 }
                 // each return the tools hear is rounded to f32
-                for (song, tools) in plate.iter().zip(&summed) {
-                    for (n, (s, t)) in song.iter().zip(tools).enumerate() {
+                for (want, got) in plate.iter().zip(&summed) {
+                    for (n, (s, t)) in want.iter().zip(got).enumerate() {
                         assert!(
                             (s - t).abs() < 1e-5 * peak,
                             "intensity {intensity}, seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
