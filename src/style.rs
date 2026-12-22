@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompPart, Density, FormStyle, Grooves, GuitarPart, HIPHOP_GROOVES,
-    HarmonyStyle, Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, SLEEP_GROOVE,
-    Spread, Voicing, Writing,
+    BassStyle, CompPart, Density, FormStyle, Grooves, GuitarPart, HIPHOP_GROOVES, HarmonyStyle,
+    Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, SLEEP_GROOVE, Spread,
+    Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
 
@@ -51,6 +51,15 @@ impl fmt::Debug for Style {
 /// Every style, which the tests sweep.
 #[cfg(test)]
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
+
+/// The bass's lane by day, which the night's darkens. The tape barely drives
+/// it, since the voice sounds the playlist's lines' harmonics itself: the
+/// shared drive's tanh wrote a 3rd over them (`a_lines_tape_adds_little_third`).
+const BASS: Recipe = Recipe {
+    cutoff_hz: 900.0,
+    drive: 0.3,
+    peak: 0.886,
+};
 
 /// Hiphop's keys part, on the EP.
 const HIPHOP_KEYS: KeysPart = KeysPart {
@@ -107,14 +116,14 @@ pub(crate) static HIPHOP: Style = Style {
             ),
         ],
         drums: Grooves::Drawn(&HIPHOP_GROOVES),
-        bass: BassStyle::Line(BassLine {
-            fifth_p: 0.4,
-            pickup_p: 0.25,
-            velocity: Spread {
-                base: 0.62,
-                span: 0.08,
-            },
-        }),
+        bass: BassStyle {
+            kick_p: Spread::between(0.0, 0.6),
+            off_kick_p: Spread::between(0.0, 0.2),
+            tone_p: 0.3,
+            pickup_p: 0.2,
+            lag: Spread::between(0.035, 0.05),
+            velocity: Spread::between(0.55, 0.75),
+        },
         // each factor's span is as wide, assuming its scorecard row scales
         // with it, as the row's P25 to P75, and the voices are fitted so the
         // songs' median piece sits at the tracks' (the PRs that set the spans
@@ -170,14 +179,7 @@ pub(crate) static HIPHOP: Style = Style {
             drive: DRIVE,
             peak: 0.8,
         },
-        // the tape barely drives a line, whose voice sounds the playlist's
-        // lines' harmonics itself: the shared drive's tanh wrote a 3rd over
-        // them (`a_lines_tape_adds_little_third`)
-        bass: Recipe {
-            cutoff_hz: 900.0,
-            drive: 0.3,
-            peak: 0.886,
-        },
+        bass: BASS,
         drums: Recipe {
             cutoff_hz: 6500.0,
             drive: 2.2,
@@ -191,7 +193,7 @@ pub(crate) static HIPHOP: Style = Style {
         [0.5419, 0.7848],
         [0.5469, 0.5642],
         [3.2154, 0.5857],
-        [1.2290, 0.7642],
+        [1.1619, 0.7803],
     ],
 };
 
@@ -230,7 +232,14 @@ pub(crate) static SLEEP: Style = Style {
             1,
         )],
         drums: Grooves::Fixed(&SLEEP_GROOVE),
-        bass: BassStyle::Pedal,
+        bass: BassStyle {
+            kick_p: Spread::between(0.0, 0.8),
+            off_kick_p: Spread::between(0.0, 0.1),
+            tone_p: 0.2,
+            pickup_p: 0.05,
+            lag: Spread::between(0.05, 0.07),
+            velocity: Spread::between(0.55, 0.75),
+        },
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
         // the lead plays wherever its keys play: the lead-stem read behind
@@ -268,13 +277,9 @@ pub(crate) static SLEEP: Style = Style {
             drive: DRIVE,
             peak: 0.7,
         },
-        // a held tone holds more loudness to its peak than a pluck, so this
-        // peak puts the lane at its whole-lane level
-        // (`every_lane_plays_at_its_whole_lane_level`)
         bass: Recipe {
             cutoff_hz: 700.0,
-            drive: DRIVE,
-            peak: 0.68,
+            ..BASS
         },
         drums: Recipe {
             cutoff_hz: 6000.0,
@@ -289,7 +294,7 @@ pub(crate) static SLEEP: Style = Style {
         [1.0453, 0.6983],
         [0.9623, 0.5451],
         [3.0836, 0.6021],
-        [0.6594, 0.7179],
+        [1.1596, 0.7788],
     ],
 };
 
