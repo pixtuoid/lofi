@@ -971,15 +971,25 @@ mod tests {
         }
     }
 
-    /// Each working-room take is one seed, in its [`working_room`].
+    /// Each working-room take is one seed, in its [`working_room`], and a
+    /// style's takes split across [`WORKING_ROOMS`] as evenly as they can.
     #[test]
     fn a_working_room_seed_keeps_its_room_whatever_the_floor() {
         let judge = parsed("--batch", "judge").expect("the batch parses").runs();
-        let rooms =
-            (judge.iter()).filter(|run| run.sweep.is_none() && WORKING_ROOMS.contains(&run.tier()));
-        for run in rooms {
-            let room = working_room(run.start);
-            assert_eq!((run.seeds, run.tier()), (1, room), "seed {}", run.start);
+        for (style, (name, _)) in STYLES.iter().enumerate() {
+            let mut rooms: BTreeMap<&str, usize> =
+                WORKING_ROOMS.iter().map(|room| (room.name(), 0)).collect();
+            let takes = (judge.iter()).filter(|run| {
+                run.style == style && run.sweep.is_none() && WORKING_ROOMS.contains(&run.tier())
+            });
+            for run in takes {
+                let room = working_room(run.start);
+                assert_eq!((run.seeds, run.tier()), (1, room), "seed {}", run.start);
+                *rooms.entry(room.name()).or_default() += 1;
+            }
+            let most = rooms.values().max().expect("a working room");
+            let fewest = rooms.values().min().expect("a working room");
+            assert!(most - fewest <= 1, "{name}'s rooms {rooms:?}");
         }
     }
 
