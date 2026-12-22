@@ -33,8 +33,8 @@ const _: () = assert!(STOPBAND_DB > KAISER_BETA_HIGH_DB);
 const KERNELS_PER_TRANSFORM: usize = 4;
 
 /// I₀, the zeroth-order modified Bessel function of the first kind, by its
-/// series Σ ((x/2)ᵏ / k!)² (eq. 3.12 of
-/// <https://ccrma.stanford.edu/~jos/sasp/Kaiser_Window.html>), summed until
+/// series Σ ((x/2)ᵏ / k!)²
+/// (<https://ccrma.stanford.edu/~jos/sasp/Kaiser_Window.html>), summed until
 /// a term no longer moves the sum.
 fn bessel_i0(x: f64) -> f64 {
     let (mut sum, mut term, mut k) = (1.0, 1.0, 0.0);
@@ -51,11 +51,13 @@ fn bessel_i0(x: f64) -> f64 {
 /// The taps of a low-pass at `corner_hz` at `sr`, [`STOPBAND_DB`] down past
 /// [`TRANSITION_HZ`]: Eq. 16-4's windowed sinc, whose "cutoff frequency ...
 /// is measured at the one-half amplitude point"
-/// (<https://www.dspguide.com/ch16.htm>), under the Kaiser window
-/// (<https://ccrma.stanford.edu/~jos/sasp/Kaiser_Window.html>) in place of
-/// its Blackman one. The taps sum to 1, unity gain at DC, which absorbs the
-/// window's `1/I₀(β)`. The order solves [`KAISER_ORDER_SLOPE`]'s formula
-/// for [`STOPBAND_DB`], rounded up to even so the kernel has a centre tap.
+/// (<https://www.dspguide.com/ch16/2.htm>), under the Kaiser window as NumPy
+/// defines it
+/// (<https://numpy.org/doc/stable/reference/generated/numpy.kaiser.html>) in
+/// place of the equation's Blackman one. The taps sum to 1, unity gain at DC,
+/// which absorbs the window's `1/I₀(β)`. The order solves
+/// [`KAISER_ORDER_SLOPE`]'s formula for [`STOPBAND_DB`], rounded up to even so
+/// the kernel has a centre tap.
 pub(crate) fn kernel(corner_hz: f32, sr: u32) -> Vec<f64> {
     let rate = f64::from(sr);
     let width = TRANSITION_HZ / (rate / 2.0);
