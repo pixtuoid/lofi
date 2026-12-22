@@ -76,12 +76,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Two-step CI (https://docs.mergify.com/merge-queue/two-step/): macOS
-        # jobs "may take longer to start"
-        # (https://docs.github.com/en/actions/reference/limits), so a PR's own
-        # pushes leave it to the queue's draft PR. A release PR never queues,
-        # and release-plz.yml publishes without waiting for main's run.
-        runner: ${{ fromJSON((github.event_name == 'push' || startsWith(github.head_ref, 'mergify/merge-queue/') || startsWith(github.head_ref, 'release-plz-')) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        # macOS runs after the merge: GitHub cancels a macOS job it finds no
+        # machine for (https://github.com/orgs/community/discussions/211885),
+        # and one the queue waits on puts its PRs out of the queue. A release
+        # PR runs it too, since release-plz.yml publishes without waiting for
+        # main's run.
+        runner: ${{ fromJSON((github.event_name == 'push' || startsWith(github.head_ref, 'release-plz-')) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
@@ -99,8 +99,8 @@ jobs:
       - run: just test
       # The judge runs on a Mac (`study/ab.sh`), in a venv `study/venv.sh` syncs
       # to judge-requirements.txt, so a lock bump that breaks it, a Dependabot
-      # PR's included, fails here before it breaks the next verdict. Only what
-      # touches it runs it, since it downloads the model.
+      # PR's included, fails here once it is on main. Only what touches it runs
+      # it, since it downloads the model.
       - if: runner.os == 'macOS'
         id: scope
         name: Whether this touches the judge's environment
