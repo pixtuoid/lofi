@@ -24,7 +24,7 @@ on:
 permissions: {}
 
 concurrency:
-  # main's runs in their own groups, since later PRs are compared with each
+  # main's runs in their own groups, so merges close together each get one
   group: codspeed-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

@@ -4,6 +4,9 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+[lints]
+workspace = true
+
 [dev-dependencies]
 # CodSpeed's compat crate, "a passthrough when not using `cargo codspeed`"
 # (https://codspeed.io/docs/benchmarks/rust/criterion); without its default

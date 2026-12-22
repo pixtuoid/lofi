@@ -72,7 +72,7 @@ test:
     #!/usr/bin/env bash
     set -uo pipefail
     failed=0
-    cargo nextest run --all-targets --no-fail-fast || failed=1
+    cargo nextest run --workspace --all-targets --no-fail-fast || failed=1
     cargo test --doc || failed=1
     exit "$failed"
 

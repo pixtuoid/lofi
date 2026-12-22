@@ -15,9 +15,11 @@ pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
 pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
 pub use crate::synth::{render_lane, samples_at};
 
-/// Each style's record name, the tools' `--style` vocabulary, paired with a
-/// daylight that plays it.
-pub const STYLES: [(&str, f32); 2] = [("hiphop", 1.0), ("sleep", 0.0)];
+use crate::style::{HIPHOP, SLEEP};
+
+/// Each style's name, the tools' `--style` vocabulary, paired with a daylight
+/// that plays it.
+pub const STYLES: [(&str, f32); 2] = [(HIPHOP.name, 1.0), (SLEEP.name, 0.0)];
 
 /// Each lane's noise for a whole-lane take seeded at `seed`: one fork of the
 /// seed's stream a lane, in [`Lane::ALL`] order, as a stream song gives each
@@ -267,6 +269,12 @@ pub fn lufs_sd(lufs: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tools_name_every_style() {
+        let named = STYLES.map(|(name, _)| name);
+        assert_eq!(named, crate::style::STYLES.map(|style| style.name));
+    }
 
     #[test]
     fn every_lane_draws_its_own_noise() {
