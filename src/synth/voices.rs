@@ -1392,6 +1392,31 @@ mod tests {
         );
     }
 
+    /// A blow excites each partial by its source's law, which silences one with
+    /// a node where the hammer strikes: over it, the hammer's filter alone
+    /// darkens a note.
+    #[test]
+    fn a_piano_blow_excites_each_partial_by_the_sources_law() {
+        const C3: u8 = 48;
+        const VEL: f32 = 0.9;
+        // f32's rounding of the law, against its f64 form (opinion)
+        const ROUNDING: f64 = 1e-6;
+        let hammer = piano_hammer(VEL);
+        let fundamental = hammer(midi_freq(f32::from(C3)));
+        let mut node = false;
+        for (k, (hz, level)) in (1u32..).zip(piano_partials(C3, VEL)) {
+            let at = f64::from(k) * f64::from(PIANO_STRIKE_AT);
+            let want = (std::f64::consts::PI * at).sin();
+            let got = f64::from(level / (hammer(hz) / fundamental));
+            assert!(
+                (got - want).abs() < ROUNDING,
+                "partial {k}: {got} of the blow, not {want}"
+            );
+            node |= want.abs() < ROUNDING;
+        }
+        assert!(node, "no partial the note sounds has a node at the hammer");
+    }
+
     /// A piano note loses, a second, what each of its two stages is set to
     /// lose (<https://ccrma.stanford.edu/~jos/pasp/Coupled_Strings.html>),
     /// read at its fundamental: its prompt sound over its first half second,
