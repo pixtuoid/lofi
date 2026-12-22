@@ -1,5 +1,5 @@
-//! A fractional delay line: tape wow and flutter as a moving read head, and
-//! the plate's lattices and taps.
+//! A fractional delay line: tape wow and flutter as a moving read head, the
+//! lattices of [`allpass`](super::allpass), and the plate's delays and taps.
 
 /// Reads its input back `delay(n)` samples late, at fractional delays.
 #[derive(Debug)]
