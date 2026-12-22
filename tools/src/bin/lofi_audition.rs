@@ -233,16 +233,22 @@ const WAV: WavSpec = WavSpec {
     sample_format: SampleFormat::Int,
 };
 
-/// The bytes a wav holds before its samples.
+/// The bytes a [`WAV`] holds before its samples.
 const WAV_HEADER: usize = 44;
+
+/// The length in bytes of a [`WAV`] of `frames`, if its 32-bit sizes can count
+/// them.
+fn wav_len(frames: usize) -> Option<u32> {
+    let samples = frames * usize::from(WAV.channels * WAV.bits_per_sample / 8);
+    u32::try_from(WAV_HEADER + samples).ok()
+}
 
 /// Writes `take` as a [`WAV`]; an error if it is longer than one can count.
 fn write_wav(path: &Path, take: &[Frame]) -> anyhow::Result<()> {
     // hound 3.5.1 counts the bytes in a u32, which wraps in a release build
     // (https://github.com/ruuda/hound/blob/v3.5.1/src/write.rs#L435)
-    let bytes = WAV_HEADER + take.len() * usize::from(WAV.channels * WAV.bits_per_sample / 8);
     ensure!(
-        u32::try_from(bytes).is_ok(),
+        wav_len(take.len()).is_some(),
         "a take of {} frames is too long for a wav",
         take.len()
     );
@@ -256,6 +262,7 @@ fn write_wav(path: &Path, take: &[Frame]) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use std::sync::Mutex;
+    use std::thread;
 
     use clap::ValueEnum as _;
     use hound::WavReader;
@@ -269,6 +276,8 @@ mod tests {
     fn a_wav_holds_the_takes_samples_left_then_right() {
         let path = std::env::temp_dir().join(format!("lofi-wav-{}.wav", std::process::id()));
         write_wav(&path, &[[0.5, -0.5], [0.0, 1.0], [-1.0, 0.25]]).expect("the take writes");
+        let len = fs::metadata(&path).expect("the take is there").len();
+        assert_eq!(Some(len), wav_len(3).map(u64::from));
         let mut wav = WavReader::open(&path).expect("the take reads back");
         assert_eq!(wav.spec(), WAV);
         let samples: Vec<i16> = (wav.samples())
@@ -276,6 +285,23 @@ mod tests {
             .expect("the samples read back");
         assert_eq!(samples, [16383, -16383, 0, 32767, -32767, 8191]);
         fs::remove_file(&path).expect("the take is removed");
+    }
+
+    #[test]
+    fn a_wav_is_no_longer_than_its_sizes_count() {
+        let longest = (u32::MAX as usize - WAV_HEADER) / size_of::<[i16; 2]>();
+        assert!(wav_len(longest).is_some());
+        assert_eq!(wav_len(longest + 1), None);
+    }
+
+    #[test]
+    fn shuffled_names_are_each_take_once_and_not_kept_in_order() {
+        let names = shuffled_names(64);
+        assert!(!names.is_sorted(), "64 names in order: {names:?}");
+        let mut sorted = names;
+        sorted.sort();
+        let in_order = Vec::from_iter((0..64).map(|i| format!("take_{i:02}.wav")));
+        assert_eq!(sorted, in_order);
     }
 
     fn read(flags: &[&str]) -> Result<Args, clap::Error> {
@@ -312,15 +338,17 @@ mod tests {
     }
 
     #[test]
-    fn a_shuffled_run_renders_one_take_at_a_time_in_order() {
-        let seen = Mutex::new(Vec::new());
-        let takes = Vec::from_iter(0..64);
-        (parsed(&["--shuffle", "key.txt"]).each(&takes, |&take| {
-            seen.lock().expect("no test thread panics").push(take);
+    fn a_shuffled_run_renders_one_take_after_another() {
+        let threads = Mutex::new(Vec::new());
+        (parsed(&["--shuffle", "key.txt"]).each(&[(); 64], |()| {
+            let here = thread::current().id();
+            threads.lock().expect("no test thread panics").push(here);
             Ok(())
         }))
         .expect("no take fails");
-        assert_eq!(*seen.lock().expect("no test thread panics"), takes);
+        // not the takes' order, which rayon's threads often keep too
+        let here = thread::current().id();
+        assert_eq!(*threads.lock().expect("no test thread panics"), [here; 64]);
     }
 
     #[test]

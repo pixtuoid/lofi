@@ -199,7 +199,9 @@ class RustCopies(unittest.TestCase):
         self.assertIsNotNone(sweeps, f"no JUDGE_SWEEPS in {BATCH_RS}")
         styles = re.findall(r'^    name: "([a-z]+)",$', STYLE_RS.read_text(), re.MULTILINE)
         self.assertEqual(tuple(styles), STYLES)
-        # clap's derive spells a variant in kebab case, a one-word one in lower
+        # clap's derive spells a variant in kebab case
+        # (https://docs.rs/clap/4.6.10/clap/_derive/index.html#valueenum-attributes),
+        # so a one-word one in lower
         names = [variant.lower() for variant in re.findall(r"Sweep::(\w+)", sweeps[1])]
         self.assertEqual((*STYLES, *names), GROUPS)
 

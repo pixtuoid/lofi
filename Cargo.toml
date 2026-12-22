@@ -12,8 +12,8 @@ categories   = ["multimedia::audio"]
 # An allowlist, so a repo-only file added later doesn't ship.
 include      = ["/src", "/LICENSE", "/README.md"]
 
-# The benchmark and lofi's own tools, whose dependencies stay out of this package
-# that way: it takes none, dev ones included (ci.yml's lint job checks it).
+# What needs a dependency is a member of its own: this package takes none, dev
+# ones included (ci.yml's lint job checks it).
 [workspace]
 members = ["bench", "tools"]
 

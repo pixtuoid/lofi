@@ -21,7 +21,7 @@ pub enum Tier {
     /// The taste anchor, `demo_2_moderate` in `docs/phase0-ratification.md`.
     #[default]
     Moderate,
-    /// Everybody at work.
+    /// Several at work.
     Busy,
 }
 
