@@ -1,6 +1,6 @@
 """Where a time falls on a track's beat grid, how alike its bars are, and
 what a track without a kit has no grid for, in the standard library alone so
-`test_grid.py` runs it without the study's image."""
+`test_grid.py` runs it without the analysis's venv."""
 
 from bisect import bisect_right
 

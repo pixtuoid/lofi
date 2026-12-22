@@ -110,12 +110,12 @@ jobs:
       # is downloaded.
       - if: runner.os == 'macOS'
         id: scope
-        name: Whether this touches the judge's environment or the study's
+        name: Whether this touches the judge's environment or the analysis's
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          # what builds the venvs, what the next step runs in them (the study's
+          # what builds the venvs, what the next steps run in them (the study's
           # analyze.py and stemfad.py, whose siblings they import, and
           # render.sh, so the whole study), or what runs that
           touched=false
@@ -131,12 +131,17 @@ jobs:
           fi
           echo "touched=$touched" >>"$GITHUB_OUTPUT"
       - if: steps.scope.outputs.touched == 'true'
-        name: The transcription's tests, the judge's, the stems' and the render's, then its model on a noise take, each in a venv of its lock
+        name: The bass transcription's test, in a venv of the analysis's lock
         run: |
           set -euo pipefail
           skill=.claude/skills/procedural-lofi
           python=$("$skill/study/venv.sh" "$skill/venvs/analyze")
           "$python" -I "$skill/study/test_analyze.py"
+      - if: steps.scope.outputs.touched == 'true'
+        name: The judge's tests, the stems' and the render's, then its model on a noise take, in a venv of the judge's lock
+        run: |
+          set -euo pipefail
+          skill=.claude/skills/procedural-lofi
           python=$("$skill/study/venv.sh" "$skill/venvs/judge")
           "$python" -I "$skill/scripts/test_ab_judge.py"
           "$python" -I "$skill/study/test_stemfad.py"
