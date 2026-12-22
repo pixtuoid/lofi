@@ -800,8 +800,8 @@ const DROP_P: f32 = 0.10;
 /// a beat each, in the statement's first and third bars.
 const FALLBACK_STATEMENT: [(usize, f32); 2] = [(0, 1.0), (2, 2.0)];
 
-/// How many of the statement's first bar's notes the answer's first bar opens
-/// by quoting, where both sing.
+/// How many of the statement's first bar's notes, at most, the answer's first
+/// bar opens by quoting: as many as both bars sing.
 const QUOTE_NOTES: usize = 2;
 /// The answer's peak, in the bar after the quote.
 const PEAK_BAR: usize = STATEMENT_BARS + 1;
@@ -837,7 +837,8 @@ const LEAD_ACCENT: Spread = Spread {
 /// in order, that applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Role {
-    /// The answer's opening quote of the statement, [`QUOTE_NOTES`] long.
+    /// The answer's opening quote of the statement, at most [`QUOTE_NOTES`]
+    /// long.
     Quote,
     /// The period's last note returns near the opening, onto a chord tone.
     Close,
