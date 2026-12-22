@@ -8,13 +8,13 @@ use std::num::NonZero;
 use std::ops::Range;
 use std::thread;
 
-use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{
-    self, LUFS_SEEDS, Lane, STYLES, Stems, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD,
+    self, LUFS_SEEDS, Lane, STYLES, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD,
 };
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
+use pixtuoid_lofi::{Controls, Frame};
 
-use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, heard_score, lane_gains};
+use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, lane_gains};
 use crate::staging::median;
 use crate::{frames_lufs, mono_lufs, parse, staging};
 
@@ -38,20 +38,20 @@ pub(crate) fn print() {
     staging::print();
 }
 
-/// The batch `--engine`, `--tier` and `--style` select over `seeds`, as the
-/// flags select it.
-fn batch(engine: Engine, tier: Tier, style: &str, seeds: Range<u64>) -> Batch {
+/// The whole-lane batch `--tier` and `--style` select over [`LUFS_SEEDS`], as
+/// the flags select it.
+fn batch(tier: Tier, style: &str) -> Batch {
     let args = [
         "--engine".into(),
-        engine.name().into(),
+        Engine::WholeLane.name().into(),
         "--tier".into(),
         tier.name().into(),
         "--style".into(),
         style.into(),
         "--start".into(),
-        seeds.start.to_string(),
+        LUFS_SEEDS.start.to_string(),
         "--seeds".into(),
-        (seeds.end - seeds.start).to_string(),
+        (LUFS_SEEDS.end - LUFS_SEEDS.start).to_string(),
     ];
     parse(args.into_iter()).expect("a pinned row's flags parse")
 }
@@ -90,7 +90,7 @@ fn spreads() {
         let (style, _) = (STYLES.into_iter())
             .find(|&(_, d)| d == daylight)
             .expect("a pinned row's daylight is a style's");
-        let batch = batch(Engine::WholeLane, Tier::ALL[index], style, LUFS_SEEDS);
+        let batch = batch(Tier::ALL[index], style);
         let lufs = over(LUFS_SEEDS, |seed| {
             mono_lufs(&batch.whole(seed, lane_gains).remove(0).mix())
         });
@@ -106,7 +106,7 @@ fn spreads() {
 fn solo() {
     let mut safest: Option<(f64, String)> = None;
     for (style, _) in STYLES {
-        let batch = batch(Engine::WholeLane, Tier::default(), style, LUFS_SEEDS);
+        let batch = batch(Tier::default(), style);
         for lane in Lane::ALL {
             let safe = over(LUFS_SEEDS, |seed| safe_lufs(&batch.take(seed, Some(lane))));
             for (seed, safe) in LUFS_SEEDS.zip(safe) {
@@ -137,9 +137,11 @@ fn plate() {
     for (lane, tier) in PLATE_TIERS {
         let (held, under) = audition::plate_wet(lane).expect("a wet lane sends");
         let mut gaps = Vec::new();
-        for (style, _) in STYLES {
-            let batch = batch(Engine::Stream, tier, style, PLATE_SEEDS);
-            gaps.extend(over(PLATE_SEEDS, |seed| unity_gap(&batch, seed, lane)));
+        for (_, daylight) in STYLES {
+            let controls = Controls::default()
+                .with_daylight(daylight)
+                .with_intensity(tier.intensity());
+            gaps.extend(over(PLATE_SEEDS, |seed| unity_gap(seed, controls, lane)));
         }
         let gap = median(gaps);
         println!(
@@ -150,16 +152,13 @@ fn plate() {
     }
 }
 
-/// How far under `lane`'s dry stem its plate return at unity reads on the
-/// fold, over `seed`'s first song's second phrase, the first one its own tails
-/// ring into.
-fn unity_gap(batch: &Batch, seed: u64, lane: Lane) -> f64 {
-    let mut stems = Stems::default();
-    batch.perform_with(seed, |performance, out| stems.render(performance, out));
-    let dry = &stems.lanes()[lane as usize];
-    let score = heard_score(seed, 0, batch.controls());
-    let wet = audition::fold(&audition::plate_return(&score, dry));
+/// How far under `lane` as its song plays it its plate return at unity reads
+/// on the fold, over `seed`'s first song's second phrase, the first one its
+/// own tails ring into.
+fn unity_gap(seed: u64, controls: Controls, lane: Lane) -> f64 {
+    let score = audition::song_score(seed, 0, controls);
     let phrase = audition::samples_at(score.phrase_secs(), SAMPLE_RATE);
+    let (dry, wet) = audition::lane_and_return(seed, 0, controls, lane, 2 * phrase);
     let second = phrase..2 * phrase;
     mono_lufs(&dry[second.clone()]) - mono_lufs(&wet[second])
 }
