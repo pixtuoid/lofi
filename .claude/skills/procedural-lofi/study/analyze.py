@@ -233,18 +233,14 @@ def transcribe(path, low, high):
     return [(float(s), float(e), int(p), float(a)) for s, e, p, a, _ in notes]
 
 
-def chroma_of(notes, edges):
+def chroma_of(notes, start, end):
+    """Each pitch class's share of `notes` between `start` and `end`, their
+    seconds times their amplitude."""
     import numpy as np
 
-    chroma = np.zeros((len(edges) - 1, PITCH_CLASSES))
-    for start, end, pitch, amp in notes:
-        first = max(np.searchsorted(edges, start, side="right") - 1, 0)
-        last = min(np.searchsorted(edges, end, side="left"), len(edges) - 1)
-        for i in range(first, last):
-            overlap = min(end, edges[i + 1]) - max(start, edges[i])
-            if overlap > 0:
-                chroma[i, pitch % PITCH_CLASSES] += overlap * amp
-    return chroma
+    starts, ends, pitches, amps = np.array(notes, dtype=float).reshape(-1, 4).T
+    seconds = np.clip(ends, start, end) - np.clip(starts, start, end)
+    return np.bincount(pitches.astype(int) % PITCH_CLASSES, weights=seconds * amps, minlength=PITCH_CLASSES)
 
 
 def key_of(total):
@@ -412,7 +408,7 @@ def analysed(key, root, split_id, tmp):
     bass_notes = transcribe(root / "bass.flac", BASS_LOW_HZ, BASS_HIGH_HZ)
     other_notes = transcribe(root / "other.flac", OTHER_LOW_HZ, OTHER_HIGH_HZ)
     beat_edges = bar_times.tolist()
-    tonic, mode, confidence = key_of(chroma_of(other_notes + bass_notes, beat_edges).sum(axis=0))
+    tonic, mode, confidence = key_of(chroma_of(other_notes + bass_notes, beat_edges[0], beat_edges[-1]))
     chords = chords_of(pitched, beat_edges)
     n_bars = max(1, (bar_times.size - 1) // BEATS_PER_BAR)
     row = {
