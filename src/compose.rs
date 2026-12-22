@@ -22,12 +22,14 @@ use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
 
 mod bass;
+mod drums;
 mod form;
 mod guitar;
 mod piano;
 
 pub use bass::BASS_LOW;
 pub(crate) use bass::BassPart;
+pub(crate) use drums::{DrumPart, HatFigure};
 pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 pub(crate) use guitar::GuitarPart;
@@ -126,13 +128,13 @@ impl Chair {
 /// Beats in one bar (4/4).
 pub(super) const BEATS_PER_BAR: f32 = 4.0;
 
-/// Eighth notes in one bar: the keys', a strum's and the hats' slots.
+/// Eighth notes in one bar: the keys' and a strum's slots.
 const EIGHTHS_PER_BAR: usize = 8;
-/// Sixteenth notes in one bar: the bass's steps and the piano's slots.
+/// Sixteenth notes in one bar: the bass's and the drums' steps and the piano's
+/// slots.
 const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
 
-/// Drum event kinds. The sleep groove plays no open hat (the sleepy register);
-/// the hiphop grooves carry the full kit.
+/// Drum event kinds. Sleep plays no open hat (the sleepy register).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DrumKind {
     Kick,
@@ -210,8 +212,8 @@ pub struct Score {
 /// alone (#86).
 pub(super) const GEN_LOOP_BARS: usize = 8;
 
-/// Bars in the lead's statement, and in its answer: the hiphop kit's ghost
-/// kick and open hat mark each one's end.
+/// Bars in the lead's statement, and in its answer, and those the kick's
+/// figures run over.
 const STATEMENT_BARS: usize = 4;
 
 /// Bars the lead sings before its line comes round: a statement and its
@@ -339,7 +341,7 @@ pub(crate) struct Writing {
     /// The parts its songs' comps draw from, each with its weight: a comp's
     /// part is written for the instrument it plays on.
     pub(crate) comp: &'static [(CompPart, u32)],
-    pub(crate) drums: Grooves,
+    pub(crate) drums: DrumPart,
     pub(crate) bass: BassPart,
     /// The spread its songs' kits are drawn over; with none, each plays
     /// [`Kit::UNIT`].
@@ -437,14 +439,6 @@ pub(crate) enum Voicing {
     Single,
 }
 
-/// How a style picks its groove.
-pub(crate) enum Grooves {
-    /// One of these, drawn once a song.
-    Drawn(&'static [GrooveTemplate]),
-    /// This one every song, drawing nothing.
-    Fixed(&'static GrooveTemplate),
-}
-
 /// The fastest any song plays, in beats per minute.
 #[cfg(test)]
 pub(crate) fn fastest_bpm() -> f32 {
@@ -534,19 +528,6 @@ impl Kit<Spread> {
             hat_fall: self.hat_fall.draw(rng),
             hat_band: self.hat_band.draw(rng),
         }
-    }
-}
-
-/// A timing jitter `width` wide, `early` of it landing before the grid.
-#[derive(Clone, Copy)]
-struct Jitter {
-    early: f32,
-    width: f32,
-}
-
-impl Jitter {
-    fn draw(self, rng: &mut NoiseStream) -> f32 {
-        (rng.unit() - self.early) * self.width
     }
 }
 
@@ -1158,212 +1139,10 @@ fn melody(
     out
 }
 
-/// One groove: where its kicks, snares and hats land, and how they swing and
-/// drag.
-pub(crate) struct GrooveTemplate {
-    /// The bar's downbeat kick, then its second.
-    kicks: [Kick; 2],
-    /// Whether a ghost kick picks up out of each statement and answer.
-    ghost_pickup: bool,
-    /// How far behind the grid the kicks land, in seconds.
-    drag_s: f32,
-    /// The beats the snare lands on, and how hard.
-    snares: &'static [f32],
-    snare_gain: f32,
-    hats: Hats,
-    /// Whether each statement's and answer's last hat opens.
-    open_hat: bool,
-}
-
-/// A kick: the beat it lands on in even bars and in odd ones, and its gain.
-struct Kick {
-    beats: [f32; 2],
-    gain: f32,
-}
-
-struct Hats {
-    /// Whether only the off-eighths may strike, skipping the rest unseen.
-    off_eighths_only: bool,
-    /// The chance a slot that may strike stays silent.
-    skip_p: f32,
-    /// The off-eighths' swing, as [`swing_delay`] reads it.
-    swing: f32,
-    velocity: Spread,
-}
-
-const DOWNBEAT: f32 = 0.0;
-
-pub(crate) const HIPHOP_GROOVES: [GrooveTemplate; 4] = [
-    // boom-bap: backbeats on 2&4
-    GrooveTemplate {
-        kicks: [
-            Kick {
-                beats: [DOWNBEAT; 2],
-                gain: 0.82,
-            },
-            Kick {
-                beats: [2.25, 2.5],
-                gain: 0.70,
-            },
-        ],
-        ghost_pickup: true,
-        drag_s: DRAG_KICK_S,
-        snares: &[1.0, 3.0],
-        snare_gain: SNARE_GAIN,
-        hats: HIPHOP_HATS.skipping(0.15),
-        open_hat: true,
-    },
-    // boom-bap again, its hats dragged as far as about a quarter of
-    // LOFI-BIBLE.md §2's tracks drag theirs
-    GrooveTemplate {
-        kicks: [
-            Kick {
-                beats: [DOWNBEAT; 2],
-                gain: 0.82,
-            },
-            Kick {
-                beats: [2.25, 2.5],
-                gain: 0.70,
-            },
-        ],
-        ghost_pickup: true,
-        drag_s: DRAG_KICK_S,
-        snares: &[1.0, 3.0],
-        snare_gain: SNARE_GAIN,
-        hats: SWUNG_HATS.skipping(0.15),
-        open_hat: true,
-    },
-    // half-time: the lazy backbeat
-    GrooveTemplate {
-        kicks: [
-            Kick {
-                beats: [DOWNBEAT; 2],
-                gain: 0.82,
-            },
-            Kick {
-                beats: [2.75; 2],
-                gain: 0.7,
-            },
-        ],
-        ghost_pickup: false,
-        drag_s: DRAG_KICK_S,
-        snares: &[2.0],
-        snare_gain: SNARE_GAIN,
-        hats: HIPHOP_HATS.skipping(0.30),
-        open_hat: true,
-    },
-    // sparse: quiet-focus, on the backbeat most of Lofi Girl's tracks keep
-    GrooveTemplate {
-        kicks: [
-            Kick {
-                beats: [DOWNBEAT; 2],
-                gain: 0.78,
-            },
-            Kick {
-                beats: [2.5; 2],
-                gain: 0.6,
-            },
-        ],
-        ghost_pickup: false,
-        drag_s: DRAG_KICK_S,
-        snares: &[1.0, 3.0],
-        snare_gain: SNARE_GAIN,
-        hats: HIPHOP_HATS.skipping(0.45),
-        open_hat: false,
-    },
-];
-
-/// The hiphop kit's hats, but for how often they skip.
-const HIPHOP_HATS: Hats = Hats {
-    off_eighths_only: false,
-    skip_p: 0.0,
-    swing: 0.56,
-    velocity: Spread {
-        base: 0.4,
-        span: 0.2,
-    },
-};
-
-/// [`HIPHOP_HATS`] swung hard.
-const SWUNG_HATS: Hats = Hats {
-    swing: 0.74,
-    ..HIPHOP_HATS
-};
-
-impl Hats {
-    const fn skipping(self, skip_p: f32) -> Self {
-        Self { skip_p, ..self }
-    }
-}
-
-/// The sleep groove: kick, soft closed hats and a backbeat under the hiphop
-/// grooves' by LOFI-BIBLE.md §3's sleepy snare (the sleepy register).
-pub(crate) const SLEEP_GROOVE: GrooveTemplate = GrooveTemplate {
-    kicks: [
-        Kick {
-            beats: [DOWNBEAT; 2],
-            gain: 0.5,
-        },
-        Kick {
-            beats: [2.5; 2],
-            gain: 0.38,
-        },
-    ],
-    ghost_pickup: false,
-    // a separate lag on purpose, not a drifted copy of DRAG_KICK_S
-    drag_s: 0.018,
-    snares: &[1.0, 3.0],
-    snare_gain: SLEEP_SNARE_GAIN,
-    hats: Hats {
-        off_eighths_only: true,
-        skip_p: 0.45,
-        swing: 0.58,
-        velocity: Spread {
-            base: 0.40,
-            span: 0.24,
-        },
-    },
-    open_hat: false,
-};
-
-const DRAG_KICK_S: f32 = 0.015;
-const SWING_KICK: f32 = 0.53;
-/// The comp's swing: its own knob, set where the kick's is.
+/// The comp's swing as [`swing_delay`] reads it, the median of hiphop's tracks'
+/// comps, apart from the drums': over those tracks the two show no link, and
+/// sleep's are too few to tell (LOFI-BIBLE §2).
 const SWING_COMP: f32 = 0.53;
-
-const GHOST_KICK: Kick = Kick {
-    beats: [3.75; 2],
-    gain: 0.35,
-};
-
-/// How far behind the grid a snare lands, in seconds.
-const SNARE_DRAG_S: f32 = 0.008;
-const SNARE_GAIN: f32 = 0.85;
-const SLEEP_SNARE_GAIN: f32 = 0.43;
-
-/// Each bar's velocity wobble, which all its hits share, and each hit's own.
-const WOBBLE: Spread = Spread {
-    base: 0.9,
-    span: 0.2,
-};
-const HIT_ACCENT: Spread = Spread {
-    base: 0.95,
-    span: 0.1,
-};
-
-/// How far each hit lands from its slot, the kick and snare mostly late.
-const KICK_JITTER: Jitter = Jitter {
-    early: 0.3,
-    width: 0.010,
-};
-const SNARE_JITTER: Jitter = Jitter {
-    early: 0.3,
-    width: 0.008,
-};
-const HAT_JITTER: Jitter = Jitter {
-    early: 0.5,
-    width: HAT_JITTER_S,
-};
 
 /// The delay of a pair's second note at swing `s`: the BIBLE's
 /// `(s − 0.5) × 8th`, which it gives for a 16th pair. An eighth pair spans a
@@ -1371,108 +1150,6 @@ const HAT_JITTER: Jitter = Jitter {
 /// its pair.
 fn swing_delay(s: f32, eighth_s: f32) -> f32 {
     (s - 0.5) * eighth_s
-}
-
-/// One bar of a groove: where it starts, how long its beats are, and the
-/// velocity wobble every hit in it shares.
-#[derive(Clone, Copy)]
-struct Bar {
-    start: f32,
-    beat_s: f32,
-    wobble: f32,
-}
-
-impl Bar {
-    /// The time of bar-relative beat `beat`.
-    fn at(self, beat: f32) -> f32 {
-        self.start + beat * self.beat_s
-    }
-
-    /// An eighth note's length: the swing's unit.
-    fn eighth(self) -> f32 {
-        self.beat_s / 2.0
-    }
-}
-
-/// Place ONE humanized kick at bar-relative beat `at_beat`. The RNG DRAW
-/// ORDER is LOAD-BEARING (frozen-seed fidelity): the jitter draw FIRST, then
-/// the gain-wobble draw.
-fn push_kick(
-    out: &mut Vec<Hit>,
-    bar: Bar,
-    drag: f32,
-    at_beat: f32,
-    gain: f32,
-    rng: &mut NoiseStream,
-) {
-    let mut at = bar.at(at_beat) + drag;
-    if at_beat.fract() != 0.0 {
-        at += swing_delay(SWING_KICK, bar.eighth());
-    }
-    let at = (at + KICK_JITTER.draw(rng)).max(0.0);
-    out.push(Hit {
-        at,
-        kind: DrumKind::Kick,
-        gain: gain * bar.wobble * HIT_ACCENT.draw(rng),
-    });
-}
-
-/// The drums stage: a groove of the style's, laid.
-fn drums(rng: &mut NoiseStream, grooves: &Grooves, beat_s: f32) -> Vec<Hit> {
-    let g = match *grooves {
-        Grooves::Drawn(pool) => &pool[pick(rng, pool.len())],
-        Grooves::Fixed(g) => g,
-    };
-    groove(rng, g, beat_s)
-}
-
-/// The kit `g` lays, clamped non-negative so a bar-0 jitter can't leave the
-/// loop.
-fn groove(rng: &mut NoiseStream, g: &GrooveTemplate, beat_s: f32) -> Vec<Hit> {
-    let bar_s = beat_s * BEATS_PER_BAR;
-    let mut out = Vec::new();
-    for bar in 0..GEN_LOOP_BARS {
-        let at = Bar {
-            start: bar as f32 * bar_s,
-            beat_s,
-            wobble: WOBBLE.draw(rng),
-        };
-        let statement_end = bar % STATEMENT_BARS == STATEMENT_BARS - 1;
-        let ghost = (g.ghost_pickup && statement_end).then_some(&GHOST_KICK);
-        for kick in g.kicks.iter().chain(ghost) {
-            push_kick(&mut out, at, g.drag_s, kick.beats[bar % 2], kick.gain, rng);
-        }
-        for &sb in g.snares {
-            let t = at.at(sb) + SNARE_DRAG_S + SNARE_JITTER.draw(rng);
-            out.push(Hit {
-                at: t.max(0.0),
-                kind: DrumKind::Snare,
-                gain: g.snare_gain * at.wobble * HIT_ACCENT.draw(rng),
-            });
-        }
-        let hats = &g.hats;
-        for e in 0..EIGHTHS_PER_BAR {
-            if (hats.off_eighths_only && e % 2 == 0) || chance(rng, hats.skip_p) {
-                continue;
-            }
-            let mut t = at.start + e as f32 * at.eighth();
-            if e % 2 == 1 {
-                t += swing_delay(hats.swing, at.eighth());
-            }
-            t += HAT_JITTER.draw(rng);
-            let kind = if g.open_hat && statement_end && e == EIGHTHS_PER_BAR - 1 {
-                DrumKind::OpenHat
-            } else {
-                DrumKind::Hat
-            };
-            out.push(Hit {
-                at: t.max(0.0),
-                kind,
-                gain: hats.velocity.draw(rng) * at.wobble,
-            });
-        }
-    }
-    out
 }
 
 /// The 16ths in a beat.
@@ -1667,7 +1344,7 @@ fn composed_with(
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
     let first_notes = parts[0].write(&mut stream(Stage::Comp), &harmony.bars, beat_s);
-    let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
+    let drums = (writing.drums).write(&mut stream(Stage::Drums), beat_s);
     let bass = (writing.bass).write(&mut stream(Stage::Bass), &harmony, &drums, beat_s);
     let lead_instrument = kind(
         stream(Stage::LeadInstrument).unit(),

@@ -5,11 +5,10 @@
 //! note is held to the next. Its chances, tones and pickups are the
 //! playlists' bass stems' (LOFI-BIBLE §3).
 
-use std::collections::BTreeMap;
-
+use super::drums::kicks_by_step;
 use super::{
     BEATS_PER_BAR, GEN_LOOP_BARS, Harmony, Hit, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STEPS_PER_BEAT, SWING_KICK, Spread, VOICING_FLOOR, in_octave_from, kicks, kind, swing_delay,
+    STEPS_PER_BEAT, Spread, VOICING_FLOOR, in_octave_from, kind,
 };
 use crate::dsp::NoiseStream;
 
@@ -98,9 +97,7 @@ impl BassPart {
         beat_s: f32,
     ) -> Vec<Note> {
         let step_s = SIXTEENTH_BEATS * beat_s;
-        let kicks: BTreeMap<usize, f32> = (kicks(drums).into_iter())
-            .map(|at| ((at / step_s).round() as usize, at))
-            .collect();
+        let kicks = kicks_by_step(drums, beat_s);
         let (kick_p, off_kick_p) = (self.kick_p.draw(rng), self.off_kick_p.draw(rng));
         let starts_p = |onset: usize| {
             if kicks.contains_key(&onset) {
@@ -150,14 +147,9 @@ impl BassPart {
         };
         let mut notes: Vec<Note> = Vec::with_capacity(line.len());
         for (onset, midi) in line {
-            let on = kicks.get(&onset).copied().unwrap_or_else(|| {
-                let swung = if onset.is_multiple_of(STEPS_PER_BEAT) {
-                    0.0
-                } else {
-                    swing_delay(SWING_KICK, beat_s / 2.0)
-                };
-                onset as f32 * step_s + swung
-            });
+            // without a kick it stays straight, however the kicks swing
+            // (LOFI-BIBLE §3)
+            let on = (kicks.get(&onset).copied()).unwrap_or(onset as f32 * step_s);
             let at = self.lag.after(on, rng);
             if let Some(last) = notes.last_mut() {
                 last.dur = at - last.at;
@@ -196,12 +188,9 @@ mod tests {
         s.bass.iter().map(|n| (n.at / step_s) as usize).collect()
     }
 
-    /// The 16ths `s`'s kicks land nearest.
+    /// The 16ths `s`'s kicks strike.
     fn kick_steps(s: &Score) -> BTreeSet<usize> {
-        let step_s = s.beat_s() * SIXTEENTH_BEATS;
-        (s.kicks())
-            .map(|at| (at / step_s).round() as usize)
-            .collect()
+        kicks_by_step(&s.drums, s.beat_s()).into_keys().collect()
     }
 
     /// A bass that missed its kicks would play a rhythm of its own over the drums:

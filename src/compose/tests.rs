@@ -430,7 +430,7 @@ fn every_seed_is_well_formed() {
                 );
             }
             let kinds = |k: DrumKind| s.drums.iter().any(|&Hit { kind, .. }| kind == k);
-            assert!(kinds(DrumKind::Snare), "seed {seed}: no backbeat");
+            assert!(kinds(DrumKind::Snare), "seed {seed}: no snare");
             if *style == SLEEP {
                 assert!(
                     !kinds(DrumKind::OpenHat),
@@ -798,29 +798,6 @@ fn the_answer_quotes_the_statements_opening() {
     }
 }
 
-/// Every hit a seeded groove lays, bit for bit: the drums the generator
-/// writes, which no frozen take pins. A change to a hit's time, gain or the
-/// order its noise is drawn in moves this.
-#[test]
-fn a_seeded_groove_lays_every_hit_where_it_did() {
-    let mut words = Vec::new();
-    let beat_s = 60.0 / 74.0;
-    for g in HIPHOP_GROOVES.iter().chain([&SLEEP_GROOVE]) {
-        let hits = groove(&mut NoiseStream::new(7), g, beat_s);
-        for &Hit { at, kind, gain } in &hits {
-            words.extend([at.to_bits(), kind as u32, gain.to_bits()]);
-        }
-        // the kicks again, as the hash was recorded while the drums kept a
-        // second list of them
-        let kicks = hits.iter().filter(|hit| hit.kind == DrumKind::Kick);
-        words.extend(kicks.map(|hit| hit.at.to_bits()));
-    }
-    let h = fnv1a(words.into_iter().map(u64::from));
-    assert_eq!(h, GOLDEN, "{h:#018x}");
-}
-
-const GOLDEN: u64 = 0xf07e_5f74_f00f_fbfc;
-
 /// Both styles' first eight seeds: every event, the harmonic timeline, the
 /// instruments' discriminants and the kit's f32 bits. `compose` runs no
 /// transcendental function, so these bits hold on every platform (Rust RFC
@@ -855,11 +832,6 @@ fn every_seed_composes_the_score_it_did() {
                     u64::from(gain.to_bits()),
                 ]);
             }
-            // sleep's kicks again, as the hash was recorded while a sleep score
-            // kept a second list of them
-            if *style == SLEEP {
-                words.extend(s.kicks().map(|t| u64::from(t.to_bits())));
-            }
             words.extend(s.bar_chords.iter().flatten().map(|&n| u64::from(n)));
             words.push(s.lead_instrument as u64);
             words.extend(s.comps.iter().map(|comp| comp.instrument as u64));
@@ -871,4 +843,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0xa89a_f448_ebe3_2a6f;
+const EVERY_SEED_GOLDEN: u64 = 0xd1a7_21dd_e133_18cb;
