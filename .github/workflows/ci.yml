@@ -76,7 +76,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-latest, windows-latest]
+        # Two-step CI (https://docs.mergify.com/merge-queue/two-step/): a PR's
+        # own pushes test on Linux, and the queue's draft PR and main on every
+        # platform, since the org runs at most 5 macOS jobs at once
+        # (https://docs.github.com/en/actions/reference/limits).
+        runner: ${{ fromJSON((github.event_name == 'push' || startsWith(github.head_ref, 'mergify/merge-queue/')) && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
@@ -88,7 +92,7 @@ jobs:
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          tools: just
+          tools: just aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
 
   # so a toolchain bump can't raise the real floor under the declared one
@@ -209,8 +213,10 @@ jobs:
           fi
           "$RUNNER_TEMP/modal/bin/modal" run ".claude/skills/procedural-lofi/judge/modal_judge.py::$ENTRY"
 
-  # Advisory, so not in ci-gate: `test` already gates the same suite.
+  # Advisory, so not in ci-gate: `test` already gates the same suite. On main
+  # alone, since it outlasts every gating job and a merge waits for none of it.
   coverage:
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     # twice the slowest run, which the commit that set it records
     timeout-minutes: 60
@@ -226,8 +232,8 @@ jobs:
           components: llvm-tools-preview
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          tools: aqua:taiki-e/cargo-llvm-cov
-      - run: cargo llvm-cov --all-targets --codecov --output-path codecov.json
+          tools: aqua:taiki-e/cargo-llvm-cov aqua:nextest-rs/nextest/cargo-nextest
+      - run: cargo llvm-cov nextest --all-targets --codecov --output-path codecov.json
       - uses: pixtuoid/.github/.github/actions/upload-codecov@main
         with:
           file: codecov.json

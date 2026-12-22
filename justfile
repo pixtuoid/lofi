@@ -65,12 +65,14 @@ api-check: _api-nightly
 _api-nightly:
     rustup toolchain install {{ API_NIGHTLY }} --profile minimal --no-self-update
 
-# Every failing test binary, not only the first, and the doctests even then
+# Every failing test, not only the first, and even then the doctests, which
+# nextest doesn't run (https://nexte.st/docs/running/)
+[doc('Run every test under cargo-nextest, then the doctests')]
 test:
     #!/usr/bin/env bash
     set -uo pipefail
     failed=0
-    cargo test --all-targets --no-fail-fast || failed=1
+    cargo nextest run --all-targets --no-fail-fast || failed=1
     cargo test --doc || failed=1
     exit "$failed"
 
