@@ -101,10 +101,11 @@ jobs:
         with:
           tools: just uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
-      # No other job has the judge's venv, so a change to a script that breaks
-      # these tests or the model's run fails here alone. A lock bump is measured
-      # in that venv, on the owner's Mac, before it merges (`scorecard.pinned`).
-      # Only what touches them runs them, since the model is downloaded.
+      # On a Mac alone: the judge's lock holds no other platform's packages,
+      # and render.sh locks by macOS's lockf(1). A lock bump is measured before
+      # it merges (`scorecard.pinned`), but not through ab_judge.py's scoring,
+      # so it runs these too. Only what touches them runs them, since the model
+      # is downloaded.
       - if: runner.os == 'macOS'
         id: scope
         name: Whether this touches the judge's environment
