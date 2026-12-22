@@ -166,12 +166,7 @@ fn grow(
     for fret in stops(string, tones) {
         let note = pitch(string, fret);
         shape[string] = Some(fret);
-        let stopped = shape.iter().flatten().filter(|&&f| f > 0);
-        let span = stopped
-            .clone()
-            .max()
-            .zip(stopped.min())
-            .map_or(0, |(hi, lo)| hi - lo);
+        let span = lowest_stop(shape).map_or(0, |low| top(shape) - low);
         if span <= HAND_SPAN && fingered(shape) && note > held[0] && !held.contains(&note) {
             held.push(note);
             grow(shape, held, string + 1, tones, quality, out);
