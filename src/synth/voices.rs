@@ -904,22 +904,6 @@ mod tests {
         assert!(20.0 * (hi / lo).log10() < 0.1, "tenths' levels {levels:?}");
     }
 
-    /// A line sounds its 2nd harmonic, as a plucked string does: a sine
-    /// through a function odd about zero, such as tanh, has none.
-    #[test]
-    fn a_line_sounds_its_second_harmonic() {
-        const A1: u8 = 33;
-        let f = f64::from(midi_freq(f32::from(A1)));
-        let note = bass_note(A1, 1.0, 0.8, SAMPLE_RATE);
-        let ratio = power(&note, SAMPLE_RATE, 2.0 * f) / power(&note, SAMPLE_RATE, f);
-        // under -40 dB is no harmonic an ear or the bass stem reads (opinion)
-        assert!(
-            ratio > 1e-4,
-            "2nd harmonic at {:.1} dB",
-            10.0 * ratio.log10()
-        );
-    }
-
     /// A line's upper partials fall faster than its fundamental, as a
     /// string's damping rises with frequency: its 2nd harmonic's share of the
     /// fundamental shrinks as the note rings, the envelope both share

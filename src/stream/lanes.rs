@@ -983,20 +983,18 @@ mod tests {
             }
             let tape = graded_tape(&HIPHOP, lane, 1.0);
             let grade = tape.tape.grade().expect("the lane grades");
-            let (night_drive, day_drive) = (grade.drive(0.0), grade.drive(1.0));
-            let steps: Vec<(f32, f64)> = (0..=16)
+            let (corners, mut drives): (Vec<f32>, Vec<f64>) = (0..=16)
                 .map(|i| f64::from(i) / 16.0)
                 .map(|t| (grade.corner_hz(t), grade.drive(t)))
-                .collect();
+                .unzip();
+            // a line's drive falls by day, where its voice sounds its own
+            // harmonics
+            if drives.first() > drives.last() {
+                drives.reverse();
+            }
             assert!(
-                steps
-                    .windows(2)
-                    // a drive moves one way, a line's down by day, where
-                    // its voice sounds its own harmonics
-                    .all(
-                        |w| w[1].0 > w[0].0 && (w[1].1 - w[0].1) * (day_drive - night_drive) >= 0.0
-                    ),
-                "{lane:?} grades out of order: {steps:?}"
+                corners.is_sorted_by(|a, b| a < b) && drives.is_sorted(),
+                "{lane:?} grades out of order: {corners:?} {drives:?}"
             );
             // halfway in daylight is halfway in octaves
             let [night, day] = grade.corners_hz.map(f64::from);
