@@ -1,7 +1,7 @@
 //! The seed-sweep property suite: frozen takes pin ONE realization
 //! (checksums); these pin the RULES — any seed must be musically well-formed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 use crate::score;
@@ -292,6 +292,26 @@ fn a_song_draws_its_kit_inside_its_styles_spread() {
 const SHARE_SEEDS: u64 = 400;
 const BAND_SIGMAS: f64 = 3.5;
 
+/// A score shows each instrument under a name no other instrument takes,
+/// since lofi's tools count the instruments a batch plays by name.
+#[test]
+fn each_instrument_shows_under_a_name_of_its_own() {
+    let mut instruments = BTreeMap::new();
+    for style in STYLES {
+        for seed in 0..SWEEP {
+            let s = compose(style, seed);
+            let parts = [
+                (s.lead_instrument_name(), s.lead_instrument),
+                (s.comp_instrument_name(), s.comp_instrument),
+            ];
+            for (name, instrument) in parts {
+                let named = *instruments.entry(name).or_insert(instrument);
+                assert_eq!(named, instrument, "two instruments show as {name:?}");
+            }
+        }
+    }
+}
+
 /// Each instrument in the pool of a style's lead or comp sounds its weight's
 /// share of the style's songs.
 #[test]
@@ -419,9 +439,9 @@ fn every_seed_is_well_formed() {
             let (s, h) = composed(style, seed);
             assert_well_formed(&s, &h, seed);
             assert!(
-                (writing.bpm.base..=writing.bpm.hi()).contains(&s.bpm),
+                (writing.bpm.base..=writing.bpm.hi()).contains(&s.bpm()),
                 "{style:?} seed {seed}: bpm {}",
-                s.bpm
+                s.bpm()
             );
             for &Note { midi: note, .. } in &s.sparkle {
                 assert!(
