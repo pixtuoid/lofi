@@ -30,7 +30,7 @@ from ab_judge import (
     smoke,
     stats_file,
 )
-from hearing import HOLDOUT, corpus_statistics, seeded
+from hearing import HOLDOUT, corpus_statistics, distance, seeded, statistics
 from record import RECORD, SUMMARY, environment
 
 SR = 44100
@@ -177,6 +177,19 @@ class KeptFrames(unittest.TestCase):
         with mock.patch("ab_judge.DIGEST", "another hearing"):
             self.embed(take(1))
         self.assertEqual(len(self.heard), 5)
+
+
+class Precision(unittest.TestCase):
+    def test_a_distance_moves_by_less_than_a_step_of_the_frames_precision(self):
+        # frames of no spread, so a distance is its means' alone, set where a
+        # take's stands
+        far = np.full((4, 512), np.sqrt(0.4 / 512), dtype=np.float16)
+        farther = far.copy()
+        farther[:, :128] += np.spacing(far[0, 0])
+        want = float((farther[0].astype(np.float64) ** 2).sum() - (far[0].astype(np.float64) ** 2).sum())
+        self.assertLess(want, np.spacing(np.float16(0.4)) / 2)
+        corpus = statistics(np.zeros((4, 512), dtype=np.float16))
+        self.assertAlmostEqual(distance(corpus, farther) - distance(corpus, far), want, places=7)
 
 
 class CorpusStatistics(unittest.TestCase):

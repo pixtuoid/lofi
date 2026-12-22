@@ -61,7 +61,6 @@ from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
-from fadtk.fad import calc_embd_statistics
 from scipy import signal
 
 # no __pycache__ beside it, since the next batch renders from a clean tree
@@ -82,6 +81,7 @@ from hearing import (
     mono_lufs,
     quietest,
     read,
+    statistics,
 )
 from record import (
     DISSENT,
@@ -304,7 +304,7 @@ def smoke(device):
     must still do. Its score, or a ValueError if it isn't finite."""
     model = clap(device)
     take = SMOKE_LEVEL * np.random.default_rng(0).standard_normal(SMOKE_S * SMOKE_RATE).astype(np.float32)
-    near = distance(calc_embd_statistics(embedded(model, take, SMOKE_RATE)), embedded(model, take * SMOKE_QUIETER, SMOKE_RATE))
+    near = distance(statistics(embedded(model, take, SMOKE_RATE)), embedded(model, take * SMOKE_QUIETER, SMOKE_RATE))
     if not np.isfinite(near):
         raise ValueError(f"the judge scored the smoke take {near}")
     return near

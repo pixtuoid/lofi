@@ -21,7 +21,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from fadtk.fad import calc_embd_statistics
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "scripts")]
@@ -78,7 +77,7 @@ def references(split_id, refs):
 def against(known):
     """A track's distance from the references' frames `known`, pooled: the
     judge's (`hearing.distance`)."""
-    stats = calc_embd_statistics(np.concatenate([np.array(rows) for rows in known]))
+    stats = hearing.statistics(np.concatenate([np.array(rows) for rows in known]))
     return lambda rows: hearing.distance(stats, np.array(rows))
 
 
