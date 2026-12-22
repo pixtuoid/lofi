@@ -1818,7 +1818,7 @@ mod tests {
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x3a66_7b50_9479_1fc9;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0x03e8_e1ff_3dbd_6719;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {
@@ -2118,7 +2118,7 @@ mod tests {
     #[test]
     fn the_plate_return_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
-        let seed = 2;
+        let seed = 0;
         let play = |levels: [f64; LANES]| {
             let mut song = plain_song(seed, 0, Controls::default(), sr).at_levels(levels);
             let bar = samples_at(song.score.bar_s(), sr);
@@ -2215,7 +2215,7 @@ mod tests {
     #[test]
     fn a_sidechained_lane_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
-        let mut song = plain_song(2, 0, Controls::default(), sr).at_levels(UNITY);
+        let mut song = plain_song(0, 0, Controls::default(), sr).at_levels(UNITY);
         let pad = index(Lane::Pad);
         let bar = samples_at(song.score.bar_s(), sr);
         let (window, phrase) = (

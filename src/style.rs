@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompPart, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle, HatStep,
-    Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
-    Writing,
+    BassLine, BassStyle, CompPart, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle,
+    HatFigure, Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart,
+    Spread, Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
 
@@ -126,9 +126,10 @@ pub(crate) static HIPHOP: Style = Style {
                 0.03, 0.11,
             ],
             hats: &[
-                (HatStep::Quarter, 10),
-                (HatStep::Eighth, 75),
-                (HatStep::Sixteenth, 15),
+                (HatFigure::Quarters, 11),
+                (HatFigure::OffBeats, 4),
+                (HatFigure::Eighths, 64),
+                (HatFigure::Sixteenths, 21),
             ],
             swung_p: 0.45,
             kick_swings: true,
@@ -266,9 +267,10 @@ pub(crate) static SLEEP: Style = Style {
                 0.10,
             ],
             hats: &[
-                (HatStep::Quarter, 45),
-                (HatStep::Eighth, 50),
-                (HatStep::Sixteenth, 5),
+                (HatFigure::Quarters, 24),
+                (HatFigure::OffBeats, 8),
+                (HatFigure::Eighths, 62),
+                (HatFigure::Sixteenths, 6),
             ],
             swung_p: 0.8,
             kick_swings: false,

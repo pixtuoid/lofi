@@ -26,7 +26,7 @@ mod form;
 mod guitar;
 mod piano;
 
-pub(crate) use drums::{DrumPart, HatStep};
+pub(crate) use drums::{DrumPart, HatFigure};
 pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 pub(crate) use guitar::GuitarPart;
@@ -1159,8 +1159,9 @@ fn melody(
     out
 }
 
-/// The comp's swing, apart from the drums': over the tracks the two don't move
-/// together (LOFI-BIBLE §2).
+/// The comp's swing, hiphop's tracks' median, apart from the drums': over those
+/// tracks the two show no link, and sleep's are too few to tell (LOFI-BIBLE
+/// §2).
 const SWING_COMP: f32 = 0.53;
 
 /// The delay of a pair's second note at swing `s`: the BIBLE's

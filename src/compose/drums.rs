@@ -1,7 +1,7 @@
 //! A drummer's part, written as a rhythm machine's is: a bar's figure for each
 //! piece of the kit, repeated through the song. The kick's alone varies, over
 //! [`STATEMENT_BARS`], as a TR-808 plays its basic rhythm as "A / AB / B" and
-//! its "AUTO FILL IN" as often as every 4 measures
+//! its "AUTO FILL IN" can come every 4 measures
 //! (<https://www.sweetwater.com/sweetcare/articles/roland-tr-808-technical-specifications/>).
 //! LOFI-BIBLE §2 holds what the tracks' drum stems measured.
 
@@ -12,15 +12,16 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// How a style's songs draw their drums. Its shares and chances are its
-/// playlist's drum stems'.
+/// playlist's drum stems' (the PR that added the part holds their measures),
+/// but for `open_hat_p` where it is 0, sleep's register.
 pub(crate) struct DrumPart {
     /// The share of its songs whose snare falls on beat 3 alone, not on 2 and
     /// 4.
     pub(crate) half_time_p: f32,
     /// Each 16th of a bar, the chance a kick figure strikes it.
     pub(crate) kick_p: [f32; SIXTEENTHS_PER_BAR],
-    /// The note values its hats keep, each with its weight.
-    pub(crate) hats: &'static [(HatStep, u32)],
+    /// The figures its hats keep, each with its weight.
+    pub(crate) hats: &'static [(HatFigure, u32)],
     /// The share of its songs that swing, the rest straight.
     pub(crate) swung_p: f32,
     /// Whether the kick swings with the hats or stays straight.
@@ -33,21 +34,25 @@ pub(crate) struct DrumPart {
     pub(crate) snare_gain: f32,
 }
 
-/// The note value a song's hats keep.
+/// What a song's hats strike in every bar.
 #[derive(Clone, Copy)]
-pub(crate) enum HatStep {
-    Quarter,
-    Eighth,
-    Sixteenth,
+pub(crate) enum HatFigure {
+    Quarters,
+    /// The off-eighths alone.
+    OffBeats,
+    Eighths,
+    Sixteenths,
 }
 
-impl HatStep {
-    /// The 16ths from one hat to the next.
-    const fn steps(self) -> usize {
+impl HatFigure {
+    /// Whether it strikes a bar's 16th `step`.
+    const fn strikes(self, step: usize) -> bool {
+        const OFF_BEAT: usize = STEPS_PER_BEAT / 2;
         match self {
-            HatStep::Quarter => STEPS_PER_BEAT,
-            HatStep::Eighth => STEPS_PER_BEAT / 2,
-            HatStep::Sixteenth => 1,
+            HatFigure::Quarters => step.is_multiple_of(STEPS_PER_BEAT),
+            HatFigure::OffBeats => step % STEPS_PER_BEAT == OFF_BEAT,
+            HatFigure::Eighths => step.is_multiple_of(OFF_BEAT),
+            HatFigure::Sixteenths => true,
         }
     }
 }
@@ -56,11 +61,11 @@ impl HatStep {
 const BACKBEAT: &[usize] = &[STEPS_PER_BEAT, 3 * STEPS_PER_BEAT];
 const HALF_TIME: &[usize] = &[2 * STEPS_PER_BEAT];
 
-/// The chance a statement's second bar draws the kick's figure anew, and its
-/// last bar again. A new draw may land on the old figure, so songs change less
-/// often than this: as often as the tracks do
-/// (`a_songs_kick_answers_and_turns_as_often_as_the_tracks`).
-const KICK_ANEW_P: f32 = 0.7;
+/// The chance each half of a statement's second bar, and of its last, draws
+/// the kick's figure anew. A new draw may land on the old figure, so bars
+/// change less often than this: as often as the tracks' do
+/// (`a_songs_kick_changes_as_often_and_where_the_tracks_do`).
+const KICK_ANEW_P: f32 = 0.5;
 
 /// The hats' gain over the snare's, drawn once a song for those on the beat
 /// and once for those off it: a track's hats keep these two levels from bar to
@@ -81,8 +86,8 @@ const SWUNG: Spread = Spread::between(0.54, 0.78);
 /// one stays halfway between its neighbours.
 const SWING_SHARE: [f32; STEPS_PER_BEAT] = [0.0, 0.5, 1.0, 0.5];
 
-/// How far behind the hats a song's kicks land, in seconds, the width of the
-/// tracks' quartiles.
+/// How far behind the hats a song's kicks land, in seconds: hiphop's tracks'
+/// quartiles, which sleep's kicks share.
 const KICK_LAG: Spread = Spread::between(0.0, 0.013);
 
 /// How far each hit lands from its slot, in seconds, the kick and snare
@@ -99,7 +104,7 @@ const HIT_ACCENT: Spread = Spread::between(0.95, 1.05);
 type Kicks = [bool; SIXTEENTHS_PER_BAR];
 
 /// What a song's drums strike, drawn once and kept through it.
-struct Figure {
+struct Groove {
     /// Each bar of a statement's kicks.
     kicks: [Kicks; STATEMENT_BARS],
     snares: &'static [usize],
@@ -115,16 +120,16 @@ struct Figure {
 impl DrumPart {
     /// The part over the loop.
     pub(super) fn write(&self, rng: &mut NoiseStream, beat_s: f32) -> Vec<Hit> {
-        self.figure(rng).lay(rng, self, beat_s)
+        self.groove(rng).lay(rng, self, beat_s)
     }
 
-    fn figure(&self, rng: &mut NoiseStream) -> Figure {
+    fn groove(&self, rng: &mut NoiseStream) -> Groove {
         let snares = if chance(rng, self.half_time_p) {
             HALF_TIME
         } else {
             BACKBEAT
         };
-        let every = kind(rng.unit(), self.hats).steps();
+        let hats = kind(rng.unit(), self.hats);
         let mut hat_gain = || self.snare_gain * HAT_OVER_SNARE.draw(rng);
         let (on_beat, off_beat) = (hat_gain(), hat_gain());
         let hat = |step: usize| match step % STEPS_PER_BEAT {
@@ -137,10 +142,12 @@ impl DrumPart {
         } else {
             STRAIGHT
         };
-        Figure {
+        Groove {
             snares,
-            hats: std::array::from_fn(|step| step.is_multiple_of(every).then(|| hat(step))),
-            open_hat: chance(rng, self.open_hat_p).then_some(SIXTEENTHS_PER_BAR - every),
+            hats: std::array::from_fn(|step| hats.strikes(step).then(|| hat(step))),
+            open_hat: (0..SIXTEENTHS_PER_BAR)
+                .rfind(|&step| hats.strikes(step))
+                .filter(|_| chance(rng, self.open_hat_p)),
             hat_swing,
             kick_swing: if self.kick_swings {
                 hat_swing
@@ -153,40 +160,32 @@ impl DrumPart {
     }
 
     /// A statement's kicks: a first bar, which the second may answer and the
-    /// last may turn from, each by a second half of its own, where over half
-    /// of the hits the tracks change fall.
+    /// last may turn from.
     fn kicks(&self, rng: &mut NoiseStream, snares: &[usize]) -> [Kicks; STATEMENT_BARS] {
-        let first = self.kicks_from(0, [false; SIXTEENTHS_PER_BAR], rng, snares);
-        let mut or_anew = |bar: Kicks| {
-            if chance(rng, KICK_ANEW_P) {
-                self.kicks_from(SIXTEENTHS_PER_BAR / 2, first, rng, snares)
-            } else {
-                bar
-            }
-        };
-        let second = or_anew(first);
-        let last = or_anew(second);
+        let mut anew = |bar, p| self.kicks_anew(bar, p, rng, snares);
+        let first = anew([false; SIXTEENTHS_PER_BAR], 1.0);
+        let second = anew(first, KICK_ANEW_P);
+        let last = anew(second, KICK_ANEW_P);
         [first, second, first, last]
     }
 
-    /// `bar` with its kicks drawn anew from the 16th `from` on, none under a
-    /// snare, as few of the tracks' are.
-    fn kicks_from(
-        &self,
-        from: usize,
-        mut bar: Kicks,
-        rng: &mut NoiseStream,
-        snares: &[usize],
-    ) -> Kicks {
-        for step in from..SIXTEENTHS_PER_BAR {
-            bar[step] = chance(rng, self.kick_p[step]) && !snares.contains(&step);
+    /// `bar`, each half of it drawn anew by the chance `p`, with no kick under
+    /// a snare, as few of the tracks' are.
+    fn kicks_anew(&self, mut bar: Kicks, p: f32, rng: &mut NoiseStream, snares: &[usize]) -> Kicks {
+        const MIDDLE: usize = SIXTEENTHS_PER_BAR / 2;
+        for half in [0..MIDDLE, MIDDLE..SIXTEENTHS_PER_BAR] {
+            if chance(rng, p) {
+                for step in half {
+                    bar[step] = chance(rng, self.kick_p[step]) && !snares.contains(&step);
+                }
+            }
         }
         bar
     }
 }
 
-impl Figure {
-    /// The figure over the loop, clamped non-negative so a bar-0 jitter can't
+impl Groove {
+    /// The groove over the loop, clamped non-negative so a bar-0 jitter can't
     /// leave it.
     fn lay(&self, rng: &mut NoiseStream, part: &DrumPart, beat_s: f32) -> Vec<Hit> {
         let step_s = SIXTEENTH_BEATS * beat_s;
@@ -297,34 +296,88 @@ mod tests {
         }
     }
 
-    /// The tracks a statement's second bar differs from its first on, and its
-    /// last from its second: of both playlists' 68 whose kick is sure and
-    /// whose third bar repeats the first.
+    /// Asserts that `ours`, a share of our songs', is the tracks', `n` of
+    /// `of`, to within two standard errors of theirs.
+    fn assert_as_often_as_the_tracks(what: &str, ours: f64, [n, of]: [u32; 2]) {
+        let (tracks, of) = (f64::from(n) / f64::from(of), f64::from(of));
+        let error = (tracks * (1.0 - tracks) / of).sqrt();
+        assert!(
+            (ours - tracks).abs() <= 2.0 * error,
+            "{what}: {ours:.4} of ours, {tracks:.4} of the tracks'"
+        );
+    }
+
+    /// The hats' figure that sounds in most of a track's bars, counted over
+    /// each playlist's tracks.
     #[test]
-    fn a_songs_kick_answers_and_turns_as_often_as_the_tracks() {
-        for style in STYLES {
-            let (mut answers, mut turns) = (0, 0);
+    fn a_songs_hats_keep_each_figure_as_often_as_the_tracks() {
+        for (style, tracks) in [(&HIPHOP, [12, 3, 52, 18]), (&SLEEP, [10, 5, 21, 1])] {
+            let mut songs = [0u32; 4];
             for seed in 0..SONGS {
-                let kicks = bars(&compose(style, seed), &[DrumKind::Kick]);
-                answers += u64::from(!alike(&kicks[1], &kicks[0]));
-                turns += u64::from(!alike(&kicks[3], &kicks[1]));
+                let score = compose(style, seed);
+                let hats = bars(&score, &[DrumKind::Hat, DrumKind::OpenHat]).remove(0);
+                let on_the_one = hats[0] < score.beat_s() / 4.0;
+                songs[match (hats.len(), on_the_one) {
+                    (4, true) => 0,
+                    (4, false) => 1,
+                    (8, true) => 2,
+                    (16, true) => 3,
+                    _ => panic!("{style:?} seed {seed}: no figure strikes {hats:?}"),
+                }] += 1;
             }
-            for (name, n, tracks) in [
-                ("answers", answers, 37.0 / 68.0),
-                ("turns", turns, 35.0 / 68.0),
-            ] {
-                let share = n as f64 / SONGS as f64;
-                assert!(
-                    (share - tracks).abs() < 0.05,
-                    "{style:?}: the kick {name} in {share:.3} of songs, {tracks:.3} of tracks"
-                );
+            let of = tracks.iter().sum();
+            for ((songs, n), name) in (songs.into_iter().zip(tracks)).zip([
+                "quarters",
+                "off-beats",
+                "eighths",
+                "sixteenths",
+            ]) {
+                let ours = f64::from(songs) / SONGS as f64;
+                assert_as_often_as_the_tracks(&format!("{style:?} {name}"), ours, [n, of]);
             }
         }
     }
 
-    /// Hiphop's swung tracks play the kick's off-eighths where their hats' are,
-    /// 0.575 of the beat against 0.586; sleep's play them straight, 0.510
-    /// against 0.569, and the two don't move together over its tracks.
+    /// Where a statement's kicks change, over both playlists' tracks: the 68
+    /// whose kick is sure and whose third bar repeats the first, and the 53 of
+    /// their changes whose steps are.
+    #[test]
+    fn a_songs_kick_changes_as_often_and_where_the_tracks_do() {
+        for style in STYLES {
+            let [mut answers, mut turns, mut first_half, mut second_half] = [0.0; 4];
+            for seed in 0..SONGS {
+                let score = compose(style, seed);
+                let half = |bar: &Vec<f32>, second: bool| -> Vec<f32> {
+                    let middle = score.bar_s() / 2.0 - HAT_JITTER_S;
+                    (bar.iter().copied().filter(|&at| (at >= middle) == second)).collect()
+                };
+                let kicks = bars(&score, &[DrumKind::Kick]);
+                for (from, to, changes) in [(0, 1, &mut answers), (1, 3, &mut turns)] {
+                    let [first, second] =
+                        [false, true].map(|h| !alike(&half(&kicks[from], h), &half(&kicks[to], h)));
+                    *changes += f64::from(u8::from(first || second));
+                    first_half += f64::from(u8::from(first));
+                    second_half += f64::from(u8::from(second));
+                }
+            }
+            let (songs, changes) = (SONGS as f64, answers + turns);
+            for (what, ours, tracks) in [
+                ("second bars that change", answers / songs, [37, 68]),
+                ("last bars that change", turns / songs, [35, 68]),
+                ("changes in the first half", first_half / changes, [28, 53]),
+                (
+                    "changes in the second half",
+                    second_half / changes,
+                    [35, 53],
+                ),
+            ] {
+                assert_as_often_as_the_tracks(&format!("{style:?} {what}"), ours, tracks);
+            }
+        }
+    }
+
+    /// Hiphop's swung tracks swing the kick with the hats, and sleep's keep it
+    /// straight under them (LOFI-BIBLE §2).
     #[test]
     fn the_kick_swings_with_the_hats_where_the_tracks_kick_does() {
         for (style, swings) in [(&HIPHOP, true), (&SLEEP, false)] {
@@ -348,21 +401,19 @@ mod tests {
         }
     }
 
-    /// The references' split reads one open hat in 724 hat hits, on one track
-    /// of six (1.6% of its own); sleep plays none (the sleepy register).
+    /// The open hats among the hats Logic Pro's split gives six of hiphop's
+    /// tracks.
     #[test]
-    fn an_open_hat_is_as_rare_as_the_tracks() {
-        for (style, most) in [(&HIPHOP, 0.015), (&SLEEP, 0.0)] {
-            let (mut open, mut hats) = (0, 0);
-            for seed in 0..SONGS {
-                for hit in &compose(style, seed).drums {
-                    open += u32::from(hit.kind == DrumKind::OpenHat);
-                    hats += u32::from(matches!(hit.kind, DrumKind::Hat | DrumKind::OpenHat));
-                }
+    fn a_hat_opens_as_rarely_as_the_tracks() {
+        let (mut open, mut hats) = (0, 0);
+        for seed in 0..SONGS {
+            for hit in &compose(&HIPHOP, seed).drums {
+                open += u32::from(hit.kind == DrumKind::OpenHat);
+                hats += u32::from(matches!(hit.kind, DrumKind::Hat | DrumKind::OpenHat));
             }
-            let share = f64::from(open) / f64::from(hats);
-            assert!(share <= most, "{style:?}: {share:.4} of hats open");
-            assert_eq!(open > 0, most > 0.0, "{style:?}: {open} open hats");
         }
+        assert!(open > 0, "no hat opens");
+        let ours = f64::from(open) / f64::from(hats);
+        assert_as_often_as_the_tracks("open hats", ours, [1, 724]);
     }
 }
