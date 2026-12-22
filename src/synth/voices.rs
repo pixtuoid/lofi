@@ -789,13 +789,18 @@ const KALIMBA_BREATH_MIX: f32 = 91.7;
 const KALIMBA_DECAY: f32 = 2.6;
 /// The attack's length.
 const KALIMBA_ATTACK_S: f32 = 0.002;
-/// The 2nd partial: its weight, its ratio to the note, and how its fall
-/// scales with, and is offset from, the fundamental's.
+/// The 2nd partial: its weight, its ratio to the note (a measured kalimba's
+/// is "about 5.3-5.9", [Chapman 2006][chapman]), and how its fall scales with,
+/// and is offset from, the fundamental's.
+///
+/// [chapman]: https://jcaa.caa-aca.ca/index.php/jcaa/article/download/1805/1552/1942
 const KALIMBA_H2_LEVEL: f32 = 0.20;
 const KALIMBA_H2_RATIO: f32 = 5.9;
 const KALIMBA_H2_DECAY_K: f32 = 5.0;
 const KALIMBA_H2_DECAY_ADD: f32 = 14.0;
-/// The 3rd partial: its weight, its ratio and its fixed fall rate.
+/// The 3rd partial: its weight, its ratio (opinion: over an mbira's
+/// "approximately" 14, <https://doi.org/10.1121/1.2828063>) and its fixed fall
+/// rate.
 const KALIMBA_H3_LEVEL: f32 = 0.08;
 const KALIMBA_H3_RATIO: f32 = 16.5;
 const KALIMBA_H3_RATE: f32 = 40.0;
@@ -808,8 +813,9 @@ const KALIMBA_THUMP: Strike = Strike {
     level: 0.12,
 };
 
-/// The kalimba: a plucked tine — inharmonic cantilever modes near
-/// 1 : 5.9 : 16.5, fast-dying overtones, a resonator-body thump.
+/// The kalimba: a plucked tine, whose overtones "are inharmonic" and
+/// "strongest in the attack and die out rather quickly"
+/// (<https://en.wikipedia.org/wiki/Mbira>), over a resonator body's thump.
 fn kalimba_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
