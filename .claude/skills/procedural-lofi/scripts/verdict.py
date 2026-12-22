@@ -15,7 +15,7 @@ ALPHA = 0.05
 SMALL_EFFECT = 0.2
 
 # the styles a take plays, each read against its own corpus:
-# `examples/common/batch.rs`'s `STYLES`
+# `src/style.rs`'s records
 STYLES = ("hiphop", "sleep")
 # the groups the judge batch holds, a take's first name: a group of each
 # style's own takes, then one of each of batch.rs's `JUDGE_SWEEPS`, which may
@@ -24,8 +24,6 @@ GROUPS = STYLES + ("twilight", "rain")
 
 # from worst: a group's verdict, and the batch's
 RANKS = ("REGRESSION", "INSUFFICIENT", "PASS", "UNCHANGED")
-# the verdicts that fail a batch
-FAILING = RANKS[:2]
 
 
 def tail_p(losses, untied):

@@ -1,6 +1,6 @@
-//! Score access and per-lane renders for lofi's own tools (`examples/`) to
-//! solo, mute and measure, and the loudness bounds lofi's gates share. Not a
-//! contract: any release may change it.
+//! Score access and per-lane renders for lofi's own tools (`examples/`,
+//! `bench/`) to solo, mute and measure, and the loudness bounds lofi's gates
+//! share. Not a contract: any release may change it.
 
 use std::collections::VecDeque;
 use std::ops::Range;
@@ -14,6 +14,12 @@ pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
 pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
 pub use crate::synth::{render_lane, samples_at};
+
+use crate::style::{HIPHOP, SLEEP};
+
+/// Each style's name, the tools' `--style` vocabulary, paired with a daylight
+/// that plays it.
+pub const STYLES: [(&str, f32); 2] = [(HIPHOP.name, 1.0), (SLEEP.name, 0.0)];
 
 /// Each lane's noise for a whole-lane take seeded at `seed`: one fork of the
 /// seed's stream a lane, in [`Lane::ALL`] order, as a stream song gives each
@@ -185,11 +191,9 @@ impl Stems {
 }
 
 impl Probe for Stems {
-    fn step(&mut self, lanes: &[Vec<f64>; LANES], plate: &[Vec<f64>; 2]) {
-        let [left, right] = plate;
+    fn step(&mut self, lanes: &[Vec<f64>; LANES], plate: &[f64]) {
         self.pending.extend(
-            (left.iter().zip(right).enumerate())
-                .map(|(i, (l, r))| (lanes.each_ref().map(|lane| lane[i]), l.midpoint(*r))),
+            (plate.iter().enumerate()).map(|(i, &x)| (lanes.each_ref().map(|lane| lane[i]), x)),
         );
     }
 
@@ -265,6 +269,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_tools_name_every_style() {
+        let named = STYLES.map(|(name, _)| name);
+        assert_eq!(named, crate::style::STYLES.map(|style| style.name));
+    }
+
+    #[test]
     fn every_lane_draws_its_own_noise() {
         let firsts: Vec<f32> = lane_noise(9).iter_mut().map(|noise| noise.unit()).collect();
         for (i, a) in firsts.iter().enumerate() {
@@ -337,7 +347,7 @@ mod tests {
         let (late, gain) = (lookahead(SAMPLE_RATE), 0.5);
         let lanes: [Vec<f64>; LANES] = std::array::from_fn(|k| vec![k as f64 + 1.0]);
         let mut stems = Stems::default();
-        stems.step(&lanes, &[vec![1.0], vec![3.0]]);
+        stems.step(&lanes, &[2.0]);
         for _ in 0..late {
             stems.gain(1.0);
         }

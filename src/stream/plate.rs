@@ -3,8 +3,7 @@
 //! <https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf>). Each song
 //! owns one, built empty, which rings out with the song's tails.
 
-use std::f64::consts::TAU;
-
+use super::allpass::Allpass;
 use super::delay::DelayLine;
 use super::onepole::OnePole;
 use crate::compose::Lane;
@@ -86,7 +85,7 @@ const INPUT_DIFFUSION: [f64; 2] = [0.75, 0.625];
 const DECAY_DIFFUSION_1: f64 = 0.70;
 
 /// Fig. 1's four input lattices' lengths, at [`DATTORRO_HZ`].
-const INPUT_DIFFUSERS: [f64; 4] = [142.0, 107.0, 379.0, 277.0];
+pub(super) const INPUT_DIFFUSERS: [f64; 4] = [142.0, 107.0, 379.0, 277.0];
 
 /// Fig. 1's tank halves' lengths at [`DATTORRO_HZ`], left then right: the
 /// modulated decay diffuser, the long delay, the second decay diffuser,
@@ -146,43 +145,6 @@ const TAP_GAIN: f64 = 0.6;
 /// `at`, a count at [`DATTORRO_HZ`], at `sr`.
 fn scaled(at: f64, sr: u32) -> usize {
     (at * f64::from(sr) / DATTORRO_HZ).round() as usize
-}
-
-/// A lattice all-pass, `w = x + g·d`, `y = d − g·w`, `d` being `w` delayed.
-#[derive(Debug)]
-struct Allpass {
-    line: DelayLine,
-    delay: usize,
-}
-
-impl Allpass {
-    /// A lattice `delay` frames long, which may stretch by up to `reach`.
-    fn new(delay: usize, reach: f64) -> Self {
-        Self {
-            line: DelayLine::new(delay as f64 + reach),
-            delay,
-        }
-    }
-
-    /// The next output, `x` in, at coefficient `g`, its line `d` delayed;
-    /// `kick` adds to what the line stores.
-    fn step_from(&mut self, x: f64, g: f64, d: f64, kick: f64) -> f64 {
-        let w = flush(x + g * d) + kick;
-        self.line.push(w);
-        d - g * w
-    }
-
-    /// [`step_from`](Self::step_from) at the lattice's own length.
-    fn step(&mut self, x: f64, g: f64, kick: f64) -> f64 {
-        let d = self.line.at(self.delay - 1);
-        self.step_from(x, g, d, kick)
-    }
-
-    /// [`step_from`](Self::step_from) `stretch` frames longer, between frames.
-    fn step_stretched(&mut self, x: f64, g: f64, stretch: f64) -> f64 {
-        let d = self.line.tap(self.delay as f64 + stretch - 1.0);
-        self.step_from(x, g, d, 0.0)
-    }
 }
 
 /// One half of the tank's figure eight.
@@ -307,8 +269,8 @@ impl Plate {
         }
         let leaving = self.halves.each_ref().map(Half::leaving);
         // a quadrature pair, "to decrease the correlation" between the halves
-        let turn = TAU * (LFO_HZ * self.frame as f64 / f64::from(self.sr)).fract();
-        let lfo = [turn.sin(), turn.cos()];
+        let phase = super::phase(LFO_HZ, self.frame, self.sr);
+        let lfo = [phase.sin(), phase.cos()];
         let (decay, dd2) = (self.decay, self.decay_diffusion_2);
         for (h, half) in self.halves.iter_mut().enumerate() {
             let fed = x + decay * leaving[1 - h];
@@ -343,18 +305,18 @@ impl Plate {
         }
     }
 
-    /// The return to `send`, high-passed, into `out`'s two sides.
+    /// The return to `send`, high-passed, into `out`'s two channels.
     pub(crate) fn process(&mut self, send: &[f64], out: &mut [Vec<f64>; 2]) {
-        for side in out.iter_mut() {
-            side.clear();
+        for channel in out.iter_mut() {
+            channel.clear();
         }
         for &x in send {
             let [l, r] = self.step(x);
             out[0].push(l);
             out[1].push(r);
         }
-        for (side, hpf) in out.iter_mut().zip(&mut self.return_hpf) {
-            hpf.process(side);
+        for (channel, hpf) in out.iter_mut().zip(&mut self.return_hpf) {
+            hpf.process(channel);
         }
     }
 
@@ -542,7 +504,7 @@ mod tests {
     }
 
     #[test]
-    fn the_returns_two_sides_correlate_little_for_noise_in() {
+    fn the_returns_two_channels_correlate_little_for_noise_in() {
         let sr = SAMPLE_RATE;
         let mut rng = NoiseStream::new(3);
         let noise: Vec<f64> = (0..samples_at(8.0, sr))
@@ -557,7 +519,7 @@ mod tests {
         let rho = dot(&l, &r) / (dot(&l, &l) * dot(&r, &r)).sqrt();
         assert!(
             (-0.1..=0.5).contains(&rho),
-            "the return's sides correlate at {rho:.3}"
+            "the return's channels correlate at {rho:.3}"
         );
     }
 

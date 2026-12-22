@@ -38,7 +38,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "judge"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from judge_local import JUDGED, judged_pairs
+from judge_local import RECORD, judged_pairs
 from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import tail_p
 
@@ -139,7 +139,7 @@ def planned(batch, out, count, rng, drew=frozenset()):
         return None if at is None else (at, heard)
 
     pairs = []
-    fresh = [n for n in scored(batch, takes) if n not in drew]
+    fresh = [n for n in scored(takes) if n not in drew]
     for name, (at, heard) in islice(drawn(fresh, rng, placed), count):
         for side, (params, data) in zip(SIDES, heard):
             cut(params, data, at, out / side / name)
@@ -286,7 +286,7 @@ def main():
     listen_parser.add_argument("--pairs", type=int, default=PAIRS, help="how many pairs the sitting hears")
     listen_parser.set_defaults(run=listen)
     agreement_parser = sub.add_parser("agreement", help="the judge's agreement with the listener")
-    agreement_parser.add_argument("outs", type=Path, nargs="+", metavar="OUT", help=f"sittings, each with the judge's {JUDGED}")
+    agreement_parser.add_argument("outs", type=Path, nargs="+", metavar="OUT", help=f"sittings, each with the judge's {RECORD}")
     agreement_parser.set_defaults(run=agree)
     args = ap.parse_args()
     args.run(args)

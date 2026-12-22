@@ -10,11 +10,11 @@ use std::thread;
 
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{
-    self, LUFS_SEEDS, Lane, Stems, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD,
+    self, LUFS_SEEDS, Lane, STYLES, Stems, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD,
 };
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 
-use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, STYLES, Tier, heard_score, lane_gains};
+use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, heard_score, lane_gains};
 use crate::staging::median;
 use crate::{frames_lufs, mono_lufs, parse, staging};
 
