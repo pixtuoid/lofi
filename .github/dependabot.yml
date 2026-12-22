@@ -19,6 +19,18 @@ updates:
     cooldown:
       default-days: 7
 
+  # bench/'s dependencies; the library has none to bump.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      bench:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+
   # The judge's two `uv pip compile` locks, which the uv ecosystem recompiles
   # with the flags each one's header names (dependabot-core's
   # uv/lib/dependabot/uv/file_updater/compile_file_updater.rb).

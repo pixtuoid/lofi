@@ -92,9 +92,10 @@ pub(crate) static HIPHOP: Style = Style {
                 span: 0.08,
             },
         }),
-        // each factor's span puts its scorecard row, read off the voices' own
-        // kit and assuming the row scales with its factor, across the row's
-        // P25 to P75 (the commit that set these spans holds the card)
+        // each factor's span is as wide, assuming its scorecard row scales
+        // with it, as the row's P25 to P75, and the voices are fitted so the
+        // songs' median piece sits at the tracks' (the PRs that set the spans
+        // and the voices hold the measures)
         kit: Some(Kit {
             kick_fall: Spread::between(1.0, 1.57),
             snare_fall: Spread::between(0.77, 1.36),
@@ -159,7 +160,7 @@ pub(crate) static HIPHOP: Style = Style {
         [0.1376, 0.7424],
         [1.0414, 0.5369],
         [0.5419, 0.7848],
-        [0.9272, 0.6206],
+        [0.5469, 0.5642],
         [3.1570, 0.5869],
         [1.0141, 0.7346],
     ],
@@ -251,7 +252,7 @@ pub(crate) static SLEEP: Style = Style {
         [0.2049, 0.7833],
         [1.1510, 0.5543],
         [1.0453, 0.6983],
-        [1.3695, 0.6254],
+        [0.9623, 0.5451],
         [3.0763, 0.6012],
         [0.6594, 0.7179],
     ],

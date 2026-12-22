@@ -1,6 +1,7 @@
-# The Modal client the CI's judge job runs `modal run` with, hash-locked in
-# modal-requirements.txt.
+# The Modal client whose version the study's scripts run `modal run` at,
+# read from modal-requirements.txt.
 modal==1.7.0
-# the uv the judge's image and SKILL.md's venv install with, here so that
-# Dependabot moves it; modal_judge.py reads it from modal-requirements.txt
-uv==0.13.13
+# the uv the study's image installs with, here so that Dependabot moves it;
+# modal_judge.py reads it from modal-requirements.txt, and study/venv.sh runs
+# mise.toml's instead
+uv==0.13.15

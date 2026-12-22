@@ -8,11 +8,13 @@ use std::num::NonZero;
 use std::ops::Range;
 use std::thread;
 
-use pixtuoid_lofi::audition::{self, LUFS_SEEDS, Lane, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD};
+use pixtuoid_lofi::audition::{
+    self, LUFS_SEEDS, Lane, STYLES, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD,
+};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame};
 
-use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, STYLES, Tier, lane_gains};
+use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, lane_gains};
 use crate::staging::median;
 use crate::{frames_lufs, mono_lufs, parse, staging};
 
