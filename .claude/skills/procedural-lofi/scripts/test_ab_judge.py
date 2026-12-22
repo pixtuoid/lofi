@@ -22,16 +22,17 @@ from ab_judge import (
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
     Fad,
+    corpus_file,
     floored,
+    frames_file,
     lock_file,
     main,
     mono_lufs,
     quietest_file,
     smoke,
-    stats_file,
 )
-from hearing import HOLDOUT, corpus_statistics, seeded
-from record import RECORD, SUMMARY, environment
+from hearing import HOLDOUT, corpus_frames, windows
+from record import RECORD, SUMMARY, environment, system
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -62,7 +63,7 @@ class Floor(unittest.TestCase):
         self.assertFalse(np.array_equal(floored(x, NAME, -20.0), floored(x, "gen_hiphop_empty_hiphop_001.wav", -20.0)))
 
 
-class CorpusCache(unittest.TestCase):
+class Caches(unittest.TestCase):
     SHA = "c" * 64
     QUIETEST = -20.0
 
@@ -73,34 +74,40 @@ class CorpusCache(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_no_cache_built_under_other_packages_is_read(self):
-        def files():
-            return (
-                quietest_file(self.caches, self.SHA),
-                stats_file(self.caches, self.SHA, self.QUIETEST),
-            )
+    def files(self):
+        return (
+            quietest_file(self.caches, self.SHA),
+            corpus_file(self.caches, self.SHA, self.QUIETEST),
+            frames_file(self.caches, take(1), SR, self.QUIETEST),
+        )
 
+    def test_no_cache_built_under_another_build_of_one_system_version_is_read(self):
+        def running(build):
+            return mock.patch("record.system", return_value=f"ProductVersion: 27.4\nBuildVersion: {build}\n")
+
+        self.assertIn("BuildVersion", system())
+        with running("26D1"):
+            here = self.files()
+        with running("26D2"):
+            elsewhere = self.files()
+        self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
+
+    def test_no_cache_built_under_other_packages_is_read(self):
         def installed(version):
             torch = mock.Mock(version=version, metadata={"Name": "Torch"})
             return mock.patch("record.distributions", return_value=[torch])
 
         with installed("1"):
             self.assertIn("torch==1", environment())
-            here = files()
+            here = self.files()
         with installed("2"):
-            elsewhere = files()
+            elsewhere = self.files()
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
 
     def test_no_cache_built_under_another_hearing_is_read(self):
-        def files():
-            return (
-                quietest_file(self.caches, self.SHA),
-                stats_file(self.caches, self.SHA, self.QUIETEST),
-            )
-
-        here = files()
+        here = self.files()
         with mock.patch("ab_judge.DIGEST", "another hearing"):
-            elsewhere = files()
+            elsewhere = self.files()
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
 
     def test_a_judge_waits_for_another_building_its_corpus_then_reads_what_it_kept(self):
@@ -112,13 +119,13 @@ class CorpusCache(unittest.TestCase):
             tracks.append({"file": f"{i}.wav", "sha256": hashlib.sha256((refs / "audio" / f"{i}.wav").read_bytes()).hexdigest()})
         (refs / "manifest.json").write_text(json.dumps({"tracks": tracks}))
         sha = hashlib.sha256((refs / "manifest.json").read_bytes()).hexdigest()
-        mu = np.arange(3.0)
+        frames = np.random.default_rng(0).standard_normal((8, 3)).astype(np.float32)
         built = []
         with (
             mock.patch("ab_judge.clap"),
             mock.patch.dict("corpus.MANIFESTS", {"hiphop": sha}),
             mock.patch("ab_judge.quietest", side_effect=AssertionError("measured again")),
-            mock.patch("ab_judge.corpus_statistics", side_effect=AssertionError("built again")),
+            mock.patch("ab_judge.corpus_frames", side_effect=AssertionError("heard again")),
             lock_file(self.caches, sha).open("a") as other,
         ):
             fcntl.flock(other, fcntl.LOCK_EX)
@@ -127,14 +134,70 @@ class CorpusCache(unittest.TestCase):
             judge.join(timeout=1)
             self.assertTrue(judge.is_alive(), "didn't wait for the other judge's build")
             quietest_file(self.caches, sha).write_text(json.dumps({"lufs": self.QUIETEST}))
-            with stats_file(self.caches, sha, self.QUIETEST).open("wb") as f:
-                np.savez(f, lufs=self.QUIETEST, mu=mu, cov=np.eye(3), held=np.array(["0.wav"]), held_fad=np.array([0.5]))
+            with corpus_file(self.caches, sha, self.QUIETEST).open("wb") as f:
+                np.savez(f, frames=frames, held=np.array(["0.wav"]), held_fad=np.array([0.5]))
             fcntl.flock(other, fcntl.LOCK_UN)
             judge.join()
-        np.testing.assert_array_equal(built[0].stats[0], mu)
+        self.assertAlmostEqual(built[0].distance(frames), 0, places=5)
+        self.assertEqual(built[0].calibration, {"0.wav": 0.5})
 
 
-class CorpusStatistics(unittest.TestCase):
+class KeptFrames(unittest.TestCase):
+    """A take's frames, which `Fad` keeps beside its corpus's."""
+
+    LUFS = -20.0
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.caches = Path(tmp.name)
+        self.heard = []
+
+    def hear(self, model, x, sr, lufs):
+        # a float32 no float16 holds
+        frames = np.full((4, 3), len(self.heard) + 1 / 3, dtype=np.float32)
+        self.heard.append(frames)
+        return frames
+
+    def embed(self, x, sr=SR, lufs=LUFS):
+        """`x`'s frames, as a judge started anew at `lufs` reads them."""
+        with (
+            mock.patch("ab_judge.clap"),
+            mock.patch("ab_judge.verified"),
+            mock.patch("ab_judge.digest", return_value="c" * 64),
+            mock.patch("ab_judge.quietest", return_value=0.0),
+            mock.patch("ab_judge.corpus_frames", return_value=(np.eye(4, 3, dtype=np.float32), {"0.wav": 0.5})),
+            mock.patch("ab_judge.heard", side_effect=self.hear),
+        ):
+            return Fad(Path("hiphop"), lufs, self.caches).embed(x, sr)
+
+    def test_a_take_heard_before_is_read_and_not_heard_again(self):
+        for frames in (self.embed(take(1)), self.embed(take(1))):
+            np.testing.assert_array_equal(frames, self.heard[0], strict=True)
+        self.assertEqual(len(self.heard), 1)
+
+    def test_other_samples_or_another_rate_or_level_are_heard(self):
+        self.embed(take(1))
+        self.embed(take(1) / 2)
+        self.embed(take(1), sr=48000)
+        # under the hundredth a corpus's frames are named to
+        self.embed(take(1), lufs=self.LUFS - 0.001)
+        self.assertEqual(len(self.heard), 4)
+
+
+class Windows(unittest.TestCase):
+    def test_a_window_starts_each_hop_and_is_zeros_past_the_take(self):
+        got = windows(np.full(5, 0.5, dtype=np.float32), size=4, hop=2)
+        np.testing.assert_array_equal(np.array(got) > 0, [[1, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 0]])
+        self.assertEqual(got[0].dtype, np.float32)
+
+    def test_a_sample_is_clipped_at_full_scale_and_quantized_toward_zero(self):
+        step = 1 / 32767
+        (got,) = windows(np.array([2, -2, 0.6 * step, -1.6 * step], dtype=np.float32), size=4, hop=4)
+        np.testing.assert_allclose(got, [1, -1, 0, -step], rtol=1e-6)
+
+
+class CorpusFrames(unittest.TestCase):
     def test_the_held_out_references_are_the_lowest_sha256s_whatever_their_order(self):
         with tempfile.TemporaryDirectory() as tmp:
             tracks = []
@@ -142,52 +205,39 @@ class CorpusStatistics(unittest.TestCase):
                 path = Path(tmp, f"{i}.wav")
                 sf.write(path, np.random.default_rng(i).standard_normal((SR, 2)) / 8, SR, subtype="PCM_16")
                 tracks.append((path, hashlib.sha256(path.read_bytes()).hexdigest()))
-            model = mock.Mock(sr=SR, get_embedding=lambda wav: np.random.default_rng(int(abs(wav).sum() * 1e3)).standard_normal((4, 3)))
-            stats, calibration = corpus_statistics(model, tracks, -20.0)
-            again = corpus_statistics(model, list(reversed(tracks)), -20.0)
+            model = mock.Mock(sr=SR, frames=lambda wav: np.random.default_rng(int(abs(wav).sum() * 1e3)).standard_normal((4, 3)))
+            frames, calibration = corpus_frames(model, tracks, -20.0)
+            again = corpus_frames(model, list(reversed(tracks)), -20.0)
         lowest = sorted(tracks, key=lambda t: t[1])[:HOLDOUT]
         self.assertEqual(list(calibration), sorted(p.name for p, _ in lowest))
         self.assertEqual(list(again[1]), list(calibration))
         np.testing.assert_allclose(list(again[1].values()), list(calibration.values()))
-        np.testing.assert_allclose(again[0][0], stats[0])
-
-
-class Seeding(unittest.TestCase):
-    def test_the_checkpoint_link_replaces_whatever_sits_there(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            pinned, other = Path(tmp, "pinned.pt"), Path(tmp, "other.pt")
-            pinned.write_bytes(b"pinned")
-            other.write_bytes(b"other")
-            at = Path(tmp, "checkpoints", "model.pt")
-            seeded(pinned, at)
-            self.assertEqual(at.resolve(), pinned.resolve())
-            at.unlink()
-            at.symlink_to(other)
-            # another judge's link landing between the check and the write
-            with mock.patch.object(Path, "unlink"):
-                seeded(pinned, at)
-            self.assertEqual(at.resolve(), pinned.resolve())
-            self.assertEqual(sorted(p.name for p in at.parent.iterdir()), ["model.pt"])
+        np.testing.assert_array_equal(np.sort(again[0], axis=0), np.sort(frames, axis=0))
 
 
 class Smoke(unittest.TestCase):
     RATE = 48000
 
     def smoke(self, distance=None):
-        """`smoke` over a fake embedding, and fadtk's distance `distance`
-        (its own when None)."""
+        """`smoke` over a fake embedding, and the distance `distance` (its own
+        when None)."""
         frames = np.random.default_rng(0).standard_normal((8, 4))
-        model = mock.Mock(sr=self.RATE, get_embedding=mock.Mock(return_value=frames))
-        patches = [mock.patch("ab_judge.clap", return_value=model)]
+        model = mock.Mock(sr=self.RATE, frames=mock.Mock(return_value=frames))
+        self.clap = mock.Mock(return_value=model)
+        patches = [mock.patch("ab_judge.clap", self.clap)]
         if distance is not None:
-            patches.append(mock.patch("hearing.calc_frechet_distance", return_value=distance))
+            patches.append(mock.patch("ab_judge.against", return_value=lambda frames: distance))
         with contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
-            return smoke()
+            return smoke("cpu")
 
     def test_the_smoke_take_scores_a_finite_distance(self):
         self.assertIsInstance(self.smoke(), float)
+
+    def test_the_smoke_runs_on_the_device_it_is_given(self):
+        self.smoke()
+        self.clap.assert_called_once_with("cpu")
 
     def test_a_distance_that_isnt_finite_fails_the_smoke(self):
         with self.assertRaises(ValueError):
@@ -229,13 +279,12 @@ class Judging(unittest.TestCase):
             score_pair=lambda base, cand: list(self.pair_fads or (distance, distance)),
         )
 
-    def run_judge(self, *flags):
+    def run_judge(self):
         """`main` over a fake corpus, each score a function of the take
         alone; returns how many corpora it built."""
         model = mock.Mock()
-        model.name = "clap"
         model.device = "cpu"
-        argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--corpus-cache", "/cache", "--verdicts", str(self.verdicts), *flags]
+        argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--cache", "/cache", "--verdicts", str(self.verdicts)]
         with (
             mock.patch("sys.argv", argv),
             mock.patch("ab_judge.clap", return_value=model),

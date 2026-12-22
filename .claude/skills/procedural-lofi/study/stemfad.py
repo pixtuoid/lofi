@@ -21,7 +21,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from fadtk.fad import calc_embd_statistics
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "scripts")]
@@ -34,17 +33,17 @@ from record import identity, written
 from stemdistance import distances, heard, printed, without_kitless_drums
 from stemsplit import indexed, picked, powers
 
-# the references' embeddings, as `ab_judge.stats_file` keeps a corpus's FAD
-# statistics: in the venv, whose packages compute them as much as the model
+# the references' embeddings, as `ab_judge.corpus_file` keeps a corpus's frames:
+# in the venv, whose packages compute them as much as the model
 KEPT = Path(sys.prefix) / "stemfad"
 
 
 def kept_file(split_id, refs):
     """Where the references `refs`, each key's stems directory, keep their
-    embeddings: keyed by the stems, their split, the venv (`ab_judge.key`), the
-    judge's hearing (`hearing.DIGEST`), and the bytes of this file,
-    `stemdistance.py` and `embedded.py`, which decide which part of a stem is
-    heard and how its frames are stored."""
+    embeddings: keyed by the stems, their split, the system and the venv
+    (`ab_judge.key`), the judge's hearing (`hearing.DIGEST`), and the bytes of
+    this file, `stemdistance.py` and `embedded.py`, which decide which part of a
+    stem is heard and how its frames are stored."""
     code = identity(Path(f) for f in (__file__, stemdistance.__file__, embedded.__file__))
     return KEPT / f"{ab_judge.key(split_id, hearing.DIGEST, code, {key: root.name for key, root in refs.items()})}.npz"
 
@@ -77,9 +76,9 @@ def references(split_id, refs):
 
 def against(known):
     """A track's distance from the references' frames `known`, pooled: the
-    judge's (`hearing.distance`)."""
-    stats = calc_embd_statistics(np.concatenate([np.array(rows) for rows in known]))
-    return lambda rows: hearing.distance(stats, np.array(rows))
+    judge's (`hearing.against`)."""
+    distance = hearing.against(np.concatenate([np.array(rows) for rows in known]))
+    return lambda rows: distance(np.array(rows))
 
 
 def main(directory, style, prefix):

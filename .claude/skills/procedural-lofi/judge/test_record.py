@@ -100,7 +100,7 @@ class Keys(unittest.TestCase):
 # a record `summary` reads, a reference name and path in it
 JUDGED = {
     "commits": {"base": BASE, "cand": CAND},
-    "judge": {"package": "1.1.0", "torch": "2.14.1", "device": "cpu"},
+    "judge": {"transformers": "5.27.1", "torch": "2.15.0", "device": "cpu"},
     "corpora": {"hiphop": {"refs": "/refs/hiphop", "fad_calibration": {"Some-Artist-Some-Title.mp3": 0.4}}},
     "overall": "PASS",
     "dissent": [],
@@ -115,7 +115,7 @@ class Summary(unittest.TestCase):
         text = summary(JUDGED)
         self.assertTrue(text.startswith("**lofi judge: PASS**\n"))
         self.assertIn(f"cand `{CAND}` · base `{BASE}`", text)
-        self.assertIn("judged on cpu: fadtk 1.1.0, torch 2.14.1", text)
+        self.assertIn("judged on cpu: transformers 5.27.1, torch 2.15.0", text)
         self.assertIn("```\ntake dFAD\nhiphop_empty_hiphop_000 +0.01\n```", text)
         self.assertIn(UNSCORED, text)
         self.assertNotIn("Some-Artist", text)
