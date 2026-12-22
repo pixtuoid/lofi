@@ -67,6 +67,8 @@ assert_eq!(music.position(), 1024);
 
 It brings in no other crates, and it doesn't play the sound itself: your program sends each chunk to the speakers. Each `Frame` is one left and one right sample, at `dsp::SAMPLE_RATE` a second.
 
+[The API's docs](https://docs.rs/pixtuoid-lofi) say what each of the `Controls` changes in the music.
+
 The same seed, given the same `Controls` at the same moments, writes the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do.
 
 ## Work on it
