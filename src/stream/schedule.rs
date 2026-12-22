@@ -2241,7 +2241,9 @@ mod tests {
                 );
                 let top = loudest(&want);
                 for (k, (w, g)) in want.iter().zip(&got).enumerate() {
-                    if *w > top - FLOOR_DB && (g - w).abs() > band_db {
+                    // a NaN level would compare under any bound
+                    let gap = (g - w).abs();
+                    if *w > top - FLOOR_DB && (!gap.is_finite() || gap > band_db) {
                         off.push(format!(
                             "{c:?} seed {seed} {lane:?}, third octave {k}: {g:.2} vs {w:.2} dB"
                         ));
@@ -2255,7 +2257,7 @@ mod tests {
                     .collect();
                 strays.sort_by(f64::total_cmp);
                 let stray = strays[(strays.len() - 1) * 9 / 10];
-                if stray > envelope_db {
+                if !stray.is_finite() || stray > envelope_db {
                     off.push(format!(
                         "{c:?} seed {seed} {lane:?}: the envelope strays {stray:.2} dB"
                     ));
