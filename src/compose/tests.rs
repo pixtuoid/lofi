@@ -640,12 +640,24 @@ fn leaps_stay_within_a_fifth_unless_a_rule_outranks_them() {
             for j in 1..line.len() {
                 let leap = (i16::from(line[j].note) - i16::from(line[j - 1].note)).abs();
                 assert!(
-                    leap <= 7 || outranks_the_walk(&line, j),
+                    leap <= i16::from(FIFTH) || outranks_the_walk(&line, j),
                     "{style:?} seed {seed}: note {j} leaps {leap}"
                 );
             }
         }
     }
+}
+
+/// A chord tone the walk aims past a fifth from the last note falls back to
+/// the one nearest that note: rare enough in songs that the sweep may never
+/// reach it, so pinned on a pool of one pitch class.
+#[test]
+fn a_chord_tone_past_a_fifth_falls_back_to_the_nearest() {
+    let (c4, e4, f4, ab4, a4, c5) = (60, 64, 65, 68, 69, 72);
+    // C5 a minor sixth over E4: back to C4
+    assert_eq!(within_a_fifth(&[c4, c5], e4, ab4), c4);
+    // a fifth over F4: kept
+    assert_eq!(within_a_fifth(&[c4, c5], f4, a4), c5);
 }
 
 #[test]

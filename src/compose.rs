@@ -746,6 +746,17 @@ fn nearest(pool: &[u8], target: u8) -> u8 {
         .expect("pool is never empty within the register windows")
 }
 
+/// Nearest member of `pool` to `target`, or to `prev` where that lies past a
+/// fifth from `prev`.
+fn within_a_fifth(pool: &[u8], prev: u8, target: u8) -> u8 {
+    let n = nearest(pool, target);
+    if (i16::from(n) - i16::from(prev)).abs() > i16::from(FIFTH) {
+        nearest(pool, prev)
+    } else {
+        n
+    }
+}
+
 /// Nearest note of `pool`'s pitch classes to `n` inside `[lo, hi]`: a
 /// pentatonic's widest gap is a minor third, so the outward search lands
 /// within ±2.
@@ -1014,12 +1025,7 @@ fn melody(
                     let tones = if strong { strong_tones } else { &tones };
                     let drift = *DRIFT.start() + pick(rng, DRIFT.count()) as i16;
                     let target = (i16::from(prev) + drift).clamp(i16::from(lo), i16::from(hi));
-                    let n = nearest(tones, target as u8);
-                    if (i16::from(n) - i16::from(prev)).abs() > i16::from(FIFTH) {
-                        nearest(tones, prev)
-                    } else {
-                        n
-                    }
+                    within_a_fifth(tones, prev, target as u8)
                 }
                 Role::Passing => {
                     let k = if coin(rng) { 1 } else { -1 };
