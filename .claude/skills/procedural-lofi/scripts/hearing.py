@@ -81,7 +81,7 @@ def clap(device=DEVICE):
 
 def windows(wav, size, hop):
     """`wav` in windows of `size` samples, one each `hop`, zeros past its end,
-    rounded to 16 bits, as LAION's own example rounds what it feeds the model
+    quantized to 16 bits toward zero, as LAION's own example feeds the model
     (https://github.com/LAION-AI/CLAP/blob/main/README.md, "quantize before send
     it in to the model")."""
     wav = (np.clip(wav, -1, 1) * INT16_MAX).astype(np.int16) / np.float32(INT16_MAX)
