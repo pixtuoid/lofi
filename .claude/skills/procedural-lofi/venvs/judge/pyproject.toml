@@ -27,9 +27,9 @@ exclude-newer = "1 week"
 # holds no other's packages
 environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
 # builds encodec, progressbar and wget, which have no wheel; bumped by hand,
-# since `uv lock --upgrade` moves only the lock, and Dependabot reads no
-# `tool.uv` here
-# (https://github.com/dependabot/dependabot-core/blob/main/python/helpers/lib/parser.py)
+# since `uv lock --upgrade` moves only the lock, and Dependabot's uv parser
+# reads no such key
+# (https://github.com/dependabot/dependabot-core/blob/main/uv/helpers/lib/parser.py)
 build-constraint-dependencies = [
     { requirement = "setuptools==84.2.1", hashes = [
         "sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc",

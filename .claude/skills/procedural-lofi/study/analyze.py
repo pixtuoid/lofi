@@ -59,8 +59,8 @@ OVERLAP_S = 0.03
 LEAD_MIN_S = 0.06
 PENTATONIC = {"major": {0, 2, 4, 7, 9}, "minor": {0, 3, 5, 7, 10}}
 ERROR_CHARS = 300
-# as many of the longest tracks at once as the owner's Mac's memory holds (the
-# commit that set it records one's peak)
+# as many of the longest tracks at once as the owner's Mac's memory holds with
+# room for what else runs (the commit that set it records one's peak)
 WORKERS = 4
 PITCH_CLASSES = 12
 NMF_INIT_LO, NMF_INIT_HI = 0.5, 1.0
