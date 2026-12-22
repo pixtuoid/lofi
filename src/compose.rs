@@ -180,9 +180,9 @@ pub(super) const GEN_LOOP_BARS: usize = 8;
 const STATEMENT_BARS: usize = 4;
 
 /// Bars the lead sings before its line comes round: a statement and its
-/// answer, which opens on the statement's first notes, as a period's
-/// antecedent and consequent each begin "with the same basic motif"
-/// (<https://en.wikipedia.org/wiki/Period_(music)>).
+/// answer, which opens on the first notes of the statement's first bar, where
+/// it sings, as a period's antecedent and consequent each begin "with the same
+/// basic motif" (<https://en.wikipedia.org/wiki/Period_(music)>).
 const PERIOD_BARS: usize = 2 * STATEMENT_BARS;
 
 // the loop holds whole periods, so none is cut where the loop comes round
@@ -338,9 +338,9 @@ pub(crate) enum Grooves {
 pub(crate) enum BassStyle {
     /// A line under each bar's chord, [`bass_line`]'s.
     Line(BassLine),
-    /// A pedal, "a sustained tone, typically in the bass", on the tonic, where
-    /// pedals "are usually" (<https://en.wikipedia.org/wiki/Pedal_point>):
-    /// the key's tonic held through every bar, whatever its chord.
+    /// A pedal, "a sustained tone, typically in the bass", "usually on either
+    /// the tonic or the dominant" (<https://en.wikipedia.org/wiki/Pedal_point>):
+    /// the key's tonic, held through every bar, whatever its chord.
     Pedal,
 }
 

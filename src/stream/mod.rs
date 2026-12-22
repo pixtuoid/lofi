@@ -32,12 +32,12 @@ fn gain_of_db(db: f64) -> f64 {
 /// [denormal]: http://ldesoras.free.fr/doc/articles/denormal-en.pdf
 const FLUSH_FLOOR: f64 = 1e-20;
 
-/// `v`, or 0 below [`FLUSH_FLOOR`]. In silence a feedback state otherwise
-/// sticks at a subnormal, slow on a general-purpose CPU, because
-/// round-to-nearest can return a tiny product unchanged: "Output stays
-/// denormalized until input stops being 0" ([de Soras][denormal], §2.1). Per
-/// sample, so no chunking moves it; in code, because `forbid(unsafe_code)`
-/// keeps the FPU's DAZ flag out of reach.
+/// `v`, or 0 below [`FLUSH_FLOOR`]. In silence a state that feeds back by more
+/// than half otherwise sticks at a subnormal, slow on a general-purpose CPU,
+/// because round-to-nearest returns a small enough product unchanged: "Output
+/// stays denormalized until input stops being 0" ([de Soras][denormal], §2.1).
+/// Per sample, so no chunking moves it; in code, because `forbid(unsafe_code)`
+/// keeps SSE's DAZ flag (§3.1.1) out of reach.
 ///
 /// [denormal]: http://ldesoras.free.fr/doc/articles/denormal-en.pdf
 fn flush(v: f64) -> f64 {

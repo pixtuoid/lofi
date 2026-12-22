@@ -491,8 +491,11 @@ const KALIMBA_THUMP: Strike = Strike {
     level: 0.12,
 };
 
-/// The kalimba lead voice: a plucked tine — inharmonic cantilever modes near
-/// 1 : 5.9 : 16.5, fast-dying overtones, a resonator-body thump.
+/// The kalimba lead voice: a plucked tine, whose overtones "are inharmonic"
+/// and "strongest in the attack and die out rather quickly"
+/// (<https://en.wikipedia.org/wiki/Mbira>), over a resonator body's thump. Their
+/// ratios are opinion, a little under a uniform cantilever's 6.27 and 17.55
+/// (<https://en.wikipedia.org/wiki/Euler%E2%80%93Bernoulli_beam_theory>).
 fn kalimba_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));

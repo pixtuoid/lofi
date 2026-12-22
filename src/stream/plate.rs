@@ -46,9 +46,9 @@ pub(crate) fn send(lane: Lane) -> Option<f64> {
     wet(lane).map(|(db, _)| super::gain_of_db(db))
 }
 
-/// The rate Table 1's lengths and Table 2's taps are counted at: "Sample
-/// rate F s = 29761 Hz". Every length and tap scales from it to the song's
-/// rate, as the paper's ports do.
+/// The rate Fig. 1's lengths and Table 2's taps are counted at, Table 1's
+/// "Sample rate F s = 29761 Hz". Every length and tap scales from it to the
+/// song's rate.
 const DATTORRO_HZ: f64 = 29_761.0;
 
 /// How long the plate takes to fall 60 dB, from which its decay comes.
@@ -149,7 +149,7 @@ fn scaled(at: f64, sr: u32) -> usize {
 }
 
 /// A lattice all-pass, `w = x + g·d`, `y = d − g·w`, `d` being `w` delayed:
-/// flat in magnitude, so it diffuses without colouring.
+/// flat in magnitude.
 #[derive(Debug)]
 struct Allpass {
     line: DelayLine,
