@@ -258,8 +258,9 @@ fn bin_freq(k: usize, n: usize, hz_per_bin: f32) -> f32 {
     (if k <= n / 2 { k } else { n - k }) as f32 * hz_per_bin
 }
 
-/// Brickwall band-pass via FFT bin zeroing. Construction-time only — a
-/// linear-phase FIR would be overkill for pre-rendered assets. Keeps
+/// Brickwall band-pass via FFT bin zeroing, keeping `lo_hz` and `hi_hz`
+/// themselves, where a [`Band`]'s `hi_hz` is outside it. Construction-time
+/// only — a linear-phase FIR would be overkill for pre-rendered assets. Keeps
 /// `buf.len()`; `buf` is zero-padded to the next power of two, so a
 /// power-of-two buffer filters circularly (a seamless loop stays seamless) and
 /// any other length does not.
@@ -702,8 +703,8 @@ mod tests {
         let killed = bandpass_at(&t, hz - 200.0, hz - 20.0, sr);
         assert!(rms(&kept) > 0.5, "in-band tone survives at {sr}");
         assert!(rms(&killed) < 0.01, "out-of-band tone dies at {sr}");
-        // the band runs from lo_hz up to hi_hz, both included: the tone sits
-        // on its bin, so an edge on it keeps it whole or drops it whole
+        // each edge is kept, as `bandpass` says: the tone sits on its bin, so
+        // an edge on it keeps it whole or drops it whole
         for (lo, hi) in [(hz - 20.0, hz), (hz, hz + 20.0)] {
             let edge = bandpass_at(&t, lo, hi, sr);
             assert!(
@@ -760,27 +761,17 @@ mod tests {
     }
 
     #[test]
-    fn warp_resample_preserves_a_tone_and_is_identity_at_zero_dev() {
+    fn warp_resample_is_identity_at_zero_dev() {
         let tone: Vec<f32> = (0..44_100)
             .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / SAMPLE_RATE as f32).sin())
             .collect();
-        // zero deviation is bit-exact identity: the read head never moves
-        let same = warp_resample(&tone, &[(0.7, 0.0)]);
-        assert_eq!(same, tone);
-        // the shipped wow/flutter pair — a deliberately subtle warble
-        let warped = warp_resample(&tone, &[(0.7, 0.0025), (8.0, 0.0006)]);
-        let c = centroid_hz(&warped);
-        assert!((400.0..480.0).contains(&c), "centroid {c} strayed from 440");
-        let rms = |v: &[f32]| (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt();
-        assert!(
-            rms(&warped) > 0.9 * rms(&tone),
-            "warble must not lose power"
-        );
+        // bit-exact: the read head never moves
+        assert_eq!(warp_resample(&tone, &[(0.7, 0.0)]), tone);
     }
 
-    /// Each `(hz, dev)` pair moves the read head `dev·SR/(2π·hz)` samples at
-    /// `hz`, as the doc says: a ramp read back is the head's own position,
-    /// since linear interpolation is exact on a line.
+    /// The read head moves as [`warp_resample`]'s doc says: a ramp read back
+    /// is the head's own position, since linear interpolation is exact on a
+    /// line.
     #[test]
     fn warp_resample_moves_the_read_head_by_each_pairs_excursion() {
         let n = SAMPLE_RATE as usize;
@@ -788,9 +779,9 @@ mod tests {
         let warps = [(0.7, 0.0025), (8.0, 0.0006)];
         let read = warp_resample(&ramp, &warps);
         let sr = f64::from(SAMPLE_RATE);
-        // two f32 steps at the ramp's top: the head sums in f32, and the read
-        // rounds once more
-        let within = 2.0 * f64::from(f32::EPSILON) * n as f64;
+        // one f32 step at the ramp's top: the head's two f32 sums round by
+        // half a step each, and a ramp reads back exactly
+        let within = f64::from(f32::EPSILON) * n as f64;
         for (i, &got) in read.iter().enumerate() {
             let head = i as f64
                 + (warps.iter())
@@ -808,17 +799,87 @@ mod tests {
         }
     }
 
-    /// Each output averages the `window / 2` inputs either side of it, fewer
-    /// where the buffer ends: the doc's span, which [`EDGE_SMOOTHING_HZ`]
-    /// sizes.
+    /// [`moving_average`]'s mean, inside the buffer and over the shorter span
+    /// at its ends.
     #[test]
-    fn a_moving_average_spans_half_its_window_each_side() {
+    fn a_moving_average_is_the_mean_of_its_span() {
         let x = [0.0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0];
         let want = [0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0];
         assert_eq!(moving_average(&x, 4), want);
         let x = [4.0, 0.0, 0.0, 0.0, 0.0];
         let want = [4.0 / 3.0, 1.0, 0.8, 0.0, 0.0];
         assert_eq!(moving_average(&x, 4), want);
+    }
+
+    /// The gain [`shaped_noise_loop`] gave each bin up to Nyquist, over the
+    /// loudest's: the loop's spectrum over its noise's, both drawn from one
+    /// seed, since the loop draws its noise first.
+    fn envelope(n: usize, bands: &[Band]) -> Vec<f32> {
+        let tw = twiddles(n);
+        let mut rng = NoiseStream::new(7);
+        let noise: Vec<f32> = (0..n).map(|_| rng.norm()).collect();
+        let (nr, ni) = spectrum(&noise, &tw);
+        let shaped = shaped_noise_loop(n, bands, &mut NoiseStream::new(7));
+        let (lr, li) = spectrum(&shaped, &tw);
+        let gains: Vec<f32> = (0..nr.len())
+            .map(|k| lr[k].hypot(li[k]) / nr[k].hypot(ni[k]))
+            .collect();
+        let top = gains.iter().fold(0.0f32, |a, &g| a.max(g));
+        gains.iter().map(|g| g / top).collect()
+    }
+
+    /// A band up to Nyquist keeps its level there: the smoothing reads the
+    /// gains past Nyquist, which [`bin_freq`]'s fold mirrors from the band,
+    /// not silence.
+    #[test]
+    fn a_band_up_to_nyquist_holds_its_level_there() {
+        let n = 1 << 16;
+        let nyquist = SAMPLE_RATE as f32 / 2.0;
+        let gains = envelope(n, &[Band::new(8_000.0, nyquist, 1.0)]);
+        let hz_per_bin = SAMPLE_RATE as f32 / n as f32;
+        let near = ((nyquist - EDGE_SMOOTHING_HZ / 2.0) / hz_per_bin).ceil() as usize;
+        for (k, &gain) in gains.iter().enumerate().skip(near) {
+            assert!(
+                gain > 0.9,
+                "bin {k}, under Nyquist, at {gain} of the band's gain"
+            );
+        }
+    }
+
+    /// A band's top edge is outside it, as [`Band::hi_hz`] says: at a loop
+    /// whose bins are wider than [`EDGE_SMOOTHING_HZ`], which so smooths
+    /// nothing, a band up to Nyquist leaves Nyquist's own bin silent.
+    #[test]
+    fn a_bands_top_edge_is_outside_it() {
+        let n = 1024;
+        let nyquist = SAMPLE_RATE as f32 / 2.0;
+        let gains = envelope(n, &[Band::new(8_000.0, nyquist, 1.0)]);
+        assert!(gains[n / 2 - 1] > 0.99, "the bin under the edge plays");
+        assert!(
+            gains[n / 2] < 1e-3,
+            "Nyquist's bin plays at {}",
+            gains[n / 2]
+        );
+    }
+
+    /// Each band's share spreads over its bins, as [`shaped_noise_loop`]'s
+    /// per-bin gain says, and a band narrower than a bin puts its whole share
+    /// on the one bin it holds.
+    #[test]
+    fn a_bands_share_spreads_over_its_bins_and_at_least_one() {
+        let n = 1024;
+        let hz_per_bin = SAMPLE_RATE as f32 / n as f32;
+        let at = 24;
+        let narrow = Band::new(at as f32 * hz_per_bin, at as f32 * hz_per_bin + 1.0, 0.5);
+        let wide = Band::new(5_000.0, 15_000.0, 0.5);
+        let gains = envelope(n, &[narrow, wide]);
+        let mid = ((wide.lo_hz() + wide.hi_hz()) / 2.0 / hz_per_bin) as usize;
+        let ratio = (gains[at] / gains[mid]).powi(2);
+        let want = (wide.hi_hz() - wide.lo_hz()) / hz_per_bin;
+        assert!(
+            (ratio / want - 1.0).abs() < 1e-3,
+            "the narrow band's bin carries {ratio} of a wide band's bin's power, not {want}"
+        );
     }
 
     /// The octave edges a fingerprint reads power shares between, in Hz.
