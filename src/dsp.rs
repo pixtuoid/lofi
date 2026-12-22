@@ -82,6 +82,18 @@ pub(crate) fn power<T: Copy + Into<f64>>(buf: &[T], sr: u32, hz: f64) -> f64 {
     s1 * s1 + s2 * s2 - c * s1 * s2
 }
 
+/// `buf` under a Hann window, whose side lobes fall from -31.5 dB at about
+/// 18 dB an octave
+/// (<https://ccrma.stanford.edu/~jos/sasp/Hann_Hanning_Raised_Cosine.html>):
+/// a rectangular one's leak a loud partial or band into a quiet one.
+#[cfg(test)]
+pub(crate) fn hann<T: Copy + Into<f64>>(buf: &[T]) -> Vec<f64> {
+    let step = std::f64::consts::TAU / buf.len() as f64;
+    (buf.iter().enumerate())
+        .map(|(i, &x)| x.into() * (0.5 - 0.5 * (step * i as f64).cos()))
+        .collect()
+}
+
 /// ⌊2⁶⁴/φ⌋, φ the golden ratio: splitmix64's increment.
 const GOLDEN_GAMMA: u64 = 0x9e37_79b9_7f4a_7c15;
 const SPLITMIX64_M1: u64 = 0xbf58_476d_1ce4_e5b9;

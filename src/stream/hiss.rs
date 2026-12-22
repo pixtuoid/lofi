@@ -189,7 +189,7 @@ impl Hiss {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dsp::{SAMPLE_RATE, band_energy_share, lowpass};
+    use crate::dsp::{SAMPLE_RATE, band_energy_share, hann, lowpass};
     use crate::synth::HISS_HZ;
 
     /// The centre of the third octave `k` steps from 1 kHz's, `1000·2^(k/3)` Hz.
@@ -198,13 +198,10 @@ mod tests {
     }
 
     /// `buf`'s level in the third octave at `k`, in dB over its 1 kHz one's,
-    /// under a Hann window: a rectangular one leaks the passband's edges into
-    /// the stopband far above [`STOPBAND_DB`].
+    /// under [`hann`]: a rectangular window leaks the passband's edges into the
+    /// stopband far above [`STOPBAND_DB`].
     fn levels(buf: &[f64], ks: &[i32]) -> Vec<f64> {
-        let n = buf.len() as f64;
-        let windowed: Vec<f32> = (buf.iter().enumerate())
-            .map(|(i, &v)| (v * (0.5 - 0.5 * (TAU * i as f64 / n).cos())) as f32)
-            .collect();
+        let windowed: Vec<f32> = hann(buf).into_iter().map(|v| v as f32).collect();
         let edge = 2f32.powf(1.0 / 6.0);
         let share = |k| {
             f64::from(band_energy_share(
@@ -217,6 +214,31 @@ mod tests {
         ks.iter()
             .map(|&k| 10.0 * (share(k) / reference).log10())
             .collect()
+    }
+
+    #[test]
+    fn the_kernel_is_scipys_kaiser_windowed_sinc() {
+        // SciPy 1.18.1's, its taps rounded up to odd:
+        //   n, beta = kaiserord(80, 200 / 22050)
+        //   firwin(n | 1, 3800, window=("kaiser", beta), fs=44100)
+        const TAPS: usize = 1109;
+        const FROM_CENTRE: [(usize, f64); 5] = [
+            (0, 0.17233568117038575),
+            (1, 0.16403700032335775),
+            (100, -0.0018896612936077372),
+            (300, -0.0002683005587838659),
+            (554, -1.530449132734408e-06),
+        ];
+        // f64's rounding, far under the last tap
+        const TOLERANCE: f64 = 1e-12;
+        let taps = kernel(3800.0, 44_100);
+        assert_eq!(taps.len(), TAPS);
+        for (k, want) in FROM_CENTRE {
+            for at in [TAPS / 2 - k, TAPS / 2 + k] {
+                let got = taps[at];
+                assert!((got - want).abs() < TOLERANCE, "tap {at}: {got} vs {want}");
+            }
+        }
     }
 
     #[test]
