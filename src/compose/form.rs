@@ -1195,28 +1195,33 @@ mod tests {
 
     #[test]
     fn songs_span_a_form_only_where_one_mutes_and_one_fades_or_filters() {
-        let whole = Form::plain();
+        let phrase = bars(PHRASE_BARS);
+        // a hand-off mutes no layer, and an end with no edge fades or filters none
+        let mut whole = Form {
+            intro: End::Plain(phrase),
+            phrases: PLAIN_PHRASES - 2,
+            outro: Outro::Ends(End::Plain(phrase)),
+            ..Form::plain()
+        };
+        whole.plays[7].set_chair(Chair::Second);
         let mut mutes = whole.clone();
         mutes.plays[7].set(Layer::Drums, false);
-        let faded = End::Edged(bars(PHRASE_BARS), Edge::Fade);
-        let part = |intro, outro| {
-            Form::new(
-                intro,
-                Plays::ALL,
-                1,
-                outro,
-                false,
-                vec![Plays::ALL; 2 * PHRASE_BARS],
-            )
+        let faded = End::Edged(phrase, Edge::Fade);
+        let fades_in = Form {
+            intro: faded,
+            ..whole.clone()
         };
-        let fades_in = part(faded, Outro::Ends(End::Cold));
-        let fades_out = part(End::Cold, Outro::Ends(faded));
+        let fades_out = Form {
+            outro: Outro::Ends(faded),
+            ..whole.clone()
+        };
         let dips = Form {
             dip: true,
             ..whole.clone()
         };
 
         for edged in [&fades_in, &fades_out, &dips] {
+            // two of each: a second one must not cancel the first
             assert_eq!(
                 spans_a_form([&mutes, &mutes, edged, edged]),
                 Ok(()),
