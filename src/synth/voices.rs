@@ -379,7 +379,8 @@ const GUITAR_HIGH_BAND: (f32, f32) = (2000.0, 6000.0);
 /// Where the pick strikes, as a share of the string from the bridge: about
 /// where a picking hand rests (opinion).
 const GUITAR_PICK_AT: f32 = 0.15;
-/// How long the hand takes to stop the string when the note ends (opinion).
+/// How long before its note's end the hand starts to stop the string, which
+/// it has stopped by then (opinion).
 const GUITAR_MUTE_S: f32 = 0.05;
 /// The least fraction of a sample the tuning allpass delays: at no delay it is
 /// a pole-zero cancellation, which round-off breaks, so its delays lie wholly
@@ -580,7 +581,10 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
 /// one value across the register, where a real piano's rises away from its
 /// middle (opinion: the comp plays near the middle).
 const PIANO_B: f32 = 5e-4;
-/// Where the hammer strikes, as a share of the string from its end (opinion).
+/// Where the hammer strikes, as a share of the string from its end: "in the
+/// bass is a little less than 1/8", and nearer the end up the keys
+/// (<https://www.speech.kth.se/music/5_lectures/conklin/whereshould.html>),
+/// one value for every key (opinion: the comp plays near the middle).
 const PIANO_STRIKE_AT: f32 = 0.125;
 /// The hammer's felt as a spring, its force `Q₀xᵖ` at a compression `x`:
 /// `p = 3.7 + 0.015n` on key `n`
@@ -615,8 +619,8 @@ const PIANO_FALL_DB_S: f32 = -12.5;
 const PIANO_AFTERSOUND_DB: f32 = -12.0;
 const PIANO_AFTERSOUND_FALL: f32 = 0.25;
 const PIANO_UNISON_CENTS: f32 = 2.0;
-/// How long the damper takes to stop the strings when the key is let go
-/// (opinion).
+/// How long before its note's end the damper falls on the strings, which it
+/// has stopped by then (opinion).
 const PIANO_DAMPER_S: f32 = 0.1;
 /// The piano's level, which puts its part as loud as the keys part on the EP.
 const PIANO_LEVEL: f32 = 0.84;
@@ -993,7 +997,7 @@ impl Instrument {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dsp::power;
+    use crate::dsp::{hann, power};
     use crate::synth::{AUDIBLE_STEP_DB, ROLLOFF_HZ, n_samples, onset};
 
     /// A guitar's low open string.
@@ -1012,25 +1016,19 @@ mod tests {
     }
 
     /// How fast `note`'s partial at `hz` falls over `span_s`, in dB a second:
-    /// the least-squares slope of its level over 50 ms windows, each under a
-    /// Hann window, whose side lobes fall from -31.5 dB at about 18 dB an
-    /// octave (<https://ccrma.stanford.edu/~jos/sasp/Hann_Hanning_Raised_Cosine.html>),
-    /// so a louder partial's leakage stays under one sixty dB down.
+    /// the least-squares slope of its level over 50 ms spans, each under
+    /// [`hann`], so a louder partial's leakage stays under one sixty dB down.
     fn fall_db_s(note: &[f32], hz: f64, span_s: (f32, f32)) -> f64 {
         const WINDOW_S: f32 = 0.05;
-        let db = |w: &[f32]| {
-            let n = w.len() as f32;
-            let hann: Vec<f32> = (w.iter().enumerate())
-                .map(|(i, &x)| x * (std::f32::consts::PI * i as f32 / n).sin().powi(2))
-                .collect();
-            10.0 * power(&hann, SAMPLE_RATE, hz).log10()
-        };
         let points: Vec<(f64, f64)> = (0..)
             .map(|k| span_s.0 + k as f32 * WINDOW_S)
             .take_while(|&t| t + WINDOW_S <= span_s.1)
             .map(|t| {
                 let w = &note[onset(t, SAMPLE_RATE)..onset(t + WINDOW_S, SAMPLE_RATE)];
-                (f64::from(t), db(w))
+                (
+                    f64::from(t),
+                    10.0 * power(&hann(w), SAMPLE_RATE, hz).log10(),
+                )
             })
             .collect();
         let n = points.len() as f64;
@@ -1481,20 +1479,22 @@ mod tests {
     /// (<https://ccrma.stanford.edu/~jos/pasp/Nonlinear_Spring_Model.html>),
     /// so its filter opens with the blow's velocity
     /// (<https://ccrma.stanford.edu/~jos/pasp/Commuted_Piano_Synthesis.html>).
-    /// A fiftieth's rise in the centroid, far past its rounding, shows the
-    /// filter opening (opinion), on notes it opens over: one whose
-    /// fundamental the corner stays under at both blows, as C6's does, keeps
-    /// its partials' ratios to its fundamental's near the filter's slope.
+    /// The centroid's rise shows the filter opening, on notes it opens over:
+    /// one whose fundamental the corner stays under at both blows, as C6's
+    /// does, keeps its partials' ratios to its fundamental's near the filter's
+    /// slope.
     #[test]
     fn a_harder_piano_blow_sounds_brighter() {
         const NOTES: [u8; 2] = [48, 60];
         const SOFT: f32 = 0.3;
         const HARD: f32 = 0.9;
+        // far past the centroid's rounding (opinion)
+        const BRIGHTER: f32 = 1.02;
         for midi in NOTES {
             let centroid = |vel| crate::dsp::centroid_hz(&piano_note(midi, 1.0, vel, SAMPLE_RATE));
             let (soft, hard) = (centroid(SOFT), centroid(HARD));
             assert!(
-                hard > 1.02 * soft,
+                hard > BRIGHTER * soft,
                 "MIDI {midi}: {soft:.0} Hz at {SOFT}, {hard:.0} Hz at {HARD}"
             );
         }
