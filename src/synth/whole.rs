@@ -201,8 +201,9 @@ fn night_room_bed(loop_secs: f32, rng: &mut NoiseStream) -> Vec<f32> {
     // content leaves the discontinuity in place
     let mut buf = room_bed(n, n + f, rng);
     // the pre-roll continues the tail, but it and the head are unrelated
-    // noise, whose powers add, so an equal-power blend holds the level that a
-    // linear one dips
+    // noise, which a linear blend dips: "Uncorrelated signals are cross-faded
+    // using the so-called Equal Power Crossfade" (§1 of
+    // <https://dafx16.vut.cz/dafxpapers/16-DAFx-16_paper_07-PN.pdf>)
     for j in 0..f {
         let a = j as f32 / f as f32 * std::f32::consts::FRAC_PI_2;
         buf[j] = buf[n + j] * a.cos() + buf[j] * a.sin();
