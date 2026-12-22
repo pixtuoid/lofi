@@ -38,7 +38,7 @@ pub(super) fn ep_pluck_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> V
 
 /// One mode of the recorded kit's drum, as it rang there: at `db` re the
 /// body's loudest mode, whose `db` is 0, falling at `rate` a second. A hit
-/// rings it as a [`Partial`], at its [`Body`]'s level and pace.
+/// rings it as a [`Partial`], at its [`Body`]'s tune, level and pace.
 #[derive(Clone, Copy)]
 struct Mode {
     hz: f32,
@@ -152,7 +152,7 @@ fn choke(hit: &mut [f32], sr: u32) {
     }
 }
 
-/// A [`Mode`] at its hit's level and pace, as the second-order section a
+/// A [`Mode`] at its hit's tune, level and pace, as the second-order section a
 /// modal model gives each mode, in which "each second-order filter
 /// implements one ringing partial overtone in response to an excitation"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>): the
