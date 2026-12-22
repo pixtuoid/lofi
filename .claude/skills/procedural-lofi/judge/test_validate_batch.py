@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from validate_batch import Invalid, Takes, scored, validate
+from validate_batch import Invalid, Takes, validate
 
 # the takes `Batches` writes on both sides
 PAIRS = ["gen_hiphop_empty_hiphop_000.wav", "gen_sleep_busy_sleep_003.wav"]
@@ -48,11 +48,6 @@ class Batches(unittest.TestCase):
     def test_a_pair_whose_sides_differ_is_told_from_an_identical_one(self):
         write_wav(self.dir / "cand" / PAIRS[1], frames=9)
         self.assertEqual(validate(self.dir).differ, [PAIRS[1]])
-
-    def test_the_pairs_that_differ_are_scored_or_every_pair(self):
-        write_wav(self.dir / "cand" / PAIRS[1], frames=9)
-        takes = validate(self.dir)
-        self.assertEqual([scored(takes), scored(takes, every=True)], [[PAIRS[1]], PAIRS])
 
     def test_any_subset_of_takes_is_valid(self):
         for side in ("base", "cand"):

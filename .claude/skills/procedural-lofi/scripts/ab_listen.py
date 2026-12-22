@@ -39,7 +39,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "judge"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from record import RECORD, judged_pairs
-from validate_batch import NAME, Invalid, scored, take_of, validate
+from validate_batch import NAME, Invalid, take_of, validate
 from verdict import tail_p
 
 VERDICTS = ("cand", "base", "same")
@@ -139,7 +139,7 @@ def planned(batch, out, count, rng, drew=frozenset()):
         return None if at is None else (at, heard)
 
     pairs = []
-    fresh = [n for n in scored(takes) if n not in drew]
+    fresh = [n for n in takes.differ if n not in drew]
     for name, (at, heard) in islice(drawn(fresh, rng, placed), count):
         for side, (params, data) in zip(SIDES, heard):
             cut(params, data, at, out / side / name)

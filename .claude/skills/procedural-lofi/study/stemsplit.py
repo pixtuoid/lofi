@@ -18,7 +18,10 @@ from corpus import MANIFESTS, digest, verified
 from record import identity, sha256
 
 # what decides a stem's samples beside its audio: the code that splits it,
-# its settings with it, and the packages that code runs on
+# its settings with it, and the packages that code runs on. macOS's build isn't
+# among them, though its MetalPerformanceShadersGraph runs the split
+# (https://github.com/actions/runner-images/issues/14380), so after an update a
+# new take's stems are measured against references split before it
 SOURCES = (HERE / "separate.py", SKILL / "venvs" / "split" / "uv.lock")
 
 

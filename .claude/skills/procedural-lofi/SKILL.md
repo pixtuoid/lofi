@@ -42,9 +42,10 @@ The one law of the whole method:
 
 > **Measurement is the machine's ears; taste is the human's.** You (or your tooling)
 > cannot reliably *hear* whether it sounds good — you can only measure proxies (band
-> energies, onset rate, dB deltas) and drive them to a target. A human listens **once per
-> major revision** and gives a yes/no. Pick your measurable proxy carefully, iterate on it
-> alone, and hand over a finished audition — don't ask the human to babysit each tweak.
+> energies, onset rate, dB deltas), which say where a sound sits, never that it is good.
+> A human listens **once per major revision** and gives a yes/no. Pick your measurable
+> proxy carefully, close the gap it shows, and hand over a finished audition — don't ask
+> the human to babysit each tweak.
 
 ---
 
@@ -172,7 +173,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 
 | Want to change…            | Edit (all in `compose.rs` unless noted)                  |
 |----------------------------|----------------------------------------------------------|
-| what to work on next       | `study/score.sh TREE REFS OUT`'s scorecard, top layer first; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
+| what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
 | a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
 | the guitar's part (hand shapes, strum, pick) | `compose::guitar`'s rules and consts; its strum share and chances: `style.rs` |
@@ -186,7 +187,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | see the checklist below                                  |
 
-**Add-an-instrument checklist** (executed for the lead's instruments and the comp's guitar and piano — repeat verbatim):
+**Add-an-instrument checklist** (repeat verbatim), the timbre stage of AGENTS.md's order ("Changing the sound"). Two steps reach past it: step 2's part writer belongs to the part stage, which sets step 1's level again, and step 3's weight only lets the instrument be heard until the arrangement stage sets it:
 1. Write the voice as a pure note fn in `synth/voices.rs`, a `NoteVoice` rendered at the rate it
    is given, physics-first then tuned by ear/fingerprint (Phase 1-2 of this skill still apply).
    A comp's voice sets its level so its part plays as loud as its pool's first, as
@@ -204,8 +205,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    with it.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
    reads the new weight off its pool.
-5. Render the batch the judge scores (`cargo run --release --example lofi_audition -- --batch
-   judge`; `--engine whole --solo sparkle` isolates a lane) → `ab_judge.py` gates it → tighten
+5. Render the instrument's lane alone (`cargo run --release --example lofi_audition -- --engine whole
+   --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
+   scores (`cargo run --release --example lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
    or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
    the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo
    (`~/Developer/pixtuoid/lofi-listen/<change>`), and `ab_judge.py` gates the pair (its header holds FAD's blind
@@ -232,5 +234,5 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    ```
 
 Mix LANES stay instrument-blind (`stream::master::lane_gain` sees lanes, never voices; a
-consumer sets `Controls` and receives `Frame`s) — a lane is a busy-ness ROLE, an instrument a
-timbre WITHIN it, which keeps "blend in another instrument" a minutes-scale edit, not a design cycle.
+consumer sets `Controls` and receives `Frame`s) — a lane is a busy-ness ROLE, whatever instrument
+a song draws for it.

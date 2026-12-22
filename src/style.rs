@@ -10,7 +10,7 @@ use crate::compose::{
     HarmonyStyle, Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart,
     SLEEP_GROOVE, Spread, Voicing, Writing,
 };
-use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
+use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written, sounded and staged with. Its
 /// records are `static`s, so a style is its record: "All references and raw
@@ -173,19 +173,25 @@ pub(crate) static HIPHOP: Style = Style {
             h3: 0.08,
             gain: 1.0,
         },
-        sparkle: NoteRecipe {
+        sparkle: Recipe {
             cutoff_hz: 3200.0,
+            drive: DRIVE,
             peak: 0.6,
         },
-        comp: NoteRecipe {
+        comp: Recipe {
             cutoff_hz: 2400.0,
+            drive: DRIVE,
             peak: 0.8,
         },
-        bass: NoteRecipe {
+        // the tape barely drives a line, whose voice sounds the playlist's
+        // lines' harmonics itself: the shared drive's tanh wrote a 3rd over
+        // them (`a_lines_tape_adds_little_third`)
+        bass: Recipe {
             cutoff_hz: 900.0,
+            drive: 0.3,
             peak: 0.886,
         },
-        drums: HitRecipe {
+        drums: Recipe {
             cutoff_hz: 6500.0,
             drive: 2.2,
             peak: 0.861,
@@ -198,7 +204,7 @@ pub(crate) static HIPHOP: Style = Style {
         [0.5419, 0.7848],
         [0.5469, 0.5642],
         [3.2154, 0.5857],
-        [1.0141, 0.7346],
+        [1.2290, 0.7642],
     ],
 };
 
@@ -265,22 +271,25 @@ pub(crate) static SLEEP: Style = Style {
             h3: 0.05,
             gain: 0.8,
         },
-        sparkle: NoteRecipe {
+        sparkle: Recipe {
             cutoff_hz: 2800.0,
+            drive: DRIVE,
             peak: 0.5,
         },
-        comp: NoteRecipe {
+        comp: Recipe {
             cutoff_hz: 2000.0,
+            drive: DRIVE,
             peak: 0.7,
         },
         // a held tone holds more loudness to its peak than a pluck, so this
         // peak puts the lane at its whole-lane level
         // (`every_lane_plays_at_its_whole_lane_level`)
-        bass: NoteRecipe {
+        bass: Recipe {
             cutoff_hz: 700.0,
+            drive: DRIVE,
             peak: 0.68,
         },
-        drums: HitRecipe {
+        drums: Recipe {
             cutoff_hz: 6000.0,
             drive: 2.0,
             peak: 0.781,
