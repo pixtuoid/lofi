@@ -17,7 +17,7 @@ cargo-binstall = "latest"
 # tool-exact, as api/pixtuoid-lofi.txt is, since the listing is this tool's
 # output (opinion); bumped by hand with API_NIGHTLY, since no bot reads
 # mise.toml
-"cargo:cargo-public-api" = "0.52.0"
+"cargo:cargo-public-api" = "0.53.0"
 # runs the stdlib tests in CI's lint job, and the study's scripts in a shell
 # that activates mise, as their uvx already needs; the judge's venv and each
 # Modal image hold the version their pins allow
