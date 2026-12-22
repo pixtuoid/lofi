@@ -99,8 +99,8 @@ jobs:
       - run: just test
       # The judge runs on a Mac (`study/ab.sh`), in a venv `study/venv.sh` syncs
       # to judge-requirements.txt, so a lock bump that breaks it, a Dependabot
-      # PR's included, fails here once it is on main, before the next verdict.
-      # Only what touches it runs it, since it downloads the model.
+      # PR's included, fails here once it is on main. Only what touches it runs
+      # it, since it downloads the model.
       - if: runner.os == 'macOS'
         id: scope
         name: Whether this touches the judge's environment
