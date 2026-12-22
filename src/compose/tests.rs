@@ -1,7 +1,7 @@
 //! The seed-sweep property suite: frozen takes pin ONE realization
 //! (checksums); these pin the RULES — any seed must be musically well-formed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 use crate::score;
@@ -307,6 +307,25 @@ fn lead_voice_pools_are_style_curated() {
     );
 }
 
+/// A score shows its lead voice under a name no other voice takes, since
+/// lofi's tools count the voices a batch plays by name.
+#[test]
+fn each_lead_voice_shows_under_a_name_of_its_own() {
+    let mut voices = BTreeMap::new();
+    for style in STYLES {
+        for seed in 0..SWEEP {
+            let s = compose(style, seed);
+            let named = *voices.entry(s.lead_voice_name()).or_insert(s.lead_voice);
+            assert_eq!(
+                named,
+                s.lead_voice,
+                "two voices show as {:?}",
+                s.lead_voice_name()
+            );
+        }
+    }
+}
+
 #[test]
 fn lead_voice_distribution_tracks_the_draw_weights() {
     // hiphop p(Pluck)=0.35 / p(Kalimba)=0.25, sleep p(Vibraphone)=0.35; each band
@@ -430,9 +449,9 @@ fn every_seed_is_well_formed() {
             let (s, h) = composed(style, seed);
             assert_well_formed(&s, &h, seed);
             assert!(
-                (writing.bpm.base..=writing.bpm.hi()).contains(&s.bpm),
+                (writing.bpm.base..=writing.bpm.hi()).contains(&s.bpm()),
                 "{style:?} seed {seed}: bpm {}",
-                s.bpm
+                s.bpm()
             );
             for &Note { midi: note, .. } in &s.sparkle {
                 assert!(
