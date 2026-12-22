@@ -1,6 +1,6 @@
 //! [BS.1770-5](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-5-202311-I!!PDF-E.pdf)
 //! gated loudness of channels that play on repeat: the K-filter and the gating
-//! blocks both wrap, so the reading is the endlessly looping buffer's.
+//! blocks both wrap, so the loop's end cuts neither short.
 
 use std::f64::consts::PI;
 
@@ -102,9 +102,10 @@ pub fn channels(frames: &[Frame]) -> [Vec<f32>; 2] {
 
 /// The gated loudness of `channels`, played together as a loop at `sr`, in
 /// LKFS: each channel's K-weighted mean square summed in every block, with
-/// equation (4)'s weight of 1 for a left, right or centre channel. −∞ when no
+/// Table 3's weight of 1 for a left, right or centre channel. −∞ when no
 /// block passes the absolute gate. A mono lane heard from both speakers is
-/// `&[lane, lane]`.
+/// `&[lane, lane]`. The blocks step from the loop's first frame, so the reading
+/// depends on which frame that is.
 ///
 /// # Panics
 ///

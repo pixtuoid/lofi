@@ -741,7 +741,7 @@ impl Room {
 mod tests {
     use super::*;
     use crate::Controls;
-    use crate::compose::{DrumKind, Hit, Kit, spans_a_form};
+    use crate::compose::{Chair, DrumKind, Hit, Kit, spans_a_form};
     use crate::dsp::{SAMPLE_RATE, band_energy_share};
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
@@ -842,7 +842,7 @@ mod tests {
         match Chain::new(
             score.staging(lane),
             lane,
-            &part(&score, lane),
+            &part(&score, lane, Chair::First),
             len,
             &[],
             &automation,
@@ -983,7 +983,7 @@ mod tests {
             let chain = Chain::new(
                 score.staging(lane),
                 lane,
-                &part(&score, lane),
+                &part(&score, lane, Chair::First),
                 1,
                 &[],
                 &automation,

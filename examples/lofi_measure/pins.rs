@@ -8,11 +8,10 @@ use std::num::NonZero;
 use std::ops::Range;
 use std::thread;
 
+use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{
-    self, LUFS_SEEDS, Lane, PLATE_SEEDS, PLATE_TIERS, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD, median,
-    mono_lufs,
+    self, LUFS_SEEDS, Lane, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD, median, mono_lufs,
 };
-use pixtuoid_lofi::{Controls, Frame};
 
 use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, STYLES, Tier, lane_gains};
 use crate::{frames_lufs, parse, staging};
@@ -25,8 +24,7 @@ pub(crate) fn print() {
     staging::print();
 }
 
-/// The whole-lane batch `--tier` and `--style` select over [`LUFS_SEEDS`], as
-/// the flags select it.
+/// The whole-lane batch `--tier` and `--style` select.
 fn batch(tier: Tier, style: &str) -> Batch {
     let args = [
         "--engine".into(),
@@ -35,10 +33,6 @@ fn batch(tier: Tier, style: &str) -> Batch {
         tier.name().into(),
         "--style".into(),
         style.into(),
-        "--start".into(),
-        LUFS_SEEDS.start.to_string(),
-        "--seeds".into(),
-        (LUFS_SEEDS.end - LUFS_SEEDS.start).to_string(),
     ];
     parse(args.into_iter()).expect("a pinned row's flags parse")
 }
@@ -117,21 +111,12 @@ fn safe_lufs(take: &[Frame]) -> f64 {
 }
 
 /// The plate's sends: the send that puts each wet lane's return as far
-/// under its dry lane on the fold as `plate.rs` asks, from its return at
-/// unity, the median over [`PLATE_SEEDS`] in both styles.
+/// under its dry lane on the fold as `plate.rs` asks, from the median of its
+/// returns at unity.
 fn plate() {
-    println!("// the plate's sends, each from its return at unity over PLATE_SEEDS");
-    for (lane, intensity) in PLATE_TIERS {
+    println!("// the plate's sends, each from its return at unity");
+    for (lane, gaps) in audition::returns_under() {
         let (held, under) = audition::plate_wet(lane).expect("a wet lane sends");
-        let mut gaps = Vec::new();
-        for (_, daylight) in STYLES {
-            let controls = Controls::default()
-                .with_daylight(daylight)
-                .with_intensity(intensity);
-            gaps.extend(over(PLATE_SEEDS, |seed| {
-                audition::return_under(seed, controls, lane)
-            }));
-        }
         let gap = median(gaps);
         println!(
             "{}_SEND_DB: {:.1}, // held {held:.1}; at unity its return reads {gap:.2} LU under its dry lane, for {under}",

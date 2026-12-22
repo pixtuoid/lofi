@@ -159,10 +159,25 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     (re, im)
 }
 
-/// How far under `lane` its plate return at unity reads on the fold, in LU, as
-/// `seed`'s first song plays the two under `controls`: over the song's second
-/// phrase, the first one its own tails ring into.
-pub fn return_under(seed: u64, controls: Controls, lane: Lane) -> f64 {
+/// How far under each wet lane its plate return at unity reads on the fold, in
+/// LU, a reading each of [`PLATE_SEEDS`] in both styles, at the lane's
+/// intensity in [`PLATE_TIERS`]: what the plate's sends are set from.
+pub fn returns_under() -> [(Lane, Vec<f64>); PLATE_TIERS.len()] {
+    PLATE_TIERS.map(|(lane, intensity)| {
+        let read = [1.0, 0.0].into_iter().flat_map(|daylight| {
+            let controls = Controls::default()
+                .with_daylight(daylight)
+                .with_intensity(intensity);
+            PLATE_SEEDS.map(move |seed| return_under(seed, controls, lane))
+        });
+        (lane, read.collect())
+    })
+}
+
+/// How far under `lane` its plate return at unity reads, as `seed`'s first
+/// song plays the two under `controls`: over the song's second phrase, the
+/// first one its own tails ring into.
+fn return_under(seed: u64, controls: Controls, lane: Lane) -> f64 {
     let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
     let (dry, wet) = lane_and_return(seed, 0, controls, lane, 2 * phrase);
     mono_lufs(&dry[phrase..]) - mono_lufs(&fold(&wet)[phrase..])
@@ -195,12 +210,12 @@ pub const STAGING_SEEDS: Range<u64> = 0..256;
 
 /// The seeds the plate's sends were measured over, in both styles, each
 /// seed's first song.
-pub const PLATE_SEEDS: Range<u64> = 0..6;
+const PLATE_SEEDS: Range<u64> = 0..6;
 
 /// Each wet lane and the intensity its return is read at, the commit that set
 /// the sends': the pad and comp at pixtuoid's Moderate, and the lead at its
 /// Empty, where the comp and drums rest.
-pub const PLATE_TIERS: [(Lane, f32); 3] = [
+const PLATE_TIERS: [(Lane, f32); 3] = [
     (Lane::Pad, TIER_INTENSITIES[1]),
     (Lane::Comp, TIER_INTENSITIES[1]),
     (Lane::Sparkle, TIER_INTENSITIES[0]),
@@ -354,19 +369,11 @@ mod tests {
             Lane::ALL.map(|lane| PLATE_TIERS.iter().any(|&(wet, _)| wet == lane)),
             "a lane sends that no reading set, or a wet one is dry"
         );
-        for (lane, intensity) in PLATE_TIERS {
+        for (lane, gaps) in returns_under() {
             let (_, under) = plate_wet(lane).expect("a wet lane sends");
             // the gain a song's lane goes in at, not `wet`'s dB behind it
             let send = 20.0 * plate::send(lane).expect("a wet lane sends").log10();
-            let read: Vec<f64> = [0.0, 1.0]
-                .into_iter()
-                .flat_map(|daylight| {
-                    let controls = Controls::default()
-                        .with_daylight(daylight)
-                        .with_intensity(intensity);
-                    PLATE_SEEDS.map(move |seed| return_under(seed, controls, lane) - send)
-                })
-                .collect();
+            let read: Vec<f64> = gaps.into_iter().map(|gap| gap - send).collect();
             assert!(
                 read.iter().all(|gap| gap.is_finite()),
                 "a silent {}: {read:.2?}",

@@ -47,9 +47,9 @@ pub(crate) fn send(lane: Lane) -> Option<f64> {
     wet(lane).map(|(db, _)| super::gain_of_db(db))
 }
 
-/// The rate Table 1's lengths and Table 2's taps are counted at: "Sample
-/// rate F s = 29761 Hz". Every length and tap scales from it to the song's
-/// rate, as the paper's ports do.
+/// The rate Fig. 1's lengths and Table 2's taps are counted at, Table 1's
+/// "Sample rate F s = 29761 Hz". Every length and tap scales from it to the
+/// song's rate.
 const DATTORRO_HZ: f64 = 29_761.0;
 
 /// How long the plate takes to fall 60 dB, from which its decay comes.
@@ -65,8 +65,8 @@ pub(crate) const PLATE_PREDELAY_S: f32 = 0.02;
 const DECAY_DIFFUSION_2_OVER_DECAY: f64 = 0.15;
 const DECAY_DIFFUSION_2_RANGE: (f64, f64) = (0.25, 0.5);
 
-/// Where the tank's damping one-pole sits: Dattorro's `damping` of about
-/// 0.5 at 44.1 kHz, so the tail darkens as it rings. Opinion.
+/// Where the tank's damping one-pole sits, so the tail darkens as it rings.
+/// Opinion: a `damping` of about 0.5 at 44.1 kHz, over Table 1's 0.0005.
 const PLATE_DAMPING_HZ: f32 = 5000.0;
 
 /// The return's high-pass: "Any reverb return HPF ≥300 Hz" (LOFI-BIBLE.md,
@@ -149,8 +149,7 @@ fn scaled(at: f64, sr: u32) -> usize {
     (at * f64::from(sr) / DATTORRO_HZ).round() as usize
 }
 
-/// A lattice all-pass, `w = x + g·d`, `y = d − g·w`, `d` being `w` delayed:
-/// flat in magnitude, so it diffuses without colouring.
+/// A lattice all-pass, `w = x + g·d`, `y = d − g·w`, `d` being `w` delayed.
 #[derive(Debug)]
 struct Allpass {
     line: DelayLine,

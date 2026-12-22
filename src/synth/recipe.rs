@@ -2,7 +2,7 @@
 
 use super::voices::{ChordTone, chord, drum_hit};
 use super::{NoteVoice, SR, bar_onset, onset};
-use crate::compose::{Hit, Kit, Lane, Note, Score, kicks};
+use crate::compose::{Chair, Hit, Kit, Lane, Note, Score, kicks};
 use crate::dsp::NoiseStream;
 
 /// Every recipe a style's lanes sound with: the ONE authority
@@ -99,7 +99,8 @@ pub(crate) enum Part<'a> {
     },
 }
 
-pub(crate) fn part(score: &Score, lane: Lane) -> Part<'_> {
+/// What `lane` of `score` plays in a bar its form puts in `chair`.
+pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
     let sound = &score.style.sound;
     match lane {
         Lane::Pad => Part::Chords {
@@ -114,8 +115,8 @@ pub(crate) fn part(score: &Score, lane: Lane) -> Part<'_> {
             sound,
         },
         Lane::Comp => Part::Notes {
-            events: &score.comp,
-            voice: score.comp_instrument.voice(),
+            events: &score.comps[chair as usize].notes,
+            voice: score.comps[chair as usize].instrument.voice(),
             recipe: |sound| sound.comp,
             sound,
         },
@@ -196,7 +197,7 @@ mod tests {
         for style in crate::style::STYLES {
             for seed in 0..8 {
                 let score = crate::compose::compose(style, seed);
-                let ducks = part(&score, Lane::Texture).ducks();
+                let ducks = part(&score, Lane::Texture, Chair::First).ducks();
                 match style.sound.bed {
                     Bed::Free => assert!(ducks.is_empty(), "{style:?} seed {seed}"),
                     Bed::Breathing => {
@@ -210,14 +211,15 @@ mod tests {
         }
     }
 
-    /// The lead and the comp play each note on the instrument their song drew,
-    /// whichever their pool holds.
+    /// The lead plays each note on the instrument its song drew, whichever its
+    /// pool holds and whichever chair the bar is in; the comp, in each chair,
+    /// that chair's notes on its instrument.
     #[test]
     fn a_part_plays_its_songs_instrument() {
         use crate::compose::{Instrument, compose};
         use crate::dsp::SAMPLE_RATE;
-        let plays = |score: &Score, lane, instrument: Instrument| {
-            let part = part(score, lane);
+        let plays = |score: &Score, lane, chair, instrument: Instrument| {
+            let part = part(score, lane, chair);
             let Part::Notes { events, .. } = part else {
                 panic!("{lane:?} plays notes");
             };
@@ -232,20 +234,80 @@ mod tests {
                     ..compose(style, 0)
                 };
                 let lane = Lane::Sparkle;
-                assert!(
-                    plays(&score, lane, instrument),
-                    "{style:?}'s {lane:?} left its {instrument:?}"
-                );
+                for chair in Chair::ALL {
+                    assert!(
+                        plays(&score, lane, chair, instrument),
+                        "{style:?}'s {lane:?} in {chair:?} left its {instrument:?}"
+                    );
+                }
             }
-            for &(instrument, _) in style.writing.comp.instruments {
-                let score = Score {
-                    comp_instrument: instrument,
-                    ..compose(style, 0)
-                };
+            let pool = style.writing.comp.instruments;
+            for (&(first, _), &(second, _)) in pool.iter().zip(pool.iter().cycle().skip(1)) {
+                let mut score = compose(style, 0);
+                for (comp, instrument) in score.comps.iter_mut().zip([first, second]) {
+                    comp.instrument = instrument;
+                }
                 let lane = Lane::Comp;
+                for (chair, instrument) in Chair::ALL.into_iter().zip([first, second]) {
+                    assert!(
+                        plays(&score, lane, chair, instrument),
+                        "{style:?}'s {lane:?} in {chair:?} left its {instrument:?}"
+                    );
+                    let Part::Notes { events, .. } = part(&score, lane, chair) else {
+                        panic!("{lane:?} plays notes");
+                    };
+                    assert!(
+                        std::ptr::eq(events, score.comps[chair as usize].notes.as_slice()),
+                        "{style:?}'s {lane:?} in {chair:?} plays another chair's notes"
+                    );
+                }
+            }
+        }
+    }
+
+    /// The stream builds each lane's chain from its first chair's part, so
+    /// both chairs of a lane read one recipe and one sound: a recipe a
+    /// chair's instrument moved would play through the first's chain.
+    #[test]
+    fn both_chairs_of_a_lane_read_one_recipe() {
+        use crate::compose::compose;
+        use crate::style::STYLES;
+        for style in STYLES {
+            let score = compose(style, 0);
+            for lane in Lane::ALL {
+                let [first, second] = Chair::ALL.map(|chair| part(&score, lane, chair));
+                let one = match (&first, &second) {
+                    (
+                        Part::Notes { recipe, sound, .. },
+                        Part::Notes {
+                            recipe: other,
+                            sound: its,
+                            ..
+                        },
+                    ) => {
+                        std::ptr::eq(*sound, *its)
+                            && STYLES.iter().all(|s| recipe(&s.sound) == other(&s.sound))
+                    }
+                    (
+                        Part::Hits { recipe, sound, .. },
+                        Part::Hits {
+                            recipe: other,
+                            sound: its,
+                            ..
+                        },
+                    ) => {
+                        std::ptr::eq(*sound, *its)
+                            && STYLES.iter().all(|s| recipe(&s.sound) == other(&s.sound))
+                    }
+                    (Part::Chords { sound, .. }, Part::Chords { sound: its, .. })
+                    | (Part::Bed { sound, .. }, Part::Bed { sound: its, .. }) => {
+                        std::ptr::eq(*sound, *its)
+                    }
+                    _ => false,
+                };
                 assert!(
-                    plays(&score, lane, instrument),
-                    "{style:?}'s {lane:?} left its {instrument:?}"
+                    one,
+                    "{style:?}'s {lane:?} reads another recipe in its second chair"
                 );
             }
         }
@@ -257,7 +319,7 @@ mod tests {
         use crate::dsp::SAMPLE_RATE;
         let score = crate::compose::compose(&crate::style::HIPHOP, 0);
         assert_ne!(score.kit, Kit::UNIT, "seed 0 draws the voices' own kit");
-        let drums = part(&score, Lane::Drums);
+        let drums = part(&score, Lane::Drums, Chair::First);
         for (i, h) in score.drums.iter().enumerate() {
             let hit = |kit| drum_hit(&mut NoiseStream::new(5), h.kind, kit, SAMPLE_RATE);
             let (played, _) = drums.note(i, &mut NoiseStream::new(5), SAMPLE_RATE);
