@@ -1,5 +1,5 @@
 //! The procedural sound recipes. Every constant is an owner-ratified value:
-//! change it through an A/B batch (`examples/lofi_audition.rs`) and
+//! change it through an A/B batch (`lofi_audition`, in `tools/`) and
 //! `ab_judge.py`'s verdict, which the commit records. The voices render into
 //! mono f32 buffers, never inside an audio callback, since callers render
 //! ahead: a voice renders one note at the rate it is given as the engine

@@ -34,12 +34,12 @@ fmt-check:
 clippy:
     cargo clippy --workspace --all-targets -- -D warnings
 
-# The public docs, then every item's and every example's: rustdoc resolves a
-# link only on an item it renders
-[doc('The public docs, then every item and example, warnings as errors')]
+# The public docs, then every item's, every tool's and every example's: rustdoc
+# resolves a link only on an item it renders
+[doc('The public docs, then every item, tool and example, warnings as errors')]
 doc:
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --lib --examples
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --lib --bins --examples
 
 # The public API, `#[doc(hidden)]` items aside (AGENTS.md), as a listing a PR's
 # diff shows at review time; release-plz's semver check reports "in the release
@@ -73,7 +73,7 @@ test:
     set -uo pipefail
     failed=0
     cargo nextest run --workspace --all-targets --no-fail-fast || failed=1
-    cargo test --doc || failed=1
+    cargo test --workspace --doc || failed=1
     exit "$failed"
 
 # Cargo.toml's rust-version, checked as the Cargo book's CI guide checks it

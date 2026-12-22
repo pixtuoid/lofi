@@ -15,14 +15,14 @@ RENDER = Path(__file__).resolve().parent / "render.sh"
 # binary that says it renders, then waits to be let through
 CARGO = """#!/bin/sh
 sleep 60 >/dev/null 2>&1 &
-mkdir -p target/release/examples
-cat >target/release/examples/lofi_audition <<'END'
+mkdir -p target/release
+cat >target/release/lofi_audition <<'END'
 #!/bin/sh
 mkdir -p "$4"
 echo render >>"$RENDERS"
 until [ -e "$LET" ]; do sleep 0.1; done
 END
-chmod +x target/release/examples/lofi_audition
+chmod +x target/release/lofi_audition
 """
 SOON_S = 20
 
