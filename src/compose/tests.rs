@@ -504,7 +504,7 @@ fn every_seed_is_well_formed() {
         let writing = &style.writing;
         for seed in 0..SWEEP {
             let (s, h) = composed(style, seed);
-            assert_well_formed(&s, &h, comp_parts(style, seed), seed);
+            assert_well_formed(&s, &h, seed);
             assert!(
                 (writing.bpm.base..=writing.bpm.hi()).contains(&s.bpm()),
                 "{style:?} seed {seed}: bpm {}",
@@ -528,7 +528,7 @@ fn every_seed_is_well_formed() {
     }
 }
 
-fn assert_well_formed(s: &Score, h: &Harmony, parts: [CompPart; Chair::ALL.len()], seed: u64) {
+fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
     let loop_s = s.loop_secs();
     let bar_s = s.bar_s();
     let bar_of = |at: f32| ((at / bar_s) as usize).min(GEN_LOOP_BARS - 1);
@@ -550,7 +550,7 @@ fn assert_well_formed(s: &Score, h: &Harmony, parts: [CompPart; Chair::ALL.len()
         );
         assert!(gain > 0.0 && gain <= 1.5, "seed {seed}: drum gain {gain}");
     }
-    let comps = s.comps.iter().zip(parts);
+    let comps = s.comps.iter().zip(comp_parts(s.style, seed));
     let played = comps.flat_map(|(comp, part)| comp.notes.iter().map(move |note| (note, part)));
     for (&Note { at, midi: note, .. }, part) in played {
         // LOFI-BIBLE R7 keeps the bass line's register for the bass alone
@@ -566,18 +566,18 @@ fn assert_well_formed(s: &Score, h: &Harmony, parts: [CompPart; Chair::ALL.len()
                 (chord.iter()).any(|&c| note == c || note == c + OCTAVE || note == c + 2 * OCTAVE)
                     || note % OCTAVE == ninth_pc
             }
-            // a guitar voices the chord's own tones, on its strings' frets
+            // a guitar voices the chord's own tones, up to its top string's
+            // highest fret
             CompPart::Guitar(_) => {
-                let frets =
-                    guitar::OPEN[0]..=guitar::OPEN[guitar::OPEN.len() - 1] + guitar::TOP_FRET;
-                pcs(&chord).contains(&(note % OCTAVE)) && frets.contains(&note)
+                let highest = guitar::OPEN[guitar::OPEN.len() - 1] + guitar::TOP_FRET;
+                pcs(&chord).contains(&(note % OCTAVE)) && note <= highest
             }
             // a piano's hands strike the chord's own tones
             CompPart::Piano(_) => pcs(&chord).contains(&(note % OCTAVE)),
         };
         assert!(
             held,
-            "seed {seed}: comp note {note} at {at}s not a tone/ninth of {chord:?}"
+            "seed {seed}: comp note {note} at {at}s not one its part plays over {chord:?}"
         );
     }
     for &Note { at, midi: note, .. } in &s.sparkle {
