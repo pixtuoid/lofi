@@ -319,8 +319,8 @@ class Scorecard(unittest.TestCase):
                     committed = Path(tmp, "targets.json")
                     entry = {**held, **other, "layers": {}}
                     committed.write_text(json.dumps({"sleep": entry}))
-                    for file, held in files.items():
-                        Path(tmp, file).write_text(json.dumps(held))
+                    for file, rows in files.items():
+                        Path(tmp, file).write_text(json.dumps(rows))
                     with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "targets.sh"):
                         main([args[0], tmp, *args[1:], "sleep"])
 

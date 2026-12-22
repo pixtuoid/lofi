@@ -10,7 +10,11 @@ from concurrent.futures import ProcessPoolExecutor
 
 def own_numba_cache(caches):
     """Gives this worker a numba cache of its own, a directory in `caches`."""
-    # numba reads the variable once, as it loads
+    # a cached function keeps the directory it is decorated under, and numba reads
+    # the variable only as it loads and before it compiles, so one set between
+    # the two misses what is decorated first
+    # (https://github.com/numba/numba/blob/0.68.1/numba/core/caching.py#L717-L718,
+    # https://github.com/numba/numba/blob/0.68.1/numba/core/compiler.py#L393-L394)
     if "numba" in sys.modules:
         raise RuntimeError("numba loaded before its cache was set: load it in the function a worker runs")
     os.environ["NUMBA_CACHE_DIR"] = tempfile.mkdtemp(dir=caches)

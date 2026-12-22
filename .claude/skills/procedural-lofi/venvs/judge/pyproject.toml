@@ -26,9 +26,12 @@ exclude-newer = "1 week"
 # the one platform the judge runs on, its tests in CI included, so the lock
 # holds no other's packages
 environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
-# builds encodec, progressbar and wget, which have no wheel; bumped by hand,
-# since `uv lock --upgrade` moves only the lock, and Dependabot's uv parser
-# reads no such key
+# builds encodec, progressbar and wget, which have no wheel
+# (https://pypi.org/pypi/encodec/0.1.1/json,
+# https://pypi.org/pypi/progressbar/2.5/json and
+# https://pypi.org/pypi/wget/3.2/json); bumped by hand, since
+# `uv lock --upgrade` moves only the lock, and Dependabot's uv parser reads no
+# such key
 # (https://github.com/dependabot/dependabot-core/blob/main/uv/helpers/lib/parser.py)
 build-constraint-dependencies = [
     { requirement = "setuptools==84.2.1", hashes = [
