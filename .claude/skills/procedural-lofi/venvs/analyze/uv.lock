@@ -54,14 +54,12 @@ wheels = [
 
 [[package]]
 name = "audioop-lts"
-version = "0.2.2"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/38/53/946db57842a50b2da2e0c1e34bd37f36f5aadba1a929a3971c5d7841dbca/audioop_lts-0.2.2.tar.gz", hash = "sha256:64d0c62d88e67b98a1a5e71987b7aa7b5bcffc7dcee65b635823dbdd0a8dbbd0", size = 30686, upload-time = "2025-08-05T16:43:17.409Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/62/2b/5dec3d52558e34439534de42c0237fca1cbfecfc4c14955f26513624d38c/audioop_lts-0.3.0.tar.gz", hash = "sha256:6c639c6a4b28b164cf6fd382ad41e79b2795236c37a9a5fea5b53e1f3b2ad021", size = 30723, upload-time = "2026-12-15T19:21:51.994Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/de/d4/94d277ca941de5a507b07f0b592f199c22454eeaec8f008a286b3fbbacd6/audioop_lts-0.2.2-cp313-abi3-macosx_10_13_universal2.whl", hash = "sha256:fd3d4602dc64914d462924a08c1a9816435a2155d74f325853c1f1ac3b2d9800", size = 46523, upload-time = "2025-08-05T16:42:20.836Z" },
-    { url = "https://files.pythonhosted.org/packages/1b/83/ea581e364ce7b0d41456fb79d6ee0ad482beda61faf0cab20cbd4c63a541/audioop_lts-0.2.2-cp313-abi3-macosx_11_0_arm64.whl", hash = "sha256:9a13dc409f2564de15dd68be65b462ba0dde01b19663720c68c1140c782d1d75", size = 26997, upload-time = "2025-08-05T16:42:23.849Z" },
-    { url = "https://files.pythonhosted.org/packages/58/a7/0a764f77b5c4ac58dc13c01a580f5d32ae8c74c92020b961556a43e26d02/audioop_lts-0.2.2-cp313-cp313t-macosx_10_13_universal2.whl", hash = "sha256:73f80bf4cd5d2ca7814da30a120de1f9408ee0619cc75da87d0641273d202a09", size = 47096, upload-time = "2025-08-05T16:42:40.684Z" },
-    { url = "https://files.pythonhosted.org/packages/cb/6e/11ca8c21af79f15dbb1c7f8017952ee8c810c438ce4e2b25638dfef2b02c/audioop_lts-0.2.2-cp313-cp313t-macosx_11_0_arm64.whl", hash = "sha256:fbdd522624141e40948ab3e8cdae6e04c748d78710e9f0f8d4dae2750831de19", size = 27329, upload-time = "2025-08-05T16:42:42.987Z" },
+    { url = "https://files.pythonhosted.org/packages/da/fa/cc2891391d1aeea00193bb4832d8b064944fbd56240ecf70a50db2406682/audioop_lts-0.3.0-cp313-abi3-macosx_10_13_universal2.whl", hash = "sha256:f4190b382ac290b2a270c4544a98ec5dcedb89cee4547d6152dfcf146db10771", size = 49674, upload-time = "2026-12-15T19:21:00.472Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/e1/7259b5fadf63dc6c2699612660d06f3afd4267ee34fe7c336b619f1c6be3/audioop_lts-0.3.0-cp313-abi3-macosx_11_0_arm64.whl", hash = "sha256:e5edaedb91bbcfaf3086d6218cda2b10932707971226445a72004f0734dbd48d", size = 29358, upload-time = "2026-12-15T19:21:02.743Z" },
 ]
 
 [[package]]
