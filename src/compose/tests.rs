@@ -320,6 +320,11 @@ fn each_instrument_shows_under_a_name_of_its_own() {
         for seed in 0..SWEEP {
             let s = compose(style, seed);
             let [first, second] = s.comps.each_ref().map(|comp| comp.instrument);
+            assert_eq!(
+                s.second_comp_instrument_name().is_some(),
+                second != first,
+                "{style:?} seed {seed}: a second comp instrument goes unnamed"
+            );
             let parts = [
                 Some((s.lead_instrument_name(), s.lead_instrument)),
                 Some((s.comp_instrument_name(), first)),

@@ -115,8 +115,8 @@ pub(crate) static HIPHOP: Style = Style {
                 (LeadEntry::Body(PHRASE_BARS / 2), 1),
                 (LeadEntry::Body(PHRASE_BARS), 2),
             ],
-            // every lead stem LOFI-BIBLE R11 reads sits out part of the body
-            // (opinion)
+            // most of LOFI-BIBLE R11's lead stems play less of the body than a
+            // late entry alone leaves, so most songs rest it too (opinion)
             lead_rest_p: 0.75,
         },
     },
