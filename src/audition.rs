@@ -24,6 +24,9 @@ pub fn lane_noise(seed: u64) -> [crate::dsp::NoiseStream; Lane::ALL.len()] {
     Lane::ALL.map(|_| noise.fork())
 }
 
+/// Each style's name, paired with a daylight that plays it.
+pub const STYLES: [(&str, f32); 2] = [(HIPHOP.name, 1.0), (SLEEP.name, 0.0)];
+
 /// `score` as a room whose drums don't sound plays it.
 pub fn unbeaten(score: &Score) -> Score {
     score.unbeaten()
@@ -34,6 +37,7 @@ use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
 use crate::stream::schedule::lane_and_return;
+use crate::style::{HIPHOP, SLEEP};
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played
@@ -160,11 +164,11 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
 }
 
 /// How far under each wet lane its plate return at unity reads on the fold, in
-/// LU, a reading each of [`PLATE_SEEDS`] in both styles, at the lane's
-/// intensity in [`PLATE_TIERS`]: what the plate's sends are set from.
+/// LU, a reading each of `PLATE_SEEDS` in each of [`STYLES`], at the lane's
+/// intensity in `PLATE_TIERS`: what the plate's sends are set from.
 pub fn returns_under() -> [(Lane, Vec<f64>); PLATE_TIERS.len()] {
     PLATE_TIERS.map(|(lane, intensity)| {
-        let read = [1.0, 0.0].into_iter().flat_map(|daylight| {
+        let read = STYLES.into_iter().flat_map(|(_, daylight)| {
             let controls = Controls::default()
                 .with_daylight(daylight)
                 .with_intensity(intensity);
@@ -208,13 +212,12 @@ pub const LUFS_SEEDS: Range<u64> = 0..24;
 /// loudest few pops, so fewer seeds' median wanders with them.
 pub const STAGING_SEEDS: Range<u64> = 0..256;
 
-/// The seeds the plate's sends were measured over, in both styles, each
-/// seed's first song.
+/// The seeds the plate's sends were measured over, each seed's first song.
 const PLATE_SEEDS: Range<u64> = 0..6;
 
-/// Each wet lane and the intensity its return is read at, the commit that set
-/// the sends': the pad and comp at pixtuoid's Moderate, and the lead at its
-/// Empty, where the comp and drums rest.
+/// Each wet lane and the intensity its return is read at: the pad and comp at
+/// pixtuoid's Moderate, and the lead at its Empty, where the comp and drums
+/// rest.
 const PLATE_TIERS: [(Lane, f32); 3] = [
     (Lane::Pad, TIER_INTENSITIES[1]),
     (Lane::Comp, TIER_INTENSITIES[1]),

@@ -14,14 +14,14 @@ use super::onepole::Tilt;
 use super::rain;
 use super::ramp::{Ramp, Shape};
 use crate::Controls;
-use crate::compose::Lane;
+use crate::compose::{Chair, Lane, Score};
 use crate::dsp::NoiseStream;
 use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL, HUM_HZ,
     HUM_SWELL_HZ, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S,
-    TILT_HZ, TILT_LIFT, WARPS, room_tone, samples_at, sidechain_gain, sidechained,
+    TILT_HZ, TILT_LIFT, WARPS, part, room_tone, samples_at, sidechain_gain, sidechained,
 };
 
 /// The order of each slope that stands in for a whole-lane brickwall.
@@ -69,20 +69,22 @@ pub(crate) enum Chain {
 }
 
 impl Chain {
-    /// `lane`'s chain in a song `len` frames long at `sr`, staged at `gains`
-    /// ([`Score::staging`](crate::compose::Score::staging)), picked by its
-    /// `part` as `render_lane` picks its whole-lane core, playing under
-    /// `automation` from its first frame; the sidechained lanes and a
-    /// breathing texture duck under each onset in `kicks`.
+    /// `lane`'s chain in a song of `score`'s `len` frames long at `sr`, staged
+    /// at its [`Score::staging`] and picked by its [`part`] as `render_lane`
+    /// picks its whole-lane core, playing under `automation` from its first
+    /// frame; the sidechained lanes and a breathing texture duck under each
+    /// onset in `kicks`.
     pub(crate) fn new(
-        gains: [f64; 2],
+        score: &Score,
         lane: Lane,
-        part: &Part<'_>,
         len: usize,
         kicks: &[usize],
         automation: &Automation,
         sr: u32,
     ) -> Self {
+        let gains = score.staging(lane);
+        // a chain reads its lane's recipe, which no chair moves
+        let part = part(score, lane, Chair::First);
         let darkens = rain::darkens(lane);
         let duck = sidechained(lane).then(|| {
             Duck::new(
@@ -741,11 +743,11 @@ impl Room {
 mod tests {
     use super::*;
     use crate::Controls;
-    use crate::compose::{Chair, DrumKind, Hit, Kit, spans_a_form};
+    use crate::compose::{DrumKind, Hit, Kit, spans_a_form};
     use crate::dsp::{SAMPLE_RATE, band_energy_share};
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
-    use crate::synth::{WOW, part};
+    use crate::synth::WOW;
 
     /// A daylight a `style` song is chosen at.
     fn controls(style: &Style) -> Controls {
@@ -793,9 +795,8 @@ mod tests {
                 *slot = f64::from(s * gain);
             }
             let automation = Automation::new(controls(style), None);
-            let gains = style.staging[Lane::Drums as usize];
-            let mut chain =
-                Chain::new(gains, Lane::Drums, &part, drums.len(), &[], &automation, sr);
+            let score = crate::compose::compose(style, 0);
+            let mut chain = Chain::new(&score, Lane::Drums, drums.len(), &[], &automation, sr);
             let (mut noise, mut work) = (NoiseStream::new(0), Vec::new());
             chain.process(&mut drums, 0, &automation, &mut noise, true, &mut work);
             // from rest, a causal chain is exactly silent until its input
@@ -839,15 +840,7 @@ mod tests {
         let score = crate::compose::compose(style, 0);
         let len = samples_at(60.0, SAMPLE_RATE);
         let automation = Automation::new(controls, None);
-        match Chain::new(
-            score.staging(lane),
-            lane,
-            &part(&score, lane, Chair::First),
-            len,
-            &[],
-            &automation,
-            SAMPLE_RATE,
-        ) {
+        match Chain::new(&score, lane, len, &[], &automation, SAMPLE_RATE) {
             Chain::Tape(tape) => Playing {
                 tape,
                 automation,
@@ -980,15 +973,7 @@ mod tests {
         for lane in [Lane::Pad, Lane::Texture] {
             let score = crate::compose::compose(&HIPHOP, 0);
             let automation = Automation::new(Controls::default().with_daylight(0.5), None);
-            let chain = Chain::new(
-                score.staging(lane),
-                lane,
-                &part(&score, lane, Chair::First),
-                1,
-                &[],
-                &automation,
-                SAMPLE_RATE,
-            );
+            let chain = Chain::new(&score, lane, 1, &[], &automation, SAMPLE_RATE);
             assert!(!chain.grades(), "{lane:?} grades");
         }
     }

@@ -10,10 +10,10 @@ use std::thread;
 
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{
-    self, LUFS_SEEDS, Lane, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD, median, mono_lufs,
+    self, LUFS_SEEDS, Lane, STYLES, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD, median, mono_lufs,
 };
 
-use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, STYLES, Tier, lane_gains};
+use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, lane_gains};
 use crate::{frames_lufs, parse, staging};
 
 /// Prints each pinned constant as the source holds it, from a run.

@@ -367,8 +367,9 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
-    use batch::{STYLES, Sweep};
-    use pixtuoid_lofi::{Controls, audition};
+    use batch::Sweep;
+    use pixtuoid_lofi::Controls;
+    use pixtuoid_lofi::audition::{self, STYLES};
 
     #[test]
     fn the_usage_names_every_flag() {

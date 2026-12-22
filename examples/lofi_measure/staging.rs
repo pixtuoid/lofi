@@ -4,10 +4,8 @@
 //! the loudness's medians.
 
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, Lane, STAGING_SEEDS, Staged, gated_lufs, median};
+use pixtuoid_lofi::audition::{self, Lane, STAGING_SEEDS, STYLES, Staged, gated_lufs, median};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
-
-use crate::batch::STYLES;
 
 /// Prints each style's staging, each lane's beside the medians of its
 /// whole-lane normalizations and how far the stream's level sits from theirs,

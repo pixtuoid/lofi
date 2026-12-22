@@ -749,8 +749,7 @@ mod tests {
             .flat_map(WholeSong::mix)
             .collect();
         let whole = mono_lufs(&whole);
-        let [left, right] = channels(&batch.perform(seed));
-        let stream = gated_lufs(&[&left, &right], SAMPLE_RATE);
+        let stream = frames_lufs(&batch.perform(seed));
         // half the staging in dB, which a mix staged once less or once more
         // reads past
         let bound = -10.0 * Performance::MASTER_GAIN.log10();

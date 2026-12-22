@@ -590,18 +590,7 @@ impl Song {
             .collect();
         let level_ramp = samples_at(LEVEL_RAMP_BEATS * score.beat_s(), sr);
         let automation = Automation::new(controls, sweep(&form, &window, level_ramp));
-        // a chain reads its lane's recipe, which no chair moves
-        let chains = Lane::ALL.map(|lane| {
-            Chain::new(
-                score.staging(lane),
-                lane,
-                &part(&score, lane, Chair::First),
-                len,
-                &kicks,
-                &automation,
-                sr,
-            )
-        });
+        let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, len, &kicks, &automation, sr));
         let present = Lane::ALL.map(|lane| lane_gain(lane, controls.intensity) > 0.0);
         let levels = Lane::ALL
             .map(|lane| Ramp::held(f64::from(resting_gain(lane, controls.intensity)), Shape::Db));
