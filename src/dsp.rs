@@ -339,7 +339,7 @@ pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
 /// Tape wow/flutter — resample `buf` along a sinusoidally warped time axis
 /// (linear interpolation, edge-clamped). Each `(hz, dev)` pair contributes a
 /// pitch deviation of ±`dev` (fractional) by displacing the read head
-/// `dev·SR/(2π·hz)` samples at rate `hz`.
+/// `dev·SR/(2π·hz)·sin(2π·hz·t)` samples at time `t`.
 pub(crate) fn warp_resample(buf: &[f32], warps: &[(f32, f32)]) -> Vec<f32> {
     let n = buf.len();
     let amp: Vec<(f32, f32)> = warps
@@ -779,8 +779,9 @@ mod tests {
         let warps = [(0.7, 0.0025), (8.0, 0.0006)];
         let read = warp_resample(&ramp, &warps);
         let sr = f64::from(SAMPLE_RATE);
-        // one f32 step at the ramp's top: the head's two f32 sums round by
-        // half a step each, and a ramp reads back exactly
+        // a step at the ramp's top and a third more: the head's two f32 sums
+        // round by half a step each, the third covers the excursion's own f32
+        // roundings, and a ramp reads back exactly
         let within = f64::from(f32::EPSILON) * n as f64;
         for (i, &got) in read.iter().enumerate() {
             let head = i as f64
