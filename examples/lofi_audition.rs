@@ -268,7 +268,8 @@ fn distinct(takes: Vec<Take>) -> io::Result<Vec<Take>> {
 fn levelled(mut take: Vec<Frame>, target: f64) -> Vec<Frame> {
     let [left, right] = channels(&take);
     let lufs_at = |gain: f64| {
-        let scaled = |side: &[f32]| side.iter().map(|v| v * gain as f32).collect::<Vec<_>>();
+        let scaled =
+            |channel: &[f32]| -> Vec<f32> { channel.iter().map(|v| v * gain as f32).collect() };
         gated_lufs(&[&scaled(&left), &scaled(&right)], SAMPLE_RATE)
     };
     // the absolute gate counts a block by its level, so a gain moves which

@@ -991,11 +991,11 @@ mod tests {
         samples_at(run.playing().expect("a song plays").phrase_secs(), sr)
     }
 
-    /// The widened lanes' sum on frame `k` of `sums`, summed in `Lane::ALL`
-    /// order, as a song sums them.
-    fn widened(sums: &[Vec<f64>; LANES], k: usize) -> f64 {
+    /// The lanes' sum on frame `k` of `sums`, each at its `gain`, summed in
+    /// `Lane::ALL` order, as a song sums them.
+    fn summed(gain: fn(Lane) -> Option<f64>, sums: &[Vec<f64>; LANES], k: usize) -> f64 {
         (Lane::ALL.iter().zip(sums))
-            .filter_map(|(&lane, sum)| widener::width(lane).map(|w| w * sum[k]))
+            .filter_map(|(&lane, sum)| gain(lane).map(|g| g * sum[k]))
             .fold(0.0, |s, x| s + x)
     }
 
@@ -1534,34 +1534,39 @@ mod tests {
     fn the_side_is_the_widened_lanes_and_the_plates_side_turned() {
         let (seed, c, sr) = (2, Controls::default(), SAMPLE_RATE);
         let mut run = Schedule::plain(seed, 0, sr);
-        // the room's own side muted, so until the plate answers the
-        // widener's is the whole side
+        // the room's own side muted, so the rest is the whole side
         let mut levels = UNITY;
-        levels[Lane::Texture as usize] = 0.0;
+        levels[index(Lane::Texture)] = 0.0;
         run.start_song_at(c, levels);
         let phrase = phrase_len(&run, sr);
-        let (mut spread, mut side, mut plate) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut spread, mut sent, mut side) = (Vec::new(), Vec::new(), Vec::new());
         while side.len() < phrase {
             run.play(BLOCK.min(phrase - side.len()));
-            spread.extend((0..run.side().len()).map(|k| widened(run.sums(), k)));
+            let frames = 0..run.side().len();
+            spread.extend((frames.clone()).map(|k| summed(widener::width, run.sums(), k)));
+            sent.extend(frames.map(|k| summed(plate::send, run.sums(), k)));
             side.extend_from_slice(run.side());
-            plate.extend_from_slice(run.returned());
         }
-        let want = turned(&spread, sr);
-        let answered = (plate.iter())
-            .position(|&x| x != 0.0)
-            .expect("the plate answers within the phrase");
+        // the same song's parts, unplayed
+        let mut parts = plain_song(seed, 0, c, sr);
+        let (mut want, mut wet) = (vec![0.0; phrase], [Vec::new(), Vec::new()]);
+        parts.widener.process(&spread, &mut want);
+        parts.plate.process(&sent, &mut wet);
+        parts.plate_duck.reach(phrase, true);
+        let mut plates = 0.0f64;
+        for (n, (s, (l, r))) in want.iter_mut().zip(wet[0].iter().zip(&wet[1])).enumerate() {
+            let gain = parts.plate_duck.gain(n);
+            let plate = (l * gain - r * gain) / 2.0;
+            plates = plates.max(plate.abs());
+            *s += plate;
+        }
         assert!(
-            side[..answered].iter().any(|&x| x != 0.0),
-            "no lane plays wide before the plate answers, so nothing proves the side"
+            spread.iter().any(|&x| x != 0.0) && plates > 0.0,
+            "no lane plays wide or no plate answers, so nothing proves the side"
         );
-        let diff =
-            (side[..answered].iter().zip(&want)).position(|(g, w)| g.to_bits() != w.to_bits());
+        parts.shifter.process(&mut want);
+        let diff = (side.iter().zip(&want)).position(|(g, w)| g.to_bits() != w.to_bits());
         assert_eq!(diff, None, "the first frame of the side that differs");
-        let plates = (side[answered..].iter().zip(&want[answered..]))
-            .map(|(g, w)| (g - w).abs())
-            .fold(0.0, f64::max);
-        assert!(plates > 1e-6, "the plate's side never reaches the side");
     }
 
     #[test]
@@ -1947,7 +1952,7 @@ mod tests {
                 song.play(&mut buses, &mut buf, n);
                 mid.extend_from_slice(&buses.plates);
                 side.extend_from_slice(&buses.side);
-                spread.extend((0..n).map(|k| widened(&buses.sums, k)));
+                spread.extend((0..n).map(|k| summed(widener::width, &buses.sums, k)));
             }
             for (s, lanes) in side.iter_mut().zip(turned(&spread, sr)) {
                 *s -= lanes;

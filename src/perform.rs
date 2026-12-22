@@ -534,7 +534,7 @@ mod tests {
                 self.limited += 1;
                 self.least_gain = Some(self.least_gain.map_or(gain, |g| g.min(gain)));
             }
-            self.caught += usize::from(clamped != limited.map(|side| side as f32));
+            self.caught += usize::from(clamped != limited.map(|x| x as f32));
         }
 
         fn limited_share(&self) -> f64 {
@@ -756,7 +756,7 @@ mod tests {
             // the join steps no further than the closing song itself does
             let step = |frames: &[Frame]| {
                 (frames.windows(2))
-                    .flat_map(|w| [0, 1].map(|side| (w[1][side] - w[0][side]).abs()))
+                    .flat_map(|w| [0, 1].map(|channel| (w[1][channel] - w[0][channel]).abs()))
                     .fold(0.0f32, f32::max)
             };
             let join: Vec<Frame> = (closing[closing.len() - BLOCK..].iter())

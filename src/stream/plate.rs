@@ -305,18 +305,18 @@ impl Plate {
         }
     }
 
-    /// The return to `send`, high-passed, into `out`'s two sides.
+    /// The return to `send`, high-passed, into `out`'s two channels.
     pub(crate) fn process(&mut self, send: &[f64], out: &mut [Vec<f64>; 2]) {
-        for side in out.iter_mut() {
-            side.clear();
+        for channel in out.iter_mut() {
+            channel.clear();
         }
         for &x in send {
             let [l, r] = self.step(x);
             out[0].push(l);
             out[1].push(r);
         }
-        for (side, hpf) in out.iter_mut().zip(&mut self.return_hpf) {
-            hpf.process(side);
+        for (channel, hpf) in out.iter_mut().zip(&mut self.return_hpf) {
+            hpf.process(channel);
         }
     }
 
@@ -519,7 +519,7 @@ mod tests {
         let rho = dot(&l, &r) / (dot(&l, &l) * dot(&r, &r)).sqrt();
         assert!(
             (-0.1..=0.5).contains(&rho),
-            "the return's sides correlate at {rho:.3}"
+            "the return's channels correlate at {rho:.3}"
         );
     }
 
