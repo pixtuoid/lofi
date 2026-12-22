@@ -108,7 +108,7 @@ FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
 # a batch's takes arrive at
 SMOKE_RATE = 44100
-# a few times as long as a window (opinion)
+# a few of the embedding's windows (`hearing.windows`) long (opinion)
 SMOKE_S = 30
 # the noise's RMS (opinion)
 SMOKE_LEVEL = 0.25
@@ -260,7 +260,6 @@ class Fad:
             with partial.open("wb") as f:
                 np.savez(
                     f,
-                    lufs=self.lufs,
                     frames=frames,
                     held=np.array(list(self.calibration)),
                     held_fad=np.array(list(self.calibration.values())),

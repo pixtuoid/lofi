@@ -63,7 +63,7 @@ class Floor(unittest.TestCase):
         self.assertFalse(np.array_equal(floored(x, NAME, -20.0), floored(x, "gen_hiphop_empty_hiphop_001.wav", -20.0)))
 
 
-class CorpusCache(unittest.TestCase):
+class Caches(unittest.TestCase):
     SHA = "c" * 64
     QUIETEST = -20.0
 
@@ -135,7 +135,7 @@ class CorpusCache(unittest.TestCase):
             self.assertTrue(judge.is_alive(), "didn't wait for the other judge's build")
             quietest_file(self.caches, sha).write_text(json.dumps({"lufs": self.QUIETEST}))
             with corpus_file(self.caches, sha, self.QUIETEST).open("wb") as f:
-                np.savez(f, lufs=self.QUIETEST, frames=frames, held=np.array(["0.wav"]), held_fad=np.array([0.5]))
+                np.savez(f, frames=frames, held=np.array(["0.wav"]), held_fad=np.array([0.5]))
             fcntl.flock(other, fcntl.LOCK_UN)
             judge.join()
         self.assertAlmostEqual(built[0].distance(frames), 0, places=5)

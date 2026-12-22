@@ -85,7 +85,9 @@ def windows(wav, size, hop):
     (https://github.com/LAION-AI/CLAP/blob/main/README.md, "quantize before send
     it in to the model")."""
     wav = (np.clip(wav, -1, 1) * INT16_MAX).astype(np.int16) / np.float32(INT16_MAX)
-    return [np.pad(w, (0, size - len(w))) for w in (wav[i : i + size] for i in range(0, len(wav), hop))]
+    # padded once, before it is cut, so a window is a view and not a copy
+    padded = np.pad(wav, (0, size))
+    return [padded[i : i + size] for i in range(0, len(wav), hop)]
 
 
 def channels(x):

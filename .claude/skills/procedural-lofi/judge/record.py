@@ -73,7 +73,8 @@ def system():
     (https://github.com/actions/runner-images/issues/14380), and a beta, its
     release candidate and the release are builds of one version
     (https://developer.apple.com/news/releases/), which is all
-    `platform.platform()` gives."""
+    `platform.platform()` gives
+    (https://github.com/python/cpython/blob/v3.15.2/Lib/platform.py#L474-L493)."""
     return subprocess.run(["/usr/bin/sw_vers"], check=True, capture_output=True, text=True).stdout
 
 
