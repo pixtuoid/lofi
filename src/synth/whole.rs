@@ -576,21 +576,21 @@ mod tests {
         );
     }
 
-    /// Every instrument a style's comp draws plays, over the style's songs, as
-    /// loud as its pool's first: the stream drives the comp lane's tape at one
-    /// staged gain for them all, so the comp, low-passed and driven at that
-    /// gain, reads as loud on each. A song's register still moves one
-    /// instrument against the other, so the songs' mean is what is bounded.
+    /// Every part a style's comp draws plays, over the style's songs, as loud
+    /// as its pool's first: the stream drives the comp lane's tape at one
+    /// staged gain for them all, so a song's comp, as each part writes it,
+    /// low-passed and driven at that gain, reads as loud on each. A song's
+    /// register still moves one part against the other, so the songs' mean is
+    /// what is bounded.
     #[test]
-    fn every_comp_instrument_plays_as_loud_as_its_pools_first() {
-        use crate::compose::compose;
+    fn every_comp_part_plays_as_loud_as_its_pools_first() {
+        use crate::compose::{CompPart, compose_with};
         use crate::style::{STYLES, Style};
         use crate::synth::AUDIBLE_STEP_DB;
         const SONGS: u64 = 12;
-        let comp = |style: &'static Style, seed, instrument| {
-            let mut score = compose(style, seed);
+        let comp = |style: &'static Style, seed, comp_part: CompPart| {
+            let score = compose_with(style, seed, comp_part);
             let [gain_in, _] = score.staging(Lane::Comp);
-            score.comps[Chair::First as usize].instrument = instrument;
             let Part::Notes {
                 events,
                 voice,
@@ -605,14 +605,15 @@ mod tests {
             crate::audition::gated_lufs(&[&lofi_post(&staged, DRIVE)], SAMPLE_RATE)
         };
         for style in STYLES {
-            let [(first, _), rest @ ..] = style.writing.comp.instruments else {
-                panic!("{style:?}'s comp draws no instrument");
+            let [(first, _), rest @ ..] = style.writing.comp else {
+                panic!("{style:?}'s comp draws no part");
             };
-            for &(instrument, _) in rest {
+            for &(other, _) in rest {
                 let step = (0..SONGS)
-                    .map(|seed| comp(style, seed, instrument) - comp(style, seed, *first))
+                    .map(|seed| comp(style, seed, other) - comp(style, seed, *first))
                     .sum::<f64>()
                     / SONGS as f64;
+                let (instrument, first) = (other.instrument(), first.instrument());
                 // a step of LUs, which tell LKFS readings apart, is one of dB:
                 // "The LKFS unit is equivalent to a decibel" (BS.1770-5, the
                 // source `audition::loudness` cites)

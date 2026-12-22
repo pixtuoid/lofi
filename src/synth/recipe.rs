@@ -241,7 +241,7 @@ mod tests {
                     );
                 }
             }
-            let pool = style.writing.comp.instruments;
+            let pool: Vec<_> = style.writing.comp_instruments().collect();
             for (&(first, _), &(second, _)) in pool.iter().zip(pool.iter().cycle().skip(1)) {
                 let mut score = compose(style, 0);
                 for (comp, instrument) in score.comps.iter_mut().zip([first, second]) {
