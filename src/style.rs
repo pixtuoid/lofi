@@ -6,8 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompStyle, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, Instrument,
-    Kit, Lane, LeadStyle, SLEEP_GROOVE, Spread, Voicing, Writing,
+    BassLine, BassStyle, CompStyle, Density, FormStyle, Grooves, HIPHOP_GROOVES, HarmonyStyle,
+    Instrument, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, SLEEP_GROOVE, Spread, Voicing,
+    Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -101,6 +102,25 @@ pub(crate) static HIPHOP: Style = Style {
             hat_fall: Spread::between(0.63, 1.08),
             hat_band: Spread::between(0.41, 1.32),
         }),
+        form: FormStyle {
+            // an intro may open on a "melodic fragment" (Fields-Meyer 2025,
+            // p.140), practitioners bring in "one element at a time for four
+            // or eight bar phrases"
+            // (<https://www.native-instruments.com/blogs/blog/lo-fi-hip-hop-beats>),
+            // and the references' lead stems enter with the beat or 8 or 16
+            // bars after it, so a phrase late weighs most (opinion; the PR
+            // that made this rule holds the read)
+            lead_entries: &[
+                (LeadEntry::Intro, 1),
+                (LeadEntry::Body(0), 1),
+                (LeadEntry::Body(PHRASE_BARS / 2), 1),
+                (LeadEntry::Body(PHRASE_BARS), 2),
+            ],
+            // every reference whose lead stem stands out of its mix leaves it
+            // for 4 to 16 bars mid-body (opinion; the PR that made this rule
+            // holds the read)
+            lead_rest_p: 0.75,
+        },
     },
     sound: Sound {
         pad: PadTone {
@@ -182,6 +202,16 @@ pub(crate) static SLEEP: Style = Style {
         bass: BassStyle::Pedal,
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
+        // hiphop's, until sleep's own read
+        form: FormStyle {
+            lead_entries: &[
+                (LeadEntry::Intro, 1),
+                (LeadEntry::Body(0), 1),
+                (LeadEntry::Body(PHRASE_BARS / 2), 1),
+                (LeadEntry::Body(PHRASE_BARS), 2),
+            ],
+            lead_rest_p: 0.75,
+        },
     },
     sound: Sound {
         pad: PadTone {

@@ -23,7 +23,7 @@ use super::style::Style;
 
 mod form;
 
-pub(crate) use form::{Edge, Layer, PHRASE_BARS, arrange};
+pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 
 /// One lane of a generated take. A take's lanes render in [`Lane::ALL`] order
@@ -328,6 +328,7 @@ pub(crate) struct Writing {
     /// The spread its songs' kits are drawn over; with none, each plays
     /// [`Kit::UNIT`].
     pub(crate) kit: Option<Kit<Spread>>,
+    pub(crate) form: FormStyle,
 }
 
 pub(crate) struct HarmonyStyle {

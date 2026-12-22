@@ -17,7 +17,7 @@ use crate::compose::{
 };
 use crate::compose::{Lane, kicks};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
-use crate::style::{HIPHOP, SLEEP};
+use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     CRACKLE_POPS_PER_SEC, Part, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, bar_onset,
     crackle_pop, part, samples_at,
@@ -46,21 +46,25 @@ fn song_seed(seed: u64, k: u64) -> u64 {
     splitmix_draw(seed, k + 1)
 }
 
-/// The score song `k` of `seed`'s run plays under `controls`.
-pub fn song_score(seed: u64, k: u64, controls: Controls) -> Score {
-    let style = if controls.daylight < Controls::DUSK {
+/// The style a song plays under `controls`, which its first bar latches.
+fn song_style(controls: Controls) -> &'static Style {
+    if controls.daylight < Controls::DUSK {
         &SLEEP
     } else {
         &HIPHOP
-    };
-    compose(style, song_seed(seed, k))
+    }
+}
+
+/// The score song `k` of `seed`'s run plays under `controls`.
+pub fn song_score(seed: u64, k: u64, controls: Controls) -> Score {
+    compose(song_style(controls), song_seed(seed, k))
 }
 
 /// The form song `k` of `seed`'s run plays under `controls`, which its first
-/// bar latches: the one it draws, or with no beat at their intensity that
-/// form's `beatless` one.
+/// bar latches: the one it draws in its style, or with no beat at their
+/// intensity that form's `beatless` one.
 pub fn song_form(seed: u64, k: u64, controls: Controls) -> Form {
-    let form = arrange(song_seed(seed, k));
+    let form = arrange(song_seed(seed, k), &song_style(controls).writing.form);
     if lane_gain(Lane::Drums, controls.intensity) > 0.0 {
         form
     } else {
@@ -97,9 +101,10 @@ pub(crate) fn bars_and_len(score: &Score, form: &Form, sr: u32) -> (Vec<usize>, 
     (window.bars, window.len)
 }
 
-/// How many bars song `k` of `seed`'s run lasts.
+/// How many bars song `k` of `seed`'s run lasts, under any controls: a
+/// style's form moves only its lead, and a `beatless` form keeps its parts.
 pub fn song_bars(seed: u64, k: u64) -> usize {
-    arrange(song_seed(seed, k)).bars()
+    song_form(seed, k, Controls::default()).bars()
 }
 
 /// The frame bar `k` of the endless tiling of a loop `loop_len` long starts

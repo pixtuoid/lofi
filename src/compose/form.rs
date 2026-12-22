@@ -578,31 +578,21 @@ const DIP_PHRASE: usize = 1;
 
 /// Where the lead enters.
 #[derive(Clone, Copy)]
-enum LeadEntry {
+pub(crate) enum LeadEntry {
     /// With the intro, where its keys play.
     Intro,
     /// This many bars into the body.
     Body(usize),
 }
 
-/// The lead's entries and their weights (opinion): an intro may open on a
-/// "melodic fragment" (Fields-Meyer 2025, p.140), practitioners bring in "one
-/// element at a time for four or eight bar phrases"
-/// (<https://www.native-instruments.com/blogs/blog/lo-fi-hip-hop-beats>),
-/// and the hiphop references' lead stems enter with the beat or 8 or 16 bars
-/// after it, so a phrase late weighs most (the PR that made this rule holds
-/// the read).
-const LEAD_ENTRIES: [(LeadEntry, u32); 4] = [
-    (LeadEntry::Intro, 1),
-    (LeadEntry::Body(0), 1),
-    (LeadEntry::Body(PHRASE_BARS / 2), 1),
-    (LeadEntry::Body(PHRASE_BARS), 2),
-];
-
-/// The lead sits out the thinning's span with this chance (opinion): every
-/// hiphop reference whose lead stem stands out of its mix leaves it for 4 to
-/// 16 bars mid-body (the PR that made this rule holds the read).
-const LEAD_REST_P: f32 = 0.75;
+/// How a style's songs bring their lead in and out by section, which its
+/// playlist's lead stems set; the rest of the grammar is every style's.
+pub(crate) struct FormStyle {
+    /// Where the lead enters, each with its weight.
+    pub(crate) lead_entries: &'static [(LeadEntry, u32)],
+    /// The chance the lead sits out the thinning's span.
+    pub(crate) lead_rest_p: f32,
+}
 
 /// A song hands its comp to its second for the thinning's span with this
 /// chance, and keeps it there to the song's end with `HAND_KEPT_P`
@@ -618,10 +608,10 @@ const HAND_KEPT_P: f32 = 0.5;
 const CUT_SLOTS: usize = 6;
 const _: () = assert!(PHRASES[PHRASES.len() - 1] <= CUT_SLOTS);
 
-/// Song seed `seed`'s form, from its own stream. Every draw is made whether or
-/// not its branch applies, so a change to one row of the grammar moves no
-/// other row's draws.
-pub(crate) fn arrange(seed: u64) -> Form {
+/// Song seed `seed`'s form, its lead brought in and out as `style` says, from
+/// its own stream. Every draw is made whether or not its branch applies, so a
+/// change to one row of the grammar moves no other row's draws.
+pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let mut rng = Stage::Form.stream(seed);
     let opening = kind(rng.unit(), &INTRO_KINDS);
     let long_intro = chance(&mut rng, LONG_INTRO_P);
@@ -640,8 +630,8 @@ pub(crate) fn arrange(seed: u64) -> Form {
     let dip = chance(&mut rng, DIP_P);
     let closing = kind(rng.unit(), &OUTRO_KINDS);
     let long_outro = rng.unit();
-    let lead_entry = kind(rng.unit(), &LEAD_ENTRIES);
-    let lead_rests = chance(&mut rng, LEAD_REST_P);
+    let lead_entry = kind(rng.unit(), style.lead_entries);
+    let lead_rests = chance(&mut rng, style.lead_rest_p);
     let hands_off = chance(&mut rng, HAND_P);
     let hand_kept = chance(&mut rng, HAND_KEPT_P);
 
@@ -752,13 +742,16 @@ pub(crate) fn arrange(seed: u64) -> Form {
 mod tests {
     use super::*;
     use crate::compose::{band, compose, fnv1a};
+    use crate::style::{HIPHOP, STYLES};
 
-    /// The forms every test here sweeps: [`arrange`] reads no style, so these
-    /// are the population whatever the tempo.
+    /// The forms every test here sweeps: hiphop's, whose lead draws every
+    /// entry and rest. A style's form moves its lead alone
+    /// (`a_styles_form_moves_its_lead_alone`), so the rest of every style's
+    /// forms are these, whatever the tempo.
     const FORMS: u64 = 512;
 
     fn forms() -> impl Iterator<Item = (u64, Form)> {
-        (0..FORMS).map(|seed| (seed, arrange(seed)))
+        (0..FORMS).map(|seed| (seed, arrange(seed, &HIPHOP.writing.form)))
     }
 
     /// Runs `(first, len)` of `bars` where `out` holds, within `range`.
@@ -976,6 +969,39 @@ mod tests {
         );
     }
 
+    /// A style's form moves its lead alone: a seed's form under one style is
+    /// its form under another but for the lead, so a song's bars are its
+    /// seed's whatever style it latches, as `song_bars` counts them.
+    #[test]
+    fn a_styles_form_moves_its_lead_alone() {
+        let unled = |form: &Form, bar| {
+            let mut plays = *form.plays(bar);
+            plays.set(Layer::Lead, false);
+            plays
+        };
+        for seed in 0..FORMS {
+            let [first, rest @ ..] = STYLES.map(|style| arrange(seed, &style.writing.form));
+            for form in &rest {
+                let at = |what: &str| format!("seed {seed}: {what}: {first} against {form}");
+                assert_eq!(form.parts(), first.parts(), "{}", at("parts"));
+                assert_eq!(
+                    (form.entry(), form.exit(), form.dip()),
+                    (first.entry(), first.exit(), first.dip()),
+                    "{}",
+                    at("an edge")
+                );
+                for bar in 0..first.bars() {
+                    assert_eq!(
+                        unled(form, bar),
+                        unled(&first, bar),
+                        "{}",
+                        at(&format!("bar {bar}"))
+                    );
+                }
+            }
+        }
+    }
+
     /// A beatless intro plays the layers its form's stream drew for its
     /// opening, whatever the lead's entry held out of it.
     #[test]
@@ -1118,7 +1144,7 @@ mod tests {
     fn every_seed_arranges_the_form_it_did() {
         let mut words = Vec::new();
         for seed in 0..64 {
-            let form = arrange(seed);
+            let form = arrange(seed, &HIPHOP.writing.form);
             words.extend([form.intro(), form.body(), form.outro()].map(|n| n as u64));
             for p in &form.plays {
                 let bits = Lane::ALL.map(|lane| p.strikes(lane));
