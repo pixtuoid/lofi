@@ -789,7 +789,9 @@ mod tests {
 
     /// A daylight a `style` song is chosen at.
     fn controls(style: &Style) -> Controls {
-        let daylight = if *style == SLEEP { 0.0 } else { 1.0 };
+        let (_, daylight) = (crate::audition::STYLES.into_iter())
+            .find(|&(name, _)| name == style.name)
+            .expect("a daylight plays every style");
         Controls::default().with_daylight(daylight)
     }
 

@@ -46,8 +46,7 @@ impl fmt::Debug for Style {
     }
 }
 
-/// Every style, which the tests sweep.
-#[cfg(test)]
+/// Every style.
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
 pub(crate) static HIPHOP: Style = Style {

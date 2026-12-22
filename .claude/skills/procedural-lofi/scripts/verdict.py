@@ -15,7 +15,7 @@ ALPHA = 0.05
 SMALL_EFFECT = 0.2
 
 # the styles a take plays, each read against its own corpus:
-# `examples/common/batch.rs`'s `STYLES`
+# `src/audition.rs`'s `STYLES`
 STYLES = ("hiphop", "sleep")
 # the groups the judge batch holds, a take's first name: a group of each
 # style's own takes, then one of each of batch.rs's `JUDGE_SWEEPS`, which may

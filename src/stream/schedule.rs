@@ -625,8 +625,8 @@ impl Song {
             .collect();
         let level_ramp = samples_at(LEVEL_RAMP_BEATS * score.beat_s(), sr);
         let automation = Automation::new(controls, sweep(&form, &window, level_ramp));
-        // the room's forks its side's noise after the crackle's, so it moves
-        // none of theirs
+        // the room's chain forks its side's noise after the cues' and the
+        // crackle's, so it moves none of their draws
         let chains = Lane::ALL
             .map(|lane| Chain::new(&score, lane, len, &kicks, &automation, &mut noise, sr));
         let present = Lane::ALL.map(|lane| lane_gain(lane, controls.intensity) > 0.0);
