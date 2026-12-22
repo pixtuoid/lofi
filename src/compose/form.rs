@@ -1207,13 +1207,13 @@ mod tests {
         let mut mutes = whole.clone();
         mutes.plays[7].set(Layer::Drums, false);
         let fades_in = whole.clone().with_edges(Some(Edge::Fade), None);
-        let fades_out = whole.clone().with_edges(None, Some(Edge::Fade));
+        let filters_out = whole.clone().with_edges(None, Some(Edge::Filter));
         let dips = Form {
             dip: true,
             ..whole.clone()
         };
 
-        for edged in [&fades_in, &fades_out, &dips] {
+        for edged in [&fades_in, &filters_out, &dips] {
             // two of each: a second one must not cancel the first
             assert_eq!(
                 spans_a_form([&mutes, &mutes, edged, edged]),
