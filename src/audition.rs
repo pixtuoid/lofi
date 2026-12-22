@@ -374,9 +374,9 @@ mod tests {
         assert_eq!(lufs_sd(&[-23.0, -24.0, -25.0]), 1.0);
     }
 
-    /// The bound sits two standard errors of the difference over the
-    /// reference: the two sample standard deviations' relative errors, each
-    /// 1/√(2(n−1)), added in quadrature.
+    /// Worked from [`lufs_sd_bound`]'s doc apart from its code, and at a
+    /// second song count, since at the measured count a bound that ignored
+    /// `songs` would pass.
     #[test]
     fn the_loudness_bound_is_two_standard_errors_over_the_reference() {
         let measured = LUFS_SEEDS.count();
