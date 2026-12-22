@@ -125,7 +125,7 @@ pub(crate) static HIPHOP: Style = Style {
                 1.0, 0.02, 0.10, 0.08, 0.01, 0.01, 0.15, 0.08, 0.16, 0.09, 0.61, 0.04, 0.02, 0.03,
                 0.03, 0.11,
             ],
-            hats: &[
+            hat_figures: &[
                 (HatFigure::Quarters, 11),
                 (HatFigure::OffBeats, 4),
                 (HatFigure::Eighths, 64),
@@ -266,7 +266,7 @@ pub(crate) static SLEEP: Style = Style {
                 1.0, 0.0, 0.06, 0.08, 0.0, 0.0, 0.15, 0.01, 0.06, 0.0, 0.53, 0.02, 0.0, 0.06, 0.10,
                 0.10,
             ],
-            hats: &[
+            hat_figures: &[
                 (HatFigure::Quarters, 24),
                 (HatFigure::OffBeats, 8),
                 (HatFigure::Eighths, 62),

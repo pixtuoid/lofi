@@ -24,7 +24,7 @@ pub(crate) struct DrumPart {
     /// kick (opinion).
     pub(crate) kick_p: [f32; SIXTEENTHS_PER_BAR],
     /// The figures its hats keep, each with its weight.
-    pub(crate) hats: &'static [(HatFigure, u32)],
+    pub(crate) hat_figures: &'static [(HatFigure, u32)],
     /// The share of its songs that swing, the rest straight.
     pub(crate) swung_p: f32,
     /// Whether the kick swings with the hats or stays straight.
@@ -73,9 +73,10 @@ const KICK_ANEW_P: f32 = 0.5;
 
 /// The hats' gain over the snare's, drawn once a song for those on the beat
 /// and once for those off it: a track's hats keep these two levels from bar to
-/// bar, and either may be the louder. Both playlists' hats sit as far under
-/// their snares. The range is opinion: it keeps the hats near the share of the
-/// kit their voice was fitted at.
+/// bar, and either may be the louder. One range serves both styles, since the
+/// two playlists' hats sit about as far under their snares (LOFI-BIBLE §2). The
+/// range is opinion: it keeps the hats near the share of the kit their voice
+/// was fitted at.
 const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 
 /// A 16th hat's gain under its off-eighths': LOFI-BIBLE §2's fill-16ths over
@@ -115,7 +116,7 @@ struct Groove {
     kicks: [Kicks; STATEMENT_BARS],
     snares: &'static [usize],
     /// Each 16th's hat, at its gain.
-    hats: [Option<f32>; SIXTEENTHS_PER_BAR],
+    hat_gains: [Option<f32>; SIXTEENTHS_PER_BAR],
     /// The 16th of the loop's last bar whose hat opens.
     open_hat: Option<usize>,
     hat_swing: f32,
@@ -135,7 +136,7 @@ impl DrumPart {
         } else {
             BACKBEAT
         };
-        let hats = kind(rng.unit(), self.hats);
+        let figure = kind(rng.unit(), self.hat_figures);
         let mut hat_gain = || self.snare_gain * HAT_OVER_SNARE.draw(rng);
         let (on_beat, off_beat) = (hat_gain(), hat_gain());
         let hat = |step: usize| match step % STEPS_PER_BEAT {
@@ -150,9 +151,9 @@ impl DrumPart {
         };
         Groove {
             snares,
-            hats: std::array::from_fn(|step| hats.strikes(step).then(|| hat(step))),
+            hat_gains: std::array::from_fn(|step| figure.strikes(step).then(|| hat(step))),
             open_hat: (0..SIXTEENTHS_PER_BAR)
-                .rfind(|&step| hats.strikes(step))
+                .rfind(|&step| figure.strikes(step))
                 .filter(|_| chance(rng, self.open_hat_p)),
             hat_swing,
             kick_swing: if self.kick_swings {
@@ -223,7 +224,7 @@ impl Groove {
                 if self.snares.contains(&step) {
                     hit(DrumKind::Snare, at, SNARE_JITTER, part.snare_gain);
                 }
-                if let Some(gain) = self.hats[step] {
+                if let Some(gain) = self.hat_gains[step] {
                     let opens = bar == GEN_LOOP_BARS - 1 && self.open_hat == Some(step);
                     let kind = if opens {
                         DrumKind::OpenHat
