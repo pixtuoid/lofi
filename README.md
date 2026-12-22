@@ -2,13 +2,17 @@
 
 Endless lofi, played by code. There are no recordings inside: every drum hit, chord and guitar note is worked out while you listen, and the songs keep coming for as long as you leave it on.
 
-**Hear it now:** open [pixtuoid.dev](https://pixtuoid.dev/) and click the ♩ in the corner. It is the soundtrack of [pixtuoid](https://github.com/pixtuoid/pixtuoid), a little pixel office for your coding agents.
+**Hear it now:** open [pixtuoid.dev](https://pixtuoid.dev/) and click the speaker in the bottom-right corner. It is the soundtrack of [pixtuoid](https://github.com/pixtuoid/pixtuoid), a little pixel office for your coding agents.
 
 ## The goal
 
-Lofi you can leave on all day without getting tired of it.
+Lofi you can leave on all day without getting tired of it, made in the open, so anyone can see how it works, use it and build on it.
 
-Each style learns from its own Lofi Girl playlist: we measure what makes that music sound the way it does, and shape ours to match. The songs are our own.
+## The idea
+
+Other projects make lofi with code too. What we add is a yardstick: the lofi people already love.
+
+Each of our styles has a Lofi Girl playlist to learn from. We measure how that music sounds, how fast it is, how bright, how wide, how loud the drums are, and hold ours up against it each time we change the sound. The numbers show where we are still off, and a person's ear has the last word. The songs are our own.
 
 ## How a song is made
 
@@ -55,15 +59,15 @@ use pixtuoid_lofi::{Controls, Frame, Performance};
 // 7 is the seed: another number, other songs
 let mut music = Performance::new(7, Controls::default().with_intensity(1.0));
 
-// ask for the next bit of music, over and over, and send it to the speakers
+// fill a chunk with the next bit of music; your program does this over and over
 let mut chunk = [Frame::default(); 1024];
 music.render(&mut chunk);
 assert_eq!(music.position(), 1024);
 ```
 
-It needs no other crates. Each `Frame` is one left and one right sample, at `dsp::SAMPLE_RATE` a second.
+It brings in no other crates, and it doesn't play the sound itself: your program sends each chunk to the speakers. Each `Frame` is one left and one right sample, at `dsp::SAMPLE_RATE` a second.
 
-The same seed writes the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do.
+The same seed, in the same room, writes the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do.
 
 ## Work on it
 
