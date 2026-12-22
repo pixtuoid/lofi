@@ -217,6 +217,31 @@ mod tests {
     }
 
     #[test]
+    fn the_kernel_is_scipys_kaiser_windowed_sinc() {
+        // SciPy 1.18.1's, its taps rounded up to odd:
+        //   n, beta = kaiserord(80, 200 / 22050)
+        //   firwin(n | 1, 3800, window=("kaiser", beta), fs=44100)
+        const TAPS: usize = 1109;
+        const FROM_CENTRE: [(usize, f64); 5] = [
+            (0, 0.17233568117038575),
+            (1, 0.16403700032335775),
+            (100, -0.0018896612936077372),
+            (300, -0.0002683005587838659),
+            (554, -1.530449132734408e-06),
+        ];
+        // f64's rounding, far under the last tap
+        const TOLERANCE: f64 = 1e-12;
+        let taps = kernel(3800.0, 44_100);
+        assert_eq!(taps.len(), TAPS);
+        for (k, want) in FROM_CENTRE {
+            for at in [TAPS / 2 - k, TAPS / 2 + k] {
+                let got = taps[at];
+                assert!((got - want).abs() < TOLERANCE, "tap {at}: {got} vs {want}");
+            }
+        }
+    }
+
+    #[test]
     fn the_hiss_keeps_the_whole_lane_passband_and_is_its_stopband_down_past_it() {
         // the controller's proposal (opinion): the passband through the
         // corner's band within this of the whole-lane brickwall, and every
