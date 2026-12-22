@@ -132,11 +132,9 @@ impl Stems {
 }
 
 impl Probe for Stems {
-    fn step(&mut self, lanes: &[Vec<f64>; LANES], plate: &[Vec<f64>; 2]) {
-        let [left, right] = plate;
+    fn step(&mut self, lanes: &[Vec<f64>; LANES], plate: &[f64]) {
         self.pending.extend(
-            (left.iter().zip(right).enumerate())
-                .map(|(i, (l, r))| (lanes.each_ref().map(|lane| lane[i]), l.midpoint(*r))),
+            (plate.iter().enumerate()).map(|(i, &x)| (lanes.each_ref().map(|lane| lane[i]), x)),
         );
     }
 
@@ -184,7 +182,7 @@ pub fn returns_under() -> [(Lane, Vec<f64>); PLATE_TIERS.len()] {
 fn return_under(seed: u64, controls: Controls, lane: Lane) -> f64 {
     let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
     let (dry, wet) = lane_and_return(seed, 0, controls, lane, 2 * phrase);
-    mono_lufs(&dry[phrase..]) - mono_lufs(&fold(&wet)[phrase..])
+    mono_lufs(&dry[phrase..]) - mono_lufs(&wet[phrase..])
 }
 
 /// The median of `values`, the middle two's mean when they are even.
@@ -333,7 +331,7 @@ mod tests {
         let (late, gain) = (lookahead(SAMPLE_RATE), 0.5);
         let lanes: [Vec<f64>; LANES] = std::array::from_fn(|k| vec![k as f64 + 1.0]);
         let mut stems = Stems::default();
-        stems.step(&lanes, &[vec![1.0], vec![3.0]]);
+        stems.step(&lanes, &[2.0]);
         for _ in 0..late {
             stems.gain(1.0);
         }
