@@ -2,18 +2,19 @@
 //! crate but its public API, so it is also the example to start from when
 //! your own program is to play some.
 
-use std::iter;
 use std::sync::mpsc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{iter, process};
 
-use anyhow::{Context as _, bail};
+use anyhow::Context as _;
 use clap::{Parser, ValueEnum};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 use rodio::cpal::BufferSize;
 use rodio::mixer::Mixer;
 use rodio::{
-    ChannelCount, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, SampleRate, Source, nz,
+    ChannelCount, CpalError, CpalErrorKind, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink,
+    SampleRate, Source, nz,
 };
 
 /// Plays endless lofi through your speakers. Press Ctrl+C to stop it.
@@ -99,10 +100,8 @@ fn spelled(choice: impl ValueEnum) -> String {
 
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
-    let mut speakers =
+    let speakers =
         open_speakers().context("couldn't open any speakers or headphones to play through")?;
-    // rodio's own word at the end is for programmers
-    speakers.log_on_drop(false);
     let seed = match args.seed {
         Some(seed) => seed,
         None => SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
@@ -110,14 +109,16 @@ fn main() -> anyhow::Result<()> {
     println!("{}", args.playing(seed));
     let music = Performance::new(seed, args.controls());
     play(music, speakers.mixer(), speakers.config().channel_count());
-    bail!("the speakers went away; run it again to play through the ones you have now")
+    Ok(())
 }
 
 /// The speakers or headphones the computer plays through now, at the rate they
 /// run at: opening them at lofi's changes it for every program on a Mac
 /// (<https://github.com/RustAudio/cpal/blob/v0.18.2/src/host/coreaudio/macos/device.rs#L837-L849>).
 fn open_speakers() -> Result<MixerDeviceSink, DeviceSinkError> {
-    let speakers = DeviceSinkBuilder::from_default_device;
+    let speakers = || {
+        DeviceSinkBuilder::from_default_device().map(|s| s.with_error_callback(on_speaker_error))
+    };
     speakers()?.open_stream().or_else(|_| {
         // AirPods refuse the buffer rodio asks for, so with one of their own
         // size (https://github.com/RustAudio/rodio/issues/949)
@@ -125,6 +126,20 @@ fn open_speakers() -> Result<MixerDeviceSink, DeviceSinkError> {
             .with_buffer_size(BufferSize::Default)
             .open_stream()
     })
+}
+
+/// Ends the player when its speakers stop, unplugged for one, and says so.
+fn on_speaker_error(error: CpalError) {
+    use CpalErrorKind::{DeviceChanged, RealtimeDenied, Xrun};
+    // the music plays on after these
+    // (https://docs.rs/cpal/0.18.2/cpal/enum.ErrorKind.html)
+    if matches!(error.kind(), DeviceChanged | RealtimeDenied | Xrun) {
+        return;
+    }
+    let error = anyhow::Error::new(error)
+        .context("the speakers stopped; run it again to play through the ones you have now");
+    eprintln!("Error: {error:?}");
+    process::exit(1);
 }
 
 /// lofi's sample rate, as rodio takes one.
