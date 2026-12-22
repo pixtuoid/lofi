@@ -55,7 +55,6 @@ PRIOR_OCTAVES = 0.5
 # Krumhansl & Kessler's key profiles
 MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
-OVERLAP_S = 0.03
 LEAD_MIN_S = 0.06
 PENTATONIC = {"major": {0, 2, 4, 7, 9}, "minor": {0, 3, 5, 7, 10}}
 ERROR_CHARS = 300
@@ -88,6 +87,13 @@ INTERVAL_BINS = 14
 STEP_SEMITONES = 2
 LEGATO_GAP_S = 2.0
 BASS_LOW_HZ, BASS_HIGH_HZ = 28.0, 400.0
+# whole samples to a `swift_f0.FRAME_PERIOD`
+BASS_SR = 4000
+# over three periods of `BASS_LOW_HZ`
+BASS_FRAME = 512
+# what the separation leaves in a bass's rests has a pitch too: under its
+# loudest by this, it is no note
+BASS_FLOOR_DB = 40.0
 OTHER_LOW_HZ, OTHER_HIGH_HZ = 80.0, 2400.0
 KICK_LENGTH_S = 0.3
 SNARE_LENGTH_S = 0.3
@@ -225,7 +231,26 @@ def drum_sound(drums, times, voices, levels, code, length_s):
     }
 
 
-def transcribe(path, low, high):
+def bass_notes(path):
+    """The bass stem's one line, as `other_notes`' rows, each of amplitude 1.
+    Its pitch is pYIN's (Mauch & Dixon, ICASSP 2014), since swift-f0's own
+    starts over a bass's low notes (`swift_f0.FMIN`). It reads two notes of one
+    pitch, the second struck with no dip in level before it, as one."""
+    import librosa
+    import numpy as np
+    from swift_f0 import FRAME_PERIOD, PitchResult, segment_notes
+
+    y, _ = librosa.load(path, sr=BASS_SR, mono=True)
+    hop = round(BASS_SR * FRAME_PERIOD)
+    pitch, voiced, _ = librosa.pyin(y, fmin=BASS_LOW_HZ, fmax=BASS_HIGH_HZ, sr=BASS_SR, frame_length=BASS_FRAME, hop_length=hop)
+    # over the length `PitchResult` documents its loudness by
+    level = librosa.amplitude_to_db(librosa.feature.rms(y=y, frame_length=2 * hop, hop_length=hop)[0], ref=np.max)
+    contour = PitchResult(np.arange(pitch.size) * FRAME_PERIOD, pitch, voiced & (level > -BASS_FLOOR_DB), level)
+    return [(n.start, n.end, round(float(librosa.hz_to_midi(n.pitch_hz))), 1.0) for n in segment_notes(contour)]
+
+
+def other_notes(path):
+    """The other stem's notes, (start s, end s, MIDI, amplitude) rows."""
     from basic_pitch import FilenameSuffix, build_icassp_2022_model_path
     from basic_pitch.inference import predict
 
@@ -233,7 +258,7 @@ def transcribe(path, low, high):
     # finds installed, TensorFlow before Core ML
     # (https://github.com/spotify/basic-pitch/blob/v0.4.0/basic_pitch/__init__.py#L81-L88)
     model = build_icassp_2022_model_path(FilenameSuffix.coreml)
-    _, _, notes = predict(str(path), model, minimum_frequency=low, maximum_frequency=high)
+    _, _, notes = predict(str(path), model, minimum_frequency=OTHER_LOW_HZ, maximum_frequency=OTHER_HIGH_HZ)
     return [(float(s), float(e), int(p), float(a)) for s, e, p, a, _ in notes]
 
 
@@ -339,24 +364,11 @@ def melody(line, tonic, mode, n_bars):
     }
 
 
-def monophonic(notes):
-    """`notes` as one line: of two that overlap, the stronger."""
-    line = []
-    for note in sorted(notes):
-        if line and note[0] < line[-1][1] - OVERLAP_S:
-            if note[3] > line[-1][3]:
-                line[-1] = note
-            continue
-        line.append(note)
-    return line
-
-
-def bass_line(notes, n_bars, beats, kicks):
-    """The bass's line, and where on the grid `beats` lays its notes start,
-    a note with one of `kicks` as near as `beat_grid` lands a hit."""
+def bass_line(line, n_bars, beats, kicks):
+    """Where the bass's `line` sits, how long its notes are, and where on the
+    grid `beats` lays they start, among `kicks`."""
     import numpy as np
 
-    line = monophonic(notes)
     if len(line) < MIN_LINE_NOTES:
         return None
     pitches = np.array([p for _, _, p, _ in line])
@@ -369,7 +381,7 @@ def bass_line(notes, n_bars, beats, kicks):
         "notes_per_bar": round(len(line) / max(n_bars, 1), 2),
         "legato": round(float(np.median(lengths[:-1][near] / gaps[near])), 3) if near.any() else None,
         "median_note_ms": round(float(np.median(lengths)) * 1000, 1),
-        **placement(starts.tolist(), beats.tolist(), kicks.tolist(), NEAR_S, n_bars),
+        **placement(starts.tolist(), beats.tolist(), kicks.tolist(), n_bars),
     }
 
 
@@ -409,10 +421,10 @@ def analysed(key, root, split_id, tmp):
         beats, tempo, downbeat, four_four, grid_from = np.arange(0.0, drums.size / SR, 60.0 / PRIOR_BPM), PRIOR_BPM, 0, None, "fixed"
     bar_times = beats[downbeat:]
     sixteenths = np.interp(np.arange(0, (bar_times.size - 1) * STEPS_PER_BEAT + 1) / STEPS_PER_BEAT, np.arange(bar_times.size), bar_times)
-    bass_notes = transcribe(root / "bass.flac", BASS_LOW_HZ, BASS_HIGH_HZ)
-    other_notes = transcribe(root / "other.flac", OTHER_LOW_HZ, OTHER_HIGH_HZ)
+    bass = bass_notes(root / "bass.flac")
+    other = other_notes(root / "other.flac")
     beat_edges = bar_times.tolist()
-    tonic, mode, confidence = key_of(chroma_of(other_notes + bass_notes, beat_edges[0], beat_edges[-1]))
+    tonic, mode, confidence = key_of(chroma_of(other + bass, beat_edges[0], beat_edges[-1]))
     chords = chords_of(pitched, beat_edges)
     n_bars = max(1, (bar_times.size - 1) // BEATS_PER_BAR)
     row = {
@@ -428,14 +440,14 @@ def analysed(key, root, split_id, tmp):
         "kick": drum_sound(drums, times, voices, levels, KICK, KICK_LENGTH_S),
         "snare": drum_sound(drums, times, voices, levels, SNARE, SNARE_LENGTH_S),
         "hat": drum_sound(drums, times, voices, levels, HAT, HAT_LENGTH_S),
-        "bass": bass_line(bass_notes, n_bars, bar_times, times[voices == KICK]),
+        "bass": bass_line(bass, n_bars, bar_times, times[voices == KICK]),
         "mode": mode,
         "tonic": tonic,
         "key_r": confidence,
         "harmony": harmony(chords, tonic),
-        "other_register": np.percentile([p for _, _, p, _ in other_notes] or [0], REGISTER_PERCENTILES).round(1).tolist(),
-        "polyphony": round(sum(e - s for s, e, _, _ in other_notes) / max(float(bar_times[-1] - bar_times[0]), 1.0), 2),
-        "melody": melody(skyline(other_notes, sixteenths), tonic, mode, n_bars),
+        "other_register": np.percentile([p for _, _, p, _ in other] or [0], REGISTER_PERCENTILES).round(1).tolist(),
+        "polyphony": round(sum(e - s for s, e, _, _ in other) / max(float(bar_times[-1] - bar_times[0]), 1.0), 2),
+        "melody": melody(skyline(other, sixteenths), tonic, mode, n_bars),
     }
     return row if has_kit(held) else without_grid(row)
 

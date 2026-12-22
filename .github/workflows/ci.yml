@@ -93,26 +93,28 @@ jobs:
         with:
           tools: just uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
-      # On a Mac alone: the judge's lock holds no other platform's packages,
+      # On a Mac alone: the skill's locks hold no other platform's packages,
       # and render.sh locks by macOS's lockf(1). A lock bump is measured before
-      # it merges (`scorecard.pinned`), but not through ab_judge.py's scoring,
-      # so it runs these too. Only what touches them runs them, since the model
-      # is downloaded.
+      # it merges (`scorecard.pinned`), but that neither runs ab_judge.py's
+      # scoring nor checks a transcription against notes known, so it runs these
+      # too. Only what touches them runs them, since each builds its venv and
+      # the judge's downloads its model.
       - if: runner.os == 'macOS'
         id: scope
-        name: Whether this touches the judge's environment
+        name: Whether this touches the judge's environment or the analysis's
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          # what builds the venv, what the next step runs in it (the study's
-          # stemfad.py, whose siblings it imports, and render.sh, so the whole
-          # study), or what runs that
+          # what builds the venvs, what the next steps run in them (the study's
+          # analyze.py and stemfad.py, whose siblings they import, and
+          # render.sh, so the whole study), or what runs that
           touched=false
           if ! git diff --quiet "$BASE" HEAD -- \
             .claude/skills/procedural-lofi/judge \
             .claude/skills/procedural-lofi/scripts \
             .claude/skills/procedural-lofi/study \
+            .claude/skills/procedural-lofi/venvs/analyze \
             .claude/skills/procedural-lofi/venvs/judge \
             mise.toml \
             .github/workflows/ci.yml; then
@@ -120,7 +122,14 @@ jobs:
           fi
           echo "touched=$touched" >>"$GITHUB_OUTPUT"
       - if: steps.scope.outputs.touched == 'true'
-        name: The judge's tests, the stems' and the render's, then its model on a noise take, in a venv of the lock
+        name: The bass transcription's test, in a venv of the analysis's lock
+        run: |
+          set -euo pipefail
+          skill=.claude/skills/procedural-lofi
+          python=$("$skill/study/venv.sh" "$skill/venvs/analyze")
+          "$python" -I "$skill/study/test_analyze.py"
+      - if: steps.scope.outputs.touched == 'true'
+        name: The judge's tests, the stems' and the render's, then its model on a noise take, in a venv of the judge's lock
         run: |
           set -euo pipefail
           skill=.claude/skills/procedural-lofi
