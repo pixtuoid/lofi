@@ -10,10 +10,10 @@ use crate::dsp::NoiseStream;
 pub(crate) struct Sound {
     pub(crate) pad: PadTone,
     pub(crate) chord: ChordTone,
-    pub(crate) sparkle: NoteRecipe,
-    pub(crate) comp: NoteRecipe,
-    pub(crate) bass: NoteRecipe,
-    pub(crate) drums: HitRecipe,
+    pub(crate) sparkle: Recipe,
+    pub(crate) comp: Recipe,
+    pub(crate) bass: Recipe,
+    pub(crate) drums: Recipe,
     pub(crate) bed: Bed,
 }
 
@@ -41,17 +41,10 @@ impl PadTone {
     }
 }
 
-/// A note lane's recipe: its stem's low-pass corner and its stem's peak.
+/// A note or a hit lane's recipe: its stem's low-pass corner, the tape's
+/// drive and the stem's peak.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct NoteRecipe {
-    pub(crate) cutoff_hz: f32,
-    pub(crate) peak: f32,
-}
-
-/// The drums' recipe: their stem's low-pass corner, the tape's drive and the
-/// stem's peak.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct HitRecipe {
+pub(crate) struct Recipe {
     pub(crate) cutoff_hz: f32,
     pub(crate) drive: f32,
     pub(crate) peak: f32,
@@ -82,14 +75,14 @@ pub(crate) enum Part<'a> {
     Notes {
         events: &'a [Note],
         voice: NoteVoice,
-        recipe: fn(&Sound) -> NoteRecipe,
+        recipe: fn(&Sound) -> Recipe,
         sound: &'static Sound,
     },
     /// Drum hits, played as `recipe` reads a style's sound.
     Hits {
         hits: &'a [Hit],
         kit: Kit,
-        recipe: fn(&Sound) -> HitRecipe,
+        recipe: fn(&Sound) -> Recipe,
         sound: &'static Sound,
     },
     /// The texture: a bed with no notes, which [`Part::ducks`] under the

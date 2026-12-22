@@ -63,7 +63,7 @@ mod recipe;
 mod voices;
 mod whole;
 
-pub(crate) use recipe::{Bed, HitRecipe, NoteRecipe, PadTone, Part, Sound, part};
+pub(crate) use recipe::{Bed, PadTone, Part, Recipe, Sound, part};
 pub(crate) use voices::ChordTone;
 pub(crate) use whole::{
     CRACKLE_POPS_PER_SEC, DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ,
