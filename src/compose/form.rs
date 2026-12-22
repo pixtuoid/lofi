@@ -201,7 +201,7 @@ const fn bars(n: usize) -> NonZeroUsize {
 }
 
 /// One song's form: an intro, a body of whole phrases starting on loop bar 0,
-/// and an outro, each bar naming the layers that strike in it.
+/// and an outro, each bar naming the layers and the comp that play in it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Form {
     intro: End,
@@ -293,7 +293,7 @@ impl Form {
         (GEN_LOOP_BARS - self.intro() % GEN_LOOP_BARS) % GEN_LOOP_BARS
     }
 
-    /// The layers that strike in song bar `bar`.
+    /// What song bar `bar` plays.
     pub(crate) fn plays(&self, bar: usize) -> &Plays {
         &self.plays[bar]
     }
@@ -343,7 +343,7 @@ impl Form {
         self
     }
 
-    /// The layers song bar `bar` strikes, to change for a test.
+    /// What song bar `bar` plays, to change for a test.
     #[cfg(test)]
     pub(crate) fn plays_mut(&mut self, bar: usize) -> &mut Plays {
         &mut self.plays[bar]

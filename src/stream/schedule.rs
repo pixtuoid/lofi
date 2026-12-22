@@ -1708,9 +1708,9 @@ mod tests {
     }
 
     /// A bar the form hands on strikes its song's second comp, its notes on
-    /// its instrument, and moves nothing before its first: with the comp out
-    /// before the hand-off, its bars play as a song whose comps are both the
-    /// second plays them.
+    /// its instrument, and moves nothing before the first handed bar: with the
+    /// comp muted before the hand-off, the handed bars sound as in a song whose
+    /// two comps are both its second.
     #[test]
     fn a_handed_bar_strikes_its_songs_second_comp() {
         let (seed, c) = (3, Controls::default());
