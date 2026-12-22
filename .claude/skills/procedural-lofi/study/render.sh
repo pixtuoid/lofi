@@ -13,25 +13,20 @@ sha=$(git -C "$tree" rev-parse --verify "$2^{commit}")
 mkdir -p "$out"
 dir="$(cd "$out" && pwd)/g${sha:0:12}"
 takes="$dir/$batch"
-lock="$dir/$batch.lock"
+lock="$dir/$batch.flock"
 mkdir -p "$dir"
 
-# one run per commit and batch at a time, so a second reads the first's render:
-# mkdir is atomic, and a lock a SIGKILL left stays until removed by hand
-# (https://mywiki.wooledge.org/BashFAQ/045)
-until mkdir "$lock" 2>/dev/null; do
-    if [ ! -d "$lock" ]; then
-        # no run held it: one more try takes it, and if that fails with still no
-        # lock there, no run is in the way, and mkdir's own error says what is
-        mkdir "$lock" && break
-        [ -d "$lock" ] || exit 1
-    fi
-    [ -n "${waiting:-}" ] || echo "render.sh: waiting on $lock" >&2
-    waiting=1
-    sleep 1
-done
+# one run per commit and batch at a time, so a second reads the first's render.
+# The kernel drops the lock once nothing holds the descriptor open, as after a
+# kill, and the file stays (lockf(1)). What outlives a run closes it (`9>&-`): a
+# killed run's render, or a compiler cache's server its build started
+exec 9>"$lock"
+if ! lockf -s -t 0 9; then
+    echo "render.sh: waiting on $lock" >&2
+    lockf -s 9
+fi
 src="" stage=""
-trap 'rm -rf ${src:+"$src"} ${stage:+"$stage"}; rmdir "$lock"' EXIT
+trap 'rm -rf ${src:+"$src"} ${stage:+"$stage"}' EXIT
 
 if [ ! -f "$takes/COMMIT" ]; then
     src=$(mktemp -d "$dir/src.XXXXXX")
@@ -41,10 +36,10 @@ if [ ! -f "$takes/COMMIT" ]; then
     # (git-archive(1)), and cargo rebuilds a source only if it is newer than the
     # last build (https://github.com/rust-lang/cargo/blob/master/src/compiler/fingerprint/mod.rs,
     # "Mtime comparison"), so a shared target rendered another commit's binary
-    (cd "$src" && cargo build --locked --release --example lofi_audition)
+    (cd "$src" && cargo build --locked --release --example lofi_audition) 9>&-
     log="$dir/$batch.log"
     if ! "$src/target/release/examples/lofi_audition" --batch "$batch" --out "$stage/$batch" \
-        >"$log" 2>&1; then
+        >"$log" 2>&1 9>&-; then
         echo "render.sh: the $batch render at ${sha:0:12} failed; see $log" >&2
         tail -3 "$log" >&2
         exit 1

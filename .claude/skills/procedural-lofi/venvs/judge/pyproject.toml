@@ -1,0 +1,41 @@
+# The judge's venv, which study/venv.sh syncs to uv.lock.
+[project]
+name = "judge"
+version = "0"
+# fadtk 1.1.0 pins numpy<2
+# (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/pyproject.toml#L9),
+# and numpy's last 1.x, 1.26.4, has wheels up to cp312
+# (https://pypi.org/pypi/numpy/1.26.4/json)
+requires-python = "==3.12.*"
+dependencies = [
+    "fadtk",
+    "huggingface-hub",
+    "librosa",
+    "numpy",
+    "pyloudnorm",
+    "scipy",
+    "soundfile",
+    "torch",
+    "torchaudio",
+]
+
+[tool.uv]
+package = false
+# dependabot.yml's cooldown, for a resolution by hand too
+exclude-newer = "1 week"
+# the one platform the judge runs on, its tests in CI included, so the lock
+# holds no other's packages
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
+# builds encodec, progressbar and wget, which have no wheel
+# (https://pypi.org/pypi/encodec/0.1.1/json,
+# https://pypi.org/pypi/progressbar/2.5/json and
+# https://pypi.org/pypi/wget/3.2/json); bumped by hand, since
+# `uv lock --upgrade` moves only the lock, and Dependabot's uv parser reads no
+# such key
+# (https://github.com/dependabot/dependabot-core/blob/main/uv/helpers/lib/parser.py)
+build-constraint-dependencies = [
+    { requirement = "setuptools==84.2.1", hashes = [
+        "sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc",
+        "sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
+    ] },
+]

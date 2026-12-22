@@ -7,14 +7,14 @@ and writes the verdict.
 
 Usage: $J -I ab_judge.py DIR --refs REFS [--corpus-cache CACHE] [--verdicts KEPT] [--score-identical]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
-  `judge_local.RECORD` into DIR, and beside it `judge_local.SUMMARY`, what a
+  `record.RECORD` into DIR, and beside it `record.SUMMARY`, what a
   PR body carries of it, and prints its table.
   REFS holds each style's reference corpus at REFS/STYLE: audio/ and its
   manifest.json of sha256s. A take is read against the corpus of the style
   its name carries.
   CACHE holds each corpus's FAD statistics, built on a miss.
   KEPT holds each verdict under the key of what decided it
-  (`judge_local.verdict_key`), so bytes judged before, at another commit
+  (`record.verdict_key`), so bytes judged before, at another commit
   too, read their verdict instead of scoring again.
   --score-identical scores byte-identical pairs too: the proof that they tie.
 
@@ -48,30 +48,19 @@ method of https://arxiv.org/abs/2311.01616 (ICASSP 2024):
 - FAD is biased by its sample size (§3.3 of
   https://arxiv.org/abs/2311.01616), so both takes of a pair are scored on
   equally many frames.
-
-The weights' licence: LAION-CLAP CC0 1.0 (its Hugging Face card at the
-revision pinned below).
 """
 
 import argparse
 import contextlib
 import fcntl
-import functools
 import hashlib
 import json
-import os
 import sys
 from importlib.metadata import version
 from pathlib import Path
 
-import fadtk.model_loader
 import numpy as np
-import pyloudnorm
-import soundfile as sf
-import torch
-import torchaudio
-from fadtk.fad import calc_embd_statistics, calc_frechet_distance
-from huggingface_hub import hf_hub_download
+from fadtk.fad import calc_embd_statistics
 from scipy import signal
 
 # no __pycache__ beside it, since the next batch renders from a clean tree
@@ -79,7 +68,21 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 JUDGE = HERE.parent / "judge"
 sys.path[:0] = [str(HERE), str(JUDGE)]
-from judge_local import (
+from corpus import MANIFEST, digest, verified
+from hearing import (
+    DIGEST,
+    LAION_CLAP,
+    channels,
+    clap,
+    corpus_statistics,
+    distance,
+    embedded,
+    heard,
+    mono_lufs,
+    quietest,
+    read,
+)
+from record import (
     DISSENT,
     RECORD,
     SUMMARY,
@@ -87,31 +90,10 @@ from judge_local import (
     environment,
     summary,
     verdict_key,
+    written,
 )
 from validate_batch import NAME, Invalid, scored, take_of, validate
 from verdict import exit_message, judged
-
-# the checkpoint at the revision this judge was ratified on
-LAION_CLAP = (
-    "lukewys/laion_clap",
-    "b3708341862f581175dba5c356a4ebf74a9b6651",
-    "music_audioset_epoch_15_esc_90.14.pt",
-)
-
-# fadtk's LAION-CLAP music embedding ("L-CLAP mus"): "CLAP and L-CLAP
-# outperform other embeddings for AQ and MQ MOS prediction" (§4.4 of
-# https://arxiv.org/abs/2311.01616)
-EMBEDDING = "music"
-# reference tracks left out of the statistics, so their own per-song FAD
-# shows what real lofi scores (the controller's proposal)
-HOLDOUT = 12
-# fadtk's own resampler to a model's rate, `load_audio` in its fad.py
-RESAMPLE = {
-    "lowpass_filter_width": 64,
-    "rolloff": 0.9475937167399596,
-    "resampling_method": "sinc_interp_kaiser",
-    "beta": 14.769656459379492,
-}
 
 # the floor every take gets before anything scores it: white noise over both
 # engines' numerical floors, which the embedding hears (6fee79e's gain proof)
@@ -162,16 +144,6 @@ CLICK_MADS = 12
 CLICK_GAP_S = 0.005
 
 
-def channels(x):
-    """`(left, right)` of a frames × channels take; a mono take is both."""
-    return (x, x) if x.ndim == 1 else (x[:, 0], x[:, 1])
-
-
-def mono(x):
-    left, right = channels(x)
-    return (left + right) / 2
-
-
 def floored(x, name, lufs):
     """`x`, whose integrated loudness is `lufs`, over white noise
     `FLOOR_RE_TAKE_DB` under it, the same in each channel and seeded by the
@@ -181,11 +153,6 @@ def floored(x, name, lufs):
     noise = np.random.default_rng(seed).standard_normal(len(x)).astype(np.float32)
     noise *= np.float32(10 ** ((lufs + FLOOR_RE_TAKE_DB) / 20))
     return x + (noise if x.ndim == 1 else noise[:, None])
-
-
-def mono_lufs(x, sr):
-    """The integrated loudness of the mono the embedding hears."""
-    return pyloudnorm.Meter(sr).integrated_loudness(mono(x).astype(np.float64))
 
 
 def describe(x, sr):
@@ -225,15 +192,16 @@ def key(*built):
 
 
 def quietest_file(caches, manifest_sha):
-    # the corpus and the loudness meter set it, and measuring it decodes every
-    # track
-    return caches / f"{manifest_sha}-quietest-{key()}.json"
+    # the corpus and the hearing's loudness meter set it, and measuring it
+    # decodes every track
+    return caches / f"{manifest_sha}-quietest-{key(DIGEST)}.json"
 
 
 def stats_file(caches, manifest_sha, lufs):
-    # keyed by everything the statistics are built from; the level is one any
-    # batch louder than the quietest reference shares
-    return caches / f"{manifest_sha}-{key(LAION_CLAP, EMBEDDING, HOLDOUT, RESAMPLE)}-{lufs:.2f}.npz"
+    # the corpus, the hearing that builds its statistics
+    # (`hearing.corpus_statistics`) and the level; the level is one any batch
+    # louder than the quietest reference shares
+    return caches / f"{manifest_sha}-{key(DIGEST)}-{lufs:.2f}.npz"
 
 
 def lock_file(caches, manifest_sha):
@@ -250,131 +218,66 @@ def locked(path):
         yield
 
 
-def written(path, write):
-    """Calls `write` on a file beside `path`, then renames it over `path`, so
-    no judge reads a half-written file, of a judge still writing it or killed
-    while it wrote (https://docs.python.org/3/library/os.html#os.replace)."""
-    partial = path.with_name(f".{path.name}.{os.getpid()}")
-    write(partial)
-    os.replace(partial, path)
-
-
-@functools.cache
-def clap():
-    """fadtk's LAION-CLAP music model, at the pinned checkpoint, loaded once:
-    every corpus's `Fad` hears through it."""
-    # fadtk loads whatever sits at its checkpoint path and downloads a missing
-    # one from the repo's head
-    # (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L303-L310),
-    # so only a link to the pinned one may sit there
-    repo, rev, file = LAION_CLAP
-    seeded(Path(hf_hub_download(repo, file, revision=rev)), Path(fadtk.model_loader.__file__).parent / ".model-checkpoints" / file)
-    model = fadtk.model_loader.CLAPLaionModel(EMBEDDING)
-    model.load_model()
-    return model
-
-
-def seeded(pinned, at):
-    """Links `at` to `pinned` unless it is already, `written` over whatever
-    sits there, so judges seeding one venv at once each leave it whole."""
-    if at.is_symlink() and at.resolve() == pinned.resolve():
-        return
-    at.parent.mkdir(parents=True, exist_ok=True)
-
-    def link(partial):
-        # a link a killed judge of this pid left
-        partial.unlink(missing_ok=True)
-        partial.symlink_to(pinned)
-
-    written(at, link)
-
-
 class Fad:
     """Per-song FAD from a take to one style's reference corpus, over fadtk's
     LAION-CLAP embedding: the Fréchet distance between the corpus's frame
     statistics and the take's, as fadtk's `score_individual` takes it."""
 
     def __init__(self, refs, takes_lufs, caches):
-        manifest = (refs / "manifest.json").read_bytes()
-        manifest_sha = hashlib.sha256(manifest).hexdigest()
-        tracks = json.loads(manifest)["tracks"]
-        # by index: the corpus's names are private, and a log is pasted
-        for i, t in enumerate(tracks):
-            path = refs / "audio" / t["file"]
-            if not path.is_file():
-                sys.exit(f"reference {i} of {refs.name}'s manifest is missing; refusing the corpus")
-            if hashlib.sha256(path.read_bytes()).hexdigest() != t["sha256"]:
-                sys.exit(f"reference {i} of {refs.name}'s manifest doesn't match its sha256; refusing the corpus")
+        tracks = verified(refs)
+        self.refs = refs
+        self.manifest_sha = digest(refs / MANIFEST)
         self.model = clap()
-        self.refs, self.manifest_sha = refs, manifest_sha
         caches.mkdir(parents=True, exist_ok=True)
         # judges that need one corpus's statistics at once build them once:
         # the rest wait, then read what the first kept
-        with locked(lock_file(caches, manifest_sha)):
+        with locked(lock_file(caches, self.manifest_sha)):
             self.statistics(tracks, takes_lufs, caches)
 
     def statistics(self, tracks, takes_lufs, caches):
         """The corpus's level, frame statistics and held-out references' FADs
         for takes at `takes_lufs`, as `caches` keeps them, else built and
         kept there."""
-        refs, manifest_sha = self.refs, self.manifest_sha
-        cached = quietest_file(caches, manifest_sha)
-        quietest = json.loads(cached.read_text())["lufs"] if cached.exists() else None
-        if quietest is None:
-            quietest = min(mono_lufs(*self.read(refs, t)) for t in tracks)
-            written(cached, lambda f: f.write_text(json.dumps({"lufs": quietest}) + "\n"))
+        cached = quietest_file(caches, self.manifest_sha)
+        if cached.exists():
+            lowest = json.loads(cached.read_text())["lufs"]
+        else:
+            lowest = quietest(path for path, _ in tracks)
+            written(cached, lambda f: f.write_text(json.dumps({"lufs": lowest}) + "\n"))
         # one level for every input, the takes' unless a reference is
         # quieter, so no reference is ever raised and clipped
-        self.lufs = min(takes_lufs, quietest)
-        cache = stats_file(caches, manifest_sha, self.lufs)
+        self.lufs = min(takes_lufs, lowest)
+        cache = stats_file(caches, self.manifest_sha, self.lufs)
         if cache.exists():
             with np.load(cache) as stats:
-                self.mu, self.cov = stats["mu"], stats["cov"]
+                self.stats = (stats["mu"], stats["cov"])
                 self.calibration = dict(zip(stats["held"].tolist(), stats["held_fad"].tolist()))
             return
-        # the lowest sha256s, a choice no file order moves
-        held = {t["file"] for t in sorted(tracks, key=lambda t: t["sha256"])[:HOLDOUT]}
-        frames = np.concatenate([self.embed(*self.read(refs, t)) for t in tracks if t["file"] not in held])
-        self.mu, self.cov = calc_embd_statistics(frames)
-        self.calibration = {f: self.score(*self.read(refs, {"file": f})) for f in sorted(held)}
+        self.stats, self.calibration = corpus_statistics(self.model, tracks, self.lufs)
+
         def save(partial):
             with partial.open("wb") as f:
                 np.savez(
                     f,
                     lufs=self.lufs,
-                    mu=self.mu,
-                    cov=self.cov,
+                    mu=self.stats[0],
+                    cov=self.stats[1],
                     held=np.array(list(self.calibration)),
                     held_fad=np.array(list(self.calibration.values())),
                 )
 
         written(cache, save)
 
-    @staticmethod
-    def read(refs, track):
-        return sf.read(refs / "audio" / track["file"], dtype="float32")
-
     def embed(self, x, sr):
         """`x`'s frames of the embedding, at the one level every input shares."""
-        heard = mono(x).astype(np.float64)
-        heard *= 10 ** ((self.lufs - mono_lufs(x, sr)) / 20)
-        wav = torch.from_numpy(heard.astype(np.float32))[None]
-        wav = torchaudio.transforms.Resample(sr, self.model.sr, **RESAMPLE)(wav)[0]
-        return self.model.get_embedding(wav.numpy())
-
-    def distance(self, frames):
-        mu, cov = calc_embd_statistics(frames)
-        return float(calc_frechet_distance(self.mu, self.cov, mu, cov))
-
-    def score(self, x, sr):
-        return self.distance(self.embed(x, sr))
+        return heard(self.model, x, sr, self.lufs)
 
     def score_pair(self, base, cand):
         """Both takes' FAD on equally many embedding frames, the longer's
         thinned evenly across its length."""
         frames = [self.embed(*take) for take in (base, cand)]
         n = min(len(f) for f in frames)
-        return [self.distance(f[np.linspace(0, len(f) - 1, n).round().astype(int)]) for f in frames]
+        return [distance(self.stats, f[np.linspace(0, len(f) - 1, n).round().astype(int)]) for f in frames]
 
 
 def smoke():
@@ -383,12 +286,7 @@ def smoke():
     Its score, or a ValueError if it isn't finite."""
     model = clap()
     take = SMOKE_LEVEL * np.random.default_rng(0).standard_normal(SMOKE_S * SMOKE_RATE).astype(np.float32)
-
-    def frames(x):
-        wav = torchaudio.transforms.Resample(SMOKE_RATE, model.sr, **RESAMPLE)(torch.from_numpy(x)[None])[0]
-        return model.get_embedding(wav.numpy())
-
-    near = float(calc_frechet_distance(*calc_embd_statistics(frames(take)), *calc_embd_statistics(frames(take * SMOKE_QUIETER))))
+    near = distance(calc_embd_statistics(embedded(model, take, SMOKE_RATE)), embedded(model, take * SMOKE_QUIETER, SMOKE_RATE))
     if not np.isfinite(near):
         raise ValueError(f"the judge scored the smoke take {near}")
     return near
@@ -431,7 +329,7 @@ def scored_rows(args, names, sides):
         by_style.setdefault(NAME.fullmatch(name)["style"], []).append(name)
     corpora = {}
     for style, taken in sorted(by_style.items()):
-        takes_lufs = float(np.median([mono_lufs(*sf.read(d / n, dtype="float32")) for n in taken for _, d in sides]))
+        takes_lufs = float(np.median([mono_lufs(*read(d / n)) for n in taken for _, d in sides]))
         corpora[style] = Fad(args.refs / style, takes_lufs, args.corpus_cache)
     seat = {
         "judge": {
@@ -457,7 +355,7 @@ def scored_rows(args, names, sides):
         row = rows[name] = {}
         takes = {}
         for side, d in sides:
-            x, sr = sf.read(d / name, dtype="float32")
+            x, sr = read(d / name)
             # the descriptors measure the take as rendered, the embedding hears it floored
             row[side] = describe(x, sr)
             takes[side] = floored(x, name, mono_lufs(x, sr)), sr
@@ -583,8 +481,7 @@ def main():
         print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
     changed = scored(takes, args.score_identical)
     commits = {side: read_commit(d) for side, d in sides}
-    manifests = {s: (args.refs / s / "manifest.json").read_bytes() for s in {NAME.fullmatch(n)["style"] for n in changed}}
-    kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes.paired, changed, (HERE, JUDGE)), manifests, environment())}.json"
+    kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes.paired, changed, (HERE, JUDGE)), environment())}.json"
     if kept.is_file():
         record = json.loads(kept.read_text())
         print(f"kept: these bytes were judged under this judge, these corpora and this environment ({kept.name}); nothing scored")

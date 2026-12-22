@@ -1,0 +1,25 @@
+# The split's venv, which study/venv.sh syncs to uv.lock. The lock's bytes are
+# in stemsplit.ID, since the packages make the stems as much as the split's
+# settings do, so a bump splits every track anew and re-measures targets.json.
+[project]
+name = "split"
+version = "0"
+# the newest sphn, demucs's audio reader, has a wheel for
+# (https://pypi.org/pypi/sphn/json)
+requires-python = "==3.14.*"
+dependencies = [
+    "demucs",
+    "huggingface-hub",
+    "numpy",
+    "pyyaml",
+    "soundfile",
+    "torch",
+]
+
+[tool.uv]
+package = false
+# dependabot.yml's cooldown, for a resolution by hand too
+exclude-newer = "1 week"
+# the one platform the study runs on (`separate.DEVICE`), so the lock holds no
+# other's packages
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]

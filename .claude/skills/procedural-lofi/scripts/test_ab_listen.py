@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 from ab_listen import CLIP_S, EDGE_FADE_S, LISTENED, PAIRS, agree, agreement, drawn, frames, listen, main, offset, planned
 
 sys.path.insert(0, str(HERE.parent / "judge"))
-from judge_local import RECORD
+from record import RECORD
 from validate_batch import take_of, validate
 
 # a rate low enough that a take of a minute stays under a hundred kilobytes,

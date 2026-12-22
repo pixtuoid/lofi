@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ab_judge.py's tests that need its venv: `$J -I test_ab_judge.py`, $J the
+"""The judge's tests that need its venv: `$J -I test_ab_judge.py`, $J the
 venv's Python as SKILL.md's GENERATOR loop step 5 gets it."""
 
 import contextlib
@@ -11,8 +11,8 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest import mock
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -21,19 +21,17 @@ import soundfile as sf
 from ab_judge import (
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
-    HOLDOUT,
     Fad,
     floored,
     lock_file,
     main,
     mono_lufs,
     quietest_file,
-    seeded,
     smoke,
     stats_file,
-    written,
 )
-from judge_local import RECORD, SUMMARY, environment
+from hearing import HOLDOUT, corpus_statistics, seeded
+from record import RECORD, SUMMARY, environment
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -84,12 +82,24 @@ class CorpusCache(unittest.TestCase):
 
         def installed(version):
             torch = mock.Mock(version=version, metadata={"Name": "Torch"})
-            return mock.patch("judge_local.distributions", return_value=[torch])
+            return mock.patch("record.distributions", return_value=[torch])
 
         with installed("1"):
             self.assertIn("torch==1", environment())
             here = files()
         with installed("2"):
+            elsewhere = files()
+        self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
+
+    def test_no_cache_built_under_another_hearing_is_read(self):
+        def files():
+            return (
+                quietest_file(self.caches, self.SHA),
+                stats_file(self.caches, self.SHA, self.QUIETEST),
+            )
+
+        here = files()
+        with mock.patch("ab_judge.DIGEST", "another hearing"):
             elsewhere = files()
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
 
@@ -106,8 +116,9 @@ class CorpusCache(unittest.TestCase):
         built = []
         with (
             mock.patch("ab_judge.clap"),
-            mock.patch("ab_judge.mono_lufs", side_effect=AssertionError("measured again")),
-            mock.patch.object(Fad, "embed", side_effect=AssertionError("built again")),
+            mock.patch.dict("corpus.MANIFESTS", {"hiphop": sha}),
+            mock.patch("ab_judge.quietest", side_effect=AssertionError("measured again")),
+            mock.patch("ab_judge.corpus_statistics", side_effect=AssertionError("built again")),
             lock_file(self.caches, sha).open("a") as other,
         ):
             fcntl.flock(other, fcntl.LOCK_EX)
@@ -120,19 +131,25 @@ class CorpusCache(unittest.TestCase):
                 np.savez(f, lufs=self.QUIETEST, mu=mu, cov=np.eye(3), held=np.array(["0.wav"]), held_fad=np.array([0.5]))
             fcntl.flock(other, fcntl.LOCK_UN)
             judge.join()
-        np.testing.assert_array_equal(built[0].mu, mu)
+        np.testing.assert_array_equal(built[0].stats[0], mu)
 
-    def test_a_write_cut_short_leaves_what_was_kept(self):
-        kept = self.caches / "kept.npz"
-        kept.write_bytes(b"whole")
 
-        def cut_short(partial):
-            partial.write_bytes(b"ha")
-            raise OSError("the disk filled")
-
-        with self.assertRaises(OSError):
-            written(kept, cut_short)
-        self.assertEqual(kept.read_bytes(), b"whole")
+class CorpusStatistics(unittest.TestCase):
+    def test_the_held_out_references_are_the_lowest_sha256s_whatever_their_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tracks = []
+            for i in range(HOLDOUT + 2):
+                path = Path(tmp, f"{i}.wav")
+                sf.write(path, np.random.default_rng(i).standard_normal((SR, 2)) / 8, SR, subtype="PCM_16")
+                tracks.append((path, hashlib.sha256(path.read_bytes()).hexdigest()))
+            model = mock.Mock(sr=SR, get_embedding=lambda wav: np.random.default_rng(int(abs(wav).sum() * 1e3)).standard_normal((4, 3)))
+            stats, calibration = corpus_statistics(model, tracks, -20.0)
+            again = corpus_statistics(model, list(reversed(tracks)), -20.0)
+        lowest = sorted(tracks, key=lambda t: t[1])[:HOLDOUT]
+        self.assertEqual(list(calibration), sorted(p.name for p, _ in lowest))
+        self.assertEqual(list(again[1]), list(calibration))
+        np.testing.assert_allclose(list(again[1].values()), list(calibration.values()))
+        np.testing.assert_allclose(again[0][0], stats[0])
 
 
 class Seeding(unittest.TestCase):
@@ -163,7 +180,7 @@ class Smoke(unittest.TestCase):
         model = mock.Mock(sr=self.RATE, get_embedding=mock.Mock(return_value=frames))
         patches = [mock.patch("ab_judge.clap", return_value=model)]
         if distance is not None:
-            patches.append(mock.patch("ab_judge.calc_frechet_distance", return_value=distance))
+            patches.append(mock.patch("hearing.calc_frechet_distance", return_value=distance))
         with contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
@@ -194,9 +211,6 @@ class Judging(unittest.TestCase):
                 x = np.random.default_rng(i).standard_normal((SR, 2)) / 8
                 sf.write(self.batch / side / name, x * gain, SR, subtype="PCM_16")
         self.refs = Path(self.dir.name) / "refs"
-        for style in self.FAD:
-            (self.refs / style).mkdir(parents=True)
-            (self.refs / style / "manifest.json").write_text(json.dumps({"tracks": [style]}))
         self.verdicts = Path(self.dir.name) / "verdicts"
         # each `Fad` built, by its corpus's style, with the takes' level it got
         self.levels = {}
@@ -244,19 +258,6 @@ class Judging(unittest.TestCase):
         kept = json.loads((self.batch / RECORD).read_text())
         self.assertEqual(kept["commits"], {"base": "1" * 40, "cand": "1" * 40})
         self.assertEqual({**kept, "commits": first["commits"]}, first)
-
-    def test_another_corpus_selection_scores_anew(self):
-        self.run_judge()
-        (self.refs / "sleep" / "manifest.json").write_text(json.dumps({"tracks": ["other"]}))
-        self.assertEqual(self.run_judge(), len(self.FAD))
-
-    def test_another_selection_of_a_corpus_nothing_scored_reads_keeps_the_verdict(self):
-        # hiphop's takes alike on both sides, so sleep's alone is scored
-        for name in self.NAMES[:2]:
-            (self.batch / "cand" / name).write_bytes((self.batch / "base" / name).read_bytes())
-        self.assertEqual(self.run_judge(), 1)
-        (self.refs / "hiphop" / "manifest.json").write_text(json.dumps({"tracks": ["other"]}))
-        self.assertEqual(self.run_judge(), 0)
 
     def test_the_summary_a_pr_body_carries_is_written_beside_the_record(self):
         self.run_judge()

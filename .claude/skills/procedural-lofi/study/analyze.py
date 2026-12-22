@@ -2,48 +2,27 @@
 bass, the harmony, the top line. A take of our own goes through the same code,
 so its known score is this measure's control.
 
-  modal run analyze.py::run --out DIR --prefix PREFIX
+  analyze.py DIR PREFIX
 
-PREFIX picks the stems: a style's references, `STYLE-`, or a commit's takes,
-`take-NAME_`; both go through the same code.
+DIR holds `split.py`'s index; PREFIX picks the stems: a style's references,
+`STYLE-`, or a card's takes, `take-`; both go through the same code. It runs
+in the venv `venv.sh` makes of `venvs/analyze`.
 
-Each track's statistics, its drum grid and chord counts among them, come home
-in DIR's study*.json, which stays private: only their quartiles are committed,
+Each track's statistics, its drum grid and chord counts among them, land in
+DIR's study*.json, which stays private: only their quartiles are committed,
 in targets.json. Its notes are discarded.
 """
 
 import json
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
-import modal
-
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grid import BEATS_PER_BAR, STEPS, STEPS_PER_BEAT, has_kit, likeness, placed, placement, without_grid
-from stemsplit import ID, STEMS_DIR, VOLUME, VOLUME_VERSION
-
-STUDY = "/study"
-CONCURRENT = 24
-TIMEOUT_S = 1200
-
-image = (
-    # Modal 1.7.0 runs no Function Image on Python 3.10
-    # (https://modal.com/docs/reference/changelog, "1.7.0 (2026-12-01)"), and
-    # 3.11 is the newest the basic-pitch pin below runs on: there it needs
-    # tensorflow<2.15.1 (https://pypi.org/pypi/basic-pitch/0.4.0/json), whose
-    # newest has wheels up to cp311 (https://pypi.org/pypi/tensorflow/2.15.0/json).
-    # basic-pitch's backend follows the Python, so a change to this Image's
-    # Python or pins re-measures targets.json
-    modal.Image.debian_slim(python_version="3.11")
-    .apt_install("ffmpeg", "libsndfile1")
-    .pip_install("torch==2.5.1", "torchaudio==2.5.1", index_url="https://download.pytorch.org/whl/cpu")
-    .pip_install("basic-pitch==0.4.0", "soundfile==0.12.1", "numpy<2", "beat-this==1.1.0", "lv-chordia==1.1.0")
-    # Modal 1.0 mounts the App's own module alone
-    # (https://modal.com/docs/guide/modal-1-0-migration)
-    .add_local_python_source("grid", "stemsplit")
-)
-app = modal.App("lofi-study-analyze", image=image)
-study = modal.Volume.from_name(VOLUME, version=VOLUME_VERSION, create_if_missing=True)
+from stemsplit import indexed, picked, powers
+from workers import pool
 
 SR = 22050
 HOP = 256
@@ -67,7 +46,7 @@ PITCH = {
 TEMPO_AGREES = 0.08
 # the tempo prior a beat grid is checked against: `librosa.feature.tempo`'s
 # default, log-normal over log2 of the tempo
-# (https://github.com/librosa/librosa/blob/0.10.2/librosa/feature/rhythm.py#L437),
+# (https://github.com/librosa/librosa/blob/1.1.0/librosa/feature/rhythm.py#L527),
 # so its width is in octaves, centred on LOFI-BIBLE.md's BPM centre; the width
 # is the one that agreed most with the hand hints it replaced, as the commit
 # that set it records
@@ -79,9 +58,10 @@ MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
 OVERLAP_S = 0.03
 LEAD_MIN_S = 0.06
 PENTATONIC = {"major": {0, 2, 4, 7, 9}, "minor": {0, 3, 5, 7, 10}}
-CPU = 4.0
-MEMORY_MIB = 8192
 ERROR_CHARS = 300
+# as many of the longest tracks at once as the owner's Mac's memory holds with
+# room for what else runs (the commit that set it records one's peak)
+WORKERS = 4
 PITCH_CLASSES = 12
 NMF_INIT_LO, NMF_INIT_HI = 0.5, 1.0
 NMF_FLOOR = 1e-9
@@ -246,25 +226,25 @@ def drum_sound(drums, times, voices, levels, code, length_s):
 
 
 def transcribe(path, low, high):
-    from basic_pitch import ICASSP_2022_MODEL_PATH
+    from basic_pitch import FilenameSuffix, build_icassp_2022_model_path
     from basic_pitch.inference import predict
 
-    _, _, notes = predict(str(path), ICASSP_2022_MODEL_PATH, minimum_frequency=low, maximum_frequency=high)
+    # named, since the package's default is a file for whichever runtime it
+    # finds installed, TensorFlow before Core ML
+    # (https://github.com/spotify/basic-pitch/blob/v0.4.0/basic_pitch/__init__.py#L81-L88)
+    model = build_icassp_2022_model_path(FilenameSuffix.coreml)
+    _, _, notes = predict(str(path), model, minimum_frequency=low, maximum_frequency=high)
     return [(float(s), float(e), int(p), float(a)) for s, e, p, a, _ in notes]
 
 
-def chroma_of(notes, edges):
+def chroma_of(notes, start, end):
+    """Each pitch class's seconds times amplitude, summed over `notes` between
+    `start` and `end`."""
     import numpy as np
 
-    chroma = np.zeros((len(edges) - 1, PITCH_CLASSES))
-    for start, end, pitch, amp in notes:
-        first = max(np.searchsorted(edges, start, side="right") - 1, 0)
-        last = min(np.searchsorted(edges, end, side="left"), len(edges) - 1)
-        for i in range(first, last):
-            overlap = min(end, edges[i + 1]) - max(start, edges[i])
-            if overlap > 0:
-                chroma[i, pitch % PITCH_CLASSES] += overlap * amp
-    return chroma
+    starts, ends, pitches, amps = np.array(notes, dtype=float).reshape(-1, 4).T
+    seconds = np.clip(ends, start, end) - np.clip(starts, start, end)
+    return np.bincount(pitches.astype(int) % PITCH_CLASSES, weights=seconds * amps, minlength=PITCH_CLASSES)
 
 
 def key_of(total):
@@ -406,20 +386,22 @@ def bounce(root, names, out):
     return out
 
 
-@app.function(
-    cpu=CPU, memory=MEMORY_MIB, timeout=TIMEOUT_S, max_containers=CONCURRENT,
-    volumes={STUDY: study.with_mount_options(read_only=True)},
-)
-def one(key):
+def one(key, root, split_id):
+    with tempfile.TemporaryDirectory() as tmp:
+        return analysed(key, root, split_id, Path(tmp))
+
+
+def analysed(key, root, split_id, tmp):
+    """Track `key`'s row, from its stems in `root`, split under `split_id`,
+    its bounces written into `tmp`."""
     import numpy as np
 
-    root = Path(STUDY) / STEMS_DIR / key
-    powers = json.loads((root / "done").read_text())
-    mix = bounce(root, ("drums", "bass", "other", "vocals"), f"/tmp/{key}-mix.wav")
-    pitched = bounce(root, ("bass", "other"), f"/tmp/{key}-pitched.wav")
+    held = powers(root)
+    mix = bounce(root, ("drums", "bass", "other", "vocals"), tmp / "mix.wav")
+    pitched = bounce(root, ("bass", "other"), tmp / "pitched.wav")
     drums = stem(root, "drums")
     times, voices, levels = drum_hits(drums)
-    if has_kit(powers):
+    if has_kit(held):
         beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices)
     else:
         # no kit, no beat to track: a fixed grid at the prior's tempo segments
@@ -430,13 +412,13 @@ def one(key):
     bass_notes = transcribe(root / "bass.flac", BASS_LOW_HZ, BASS_HIGH_HZ)
     other_notes = transcribe(root / "other.flac", OTHER_LOW_HZ, OTHER_HIGH_HZ)
     beat_edges = bar_times.tolist()
-    tonic, mode, confidence = key_of(chroma_of(other_notes + bass_notes, beat_edges).sum(axis=0))
+    tonic, mode, confidence = key_of(chroma_of(other_notes + bass_notes, beat_edges[0], beat_edges[-1]))
     chords = chords_of(pitched, beat_edges)
     n_bars = max(1, (bar_times.size - 1) // BEATS_PER_BAR)
     row = {
         "key": key,
-        "split_id": ID,
-        "powers": powers,
+        "split_id": split_id,
+        "powers": held,
         "tempo": round(tempo, 1),
         "beats": int(beats.size),
         "downbeat": downbeat,
@@ -455,22 +437,27 @@ def one(key):
         "polyphony": round(sum(e - s for s, e, _, _ in other_notes) / max(float(bar_times[-1] - bar_times[0]), 1.0), 2),
         "melody": melody(skyline(other_notes, sixteenths), tonic, mode, n_bars),
     }
-    return row if has_kit(powers) else without_grid(row)
+    return row if has_kit(held) else without_grid(row)
 
 
-
-@app.local_entrypoint()
-def run(out: str, prefix: str):
-    keys = sorted(k for k in (e.path.rsplit("/", 1)[1] for e in study.listdir(f"/{STEMS_DIR}")) if k.startswith(prefix))
-    if not keys:
-        sys.exit(f"analyze.py: no stems of this split start with {prefix!r}: stems.py splits them")
-    rows = list(one.map(keys, return_exceptions=True))
+def main(directory, prefix):
+    split_id, stems = indexed(directory)
+    keys = picked(stems, prefix)
+    with pool(WORKERS) as workers:
+        futures = [workers.submit(one, key, stems[key], split_id) for key in keys]
+        rows = []
+        for f in futures:
+            try:
+                rows.append(f.result())
+            # a track's failure is reported, and fails the run below
+            except Exception as e:
+                rows.append(e)
     good = [r for r in rows if isinstance(r, dict)]
     print(f"{len(good)} of {len(keys)} analysed")
     for key, row in zip(keys, rows):
         if not isinstance(row, dict):
             print("failed:", key, repr(row)[:ERROR_CHARS])
-    path = Path(out, f"study-{prefix.strip('-')}.json")
+    path = directory / f"study-{prefix.strip('-')}.json"
     # the file is the prefix's, so this run's rows are all of it: a corpus
     # selected anew keeps none of the old one's
     path.write_text(json.dumps({r["key"]: r for r in good}, indent=0) + "\n")
@@ -478,3 +465,9 @@ def run(out: str, prefix: str):
     # the good rows are kept, but a card over them would read like one over every take
     if len(good) != len(keys):
         sys.exit(f"analyze.py: {len(keys) - len(good)} of {len(keys)} failed")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    main(Path(sys.argv[1]), sys.argv[2])
