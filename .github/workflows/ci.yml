@@ -89,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # the base the judge's scope diffs against
+          # the base the scope step diffs against
           fetch-depth: 0
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
@@ -102,13 +102,13 @@ jobs:
       # PR's included, fails here before it breaks the next verdict. Only what
       # touches it runs it, since it downloads the model.
       - if: runner.os == 'macOS'
-        id: judge
+        id: scope
         name: Whether this touches the judge's environment
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          # what builds the venv, runs in it, or runs this job
+          # what builds the venv, what the next step runs in it, or what runs that
           touched=false
           if ! git diff --quiet "$BASE" HEAD -- \
             .claude/skills/procedural-lofi/judge \
@@ -119,7 +119,7 @@ jobs:
             touched=true
           fi
           echo "touched=$touched" >>"$GITHUB_OUTPUT"
-      - if: steps.judge.outputs.touched == 'true'
+      - if: steps.scope.outputs.touched == 'true'
         name: The judge's tests, then its model on a noise take, in a venv of the lock
         run: |
           set -euo pipefail
