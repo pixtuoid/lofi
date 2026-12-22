@@ -42,9 +42,10 @@ The one law of the whole method:
 
 > **Measurement is the machine's ears; taste is the human's.** You (or your tooling)
 > cannot reliably *hear* whether it sounds good — you can only measure proxies (band
-> energies, onset rate, dB deltas) and drive them to a target. A human listens **once per
-> major revision** and gives a yes/no. Pick your measurable proxy carefully, iterate on it
-> alone, and hand over a finished audition — don't ask the human to babysit each tweak.
+> energies, onset rate, dB deltas), which say where a sound sits, never that it is good.
+> A human listens **once per major revision** and gives a yes/no. Pick your measurable
+> proxy carefully, close the gap it shows, and hand over a finished audition — don't ask
+> the human to babysit each tweak.
 
 ---
 
@@ -185,7 +186,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | see the checklist below                                  |
 
-**Add-an-instrument checklist** (repeat verbatim), the timbre step of AGENTS.md's order ("Changing the sound"); step 3's weight is provisional, so the instrument can be heard, and the arrangement step sets it again:
+**Add-an-instrument checklist** (repeat verbatim), the timbre step of AGENTS.md's order ("Changing the sound") but for step 2's own writer, which is the part step's and sets step 1's level again. Step 3's weight only lets the instrument be heard, until the arrangement step sets it:
 1. Write the voice as a pure note fn in `synth/voices.rs`, a `NoteVoice` rendered at the rate it
    is given, physics-first then tuned by ear/fingerprint (Phase 1-2 of this skill still apply).
    A comp's voice sets its level so its part plays as loud as its pool's first, as
@@ -205,7 +206,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    reads the new weight off its pool.
 5. Render the instrument's lane alone (`cargo run --release --example lofi_audition -- --engine whole
    --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
-   scores (`--batch judge`) → `ab_judge.py` gates it → tighten
+   scores (`cargo run --release --example lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
    or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
    the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo
    (`~/Developer/pixtuoid/lofi-listen/<change>`), and `ab_judge.py` gates the pair (its header holds FAD's blind
