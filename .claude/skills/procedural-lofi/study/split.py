@@ -11,11 +11,8 @@ names a take of our own, the control, keyed `take-NAME`. It runs in the venv
 `venv.sh` makes of `venvs/split`.
 
 A track is split once for its audio's bytes: a take that renders as it did at
-another commit reads the stems it already has. Apple's GPU splits two runs of
-one take a little apart, where the CPU splits it bit for bit but far slower
-(the commit that set `separate.DEVICE` records both), so the store keeps a
-track's first split and a card reads the same stems on every run. Stems are
-derived from copyrighted audio: they stay in the store, outside the repo.
+another commit reads the stems it already has. Stems are derived from
+copyrighted audio: they stay in the store, outside the repo.
 """
 
 import os

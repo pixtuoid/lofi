@@ -8,19 +8,21 @@ version = "0"
 # (https://pypi.org/pypi/numpy/1.26.4/json)
 requires-python = "==3.12.*"
 dependencies = [
-    "fadtk==1.1.0",
-    "huggingface_hub==0.36.2",
-    "numpy==1.26.4",
-    "pyloudnorm==0.2.0",
-    "requests==2.34.2",
-    "scipy==1.17.1",
-    "soundfile==0.14.0",
-    "torch==2.14.1",
-    "torchaudio==2.11.0",
+    "fadtk",
+    "huggingface-hub",
+    "librosa",
+    "numpy",
+    "pyloudnorm",
+    "scipy",
+    "soundfile",
+    "torch",
+    "torchaudio",
 ]
 
 [tool.uv]
 package = false
+# dependabot.yml's cooldown, for a resolution by hand too
+exclude-newer = "1 week"
 # the one platform the judge runs on, its tests in CI included, so the lock
 # holds no other's packages
 environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]

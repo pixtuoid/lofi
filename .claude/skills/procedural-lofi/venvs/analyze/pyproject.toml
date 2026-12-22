@@ -8,16 +8,19 @@ version = "0"
 # newest has wheels up to cp311 (https://pypi.org/pypi/tensorflow-macos/2.15.0/json)
 requires-python = "==3.11.*"
 dependencies = [
-    "basic-pitch==0.4.0",
-    "beat-this==1.1.0",
-    "lv-chordia==1.1.0",
-    "soundfile==0.14.0",
-    "torch==2.14.1",
-    "torchaudio==2.11.0",
+    "basic-pitch",
+    "beat-this",
+    "librosa",
+    "lv-chordia",
+    "numpy",
+    "scikit-learn",
+    "soundfile",
 ]
 
 [tool.uv]
 package = false
+# dependabot.yml's cooldown, for a resolution by hand too
+exclude-newer = "1 week"
 # the one platform the study runs on (`separate.DEVICE`), so the lock holds no
 # other's packages
 environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
@@ -25,4 +28,4 @@ environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
 # pkg_resources, which setuptools removed in 82.0.0
 # (https://github.com/pypa/setuptools/blob/main/NEWS.rst, "v82.0.0"); 0.4.3
 # changes only that (https://github.com/bmcfee/resampy/blob/main/docs/changes.rst)
-override-dependencies = ["resampy==0.4.3"]
+override-dependencies = ["resampy>=0.4.3"]

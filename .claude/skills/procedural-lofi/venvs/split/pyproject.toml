@@ -4,23 +4,22 @@
 [project]
 name = "split"
 version = "0"
+# the newest sphn, demucs's audio reader, has a wheel for
+# (https://pypi.org/pypi/sphn/json)
 requires-python = "==3.14.*"
 dependencies = [
-    "demucs==4.0.1",
-    "soundfile==0.14.0",
-    "torch==2.14.1",
-    "torchaudio==2.11.0",
+    "demucs",
+    "huggingface-hub",
+    "numpy",
+    "pyyaml",
+    "soundfile",
+    "torch",
 ]
 
 [tool.uv]
 package = false
+# dependabot.yml's cooldown, for a resolution by hand too
+exclude-newer = "1 week"
 # the one platform the study runs on (`separate.DEVICE`), so the lock holds no
 # other's packages
 environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
-# builds demucs, which has no wheel
-build-constraint-dependencies = [
-    { requirement = "setuptools==84.2.1", hashes = [
-        "sha256:3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc",
-        "sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2",
-    ] },
-]

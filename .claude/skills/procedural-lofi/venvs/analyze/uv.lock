@@ -8,8 +8,12 @@ supported-markers = [
     "platform_machine == 'arm64' and sys_platform == 'darwin'",
 ]
 
+[options]
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
+exclude-newer-span = "P1W"
+
 [manifest]
-overrides = [{ name = "resampy", specifier = "==0.4.3" }]
+overrides = [{ name = "resampy", specifier = ">=0.4.3" }]
 
 [[package]]
 name = "analyze"
@@ -18,20 +22,22 @@ source = { virtual = "." }
 dependencies = [
     { name = "basic-pitch" },
     { name = "beat-this" },
+    { name = "librosa" },
     { name = "lv-chordia" },
+    { name = "numpy" },
+    { name = "scikit-learn" },
     { name = "soundfile" },
-    { name = "torch" },
-    { name = "torchaudio" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "basic-pitch", specifier = "==0.4.0" },
-    { name = "beat-this", specifier = "==1.1.0" },
-    { name = "lv-chordia", specifier = "==1.1.0" },
-    { name = "soundfile", specifier = "==0.14.0" },
-    { name = "torch", specifier = "==2.14.1" },
-    { name = "torchaudio", specifier = "==2.11.0" },
+    { name = "basic-pitch" },
+    { name = "beat-this" },
+    { name = "librosa" },
+    { name = "lv-chordia" },
+    { name = "numpy" },
+    { name = "scikit-learn" },
+    { name = "soundfile" },
 ]
 
 [[package]]
@@ -646,7 +652,7 @@ wheels = [
 
 [[package]]
 name = "torch"
-version = "2.14.1"
+version = "2.15.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "filelock" },
@@ -658,15 +664,18 @@ dependencies = [
     { name = "typing-extensions" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5d/9b/fd1cd143a7bda5abc1fc352ed7b431f6f52aa3c454293211a33656db2cb5/torch-2.14.1-cp311-cp311-macosx_14_0_arm64.whl", hash = "sha256:b6074b130fd26bc50f5d171f07dfed70db22dd0c354ab34767729249f9e0f042", size = 127281154, upload-time = "2026-09-30T17:43:58.328Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/a5/fa947e2bbb072933f8c0ad5e02bd11126bcfc2b624fe234ac29a7b63600c/torch-2.15.0-cp311-cp311-macosx_14_0_arm64.whl", hash = "sha256:e808b63d616a43b326e1a5677d45a2e5babe7a8ce27edb03ddb48e7dd9b6d663", size = 138527954, upload-time = "2026-10-28T15:16:30.29Z" },
 ]
 
 [[package]]
 name = "torchaudio"
-version = "2.11.0"
+version = "2.11.1"
 source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "torch" },
+]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/94/77/0eec7f175d88f312296bd5b11c23bd58da37c1021f53da3db4df449ce3ee/torchaudio-2.11.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:492dd64645e9d0bb843e94f1d9a4d1e31426262ffc594fafecc1697df9df5eb9", size = 684142, upload-time = "2026-03-23T18:13:36.805Z" },
+    { url = "https://files.pythonhosted.org/packages/95/2a/c2b0f44906f8a4e8d90facdf68bc76bb14e72a0cbb9cc0457ca1c2fcd101/torchaudio-2.11.1-py3-none-macosx_14_0_arm64.whl", hash = "sha256:917667ab3e357d286b0e2405a33dc538e4344d554b72e1b2b03382a4352ca857", size = 699189, upload-time = "2026-10-28T15:21:42.129Z" },
 ]
 
 [[package]]

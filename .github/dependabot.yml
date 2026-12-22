@@ -24,17 +24,23 @@ updates:
   # and never read this entry; uv's read uv.lock
   # (https://github.blog/changelog/2025-12-16-dependabot-security-updates-now-support-uv/).
   # Their packages make the study's measures, so a bump re-measures
-  # targets.json, whose locks test_scorecard.py holds to these: a limit of 0
-  # opens no version update, and security updates still open
-  # (https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates).
+  # targets.json, whose locks test_scorecard.py holds to these: one PR a
+  # quarter moves every package of all three, so they are measured anew once.
+  # Security updates open as their alerts do.
   - package-ecosystem: uv
     directories:
       - /.claude/skills/procedural-lofi/venvs/*
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 0
-    # No version update opens to delay: zizmor's dependabot-cooldown audit, in
-    # the org's workflow-lint, holds every update entry to one
-    # (https://github.com/zizmorcore/zizmor/blob/v1.33.1/crates/zizmor/src/audit/dependabot_cooldown.rs#L163-L179).
+      interval: quarterly
+    allow:
+      - dependency-type: all
+    groups:
+      venvs:
+        patterns: ["*"]
+    # each project's `exclude-newer` too, since this holds back only the package
+    # an update names, and a lock takes others with it. A fix newer than that
+    # fails its security update and its alert stays open, until the project
+    # names the package in `exclude-newer-package`
+    # (https://github.com/dependabot/dependabot-core/issues/16984).
     cooldown:
       default-days: 7
