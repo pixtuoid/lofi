@@ -6,12 +6,15 @@ use std::iter;
 use std::sync::mpsc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anyhow::Context as _;
+use anyhow::{Context as _, bail};
 use clap::{Parser, ValueEnum};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
+use rodio::cpal::BufferSize;
 use rodio::mixer::Mixer;
-use rodio::{ChannelCount, DeviceSinkBuilder, SampleRate, Source, nz};
+use rodio::{
+    ChannelCount, DeviceSinkBuilder, DeviceSinkError, MixerDeviceSink, SampleRate, Source, nz,
+};
 
 /// Plays endless lofi through your speakers. Press Ctrl+C to stop it.
 #[derive(Debug, Parser)]
@@ -25,8 +28,8 @@ struct Args {
     /// Play it darker and softer, as on a rainy day
     #[arg(long)]
     rain: bool,
-    /// Which songs: a number the player printed plays that run again
-    /// [default: new songs each time]
+    /// Which songs: the number the player printed, with the same choices,
+    /// plays them again [default: new songs each time]
     #[arg(long, value_name = "NUMBER")]
     seed: Option<u64>,
 }
@@ -96,18 +99,32 @@ fn spelled(choice: impl ValueEnum) -> String {
 
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
-    // at the rate they run at, since opening them at lofi's changes it for
-    // every program on a Mac
-    // (https://github.com/RustAudio/cpal/blob/v0.18.2/src/host/coreaudio/macos/device.rs#L837-L849)
-    let speakers = DeviceSinkBuilder::open_default_sink()
-        .context("found no speakers or headphones to play through")?;
+    let mut speakers =
+        open_speakers().context("couldn't open any speakers or headphones to play through")?;
+    // rodio's own word at the end is for programmers
+    speakers.log_on_drop(false);
     let seed = match args.seed {
         Some(seed) => seed,
         None => SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
     };
     println!("{}", args.playing(seed));
-    play(Performance::new(seed, args.controls()), speakers.mixer());
-    Ok(())
+    let music = Performance::new(seed, args.controls());
+    play(music, speakers.mixer(), speakers.config().channel_count());
+    bail!("the speakers went away; run it again to play through the ones you have now")
+}
+
+/// The speakers or headphones the computer plays through now, at the rate they
+/// run at: opening them at lofi's changes it for every program on a Mac
+/// (<https://github.com/RustAudio/cpal/blob/v0.18.2/src/host/coreaudio/macos/device.rs#L837-L849>).
+fn open_speakers() -> Result<MixerDeviceSink, DeviceSinkError> {
+    let speakers = DeviceSinkBuilder::from_default_device;
+    speakers()?.open_stream().or_else(|_| {
+        // AirPods refuse the buffer rodio asks for, so with one of their own
+        // size (https://github.com/RustAudio/rodio/issues/949)
+        speakers()?
+            .with_buffer_size(BufferSize::Default)
+            .open_stream()
+    })
 }
 
 /// lofi's sample rate, as rodio takes one.
@@ -117,27 +134,38 @@ const RATE: SampleRate = SampleRate::new(SAMPLE_RATE).expect("a rate above 0");
 /// leaves no gap in it (opinion).
 const AHEAD: usize = 3;
 
-/// Plays `music` through `out` for as long as `out` takes it.
-fn play(mut music: Performance, out: &Mixer) {
+/// Plays `music` through `out`, which has `channels`, for as long as `out`
+/// takes it.
+fn play(mut music: Performance, out: &Mixer, channels: ChannelCount) {
+    let mut next_second = || next_second(&mut music, channels);
     // `render` may allocate, so it runs here, ahead of time, and not on the
     // thread that feeds the speakers; `send` waits while the queue is full
     let (queue, turn) = mpsc::sync_channel(AHEAD);
-    // `add` takes the first samples there and then, before the loop sends any
-    let first = next_second(&mut music);
-    out.add(Unbroken(iter::once(first).chain(turn).flatten()));
-    while queue.send(next_second(&mut music)).is_ok() {}
+    // `add` can take the first samples there and then, before the loop sends
+    // any (https://github.com/RustAudio/rodio/blob/v0.23.0/src/conversions/sample_rate.rs#L62-L69)
+    out.add(Unbroken(iter::once(next_second()).chain(turn).flatten()));
+    while queue.send(next_second()).is_ok() {}
 }
 
-/// The next second of `music`, each frame's left sample before its right.
-fn next_second(music: &mut Performance) -> Vec<f32> {
+/// The next second of `music` for an output of `channels`, each frame's left
+/// sample before its right.
+fn next_second(music: &mut Performance, channels: ChannelCount) -> Vec<f32> {
     let mut frames = vec![Frame::default(); SAMPLE_RATE as usize];
     music.render(&mut frames);
+    if channels == nz!(1) {
+        // both sides, since one channel gets the left sample alone
+        // (https://github.com/RustAudio/rodio/blob/v0.23.0/src/conversions/channels.rs#L59-L83)
+        for [left, right] in &mut frames {
+            *left = left.midpoint(*right);
+        }
+    }
     frames.into_flattened()
 }
 
-/// lofi's samples as one sound without an end. As a sound for each second,
-/// rodio would convert each to the speakers' rate by itself and leave a break
-/// between them.
+/// lofi's samples as one sound without an end. rodio starts its conversion to
+/// the speakers' rate afresh with each span of a sound
+/// (<https://github.com/RustAudio/rodio/blob/v0.23.0/src/source/uniform.rs#L77-L85>),
+/// so a sound for each second would break between them.
 struct Unbroken<I>(I);
 
 impl<I: Iterator<Item = f32>> Iterator for Unbroken<I> {
@@ -206,25 +234,30 @@ mod tests {
 
     /// rodio's mixer stands in for the speakers, whose stream reads one too.
     #[test]
-    fn the_speakers_get_the_music_whole_at_any_rate() {
+    fn the_speakers_get_the_music_whole_at_any_rate_and_from_one_channel() {
         let music = || Performance::new(7, Controls::default());
         // past the seconds that wait, so the queue has filled and drained
-        let mut whole = vec![Frame::default(); (AHEAD + 3) * SAMPLE_RATE as usize];
-        music().render(&mut whole);
-        let whole = whole.into_flattened();
-        assert!(whole.iter().any(|&x| x != 0.0), "nothing but silence");
-        for rate in [RATE, nz!(48_000)] {
-            let (mixer, mut speakers) = rodio::mixer::mixer(nz!(2), rate);
-            let player = thread::spawn(move || play(music(), &mixer));
+        let mut frames = vec![Frame::default(); (AHEAD + 3) * SAMPLE_RATE as usize];
+        music().render(&mut frames);
+        assert!(frames.iter().any(|&f| f != [0.0; 2]), "nothing but silence");
+        let both = frames.as_flattened().to_vec();
+        let folded = Vec::from_iter(frames.iter().map(|[left, right]| left.midpoint(*right)));
+        for (channels, rate, whole) in [
+            (nz!(2), RATE, &both),
+            (nz!(2), nz!(48_000), &both),
+            (nz!(1), nz!(48_000), &folded),
+        ] {
+            let (mixer, mut speakers) = rodio::mixer::mixer(channels, rate);
+            let player = thread::spawn(move || play(music(), &mixer, channels));
             // a mixer gives nothing until it has a sound
             let heard: Vec<f32> = (iter::repeat_with(|| speakers.next()).flatten())
                 .take(whole.len())
                 .collect();
             drop(speakers);
             player.join().expect("it stops when the speakers do");
-            let once = SampleRateConverter::new(whole.iter().copied(), RATE, rate, nz!(2));
+            let once = SampleRateConverter::new(whole.iter().copied(), RATE, rate, channels);
             let once: Vec<f32> = once.take(whole.len()).collect();
-            assert!(heard == once, "a break in it at {rate} Hz");
+            assert!(heard == once, "{channels} channels at {rate} Hz");
         }
     }
 }
