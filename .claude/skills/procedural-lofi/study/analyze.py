@@ -226,16 +226,20 @@ def drum_sound(drums, times, voices, levels, code, length_s):
 
 
 def transcribe(path, low, high):
-    from basic_pitch import ICASSP_2022_MODEL_PATH
+    from basic_pitch import FilenameSuffix, build_icassp_2022_model_path
     from basic_pitch.inference import predict
 
-    _, _, notes = predict(str(path), ICASSP_2022_MODEL_PATH, minimum_frequency=low, maximum_frequency=high)
+    # named, since the package's default is a file for whichever runtime it
+    # finds installed, TensorFlow before Core ML
+    # (https://github.com/spotify/basic-pitch/blob/v0.4.0/basic_pitch/__init__.py#L81-L88)
+    model = build_icassp_2022_model_path(FilenameSuffix.coreml)
+    _, _, notes = predict(str(path), model, minimum_frequency=low, maximum_frequency=high)
     return [(float(s), float(e), int(p), float(a)) for s, e, p, a, _ in notes]
 
 
 def chroma_of(notes, start, end):
-    """Each pitch class's share of `notes` between `start` and `end`, their
-    seconds times their amplitude."""
+    """Each pitch class's seconds times amplitude, summed over `notes` between
+    `start` and `end`."""
     import numpy as np
 
     starts, ends, pitches, amps = np.array(notes, dtype=float).reshape(-1, 4).T

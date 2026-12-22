@@ -32,6 +32,6 @@ environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
 # changes only that (https://github.com/bmcfee/resampy/blob/main/docs/changes.rst)
 override-dependencies = ["resampy>=0.4.3"]
 # basic-pitch 0.4.0 also names a TensorFlow with no wheel past Python 3.11
-# (https://github.com/spotify/basic-pitch/issues/203), for a model of another
-# format than the one it runs on a Mac
+# (https://github.com/spotify/basic-pitch/issues/203), which only the model's
+# TensorFlow file needs; analyze.py names its Core ML one
 exclude-dependencies = ["tensorflow-macos"]

@@ -113,8 +113,8 @@ jobs:
         run: |
           set -euo pipefail
           # what builds the venv, what the next step runs in it (the study's
-          # stemfad.py, whose siblings it imports, so the whole study), or what
-          # runs that
+          # stemfad.py, whose siblings it imports, and render.sh, so the whole
+          # study), or what runs that
           touched=false
           if ! git diff --quiet "$BASE" HEAD -- \
             .claude/skills/procedural-lofi/judge \

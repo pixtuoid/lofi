@@ -53,9 +53,11 @@ class Render(unittest.TestCase):
 
     def started(self):
         args = ["bash", RENDER, self.root / "tree", "HEAD", "judge", self.root / "out"]
-        run = subprocess.Popen(args, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        said = tempfile.TemporaryFile("w+", dir=self.root)
+        self.addCleanup(said.close)
+        run = subprocess.Popen(args, env=self.env, stdout=subprocess.PIPE, stderr=said, text=True, start_new_session=True)
         self.addCleanup(self.killed, run)
-        return run
+        return run, said
 
     def killed(self, run):
         try:
@@ -64,17 +66,20 @@ class Render(unittest.TestCase):
             pass
         run.communicate()
 
-    def until_rendering(self, count):
+    def until(self, true, missing):
         end = time.monotonic() + SOON_S
-        while not self.renders.exists() or len(self.renders.read_text().split()) < count:
-            self.assertLess(time.monotonic(), end, "no render started")
+        while not true():
+            self.assertLess(time.monotonic(), end, missing)
             time.sleep(0.05)
 
+    def until_rendering(self, count):
+        self.until(lambda: self.renders.exists() and len(self.renders.read_text().split()) == count, f"{count} renders never started")
+
     def test_a_second_run_reads_the_firsts_render(self):
-        first = self.started()
+        first, _ = self.started()
         self.until_rendering(1)
-        second = self.started()
-        self.assertIn("waiting on", second.stderr.readline())
+        second, said = self.started()
+        self.until(lambda: said.seek(0) == 0 and "waiting on" in said.read(), "the second run never waited")
         self.let.touch()
         takes = first.communicate(timeout=SOON_S)[0]
         self.assertEqual(takes, second.communicate(timeout=SOON_S)[0])
@@ -82,12 +87,13 @@ class Render(unittest.TestCase):
         self.assertEqual(self.renders.read_text().split(), ["render"])
 
     def test_a_killed_run_holds_no_lock(self):
-        first = self.started()
+        first, _ = self.started()
         self.until_rendering(1)
-        # the script alone, as an out-of-memory kill takes it: its children live on
+        # the script alone, as an out-of-memory kill takes it: its render lives on
         os.kill(first.pid, signal.SIGKILL)
+        second, _ = self.started()
+        self.until_rendering(2)
         self.let.touch()
-        second = self.started()
         second.communicate(timeout=SOON_S)
         self.assertEqual(second.returncode, 0)
 
