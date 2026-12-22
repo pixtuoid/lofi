@@ -2,8 +2,8 @@
 //! `ab_judge.py` judges the COMPOSER, not one take. A take is the first
 //! `--songs` songs of a seed's run at one of pixtuoid's tiers, or under a named
 //! `--sweep` of control calls, through either engine (`batch::Engine`): a
-//! stream take carries the plate on its two sides, a whole-lane one is dry and
-//! centred.
+//! stream take carries its songs' side, the lanes', room's and plate's, on
+//! its two channels, a whole-lane one is dry and centred.
 //!
 //! Usage:
 //!   cargo run --release --example lofi_audition -- \
@@ -268,7 +268,8 @@ fn distinct(takes: Vec<Take>) -> io::Result<Vec<Take>> {
 fn levelled(mut take: Vec<Frame>, target: f64) -> Vec<Frame> {
     let [left, right] = channels(&take);
     let lufs_at = |gain: f64| {
-        let scaled = |side: &[f32]| side.iter().map(|v| v * gain as f32).collect::<Vec<_>>();
+        let scaled =
+            |channel: &[f32]| -> Vec<f32> { channel.iter().map(|v| v * gain as f32).collect() };
         gated_lufs(&[&scaled(&left), &scaled(&right)], SAMPLE_RATE)
     };
     // the absolute gate counts a block by its level, so a gain moves which

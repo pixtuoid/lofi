@@ -68,6 +68,15 @@ pub(crate) fn assert_chunk_invariant<P>(
     }
 }
 
+/// Goertzel's power at `hz`
+/// (<https://en.wikipedia.org/wiki/Goertzel_algorithm#Power-spectrum_terms>).
+#[cfg(test)]
+pub(crate) fn power<T: Copy + Into<f64>>(buf: &[T], sr: u32, hz: f64) -> f64 {
+    let c = 2.0 * (std::f64::consts::TAU * hz / f64::from(sr)).cos();
+    let (s1, s2) = (buf.iter()).fold((0.0, 0.0), |(s1, s2), &x| (x.into() + c * s1 - s2, s1));
+    s1 * s1 + s2 * s2 - c * s1 * s2
+}
+
 /// ⌊2⁶⁴/φ⌋, φ the golden ratio: splitmix64's increment.
 const GOLDEN_GAMMA: u64 = 0x9e37_79b9_7f4a_7c15;
 const SPLITMIX64_M1: u64 = 0xbf58_476d_1ce4_e5b9;

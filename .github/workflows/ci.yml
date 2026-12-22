@@ -57,9 +57,9 @@ jobs:
         run: python3 -I .claude/skills/procedural-lofi/scripts/test_verdict.py
       - name: the owner's blind listen holds its tests
         run: python3 -I .claude/skills/procedural-lofi/scripts/test_ab_listen.py
-      - name: the remote judge's batch validator holds its tests
+      - name: the judge's batch validator holds its tests
         run: python3 -I .claude/skills/procedural-lofi/judge/test_validate_batch.py
-      - name: the remote judge's local logic holds its tests
+      - name: the judge's standard-library logic holds its tests
         run: python3 -I .claude/skills/procedural-lofi/judge/test_judge_local.py
       - name: the scorecard holds its tests
         run: python3 -I .claude/skills/procedural-lofi/study/test_scorecard.py
@@ -89,12 +89,44 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # the base the scope step diffs against
+          fetch-depth: 0
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          tools: just aqua:nextest-rs/nextest/cargo-nextest
+          tools: just uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
+      # The judge runs on a Mac (`study/ab.sh`), in a venv `study/venv.sh` syncs
+      # to judge-requirements.txt, so a lock bump that breaks it, a Dependabot
+      # PR's included, fails here before it breaks the next verdict. Only what
+      # touches it runs it, since it downloads the model.
+      - if: runner.os == 'macOS'
+        id: scope
+        name: Whether this touches the judge's environment
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          # what builds the venv, what the next step runs in it, or what runs that
+          touched=false
+          if ! git diff --quiet "$BASE" HEAD -- \
+            .claude/skills/procedural-lofi/judge \
+            .claude/skills/procedural-lofi/scripts \
+            .claude/skills/procedural-lofi/study/venv.sh \
+            mise.toml \
+            .github/workflows/ci.yml; then
+            touched=true
+          fi
+          echo "touched=$touched" >>"$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.touched == 'true'
+        name: The judge's tests, then its model on a noise take, in a venv of the lock
+        run: |
+          set -euo pipefail
+          skill=.claude/skills/procedural-lofi
+          python=$("$skill/study/venv.sh" "$skill/judge/judge-requirements.txt")
+          "$python" -I "$skill/scripts/test_ab_judge.py"
+          "$python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ab_judge; print("smoke FAD:", ab_judge.smoke())' "$skill/scripts"
 
   # so a toolchain bump can't raise the real floor under the declared one
   msrv:
@@ -143,84 +175,13 @@ jobs:
           tools: just yq
       - run: just ci-gate-needs
 
-  # The judge's environment, as judge.yml never tries it: that workflow runs the
-  # base branch's judge, so a lock bump would first run on the next render PR.
-  # A PR that touches the judge runs its model in its own image, with no
-  # corpus; main then provisions the caches the environment keys (`judge_local.py`'s
-  # `environment`), which a PR's read-only judge can't build. A run that touches
-  # none of it passes, so ci-gate can need it.
-  judge-env:
-    runs-on: ubuntu-latest
-    # modal_judge.py's JUDGE_TIMEOUT_S, which bounds `provision`, with room for
-    # the image build
-    timeout-minutes: 85
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # the base the scope step diffs against
-          fetch-depth: 0
-          persist-credentials: false
-      - id: scope
-        name: Whether this run touches the judge's environment
-        env:
-          BASE: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
-          # a fork's main runs no provision
-          OURS: ${{ github.event_name == 'pull_request' || github.repository_id == '1414749270' }}
-        run: |
-          set -euo pipefail
-          # what builds the image, runs in it, keys a cache, or runs this job
-          touched=false
-          if [ "$OURS" = true ] && ! git diff --quiet "$BASE" HEAD -- \
-            .claude/skills/procedural-lofi/judge \
-            .claude/skills/procedural-lofi/scripts/ab_judge.py \
-            .claude/skills/procedural-lofi/scripts/test_ab_judge.py \
-            .claude/skills/procedural-lofi/scripts/verdict.py \
-            .github/workflows/ci.yml; then
-            touched=true
-          fi
-          echo "touched=$touched" >>"$GITHUB_OUTPUT"
-      # a PR's client comes from its base, so its locks reach only the image
-      # Modal builds, never the process that holds the token
-      - if: steps.scope.outputs.touched == 'true' && github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
-          persist-credentials: false
-          sparse-checkout: .claude/skills/procedural-lofi/judge
-      - if: steps.scope.outputs.touched == 'true'
-        name: Install the hash-pinned Modal client
-        env:
-          LOCK: ${{ github.event_name == 'pull_request' && 'base/' || '' }}.claude/skills/procedural-lofi/judge/modal-requirements.txt
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/modal"
-          "$RUNNER_TEMP/modal/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$LOCK"
-      - if: steps.scope.outputs.touched == 'true'
-        name: Rehearse a PR's image, or provision main's caches
-        env:
-          ENTRY: ${{ github.event_name == 'pull_request' && 'check' || 'provision' }}
-          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
-        run: |
-          set -euo pipefail
-          # Dependabot's PRs read Dependabot's secrets, not the Actions ones
-          # (https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#accessing-secrets)
-          if [ -z "$MODAL_TOKEN_ID" ]; then
-            echo "::error::no MODAL_TOKEN_ID: a fork's PR gets no secret, and a Dependabot PR reads the org's Dependabot secrets open to lofi"
-            exit 1
-          fi
-          "$RUNNER_TEMP/modal/bin/modal" run ".claude/skills/procedural-lofi/judge/modal_judge.py::$ENTRY"
-
   # The one ci.yml check the ruleset and the org's queue require, so a job
   # change needs no edit to either.
   # `always()`, not `!cancelled()`: "A job that is skipped will report its status as
   # 'Success'" (docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
   ci-gate:
     if: ${{ always() }}
-    needs: [lint, test, msrv, wasm, workflows, judge-env]
+    needs: [lint, test, msrv, wasm, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
