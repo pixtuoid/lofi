@@ -867,7 +867,8 @@ enum Role {
     /// The answer's opening quote of the statement, at most [`QUOTE_NOTES`]
     /// long.
     Quote,
-    /// The period's last note returns near the opening, onto a chord tone.
+    /// The period's last bar's last note returns near the opening, onto a chord
+    /// tone.
     Close,
     /// The answer's peak: a lift onto a chord tone.
     Peak,
