@@ -1498,7 +1498,7 @@ mod tests {
 
     #[test]
     fn a_dropped_lane_holds_its_level_and_rings_out_what_it_struck() {
-        let (seed, busy) = (5, Controls::default().with_intensity(1.0));
+        let (seed, busy) = (0, Controls::default().with_intensity(1.0));
         let empty = busy.with_intensity(0.0);
         let anticipation = samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let bars = plain_bars(seed, 0, busy);
@@ -1818,7 +1818,7 @@ mod tests {
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x9bf4_2168_d5f1_6385;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0xbdd4_5d6d_6260_9075;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {

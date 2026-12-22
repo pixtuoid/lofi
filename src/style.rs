@@ -6,9 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompPart, Density, FormStyle, Grooves, GuitarPart, HIPHOP_GROOVES,
-    HarmonyStyle, Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, SLEEP_GROOVE,
-    Spread, Voicing, Writing,
+    BassLine, BassStyle, CompPart, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle, HatStep,
+    Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, Spread, Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
 
@@ -106,7 +105,24 @@ pub(crate) static HIPHOP: Style = Style {
                 50,
             ),
         ],
-        drums: Grooves::Drawn(&HIPHOP_GROOVES),
+        drums: DrumPart {
+            half_time_p: 0.1,
+            kick_p: [
+                1.0, 0.02, 0.10, 0.08, 0.01, 0.01, 0.15, 0.08, 0.16, 0.09, 0.61, 0.04, 0.02, 0.03,
+                0.03, 0.11,
+            ],
+            hats: &[
+                (HatStep::Quarter, 10),
+                (HatStep::Eighth, 75),
+                (HatStep::Sixteenth, 15),
+            ],
+            swung_p: 0.45,
+            kick_swings: true,
+            open_hat_p: 0.17,
+            downbeat_gain: 0.82,
+            kick_gain: 0.70,
+            snare_gain: 0.85,
+        },
         bass: BassStyle::Line(BassLine {
             fifth_p: 0.4,
             pickup_p: 0.25,
@@ -229,7 +245,24 @@ pub(crate) static SLEEP: Style = Style {
             }),
             1,
         )],
-        drums: Grooves::Fixed(&SLEEP_GROOVE),
+        drums: DrumPart {
+            half_time_p: 0.15,
+            kick_p: [
+                1.0, 0.0, 0.06, 0.08, 0.0, 0.0, 0.15, 0.01, 0.06, 0.0, 0.53, 0.02, 0.0, 0.06, 0.10,
+                0.10,
+            ],
+            hats: &[
+                (HatStep::Quarter, 45),
+                (HatStep::Eighth, 50),
+                (HatStep::Sixteenth, 5),
+            ],
+            swung_p: 0.8,
+            kick_swings: false,
+            open_hat_p: 0.0,
+            downbeat_gain: 0.5,
+            kick_gain: 0.38,
+            snare_gain: 0.43,
+        },
         bass: BassStyle::Pedal,
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
