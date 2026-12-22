@@ -3,9 +3,10 @@
 //! engine.
 
 use std::f64::consts::PI;
-use std::io;
 use std::ops::Range;
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
+use clap::{Args, Command, FromArgMatches, ValueEnum};
 use pixtuoid_lofi::audition::{
     self, Lane, STYLES, Score, TIER_INTENSITIES, lane_gain, render_lane,
 };
@@ -13,29 +14,20 @@ use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
 /// How busy pixtuoid's office is, which picks the intensity a take plays at.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) enum Tier {
+#[derive(Clone, Copy, Debug, Default, PartialEq, ValueEnum)]
+pub enum Tier {
+    /// Nobody at work.
     Empty,
     /// The taste anchor, `demo_2_moderate` in `docs/phase0-ratification.md`.
     #[default]
     Moderate,
+    /// Several at work.
     Busy,
 }
 
 impl Tier {
-    pub(crate) const ALL: [Tier; 3] = [Tier::Empty, Tier::Moderate, Tier::Busy];
-
-    /// The `--tier` spelling.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Tier::Empty => "empty",
-            Tier::Moderate => "moderate",
-            Tier::Busy => "busy",
-        }
-    }
-
     /// lofi's intensity anchor for the tier.
-    pub(crate) fn intensity(self) -> f32 {
+    fn intensity(self) -> f32 {
         let [empty, moderate, busy] = TIER_INTENSITIES;
         match self {
             Tier::Empty => empty,
@@ -49,11 +41,12 @@ impl Tier {
 /// whole-lane engine its loop unarranged, so a batch from each is a blind A/B
 /// of the stream and its song's form against the loop as the office played it
 /// before.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) enum Engine {
+#[derive(Clone, Copy, Debug, Default, PartialEq, ValueEnum)]
+pub enum Engine {
     /// The lanes rendered whole as one loop each, then looped and mixed as long
     /// as the song: how pixtuoid's office played lofi before the stream, and
     /// before songs had a form.
+    #[value(name = "whole")]
     WholeLane,
     /// A `Performance`, which is what lofi ships, so a sound change is heard
     /// as its listeners will hear it.
@@ -61,21 +54,9 @@ pub(crate) enum Engine {
     Stream,
 }
 
-impl Engine {
-    const ALL: [Engine; 2] = [Engine::WholeLane, Engine::Stream];
-
-    /// The `--engine` spelling.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Engine::WholeLane => "whole",
-            Engine::Stream => "stream",
-        }
-    }
-}
-
 /// A batch `--batch` names, which picks its own styles, tiers and seeds.
-#[derive(Clone, Copy)]
-pub(crate) enum Named {
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum Named {
     /// What `ab_judge.py` scores a sound change on.
     Judge,
     /// What `study/score.sh`'s scorecard reads: each style's rooms where every
@@ -85,31 +66,19 @@ pub(crate) enum Named {
     Card,
 }
 
-impl Named {
-    const ALL: [Named; 2] = [Named::Judge, Named::Card];
-
-    /// The `--batch` spelling.
-    fn name(self) -> &'static str {
-        match self {
-            Named::Judge => "judge",
-            Named::Card => "card",
-        }
-    }
-}
-
 /// A sweep `--sweep` asks for: the controls each of its takes starts under,
 /// and the calls it makes after, each heard when [`Performance::set_controls`]
 /// latches it. A call sits in the middle of a bar: a latch falls at a bar
 /// line, which a call on it lands on either side of by the latch's timing.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Sweep {
+#[derive(Clone, Copy, Debug, PartialEq, ValueEnum)]
+pub enum Sweep {
     /// Asks for Empty, Busy over the take's middle half, then Empty again,
     /// at full day.
     Intensity,
     /// Asks for daylight from day to night across the first song, a step
-    /// every bar, and night for the songs after it, [`DUSK_SONGS`] in all.
+    /// every bar, and night for the songs after it.
     Dusk,
-    /// Daylight held at each of [`TWILIGHT`]'s, between night and day.
+    /// Daylight held between night and day, a take in each style.
     Twilight,
     /// Asks for rain over the take's middle half, dry around it, at full day
     /// and a moderate room.
@@ -125,31 +94,24 @@ const DUSK_SONGS: u64 = 2;
 const TWILIGHT: [(&str, f32); 2] = [("quarter", 0.25), ("threequarters", 0.75)];
 
 impl Sweep {
-    pub(crate) const ALL: [Sweep; 4] =
-        [Sweep::Intensity, Sweep::Dusk, Sweep::Twilight, Sweep::Rain];
-
-    /// The `--sweep` spelling.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Sweep::Intensity => "intensity",
-            Sweep::Dusk => "dusk",
-            Sweep::Twilight => "twilight",
-            Sweep::Rain => "rain",
-        }
-    }
-
     /// Each take's controls to start under, named for what the sweep holds
     /// still in it.
-    fn starts(self) -> Vec<(&'static str, Controls)> {
+    fn starts(self) -> Vec<(String, Controls)> {
         let (day, moderate) = (STYLES[0], Tier::Moderate);
         let at_day = Controls::default().with_daylight(day.1);
         match self {
-            Sweep::Intensity => vec![(day.0, at_day.with_intensity(Tier::Empty.intensity()))],
+            Sweep::Intensity => vec![(
+                day.0.to_owned(),
+                at_day.with_intensity(Tier::Empty.intensity()),
+            )],
             Sweep::Dusk | Sweep::Rain => {
-                vec![(moderate.name(), at_day.with_intensity(moderate.intensity()))]
+                vec![(
+                    spelled(moderate),
+                    at_day.with_intensity(moderate.intensity()),
+                )]
             }
             Sweep::Twilight => (TWILIGHT.iter())
-                .map(|&(name, daylight)| (name, at_day.with_daylight(daylight)))
+                .map(|&(name, daylight)| (name.to_owned(), at_day.with_daylight(daylight)))
                 .collect(),
         }
     }
@@ -202,16 +164,18 @@ fn middle_half(bar: usize, bars: usize) -> Option<bool> {
 
 /// What a take plays: each song's controls, which its first bar latches, and
 /// its length; then each call its sweep makes, at its frame in the take.
-#[derive(Default)]
-pub(crate) struct Timeline {
-    pub(crate) songs: Vec<(Controls, usize)>,
-    pub(crate) calls: Vec<(usize, Controls)>,
+#[derive(Debug, Default)]
+pub struct Timeline {
+    /// Each song's controls and its length in frames.
+    pub songs: Vec<(Controls, usize)>,
+    /// Each call's frame and the controls it asks for.
+    pub calls: Vec<(usize, Controls)>,
 }
 
 /// `verdict.py`'s `MIN_UNTIED`, which `test_verdict.py` reads here: the
 /// untied pairs a change to one instrument alone reaches in each group that
 /// plays it.
-pub(crate) const JUDGE_MIN_UNTIED: usize = 7;
+const JUDGE_MIN_UNTIED: usize = 7;
 
 /// The songs over which a style draws every instrument its lead's and its
 /// comp's pools hold.
@@ -239,7 +203,7 @@ const LANE_SEED: u64 = 9;
 /// The loudest gated level at which every lane's solo take, both styles and
 /// [`audition::LUFS_SEEDS`], keeps its peak under full scale, rounded down:
 /// `lofi_measure --pins` prints it beside this.
-pub(crate) const SOLO_SAFE_LUFS: f64 = -28.3;
+pub const SOLO_SAFE_LUFS: f64 = -28.3;
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a stream or a loop, it starts and ends mid-waveform, and the click
@@ -247,170 +211,85 @@ pub(crate) const SOLO_SAFE_LUFS: f64 = -28.3;
 /// length is opinion.
 const EDGE_FADE_S: f64 = 0.01;
 
-/// A usage error. These tools render what the A/B gate judges, so an unusable
-/// argument fails instead of rendering or measuring a DIFFERENT take than the
-/// one asked for.
-pub(crate) fn usage_error(msg: String) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, msg)
+/// `value` as its flag spells it, which its takes' names carry too.
+///
+/// # Panics
+///
+/// If the variant is one its flag leaves out, which none here is.
+pub fn spelled(value: impl ValueEnum) -> String {
+    let named = value.to_possible_value().expect("a flag takes the variant");
+    named.get_name().to_owned()
 }
 
-fn parse_count(v: Option<String>, flag: &str) -> io::Result<u64> {
-    let raw = v.ok_or_else(|| usage_error(format!("{flag} needs a non-negative integer")))?;
-    raw.parse()
-        .map_err(|_| usage_error(format!("{flag} needs a non-negative integer, got {raw:?}")))
-}
-
-/// `v`'s index in `names`, the values `flag` accepts.
-pub(crate) fn parse_choice(v: Option<String>, flag: &str, names: &[&str]) -> io::Result<usize> {
-    let v = v.unwrap_or_default();
-    names
-        .iter()
-        .position(|&name| name == v)
-        .ok_or_else(|| usage_error(format!("unknown {flag} {v:?}; valid: {}", names.join("|"))))
+/// A flag's parser over `names`, reading each as its index.
+///
+/// # Panics
+///
+/// Never, as the parser it maps refuses any other name first.
+pub fn index_in<const N: usize>(names: [&'static str; N]) -> impl TypedValueParser<Value = usize> {
+    PossibleValuesParser::new(names).map(move |name| {
+        (names.iter().position(|&n| n == name)).expect("the parser takes only the names")
+    })
 }
 
 /// The takes a run selects: `--seeds` seeds from `--start`, each `--songs`
 /// songs from the run's first, of one `--style` heard at `--tier` or under a
 /// `--sweep`, through `--engine`; or the `--batch` named.
-#[derive(Clone, Copy)]
-pub(crate) struct Batch {
+#[derive(Args, Clone, Copy, Debug)]
+pub struct Batch {
+    /// What renders each take
+    #[arg(long, value_enum, default_value_t)]
+    pub engine: Engine,
+    /// The style each take plays
+    #[arg(long, default_value = STYLES[0].0, value_parser = index_in(STYLES.map(|(name, _)| name)))]
     style: usize,
+    /// How many seeds to play
+    #[arg(long, value_name = "N", default_value_t = DEFAULT_SEEDS, value_parser = clap::value_parser!(u64).range(1..))]
     seeds: u64,
+    /// The first seed
+    #[arg(long, value_name = "SEED", default_value_t = 0)]
     start: u64,
-    /// The `--tier` given.
-    pub(crate) tier: Option<Tier>,
-    pub(crate) engine: Engine,
-    /// The `--batch` given.
-    pub(crate) named: Option<Named>,
-    /// The `--sweep` given, and which of its takes' starts this batch plays.
-    pub(crate) sweep: Option<Sweep>,
+    /// How busy the office is
+    #[arg(long, value_enum, default_value_t)]
+    tier: Tier,
+    /// Controls that move as each take plays
+    #[arg(long, value_enum, conflicts_with_all = ["style", "tier"])]
+    sweep: Option<Sweep>,
+    /// Which of its sweep's starts this batch plays.
+    #[arg(skip)]
     sweep_start: usize,
-    /// The `--songs` given.
-    pub(crate) songs: Option<u64>,
-    /// Whether `--style`, `--seeds`, `--start` or `--tier` was given, which a
-    /// named batch picks itself.
-    picked: bool,
-    /// Whether `--style` or `--tier` was given, which a sweep sets itself.
-    controlled: bool,
+    /// How many songs each take plays [default: the sweep's, or 1]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
+    songs: Option<u64>,
+    /// A set of takes that picks its own styles, tiers and seeds
+    #[arg(
+        long = "batch",
+        value_name = "BATCH",
+        value_enum,
+        conflicts_with_all = ["style", "seeds", "start", "tier", "sweep", "songs"]
+    )]
+    named: Option<Named>,
 }
 
 /// A run's seeds when `--seeds` names none (opinion).
 const DEFAULT_SEEDS: u64 = 12;
 
-impl Default for Batch {
-    fn default() -> Self {
-        Self {
-            style: 0,
-            seeds: DEFAULT_SEEDS,
-            start: 0,
-            tier: None,
-            engine: Engine::default(),
-            named: None,
-            sweep: None,
-            sweep_start: 0,
-            songs: None,
-            picked: false,
-            controlled: false,
-        }
-    }
-}
-
-/// Every flag [`Batch::parse_flag`] takes, in the order a tool's usage lists
-/// them.
-pub(crate) const FLAGS: [&str; 8] = [
-    "--engine", "--style", "--seeds", "--start", "--tier", "--sweep", "--songs", "--batch",
-];
-
-/// The flags a tool takes, the batch's then its `own`, as its usage error lists
-/// them.
-pub(crate) fn valid_flags(own: &[&str]) -> String {
-    FLAGS
-        .iter()
-        .chain(own)
-        .copied()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 impl Batch {
-    /// Applies `flag` when it is one of [`FLAGS`], taking its value from
-    /// `args`; `Ok(false)` leaves `flag` to the caller.
-    pub(crate) fn parse_flag(
-        &mut self,
-        flag: &str,
-        args: &mut impl Iterator<Item = String>,
-    ) -> io::Result<bool> {
-        // the table gates the arms, so an arm it leaves out never parses
-        if !FLAGS.contains(&flag) {
-            return Ok(false);
-        }
-        if matches!(flag, "--style" | "--seeds" | "--start" | "--tier") {
-            self.picked = true;
-        }
-        if matches!(flag, "--style" | "--tier") {
-            self.controlled = true;
-        }
-        match flag {
-            "--style" => {
-                self.style = parse_choice(args.next(), flag, &STYLES.map(|(name, _)| name))?
-            }
-            "--seeds" => {
-                self.seeds = parse_count(args.next(), flag)?;
-                if self.seeds == 0 {
-                    return Err(usage_error("--seeds must be at least 1".into()));
-                }
-            }
-            "--start" => self.start = parse_count(args.next(), flag)?,
-            "--tier" => {
-                self.tier =
-                    Some(Tier::ALL[parse_choice(args.next(), flag, &Tier::ALL.map(Tier::name))?]);
-            }
-            "--engine" => {
-                self.engine =
-                    Engine::ALL[parse_choice(args.next(), flag, &Engine::ALL.map(Engine::name))?];
-            }
-            "--batch" => {
-                self.named = Some(
-                    Named::ALL[parse_choice(args.next(), flag, &Named::ALL.map(Named::name))?],
-                );
-            }
-            "--sweep" => {
-                self.sweep = Some(
-                    Sweep::ALL[parse_choice(args.next(), flag, &Sweep::ALL.map(Sweep::name))?],
-                );
-            }
-            "--songs" => {
-                let songs = parse_count(args.next(), flag)?;
-                if songs == 0 {
-                    return Err(usage_error("--songs must be at least 1".into()));
-                }
-                self.songs = Some(songs);
-            }
-            _ => return Ok(false),
-        }
-        if self.picked && self.named.is_some() {
-            return Err(usage_error(
-                "--batch picks its own styles, tiers and seeds, so it takes no --style, --seeds, --start or --tier"
-                    .into(),
-            ));
-        }
-        if self.named.is_some() && (self.sweep.is_some() || self.songs.is_some()) {
-            return Err(usage_error(
-                "--batch plays each take's first song under fixed controls, so it takes no --sweep or --songs"
-                    .into(),
-            ));
-        }
-        if self.controlled && self.sweep.is_some() {
-            return Err(usage_error(
-                "--sweep sets its own controls, so it takes no --style or --tier".into(),
-            ));
-        }
-        Ok(true)
+    /// The batch `flags` select.
+    ///
+    /// # Errors
+    ///
+    /// If a flag is unknown, or its value or another flag rules it out: these
+    /// tools render what the A/B gate judges, so an unusable flag fails instead
+    /// of rendering or measuring a different take than the one asked for.
+    pub fn from_flags(flags: &[&str]) -> Result<Self, clap::Error> {
+        let command = Self::augment_args(Command::new("batch").no_binary_name(true));
+        Self::from_arg_matches(&command.try_get_matches_from(flags)?)
     }
 
     /// The batches the run plays: one per start of its sweep, each of its
     /// named batch's, or this one, through its engine.
-    pub(crate) fn runs(&self) -> Vec<Batch> {
+    pub fn runs(&self) -> Vec<Batch> {
         if let Some(sweep) = self.sweep {
             return (0..sweep.starts().len())
                 .map(|sweep_start| Batch {
@@ -424,14 +303,13 @@ impl Batch {
             Some(Named::Judge) => {
                 let at = Batch {
                     named: None,
-                    picked: true,
                     ..*self
                 };
                 let tiers = (0..STYLES.len()).flat_map(|style| {
                     let empty = Batch {
                         style,
                         start: 0,
-                        tier: Some(Tier::Empty),
+                        tier: Tier::Empty,
                         ..at
                     };
                     // the lead sings alone at empty, over no beat or comp
@@ -450,7 +328,7 @@ impl Batch {
                     let rooms = (POOL_SEEDS..POOL_SEEDS + comp).map(move |start| Batch {
                         start,
                         seeds: 1,
-                        tier: Some(working_room(start)),
+                        tier: working_room(start),
                         ..empty
                     });
                     std::iter::once(lead).chain(rooms)
@@ -483,7 +361,6 @@ impl Batch {
                     let at = Batch {
                         style,
                         named: None,
-                        picked: true,
                         seeds: 1,
                         ..*self
                     };
@@ -492,7 +369,7 @@ impl Batch {
                     let rooms = WORKING_ROOMS.into_iter().cycle();
                     (at.tonic_seeds().into_iter().zip(rooms)).map(move |(start, tier)| Batch {
                         start,
-                        tier: Some(tier),
+                        tier,
                         ..at
                     })
                 })
@@ -517,15 +394,16 @@ impl Batch {
     }
 
     /// The take's first name: its sweep's, or else its style's.
-    pub(crate) fn group_name(&self) -> &'static str {
-        self.sweep.map_or(STYLES[self.style].0, Sweep::name)
+    pub fn group_name(&self) -> String {
+        (self.sweep).map_or_else(|| STYLES[self.style].0.to_owned(), spelled)
     }
 
     /// The take's second name: what its sweep holds still, or else its tier.
-    pub(crate) fn mix_name(&self) -> &'static str {
-        self.sweep.map_or(self.tier().name(), |sweep| {
-            sweep.starts()[self.sweep_start].0
-        })
+    pub fn mix_name(&self) -> String {
+        match self.sweep {
+            Some(sweep) => sweep.starts().swap_remove(self.sweep_start).0,
+            None => spelled(self.tier),
+        }
     }
 
     /// The fewest seeds from `start` that give every instrument of a part,
@@ -544,40 +422,36 @@ impl Batch {
             .expect("the pool's songs give every instrument the floor") as u64
     }
 
-    pub(crate) fn seeds(&self) -> Range<u64> {
+    /// The seeds the batch plays, a take each.
+    pub fn seeds(&self) -> Range<u64> {
         self.start..self.start + self.seeds
-    }
-
-    /// The tier the batch is heard at.
-    pub(crate) fn tier(&self) -> Tier {
-        self.tier.unwrap_or_default()
     }
 
     /// What every take starts under: its sweep's start, or else the style's
     /// daylight and the tier's intensity.
-    pub(crate) fn controls(&self) -> Controls {
+    pub fn controls(&self) -> Controls {
         match self.sweep {
             Some(sweep) => sweep.starts()[self.sweep_start].1,
             None => Controls::default()
                 .with_daylight(STYLES[self.style].1)
-                .with_intensity(self.tier().intensity()),
+                .with_intensity(self.tier.intensity()),
         }
     }
 
     /// The songs a take plays.
-    pub(crate) fn songs(&self) -> u64 {
+    pub fn songs(&self) -> u64 {
         (self.songs.or(self.sweep.map(Sweep::songs))).unwrap_or(1)
     }
 
     /// The score of `seed`'s take's first song, the run's first, whichever
     /// engine renders it.
-    pub(crate) fn score(&self, seed: u64) -> Score {
+    pub fn score(&self, seed: u64) -> Score {
         audition::song_score(seed, 0, self.controls())
     }
 
     /// What `seed`'s take plays: each song under the controls asked for last
     /// before its first bar, and each call at its bar's middle frame.
-    pub(crate) fn timeline(&self, seed: u64) -> Timeline {
+    pub fn timeline(&self, seed: u64) -> Timeline {
         let songs = self.songs();
         let mut asked = self.controls();
         let mut timeline = Timeline::default();
@@ -610,13 +484,13 @@ impl Batch {
 
     /// `seed`'s take as a `Performance` plays it, each call made at its
     /// frame.
-    pub(crate) fn perform(&self, seed: u64) -> Vec<Frame> {
+    pub fn perform(&self, seed: u64) -> Vec<Frame> {
         self.perform_with(seed, |performance, out| performance.render(out))
     }
 
     /// [`perform`](Self::perform), each stretch between its calls played by
     /// `render`.
-    pub(crate) fn perform_with(
+    pub fn perform_with(
         &self,
         seed: u64,
         render: impl FnMut(&mut Performance, &mut [Frame]),
@@ -648,7 +522,7 @@ impl Batch {
     /// [`timeline`](Self::timeline) rendered whole under the controls its
     /// first bar latches, and mixed at `gains` of them, so it lasts as long
     /// as the take a `Performance` plays.
-    pub(crate) fn whole(
+    pub fn whole(
         &self,
         seed: u64,
         gains: impl Fn(Controls) -> [f32; Lane::ALL.len()],
@@ -666,7 +540,7 @@ impl Batch {
     /// `seed`'s take as `lofi_audition` writes it before it levels it, faded
     /// at its edges: the mix, or with `solo` that lane alone, which only the
     /// whole-lane engine renders.
-    pub(crate) fn take(&self, seed: u64, solo: Option<Lane>) -> Vec<Frame> {
+    pub fn take(&self, seed: u64, solo: Option<Lane>) -> Vec<Frame> {
         let mut take = match self.engine {
             Engine::WholeLane => {
                 let gains = |controls| match solo {
@@ -686,9 +560,10 @@ impl Batch {
 }
 
 /// One song of a whole-lane take.
-pub(crate) struct WholeSong {
+#[derive(Debug)]
+pub struct WholeSong {
     /// Each lane rendered whole, in [`Lane::ALL`] order.
-    pub(crate) beds: [Vec<f32>; Lane::ALL.len()],
+    pub beds: [Vec<f32>; Lane::ALL.len()],
     /// Each lane's gain in the mix, and the song's length in frames.
     gains: [f32; Lane::ALL.len()],
     len: usize,
@@ -698,7 +573,7 @@ impl WholeSong {
     /// Each bed looping on its own length over the song, at its gain and
     /// [`Performance::MASTER_GAIN`]: the stage where the engine's own mix
     /// meets its ceiling, and the stems the mix sums.
-    pub(crate) fn stems(&self) -> [Vec<f32>; Lane::ALL.len()] {
+    pub fn stems(&self) -> [Vec<f32>; Lane::ALL.len()] {
         std::array::from_fn(|i| {
             let (bed, gain) = (
                 &self.beds[i],
@@ -709,7 +584,7 @@ impl WholeSong {
     }
 
     /// The song's mix: its stems summed in [`Lane::ALL`] order.
-    pub(crate) fn mix(&self) -> Vec<f32> {
+    pub fn mix(&self) -> Vec<f32> {
         let mut mix = vec![0.0f32; self.len];
         for stem in self.stems() {
             for (slot, x) in mix.iter_mut().zip(stem) {
@@ -722,7 +597,7 @@ impl WholeSong {
 
 /// Each lane's gain under `controls`, in [`Lane::ALL`] order: lofi's, at the
 /// intensity a `Performance` mixes it at.
-pub(crate) fn lane_gains(controls: Controls) -> [f32; Lane::ALL.len()] {
+pub fn lane_gains(controls: Controls) -> [f32; Lane::ALL.len()] {
     Lane::ALL.map(|lane| lane_gain(lane, controls.intensity))
 }
 
@@ -739,7 +614,7 @@ fn heard_score(seed: u64, k: u64, controls: Controls) -> Score {
 
 /// `score`'s comp as a listing names it: the instrument it opens on, then
 /// `>` and the one its form may hand it to, where that is another.
-pub(crate) fn comp_names(score: &Score) -> String {
+pub fn comp_names(score: &Score) -> String {
     let first = score.comp_instrument_name();
     match score.second_comp_instrument_name() {
         Some(second) => format!("{first}>{second}"),
@@ -778,8 +653,8 @@ mod tests {
     fn a_room_hears_its_drums_only_while_they_sound() {
         for (tier, drums_sound) in [(Tier::Empty, false), (Tier::Moderate, true)] {
             let batch = Batch {
-                tier: Some(tier),
-                ..Batch::default()
+                tier,
+                ..parsed(&[])
             };
             let controls = batch.controls();
             let score = audition::song_score(0, 0, controls);
@@ -788,7 +663,7 @@ mod tests {
             } else {
                 audition::unbeaten(&score)
             };
-            assert_eq!(heard_score(0, 0, controls), expected, "{}", tier.name());
+            assert_eq!(heard_score(0, 0, controls), expected, "{tier:?}");
         }
     }
 
@@ -800,8 +675,8 @@ mod tests {
         for (style, duck) in [(0, Lane::Pad), (1, Lane::Texture)] {
             let batch = Batch {
                 style,
-                tier: Some(Tier::Empty),
-                ..Batch::default()
+                tier: Tier::Empty,
+                ..parsed(&[])
             };
             let seed = 0;
             let song = batch.whole(seed, lane_gains).remove(0);
@@ -838,41 +713,14 @@ mod tests {
         );
     }
 
-    #[test]
-    fn every_listed_flag_parses_and_no_other_does() {
-        let values = ["whole", "sleep", "3", "2", "busy", "rain", "1", "judge"];
-        for (flag, value) in FLAGS.into_iter().zip(values) {
-            let mut batch = Batch::default();
-            let applied = batch.parse_flag(flag, &mut std::iter::once(value.to_owned()));
-            assert!(
-                applied.expect("the flag parses"),
-                "{flag} isn't the batch's"
-            );
-        }
-        let mut batch = Batch::default();
-        assert!(
-            !batch
-                .parse_flag("--out", &mut std::iter::empty())
-                .expect("no value is read")
-        );
-    }
-
-    /// A default batch after `flag value`.
-    fn parsed(flag: &str, value: &str) -> io::Result<Batch> {
-        let mut batch = Batch::default();
-        let applied = batch.parse_flag(flag, &mut std::iter::once(value.to_owned()))?;
-        assert!(applied, "{flag} is the batch's");
-        Ok(batch)
+    /// The batch `flags` select.
+    fn parsed(flags: &[&str]) -> Batch {
+        Batch::from_flags(flags).expect("the flags parse")
     }
 
     #[test]
     fn a_sweeps_middle_half_spans_its_songs_however_many_bars_each_has() {
-        let mut batch = Batch::default();
-        for (flag, value) in [("--songs", "3"), ("--sweep", "intensity")] {
-            let applied = batch.parse_flag(flag, &mut std::iter::once(value.to_owned()));
-            assert!(applied.expect("the flag parses"), "{flag} is the batch's");
-        }
-        for run in batch.runs() {
+        for run in parsed(&["--songs", "3", "--sweep", "intensity"]).runs() {
             let timeline = run.timeline(0);
             let (mut bars, mut start) = (Vec::new(), 0);
             for (k, &(controls, len)) in (0..).zip(&timeline.songs) {
@@ -905,16 +753,15 @@ mod tests {
     fn every_tier_and_style_plays_under_the_controls_it_names() {
         let [empty, moderate, busy] = TIER_INTENSITIES;
         for (name, intensity) in [("empty", empty), ("moderate", moderate), ("busy", busy)] {
-            let batch = parsed("--tier", name).expect("the tier parses");
+            let batch = parsed(&["--tier", name]);
             assert_eq!(batch.controls().intensity, intensity, "{name}");
         }
-        assert!(parsed("--tier", "loud").is_err());
         // the parse reads STYLES, and a take's name its score's style
         for (name, _) in STYLES {
-            let batch = parsed("--style", name).expect("the style parses");
+            let batch = parsed(&["--style", name]);
             assert_eq!(batch.score(0).style_name(), name);
         }
-        assert!(parsed("--style", "day").is_err());
+        assert!(Batch::from_flags(&["--style", "day"]).is_err());
     }
 
     /// The lead sings alone at empty and the comp plays in the working rooms;
@@ -936,7 +783,7 @@ mod tests {
             (pool(&run.score(seeds[0])).into_iter())
                 .find(|v| played.iter().filter(|&w| w == v).count() < JUDGE_MIN_UNTIED)
         }
-        let judge = parsed("--batch", "judge").expect("the batch parses").runs();
+        let judge = parsed(&["--batch", "judge"]).runs();
         let parts: [(Part, &[Tier]); 2] = [
             (
                 ("lead", Score::lead_instrument_name, Score::lead_pool_names),
@@ -951,7 +798,7 @@ mod tests {
             for (part @ (part_name, ..), rooms) in parts {
                 let runs: Vec<&Batch> = (judge.iter())
                     .filter(|run| {
-                        run.style == style && run.sweep.is_none() && rooms.contains(&run.tier())
+                        run.style == style && run.sweep.is_none() && rooms.contains(&run.tier)
                     })
                     .collect();
                 let mut seeds: Vec<u64> = runs.iter().flat_map(|run| run.seeds()).collect();
@@ -982,17 +829,17 @@ mod tests {
     /// style's takes split across [`WORKING_ROOMS`] as evenly as they can.
     #[test]
     fn a_working_room_seed_keeps_its_room_whatever_the_floor() {
-        let judge = parsed("--batch", "judge").expect("the batch parses").runs();
+        let judge = parsed(&["--batch", "judge"]).runs();
         for (style, (name, _)) in STYLES.iter().enumerate() {
-            let mut rooms: BTreeMap<&str, usize> =
-                WORKING_ROOMS.iter().map(|room| (room.name(), 0)).collect();
+            let mut rooms: BTreeMap<String, usize> =
+                WORKING_ROOMS.map(|room| (spelled(room), 0)).into();
             let takes = (judge.iter()).filter(|run| {
-                run.style == style && run.sweep.is_none() && WORKING_ROOMS.contains(&run.tier())
+                run.style == style && run.sweep.is_none() && WORKING_ROOMS.contains(&run.tier)
             });
             for run in takes {
                 let room = working_room(run.start);
-                assert_eq!((run.seeds, run.tier()), (1, room), "seed {}", run.start);
-                *rooms.entry(room.name()).or_default() += 1;
+                assert_eq!((run.seeds, run.tier), (1, room), "seed {}", run.start);
+                *rooms.entry(spelled(room)).or_default() += 1;
             }
             let most = rooms.values().max().expect("a working room");
             let fewest = rooms.values().min().expect("a working room");
@@ -1002,14 +849,14 @@ mod tests {
 
     #[test]
     fn the_card_batch_plays_each_tonic_once_a_style_in_its_working_rooms() {
-        let card = parsed("--batch", "card").expect("the batch parses").runs();
+        let card = parsed(&["--batch", "card"]).runs();
         for (style, (name, _)) in STYLES.iter().enumerate() {
             let mut tonics = Vec::new();
             let mut rooms = BTreeMap::new();
             for run in card.iter().filter(|run| run.style == style) {
-                let tier = run.tier.expect("a card take has its room");
+                let tier = run.tier;
                 assert!(WORKING_ROOMS.contains(&tier), "{name} plays {tier:?}");
-                *rooms.entry(tier.name()).or_insert(0) += 1;
+                *rooms.entry(spelled(tier)).or_insert(0) += 1;
                 for seed in run.seeds() {
                     let tonic = run.score(seed).tonic_pc();
                     // the first seed on its tonic from where the judge's working
@@ -1040,7 +887,7 @@ mod tests {
 
     #[test]
     fn the_judge_batch_plays_every_start_of_each_of_its_sweeps() {
-        let judge = parsed("--batch", "judge").expect("the batch parses").runs();
+        let judge = parsed(&["--batch", "judge"]).runs();
         for sweep in JUDGE_SWEEPS {
             let runs: Vec<&Batch> = (judge.iter())
                 .filter(|run| run.sweep == Some(sweep))
@@ -1059,8 +906,8 @@ mod tests {
     /// tiers or two starts move together.
     #[test]
     fn every_group_of_the_judge_batch_plays_a_seed_once() {
-        let judge = parsed("--batch", "judge").expect("the batch parses").runs();
-        let mut seeds: BTreeMap<&str, Vec<u64>> = BTreeMap::new();
+        let judge = parsed(&["--batch", "judge"]).runs();
+        let mut seeds: BTreeMap<String, Vec<u64>> = BTreeMap::new();
         for run in &judge {
             seeds
                 .entry(run.group_name())
@@ -1076,32 +923,33 @@ mod tests {
     }
 
     #[test]
-    fn a_named_batch_takes_no_pick_of_its_own() {
-        for pick in [
-            ["--tier", "busy"],
-            ["--style", "sleep"],
-            ["--seeds", "3"],
-            ["--start", "2"],
+    fn a_named_batch_and_a_sweep_refuse_what_they_pick_themselves() {
+        for flags in [
+            ["--batch", "judge", "--tier", "busy"],
+            ["--batch", "judge", "--style", "sleep"],
+            ["--batch", "judge", "--seeds", "3"],
+            ["--batch", "judge", "--start", "2"],
+            ["--batch", "judge", "--sweep", "dusk"],
+            ["--batch", "judge", "--songs", "2"],
+            ["--sweep", "dusk", "--style", "sleep"],
+            ["--sweep", "dusk", "--tier", "busy"],
         ] {
-            for order in [[["--batch", "judge"], pick], [pick, ["--batch", "judge"]]] {
-                let mut batch = Batch::default();
-                let mut args = order.concat().into_iter().map(str::to_owned);
-                let mut outcome = Ok(true);
-                while let Some(flag) = args.next() {
-                    outcome = outcome.and_then(|_| batch.parse_flag(&flag, &mut args));
-                }
-                assert!(outcome.is_err(), "{order:?} parsed");
+            let [flag, value, other, its] = flags;
+            for order in [flags, [other, its, flag, value]] {
+                assert!(Batch::from_flags(&order).is_err(), "{order:?} parsed");
             }
         }
+        parsed(&["--batch", "judge", "--engine", "whole"]);
+        parsed(&[
+            "--sweep", "dusk", "--seeds", "3", "--start", "2", "--songs", "4",
+        ]);
     }
 
     /// Every take each sweep renders, with its seed.
     fn sweep_takes() -> Vec<(Sweep, Batch, u64)> {
-        (Sweep::ALL.iter())
+        (Sweep::value_variants().iter())
             .flat_map(|&sweep| {
-                let runs = parsed("--sweep", sweep.name())
-                    .expect("the sweep parses")
-                    .runs();
+                let runs = parsed(&["--sweep", &spelled(sweep)]).runs();
                 runs.into_iter()
                     .flat_map(move |run| run.seeds().map(move |seed| (sweep, run, seed)))
             })
@@ -1112,7 +960,7 @@ mod tests {
     /// bar line: a quarter of a bar earlier or later plays the same take.
     #[test]
     fn a_call_a_quarter_bar_either_way_plays_the_same_take() {
-        let run = parsed("--sweep", "intensity").expect("the sweep parses");
+        let run = parsed(&["--sweep", "intensity"]);
         let seed = 0;
         let timeline = run.timeline(seed);
         let bars = audition::bar_frames(seed, 0, run.controls());
@@ -1237,9 +1085,7 @@ mod tests {
 
     #[test]
     fn the_twilight_sweep_plays_one_take_in_each_style() {
-        let runs = parsed("--sweep", "twilight")
-            .expect("the sweep parses")
-            .runs();
+        let runs = parsed(&["--sweep", "twilight"]).runs();
         let styles = runs.iter().map(|run| run.score(0).style_name());
         let [(hiphop, _), (sleep, _)] = STYLES;
         assert_eq!(styles.collect::<Vec<_>>(), [sleep, hiphop]);
@@ -1247,7 +1093,7 @@ mod tests {
 
     #[test]
     fn songs_plays_that_many_songs_of_the_run() {
-        let batch = parsed("--songs", "3").expect("--songs parses");
+        let batch = parsed(&["--songs", "3"]);
         let c = batch.controls();
         let lens: Vec<usize> = batch
             .timeline(1)
@@ -1261,40 +1107,8 @@ mod tests {
                 .map(|k| audition::song_len(1, k, c))
                 .collect::<Vec<_>>()
         );
-        assert!(parsed("--songs", "0").is_err());
-    }
-
-    #[test]
-    fn a_sweep_sets_its_own_controls_and_a_named_batch_its_own_songs() {
-        for order in [
-            [["--sweep", "dusk"], ["--style", "sleep"]],
-            [["--tier", "busy"], ["--sweep", "dusk"]],
-            [["--batch", "judge"], ["--sweep", "dusk"]],
-            [["--songs", "2"], ["--batch", "judge"]],
-        ] {
-            let mut batch = Batch::default();
-            let mut args = order.concat().into_iter().map(str::to_owned);
-            let mut outcome = Ok(true);
-            while let Some(flag) = args.next() {
-                outcome = outcome.and_then(|_| batch.parse_flag(&flag, &mut args));
-            }
-            assert!(outcome.is_err(), "{order:?} parsed");
+        for flag in ["--songs", "--seeds"] {
+            assert!(Batch::from_flags(&[flag, "0"]).is_err(), "{flag} 0 parsed");
         }
-        let mut batch = Batch::default();
-        let mut args = ["--sweep", "dusk", "--seeds", "3", "--songs", "4"]
-            .into_iter()
-            .map(str::to_owned);
-        while let Some(flag) = args.next() {
-            assert!(batch.parse_flag(&flag, &mut args).is_ok(), "{flag} parsed");
-        }
-    }
-
-    #[test]
-    fn every_engine_name_parses_to_its_engine() {
-        for (name, engine) in [("whole", Engine::WholeLane), ("stream", Engine::Stream)] {
-            let batch = parsed("--engine", name);
-            assert_eq!(batch.map(|b| b.engine).ok(), Some(engine), "{name}");
-        }
-        assert!(parsed("--engine", "both").is_err());
     }
 }
