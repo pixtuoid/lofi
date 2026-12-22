@@ -109,6 +109,36 @@ pub fn song_bars(seed: u64, k: u64) -> usize {
     song_form(seed, k, Controls::default()).bars()
 }
 
+/// Song `k` of `seed`'s `lane` under `controls` over its first `frames`
+/// frames, and the mid of the plate's return to it at unity: the song's own
+/// plate, dipping under its kicks as it does playing, with the lane alone
+/// sending. The plate is linear, so the wet lanes' returns at their sends sum
+/// to the song's. The return's side cancels on the fold the tools read.
+pub fn lane_and_return(
+    seed: u64,
+    k: u64,
+    controls: Controls,
+    lane: Lane,
+    frames: usize,
+) -> (Vec<f32>, Vec<f32>) {
+    let mut song = Song::new(seed, k, controls, SAMPLE_RATE);
+    let mut alone = Song::new(seed, k, controls, SAMPLE_RATE).plate_return;
+    let (mut dry, mut wet) = (Vec::with_capacity(frames), Vec::with_capacity(frames));
+    let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
+    let mut returned = [Vec::new(), Vec::new()];
+    while song.played < frames {
+        let (from, n) = (song.played, BLOCK.min(frames - song.played));
+        buses.reset(n);
+        song.play(&mut buses, &mut scratch, n);
+        let sum = &buses.sums[lane as usize];
+        alone.process(sum, from, song.present[Lane::Drums as usize], &mut returned);
+        dry.extend(sum.iter().map(|&x| x as f32));
+        let [left, right] = &returned;
+        wet.extend(left.iter().zip(right).map(|(l, r)| l.midpoint(*r) as f32));
+    }
+    (dry, wet)
+}
+
 /// The frame bar `k` of the endless tiling of a loop `loop_len` long starts
 /// on: each loop's bars where `render_lane` places them, loop after loop.
 fn tiled(k: usize, bar_s: f32, loop_len: usize, sr: u32) -> usize {
@@ -473,10 +503,7 @@ struct Song {
     /// long rain takes to arrive, in frames.
     automation: Automation,
     rain_ramp: usize,
-    /// The song's plate, which rings out with its tails.
-    plate: Plate,
-    /// The plate return's sidechain, as its lanes'.
-    plate_duck: Duck,
+    plate_return: PlateReturn,
     /// The song's widener, which rings out with its tails.
     widener: Widener,
     /// The song's side's shifter, which rings out with its tails.
@@ -489,6 +516,29 @@ struct Song {
 /// The music lanes' gain through `edges` on frame `n`.
 fn edge_at(edges: &[Ramp; 2], n: usize) -> f64 {
     edges[0].at(n) * edges[1].at(n)
+}
+
+/// A song's plate, which rings out with its tails, and its return's
+/// sidechain, as its lanes'.
+struct PlateReturn {
+    plate: Plate,
+    duck: Duck,
+}
+
+impl PlateReturn {
+    /// The return to `sent`, the song's frames from `from` on, into `wet`,
+    /// dipping under each kick it reaches, sounded where `drums_present`.
+    fn process(&mut self, sent: &[f64], from: usize, drums_present: bool, wet: &mut [Vec<f64>; 2]) {
+        self.plate.process(sent, wet);
+        let end = from + sent.len();
+        // the return dips with its lanes, or its tail fills the dip back in
+        self.duck.reach(end, drums_present);
+        for (i, n) in (from..end).enumerate() {
+            let gain = self.duck.gain(n);
+            wet[0][i] *= gain;
+            wet[1][i] *= gain;
+        }
+    }
 }
 
 /// Whether a form's edges move `lane`: the lanes it arranges do, and the room
@@ -545,13 +595,11 @@ fn sweep(form: &Form, window: &Window, ramp: usize) -> Option<Sweep> {
 
 impl Song {
     /// Song `k` of `seed`'s run at `sr`, its first bar latching `controls`.
-    #[cfg(test)]
     fn new(seed: u64, k: u64, controls: Controls, sr: u32) -> Self {
         Self::with_form(seed, k, controls, song_form(seed, k, controls), sr)
     }
 
     /// [`new`](Self::new) with the song playing `form` instead of its own.
-    #[cfg(test)]
     fn with_form(seed: u64, k: u64, controls: Controls, form: Form, sr: u32) -> Self {
         let score = song_score(seed, k, controls);
         Self::of(score, form, song_seed(seed, k), controls, sr)
@@ -603,16 +651,18 @@ impl Song {
             grade_ramp: samples_at(GRADE_RAMP_BARS * score.bar_s(), sr),
             automation,
             rain_ramp: samples_at(RAIN_RAMP_BARS * score.bar_s(), sr),
-            plate: Plate::new(sr),
             widener: Widener::new(sr),
             shifter: Shifter::new(sr),
-            plate_duck: Duck::new(
-                &kicks,
-                SIDECHAIN_DB,
-                SIDECHAIN_ATTACK_S,
-                SIDECHAIN_RELEASE_S,
-                sr,
-            ),
+            plate_return: PlateReturn {
+                plate: Plate::new(sr),
+                duck: Duck::new(
+                    &kicks,
+                    SIDECHAIN_DB,
+                    SIDECHAIN_ATTACK_S,
+                    SIDECHAIN_RELEASE_S,
+                    sr,
+                ),
+            },
             score,
             window,
             sr,
@@ -814,15 +864,8 @@ impl Song {
         // the side dips with its lanes: its widener rings far shorter than
         // the duck's release, so unlike the plate's tail it fills no dip in
         self.widener.process(spread, unturned);
-        self.plate.process(sent, wet);
-        // the return dips with its lanes, or its tail fills the dip back in
-        self.plate_duck
-            .reach(end, self.present[Lane::Drums as usize]);
-        for (i, n) in (self.played..end).enumerate() {
-            let gain = self.plate_duck.gain(n);
-            wet[0][i] *= gain;
-            wet[1][i] *= gain;
-        }
+        self.plate_return
+            .process(sent, self.played, self.present[Lane::Drums as usize], wet);
         let [left, right] = &*wet;
         let mid_and_side = plates.iter_mut().zip(unturned.iter_mut());
         for ((mid, s), (l, r)) in mid_and_side.zip(left.iter().zip(right)) {
@@ -843,7 +886,7 @@ impl Song {
         self.played >= self.window.len
             && self.rings.iter().all(|ring| ring.0.is_empty())
             && self.chains.iter().all(|chain| chain.at_rest(self.played))
-            && self.plate.at_rest()
+            && self.plate_return.plate.at_rest()
             && self.widener.at_rest()
             && self.shifter.at_rest()
     }
@@ -1607,12 +1650,10 @@ mod tests {
         let mut parts = plain_song(seed, 0, c, sr);
         let (mut want, mut wet) = (vec![0.0; phrase], [Vec::new(), Vec::new()]);
         parts.widener.process(&spread, &mut want);
-        parts.plate.process(&sent, &mut wet);
-        parts.plate_duck.reach(phrase, true);
+        parts.plate_return.process(&sent, 0, true, &mut wet);
         let mut plate_peak = 0.0f64;
-        for (n, (s, (l, r))) in want.iter_mut().zip(wet[0].iter().zip(&wet[1])).enumerate() {
-            let gain = parts.plate_duck.gain(n);
-            let plate = (l * gain - r * gain) / 2.0;
+        for (s, (l, r)) in want.iter_mut().zip(wet[0].iter().zip(&wet[1])) {
+            let plate = (l - r) / 2.0;
             plate_peak = plate_peak.max(plate.abs());
             *s += plate;
         }
@@ -2124,6 +2165,61 @@ mod tests {
         for (part, (ducked, free)) in ["mid", "side"].into_iter().zip(ducked.iter().zip(&free)) {
             let dip = (energy(&ducked[at..at + window]) / energy(&free[at..at + window])).sqrt();
             assert!(dip < 0.75, "the plate's {part} must dip: {dip:.3}");
+        }
+    }
+
+    /// What lofi's tools take for a lane and its plate return at unity is the
+    /// song's own: each lane as the song plays it, and their returns at their
+    /// sends summing to the song's plate, the drums sounding or absent, as
+    /// the tools' tiers play them.
+    #[test]
+    fn the_wet_lanes_returns_at_their_sends_sum_to_the_songs_plate() {
+        let sr = SAMPLE_RATE;
+        let [empty, moderate, _] = TIER_INTENSITIES;
+        assert!(lane_gain(Lane::Drums, empty) == 0.0 && lane_gain(Lane::Drums, moderate) > 0.0);
+        for intensity in [empty, moderate] {
+            let c = Controls::default().with_intensity(intensity);
+            for seed in 0..4 {
+                let mut song = Song::new(seed, 0, c, sr);
+                let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
+                let (mut lanes, mut plate): ([Vec<f64>; LANES], Vec<f64>) = Default::default();
+                let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
+                while song.played < to {
+                    let n = BLOCK.min(to - song.played);
+                    buses.reset(n);
+                    song.play(&mut buses, &mut scratch, n);
+                    for (all, step) in lanes.iter_mut().zip(&buses.sums) {
+                        all.extend_from_slice(step);
+                    }
+                    plate.extend_from_slice(&buses.plates);
+                }
+                let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+                assert!(peak > 0.0, "seed {seed}: a plate that sounds");
+                let mut summed = vec![0.0; to];
+                for lane in Lane::ALL {
+                    let Some(send) = plate::send(lane) else {
+                        continue;
+                    };
+                    let (dry, wet) = lane_and_return(seed, 0, c, lane, to);
+                    let played: Vec<f32> = lanes[index(lane)].iter().map(|&x| x as f32).collect();
+                    assert_eq!(
+                        dry,
+                        played,
+                        "seed {seed}: {} as the song plays it",
+                        lane.name()
+                    );
+                    for (sum, x) in summed.iter_mut().zip(wet) {
+                        *sum += send * f64::from(x);
+                    }
+                }
+                // each return the tools hear is rounded to f32
+                for (n, (s, t)) in plate.iter().zip(&summed).enumerate() {
+                    assert!(
+                        (s - t).abs() < 1e-5 * peak,
+                        "intensity {intensity}, seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
+                    );
+                }
+            }
         }
     }
 
