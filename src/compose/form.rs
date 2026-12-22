@@ -1182,14 +1182,19 @@ mod tests {
     fn a_form_prints_its_parts() {
         assert_eq!(Form::plain().to_string(), "intro 0 · body 32 · outro 0");
         let mut cut = Form::plain();
-        cut.plays[7].set(Layer::Drums, false);
-        assert_eq!(cut.to_string(), "intro 0 · body 32: drums 7 · outro 0");
+        for bar in [3, 5, 6, 7] {
+            cut.plays[bar].set(Layer::Drums, false);
+        }
+        assert_eq!(
+            cut.to_string(),
+            "intro 0 · body 32: drums 3, drums 5-7 · outro 0"
+        );
         for bar in &mut cut.plays[8..16] {
             bar.chair = Chair::Second;
         }
         assert_eq!(
             cut.to_string(),
-            "intro 0 · body 32: drums 7 · outro 0 · handed 8-15"
+            "intro 0 · body 32: drums 3, drums 5-7 · outro 0 · handed 8-15"
         );
     }
 
