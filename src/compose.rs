@@ -24,11 +24,13 @@ use super::style::Style;
 mod drums;
 mod form;
 mod guitar;
+mod piano;
 
 pub(crate) use drums::{DrumPart, HatStep};
 pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 pub(crate) use guitar::GuitarPart;
+pub(crate) use piano::PianoPart;
 
 /// One lane of a generated take. A take's lanes render in [`Lane::ALL`] order
 /// from one rng stream, so that order is part of the sound; a song's form
@@ -86,6 +88,8 @@ pub(crate) enum Instrument {
     Vibraphone,
     /// A clean electric guitar's plucked string.
     Guitar,
+    /// A piano's struck strings.
+    Piano,
 }
 
 impl Instrument {
@@ -97,6 +101,7 @@ impl Instrument {
             Instrument::Kalimba => "kalimba",
             Instrument::Vibraphone => "vibe",
             Instrument::Guitar => "guitar",
+            Instrument::Piano => "piano",
         }
     }
 }
@@ -120,8 +125,11 @@ impl Chair {
 /// Beats in one bar (4/4).
 pub(super) const BEATS_PER_BAR: f32 = 4.0;
 
-/// Eighth notes in one bar: the keys', a strum's and the hats' slots.
+/// Eighth notes in one bar: the keys' and a strum's slots.
 const EIGHTHS_PER_BAR: usize = 8;
+/// Sixteenth notes in one bar: the bass's and the drums' steps and the piano's
+/// slots.
+const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
 
 /// Drum event kinds. Sleep plays no open hat (the sleepy register).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -376,6 +384,7 @@ pub(crate) struct LeadStyle {
 pub(crate) enum CompPart {
     Keys(KeysPart),
     Guitar(GuitarPart),
+    Piano(PianoPart),
 }
 
 impl CompPart {
@@ -384,6 +393,7 @@ impl CompPart {
         match self {
             CompPart::Keys(keys) => keys.instrument,
             CompPart::Guitar(_) => Instrument::Guitar,
+            CompPart::Piano(_) => Instrument::Piano,
         }
     }
 
@@ -392,6 +402,7 @@ impl CompPart {
         match self {
             CompPart::Keys(keys) => keys.write(rng, bars, beat_s),
             CompPart::Guitar(guitar) => guitar.write(rng, bars, beat_s),
+            CompPart::Piano(piano) => piano.write(rng, bars, beat_s),
         }
     }
 }
@@ -1211,16 +1222,13 @@ const PICKUP_VELOCITY: Spread = Spread {
 /// Each 16th of a bar from its downbeat, the chance a line's bar starts a
 /// note there: the tracks' mean bass onsets a bar on each, `analyze.py`'s
 /// bass `steps`, as the commit that set it records.
-const BASS_STEP_P: [f32; STEPS_PER_BAR] = [
+const BASS_STEP_P: [f32; SIXTEENTHS_PER_BAR] = [
     0.392, 0.226, 0.122, 0.111, 0.191, 0.119, 0.163, 0.117, 0.210, 0.150, 0.128, 0.133, 0.191,
     0.131, 0.130, 0.125,
 ];
 
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
-
-/// The 16ths in a bar.
-const STEPS_PER_BAR: usize = STEPS_PER_BEAT * BEATS_PER_BAR as usize;
 
 /// How much of the time to its next note a line's note is held (opinion; a
 /// line's `bass legato` on the card reads it).
@@ -1349,6 +1357,80 @@ const ROLL: Spread = Spread {
     span: 0.008,
 };
 const ROLLED_SOFTER: f32 = 0.9;
+
+/// When a comp stroke set on the grid at `at` sounds: a pair's second
+/// `swung` late by the comp's swing, and every stroke late by a drawn
+/// [`COMP_LAG`].
+fn comp_onset(rng: &mut NoiseStream, at: f32, swung: bool, eighth_s: f32) -> f32 {
+    let swing = if swung {
+        swing_delay(SWING_COMP, eighth_s)
+    } else {
+        0.0
+    };
+    at + swing + COMP_LAG.draw(rng)
+}
+
+/// A dyad a hand strikes at `at`, `first` and then `second` [`ROLL`] after
+/// it and softer: a hand rolls the dyad; a sequencer stamps it.
+fn rolled(
+    rng: &mut NoiseStream,
+    at: f32,
+    (first, second): (u8, u8),
+    vel: f32,
+    dur: f32,
+) -> [Note; 2] {
+    [
+        Note {
+            at,
+            midi: first,
+            vel,
+            dur,
+        },
+        Note {
+            at: ROLL.after(at, rng),
+            midi: second,
+            vel: vel * ROLLED_SOFTER,
+            dur,
+        },
+    ]
+}
+
+/// Holds each of a bar's `notes`, in the order struck, until its pitch is
+/// struck again or the bar ends at `end`.
+fn hold_until_restruck(notes: &mut [Note], end: f32) {
+    for i in 0..notes.len() {
+        let next = (notes[i + 1..].iter())
+            .find(|n| n.midi == notes[i].midi)
+            .map_or(end, |n| n.at);
+        notes[i].dur = next.min(end) - notes[i].at;
+    }
+}
+
+/// Whether each of a bar's `notes`, in the order struck, sounds until its
+/// pitch is struck again or the bar ends at `end`: what a part that calls
+/// [`hold_until_restruck`] writes.
+#[cfg(test)]
+fn held_until_restruck(notes: &[Note], end: f32) -> bool {
+    const SLACK_S: f32 = 1e-4;
+    (notes.iter().enumerate()).all(|(i, n)| {
+        let next = notes[i + 1..].iter().find(|m| m.midi == n.midi);
+        let until = next.map_or(end, |m| m.at);
+        n.dur > 0.0 && (n.at + n.dur - until).abs() < SLACK_S
+    })
+}
+
+/// The notes of `notes` in bar `bar`.
+#[cfg(test)]
+fn in_bar(notes: &[Note], bar: usize, beat_s: f32) -> Vec<Note> {
+    let bar_s = beat_s * BEATS_PER_BAR;
+    let range = bar as f32 * bar_s..(bar + 1) as f32 * bar_s;
+    notes
+        .iter()
+        .copied()
+        .filter(|n| range.contains(&n.at))
+        .collect()
+}
+
 /// The chance a shell's 7th lifts to the 9th.
 const NINTH_P: f32 = 0.2;
 
@@ -1367,11 +1449,12 @@ impl KeysPart {
                 if !chance(rng, density) {
                     continue;
                 }
-                let mut at = bar as f32 * bar_s + e as f32 * eighth;
-                if e % 2 == 1 {
-                    at += swing_delay(SWING_COMP, eighth);
-                }
-                at += COMP_LAG.draw(rng);
+                let at = comp_onset(
+                    rng,
+                    bar as f32 * bar_s + e as f32 * eighth,
+                    e % 2 == 1,
+                    eighth,
+                );
                 match self.voicing {
                     Voicing::Shell => {
                         let (third, seventh) = shell_of(chord);
@@ -1381,19 +1464,7 @@ impl KeysPart {
                             seventh
                         };
                         let vel = self.velocity.draw(rng);
-                        out.push(Note {
-                            at,
-                            midi: third,
-                            vel,
-                            dur: self.dur,
-                        });
-                        // a hand rolls the dyad; a sequencer stamps it
-                        out.push(Note {
-                            at: ROLL.after(at, rng),
-                            midi: upper,
-                            vel: vel * ROLLED_SOFTER,
-                            dur: self.dur,
-                        });
+                        out.extend(rolled(rng, at, (third, upper), vel, self.dur));
                     }
                     Voicing::Single => {
                         let note = chord.notes[pick(rng, chord.notes.len())];

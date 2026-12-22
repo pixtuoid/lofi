@@ -7,7 +7,8 @@ use std::fmt;
 
 use crate::compose::{
     BassLine, BassStyle, CompPart, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle, HatStep,
-    Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, Spread, Voicing, Writing,
+    Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
+    Writing,
 };
 use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
 
@@ -84,10 +85,11 @@ pub(crate) static HIPHOP: Style = Style {
                 (Instrument::EpVel, 40),
             ],
         },
-        // as many of its playlist's typical tracks comp on a guitar as on
-        // keys (the PR that added the guitar holds their stems' split)
+        // each instrument's mean share of its playlist's typical tracks'
+        // melodic stems, the EP's that of the stem Logic Pro's split puts it
+        // in (the PR that added the guitar holds their stems' split)
         comp: &[
-            (CompPart::Keys(HIPHOP_KEYS), 50),
+            (CompPart::Keys(HIPHOP_KEYS), 29),
             (
                 CompPart::Guitar(GuitarPart {
                     // opinion: the references' guitar stems don't show how
@@ -102,7 +104,19 @@ pub(crate) static HIPHOP: Style = Style {
                     // cabinet were fitted at
                     velocity: HIPHOP_KEYS.velocity,
                 }),
-                50,
+                39,
+            ),
+            (
+                CompPart::Piano(PianoPart {
+                    // fitted to the strikes a beat of the references' piano
+                    // stems, theirs and the part's read by one transcriber
+                    // (the PR that added the piano holds their measures)
+                    fills: Spread::between(0.15, 0.55),
+                    // the keys' velocities, which the piano's hammer was
+                    // fitted at
+                    velocity: HIPHOP_KEYS.velocity,
+                }),
+                32,
             ),
         ],
         drums: DrumPart {
@@ -204,7 +218,7 @@ pub(crate) static HIPHOP: Style = Style {
     staging: [
         [0.1376, 0.7424],
         [1.0414, 0.5369],
-        [0.5419, 0.7848],
+        [0.5689, 0.7984],
         [0.5469, 0.5642],
         [3.2154, 0.5857],
         [1.2290, 0.7642],

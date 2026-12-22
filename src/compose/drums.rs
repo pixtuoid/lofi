@@ -6,8 +6,8 @@
 //! LOFI-BIBLE §2 holds what the tracks' drum stems measured.
 
 use super::{
-    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, STATEMENT_BARS,
-    STEPS_PER_BAR, STEPS_PER_BEAT, Spread, chance, kind, swing_delay,
+    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
+    STATEMENT_BARS, STEPS_PER_BEAT, Spread, chance, kind, swing_delay,
 };
 use crate::dsp::NoiseStream;
 
@@ -18,7 +18,7 @@ pub(crate) struct DrumPart {
     /// 4.
     pub(crate) half_time_p: f32,
     /// Each 16th of a bar, the chance a kick figure strikes it.
-    pub(crate) kick_p: [f32; STEPS_PER_BAR],
+    pub(crate) kick_p: [f32; SIXTEENTHS_PER_BAR],
     /// The note values its hats keep, each with its weight.
     pub(crate) hats: &'static [(HatStep, u32)],
     /// The share of its songs that swing, the rest straight.
@@ -96,7 +96,7 @@ const WOBBLE: Spread = Spread::between(0.9, 1.1);
 const HIT_ACCENT: Spread = Spread::between(0.95, 1.05);
 
 /// The 16ths of a bar a kick strikes.
-type Kicks = [bool; STEPS_PER_BAR];
+type Kicks = [bool; SIXTEENTHS_PER_BAR];
 
 /// What a song's drums strike, drawn once and kept through it.
 struct Figure {
@@ -104,7 +104,7 @@ struct Figure {
     kicks: [Kicks; STATEMENT_BARS],
     snares: &'static [usize],
     /// Each 16th's hat, at its gain.
-    hats: [Option<f32>; STEPS_PER_BAR],
+    hats: [Option<f32>; SIXTEENTHS_PER_BAR],
     /// The 16th of the loop's last bar whose hat opens.
     open_hat: Option<usize>,
     hat_swing: f32,
@@ -140,7 +140,7 @@ impl DrumPart {
         Figure {
             snares,
             hats: std::array::from_fn(|step| step.is_multiple_of(every).then(|| hat(step))),
-            open_hat: chance(rng, self.open_hat_p).then_some(STEPS_PER_BAR - every),
+            open_hat: chance(rng, self.open_hat_p).then_some(SIXTEENTHS_PER_BAR - every),
             hat_swing,
             kick_swing: if self.kick_swings {
                 hat_swing
@@ -156,10 +156,10 @@ impl DrumPart {
     /// last may turn from, each by a second half of its own, where over half
     /// of the hits the tracks change fall.
     fn kicks(&self, rng: &mut NoiseStream, snares: &[usize]) -> [Kicks; STATEMENT_BARS] {
-        let first = self.kicks_from(0, [false; STEPS_PER_BAR], rng, snares);
+        let first = self.kicks_from(0, [false; SIXTEENTHS_PER_BAR], rng, snares);
         let mut or_anew = |bar: Kicks| {
             if chance(rng, KICK_ANEW_P) {
-                self.kicks_from(STEPS_PER_BAR / 2, first, rng, snares)
+                self.kicks_from(SIXTEENTHS_PER_BAR / 2, first, rng, snares)
             } else {
                 bar
             }
@@ -178,7 +178,7 @@ impl DrumPart {
         rng: &mut NoiseStream,
         snares: &[usize],
     ) -> Kicks {
-        for step in from..STEPS_PER_BAR {
+        for step in from..SIXTEENTHS_PER_BAR {
             bar[step] = chance(rng, self.kick_p[step]) && !snares.contains(&step);
         }
         bar
@@ -201,7 +201,7 @@ impl Figure {
                     gain: gain * wobble * HIT_ACCENT.draw(rng),
                 });
             };
-            for step in 0..STEPS_PER_BAR {
+            for step in 0..SIXTEENTHS_PER_BAR {
                 let at = step as f32 * step_s;
                 let swung = |swing: f32| {
                     at + SWING_SHARE[step % STEPS_PER_BEAT] * swing_delay(swing, 2.0 * step_s)

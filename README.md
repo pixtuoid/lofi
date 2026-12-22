@@ -27,7 +27,7 @@ config:
 flowchart BT
   accTitle: The layers of a lofi song
   accDescr: From the bottom up, the instruments, the playing, the chords and melody, the song, the style, then the mix, which is what you hear.
-  L1["<b>1 · Instruments</b><br/>drums, bass, guitar, electric piano, vibraphone…"]
+  L1["<b>1 · Instruments</b><br/>drums, bass, guitar, piano, electric piano, vibraphone…"]
   L2["<b>2 · Playing</b><br/>the beat, the bass line, the rhythm of the chords"]
   L3["<b>3 · Chords and melody</b><br/>the tune, and the harmony under it"]
   L4["<b>4 · The song</b><br/>how it begins and ends, and who plays when"]

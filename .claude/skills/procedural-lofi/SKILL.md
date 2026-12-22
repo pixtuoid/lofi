@@ -177,6 +177,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
 | a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
 | the guitar's part (hand shapes, strum, pick) | `compose::guitar`'s rules and consts; its strum share and chances: `style.rs` |
+| the piano's part (the left hand's shell, the right hand's reach) | `compose::piano`'s rules and consts; its fills: `style.rs` |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums' part (kick figures, backbeat, hats, swing, lag) | `compose::drums`' consts; its shares and chances: `style.rs`'s `DrumPart`s |
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
@@ -203,7 +204,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    part recomposes the comps of each seed whose draws it moves, and the every-seed golden moves
    with it.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
-   reads the new weight off its pool.
+   reads the new weight off its pool. Then run `cargo run --release --example lofi_measure -- --pins`:
+   a new instrument moves its lane's medians, no test fails on the `Style::staging` they leave
+   behind, and that field's doc says how it follows them.
 5. Render the instrument's lane alone (`cargo run --release --example lofi_audition -- --engine whole
    --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
    scores (`cargo run --release --example lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten

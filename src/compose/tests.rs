@@ -504,7 +504,7 @@ fn every_seed_is_well_formed() {
         let writing = &style.writing;
         for seed in 0..SWEEP {
             let (s, h) = composed(style, seed);
-            assert_well_formed(&s, &h, comp_parts(style, seed), seed);
+            assert_well_formed(&s, &h, seed);
             assert!(
                 (writing.bpm.base..=writing.bpm.hi()).contains(&s.bpm()),
                 "{style:?} seed {seed}: bpm {}",
@@ -528,7 +528,7 @@ fn every_seed_is_well_formed() {
     }
 }
 
-fn assert_well_formed(s: &Score, h: &Harmony, parts: [CompPart; Chair::ALL.len()], seed: u64) {
+fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
     let loop_s = s.loop_secs();
     let bar_s = s.bar_s();
     let bar_of = |at: f32| ((at / bar_s) as usize).min(GEN_LOOP_BARS - 1);
@@ -550,7 +550,7 @@ fn assert_well_formed(s: &Score, h: &Harmony, parts: [CompPart; Chair::ALL.len()
         );
         assert!(gain > 0.0 && gain <= 1.5, "seed {seed}: drum gain {gain}");
     }
-    let comps = s.comps.iter().zip(parts);
+    let comps = s.comps.iter().zip(comp_parts(s.style, seed));
     let played = comps.flat_map(|(comp, part)| comp.notes.iter().map(move |note| (note, part)));
     for (&Note { at, midi: note, .. }, part) in played {
         // LOFI-BIBLE R7 keeps the bass line's register for the bass alone
@@ -566,16 +566,18 @@ fn assert_well_formed(s: &Score, h: &Harmony, parts: [CompPart; Chair::ALL.len()
                 (chord.iter()).any(|&c| note == c || note == c + OCTAVE || note == c + 2 * OCTAVE)
                     || note % OCTAVE == ninth_pc
             }
-            // a guitar voices the chord's own tones, on its strings' frets
+            // a guitar voices the chord's own tones, up to its top string's
+            // highest fret
             CompPart::Guitar(_) => {
-                let frets =
-                    guitar::OPEN[0]..=guitar::OPEN[guitar::OPEN.len() - 1] + guitar::TOP_FRET;
-                pcs(&chord).contains(&(note % OCTAVE)) && frets.contains(&note)
+                let highest = guitar::OPEN[guitar::OPEN.len() - 1] + guitar::TOP_FRET;
+                pcs(&chord).contains(&(note % OCTAVE)) && note <= highest
             }
+            // a piano's hands strike the chord's own tones
+            CompPart::Piano(_) => pcs(&chord).contains(&(note % OCTAVE)),
         };
         assert!(
             held,
-            "seed {seed}: comp note {note} at {at}s not a tone/ninth of {chord:?}"
+            "seed {seed}: comp note {note} at {at}s not one its part plays over {chord:?}"
         );
     }
     for &Note { at, midi: note, .. } in &s.sparkle {
@@ -641,8 +643,8 @@ fn assert_line_well_formed(s: &Score, h: &Harmony, seed: u64) {
 }
 
 /// One played lead note read back off the grid: its bar, its index in the
-/// bar, its beat in the bar and its pitch. The lag is under a 16th, so the
-/// nearest 16th is the note's.
+/// bar, its beat in the bar and its pitch. The lag is under half a 16th, so
+/// the nearest 16th is the note's.
 struct Sung {
     bar: usize,
     i: usize,
@@ -650,12 +652,19 @@ struct Sung {
     note: u8,
 }
 
+impl Sung {
+    /// Whether it sings a beat a 16th early.
+    fn anticipates(&self) -> bool {
+        self.beat.fract() == 1.0 - SIXTEENTH_BEATS
+    }
+}
+
 fn sung(s: &Score) -> Vec<Sung> {
     let mut out: Vec<Sung> = Vec::new();
     for &Note { at, midi: note, .. } in &s.sparkle {
-        let sixteenths = (at / s.beat_s() * 4.0).round();
-        let bar = (sixteenths / 16.0) as usize;
-        let beat = (sixteenths - bar as f32 * 16.0) / 4.0;
+        let sixteenths = (at / (s.beat_s() * SIXTEENTH_BEATS)).round() as usize;
+        let bar = sixteenths / SIXTEENTHS_PER_BAR;
+        let beat = (sixteenths % SIXTEENTHS_PER_BAR) as f32 * SIXTEENTH_BEATS;
         let i = out.iter().filter(|n| n.bar == bar).count();
         out.push(Sung { bar, i, beat, note });
     }
@@ -697,7 +706,7 @@ fn strong_beats_sing_chord_tones_unless_a_rule_outranks_them() {
             let (s, h) = composed(style, seed);
             let line = sung(&s);
             for (j, n) in line.iter().enumerate() {
-                let strong = n.beat.fract() == 0.0 || n.beat.fract() == 0.75;
+                let strong = n.beat.fract() == 0.0 || n.anticipates();
                 let may_resolve = j == 1 || resolves(&line, j) == Some(true);
                 if !strong || may_resolve || outranks_the_walk(&line, j) {
                     continue;
@@ -943,25 +952,19 @@ fn hiphops_keys_play_rolled_shell_pairs() {
 
 #[test]
 fn hiphop_lead_uses_sixteenth_anticipations_somewhere_in_the_sweep() {
+    // an onset's f32 rounding over a loop (opinion)
+    const SLACK_S: f32 = 1e-4;
+    let lag_s = LEAD_LAG.base - SLACK_S..LEAD_LAG.hi() + SLACK_S;
     let mut seen_push = false;
     for seed in 0..SWEEP {
         let s = compose(&HIPHOP, seed);
-        let beat_s = s.beat_s();
-        for &Note { at, .. } in &s.sparkle {
-            // strip the played-not-sequenced lag before reading the grid
-            let beats = (at - 0.015) / beat_s;
-            let frac = beats - beats.floor();
-            let on_grid = [0.0f32, 0.25, 0.5, 0.75]
-                .iter()
-                .any(|g| (frac - g).abs() < 0.07 || (frac - g - 1.0).abs() < 0.07);
-            assert!(on_grid, "seed {seed}: lead event off-grid (frac {frac})");
-            let bar_beat = beats % 4.0;
-            if [0.75f32, 1.75, 2.75]
-                .iter()
-                .any(|g| (bar_beat - g).abs() < 0.07)
-            {
-                seen_push = true;
-            }
+        for (n, played) in sung(&s).iter().zip(&s.sparkle) {
+            let late_s = played.at - (n.bar as f32 * s.bar_s() + n.beat * s.beat_s());
+            assert!(
+                lag_s.contains(&late_s),
+                "seed {seed}: a lead note {late_s} s off its 16th"
+            );
+            seen_push |= n.anticipates();
         }
     }
     assert!(seen_push, "no 16th anticipation surfaced across the sweep");
@@ -1028,4 +1031,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x7759_d05b_a8e9_eaff;
+const EVERY_SEED_GOLDEN: u64 = 0xa8e0_293e_c173_9d00;
