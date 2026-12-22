@@ -89,12 +89,12 @@ wasm:
     cargo clippy --lib --example lofi_bench --target wasm32-unknown-unknown -- -D warnings
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --lib --example lofi_bench --target wasm32-unknown-unknown
 
-# A job blocks a merge only through ci-gate's needs (`coverage` is advisory)
+# A job blocks a merge only through ci-gate's needs
 [doc('Check ci-gate needs every gating job')]
 ci-gate-needs:
     #!/usr/bin/env bash
     set -euo pipefail
-    jobs=$(yq '.jobs | keys | .[] | select(. != "ci-gate" and . != "coverage")' .github/workflows/ci.yml | sort)
+    jobs=$(yq '.jobs | keys | .[] | select(. != "ci-gate")' .github/workflows/ci.yml | sort)
     needs=$(yq '.jobs["ci-gate"].needs[]' .github/workflows/ci.yml | sort)
     if [ "$jobs" != "$needs" ]; then
         # a workflow command, which runs "sent to the runner over `stdout`" and which
