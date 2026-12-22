@@ -3,8 +3,8 @@
 The Phase 0 record: the taste anchor and the one-texture-stem noise floor the lanes keep; the foley it ratifies (typing, rain, chime, printer) stayed in pixtuoid. The music takes' fingerprints are pinned in `src/synth/frozen.rs`'s tests.
 
 Owner-ratified 2026-07-16. Tracks issue pixtuoid/pixtuoid#633 (locked decisions in the issue body;
-Phase 0 results in the comments). Everything here is deterministic numpy — run:
-`python3 .claude/skills/procedural-lofi/scripts/synth_audition.py` → `audio-demos/*.wav` beside the script.
+Phase 0 results in the comments). Everything here was deterministic numpy, which renders the demos
+again from git: `scripts/synth_audition.py` of the `procedural-lofi` skill, last at fd1f798.
 
 ## Ratified sounds (taste anchor: demo_2_moderate)
 

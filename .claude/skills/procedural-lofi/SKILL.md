@@ -1,7 +1,7 @@
 ---
 name: procedural-lofi
 version: 1.0.0
-description: "Generate a lofi soundtrack ENTIRELY in code — no sampled audio ships. Fingerprint a beloved reference recording, shape synthesis to the measured spectral + temporal curve, freeze one human-blessed take into constant tables, then grow a seeded generator judged by A/B batches (~0 KB, no sample to license). Use when adding generative lofi to an app, game, terminal UI, or site, or on 'add another lofi voice'. Bundles the parameter tables (LOFI-BIBLE.md) + the numpy synth/freeze pipeline."
+description: "Generate a lofi soundtrack ENTIRELY in code — no sampled audio ships. Fingerprint a beloved reference recording, shape synthesis to the measured spectral + temporal curve, freeze one human-blessed take into constant tables, then grow a seeded generator judged by A/B batches (~0 KB, no sample to license). Use when adding generative lofi to an app, game, terminal UI, or site, or on 'add another lofi voice'. Bundles the parameter tables (LOFI-BIBLE.md), the A/B judge and the playlist study."
 ---
 
 # Procedural Lofi — build a soundtrack in code, not in a sample pack
@@ -53,9 +53,8 @@ The one law of the whole method:
 ### Phase 0 — Audition in a scripting language first (numpy), NOT in your ship language
 
 Prototype the whole sound in Python/numpy where the write→hear loop is seconds. Only port
-to Rust/C++/wasm once a human has ratified the *sound*. `scripts/synth_audition.py` is a
-worked example: deterministic numpy that writes `audio-demos/*.wav` beside the script. Iterating synth
-recipes in a compiled language first is the classic time sink.
+to Rust/C++/wasm once a human has ratified the *sound*. Iterating synth recipes in a compiled
+language first is the classic time sink.
 
 ### Phase 1 — Reference-fingerprint each sound
 
@@ -91,7 +90,7 @@ them the wav). On yes:
 
 The generative script drew notes/velocities/timings from a seeded RNG. That *one seed's
 output* is what got ratified — so capture its exact event stream into **constant tables**
-(`export_score.py` → a `.rs` / `.h` table), plus a **full-table checksum**. Do NOT re-run
+(an exporter that prints a `.rs` / `.h` table), plus a **full-table checksum**. Do NOT re-run
 the RNG in production and hope; a later library bump silently redraws and you ship a
 different, un-ratified take. **The freeze is the contract.** (Subtlety: your exporter must
 reproduce the *exact draw order* of the original — argument-evaluation order, nested draws
@@ -150,18 +149,14 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 
 ## Quickstart for a fresh project
 
-1. Copy `reference/LOFI-BIBLE.md` and `scripts/` into your repo (or just read them).
+1. Copy `reference/LOFI-BIBLE.md` into your repo (or just read it).
 2. Install: `python3 -m venv .venv && .venv/bin/pip install numpy scipy` (+ `yt-dlp`,
    `ffmpeg` for grabbing references).
 3. Pick and *character-confirm* a reference, and fingerprint it (Phase 1).
-4. Adapt `synth_audition.py`'s voices toward the fingerprint; re-measure to convergence.
-5. Human listens once. On yes, `export_score.py` freezes the take + checksum.
+4. Prototype the voices in numpy (Phase 0) toward the fingerprint; re-measure to convergence.
+5. Human listens once. On yes, freeze the take + checksum (Phase 3).
 6. Port to your runtime; keep the fingerprint tests as the oracle; synthesize at launch,
    loop the frozen composition, gate stems by busy-ness.
-
-(The `scripts/` are the real working prototypes from pixtuoid's Phase 0, kept as a concrete
-starting point — not a turnkey CLI; `synth_audition.py` runs standalone, and `export_score.py`
-imports `phase2_audition.py` — both are bundled. Adapt the voices to your own reference.)
 
 ---
 
