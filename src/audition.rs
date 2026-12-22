@@ -199,7 +199,7 @@ pub const PLATE_SEEDS: Range<u64> = 0..6;
 
 /// Each wet lane and the intensity its return is read at, the commit that set
 /// the sends': the pad and comp at pixtuoid's Moderate, and the lead at its
-/// Empty, where it plays alone.
+/// Empty, where the comp and drums rest.
 pub const PLATE_TIERS: [(Lane, f32); 3] = [
     (Lane::Pad, TIER_INTENSITIES[1]),
     (Lane::Comp, TIER_INTENSITIES[1]),
@@ -239,6 +239,7 @@ pub fn lufs_sd(lufs: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stream::plate;
     use crate::synth::AUDIBLE_STEP_DB;
 
     #[test]
@@ -344,8 +345,9 @@ mod tests {
         song(1, 0, c, &[(song_len(1, 0, c), c)]);
     }
 
-    /// Each send was set from its target, whose depth is the judge's, so a
-    /// return an audible step off its target is a wetness no judge heard.
+    /// The targets are the depth the judge took the plate to. A send edited
+    /// alone, or a lane's writing moved under it, leaves that depth, and no
+    /// other test fails.
     #[test]
     fn every_wet_lanes_return_reads_its_target_under_its_lane() {
         assert_eq!(
@@ -354,7 +356,9 @@ mod tests {
             "a lane sends that no reading set, or a wet one is dry"
         );
         for (lane, intensity) in PLATE_TIERS {
-            let (send, under) = plate_wet(lane).expect("a wet lane sends");
+            let (_, under) = plate_wet(lane).expect("a wet lane sends");
+            // the gain a song's lane goes in at, not `wet`'s dB behind it
+            let send = 20.0 * plate::send(lane).expect("a wet lane sends").log10();
             let read: Vec<f64> = [0.0, 1.0]
                 .into_iter()
                 .flat_map(|daylight| {
