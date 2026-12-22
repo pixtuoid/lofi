@@ -258,8 +258,9 @@ mod tests {
 
     #[test]
     fn a_band_pass_peaks_at_one_halves_at_its_edges_and_never_opposes() {
-        // two octaves: at one, multiplying by the width is dividing by it
-        let (lo, hi) = (60.0, 240.0);
+        // no whole number of octaves: at one or two, a width misused can come
+        // out right
+        let (lo, hi) = (60.0, 200.0);
         for sr in RATES {
             let band = cookbook_bandpass(lo as f32, hi as f32, sr);
             let center = power_gain(&band, f64::sqrt(lo * hi), sr);
