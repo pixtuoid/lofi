@@ -1199,8 +1199,16 @@ mod tests {
         let mut mutes = whole.clone();
         mutes.plays[7].set(Layer::Drums, false);
         let faded = End::Edged(bars(PHRASE_BARS), Edge::Fade);
-        let part =
-            |intro, outro| Form::new(intro, 1, outro, false, vec![Plays::ALL; 2 * PHRASE_BARS]);
+        let part = |intro, outro| {
+            Form::new(
+                intro,
+                Plays::ALL,
+                1,
+                outro,
+                false,
+                vec![Plays::ALL; 2 * PHRASE_BARS],
+            )
+        };
         let fades_in = part(faded, Outro::Ends(End::Cold));
         let fades_out = part(End::Cold, Outro::Ends(faded));
         let dips = Form {
