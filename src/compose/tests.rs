@@ -146,7 +146,15 @@ fn every_style_reaches_every_key() {
 /// under muddy, and a unison or an octave at any height clear.
 #[test]
 fn an_interval_under_its_floor_sounds_muddy() {
-    for (lo, hi) in [(52, 53), (48, 51), (46, 50), (34, 41), (41, 49), (34, 50)] {
+    for (lo, hi) in [
+        (52, 53),
+        (48, 51),
+        (46, 50),
+        (34, 41),
+        (43, 51),
+        (41, 50),
+        (34, 50),
+    ] {
         assert!(!muddy(lo, hi) && muddy(lo - 1, hi - 1), "{lo}-{hi}");
     }
     assert!(!muddy(24, 24) && !muddy(24, 36));
