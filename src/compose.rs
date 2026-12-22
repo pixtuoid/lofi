@@ -9,7 +9,7 @@
 //!
 //! Quality contract: a generator with unbounded output can't pass a per-take
 //! gate, so its gate is STATISTICAL — `ab_judge.py` judges a batch of seeds
-//! (`examples/lofi_audition`), and the generator as a whole passes or regresses.
+//! (`lofi_audition`, in `tools/`), and the generator as a whole passes or regresses.
 //! The frozen takes are `#[cfg(test)]` fingerprint anchors, not a fallback.
 //!
 //! The seed fully determines the song, so generation is DETERMINISTIC — a

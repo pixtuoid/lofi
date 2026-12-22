@@ -30,8 +30,8 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 
 ## Design
 
-1. **Consumers**: trace each changed `pub` item to its consumers here (`examples/`, the README's doctest) and to pixtuoid, whose office plays a `Performance` and whose foley calls `dsp`.
-2. **Load-bearing**: a hand-rolled mechanism `std` already provides is answered "reuse X", never with a new dependency. The zero dependencies, the chunk-invariant and history-free render, and the frozen chains are load-bearing.
+1. **Consumers**: trace each changed `pub` item to its consumers here (`tools/`, `bench/`, `examples/`, the README's doctest) and to pixtuoid, whose office plays a `Performance` and whose foley calls `dsp`.
+2. **Load-bearing**: a hand-rolled mechanism `std` already provides is answered "reuse X", never with a new dependency of the library. Its zero dependencies, the chunk-invariant and history-free render, and the frozen chains are load-bearing.
 
 ## Must-run
 

@@ -5,36 +5,25 @@
 //! as the stems its mix sums; `--engine whole` measures the whole-lane
 //! engine's (`batch::Engine`) at the stage where the stream's mix meets its
 //! ceiling, so the two mixes compare.
-//!
-//! Usage:
-//!   cargo run --release --example lofi_measure -- \
-//!     [--engine whole|stream] [--style hiphop|sleep] [--seeds N] [--start S] [--tier empty|moderate|busy] \
-//!     [--sweep intensity|twilight|rain] [--songs 1] [--batch judge|card]
-//!   A take plays one song, so a run of more is refused.
-//!   cargo run --release --example lofi_measure -- [--corpus DIR]
-//!   reads every track in DIR/audio as a take is read, through ffmpeg's
-//!   decoder, and prints the `CORPUS` and `MEASURED_ON` they give.
-//!   cargo run --release --example lofi_measure -- [--pins]
-//!   prints every constant the source pins to a measurement, measured again.
 
-#[path = "../common/batch.rs"]
-mod batch;
 mod corpus;
 mod pins;
 mod staging;
 
-use std::io;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::Command;
 use std::time::Instant;
 
+use anyhow::ensure;
+use clap::error::ErrorKind;
+use clap::{CommandFactory as _, Parser};
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{self, Lane, Stems};
+use pixtuoid_lofi::audition::{self, Lane, Stems, channels, fold, gated_lufs, mono_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
+use pixtuoid_lofi_tools::batch::{self, Batch, Engine, WholeSong, lane_gains, spelled};
 
-use batch::{Batch, Engine, WholeSong, lane_gains, usage_error, valid_flags};
 use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percentile, spread};
-use pixtuoid_lofi::audition::{channels, fold, gated_lufs, mono_lufs};
 
 const SR: f64 = SAMPLE_RATE as f64;
 
@@ -45,73 +34,57 @@ const BPM_RAIL: [f64; 2] = [68.0, 90.0];
 /// differences (opinion).
 const SEAM_QUANTILE: f64 = 0.999;
 
-/// What a run reads: a batch's takes, the reference corpus's tracks, or the
-/// renders the source's pinned constants were measured on.
-enum Mode {
-    Takes(Batch),
-    Corpus(PathBuf),
-    Pins,
+/// Prints each take's numbers, its lanes' and its mix's, beside the reference
+/// corpus's. A take plays one song.
+#[derive(Debug, Parser)]
+#[command(name = env!("CARGO_BIN_NAME"))]
+struct Args {
+    #[command(flatten)]
+    batch: Batch,
+    /// Read every track in DIR/audio as a take is read, through ffmpeg's
+    /// decoder, and print the `CORPUS` and `MEASURED_ON` they give
+    #[arg(long, value_name = "DIR", exclusive = true)]
+    corpus: Option<PathBuf>,
+    /// Print every constant the source pins to a measurement, measured again
+    #[arg(long, exclusive = true)]
+    pins: bool,
 }
 
-/// The flags lofi_measure takes beyond the batch's.
-const OWN_FLAGS: [&str; 2] = ["--corpus", "--pins"];
-
-/// What `args` ask to read.
-fn mode(mut args: impl Iterator<Item = String>) -> io::Result<Mode> {
-    let args: Vec<String> = args.by_ref().collect();
-    match args.as_slice() {
-        [flag, dir] if flag == "--corpus" => Ok(Mode::Corpus(PathBuf::from(dir))),
-        [flag] if flag == "--pins" => Ok(Mode::Pins),
-        _ if args.iter().any(|a| a == "--corpus") => Err(usage_error(
-            "--corpus reads the corpus alone, so it takes one directory and no other flag".into(),
-        )),
-        _ if args.iter().any(|a| a == "--pins") => Err(usage_error(
-            "--pins measures its own renders, so it takes no other flag".into(),
-        )),
-        _ => parse(args.into_iter()).map(Mode::Takes),
-    }
-}
-
-/// The batch `args` select.
-fn parse(mut args: impl Iterator<Item = String>) -> io::Result<Batch> {
-    let mut batch = Batch::default();
-    while let Some(a) = args.next() {
-        if !batch.parse_flag(&a, &mut args)? {
-            return Err(usage_error(format!(
-                "unknown argument {a:?}; valid: {}",
-                valid_flags(&OWN_FLAGS)
-            )));
+impl Args {
+    /// What `line`, a command line, asks to read.
+    fn read<T: Into<OsString> + Clone>(
+        line: impl IntoIterator<Item = T>,
+    ) -> Result<Self, clap::Error> {
+        let args = Self::try_parse_from(line)?;
+        // its rows, the whole-lane engine's included, read a take's one song
+        if let Some(run) = args.batch.runs().iter().find(|run| run.songs() > 1) {
+            return Err(Self::command().error(
+                ErrorKind::ArgumentConflict,
+                format!(
+                    "lofi_measure reads a take's one song, so it takes no run of {} songs",
+                    run.songs()
+                ),
+            ));
         }
-    }
-    // its rows, the whole-lane engine's included, read a take's one song
-    if let Some(run) = batch.runs().iter().find(|run| run.songs() > 1) {
-        return Err(usage_error(format!(
-            "lofi_measure reads a take's one song, so it takes no run of {} songs",
-            run.songs()
-        )));
-    }
-    Ok(batch)
-}
-
-fn main() -> ExitCode {
-    match run() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("lofi_measure: {e}");
-            ExitCode::FAILURE
-        }
+        Ok(args)
     }
 }
 
-fn run() -> io::Result<()> {
-    let batch = match mode(std::env::args().skip(1))? {
-        Mode::Takes(batch) => batch,
-        Mode::Corpus(dir) => return read_corpus(&dir),
-        Mode::Pins => {
-            pins::print();
-            return Ok(());
-        }
-    };
+fn main() -> anyhow::Result<()> {
+    let args = Args::read(std::env::args_os()).unwrap_or_else(|e| e.exit());
+    if let Some(dir) = &args.corpus {
+        return read_corpus(dir);
+    }
+    if args.pins {
+        pins::print();
+    } else {
+        measure(&args.batch);
+    }
+    Ok(())
+}
+
+/// Prints each of `batch`'s takes.
+fn measure(batch: &Batch) {
     let bands = bands();
     let cells = |cell: &dyn Fn(f64, f64) -> String| -> Vec<String> {
         bands.iter().map(|&(lo, hi)| cell(lo, hi)).collect()
@@ -199,7 +172,7 @@ fn run() -> io::Result<()> {
             println!(
                 "  {} mix through {}: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of the corpus); autocorrelation at the loop {:.4}; rendered at {:.4} of real time",
                 batch.mix_name(),
-                batch.engine.name(),
+                spelled(batch.engine),
                 LTAS_SPAN_HZ[0],
                 LTAS_SPAN_HZ[1],
                 percentile(slope, CORPUS.ltas_db_per_oct),
@@ -213,13 +186,12 @@ fn run() -> io::Result<()> {
                 "{} {} mix through {}, seeds {:?}: gated loudness sd {:.4} LU",
                 batch.group_name(),
                 batch.mix_name(),
-                batch.engine.name(),
+                spelled(batch.engine),
                 batch.seeds(),
                 audition::lufs_sd(&mix_lufs)
             );
         }
     }
-    Ok(())
 }
 
 /// Frames' gated loudness, on their two channels.
@@ -234,17 +206,16 @@ const SHARE_DECIMALS: usize = 3;
 
 /// Reads every track in `dir`'s `audio/` as a take's mix is read, and prints
 /// the [`CORPUS`] and `MEASURED_ON` they give, for `corpus.rs`.
-fn read_corpus(dir: &Path) -> io::Result<()> {
+fn read_corpus(dir: &Path) -> anyhow::Result<()> {
     let mut files: Vec<PathBuf> = (std::fs::read_dir(dir.join("audio"))?)
         .map(|entry| entry.map(|e| e.path()))
-        .collect::<io::Result<_>>()?;
+        .collect::<Result<_, _>>()?;
     files.sort();
-    if files.is_empty() {
-        return Err(usage_error(format!(
-            "{} holds no tracks",
-            dir.join("audio").display()
-        )));
-    }
+    ensure!(
+        !files.is_empty(),
+        "{} holds no tracks",
+        dir.join("audio").display()
+    );
     let mut shares = vec![Vec::new(); bands().len()];
     let (mut centroids, mut slopes) = (Vec::new(), Vec::new());
     for file in &files {
@@ -278,7 +249,7 @@ fn read_corpus(dir: &Path) -> io::Result<()> {
 
 /// `path` decoded by ffmpeg to stereo f32 at [`SAMPLE_RATE`], piped rather
 /// than written, so no audio lands on disk.
-fn decode(path: &Path) -> io::Result<Vec<Frame>> {
+fn decode(path: &Path) -> anyhow::Result<Vec<Frame>> {
     let out = Command::new("ffmpeg")
         .args(["-nostdin", "-v", "error", "-i"])
         .arg(path)
@@ -292,13 +263,12 @@ fn decode(path: &Path) -> io::Result<Vec<Frame>> {
             "-",
         ])
         .output()?;
-    if !out.status.success() {
-        return Err(io::Error::other(format!(
-            "ffmpeg can't decode {}: {}",
-            path.display(),
-            String::from_utf8_lossy(&out.stderr)
-        )));
-    }
+    ensure!(
+        out.status.success(),
+        "ffmpeg can't decode {}: {}",
+        path.display(),
+        String::from_utf8_lossy(&out.stderr)
+    );
     let samples: Vec<f32> = (out.stdout.as_chunks::<4>().0.iter())
         .map(|&bytes| f32::from_le_bytes(bytes))
         .collect();
@@ -530,19 +500,39 @@ mod tests {
             .collect()
     }
 
+    fn read(flags: &[&str]) -> Result<Args, clap::Error> {
+        Args::read([&["lofi_measure"], flags].concat())
+    }
+
+    /// The batch a run with no flags measures.
+    fn default_batch() -> Batch {
+        read(&[]).expect("no flag parses").batch
+    }
+
     #[test]
-    fn a_sweep_or_more_songs_is_refused() {
-        for args in [["--sweep", "dusk"], ["--songs", "2"]] {
-            assert!(
-                parse(args.into_iter().map(str::to_owned)).is_err(),
-                "{args:?} parsed"
-            );
+    fn a_take_of_more_than_one_song_is_refused() {
+        assert!(read(&["--sweep", "rain"]).is_ok());
+        assert!(read(&["--sweep", "dusk"]).is_err());
+        assert!(read(&["--songs", "2"]).is_err());
+    }
+
+    #[test]
+    fn the_corpus_and_the_pins_are_each_read_alone() {
+        assert!(read(&["--corpus", "refs"]).is_ok());
+        assert!(read(&["--pins"]).is_ok());
+        for flags in [
+            &["--corpus", "refs", "--tier", "busy"][..],
+            &["--pins", "--tier", "busy"],
+            &["--pins", "--corpus", "refs"],
+        ] {
+            assert!(read(flags).is_err(), "{flags:?} parsed");
         }
     }
 
     #[test]
     fn the_tempo_rail_is_lofi_bibles_row() {
-        let bible = include_str!("../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
+        let bible =
+            include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
         let [lo, hi] = BPM_RAIL;
         let rail = format!("BPM: {lo}–{hi} (MEASURED");
         assert!(
@@ -553,7 +543,8 @@ mod tests {
 
     #[test]
     fn takes_render_inside_lofi_bibles_loudness_target() {
-        let bible = include_str!("../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
+        let bible =
+            include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
         let row = (bible.lines())
             .find_map(|line| line.strip_prefix("- **Loudness**: **"))
             .expect("LOFI-BIBLE.md has a loudness row");
@@ -585,23 +576,6 @@ mod tests {
     }
 
     #[test]
-    fn the_usage_names_every_flag_and_a_run_of_songs_is_refused() {
-        let usage: String = (include_str!("main.rs").lines())
-            .take_while(|line| line.starts_with("//!"))
-            .collect();
-        for flag in valid_flags(&OWN_FLAGS).split(' ') {
-            assert!(
-                usage.contains(&format!("[{flag}")) || usage.contains(&format!("| {flag}")),
-                "the usage leaves out {flag}"
-            );
-        }
-        let args = |args: &[&str]| parse(args.iter().map(|&a| a.to_owned()));
-        assert!(args(&["--sweep", "rain"]).is_ok());
-        assert!(args(&["--sweep", "dusk"]).is_err());
-        assert!(args(&["--songs", "2"]).is_err());
-    }
-
-    #[test]
     fn the_corpus_was_read_on_the_axes_a_take_is_read_on() {
         use corpus::MEASURED_ON;
         assert_eq!(MEASURED_ON.band_edges_hz, BAND_EDGES_HZ);
@@ -620,27 +594,9 @@ mod tests {
     }
 
     #[test]
-    fn the_corpus_is_read_alone() {
-        let args = |args: &[&str]| mode(args.iter().map(|&a| a.to_owned()));
-        assert!(matches!(args(&["--corpus", "refs"]), Ok(Mode::Corpus(_))));
-        assert!(args(&["--corpus", "refs", "--tier", "busy"]).is_err());
-        assert!(matches!(args(&["--tier", "busy"]), Ok(Mode::Takes(_))));
-    }
-
-    #[test]
-    fn the_pins_are_measured_alone() {
-        let args = |args: &[&str]| mode(args.iter().map(|&a| a.to_owned()));
-        let refusal = |with: &[&str]| args(with).err().expect("refused").to_string();
-        assert!(matches!(args(&["--pins"]), Ok(Mode::Pins)));
-        assert!(refusal(&["--pins", "--tier", "busy"]).contains("--pins measures its own renders"));
-        assert!(
-            refusal(&["--pins", "--corpus", "refs"]).contains("--corpus reads the corpus alone")
-        );
-    }
-
-    #[test]
     fn the_bass_window_is_lofi_bibles_r7() {
-        let bible = include_str!("../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
+        let bible =
+            include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
         let low = audition::BASS_LOW;
         let row = format!("bass root **{low}–{}**", low + 11);
         assert!(
@@ -685,7 +641,7 @@ mod tests {
     fn a_takes_stem_rows_sum_to_its_mix_row_through_either_engine() {
         // f32's rounding, of each stem and of the frame it sums to
         let rounding = 8.0 * f64::from(f32::EPSILON);
-        let (batch, seed) = (Batch::default(), 0);
+        let (batch, seed) = (default_batch(), 0);
         let mut frames = vec![Frame::default(); 10 * SAMPLE_RATE as usize];
         let mut stems = audition::Stems::default();
         stems.render(&mut Performance::new(seed, batch.controls()), &mut frames);
@@ -742,7 +698,7 @@ mod tests {
 
     #[test]
     fn the_whole_lane_mix_reads_at_the_stage_the_streams_does() {
-        let (batch, seed) = (Batch::default(), 0);
+        let (batch, seed) = (default_batch(), 0);
         let whole: Vec<f32> = batch
             .whole(seed, lane_gains)
             .iter()

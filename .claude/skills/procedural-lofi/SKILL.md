@@ -204,15 +204,16 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    part recomposes the comps of each seed whose draws it moves, and the every-seed golden moves
    with it.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
-   reads the new weight off its pool. Then run `cargo run --release --example lofi_measure -- --pins`:
+   reads the new weight off its pool. Then run
+   `cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins`:
    a new instrument moves its lane's medians, no test fails on the `Style::staging` they leave
    behind, and that field's doc says how it follows them.
-5. Render the instrument's lane alone (`cargo run --release --example lofi_audition -- --engine whole
+5. Render the instrument's lane alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --engine whole
    --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
-   scores (`cargo run --release --example lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
+   scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
    or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
-   the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo
-   (`~/Developer/pixtuoid/lofi-listen/<change>`), and `ab_judge.py` gates the pair (its header holds FAD's blind
+   the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo,
+   and `ab_judge.py` gates the pair (its header holds FAD's blind
    spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
    REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
    `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
