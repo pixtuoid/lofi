@@ -1,11 +1,11 @@
 {
  "asian": {
-  "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "split_id": "abd2a2bf3d5316d3e68b50d2f26c45c9a6d7d8937649f4c23e07620dd7004c75",
   "corpus": "7e58dcdceb462f2c13aaab94b3ec56e3eda1620036dffd680254e622ee4ba5c8",
   "locks": {
-   "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
-   "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
-   "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
+   "venvs/analyze/uv.lock": "a25b8316e10c83caa8e1b7a6c86530bced55ed200f1a68a8d9db639a640ebfe1",
+   "venvs/judge/uv.lock": "4e2e41abd173404102c03accd753e7e3435ae7f98b9dd9f37364b0dbd4d92099",
+   "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
   "layers": {
    "1 harmony": {
@@ -108,7 +108,7 @@
     ],
     "bass on an off-eighth": [
      0.132,
-     0.172,
+     0.174,
      0.22
     ],
     "bass with a kick": [
@@ -145,7 +145,7 @@
     ],
     "repeat at 4 bars": [
      0.063,
-     0.096,
+     0.095,
      0.138
     ],
     "repeat at 8 bars": [
@@ -159,8 +159,8 @@
      0.111
     ],
     "polyphony": [
-     3.26,
-     3.705,
+     3.268,
+     3.71,
      4.013
     ],
     "other median MIDI": [
@@ -317,12 +317,12 @@
   }
  },
  "hiphop": {
-  "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "split_id": "abd2a2bf3d5316d3e68b50d2f26c45c9a6d7d8937649f4c23e07620dd7004c75",
   "corpus": "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0",
   "locks": {
-   "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
-   "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
-   "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
+   "venvs/analyze/uv.lock": "a25b8316e10c83caa8e1b7a6c86530bced55ed200f1a68a8d9db639a640ebfe1",
+   "venvs/judge/uv.lock": "4e2e41abd173404102c03accd753e7e3435ae7f98b9dd9f37364b0dbd4d92099",
+   "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
   "layers": {
    "1 harmony": {
@@ -411,42 +411,42 @@
     "bass notes /bar": [
      2.173,
      2.665,
-     3.282
+     3.293
     ],
     "bass legato": [
-     0.719,
+     0.714,
      0.861,
-     0.941
+     0.939
     ],
     "bass on a beat": [
      0.293,
-     0.377,
+     0.38,
      0.466
     ],
     "bass on an off-eighth": [
      0.127,
      0.185,
-     0.247
+     0.244
     ],
     "bass with a kick": [
-     0.054,
-     0.1,
+     0.053,
+     0.098,
      0.153
     ]
    },
    "3 melody": {
     "pentatonic share": [
      0.797,
-     0.851,
+     0.85,
      0.909
     ],
     "step share": [
      0.306,
-     0.349,
+     0.35,
      0.402
     ],
     "top-line onsets /bar": [
-     6.172,
+     6.165,
      7.565,
      9.105
     ],
@@ -458,11 +458,11 @@
     "top-line median MIDI": [
      60.75,
      62.0,
-     64.125
+     64.5
     ],
     "repeat at 4 bars": [
      0.07,
-     0.111,
+     0.11,
      0.185
     ],
     "repeat at 8 bars": [
@@ -477,13 +477,13 @@
     ],
     "polyphony": [
      2.902,
-     3.385,
+     3.38,
      3.8
     ],
     "other median MIDI": [
      59.0,
      60.5,
-     63.0
+     62.25
     ]
    },
    "4 source": {
@@ -493,9 +493,9 @@
      0.439
     ],
     "bass FAD": [
-     0.331,
+     0.333,
      0.392,
-     0.419
+     0.418
     ],
     "other FAD": [
      0.406,
@@ -565,7 +565,7 @@
      37.459
     ],
     "other %": [
-     28.798,
+     28.799,
      37.828,
      48.241
     ]
@@ -634,12 +634,12 @@
   }
  },
  "jazz": {
-  "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "split_id": "abd2a2bf3d5316d3e68b50d2f26c45c9a6d7d8937649f4c23e07620dd7004c75",
   "corpus": "8457f992d276010ab8272a804f757ae90c604658cd64617b18135f86db8c3bfd",
   "locks": {
-   "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
-   "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
-   "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
+   "venvs/analyze/uv.lock": "a25b8316e10c83caa8e1b7a6c86530bced55ed200f1a68a8d9db639a640ebfe1",
+   "venvs/judge/uv.lock": "4e2e41abd173404102c03accd753e7e3435ae7f98b9dd9f37364b0dbd4d92099",
+   "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
   "layers": {
    "1 harmony": {
@@ -699,12 +699,12 @@
     "pentatonic share": [
      0.7,
      0.752,
-     0.811
+     0.81
     ],
     "step share": [
      0.237,
      0.284,
-     0.342
+     0.34
     ],
     "top-line onsets /bar": null,
     "on eighth grid": null,
@@ -851,12 +851,12 @@
   }
  },
  "sleep": {
-  "split_id": "937eef7f7c5b6cee730b918d8e8d52e65fa4b7358311e95594d1389bc57f48d3",
+  "split_id": "abd2a2bf3d5316d3e68b50d2f26c45c9a6d7d8937649f4c23e07620dd7004c75",
   "corpus": "dfe2674860484455375b6d78c0b2d3864e37e22556849bb27dafb7c322af2795",
   "locks": {
-   "judge/judge-requirements.txt": "cdfae7cfccd7f979b611c8a5352e4dde629b739e79678493610b62bfac3f2209",
-   "study/analyze-requirements.txt": "c23d3b4a124d6468749539c4a8e896547113adbad7050ec971d41ef653a29938",
-   "study/split-requirements.txt": "47b453ba58ae5b0bfc3e028374ab6983e7b0c577341701de4d7d564f079a5e4c"
+   "venvs/analyze/uv.lock": "a25b8316e10c83caa8e1b7a6c86530bced55ed200f1a68a8d9db639a640ebfe1",
+   "venvs/judge/uv.lock": "4e2e41abd173404102c03accd753e7e3435ae7f98b9dd9f37364b0dbd4d92099",
+   "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
   "layers": {
    "1 harmony": {
@@ -948,7 +948,7 @@
      2.777
     ],
     "bass legato": [
-     0.642,
+     0.645,
      0.782,
      0.908
     ],
@@ -970,13 +970,13 @@
    },
    "3 melody": {
     "pentatonic share": [
-     0.831,
+     0.83,
      0.873,
      0.927
     ],
     "step share": [
      0.303,
-     0.326,
+     0.324,
      0.376
     ],
     "top-line onsets /bar": [
@@ -1001,7 +1001,7 @@
     ],
     "repeat at 8 bars": [
      0.043,
-     0.087,
+     0.084,
      0.109
     ],
     "repeat at 16 bars": [
@@ -1010,7 +1010,7 @@
      0.118
     ],
     "polyphony": [
-     3.045,
+     3.06,
      3.355,
      3.9
     ],
@@ -1022,7 +1022,7 @@
    },
    "4 source": {
     "drums FAD": [
-     0.379,
+     0.38,
      0.395,
      0.428
     ],
