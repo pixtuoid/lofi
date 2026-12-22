@@ -381,7 +381,7 @@ const GUITAR_CAB_HZ: f32 = 550.0;
 const GUITAR_CAB_ORDER: usize = 2;
 /// The guitar's level, which puts its part, over a style's songs, as loud as
 /// the keys part.
-const GUITAR_LEVEL: f32 = 2.0;
+const GUITAR_LEVEL: f32 = 2.25;
 /// The pick's [`note_noise`] seed, the guitar's own.
 const GUITAR_PICK_SEED: u64 = 0x4755_4954;
 

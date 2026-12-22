@@ -10,7 +10,7 @@
 
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chord, EIGHTHS_PER_BAR, GEN_LOOP_BARS, Note, OCTAVE, SIXTEENTH_BEATS,
-    STEPS_PER_BEAT, SWING_COMP, Spread, chance, muddy, shell_of, swing_delay,
+    STEPS_PER_BEAT, SWING_COMP, Spread, VOICING_FLOOR, chance, muddy, shell_of, swing_delay,
 };
 use crate::dsp::NoiseStream;
 
@@ -118,14 +118,17 @@ fn fingered(shape: &Shape) -> bool {
 /// shape of two notes (its §2.2.1); its third and seventh sounding, the keys'
 /// [`shell_of`], so the chord's quality is heard; its frets [`fingered`]; the
 /// strings it sounds adjacent, so a strum crosses none it leaves silent; and
-/// no two of its notes [`muddy`].
+/// no two of its notes [`muddy`]. Its root sits at or over
+/// [`VOICING_FLOOR`], where the keys' chords start, since LOFI-BIBLE R7 keeps
+/// the bass line's register for the bass alone.
 fn shapes(chord: &Chord) -> Vec<Shape> {
     let tones = chord.notes.map(|n| n % OCTAVE);
     let (third, seventh) = shell_of(chord);
     let quality = [third % OCTAVE, seventh % OCTAVE];
     let mut out = Vec::new();
     for low in 0..STRINGS {
-        for root in stops(low, &[chord.root_pc]) {
+        let at_floor = |&fret: &u8| pitch(low, fret) >= VOICING_FLOOR;
+        for root in stops(low, &[chord.root_pc]).filter(at_floor) {
             let mut shape = [None; STRINGS];
             shape[low] = Some(root);
             let mut held = vec![pitch(low, root)];
@@ -475,15 +478,15 @@ mod tests {
     }
 
     /// The shapes a guitarist reaches for first are among a chord's: the
-    /// open Cmaj7 (x32000), Am7 (x02010) and Dm7 (xx0211).
+    /// open Cmaj7 (x32000), Fmaj7 (xx3210) and Dm7 (xx0211).
     #[test]
     fn a_chords_shapes_hold_its_open_shape() {
         let c = super::super::C.voiced(0);
-        let a_min = super::super::A_MIN.voiced(0);
+        let f = super::super::F.voiced(0);
         let d_min = super::super::D_MIN.voiced(0);
         for (chord, shape) in [
             (c, [None, Some(3), Some(2), Some(0), Some(0), Some(0)]),
-            (a_min, [None, Some(0), Some(2), Some(0), Some(1), Some(0)]),
+            (f, [None, None, Some(3), Some(2), Some(1), Some(0)]),
             (d_min, [None, None, Some(0), Some(2), Some(1), Some(1)]),
         ] {
             assert!(shapes(&chord).contains(&shape), "{chord:?} lacks {shape:?}");

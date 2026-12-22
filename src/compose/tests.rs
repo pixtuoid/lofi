@@ -474,6 +474,11 @@ fn assert_well_formed(s: &Score, h: &Harmony, part: CompPart, seed: u64) {
         assert!(gain > 0.0 && gain <= 1.5, "seed {seed}: drum gain {gain}");
     }
     for &Note { at, midi: note, .. } in &s.comp {
+        // LOFI-BIBLE R7 keeps the bass line's register for the bass alone
+        assert!(
+            note >= VOICING_FLOOR,
+            "seed {seed}: comp note {note} at {at}s in the bass's register"
+        );
         let bar = bar_of(at);
         let chord = s.bar_chords[bar];
         let ninth_pc = (h.bars[bar].root_pc + NINTH) % OCTAVE;
@@ -956,4 +961,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x1bed_5161_2886_8fb0;
+const EVERY_SEED_GOLDEN: u64 = 0x1966_ca7f_5152_d59b;
