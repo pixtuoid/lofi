@@ -369,8 +369,8 @@ mod tests {
 
     use super::*;
     use batch::Sweep;
-    use pixtuoid_lofi::Controls;
-    use pixtuoid_lofi::audition::{self, STYLES};
+    use pixtuoid_lofi::audition::STYLES;
+    use pixtuoid_lofi::{Controls, audition};
 
     #[test]
     fn the_usage_names_every_flag() {

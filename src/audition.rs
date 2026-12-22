@@ -1,6 +1,6 @@
-//! Score access and per-lane renders for lofi's own tools (`examples/`) to
-//! solo, mute and measure, and the loudness bounds lofi's gates share. Not a
-//! contract: any release may change it.
+//! Score access and per-lane renders for lofi's own tools (`examples/`,
+//! `bench/`) to solo, mute and measure, and the loudness bounds lofi's gates
+//! share. Not a contract: any release may change it.
 
 use std::collections::VecDeque;
 use std::ops::Range;
@@ -16,6 +16,12 @@ pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
 pub use crate::synth::{Staged, render_lane, samples_at, staged_lane};
 
+use crate::style::{HIPHOP, SLEEP};
+
+/// Each style's name, the tools' `--style` vocabulary, paired with a daylight
+/// that plays it.
+pub const STYLES: [(&str, f32); 2] = [(HIPHOP.name, 1.0), (SLEEP.name, 0.0)];
+
 /// Each lane's noise for a whole-lane take seeded at `seed`: one fork of the
 /// seed's stream a lane, in [`Lane::ALL`] order, as a stream song gives each
 /// lane's cues one, so what one lane draws moves no other lane's draws.
@@ -23,9 +29,6 @@ pub fn lane_noise(seed: u64) -> [crate::dsp::NoiseStream; Lane::ALL.len()] {
     let mut noise = crate::dsp::NoiseStream::new(seed);
     Lane::ALL.map(|_| noise.fork())
 }
-
-/// Each style's name, paired with a daylight that plays it.
-pub const STYLES: [(&str, f32); style::STYLES.len()] = [(HIPHOP.name, 1.0), (SLEEP.name, 0.0)];
 
 /// `score` as a room whose drums don't sound plays it.
 pub fn unbeaten(score: &Score) -> Score {
@@ -37,7 +40,6 @@ use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
 use crate::stream::schedule::lane_and_return;
-use crate::style::{self, HIPHOP, SLEEP};
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played
@@ -257,6 +259,12 @@ mod tests {
     use super::*;
     use crate::stream::plate;
     use crate::synth::AUDIBLE_STEP_DB;
+
+    #[test]
+    fn the_tools_name_every_style() {
+        let named = STYLES.map(|(name, _)| name);
+        assert_eq!(named, crate::style::STYLES.map(|style| style.name));
+    }
 
     #[test]
     fn every_lane_draws_its_own_noise() {
