@@ -643,13 +643,20 @@ fn assert_line_well_formed(s: &Score, h: &Harmony, seed: u64) {
 }
 
 /// One played lead note read back off the grid: its bar, its index in the
-/// bar, its beat in the bar and its pitch. The lag is under a 16th, so the
-/// nearest 16th is the note's.
+/// bar, its beat in the bar and its pitch. The lag is under half a 16th, so
+/// the nearest 16th is the note's.
 struct Sung {
     bar: usize,
     i: usize,
     beat: f32,
     note: u8,
+}
+
+impl Sung {
+    /// Whether it sings a beat a 16th early.
+    fn anticipates(&self) -> bool {
+        self.beat.fract() == 1.0 - SIXTEENTH_BEATS
+    }
 }
 
 fn sung(s: &Score) -> Vec<Sung> {
@@ -699,7 +706,7 @@ fn strong_beats_sing_chord_tones_unless_a_rule_outranks_them() {
             let (s, h) = composed(style, seed);
             let line = sung(&s);
             for (j, n) in line.iter().enumerate() {
-                let strong = n.beat.fract() == 0.0 || n.beat.fract() == 0.75;
+                let strong = n.beat.fract() == 0.0 || n.anticipates();
                 let may_resolve = j == 1 || resolves(&line, j) == Some(true);
                 if !strong || may_resolve || outranks_the_walk(&line, j) {
                     continue;
@@ -945,25 +952,19 @@ fn hiphops_keys_play_rolled_shell_pairs() {
 
 #[test]
 fn hiphop_lead_uses_sixteenth_anticipations_somewhere_in_the_sweep() {
+    // an onset's f32 rounding over a loop (opinion)
+    const SLACK_S: f32 = 1e-4;
+    let lag_s = LEAD_LAG.base - SLACK_S..LEAD_LAG.hi() + SLACK_S;
     let mut seen_push = false;
     for seed in 0..SWEEP {
         let s = compose(&HIPHOP, seed);
-        let beat_s = s.beat_s();
-        for &Note { at, .. } in &s.sparkle {
-            // strip the played-not-sequenced lag before reading the grid
-            let beats = (at - 0.015) / beat_s;
-            let frac = beats - beats.floor();
-            let on_grid = [0.0f32, 0.25, 0.5, 0.75]
-                .iter()
-                .any(|g| (frac - g).abs() < 0.07 || (frac - g - 1.0).abs() < 0.07);
-            assert!(on_grid, "seed {seed}: lead event off-grid (frac {frac})");
-            let bar_beat = beats % 4.0;
-            if [0.75f32, 1.75, 2.75]
-                .iter()
-                .any(|g| (bar_beat - g).abs() < 0.07)
-            {
-                seen_push = true;
-            }
+        for (n, played) in sung(&s).iter().zip(&s.sparkle) {
+            let late_s = played.at - (n.bar as f32 * s.bar_s() + n.beat * s.beat_s());
+            assert!(
+                lag_s.contains(&late_s),
+                "seed {seed}: a lead note {late_s} s off its 16th"
+            );
+            seen_push |= n.anticipates();
         }
     }
     assert!(seen_push, "no 16th anticipation surfaced across the sweep");

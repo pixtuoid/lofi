@@ -204,7 +204,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    part recomposes the comps of each seed whose draws it moves, and the every-seed golden moves
    with it.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
-   reads the new weight off its pool.
+   reads the new weight off its pool. Then run `cargo run --release --example lofi_measure -- --pins`:
+   a new instrument moves its lane's medians, no test fails on the `Style::staging` they leave
+   behind, and that field's doc says how it follows them.
 5. Render the instrument's lane alone (`cargo run --release --example lofi_audition -- --engine whole
    --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
    scores (`cargo run --release --example lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten

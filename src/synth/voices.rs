@@ -1390,11 +1390,11 @@ mod tests {
         );
     }
 
-    /// A blow excites each partial by its source's law, which silences one with
-    /// a node where the hammer strikes: over it, the hammer's filter alone
-    /// darkens a note.
+    /// A blow excites each partial by the struck string's law, `sin(nπβ)`
+    /// ([`piano_partials`]), which silences one with a node where the hammer
+    /// strikes: past that law, only the hammer's filter darkens a note.
     #[test]
-    fn a_piano_blow_excites_each_partial_by_the_sources_law() {
+    fn a_piano_blow_excites_each_partial_by_the_struck_strings_law() {
         const C3: u8 = 48;
         const VEL: f32 = 0.9;
         // f32's rounding of the law, against its f64 form (opinion)
