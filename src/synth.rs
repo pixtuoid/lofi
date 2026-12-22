@@ -65,20 +65,19 @@ mod whole;
 
 pub(crate) use recipe::{Bed, HitRecipe, NoteRecipe, PadTone, Part, Sound, part};
 pub(crate) use voices::ChordTone;
-pub use whole::render_lane;
 pub(crate) use whole::{
     CRACKLE_POPS_PER_SEC, DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ,
     HISS_LEVEL, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ,
-    TILT_LIFT, WARPS, crackle_pop, sidechain_gain, sidechained, staged_lane,
+    TILT_LIFT, WARPS, crackle_pop, sidechain_gain, sidechained,
 };
+pub use whole::{Staged, render_lane, staged_lane};
 
 #[cfg(test)]
 pub(crate) use whole::WOW;
 
-/// A level step a listener reads, between two notes or two songs: under a dB
-/// is none (opinion).
+/// A level step a listener reads: under a dB is none (opinion).
 #[cfg(test)]
-const AUDIBLE_STEP_DB: f64 = 1.0;
+pub(crate) const AUDIBLE_STEP_DB: f64 = 1.0;
 
 #[cfg(test)]
 mod tests {

@@ -2,7 +2,7 @@
 //! loudness spreads, the solo's safe level, the plate's sends and the
 //! staging, each printed beside the value the source holds, and the
 //! whole-lane rows as the level test should hold them. A sound change moves
-//! them, each as its own doc says, and no test reads them off a run.
+//! them, each as its own doc says.
 
 use std::num::NonZero;
 use std::ops::Range;
@@ -10,25 +10,11 @@ use std::thread;
 
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{
-    self, LUFS_SEEDS, Lane, STYLES, Stems, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD,
+    self, LUFS_SEEDS, Lane, STYLES, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD, median, mono_lufs,
 };
-use pixtuoid_lofi::dsp::SAMPLE_RATE;
 
-use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, heard_score, lane_gains};
-use crate::staging::median;
-use crate::{frames_lufs, mono_lufs, parse, staging};
-
-/// The seeds the plate's sends were measured over, both styles.
-const PLATE_SEEDS: Range<u64> = 0..6;
-
-/// The tier each wet lane's return is read at, the commit that set the
-/// sends': the pad and comp at `moderate`, and the lead at `empty`, where it
-/// plays alone.
-const PLATE_TIERS: [(Lane, Tier); 3] = [
-    (Lane::Pad, Tier::Moderate),
-    (Lane::Comp, Tier::Moderate),
-    (Lane::Sparkle, Tier::Empty),
-];
+use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, lane_gains};
+use crate::{frames_lufs, parse, staging};
 
 /// Prints each pinned constant as the source holds it, from a run.
 pub(crate) fn print() {
@@ -38,20 +24,15 @@ pub(crate) fn print() {
     staging::print();
 }
 
-/// The batch `--engine`, `--tier` and `--style` select over `seeds`, as the
-/// flags select it.
-fn batch(engine: Engine, tier: Tier, style: &str, seeds: Range<u64>) -> Batch {
+/// The whole-lane batch `--tier` and `--style` select.
+fn batch(tier: Tier, style: &str) -> Batch {
     let args = [
         "--engine".into(),
-        engine.name().into(),
+        Engine::WholeLane.name().into(),
         "--tier".into(),
         tier.name().into(),
         "--style".into(),
         style.into(),
-        "--start".into(),
-        seeds.start.to_string(),
-        "--seeds".into(),
-        (seeds.end - seeds.start).to_string(),
     ];
     parse(args.into_iter()).expect("a pinned row's flags parse")
 }
@@ -90,7 +71,7 @@ fn spreads() {
         let (style, _) = (STYLES.into_iter())
             .find(|&(_, d)| d == daylight)
             .expect("a pinned row's daylight is a style's");
-        let batch = batch(Engine::WholeLane, Tier::ALL[index], style, LUFS_SEEDS);
+        let batch = batch(Tier::ALL[index], style);
         let lufs = over(LUFS_SEEDS, |seed| {
             mono_lufs(&batch.whole(seed, lane_gains).remove(0).mix())
         });
@@ -106,7 +87,7 @@ fn spreads() {
 fn solo() {
     let mut safest: Option<(f64, String)> = None;
     for (style, _) in STYLES {
-        let batch = batch(Engine::WholeLane, Tier::default(), style, LUFS_SEEDS);
+        let batch = batch(Tier::default(), style);
         for lane in Lane::ALL {
             let safe = over(LUFS_SEEDS, |seed| safe_lufs(&batch.take(seed, Some(lane))));
             for (seed, safe) in LUFS_SEEDS.zip(safe) {
@@ -130,17 +111,12 @@ fn safe_lufs(take: &[Frame]) -> f64 {
 }
 
 /// The plate's sends: the send that puts each wet lane's return as far
-/// under its dry lane on the fold as `plate.rs` asks, from its return at
-/// unity, the median over [`PLATE_SEEDS`] in both styles.
+/// under its dry lane on the fold as `plate.rs` asks, from the median of its
+/// returns at unity.
 fn plate() {
-    println!("// the plate's sends, each from its return at unity over PLATE_SEEDS");
-    for (lane, tier) in PLATE_TIERS {
+    println!("// the plate's sends, each from its return at unity");
+    for (lane, gaps) in audition::returns_under() {
         let (held, under) = audition::plate_wet(lane).expect("a wet lane sends");
-        let mut gaps = Vec::new();
-        for (style, _) in STYLES {
-            let batch = batch(Engine::Stream, tier, style, PLATE_SEEDS);
-            gaps.extend(over(PLATE_SEEDS, |seed| unity_gap(&batch, seed, lane)));
-        }
         let gap = median(gaps);
         println!(
             "{}_SEND_DB: {:.1}, // held {held:.1}; at unity its return reads {gap:.2} LU under its dry lane, for {under}",
@@ -148,18 +124,4 @@ fn plate() {
             gap - under,
         );
     }
-}
-
-/// How far under `lane`'s dry stem its plate return at unity reads on the
-/// fold, over `seed`'s first song's second phrase, the first one its own tails
-/// ring into.
-fn unity_gap(batch: &Batch, seed: u64, lane: Lane) -> f64 {
-    let mut stems = Stems::default();
-    batch.perform_with(seed, |performance, out| stems.render(performance, out));
-    let dry = &stems.lanes()[lane as usize];
-    let score = heard_score(seed, 0, batch.controls());
-    let wet = audition::fold(&audition::plate_return(&score, dry));
-    let phrase = audition::samples_at(score.phrase_secs(), SAMPLE_RATE);
-    let second = phrase..2 * phrase;
-    mono_lufs(&dry[second.clone()]) - mono_lufs(&wet[second])
 }
