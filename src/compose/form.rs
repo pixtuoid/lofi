@@ -1206,15 +1206,8 @@ mod tests {
         whole.plays[7].set_chair(Chair::Second);
         let mut mutes = whole.clone();
         mutes.plays[7].set(Layer::Drums, false);
-        let faded = End::Edged(phrase, Edge::Fade);
-        let fades_in = Form {
-            intro: faded,
-            ..whole.clone()
-        };
-        let fades_out = Form {
-            outro: Outro::Ends(faded),
-            ..whole.clone()
-        };
+        let fades_in = whole.clone().with_edges(Some(Edge::Fade), None);
+        let fades_out = whole.clone().with_edges(None, Some(Edge::Fade));
         let dips = Form {
             dip: true,
             ..whole.clone()
