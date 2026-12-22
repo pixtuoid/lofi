@@ -34,6 +34,7 @@ pub(crate) struct DrumPart {
     /// The gain of a kick on the downbeat, and of any other.
     pub(crate) downbeat_gain: f32,
     pub(crate) kick_gain: f32,
+    /// The snare's gain, which its hats' follow ([`HAT_OVER_SNARE`]).
     pub(crate) snare_gain: f32,
 }
 

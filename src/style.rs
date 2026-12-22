@@ -275,6 +275,7 @@ pub(crate) static SLEEP: Style = Style {
             swung_p: 0.78,
             kick_swings: false,
             open_hat_p: 0.0,
+            // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
             downbeat_gain: 0.5,
             kick_gain: 0.38,
             snare_gain: 0.43,
