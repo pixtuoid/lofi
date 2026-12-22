@@ -101,10 +101,10 @@ jobs:
         with:
           tools: just uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
-      # The judge runs on a Mac (`study/ab.sh`), in the venv `study/venv.sh`
-      # syncs of venvs/judge, so a lock bump that breaks it, a Dependabot PR's
-      # included, fails here before it breaks the next verdict. Only what
-      # touches it runs it, since it downloads the model.
+      # No other job has the judge's venv, so a change to a script that breaks
+      # these tests or the model's run fails here alone. A lock bump is measured
+      # in that venv, on the owner's Mac, before it merges (`scorecard.pinned`).
+      # Only what touches them runs them, since the model is downloaded.
       - if: runner.os == 'macOS'
         id: scope
         name: Whether this touches the judge's environment
