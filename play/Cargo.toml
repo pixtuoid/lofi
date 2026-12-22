@@ -1,0 +1,15 @@
+[package]
+name    = "pixtuoid-lofi-play"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow        = "1"
+clap          = { version = "4", features = ["derive"] }
+pixtuoid-lofi = { path = ".." }
+# its playback half alone: no decoder and no recorder
+rodio         = { version = "0.23", default-features = false, features = ["playback"] }

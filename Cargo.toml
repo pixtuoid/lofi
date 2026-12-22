@@ -15,7 +15,7 @@ include      = ["/src", "/LICENSE", "/README.md"]
 # What needs a dependency is a member of its own: this package takes none, dev
 # ones included (ci.yml's lint job checks it).
 [workspace]
-members = ["bench", "tools"]
+members = ["bench", "play", "tools"]
 
 [lints]
 workspace = true

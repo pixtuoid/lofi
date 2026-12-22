@@ -27,6 +27,12 @@ jobs:
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/org-rules@main
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
+      # `play/` links ALSA on Linux, whose headers the runner has none of
+      # (https://github.com/RustAudio/rodio/blob/v0.23.0/README.md#dependencies-linux-only)
+      - &alsa
+        uses: pixtuoid/pixtuoid/.github/actions/apt-install@ccaa950790989d11db170d06e826c3990f8501dd # v0.24.0
+        with:
+          packages: libasound2-dev
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
           tools: just cargo:cargo-public-api python
@@ -89,6 +95,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
+      - *alsa
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
           tools: just uv aqua:nextest-rs/nextest/cargo-nextest
