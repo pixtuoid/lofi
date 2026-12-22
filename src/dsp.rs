@@ -5,6 +5,8 @@
 //! program that makes sounds of its own beside it, as pixtuoid makes its
 //! office's. The filters take a whole sound at once, never a stream, so make
 //! a sound before it is due, not while it plays.
+//!
+//! Every buffer here is one channel: give a stereo sound one side at a time.
 // dependency-free on purpose: a consumer's wasm ships this module, and an FFT
 // crate is a download every visitor pays
 

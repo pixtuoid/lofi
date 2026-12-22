@@ -39,7 +39,7 @@ pub struct Controls {
 impl Default for Controls {
     /// Full day, a half-busy room, no rain.
     fn default() -> Self {
-        // the office the taste was first anchored in (docs/phase0-ratification.md)
+        // the taste anchor (docs/phase0-ratification.md)
         let [_, moderate, _] = TIER_INTENSITIES;
         Self {
             daylight: 1.0,
@@ -167,7 +167,8 @@ impl Performance {
     /// The gain [`render`](Self::render) has already applied to the music.
     ///
     /// It is here for a program that plays sounds of its own beside the music:
-    /// scaled by the same gain, they keep their balance with it.
+    /// multiply by it a sound made at full level, its peak near 1. A sound set
+    /// by ear against what [`render`](Self::render) gives needs no gain.
     // the level pixtuoid's office has played the lanes at
     // (<https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mixer.rs#L63-L65>),
     // which leaves the ceiling a rare backstop
@@ -215,9 +216,9 @@ impl Performance {
     /// Fills `out` with the next frames, the same ones however many each call
     /// asks for.
     ///
-    /// They are already at the level of background music, so the listener's
-    /// volume is all to add. A call may allocate memory: render ahead of time,
-    /// not inside a real-time audio callback.
+    /// They are already at the level of background music: play them at the
+    /// listener's volume, with no further trim. A call may allocate memory, so
+    /// render ahead of time, not inside a real-time audio callback.
     pub fn render(&mut self, out: &mut [Frame]) {
         self.render_probed(out, &mut ());
     }
