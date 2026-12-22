@@ -37,4 +37,4 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 
 The review only reads, so the author runs each item here the diff touches and writes its result, for the head it ran at, into the PR body; the `/pixtuoid-dev:local-review` skill runs them.
 
-- **`lofi_bench`**: a change whose CodSpeed check fails runs it natively and on wasm, and its result names the machine and the numbers.
+- **`lofi_bench`**: a change whose CodSpeed check fails, and a release PR, since rises too small to fail that check add up, run it natively and on wasm, and its result names the machine and the numbers.
