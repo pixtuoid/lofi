@@ -2183,8 +2183,11 @@ mod tests {
                 .map(|name| ("comp", name)),
         )
         .collect();
+        // bounded, so an entry no seed draws fails here, named, and not as a
+        // hang
+        const SEEDS: u64 = 512;
         let mut seeds = Vec::new();
-        for seed in 0.. {
+        for seed in 0..SEEDS {
             if unheard.is_empty() {
                 break;
             }
@@ -2200,6 +2203,10 @@ mod tests {
                 seeds.push(seed);
             }
         }
+        assert!(
+            unheard.is_empty(),
+            "no seed under {SEEDS} sounds {unheard:?}"
+        );
         seeds
     }
 
