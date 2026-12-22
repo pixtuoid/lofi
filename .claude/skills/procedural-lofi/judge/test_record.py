@@ -8,7 +8,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -16,7 +15,6 @@ from record import (
     RECORD,
     UNSCORED,
     batch_key,
-    environment,
     identity,
     judged_pairs,
     summary,
@@ -90,12 +88,6 @@ class Keys(unittest.TestCase):
         before = self.key()
         (self.code[0] / "scripts.py").rename(self.code[1] / "scripts.py")
         self.assertNotEqual(self.key(), before)
-
-    def test_an_update_of_the_system_moves_the_environment(self):
-        # its frameworks compute what the judge runs on the GPU
-        before = environment()
-        with mock.patch("record.platform.platform", return_value="macOS-99.0-arm64-arm-64bit"):
-            self.assertNotEqual(environment(), before)
 
     def test_another_environment_or_batch_moves_the_key(self):
         key = self.key()

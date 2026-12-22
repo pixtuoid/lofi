@@ -81,6 +81,19 @@ class CorpusCache(unittest.TestCase):
             frames_file(self.caches, take(1), SR, self.QUIETEST),
         )
 
+    def test_no_cache_built_under_another_build_of_one_system_version_is_read(self):
+        def built(build):
+            system = self.caches / "SystemVersion.plist"
+            system.write_text(f"27.4 {build}")
+            return mock.patch("record.SYSTEM", system)
+
+        self.assertIn("ProductBuildVersion", environment()[0])
+        with built("26D1"):
+            here = self.files()
+        with built("26D2"):
+            elsewhere = self.files()
+        self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
+
     def test_no_cache_built_under_other_packages_is_read(self):
         def installed(version):
             torch = mock.Mock(version=version, metadata={"Name": "Torch"})
@@ -286,13 +299,13 @@ class Judging(unittest.TestCase):
             score_pair=lambda base, cand: list(self.pair_fads or (distance, distance)),
         )
 
-    def run_judge(self, *flags):
+    def run_judge(self):
         """`main` over a fake corpus, each score a function of the take
         alone; returns how many corpora it built."""
         model = mock.Mock()
         model.name = "clap"
         model.device = "cpu"
-        argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--cache", "/cache", "--verdicts", str(self.verdicts), *flags]
+        argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--cache", "/cache", "--verdicts", str(self.verdicts)]
         with (
             mock.patch("sys.argv", argv),
             mock.patch("ab_judge.clap", return_value=model),

@@ -40,10 +40,10 @@ KEPT = Path(sys.prefix) / "stemfad"
 
 def kept_file(split_id, refs):
     """Where the references `refs`, each key's stems directory, keep their
-    embeddings: keyed by the stems, their split, the venv (`ab_judge.key`), the
-    judge's hearing (`hearing.DIGEST`), and the bytes of this file,
-    `stemdistance.py` and `embedded.py`, which decide which part of a stem is
-    heard and how its frames are stored."""
+    embeddings: keyed by the stems, their split, the system and the venv
+    (`ab_judge.key`), the judge's hearing (`hearing.DIGEST`), and the bytes of
+    this file, `stemdistance.py` and `embedded.py`, which decide which part of a
+    stem is heard and how its frames are stored."""
     code = identity(Path(f) for f in (__file__, stemdistance.__file__, embedded.__file__))
     return KEPT / f"{ab_judge.key(split_id, hearing.DIGEST, code, {key: root.name for key, root in refs.items()})}.npz"
 

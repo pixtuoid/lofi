@@ -137,8 +137,9 @@ def frame_statistics(frames):
     """`frames`' mean and covariance, in float64. fadtk's mean stays in the
     float16 it rounds frames to
     (https://github.com/microsoft/fadtk/blob/6f815282007288a7165d037a95dacd6d783b6f32/fadtk/model_loader.py#L46-L48,
-    fad.py#L48 beside it), so a take's distance moves in steps of 2.4e-4, and a
-    hair between two devices' frames can move it a whole one. pytorch-fid and
+    fad.py#L48 beside it), so its part of a take's distance, between 0.25 and
+    0.5, moves in steps of 2.4e-4, and a hair between two devices' frames can
+    move it a whole one. pytorch-fid and
     TorchMetrics take both in float64
     (https://github.com/mseitzer/pytorch-fid/blob/b9c18118d082cbd263c1b8963fc4221dc1cbb659/src/pytorch_fid/fid_score.py#L155,
     https://github.com/Lightning-AI/torchmetrics/blob/1802f1d2798181cb3deca1fb9c406e0c1dcd4b52/src/torchmetrics/image/fid.py#L396)."""

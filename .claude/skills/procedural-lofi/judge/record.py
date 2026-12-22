@@ -1,8 +1,8 @@
 """What the judge decides beside its scores: the record it writes, the key a
 verdict is kept under, what keys a cache (the code that builds it, and the
-environment of the judge's venv), the rename each file of theirs lands by,
-and what a PR body carries of it. In the standard library alone, so `test_record.py` runs it with
-no venv."""
+`environment` it runs in), the rename each file of theirs lands by, and what
+a PR body carries of it. In the standard library alone, so `test_record.py`
+runs it with no venv."""
 
 import hashlib
 import json
@@ -18,6 +18,11 @@ sys.dont_write_bytecode = True
 # PR body carries of it
 RECORD = "judge.json"
 SUMMARY = "summary.md"
+
+# macOS's version and build, whose MetalPerformanceShadersGraph the judge
+# embeds with (https://github.com/actions/runner-images/issues/14380); a beta
+# and its release candidate share the version `platform` reads here
+SYSTEM = Path("/System/Library/CoreServices/SystemVersion.plist")
 
 # what a DISSENT means, beside the groups it names
 DISSENT = "FAD significantly favours base on its own test in each group named, under the guard's margin, so none fails."
@@ -68,11 +73,9 @@ def batch_key(root, paired, sent, code):
 
 def environment():
     """The system, the Python and every package the judge runs on, which
-    compute its numbers as much as its model does: a macOS update, whose Metal
-    kernels embed (https://github.com/actions/runner-images/issues/14380), a
-    lock bump, or a venv built on another Python, keys new caches and new
-    verdicts."""
-    return [platform.platform(), platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
+    compute its numbers as much as its model does: a macOS update, a lock bump,
+    or a venv built on another Python, keys new caches and new verdicts."""
+    return [SYSTEM.read_text(), platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
 
 
 def verdict_key(key, installed):
