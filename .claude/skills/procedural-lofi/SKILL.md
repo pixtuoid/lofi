@@ -177,7 +177,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | `study/score.sh TREE OUT`'s scorecard, top layer first; the mix's rows alone, no Modal: `--mix`; the stems' FAD rows, no Modal GPU: `--fad`; one factor's A/B: `study/ab.sh` |
 | harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
-| a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, voice weights, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
+| a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | groove feel                | `HIPHOP_GROOVES` / `SLEEP_GROOVE` templates + the swing consts |
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
@@ -186,13 +186,19 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | song form (intro, sections, outro, edges) | `compose::form`'s consts; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | see the checklist below                                  |
 
-**Add-an-instrument checklist** (executed once for the `Pluck` lead — repeat verbatim):
+**Add-an-instrument checklist** (executed for the lead's instruments and the comp's guitar — repeat verbatim):
 1. Write the voice as a pure note fn in `synth/voices.rs`, a `NoteVoice` rendered at the rate it
    is given, physics-first then tuned by ear/fingerprint (Phase 1-2 of this skill still apply).
-2. Add a `compose::LeadVoice` variant + its arm in `LeadVoice::voice` (the ONE dispatch).
-3. Give it a weight in its style's `voices` in `style.rs` — the voice draws from `Stage::LeadVoice`'s
-   stream, so a new voice never recomposes a seed's notes.
-4. Extend the distribution property test; run the compose suite (fast — no synthesis).
+   A comp's voice sets its level so its comp plays as loud as on its pool's first, as
+   `GUITAR_LEVEL` does; the synth suite's `every_comp_instrument_plays_as_loud_as_its_pools_first`
+   holds it.
+2. Add a `compose::Instrument` variant + its arms in `Instrument::name` and `Instrument::voice`
+   (the ONE dispatch).
+3. Give it a weight in the `instruments` of each part it plays, `LeadStyle` and `CompStyle` in
+   `style.rs` — the lead draws from `Stage::LeadInstrument`'s stream and the comp from
+   `Stage::CompInstrument`'s, so a new instrument never recomposes a seed's notes.
+4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
+   reads the new weight off its pool.
 5. Render the batch the judge scores (`cargo run --release --example lofi_audition -- --batch
    judge`; `--engine whole --solo sparkle` isolates a lane) → `ab_judge.py` gates it → tighten
    or ship. A change to a shipped sound renders it at the merge-base (`git merge-base origin/main HEAD`) into `DIR/base` and at
