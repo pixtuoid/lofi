@@ -11,7 +11,6 @@ use super::plate::{self, Plate};
 use super::rain::{self, RAIN_RAMP_BARS};
 use super::ramp::{Ramp, Shape};
 use super::{BLOCK, LANES, gain_of_db};
-use crate::Controls;
 use crate::compose::{Edge, Form, GEN_LOOP_BARS, HAT_JITTER_S, Layer, Score, arrange, compose};
 use crate::compose::{Lane, kicks};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
@@ -20,6 +19,7 @@ use crate::synth::{
     CRACKLE_POPS_PER_SEC, Part, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, bar_onset,
     crackle_pop, part, samples_at,
 };
+use crate::{Controls, Frame};
 
 /// How long before its bar line a bar latches the controls asked for: the
 /// composer's earliest anticipation, a downbeat hat's half of
@@ -98,6 +98,30 @@ pub(crate) fn bars_and_len(score: &Score, form: &Form, sr: u32) -> (Vec<usize>, 
 /// How many bars song `k` of `seed`'s run lasts.
 pub fn song_bars(seed: u64, k: u64) -> usize {
     arrange(song_seed(seed, k)).bars()
+}
+
+/// Song `k` of `seed`'s plate return to `send` at unity under `controls`,
+/// from the song's first frame: its own plate, dipping under the kicks its
+/// form strikes as it does playing. The plate is linear, so a lane's own
+/// return is the plate on that lane alone.
+pub fn plate_return(seed: u64, k: u64, controls: Controls, send: &[f32]) -> Vec<Frame> {
+    let Song {
+        mut plate,
+        mut plate_duck,
+        present,
+        ..
+    } = Song::new(seed, k, controls, SAMPLE_RATE);
+    let send: Vec<f64> = send.iter().map(|&x| f64::from(x)).collect();
+    let mut wet = [Vec::new(), Vec::new()];
+    plate.process(&send, &mut wet);
+    plate_duck.reach(send.len(), present[Lane::Drums as usize]);
+    let [left, right] = wet;
+    (left.into_iter().zip(right).enumerate())
+        .map(|(n, (l, r))| {
+            let gain = plate_duck.gain(n);
+            [(l * gain) as f32, (r * gain) as f32]
+        })
+        .collect()
 }
 
 /// The frame bar `k` of the endless tiling of a loop `loop_len` long starts
@@ -284,13 +308,7 @@ impl Schedule {
         let form = song_form(self.seed, self.next_song, controls);
         #[cfg(test)]
         let form = self.form.clone().unwrap_or(form);
-        Song::of(
-            song_score(self.seed, self.next_song, controls),
-            form,
-            song_seed(self.seed, self.next_song),
-            controls,
-            self.sr,
-        )
+        Song::with_form(self.seed, self.next_song, controls, form, self.sr)
     }
 
     /// Frames left in the playing song: 0 when the next song's first bar is
@@ -499,13 +517,11 @@ fn sweep(form: &Form, window: &Window, ramp: usize) -> Option<Sweep> {
 
 impl Song {
     /// Song `k` of `seed`'s run at `sr`, its first bar latching `controls`.
-    #[cfg(test)]
     fn new(seed: u64, k: u64, controls: Controls, sr: u32) -> Self {
         Self::with_form(seed, k, controls, song_form(seed, k, controls), sr)
     }
 
-    /// [`new`](Self::new) with the song playing `form` instead of its own.
-    #[cfg(test)]
+    /// [`new`](Self::new) playing `form`: its own, or a test's.
     fn with_form(seed: u64, k: u64, controls: Controls, form: Form, sr: u32) -> Self {
         let score = song_score(seed, k, controls);
         Self::of(score, form, song_seed(seed, k), controls, sr)
@@ -1786,6 +1802,50 @@ mod tests {
         let window = samples_at(0.03, sr);
         let dip = (energy(&ducked[at..at + window]) / energy(&free[at..at + window])).sqrt();
         assert!(dip < 0.75, "the plate's return must dip: {dip:.3}");
+    }
+
+    /// What lofi's tools take for a lane's own plate return is the song's
+    /// plate with that lane alone sending: the plate is linear, and its
+    /// return ducks under the kicks the song's form strikes, from where the
+    /// song starts in its loop.
+    #[test]
+    fn a_lanes_plate_return_is_the_songs_plate_with_it_alone_sending() {
+        let (sr, c, lane) = (SAMPLE_RATE, Controls::default(), Lane::Keys);
+        let send = plate::send(lane).expect("a wet lane");
+        // the drums send nothing, but sounding they duck the plate
+        let mut levels = [0.0; LANES];
+        levels[index(Lane::Drums)] = 1.0;
+        levels[index(lane)] = 1.0;
+        for seed in 0..4 {
+            let mut song = Song::new(seed, 0, c, sr).at_levels(levels);
+            let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
+            let (mut dry, mut wet, mut buf) = (Vec::new(), Vec::new(), Scratch::new());
+            while song.played < to {
+                let n = BLOCK.min(to - song.played);
+                let mut sums: [Vec<f64>; LANES] = std::array::from_fn(|_| vec![0.0; n]);
+                let mut plates = [vec![0.0; n], vec![0.0; n]];
+                song.play(&mut sums, &mut plates, &mut buf, n);
+                dry.extend(sums[index(lane)].iter().map(|&x| x as f32));
+                wet.extend(plates[0].iter().zip(&plates[1]).map(|(&l, &r)| [l, r]));
+            }
+            let heard = plate_return(seed, 0, c, &dry);
+            assert_eq!(
+                heard.len(),
+                wet.len(),
+                "seed {seed}: a return as long as its send"
+            );
+            let peak = wet.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
+            // the tool hears the lane's sum rounded to f32, the song the sum
+            for (n, (song, tool)) in wet.iter().zip(&heard).enumerate() {
+                for (s, t) in song.iter().zip(tool) {
+                    assert!(
+                        (s - send * f64::from(*t)).abs() < 1e-4 * peak,
+                        "seed {seed}, frame {n}: the song's plate {s}, the tool's {}",
+                        send * f64::from(*t)
+                    );
+                }
+            }
+        }
     }
 
     /// A kick off the bar line, where no chord or root lands to mask the dip.

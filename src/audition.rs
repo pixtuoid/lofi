@@ -12,7 +12,7 @@ pub use loudness::{channels, fold, gated_lufs};
 pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
-pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
+pub use crate::stream::schedule::{bar_frames, plate_return, song_bars, song_form, song_score};
 pub use crate::synth::{render_lane, samples_at};
 
 /// Each lane's noise for a whole-lane take seeded at `seed`: one fork of the
@@ -51,46 +51,10 @@ pub fn plate_wet(lane: Lane) -> Option<(f64, f64)> {
     crate::stream::plate::wet(lane)
 }
 
-/// A song's plate's return to `send` at unity from its first frame, dipping
-/// under `score`'s kicks loop after loop as a playing song's does: the plate
-/// is linear, so a lane's own return is the plate on that lane alone.
-pub fn plate_return(score: &Score, send: &[f32]) -> Vec<Frame> {
-    let mut out = [Vec::new(), Vec::new()];
-    let send: Vec<f64> = send.iter().map(|&x| f64::from(x)).collect();
-    crate::stream::plate::Plate::new(SAMPLE_RATE).process(&send, &mut out);
-    let loop_len = samples_at(score.loop_secs(), SAMPLE_RATE);
-    let kicks: Vec<usize> = (0..=send.len() / loop_len)
-        .flat_map(|k| {
-            let onsets = kicks(&score.drums);
-            onsets
-                .into_iter()
-                .map(move |at| k * loop_len + samples_at(at, SAMPLE_RATE))
-        })
-        .collect();
-    let mut duck = Duck::new(
-        &kicks,
-        SIDECHAIN_DB,
-        SIDECHAIN_ATTACK_S,
-        SIDECHAIN_RELEASE_S,
-        SAMPLE_RATE,
-    );
-    duck.reach(send.len(), true);
-    let [left, right] = out;
-    (left.into_iter().zip(right).enumerate())
-        .map(|(n, (l, r))| {
-            let gain = duck.gain(n);
-            [(l * gain) as f32, (r * gain) as f32]
-        })
-        .collect()
-}
-
-use crate::compose::kicks;
 use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
-use crate::stream::lanes::Duck;
 use crate::stream::master::lookahead;
-use crate::synth::{SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S};
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played
