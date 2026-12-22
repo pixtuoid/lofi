@@ -257,9 +257,9 @@ mod tests {
 
     #[test]
     fn musical_stems_match_the_ratified_p3_fingerprints() {
-        // reference = each stem measured on its FLOAT chain, NOT the wav
-        // files — write_wav's stereo interleave + soft clip once poisoned
-        // these numbers.
+        // reference = each stem measured on its FLOAT chain, never a played
+        // wav, whose interleaved stereo and soft clip once poisoned these
+        // numbers.
         type Case = (&'static str, Vec<f32>, f32, &'static [(f32, f32, f32)]);
         let cases: [Case; 4] = [
             (
@@ -280,7 +280,7 @@ mod tests {
                 350.1,
                 &[(125.0, 250.0, 0.312), (250.0, 500.0, 0.542)],
             ),
-            // the kit that replaced the ratified one, not the python chain
+            // the kit that replaced the ratified one
             (
                 "drums",
                 stem_drums(&mut NoiseStream::new(4)),
@@ -356,7 +356,7 @@ mod tests {
                 209.2,
                 &[(125.0, 250.0, 0.729), (250.0, 500.0, 0.253)],
             ),
-            // the kit that replaced the ratified one, not the python chain
+            // the kit that replaced the ratified one
             (
                 "night_drums",
                 night_drums(&mut NoiseStream::new(4)),
@@ -404,7 +404,7 @@ mod tests {
                 355.6,
                 &[(125.0, 250.0, 0.323), (250.0, 500.0, 0.556)],
             ),
-            // the kit that replaced the ratified one, not the python chain
+            // the kit that replaced the ratified one
             (
                 "day2_drums",
                 day_take_drums(&score::DAY2, &mut NoiseStream::new(4)),
@@ -429,7 +429,7 @@ mod tests {
                 303.7,
                 &[(125.0, 250.0, 0.404), (250.0, 500.0, 0.558)],
             ),
-            // the kit that replaced the ratified one, not the python chain
+            // the kit that replaced the ratified one
             (
                 "day3_drums",
                 day_take_drums(&score::DAY3, &mut NoiseStream::new(4)),
