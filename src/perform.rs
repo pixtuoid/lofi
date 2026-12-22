@@ -1117,4 +1117,13 @@ mod tests {
             "the ceiling did more than back the mix up: {off:#?}"
         );
     }
+
+    /// A performance's `Debug` is never empty
+    /// (<https://rust-lang.github.io/api-guidelines/debuggability.html#debug-representation-is-never-empty-c-debug-nonempty>),
+    /// though it leaves its rings out.
+    #[test]
+    fn a_performance_debugs_as_one() {
+        let performance = Performance::new(1, Controls::default());
+        assert!(format!("{performance:?}").starts_with("Performance {"));
+    }
 }
