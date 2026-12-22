@@ -2,10 +2,8 @@ name: codspeed
 
 # Compares what `Performance::render` costs on a PR with what it costs on main.
 # CodSpeed counts instructions and simulates the cache
-# (https://codspeed.io/docs/instruments/cpu), where a shared runner's clock
-# moves with the CPU it draws
-# (https://codspeed.io/docs/instruments/cpu/regression-causes#ci-runner-variability).
-# AGENTS.md's Workflow says when the check stands in for `lofi_bench`.
+# (https://codspeed.io/docs/instruments/cpu), and AGENTS.md's Workflow says when
+# its check stands in for `lofi_bench`.
 on:
   # A PR is compared with the latest base commit that has a run
   # (https://codspeed.io/docs/features/understanding-the-metrics#pull-request),
