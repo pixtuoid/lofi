@@ -186,7 +186,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | see the checklist below                                  |
 
-**Add-an-instrument checklist** (repeat verbatim), the timbre step of AGENTS.md's order ("Changing the sound") but for step 2's own writer, which is the part step's and sets step 1's level again. Step 3's weight only lets the instrument be heard, until the arrangement step sets it:
+**Add-an-instrument checklist** (repeat verbatim), the timbre stage of AGENTS.md's order ("Changing the sound"). Two steps reach past it: step 2's part writer belongs to the part stage, which sets step 1's level again, and step 3's weight only lets the instrument be heard until the arrangement stage sets it:
 1. Write the voice as a pure note fn in `synth/voices.rs`, a `NoteVoice` rendered at the rate it
    is given, physics-first then tuned by ear/fingerprint (Phase 1-2 of this skill still apply).
    A comp's voice sets its level so its part plays as loud as its pool's first, as
