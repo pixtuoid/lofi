@@ -655,9 +655,9 @@ struct Sung {
 fn sung(s: &Score) -> Vec<Sung> {
     let mut out: Vec<Sung> = Vec::new();
     for &Note { at, midi: note, .. } in &s.sparkle {
-        let sixteenths = (at / s.beat_s() * 4.0).round();
-        let bar = (sixteenths / 16.0) as usize;
-        let beat = (sixteenths - bar as f32 * 16.0) / 4.0;
+        let sixteenths = (at / (s.beat_s() * SIXTEENTH_BEATS)).round() as usize;
+        let bar = sixteenths / SIXTEENTHS_PER_BAR;
+        let beat = (sixteenths % SIXTEENTHS_PER_BAR) as f32 * SIXTEENTH_BEATS;
         let i = out.iter().filter(|n| n.bar == bar).count();
         out.push(Sung { bar, i, beat, note });
     }
