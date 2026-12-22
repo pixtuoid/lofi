@@ -89,6 +89,15 @@ wasm:
     cargo clippy --lib --example lofi_bench --target wasm32-unknown-unknown -- -D warnings
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --lib --example lofi_bench --target wasm32-unknown-unknown
 
+[doc('Gate the render cost and the long run, natively')]
+bench:
+    cargo run --release --example lofi_bench
+
+[doc('Gate the render cost and the long run, on wasm32 under Node')]
+bench-wasm:
+    cargo build --release --example lofi_bench --target wasm32-unknown-unknown
+    node examples/lofi_bench.mjs target/wasm32-unknown-unknown/release/examples/lofi_bench.wasm
+
 # A job blocks a merge only through ci-gate's needs
 [doc('Check ci-gate needs every gating job')]
 ci-gate-needs:
