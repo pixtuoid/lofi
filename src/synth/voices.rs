@@ -652,16 +652,18 @@ const KALIMBA_BREATH_MIX: f32 = 91.7;
 const KALIMBA_DECAY: f32 = 2.6;
 /// The attack's length.
 const KALIMBA_ATTACK_S: f32 = 0.002;
-/// The 2nd partial: its weight, its ratio to the note (opinion, a little under
-/// a uniform cantilever's 6.27,
-/// <https://en.wikipedia.org/wiki/Euler%E2%80%93Bernoulli_beam_theory>), and how
-/// its fall scales with, and is offset from, the fundamental's.
+/// The 2nd partial: its weight, its ratio to the note (a measured kalimba's
+/// is "about 5.3-5.9", [Chapman 2006][chapman]), and how its fall scales with,
+/// and is offset from, the fundamental's.
+///
+/// [chapman]: https://jcaa.caa-aca.ca/index.php/jcaa/article/download/1805/1552/1942
 const KALIMBA_H2_LEVEL: f32 = 0.20;
 const KALIMBA_H2_RATIO: f32 = 5.9;
 const KALIMBA_H2_DECAY_K: f32 = 5.0;
 const KALIMBA_H2_DECAY_ADD: f32 = 14.0;
-/// The 3rd partial: its weight, its ratio (opinion, a little under that
-/// cantilever's 17.55) and its fixed fall rate.
+/// The 3rd partial: its weight, its ratio (opinion: over an mbira's
+/// "approximately" 14, <https://doi.org/10.1121/1.2828063>) and its fixed fall
+/// rate.
 const KALIMBA_H3_LEVEL: f32 = 0.08;
 const KALIMBA_H3_RATIO: f32 = 16.5;
 const KALIMBA_H3_RATE: f32 = 40.0;
