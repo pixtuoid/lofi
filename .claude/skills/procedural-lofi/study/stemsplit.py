@@ -73,7 +73,7 @@ def indexed_provenance(directory):
 
 
 def picked(stems, prefix):
-    """The keys of `stems` that start with `prefix`, sorted; refuses none."""
+    """The keys of `stems` that start with `prefix`, sorted; exits where none does."""
     keys = sorted(k for k in stems if k.startswith(prefix))
     if not keys:
         raise SystemExit(f"no stems start with {prefix!r}: split.py splits them")

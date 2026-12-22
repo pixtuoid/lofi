@@ -72,7 +72,7 @@ class Index(unittest.TestCase):
             self.assertEqual(indexed(Path(tmp)), (ID, stems))
             self.assertEqual(indexed_provenance(Path(tmp)), {"corpus": "p", "locks": locks()})
 
-    def test_picks_the_keys_a_prefix_names_and_refuses_none(self):
+    def test_picks_the_keys_a_prefix_names_and_exits_where_none_does(self):
         stems = {"sleep-001": None, "take-a": None, "sleep-000": None}
         self.assertEqual(picked(stems, "sleep-"), ["sleep-000", "sleep-001"])
         with self.assertRaisesRegex(SystemExit, "split.py"):
