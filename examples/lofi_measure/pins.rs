@@ -2,7 +2,7 @@
 //! loudness spreads, the solo's safe level, the plate's sends and the
 //! staging, each printed beside the value the source holds, and the
 //! whole-lane rows as the level test should hold them. A sound change moves
-//! them.
+//! them, each as its own doc says.
 
 use std::num::NonZero;
 use std::ops::Range;
