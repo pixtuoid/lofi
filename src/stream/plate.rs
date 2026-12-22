@@ -28,9 +28,10 @@ const COMP_SEND_DB: f64 = -0.3;
 const SPARKLE_SEND_DB: f64 = -7.1;
 
 /// `lane`'s send into the plate in dB on its mix level, and how far under
-/// its dry lane that puts its return; none for a lane lofi keeps dry: the
-/// drums and bass ground the centre, and the texture is a bed already.
-pub(crate) fn wet(lane: Lane) -> Option<(f64, f64)> {
+/// its dry lane that puts its return on the fold, in LU; none for a lane lofi
+/// keeps dry: the drums and bass ground the centre, and the texture is a bed
+/// already.
+pub fn wet(lane: Lane) -> Option<(f64, f64)> {
     match lane {
         Lane::Pad => Some((PAD_SEND_DB, PAD_RETURN_UNDER_LU)),
         Lane::Comp => Some((COMP_SEND_DB, COMP_RETURN_UNDER_LU)),
@@ -348,7 +349,7 @@ mod tests {
 
     #[test]
     fn the_return_to_two_sends_is_the_sum_of_their_returns() {
-        // what lets `audition::plate_return` hear one lane's return alone
+        // what lets `lane_and_return` hear one lane's return alone
         let sr = SAMPLE_RATE;
         let mut noise = NoiseStream::new(1);
         let mut send =
