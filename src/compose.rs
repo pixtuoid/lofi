@@ -472,10 +472,9 @@ pub const OCTAVE: u8 = 12;
 
 /// The lowest note each interval, in semitones up to a major tenth, sounds
 /// clear from as its lower note, 0 where none is set: Hoffmann's chart of low
-/// interval limits (<https://robin-hoffmann.com/dfsb/low-interval-limits/>),
-/// m2 E3 to M3 B♭2, P5 B♭1, m6 G2, M6 and the 7ths F2, the 9ths and 10ths E2
-/// to B♭1. The 9 semitones are its major 6th's: its diminished 7th sits a
-/// semitone higher.
+/// interval limits (<https://robin-hoffmann.com/dfsb/low-interval-limits/>).
+/// The 9 semitones are its major 6th's: its diminished 7th sits a semitone
+/// higher.
 const LOW_INTERVAL_LIMITS: [u8; 17] = [
     0, 52, 51, 48, 46, 46, 46, 34, 43, 41, 41, 41, 0, 40, 39, 36, 34,
 ];
