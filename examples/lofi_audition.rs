@@ -75,10 +75,10 @@ fn run() -> io::Result<()> {
         for &(file, take) in &order {
             let (seed, score) = (take.seed, take.run.score(take.seed));
             println!(
-                "  seed {seed:3}  {:>3.0} bpm  lead={:7}  comp={:6}  {}",
+                "  seed {seed:3}  {:>3.0} bpm  lead={:7}  comp={:13}  {}",
                 score.bpm(),
                 score.lead_instrument_name(),
-                score.comp_instrument_name(),
+                batch::comp_names(&score),
                 args.out.join(file).display()
             );
         }
