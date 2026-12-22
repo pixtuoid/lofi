@@ -731,7 +731,7 @@ pub(crate) fn lane_gains(controls: Controls) -> [f32; Lane::ALL.len()] {
 
 /// Song `k` of `seed`'s run as `controls` hear it: with no drums sounding, no
 /// kick for a lane to duck under, as a stream song has none.
-pub(crate) fn heard_score(seed: u64, k: u64, controls: Controls) -> Score {
+fn heard_score(seed: u64, k: u64, controls: Controls) -> Score {
     let score = audition::song_score(seed, k, controls);
     if lane_gain(Lane::Drums, controls.intensity) > 0.0 {
         score
@@ -765,8 +765,8 @@ mod tests {
 
     use super::*;
 
-    /// Inverted, a take and a plate's pin would duck under kicks nobody
-    /// hears, and lose the ones a room does.
+    /// Inverted, a take would duck under kicks nobody hears, and lose the ones
+    /// a room does.
     #[test]
     fn a_room_hears_its_drums_only_while_they_sound() {
         for (tier, drums_sound) in [(Tier::Empty, false), (Tier::Moderate, true)] {
