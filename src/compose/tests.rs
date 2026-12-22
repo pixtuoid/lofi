@@ -319,11 +319,13 @@ fn each_instrument_shows_under_a_name_of_its_own() {
     for style in STYLES {
         for seed in 0..SWEEP {
             let s = compose(style, seed);
+            let [first, second] = s.comps.each_ref().map(|comp| comp.instrument);
             let parts = [
-                (s.lead_instrument_name(), s.lead_instrument),
-                (s.comp_instrument_name(), s.comp_instrument),
+                Some((s.lead_instrument_name(), s.lead_instrument)),
+                Some((s.comp_instrument_name(), first)),
+                s.second_comp_instrument_name().map(|name| (name, second)),
             ];
-            for (name, instrument) in parts {
+            for (name, instrument) in parts.into_iter().flatten() {
                 let named = *instruments.entry(name).or_insert(instrument);
                 assert_eq!(named, instrument, "two instruments show as {name:?}");
             }
