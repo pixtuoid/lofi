@@ -13,12 +13,15 @@ use crate::dsp::NoiseStream;
 
 /// How a style's songs draw their drums. Its shares and chances are its
 /// playlist's drum stems' (the PR that added the part holds their measures),
-/// but for `open_hat_p` where it is 0, sleep's register.
+/// but for the downbeat's kick and, where it is 0, sleep's register,
+/// `open_hat_p`.
 pub(crate) struct DrumPart {
     /// The share of its songs whose snare falls on beat 3 alone, not on 2 and
     /// 4.
     pub(crate) half_time_p: f32,
-    /// Each 16th of a bar, the chance a kick figure strikes it.
+    /// Each 16th of a bar, the chance a kick figure strikes it. The downbeat's
+    /// is 1, over the tracks', so drums that enter at a bar line enter on a
+    /// kick (opinion).
     pub(crate) kick_p: [f32; SIXTEENTHS_PER_BAR],
     /// The figures its hats keep, each with its weight.
     pub(crate) hats: &'static [(HatFigure, u32)],
@@ -62,15 +65,16 @@ const BACKBEAT: &[usize] = &[STEPS_PER_BEAT, 3 * STEPS_PER_BEAT];
 const HALF_TIME: &[usize] = &[2 * STEPS_PER_BEAT];
 
 /// The chance each half of a statement's second bar, and of its last, draws
-/// the kick's figure anew. A new draw may land on the old figure, so bars
-/// change less often than this: as often as the tracks' do
+/// the kick's figure anew. A new draw may land on the old figure, so a half
+/// changes less often than this, and a bar as often as the tracks' do
 /// (`a_songs_kick_changes_as_often_and_where_the_tracks_do`).
 const KICK_ANEW_P: f32 = 0.5;
 
 /// The hats' gain over the snare's, drawn once a song for those on the beat
 /// and once for those off it: a track's hats keep these two levels from bar to
 /// bar, and either may be the louder. Both playlists' hats sit as far under
-/// their snares.
+/// their snares. The range is opinion: it keeps the hats near the share of the
+/// kit their voice was fitted at.
 const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 
 /// A 16th hat's gain under its off-eighths': LOFI-BIBLE §2's fill-16ths over
@@ -78,7 +82,8 @@ const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 const SIXTEENTH_SOFTER: f32 = 50.0 / 80.0;
 
 /// A straight song's swing, and a swung one's, as [`swing_delay`] reads them:
-/// a swung off-eighth sits at 0.52 to 0.64 of its beat.
+/// a swung off-eighth sits at 0.52 to 0.64 of its beat, as most swung tracks'
+/// do.
 const STRAIGHT: f32 = 0.5;
 const SWUNG: Spread = Spread::between(0.54, 0.78);
 
@@ -87,7 +92,7 @@ const SWUNG: Spread = Spread::between(0.54, 0.78);
 const SWING_SHARE: [f32; STEPS_PER_BEAT] = [0.0, 0.5, 1.0, 0.5];
 
 /// How far behind the hats a song's kicks land, in seconds: hiphop's tracks'
-/// quartiles, which sleep's kicks share.
+/// quartiles, which sleep's can't be told from.
 const KICK_LAG: Spread = Spread::between(0.0, 0.013);
 
 /// How far each hit lands from its slot, in seconds, the kick and snare
@@ -159,8 +164,8 @@ impl DrumPart {
         }
     }
 
-    /// A statement's kicks: a first bar, which the second may answer and the
-    /// last may turn from.
+    /// A statement's kicks: a first bar, the second varied from it, the first
+    /// again, and the last varied from the second.
     fn kicks(&self, rng: &mut NoiseStream, snares: &[usize]) -> [Kicks; STATEMENT_BARS] {
         let mut anew = |bar, p| self.kicks_anew(bar, p, rng, snares);
         let first = anew([false; SIXTEENTHS_PER_BAR], 1.0);
@@ -195,7 +200,7 @@ impl Groove {
             let wobble = WOBBLE.draw(rng);
             let mut hit = |kind: DrumKind, at: f32, jitter: Spread, gain: f32| {
                 out.push(Hit {
-                    at: jitter.after(bar_at + at, rng).max(0.0),
+                    at: (bar_at + at + jitter.draw(rng)).max(0.0),
                     kind,
                     gain: gain * wobble * HIT_ACCENT.draw(rng),
                 });
@@ -344,7 +349,7 @@ mod tests {
     #[test]
     fn a_songs_kick_changes_as_often_and_where_the_tracks_do() {
         for style in STYLES {
-            let [mut answers, mut turns, mut first_half, mut second_half] = [0.0; 4];
+            let [mut seconds, mut lasts, mut first_half, mut second_half] = [0.0; 4];
             for seed in 0..SONGS {
                 let score = compose(style, seed);
                 let half = |bar: &Vec<f32>, second: bool| -> Vec<f32> {
@@ -352,7 +357,7 @@ mod tests {
                     (bar.iter().copied().filter(|&at| (at >= middle) == second)).collect()
                 };
                 let kicks = bars(&score, &[DrumKind::Kick]);
-                for (from, to, changes) in [(0, 1, &mut answers), (1, 3, &mut turns)] {
+                for (from, to, changes) in [(0, 1, &mut seconds), (1, 3, &mut lasts)] {
                     let [first, second] =
                         [false, true].map(|h| !alike(&half(&kicks[from], h), &half(&kicks[to], h)));
                     *changes += f64::from(u8::from(first || second));
@@ -360,10 +365,10 @@ mod tests {
                     second_half += f64::from(u8::from(second));
                 }
             }
-            let (songs, changes) = (SONGS as f64, answers + turns);
+            let (songs, changes) = (SONGS as f64, seconds + lasts);
             for (what, ours, tracks) in [
-                ("second bars that change", answers / songs, [37, 68]),
-                ("last bars that change", turns / songs, [35, 68]),
+                ("second bars that change", seconds / songs, [37, 68]),
+                ("last bars that change", lasts / songs, [35, 68]),
                 ("changes in the first half", first_half / changes, [28, 53]),
                 (
                     "changes in the second half",
@@ -376,27 +381,92 @@ mod tests {
         }
     }
 
+    /// How far past the straight off-eighth each of `score`'s hits of `kinds`
+    /// near one lands, in seconds.
+    fn off_eighths(score: &Score, kinds: &[DrumKind]) -> Vec<f32> {
+        let beat_s = score.beat_s();
+        (score.drums.iter())
+            .filter(|hit| kinds.contains(&hit.kind))
+            .map(|hit| (hit.at / beat_s).fract())
+            .filter(|place| (0.45..0.7).contains(place))
+            .map(|place| (place - 0.5) * beat_s)
+            .collect()
+    }
+
+    /// The mean lateness of `score`'s off-eighth hats, where its figure has
+    /// them.
+    fn hats_swing(score: &Score) -> Option<f32> {
+        let hats = off_eighths(score, &[DrumKind::Hat, DrumKind::OpenHat]);
+        (!hats.is_empty()).then(|| hats.iter().sum::<f32>() / hats.len() as f32)
+    }
+
+    /// The tracks whose snare keeps one of the two places, and those whose
+    /// hats' off-eighths could be timed, a swung one's at 0.52 of the beat or
+    /// later.
+    #[test]
+    fn a_songs_snare_and_swing_fall_as_often_as_the_tracks() {
+        const SWUNG_FROM: f32 = 0.02;
+        for (style, half_time, swung) in [(&HIPHOP, [8, 79], [44, 89]), (&SLEEP, [5, 32], [28, 36])]
+        {
+            let [mut on_three, mut timed, mut late] = [0u32; 3];
+            for seed in 0..SONGS {
+                let score = compose(style, seed);
+                on_three += u32::from(bars(&score, &[DrumKind::Snare])[0].len() == 1);
+                if let Some(swing) = hats_swing(&score) {
+                    timed += 1;
+                    late += u32::from(swing >= SWUNG_FROM * score.beat_s());
+                }
+            }
+            let ours = f64::from(on_three) / SONGS as f64;
+            assert_as_often_as_the_tracks(&format!("{style:?} half-time"), ours, half_time);
+            let ours = f64::from(late) / f64::from(timed);
+            assert_as_often_as_the_tracks(&format!("{style:?} swung"), ours, swung);
+        }
+    }
+
+    #[test]
+    fn no_kick_falls_under_a_snare() {
+        for style in STYLES {
+            for seed in 0..SONGS {
+                let score = compose(style, seed);
+                let of = |kind| (score.drums.iter()).filter(move |hit| hit.kind == kind);
+                for kick in of(DrumKind::Kick) {
+                    assert!(
+                        of(DrumKind::Snare)
+                            .all(|snare| (kick.at - snare.at).abs() > score.beat_s() / 8.0),
+                        "{style:?} seed {seed}: the kick at {} s is under a snare",
+                        kick.at
+                    );
+                }
+            }
+        }
+    }
+
     /// Hiphop's swung tracks swing the kick with the hats, and sleep's keep it
     /// straight under them (LOFI-BIBLE §2).
     #[test]
     fn the_kick_swings_with_the_hats_where_the_tracks_kick_does() {
+        let lag = (KICK_LAG.base + KICK_JITTER.base - HAT_JITTER_S / 2.0)
+            ..=(KICK_LAG.hi() + KICK_JITTER.hi() + HAT_JITTER_S / 2.0);
         for (style, swings) in [(&HIPHOP, true), (&SLEEP, false)] {
-            let mut latest = 0.0f32;
+            let mut told_apart = 0;
             for seed in 0..64 {
                 let score = compose(style, seed);
-                let beat_s = score.beat_s();
-                for hit in score.drums.iter().filter(|h| h.kind == DrumKind::Kick) {
-                    let place = (hit.at / beat_s).fract();
-                    if (0.45..0.7).contains(&place) {
-                        latest = latest.max((place - 0.5) * beat_s);
-                    }
+                let Some(swing) = hats_swing(&score) else {
+                    continue;
+                };
+                let with = if swings { swing } else { 0.0 };
+                for late in off_eighths(&score, &[DrumKind::Kick]) {
+                    assert!(
+                        lag.contains(&(late - with)),
+                        "{style:?} seed {seed}: a kick {late} s past the off-eighth, its hats {swing}"
+                    );
+                    told_apart += u32::from(swing > *lag.end());
                 }
             }
-            let straight = KICK_LAG.hi() + KICK_JITTER.hi();
-            assert_eq!(
-                latest > straight,
-                swings,
-                "{style:?}: a kick's off-eighth {latest} s late, straight ones at most {straight}"
+            assert!(
+                told_apart > 0,
+                "{style:?}: no kick under hats swung past its lag"
             );
         }
     }
