@@ -95,9 +95,10 @@ jobs:
       - run: just test
       # On a Mac alone: the skill's locks hold no other platform's packages,
       # and render.sh locks by macOS's lockf(1). A lock bump is measured before
-      # it merges (`scorecard.pinned`), but not through ab_judge.py's scoring,
-      # so it runs these too. Only what touches them runs them, since each
-      # builds its venv and the judge's downloads its model.
+      # it merges (`scorecard.pinned`), but that neither runs ab_judge.py's
+      # scoring nor checks a transcription against notes known, so it runs these
+      # too. Only what touches them runs them, since each builds its venv and
+      # the judge's downloads its model.
       - if: runner.os == 'macOS'
         id: scope
         name: Whether this touches the judge's environment or the analysis's

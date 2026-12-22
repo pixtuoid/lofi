@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import analyze
+from workers import pool
 
 RATE = 44100
 # mir_eval's default onset tolerance, held to the ends too
@@ -56,7 +57,10 @@ class BassNotes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             stem = Path(tmp) / "bass.flac"
             played([(note, LINE_GAIN) for note in LINE] + [(RESIDUE, RESIDUE_GAIN)], stem)
-            read = analyze.bass_notes(stem)
+            # in a worker, as `analyze.main` reads it: its numba cache is its own,
+            # never the venv's, which every worktree on the lock shares
+            with pool(1) as workers:
+                read = workers.submit(analyze.bass_notes, stem).result()
         self.assertEqual([midi for _, _, midi, _ in read], [midi for _, _, midi in LINE])
         for (start, end, _, _), (true, length, _) in zip(read, LINE):
             self.assertAlmostEqual(start, true, delta=WITHIN_S)
