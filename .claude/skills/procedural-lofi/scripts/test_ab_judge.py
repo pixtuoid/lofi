@@ -154,8 +154,10 @@ class KeptFrames(unittest.TestCase):
         self.heard = []
 
     def hear(self, model, x, sr, lufs):
-        self.heard.append((sr, lufs))
-        return np.full((4, 3), len(self.heard), dtype=np.float32)
+        # a float32 no float16 holds
+        frames = np.full((4, 3), len(self.heard) + 1 / 3, dtype=np.float32)
+        self.heard.append(frames)
+        return frames
 
     def embed(self, x, sr=SR, lufs=LUFS):
         """`x`'s frames, as a judge started anew at `lufs` reads them."""
@@ -170,11 +172,9 @@ class KeptFrames(unittest.TestCase):
             return Fad(Path("hiphop"), lufs, self.caches).embed(x, sr)
 
     def test_a_take_heard_before_is_read_and_not_heard_again(self):
-        first = self.embed(take(1))
-        again = self.embed(take(1))
+        for frames in (self.embed(take(1)), self.embed(take(1))):
+            np.testing.assert_array_equal(frames, self.heard[0], strict=True)
         self.assertEqual(len(self.heard), 1)
-        np.testing.assert_array_equal(again, first)
-        self.assertEqual(again.dtype, first.dtype)
 
     def test_other_samples_or_another_rate_or_level_are_heard(self):
         self.embed(take(1))
