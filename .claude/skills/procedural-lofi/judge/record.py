@@ -1,13 +1,14 @@
 """What the judge decides beside its scores: the record it writes, the key a
 verdict is kept under, what keys a cache (the code that builds it, and the
-environment of the judge's venv), the rename each file of theirs lands by,
-and what a PR body carries of it. In the standard library alone, so `test_record.py` runs it with
-no venv."""
+`environment` it runs in), the rename each file of theirs lands by, and what
+a PR body carries of it. In the standard library alone, so `test_record.py`
+runs it with no venv."""
 
 import hashlib
 import json
 import os
 import platform
+import subprocess
 import sys
 from importlib.metadata import distributions
 from pathlib import Path
@@ -66,11 +67,22 @@ def batch_key(root, paired, sent, code):
     return sha256(json.dumps({"paired": sorted(paired), "takes": takes, "judge": judge}, sort_keys=True).encode())
 
 
+def system():
+    """macOS's version, build and Rapid Security Response (`sw_vers(1)`): its
+    MetalPerformanceShadersGraph embeds a take
+    (https://github.com/actions/runner-images/issues/14380), and a beta, its
+    release candidate and the release are builds of one version
+    (https://developer.apple.com/news/releases/), which is all
+    `platform.platform()` gives
+    (https://github.com/python/cpython/blob/v3.15.2/Lib/platform.py#L474-L493)."""
+    return subprocess.run(["/usr/bin/sw_vers"], check=True, capture_output=True, text=True).stdout
+
+
 def environment():
-    """The Python and every package the judge runs on, which compute its
-    numbers as much as its model does: a lock bump, or a venv built on
-    another Python, keys new caches and new verdicts."""
-    return [platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
+    """The system, the Python and every package the judge runs on, which
+    compute its numbers as much as its model does: a macOS update, a lock bump,
+    or a venv built on another Python, keys new caches and new verdicts."""
+    return [system(), platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
 
 
 def verdict_key(key, installed):
@@ -87,7 +99,7 @@ def summary(record):
     commits = record["commits"]
     lines = [f"**lofi judge: {record['overall']}**", "", f"cand `{commits['cand']}` · base `{commits['base']}`"]
     if judge := record.get("judge"):
-        lines.append(f"judged on {judge['device']}: fadtk {judge['package']}, torch {judge['torch']}")
+        lines.append(f"judged on {judge['device']}: transformers {judge['transformers']}, torch {judge['torch']}")
     if record["dissent"]:
         dissent = ", ".join(record["dissent"])
         lines += ["", f"**DISSENT: {dissent}.** {DISSENT}"]

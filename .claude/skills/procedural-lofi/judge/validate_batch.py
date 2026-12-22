@@ -21,8 +21,8 @@ def take_of(name):
 
 # a valid batch's take names, each sorted: on both sides, then on cand's or
 # base's alone, as a matrix that grew or shrank leaves them; then the pairs
-# whose sides differ, which a judge scores, since a byte-identical pair can
-# only tie
+# whose sides differ, which a judge scores and a listener hears, since a
+# byte-identical pair can only tie
 Takes = namedtuple("Takes", "paired new gone differ")
 
 
@@ -53,10 +53,3 @@ def validate(batch):
         sorted(base - cand),
         [n for n in paired if (batch / "base" / n).read_bytes() != (batch / "cand" / n).read_bytes()],
     )
-
-
-def scored(takes, every=False):
-    """The pairs of `takes` a judge scores and a listener hears: the ones
-    whose sides differ, since a byte-identical pair can only tie, or with
-    `every` each pair."""
-    return takes.paired if every else takes.differ

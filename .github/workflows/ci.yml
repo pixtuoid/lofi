@@ -138,7 +138,9 @@ jobs:
           "$python" -I "$skill/scripts/test_ab_judge.py"
           "$python" -I "$skill/study/test_stemfad.py"
           "$python" -I "$skill/study/test_render.py"
-          "$python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ab_judge; print("smoke FAD:", ab_judge.smoke())' "$skill/scripts"
+          # on the CPU: what Metal computes on a hosted runner changes with
+          # its macOS image (github.com/actions/runner-images/issues/14380)
+          "$python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ab_judge; print("smoke FAD:", ab_judge.smoke("cpu"))' "$skill/scripts"
 
   # so a toolchain bump can't raise the real floor under the declared one
   msrv:
