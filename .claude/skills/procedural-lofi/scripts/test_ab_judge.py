@@ -32,7 +32,7 @@ from ab_judge import (
     stats_file,
 )
 from hearing import HOLDOUT, corpus_statistics, distance, frame_statistics, seeded
-from record import RECORD, SUMMARY, environment
+from record import RECORD, SUMMARY, environment, system
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -82,15 +82,13 @@ class CorpusCache(unittest.TestCase):
         )
 
     def test_no_cache_built_under_another_build_of_one_system_version_is_read(self):
-        def built(build):
-            system = self.caches / "SystemVersion.plist"
-            system.write_text(f"27.4 {build}")
-            return mock.patch("record.SYSTEM", system)
+        def running(build):
+            return mock.patch("record.system", return_value=f"ProductVersion: 27.4\nBuildVersion: {build}\n")
 
-        self.assertIn("ProductBuildVersion", environment()[0])
-        with built("26D1"):
+        self.assertIn("BuildVersion", system())
+        with running("26D1"):
             here = self.files()
-        with built("26D2"):
+        with running("26D2"):
             elsewhere = self.files()
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
 

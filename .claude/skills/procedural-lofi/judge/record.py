@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import platform
+import subprocess
 import sys
 from importlib.metadata import distributions
 from pathlib import Path
@@ -18,12 +19,6 @@ sys.dont_write_bytecode = True
 # PR body carries of it
 RECORD = "judge.json"
 SUMMARY = "summary.md"
-
-# macOS's version and build, whose MetalPerformanceShadersGraph the judge
-# embeds with (https://github.com/actions/runner-images/issues/14380); a beta,
-# its release candidate and the release are builds of one version
-# (https://developer.apple.com/news/releases/), all `platform.platform()` gives
-SYSTEM = Path("/System/Library/CoreServices/SystemVersion.plist")
 
 # what a DISSENT means, beside the groups it names
 DISSENT = "FAD significantly favours base on its own test in each group named, under the guard's margin, so none fails."
@@ -72,11 +67,21 @@ def batch_key(root, paired, sent, code):
     return sha256(json.dumps({"paired": sorted(paired), "takes": takes, "judge": judge}, sort_keys=True).encode())
 
 
+def system():
+    """macOS's version, build and Rapid Security Response (`sw_vers(1)`): its
+    MetalPerformanceShadersGraph embeds a take
+    (https://github.com/actions/runner-images/issues/14380), and a beta, its
+    release candidate and the release are builds of one version
+    (https://developer.apple.com/news/releases/), which is all
+    `platform.platform()` gives."""
+    return subprocess.run(["/usr/bin/sw_vers"], check=True, capture_output=True, text=True).stdout
+
+
 def environment():
     """The system, the Python and every package the judge runs on, which
     compute its numbers as much as its model does: a macOS update, a lock bump,
     or a venv built on another Python, keys new caches and new verdicts."""
-    return [SYSTEM.read_text(), platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
+    return [system(), platform.python_version(), *sorted(f"{d.metadata['Name'].lower()}=={d.version}" for d in distributions())]
 
 
 def verdict_key(key, installed):
