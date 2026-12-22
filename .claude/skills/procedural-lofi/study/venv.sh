@@ -6,12 +6,12 @@
 #
 #   venv.sh PROJECT
 #
-# Each is a project of its own, since the three need different Pythons and
-# torches, and a bump of one lock mustn't key another's measures anew. Each
-# lock's bytes get a venv of their own, so worktrees on two locks never sync
-# one venv under each other's run; runs on one lock may share it, since uv
-# locks a venv while it installs (https://docs.astral.sh/uv/concepts/cache/,
-# "Cache safety"). Its packages are cloned from uv's cache
+# Each is a project of its own, since they need different Pythons, and a bump
+# of one lock mustn't key another's measures anew. Each lock's bytes get a venv
+# of their own, so worktrees on two locks never sync one venv under each
+# other's run; runs on one lock may share it, since uv locks a venv while it
+# installs (https://docs.astral.sh/uv/concepts/cache/, "Cache safety"). Its
+# packages are cloned from uv's cache
 # (https://docs.astral.sh/uv/reference/cli/, `--link-mode`), so another lock's
 # venv costs little disk; it stays until removed by hand.
 set -euo pipefail

@@ -21,6 +21,9 @@ dependencies = [
 
 [tool.uv]
 package = false
+# the one platform the judge runs on, its tests in CI included, so the lock
+# holds no other's packages
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
 # builds encodec, progressbar and wget, which have no wheel
 build-constraint-dependencies = [
     { requirement = "setuptools==84.2.1", hashes = [

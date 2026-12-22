@@ -4,24 +4,19 @@
 [project]
 name = "split"
 version = "0"
-# the newest torch 2.0.1 has wheels for (https://pypi.org/pypi/torch/2.0.1/json)
-requires-python = "==3.11.*"
+requires-python = "==3.14.*"
 dependencies = [
-    "torch==2.0.1",
-    "torchaudio==2.0.2",
     "demucs==4.0.1",
-    "soundfile==0.12.1",
-    "numpy<2",
-    # torch 2.0.1 reads `packaging` from pkg_resources when packaging isn't
-    # installed (https://github.com/pytorch/pytorch/blob/v2.0.1/torch/torch_version.py#L22-L28),
-    # which demucs's einops reaches by comparing torch's version
-    # (https://github.com/arogozhnikov/einops/blob/v0.8.2/einops/_torch_specific.py#L108);
-    # observed: without it, `ModuleNotFoundError: No module named 'pkg_resources'`
-    "packaging==26.4",
+    "soundfile==0.14.0",
+    "torch==2.14.1",
+    "torchaudio==2.11.0",
 ]
 
 [tool.uv]
 package = false
+# the one platform the study runs on (`separate.DEVICE`), so the lock holds no
+# other's packages
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
 # builds demucs, which has no wheel
 build-constraint-dependencies = [
     { requirement = "setuptools==84.2.1", hashes = [
