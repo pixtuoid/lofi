@@ -37,4 +37,4 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 
 The review only reads, so the author runs each item here the diff touches and writes its result, for the head it ran at, into the PR body; the `/pixtuoid-dev:local-review` skill runs them.
 
-- **`lofi_bench`**: a change on `Performance::render`'s path runs it natively and on wasm, and its result names the machine and the numbers.
+- **Render cost**: for a change on `Performance::render`'s path, the body either says that CodSpeed's check stands in for `lofi_bench`, on [AGENTS.md](AGENTS.md#workflow)'s terms, or gives the result of `lofi_bench` run natively and on wasm, with the machine and the numbers. A release PR always gives the result, since rises too small to fail the check add up.
