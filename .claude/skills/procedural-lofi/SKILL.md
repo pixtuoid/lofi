@@ -208,8 +208,8 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
    scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
    or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
-   the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo
-   (`~/Developer/pixtuoid/lofi-listen/<change>`), and `ab_judge.py` gates the pair (its header holds FAD's blind
+   the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo,
+   and `ab_judge.py` gates the pair (its header holds FAD's blind
    spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
    REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
    `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
