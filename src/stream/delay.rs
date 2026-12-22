@@ -133,7 +133,7 @@ mod tests {
     #[test]
     fn an_out_of_range_delay_reads_at_the_nearest_end() {
         let max = 32.0;
-        let input = crate::stream::burst_then_silence(0);
+        let input = crate::dsp::burst_then_silence(0);
         let read = |d: f64| {
             let mut buf = input.clone();
             DelayLine::new(max).process(&mut buf, |_| d);
@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn a_line_rests_once_its_input_has_passed() {
         let mut line = DelayLine::new(32.0);
-        let mut burst = crate::stream::burst_then_silence(1);
+        let mut burst = crate::dsp::burst_then_silence(1);
         let (first, rest) = burst.split_at_mut(1);
         line.process(first, |_| 32.0);
         assert!(!line.at_rest());
@@ -170,7 +170,7 @@ mod tests {
     #[test]
     fn a_modulated_delay_is_chunk_invariant() {
         let sr = f64::from(SAMPLE_RATE);
-        crate::stream::assert_chunk_invariant(
+        crate::dsp::assert_chunk_invariant(
             1,
             || DelayLine::new(32.0),
             |line, buf| {

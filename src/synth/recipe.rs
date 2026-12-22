@@ -1,6 +1,6 @@
 //! The lane recipe both chains read.
 
-use super::voices::{ChordTone, chord, drum_hit, ep_pluck_vel};
+use super::voices::{ChordTone, chord, drum_hit};
 use super::{NoteVoice, SR, bar_onset, onset};
 use crate::compose::{Hit, Kit, Lane, Note, Score, kicks};
 use crate::dsp::NoiseStream;
@@ -11,7 +11,7 @@ pub(crate) struct Sound {
     pub(crate) pad: PadTone,
     pub(crate) chord: ChordTone,
     pub(crate) sparkle: NoteRecipe,
-    pub(crate) keys: NoteRecipe,
+    pub(crate) comp: NoteRecipe,
     pub(crate) bass: NoteRecipe,
     pub(crate) drums: HitRecipe,
     pub(crate) bed: Bed,
@@ -109,14 +109,14 @@ pub(crate) fn part(score: &Score, lane: Lane) -> Part<'_> {
         },
         Lane::Sparkle => Part::Notes {
             events: &score.sparkle,
-            voice: score.lead_voice.voice(),
+            voice: score.lead_instrument.voice(),
             recipe: |sound| sound.sparkle,
             sound,
         },
-        Lane::Keys => Part::Notes {
-            events: &score.keys,
-            voice: ep_pluck_vel,
-            recipe: |sound| sound.keys,
+        Lane::Comp => Part::Notes {
+            events: &score.comp,
+            voice: score.comp_instrument.voice(),
+            recipe: |sound| sound.comp,
             sound,
         },
         Lane::Bass => Part::Notes {
@@ -206,6 +206,47 @@ mod tests {
                         assert_eq!(ducks, kicks, "{style:?} seed {seed}");
                     }
                 }
+            }
+        }
+    }
+
+    /// The lead and the comp play each note on the instrument their song drew,
+    /// whichever their pool holds.
+    #[test]
+    fn a_part_plays_its_songs_instrument() {
+        use crate::compose::{Instrument, compose};
+        use crate::dsp::SAMPLE_RATE;
+        let plays = |score: &Score, lane, instrument: Instrument| {
+            let part = part(score, lane);
+            let Part::Notes { events, .. } = part else {
+                panic!("{lane:?} plays notes");
+            };
+            let n = events.first().expect("the song plays its part");
+            let (played, _) = part.note(0, &mut NoiseStream::new(0), SAMPLE_RATE);
+            played == instrument.voice()(n.midi, n.dur, n.vel, SAMPLE_RATE)
+        };
+        for style in crate::style::STYLES {
+            for &(instrument, _) in style.writing.lead.instruments {
+                let score = Score {
+                    lead_instrument: instrument,
+                    ..compose(style, 0)
+                };
+                let lane = Lane::Sparkle;
+                assert!(
+                    plays(&score, lane, instrument),
+                    "{style:?}'s {lane:?} left its {instrument:?}"
+                );
+            }
+            for &(instrument, _) in style.writing.comp.instruments {
+                let score = Score {
+                    comp_instrument: instrument,
+                    ..compose(style, 0)
+                };
+                let lane = Lane::Comp;
+                assert!(
+                    plays(&score, lane, instrument),
+                    "{style:?}'s {lane:?} left its {instrument:?}"
+                );
             }
         }
     }

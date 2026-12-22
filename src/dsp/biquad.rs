@@ -1,4 +1,5 @@
-//! The lane chains' filters, Butterworth slopes and the cookbook's band-pass:
+//! The lane chains' and the voices' filters, Butterworth slopes and the
+//! cookbook's band-pass:
 //! causal, so nothing rings before an onset. `dsp`'s public brickwalls keep
 //! their output: pixtuoid's foley hears it.
 
@@ -61,7 +62,7 @@ impl Biquad {
         let (mut x1, mut x2, mut y1, mut y2) = (self.x1, self.x2, self.y1, self.y2);
         for v in buf {
             let x0 = *v;
-            *v = super::flush(
+            *v = crate::dsp::flush(
                 self.b0 * x0 + self.b1 * x1 + self.b2 * x2 - self.a1 * y1 - self.a2 * y2,
             );
             (x2, x1, y2, y1) = (x1, x0, y1, *v);
@@ -312,7 +313,7 @@ mod tests {
         // long enough for the head bump, the chain's slowest section, to reach
         // the subnormal range
         let mut cascade = cookbook_bandpass(60.0, 120.0, SAMPLE_RATE);
-        let mut burst = crate::stream::burst_then_silence(10);
+        let mut burst = crate::dsp::burst_then_silence(10);
         let (first, rest) = burst.split_at_mut(1);
         cascade.process(first);
         assert!(!cascade.at_rest());
@@ -323,12 +324,12 @@ mod tests {
     #[test]
     fn a_cascade_is_chunk_invariant() {
         // the chain's slowest section, the head bump, and its steepest slope
-        crate::stream::assert_chunk_invariant(
+        crate::dsp::assert_chunk_invariant(
             1,
             || cookbook_bandpass(60.0, 120.0, SAMPLE_RATE),
             Cascade::process,
         );
-        crate::stream::assert_chunk_invariant(
+        crate::dsp::assert_chunk_invariant(
             1,
             || butter_lowpass(6500.0, 4, SAMPLE_RATE),
             Lowpass::process,
