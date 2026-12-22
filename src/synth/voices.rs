@@ -1370,8 +1370,8 @@ mod tests {
     }
 
     /// A piano's strings are stiff, so its partials stretch sharp of the
-    /// harmonics, as [`PIANO_B`] sets: its 6th peaks within a cent of there, a
-    /// fifteenth of its stretch from the harmonic.
+    /// harmonics, as [`PIANO_B`] sets: its 6th peaks within a cent of there,
+    /// and not at the harmonic.
     #[test]
     fn a_piano_partial_sounds_stretched_by_its_strings_stiffness() {
         const C3: u8 = 48;
@@ -1381,6 +1381,10 @@ mod tests {
         let harmonic = PARTIAL * f64::from(midi_freq(f32::from(C3)));
         let b = f64::from(PIANO_B);
         let stretch = 1200.0 * (1.0 + b * PARTIAL * PARTIAL).sqrt().log2();
+        assert!(
+            stretch > CENTS,
+            "stretched {stretch:.2} cents, none to tell"
+        );
         // from a stretch below the harmonic to one past the stretched partial,
         // so a peak at either lies inside the search
         let got = peak_cents(&note, harmonic, (-stretch, 2.0 * stretch));
@@ -1419,9 +1423,9 @@ mod tests {
     /// lose (<https://ccrma.stanford.edu/~jos/pasp/Coupled_Strings.html>),
     /// read at its fundamental: its prompt sound over its first half second,
     /// where the aftersound under it barely lifts the fall, and its aftersound
-    /// once the prompt sound is some thirty dB under it. A rate within
+    /// once the prompt sound has fallen far under it. A rate within
     /// [`FALL_HEARD`] of its target passes; a note falling at one rate, as a
-    /// lone mode does, fails.
+    /// lone mode does, or whose two stages the spans blend, fails.
     #[test]
     fn a_piano_note_falls_at_its_set_rates() {
         const C4: u8 = 60;
