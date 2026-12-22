@@ -6,8 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompPart, Density, Grooves, GuitarPart, HIPHOP_GROOVES, HarmonyStyle,
-    Instrument, KeysPart, Kit, Lane, LeadStyle, SLEEP_GROOVE, Spread, Voicing, Writing,
+    BassLine, BassStyle, CompPart, Density, FormStyle, Grooves, GuitarPart, HIPHOP_GROOVES,
+    HarmonyStyle, Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, SLEEP_GROOVE,
+    Spread, Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -122,6 +123,23 @@ pub(crate) static HIPHOP: Style = Style {
             hat_fall: Spread::between(0.63, 1.08),
             hat_band: Spread::between(0.41, 1.32),
         }),
+        form: FormStyle {
+            // an intro may open on a "melodic fragment" (Fields-Meyer 2025,
+            // p.140), practitioners bring in "one element at a time for four
+            // or eight bar phrases"
+            // (<https://www.native-instruments.com/blogs/blog/lo-fi-hip-hop-beats>),
+            // and LOFI-BIBLE R11's lead stems enter on a phrase's line, most
+            // often a phrase after the beat (opinion)
+            lead_entries: &[
+                (LeadEntry::Intro, 1),
+                (LeadEntry::Body(0), 1),
+                (LeadEntry::Body(PHRASE_BARS / 2), 1),
+                (LeadEntry::Body(PHRASE_BARS), 2),
+            ],
+            // most of LOFI-BIBLE R11's lead stems play less of the body than a
+            // late entry alone leaves, so most songs rest it too (opinion)
+            lead_rest_p: 0.75,
+        },
     },
     sound: Sound {
         pad: PadTone {
@@ -206,6 +224,14 @@ pub(crate) static SLEEP: Style = Style {
         bass: BassStyle::Pedal,
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
+        // the lead plays wherever its keys play: the lead-stem read behind
+        // hiphop's can't read this playlist's (LOFI-BIBLE R11), and the judge
+        // scores this lead ahead of hiphop's entries and rests (the PR that
+        // set these holds the run)
+        form: FormStyle {
+            lead_entries: &[(LeadEntry::Intro, 1)],
+            lead_rest_p: 0.0,
+        },
     },
     sound: Sound {
         pad: PadTone {
@@ -254,3 +280,15 @@ pub(crate) static SLEEP: Style = Style {
         [0.6594, 0.7179],
     ],
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_style_prints_its_name() {
+        for style in STYLES {
+            assert_eq!(format!("{style:?}"), style.name);
+        }
+    }
+}

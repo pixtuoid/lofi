@@ -65,12 +65,14 @@ api-check: _api-nightly
 _api-nightly:
     rustup toolchain install {{ API_NIGHTLY }} --profile minimal --no-self-update
 
-# Every failing test binary, not only the first, and the doctests even then
+# Every failing test, not only the first, and even then the doctests, which
+# nextest doesn't run (https://nexte.st/docs/running/)
+[doc('Run every test under cargo-nextest, then the doctests')]
 test:
     #!/usr/bin/env bash
     set -uo pipefail
     failed=0
-    cargo test --all-targets --no-fail-fast || failed=1
+    cargo nextest run --all-targets --no-fail-fast || failed=1
     cargo test --doc || failed=1
     exit "$failed"
 
@@ -87,12 +89,12 @@ wasm:
     cargo clippy --lib --example lofi_bench --target wasm32-unknown-unknown -- -D warnings
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --lib --example lofi_bench --target wasm32-unknown-unknown
 
-# A job blocks a merge only through ci-gate's needs (`coverage` is advisory)
+# A job blocks a merge only through ci-gate's needs
 [doc('Check ci-gate needs every gating job')]
 ci-gate-needs:
     #!/usr/bin/env bash
     set -euo pipefail
-    jobs=$(yq '.jobs | keys | .[] | select(. != "ci-gate" and . != "coverage")' .github/workflows/ci.yml | sort)
+    jobs=$(yq '.jobs | keys | .[] | select(. != "ci-gate")' .github/workflows/ci.yml | sort)
     needs=$(yq '.jobs["ci-gate"].needs[]' .github/workflows/ci.yml | sort)
     if [ "$jobs" != "$needs" ]; then
         # a workflow command, which runs "sent to the runner over `stdout`" and which

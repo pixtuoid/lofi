@@ -11,7 +11,7 @@ concurrency:
   # a main push in its own group, never cancelled: in a shared one, "any
   # existing pending job or workflow in the same concurrency group will be
   # canceled" (https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency),
-  # so back-to-back merges would cancel each other's ci-gate and coverage upload
+  # so back-to-back merges would cancel each other's ci-gate
   group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -76,7 +76,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-latest, windows-latest]
+        # Two-step CI (https://docs.mergify.com/merge-queue/two-step/): macOS
+        # jobs "may take longer to start"
+        # (https://docs.github.com/en/actions/reference/limits), so a PR's own
+        # pushes leave it to the queue's draft PR. A release PR never queues,
+        # and release-plz.yml publishes without waiting for main's run.
+        runner: ${{ fromJSON((github.event_name == 'push' || startsWith(github.head_ref, 'mergify/merge-queue/') || startsWith(github.head_ref, 'release-plz-')) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
@@ -88,7 +93,7 @@ jobs:
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          tools: just
+          tools: just aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
 
   # so a toolchain bump can't raise the real floor under the declared one
@@ -208,30 +213,6 @@ jobs:
             exit 1
           fi
           "$RUNNER_TEMP/modal/bin/modal" run ".claude/skills/procedural-lofi/judge/modal_judge.py::$ENTRY"
-
-  # Advisory, so not in ci-gate: `test` already gates the same suite.
-  coverage:
-    runs-on: ubuntu-latest
-    # twice the slowest run, which the commit that set it records
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pixtuoid/.github/.github/actions/setup-rust@main
-        with:
-          components: llvm-tools-preview
-      - uses: pixtuoid/.github/.github/actions/setup-tools@main
-        with:
-          tools: aqua:taiki-e/cargo-llvm-cov
-      - run: cargo llvm-cov --all-targets --codecov --output-path codecov.json
-      - uses: pixtuoid/.github/.github/actions/upload-codecov@main
-        with:
-          file: codecov.json
-          flag: unit
 
   # The one ci.yml check the ruleset and the org's queue require, so a job
   # change needs no edit to either.

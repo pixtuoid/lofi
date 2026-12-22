@@ -88,7 +88,30 @@ mod tests {
         stem_pad, stem_sparkle,
     };
     use super::whole::texture_bed;
+    use super::{env_ar, place, samples_at};
     use crate::dsp::NoiseStream;
+
+    /// A note fades in over its attack and out over its release, or it
+    /// starts at full level and ends on a click.
+    #[test]
+    fn a_note_fades_in_over_its_attack_and_out_over_its_release() {
+        let (n, sr, attack_s, release_s) = (1000, 1000, 0.1, 0.2);
+        let env = env_ar(n, attack_s, release_s, sr);
+        let [attack, release] = [attack_s, release_s].map(|s| samples_at(s, sr));
+        let halfway = [attack / 2, n - release / 2].map(&env);
+        assert_eq!(
+            (env(0), halfway, env(attack), env(n - release)),
+            (0.0, [0.5; 2], 1.0, 1.0)
+        );
+    }
+
+    /// A lane's notes overlap, so each adds to what the buffer holds.
+    #[test]
+    fn a_placed_snippet_adds_into_the_buffer() {
+        let mut buf = [1.0; 2];
+        place(&mut buf, &[1.0, 2.0, 3.0], 0.0, 0.5);
+        assert_eq!(buf, [1.5, 2.0]);
+    }
 
     #[test]
     fn every_buffer_is_finite_and_peak_bounded() {
