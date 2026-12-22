@@ -75,7 +75,7 @@ impl Shifter {
         second.process(side);
         for (real, &imag) in side.iter_mut().zip(&self.imag) {
             let imag = std::mem::replace(&mut self.late, imag);
-            let (sin, cos) = super::turn(SHIFT_HZ, self.frame, self.sr).sin_cos();
+            let (sin, cos) = super::phase(SHIFT_HZ, self.frame, self.sr).sin_cos();
             *real = *real * cos - imag * sin;
             self.frame += 1;
         }
@@ -132,8 +132,9 @@ mod tests {
         for hz in [50.0, 1000.0, 15_000.0] {
             let mut side: Vec<f64> = (0..turn_len() / 2).map(|k| tone(hz, 0.0, k)).collect();
             Shifter::new(SAMPLE_RATE).process(&mut side);
-            // past the pair's settling, each half second a whole number of
-            // the tone's periods, so its power is the tone's half
+            // past the pair's settling, each half second within a twentieth
+            // of a whole number of the shifted tone's periods, so its power
+            // is the tone's half
             for got in side[window..].chunks_exact(window) {
                 let power = got.iter().map(|x| x * x).sum::<f64>() / window as f64;
                 let db = 10.0 * (power / 0.5).log10();

@@ -183,6 +183,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
 | lane gains, mix level      | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |
+| a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB`; `stream::shifter::SHIFT_HZ` |
 | song form (intro, sections, outro, edges) | `compose::form`'s consts; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | see the checklist below                                  |
 

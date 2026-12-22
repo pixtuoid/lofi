@@ -269,8 +269,8 @@ impl Plate {
         }
         let leaving = self.halves.each_ref().map(Half::leaving);
         // a quadrature pair, "to decrease the correlation" between the halves
-        let turn = super::turn(LFO_HZ, self.frame, self.sr);
-        let lfo = [turn.sin(), turn.cos()];
+        let phase = super::phase(LFO_HZ, self.frame, self.sr);
+        let lfo = [phase.sin(), phase.cos()];
         let (decay, dd2) = (self.decay, self.decay_diffusion_2);
         for (h, half) in self.halves.iter_mut().enumerate() {
             let fed = x + decay * leaving[1 - h];

@@ -31,6 +31,6 @@ fn gain_of_db(db: f64) -> f64 {
 /// The phase in radians, within one cycle, of a sine at `hz` `n` frames into a
 /// song at `sr`: counted in f64 and reduced to a cycle, since `n` passes
 /// f32's exact integers within minutes at a high rate.
-fn turn(hz: f64, n: u64, sr: u32) -> f64 {
+fn phase(hz: f64, n: u64, sr: u32) -> f64 {
     std::f64::consts::TAU * (hz * n as f64 / f64::from(sr)).fract()
 }

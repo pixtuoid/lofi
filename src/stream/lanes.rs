@@ -54,9 +54,9 @@ pub(crate) const FILTERED_HZ: f32 = 800.0;
 /// is opinion: no measurement or LISTEN set it.
 const BED_CROSSFADE_S: f32 = 0.03;
 
-/// [`turn`](super::turn) for an f32 voice, reduced before it narrows.
+/// [`phase`](super::phase) for an f32 voice, reduced before it narrows.
 fn phase(hz: f32, n: usize, sr: u32) -> f32 {
-    super::turn(f64::from(hz), n as u64, sr) as f32
+    super::phase(f64::from(hz), n as u64, sr) as f32
 }
 
 /// One lane's chain for one song, from the song's first frame.
@@ -781,7 +781,7 @@ mod tests {
     use super::*;
     use crate::Controls;
     use crate::compose::{DrumKind, Hit, Kit, spans_a_form};
-    use crate::dsp::{SAMPLE_RATE, band_energy_share};
+    use crate::dsp::{SAMPLE_RATE, band_energy_share, power};
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
     use crate::synth::{WOW, part};
@@ -1235,19 +1235,13 @@ mod tests {
             side.extend_from_slice(&room.side.out);
         }
         // the hum's own bin over the take
-        let hum = |x: &[f64]| {
-            let w = TAU * f64::from(HUM_HZ) / f64::from(sr);
-            let (re, im) = (x.iter().enumerate()).fold((0.0, 0.0), |(re, im), (n, &v)| {
-                (re + v * (w * n as f64).cos(), im - v * (w * n as f64).sin())
-            });
-            10.0 * f64::hypot(re, im).powi(2).log10()
-        };
+        let hum = |x: &[f64]| 10.0 * power(x, sr, f64::from(HUM_HZ)).log10();
         let under = hum(&bed) - hum(&side);
         assert!(under > 30.0, "the side hums {under:.1} dB under the bed");
         // the hiss's power, its first difference's, which the hum's 90 Hz
         // barely reaches
-        let power = |x: &[f64]| x.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f64>();
-        let level = 10.0 * (power(&side) / power(&bed)).log10();
+        let hiss = |x: &[f64]| x.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f64>();
+        let level = 10.0 * (hiss(&side) / hiss(&bed)).log10();
         assert!(
             level.abs() < 0.5,
             "the side hisses {level:.2} dB off the bed"

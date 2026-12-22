@@ -1,5 +1,5 @@
 //! The lane chains' and the voices' filters, Butterworth slopes and the
-//! cookbook's band-pass:
+//! cookbook's band-pass, and the side shifter's all-pass chains:
 //! causal, so nothing rings before an onset. `dsp`'s public brickwalls keep
 //! their output: pixtuoid's foley hears it.
 
