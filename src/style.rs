@@ -230,3 +230,15 @@ pub(crate) static SLEEP: Style = Style {
         [0.6594, 0.7179],
     ],
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_style_prints_its_name() {
+        for style in STYLES {
+            assert_eq!(format!("{style:?}"), style.name);
+        }
+    }
+}
