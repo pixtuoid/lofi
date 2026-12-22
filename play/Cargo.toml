@@ -10,6 +10,7 @@ workspace = true
 [dependencies]
 anyhow        = "1"
 clap          = { version = "4", features = ["derive"] }
+fastrand      = "2"
 pixtuoid-lofi = { path = ".." }
 # its playback half alone: no decoder and no recorder
 rodio         = { version = "0.23", default-features = false, features = ["playback"] }

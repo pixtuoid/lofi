@@ -3,7 +3,7 @@
 //! your own program is to play some.
 
 use std::sync::mpsc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use std::{iter, process};
 
 use anyhow::Context as _;
@@ -56,6 +56,12 @@ enum Mood {
 }
 
 impl Args {
+    /// The seed asked for, or one drawn afresh, a u32 so that it is short to
+    /// copy.
+    fn seed(&self) -> u64 {
+        self.seed.unwrap_or_else(|| fastrand::u32(..).into())
+    }
+
     /// The same choices as lofi knows them.
     fn controls(&self) -> Controls {
         let daylight = match self.style {
@@ -102,10 +108,7 @@ fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let speakers =
         open_speakers().context("couldn't open any speakers or headphones to play through")?;
-    let seed = match args.seed {
-        Some(seed) => seed,
-        None => SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
-    };
+    let seed = args.seed();
     println!("{}", args.playing(seed));
     let music = Performance::new(seed, args.controls());
     play(music, speakers.mixer(), speakers.config().channel_count());
@@ -119,13 +122,18 @@ fn open_speakers() -> Result<MixerDeviceSink, DeviceSinkError> {
     let speakers = || {
         DeviceSinkBuilder::from_default_device().map(|s| s.with_error_callback(on_speaker_error))
     };
-    speakers()?.open_stream().or_else(|_| {
+    match speakers()?.open_stream() {
         // AirPods refuse the buffer rodio asks for, so with one of their own
         // size (https://github.com/RustAudio/rodio/issues/949)
-        speakers()?
-            .with_buffer_size(BufferSize::Default)
-            .open_stream()
-    })
+        Err(DeviceSinkError::BuildError(error))
+            if error.kind() == CpalErrorKind::UnsupportedConfig =>
+        {
+            speakers()?
+                .with_buffer_size(BufferSize::Default)
+                .open_stream()
+        }
+        opened => opened,
+    }
 }
 
 /// Ends the player when its speakers stop, unplugged for one, and says so.
@@ -219,6 +227,12 @@ mod tests {
 
     fn args(flags: &[&str]) -> Args {
         Args::parse_from([&["pixtuoid-lofi-play"], flags].concat())
+    }
+
+    #[test]
+    fn each_run_that_names_no_seed_plays_songs_of_its_own() {
+        let args = args(&[]);
+        assert_ne!(args.seed(), args.seed());
     }
 
     #[test]
