@@ -9,9 +9,7 @@ use std::ops::Range;
 use std::thread;
 
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{
-    self, LUFS_SEEDS, Lane, Stems, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD,
-};
+use pixtuoid_lofi::audition::{self, LUFS_SEEDS, Lane, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 
 use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, STYLES, Tier, heard_score, lane_gains};
@@ -150,16 +148,14 @@ fn plate() {
     }
 }
 
-/// How far under `lane`'s dry stem its plate return at unity reads on the
-/// fold, over `seed`'s first song's second phrase, the first one its own tails
-/// ring into.
+/// How far under `lane` as its song plays it its plate return at unity reads
+/// on the fold, over `seed`'s first song's second phrase, the first one its
+/// own tails ring into.
 fn unity_gap(batch: &Batch, seed: u64, lane: Lane) -> f64 {
-    let mut stems = Stems::default();
-    batch.perform_with(seed, |performance, out| stems.render(performance, out));
-    let dry = &stems.lanes()[lane as usize];
-    let score = heard_score(seed, 0, batch.controls());
-    let wet = audition::fold(&audition::plate_return(seed, 0, batch.controls(), dry));
+    let controls = batch.controls();
+    let score = heard_score(seed, 0, controls);
     let phrase = audition::samples_at(score.phrase_secs(), SAMPLE_RATE);
+    let (dry, wet) = audition::lane_and_return(seed, 0, controls, lane, 2 * phrase);
     let second = phrase..2 * phrase;
-    mono_lufs(&dry[second.clone()]) - mono_lufs(&wet[second])
+    mono_lufs(&dry[second.clone()]) - mono_lufs(&audition::fold(&wet)[second])
 }
