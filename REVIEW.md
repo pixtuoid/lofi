@@ -18,7 +18,7 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 - Anything a [`ci.yml`](.github/workflows/ci.yml) job gates, compiling included; pure style.
 - Behavior documented where it is constrained: read the item's doc comment and the comments on the lines it governs first.
 - Speculative defense in depth where a primary defense holds; risks that need unreachable preconditions.
-- Runtime cost off `Performance::render`'s path, unless measurable. `render` runs for as long as the listener plays, so a cost on its path is flagged against CodSpeed's comparison and `examples/lofi_bench.rs`'s per-chunk and mean-CPU gates.
+- Runtime cost off `Performance::render`'s path, unless measurable. `render` runs for as long as the listener plays, so a cost on its path is flagged against `examples/lofi_bench.rs`'s per-chunk and mean-CPU gates.
 
 ## Correctness
 
@@ -37,4 +37,4 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 
 The review only reads, so the author runs each item here the diff touches and writes its result, for the head it ran at, into the PR body; the `/pixtuoid-dev:local-review` skill runs them.
 
-- **Render cost**: a change on `Performance::render`'s path needs its head's `CodSpeed Performance Analysis` check to pass having compared every benchmark with main, none of them new, skipped or acknowledged. Whoever queues the PR reads that off the check, which this review can't, so a body that doesn't mention it is no finding. Without it, and on a release PR always, since rises too small to fail the check add up, the author runs `lofi_bench` natively and on wasm, and its result names the machine and the numbers.
+- **Render cost**: for a change on `Performance::render`'s path, the body either says that CodSpeed's check stands in for `lofi_bench`, on [AGENTS.md](AGENTS.md#workflow)'s terms, or gives the result of `lofi_bench` run natively and on wasm, with the machine and the numbers. A release PR always gives the result, since rises too small to fail the check add up.

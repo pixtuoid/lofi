@@ -3,8 +3,9 @@ name: codspeed
 # Compares what `Performance::render` costs on a PR with what it costs on main.
 # CodSpeed counts instructions and simulates the cache
 # (https://codspeed.io/docs/instruments/cpu), where a shared runner's clock
-# moves with the CPU it draws. REVIEW.md's Must-run says what a PR owes when
-# the check doesn't pass.
+# moves with the CPU it draws
+# (https://codspeed.io/docs/instruments/cpu/regression-causes#ci-runner-variability).
+# AGENTS.md's Workflow says when the check stands in for `lofi_bench`.
 on:
   # A PR is compared with the latest base commit that has a run
   # (https://codspeed.io/docs/features/understanding-the-metrics#pull-request),
@@ -46,8 +47,10 @@ jobs:
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       # At the lockfile's version, which its compat crate shares: it sets the
-      # build's flags, so a version of its own would move the count between a
-      # PR's run and main's.
+      # build's flags
+      # (https://github.com/CodSpeedHQ/codspeed-rust/blob/v6.1.0/crates/cargo-codspeed/src/build.rs#L203-L254),
+      # so a version of its own could move the count between a PR's run and
+      # main's.
       - run: |
           set -euo pipefail
           version=$(cargo metadata --format-version 1 --locked |
