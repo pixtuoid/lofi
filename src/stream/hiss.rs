@@ -54,10 +54,10 @@ fn bessel_i0(x: f64) -> f64 {
 /// (<https://www.dspguide.com/ch16/2.htm>), under the Kaiser window as NumPy
 /// defines it
 /// (<https://numpy.org/doc/stable/reference/generated/numpy.kaiser.html>) in
-/// place of its Blackman one. The taps sum to 1, unity gain at DC, which
-/// absorbs the window's `1/I₀(β)`. The order solves [`KAISER_ORDER_SLOPE`]'s
-/// formula for [`STOPBAND_DB`], rounded up to even so the kernel has a centre
-/// tap.
+/// place of the equation's Blackman one. The taps sum to 1, unity gain at DC,
+/// which absorbs the window's `1/I₀(β)`. The order solves
+/// [`KAISER_ORDER_SLOPE`]'s formula for [`STOPBAND_DB`], rounded up to even so
+/// the kernel has a centre tap.
 pub(crate) fn kernel(corner_hz: f32, sr: u32) -> Vec<f64> {
     let rate = f64::from(sr);
     let width = TRANSITION_HZ / (rate / 2.0);
