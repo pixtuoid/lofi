@@ -30,5 +30,5 @@ files=()
 while IFS= read -r file; do
     files+=("$refs/audio/$file")
 done < <(python3 -I -c 'import json, sys; print("\n".join(t["file"] for t in json.load(open(sys.argv[1]))["tracks"]))' "$refs/manifest.json")
-"$HOME/.cache/lofi-judge/bin/python" -I timbre.py "$out/timbre.json" "${files[@]}"
+"$("$here/venv.sh" "$here/../judge/judge-requirements.txt")" -I timbre.py "$out/timbre.json" "${files[@]}"
 python3 -I scorecard.py targets "$style" "$out"

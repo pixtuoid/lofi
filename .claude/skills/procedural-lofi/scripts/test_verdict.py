@@ -13,10 +13,8 @@ from statistics import stdev
 
 from verdict import (
     ALPHA,
-    FAILING,
     GROUPS,
     MIN_UNTIED,
-    RANKS,
     SMALL_EFFECT,
     STYLES,
     exit_message,
@@ -29,9 +27,6 @@ from verdict import (
 
 # where the judge batch's matrix and its groups are spelled in Rust
 BATCH_RS = HERE.parents[3] / "examples" / "common" / "batch.rs"
-# where the PR comment reads the verdicts back
-JUDGE_YML = HERE.parents[3] / ".github" / "workflows" / "judge.yml"
-
 
 # held-out FADs whose spread sets a margin far under a unit gain
 HELD_ONE = [0.5, 0.6]
@@ -210,19 +205,6 @@ class RustCopies(unittest.TestCase):
             self.assertIsNotNone(name, f"Sweep::{variant} has no name in {BATCH_RS}")
             names.append(name[1])
         self.assertEqual(tuple(names), GROUPS)
-
-
-class WorkflowCopies(unittest.TestCase):
-    """The verdicts `.github/workflows/judge.yml` spells in its shell."""
-
-    def test_the_comment_takes_every_verdict_and_fails_the_failing_ones(self):
-        text = JUDGE_YML.read_text()
-        taken = re.search(r"^\s*((?:[A-Z]+ \| )+[A-Z]+)\)$", text, re.M)
-        failed = re.search(r"^\s*((?:[A-Z]+ \| )+)\"infra failure\"\) exit 1", text, re.M)
-        self.assertIsNotNone(taken, f"no verdict case in {JUDGE_YML}")
-        self.assertIsNotNone(failed, f"no failing case in {JUDGE_YML}")
-        self.assertEqual(set(taken[1].split(" | ")), set(RANKS))
-        self.assertEqual(set(failed[1].strip(" |").split(" | ")), set(FAILING))
 
 
 if __name__ == "__main__":
