@@ -3,11 +3,13 @@
 [project]
 name = "analyze"
 version = "0"
-# the newest the basic-pitch pin runs on: past it, on a Mac, it needs
-# tensorflow-macos<2.15.1 (https://pypi.org/pypi/basic-pitch/0.4.0/json), whose
-# newest has wheels up to cp311 (https://pypi.org/pypi/tensorflow-macos/2.15.0/json)
-requires-python = "==3.11.*"
+# the newest coremltools, which runs basic-pitch's model on a Mac, has a wheel
+# for (https://pypi.org/pypi/coremltools/9.0/json)
+requires-python = "==3.13.*"
 dependencies = [
+    # what lv-chordia's pydub imports, which Python 3.13 dropped
+    # (https://docs.python.org/3/whatsnew/3.13.html, "PEP 594")
+    "audioop-lts",
     "basic-pitch",
     "beat-this",
     "librosa",
@@ -29,3 +31,7 @@ environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
 # (https://github.com/pypa/setuptools/blob/main/NEWS.rst, "v82.0.0"); 0.4.3
 # changes only that (https://github.com/bmcfee/resampy/blob/main/docs/changes.rst)
 override-dependencies = ["resampy>=0.4.3"]
+# basic-pitch 0.4.0 also names a TensorFlow with no wheel past Python 3.11
+# (https://github.com/spotify/basic-pitch/issues/203), for a model of another
+# format than the one it runs on a Mac
+exclude-dependencies = ["tensorflow-macos"]
