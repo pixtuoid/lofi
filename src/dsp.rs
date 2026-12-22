@@ -1,13 +1,71 @@
 //! Minimal DSP kernel for the procedural synth — brickwall band filters,
 //! spectral-envelope noise shaping, its spectral measures, and a deterministic
-//! noise stream. The filters take a whole buffer — one voice's note, one foley
-//! one-shot — never a stream, so none runs per audio frame.
+//! noise stream. Its FFT filters take a whole buffer — one voice's note, one
+//! foley one-shot — never a stream, so none runs per audio frame.
 //! Dependency-free on purpose: a consumer's wasm ships this module, and an FFT
 //! crate is a download every visitor pays.
+
+pub(crate) mod biquad;
 
 /// The one sample rate every buffer this crate makes or measures uses
 /// (CD-standard mono).
 pub const SAMPLE_RATE: u32 = 44_100;
+
+/// Below this a feedback state is silence: "a number whose absolute value is
+/// below 10⁻²⁰ can be considered as 0" ([de Soras][denormal], §3).
+///
+/// [denormal]: http://ldesoras.free.fr/doc/articles/denormal-en.pdf
+const FLUSH_FLOOR: f64 = 1e-20;
+
+/// `v`, or 0 below [`FLUSH_FLOOR`]. In silence a feedback state otherwise
+/// sticks at a subnormal, slow on a general-purpose CPU, because
+/// round-to-nearest can return a tiny product unchanged: "Output stays
+/// denormalized until input stops being 0" ([de Soras][denormal], §2.1). Per
+/// sample, so no chunking moves it; in code, because `forbid(unsafe_code)`
+/// keeps the FPU's DAZ flag out of reach.
+///
+/// [denormal]: http://ldesoras.free.fr/doc/articles/denormal-en.pdf
+pub(crate) fn flush(v: f64) -> f64 {
+    if v.abs() < FLUSH_FLOOR { 0.0 } else { v }
+}
+
+/// A noise burst, then `silence_secs` of zeros for a feedback state to decay
+/// over.
+#[cfg(test)]
+pub(crate) fn burst_then_silence(silence_secs: u32) -> Vec<f64> {
+    let mut rng = NoiseStream::new(7);
+    let mut buf: Vec<f64> = (0..10_000).map(|_| f64::from(rng.norm())).collect();
+    buf.resize(buf.len() + (silence_secs * SAMPLE_RATE) as usize, 0.0);
+    buf
+}
+
+/// Panics unless a fresh `make()` driven by `process` gives bit-identical
+/// output over one call and over chunkings from a sample at a time to more
+/// than a lane chain's block, over a burst then `tail_secs` of silence.
+#[cfg(test)]
+pub(crate) fn assert_chunk_invariant<P>(
+    tail_secs: u32,
+    make: impl Fn() -> P,
+    mut process: impl FnMut(&mut P, &mut [f64]),
+) {
+    // the silence decays every state past the flush floor, so a flush
+    // placed per call rather than per sample shows
+    let input = burst_then_silence(tail_secs);
+    let mut whole = input.clone();
+    process(&mut make(), &mut whole);
+    for chunk in [1, 127, 4096] {
+        let mut p = make();
+        let mut got = input.clone();
+        for c in got.chunks_mut(chunk) {
+            process(&mut p, c);
+        }
+        let first_diff = whole
+            .iter()
+            .zip(&got)
+            .position(|(w, g)| w.to_bits() != g.to_bits());
+        assert_eq!(first_diff, None, "chunks of {chunk}");
+    }
+}
 
 /// ⌊2⁶⁴/φ⌋, φ the golden ratio: splitmix64's increment.
 const GOLDEN_GAMMA: u64 = 0x9e37_79b9_7f4a_7c15;
@@ -250,15 +308,17 @@ fn forward_spectrum(buf: &[f32], sr: u32) -> (Vec<f32>, Vec<f32>, Twiddles, f32)
     (re, im, tw, sr as f32 / n as f32)
 }
 
-/// Mirror-aware frequency of FFT bin `k` in an `n`-point spectrum: bins above
-/// `n/2` are NEGATIVE frequencies, folded back to `n − k`. A copy that drops the
-/// fold band-passes the wrong half of the spectrum.
+/// The frequency of FFT bin `k` in an `n`-point spectrum, bins above `n/2`
+/// folded back to `n − k`. [`spectrum`]'s bins stop at `n/2`, so only
+/// [`shaped_noise_loop`]'s gains reach past it, where the fold mirrors the
+/// band under Nyquist for its smoothing to read.
 fn bin_freq(k: usize, n: usize, hz_per_bin: f32) -> f32 {
     (if k <= n / 2 { k } else { n - k }) as f32 * hz_per_bin
 }
 
-/// Brickwall band-pass via FFT bin zeroing. Construction-time only — a
-/// linear-phase FIR would be overkill for pre-rendered assets. Keeps
+/// Brickwall band-pass via FFT bin zeroing, keeping `lo_hz` and `hi_hz`
+/// themselves, where a [`Band`]'s `hi_hz` is outside it. Construction-time
+/// only — a linear-phase FIR would be overkill for pre-rendered assets. Keeps
 /// `buf.len()`; `buf` is zero-padded to the next power of two, so a
 /// power-of-two buffer filters circularly (a seamless loop stays seamless) and
 /// any other length does not.
@@ -337,7 +397,7 @@ pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
 /// Tape wow/flutter — resample `buf` along a sinusoidally warped time axis
 /// (linear interpolation, edge-clamped). Each `(hz, dev)` pair contributes a
 /// pitch deviation of ±`dev` (fractional) by displacing the read head
-/// `dev·SR/(2π·hz)` samples at rate `hz`.
+/// `dev·SR/(2π·hz)·sin(2π·hz·t)` samples at time `t`.
 pub(crate) fn warp_resample(buf: &[f32], warps: &[(f32, f32)]) -> Vec<f32> {
     let n = buf.len();
     let amp: Vec<(f32, f32)> = warps
@@ -701,6 +761,15 @@ mod tests {
         let killed = bandpass_at(&t, hz - 200.0, hz - 20.0, sr);
         assert!(rms(&kept) > 0.5, "in-band tone survives at {sr}");
         assert!(rms(&killed) < 0.01, "out-of-band tone dies at {sr}");
+        // each edge is kept, as `bandpass` says: the tone sits on its bin, so
+        // an edge on it keeps it whole or drops it whole
+        for (lo, hi) in [(hz - 20.0, hz), (hz, hz + 20.0)] {
+            let edge = bandpass_at(&t, lo, hi, sr);
+            assert!(
+                rms(&edge) > 0.5,
+                "a tone on the band's edge survives, {lo}-{hi} Hz"
+            );
+        }
     }
 
     /// A bin the band drops is gone, even one whose sum overflowed, which
@@ -750,21 +819,125 @@ mod tests {
     }
 
     #[test]
-    fn warp_resample_preserves_a_tone_and_is_identity_at_zero_dev() {
+    fn warp_resample_is_identity_at_zero_dev() {
         let tone: Vec<f32> = (0..44_100)
             .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / SAMPLE_RATE as f32).sin())
             .collect();
-        // zero deviation is bit-exact identity: the read head never moves
-        let same = warp_resample(&tone, &[(0.7, 0.0)]);
-        assert_eq!(same, tone);
-        // the shipped wow/flutter pair — a deliberately subtle warble
-        let warped = warp_resample(&tone, &[(0.7, 0.0025), (8.0, 0.0006)]);
-        let c = centroid_hz(&warped);
-        assert!((400.0..480.0).contains(&c), "centroid {c} strayed from 440");
-        let rms = |v: &[f32]| (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt();
+        // bit-exact: the read head never moves
+        assert_eq!(warp_resample(&tone, &[(0.7, 0.0)]), tone);
+    }
+
+    /// The read head moves as [`warp_resample`]'s doc says: a ramp read back
+    /// is the head's own position, since linear interpolation is exact on a
+    /// line.
+    #[test]
+    fn warp_resample_moves_the_read_head_by_each_pairs_excursion() {
+        let n = SAMPLE_RATE as usize;
+        let ramp: Vec<f32> = (0..n).map(|i| i as f32).collect();
+        let warps = [(0.7, 0.0025), (8.0, 0.0006)];
+        let read = warp_resample(&ramp, &warps);
+        let sr = f64::from(SAMPLE_RATE);
+        // a step at the ramp's top and a third more: the head's two f32 sums
+        // round by half a step each, the third covers the excursion's own f32
+        // roundings, and a ramp reads back exactly
+        let within = f64::from(f32::EPSILON) * n as f64;
+        for (i, &got) in read.iter().enumerate() {
+            let head = i as f64
+                + (warps.iter())
+                    .map(|&(hz, dev)| {
+                        let (hz, dev) = (f64::from(hz), f64::from(dev));
+                        let tau = std::f64::consts::TAU;
+                        dev * sr / (tau * hz) * (tau * hz * i as f64 / sr).sin()
+                    })
+                    .sum::<f64>();
+            let want = head.clamp(0.0, (n - 1) as f64);
+            assert!(
+                (f64::from(got) - want).abs() < within,
+                "frame {i}: read {got}, not {want}"
+            );
+        }
+    }
+
+    /// [`moving_average`]'s mean, inside the buffer and over the shorter span
+    /// at its ends.
+    #[test]
+    fn a_moving_average_is_the_mean_of_its_span() {
+        let x = [0.0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0];
+        let want = [0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0];
+        assert_eq!(moving_average(&x, 4), want);
+        let x = [4.0, 0.0, 0.0, 0.0, 2.0];
+        let want = [4.0 / 3.0, 1.0, 6.0 / 5.0, 0.5, 2.0 / 3.0];
+        assert_eq!(moving_average(&x, 4), want);
+    }
+
+    /// The gain [`shaped_noise_loop`] gave each bin up to Nyquist, over the
+    /// loudest's: the loop's spectrum over its noise's, both drawn from one
+    /// seed, since the loop draws its noise first.
+    fn envelope(n: usize, bands: &[Band]) -> Vec<f32> {
+        let tw = twiddles(n);
+        let mut rng = NoiseStream::new(7);
+        let noise: Vec<f32> = (0..n).map(|_| rng.norm()).collect();
+        let (nr, ni) = spectrum(&noise, &tw);
+        let shaped = shaped_noise_loop(n, bands, &mut NoiseStream::new(7));
+        let (lr, li) = spectrum(&shaped, &tw);
+        let gains: Vec<f32> = (0..nr.len())
+            .map(|k| lr[k].hypot(li[k]) / nr[k].hypot(ni[k]))
+            .collect();
+        let top = gains.iter().fold(0.0f32, |a, &g| a.max(g));
+        gains.iter().map(|g| g / top).collect()
+    }
+
+    /// A band up to Nyquist keeps its level there: the smoothing reads the
+    /// gains past Nyquist, which [`bin_freq`]'s fold mirrors from the band,
+    /// not silence.
+    #[test]
+    fn a_band_up_to_nyquist_holds_its_level_there() {
+        let n = 1 << 16;
+        let nyquist = SAMPLE_RATE as f32 / 2.0;
+        let gains = envelope(n, &[Band::new(8_000.0, nyquist, 1.0)]);
+        let hz_per_bin = SAMPLE_RATE as f32 / n as f32;
+        let near = ((nyquist - EDGE_SMOOTHING_HZ / 2.0) / hz_per_bin).ceil() as usize;
+        for (k, &gain) in gains.iter().enumerate().skip(near) {
+            assert!(
+                gain > 0.9,
+                "bin {k}, at or under Nyquist, at {gain} of the band's gain"
+            );
+        }
+    }
+
+    /// A band's top edge is outside it, as [`Band::hi_hz`] says: at a loop
+    /// whose bins are wider than [`EDGE_SMOOTHING_HZ`], which so smooths
+    /// nothing, a band up to Nyquist leaves Nyquist's own bin silent.
+    #[test]
+    fn a_bands_top_edge_is_outside_it() {
+        let n = 1024;
+        let nyquist = SAMPLE_RATE as f32 / 2.0;
+        let gains = envelope(n, &[Band::new(8_000.0, nyquist, 1.0)]);
+        assert!(gains[n / 2 - 1] > 0.99, "the bin under the edge plays");
         assert!(
-            rms(&warped) > 0.9 * rms(&tone),
-            "warble must not lose power"
+            gains[n / 2] < 1e-3,
+            "Nyquist's bin plays at {}",
+            gains[n / 2]
+        );
+    }
+
+    /// Each band's share spreads over its bins, as [`shaped_noise_loop`]'s
+    /// per-bin gain says, and a band narrower than a bin puts its whole share
+    /// on the one bin it holds.
+    #[test]
+    fn a_bands_share_spreads_over_its_bins_and_at_least_one() {
+        let n = 1024;
+        let hz_per_bin = SAMPLE_RATE as f32 / n as f32;
+        let at = 24;
+        let narrow = Band::new(at as f32 * hz_per_bin, at as f32 * hz_per_bin + 1.0, 0.5);
+        let wide = Band::new(5_000.0, 15_000.0, 0.5);
+        let gains = envelope(n, &[narrow, wide]);
+        let mid = (f32::midpoint(wide.lo_hz(), wide.hi_hz()) / hz_per_bin) as usize;
+        let ratio = (gains[at] / gains[mid]).powi(2);
+        let want = (wide.hi_hz() - wide.lo_hz()) / hz_per_bin;
+        assert!(
+            (ratio / want - 1.0).abs() < 1e-3,
+            "the narrow band's bin carries {ratio} of a wide band's bin's power, not {want}"
         );
     }
 

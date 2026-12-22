@@ -1,7 +1,7 @@
 //! The seed-sweep property suite: frozen takes pin ONE realization
 //! (checksums); these pin the RULES — any seed must be musically well-formed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 use crate::score;
@@ -146,7 +146,15 @@ fn every_style_reaches_every_key() {
 /// under muddy, and a unison or an octave at any height clear.
 #[test]
 fn an_interval_under_its_floor_sounds_muddy() {
-    for (lo, hi) in [(52, 53), (48, 51), (46, 50), (34, 41), (41, 49), (34, 50)] {
+    for (lo, hi) in [
+        (52, 53),
+        (48, 51),
+        (46, 50),
+        (34, 41),
+        (43, 51),
+        (41, 50),
+        (34, 50),
+    ] {
         assert!(!muddy(lo, hi) && muddy(lo - 1, hi - 1), "{lo}-{hi}");
     }
     assert!(!muddy(24, 24) && !muddy(24, 36));
@@ -212,9 +220,9 @@ fn each_styles_lead_register_is_its_frozen_takes() {
     }
 }
 
-/// A lead sparser than its comp lets the keys take the top line, which then
-/// hops between them: hiphop sings LOFI-BIBLE R10's density, sleep under it
-/// but over its keys' single tones.
+/// A lead sparser than its comp lets the comp take the top line, which then
+/// hops between them: each style's lead sounds more notes a bar than its comp
+/// strikes eighths, hiphop's at LOFI-BIBLE R10's density and sleep's under it.
 #[test]
 fn a_lead_sings_over_its_comp_and_less_in_sleep() {
     let per_bar = |style, part: fn(&Score) -> usize| {
@@ -222,13 +230,19 @@ fn a_lead_sings_over_its_comp_and_less_in_sleep() {
         notes as f32 / (SWEEP as usize * GEN_LOOP_BARS) as f32
     };
     let lead = |s: &Score| s.sparkle.len();
+    // a rolled shell's two notes and the comp's lag stay inside their eighth
+    let strikes = |s: &Score| {
+        let eighth = s.beat_s() * EIGHTH_BEATS;
+        let eighths: BTreeSet<usize> = s.comp.iter().map(|n| (n.at / eighth) as usize).collect();
+        eighths.len()
+    };
+    for style in STYLES {
+        let (notes, struck) = (per_bar(style, lead), per_bar(style, strikes));
+        assert!(notes > struck, "{style:?}: {notes} against {struck}");
+    }
     let (hiphop, sleep) = (per_bar(&HIPHOP, lead), per_bar(&SLEEP, lead));
-    let sleep_keys = per_bar(&SLEEP, |s| s.keys.len());
     assert!((2.0..=4.0).contains(&hiphop), "{hiphop}");
-    assert!(
-        (sleep_keys..hiphop).contains(&sleep),
-        "{sleep} against {sleep_keys} and {hiphop}"
-    );
+    assert!(sleep < hiphop, "{sleep} against {hiphop}");
 }
 
 /// Two of a bar's lead notes closer than [`MIN_GAP_BEATS`] would smear into one
@@ -280,72 +294,75 @@ fn a_song_draws_its_kit_inside_its_styles_spread() {
     }
 }
 
+/// The seeds a drawn share is counted over, and the band its count keeps to
+/// about its mean, in binomial standard deviations: a biased or misplaced draw
+/// fails, an unlucky sample does not.
+const SHARE_SEEDS: u64 = 400;
+const BAND_SIGMAS: f64 = 3.5;
+
+/// A score shows each instrument under a name no other instrument takes,
+/// since lofi's tools count the instruments a batch plays by name.
 #[test]
-fn lead_voice_pools_are_style_curated() {
-    let mut hiphop_saw = (false, false, false);
-    let mut sleep_saw = (false, false);
-    for seed in 0..SWEEP {
-        match compose(&HIPHOP, seed).lead_voice {
-            LeadVoice::EpVel => hiphop_saw.0 = true,
-            LeadVoice::Pluck => hiphop_saw.1 = true,
-            LeadVoice::Kalimba => hiphop_saw.2 = true,
-            LeadVoice::Vibraphone => panic!("seed {seed}: vibraphone is sleep-pool only"),
-        }
-        match compose(&SLEEP, seed).lead_voice {
-            LeadVoice::EpVel => sleep_saw.0 = true,
-            LeadVoice::Vibraphone => sleep_saw.1 = true,
-            v => panic!("seed {seed}: sleep drew the hiphop-pool {v:?}"),
+fn each_instrument_shows_under_a_name_of_its_own() {
+    let mut instruments = BTreeMap::new();
+    for style in STYLES {
+        for seed in 0..SWEEP {
+            let s = compose(style, seed);
+            let parts = [
+                (s.lead_instrument_name(), s.lead_instrument),
+                (s.comp_instrument_name(), s.comp_instrument),
+            ];
+            for (name, instrument) in parts {
+                let named = *instruments.entry(name).or_insert(instrument);
+                assert_eq!(named, instrument, "two instruments show as {name:?}");
+            }
         }
     }
-    assert!(
-        hiphop_saw.0 && hiphop_saw.1 && hiphop_saw.2,
-        "all three hiphop lead voices must appear: {hiphop_saw:?}"
-    );
-    assert!(
-        sleep_saw.0 && sleep_saw.1,
-        "both sleep lead voices must appear: {sleep_saw:?}"
-    );
 }
 
+/// Each instrument in the pool of a style's lead or comp sounds its weight's
+/// share of the style's songs.
 #[test]
-fn lead_voice_distribution_tracks_the_draw_weights() {
-    // hiphop p(Pluck)=0.35 / p(Kalimba)=0.25, sleep p(Vibraphone)=0.35; each band
-    // is ±3.5σ over 400 seeds, so a biased or misplaced draw fails but an
-    // unlucky sample does not
-    let (mut plucks, mut kalimbas, mut vibes) = (0usize, 0usize, 0usize);
-    for s in 0..400 {
-        match compose(&HIPHOP, s).lead_voice {
-            LeadVoice::Pluck => plucks += 1,
-            LeadVoice::Kalimba => kalimbas += 1,
-            _ => {}
-        }
-        if compose(&SLEEP, s).lead_voice == LeadVoice::Vibraphone {
-            vibes += 1;
+fn every_instrument_draws_its_pools_weight() {
+    type Pool = fn(&Style) -> &'static [(Instrument, u32)];
+    type Drawn = fn(&Score) -> Instrument;
+    let parts: [(&str, Pool, Drawn); 2] = [
+        (
+            "lead",
+            |s| s.writing.lead.instruments,
+            |s| s.lead_instrument,
+        ),
+        (
+            "comp",
+            |s| s.writing.comp.instruments,
+            |s| s.comp_instrument,
+        ),
+    ];
+    for style in STYLES {
+        let songs: Vec<Score> = (0..SHARE_SEEDS).map(|seed| compose(style, seed)).collect();
+        for (part, pool, drawn) in parts {
+            let total: u32 = pool(style).iter().map(|&(_, weight)| weight).sum();
+            for &(instrument, weight) in pool(style) {
+                let p = f64::from(weight) / f64::from(total);
+                let n = songs.iter().filter(|s| drawn(s) == instrument).count();
+                let mean = p * SHARE_SEEDS as f64;
+                let sd = (mean * (1.0 - p)).sqrt();
+                assert!(
+                    (n as f64 - mean).abs() <= BAND_SIGMAS * sd,
+                    "{}'s {part} drew {instrument:?} {n}/{SHARE_SEEDS} vs p={p:.2}",
+                    style.name
+                );
+            }
         }
     }
-    assert!(
-        (107..=173).contains(&plucks),
-        "pluck drew {plucks}/400 vs p=0.35"
-    );
-    assert!(
-        (70..=130).contains(&kalimbas),
-        "kalimba drew {kalimbas}/400 vs p=0.25"
-    );
-    assert!(
-        (107..=173).contains(&vibes),
-        "vibe drew {vibes}/400 vs p=0.35"
-    );
 }
 
 #[test]
 fn a_line_starts_its_notes_as_bass_step_p_weighs_each_16th() {
     // a bar's root in its first beat by each 16th's share of that beat's
-    // weights, then each later 16th by its own chance; each band is ±3.5σ
-    // over every bar of `SEEDS` seeds, so a misplaced or misweighted draw fails
-    // but an unlucky sample does not
-    const SEEDS: u64 = 400;
+    // weights, then each later 16th by its own chance, over every bar
     let mut onsets = [0usize; BASS_STEP_P.len()];
-    for seed in 0..SEEDS {
+    for seed in 0..SHARE_SEEDS {
         let s = compose(&HIPHOP, seed);
         let (bar_s, step_s) = (s.bar_s(), s.beat_s() * SIXTEENTH_BEATS);
         let mut first_beat = [0usize; GEN_LOOP_BARS];
@@ -361,13 +378,13 @@ fn a_line_starts_its_notes_as_bass_step_p_weighs_each_16th() {
             "seed {seed}: a bar without one root in its first beat"
         );
     }
-    let bars = (SEEDS as usize * GEN_LOOP_BARS) as f64;
+    let bars = (SHARE_SEEDS as usize * GEN_LOOP_BARS) as f64;
     let first: f32 = BASS_STEP_P[..STEPS_PER_BEAT].iter().sum();
     for (step, (&n, &p)) in onsets.iter().zip(&BASS_STEP_P).enumerate() {
         let p = f64::from(if step < STEPS_PER_BEAT { p / first } else { p });
         let (mean, sd) = (bars * p, (bars * p * (1.0 - p)).sqrt());
         assert!(
-            (n as f64 - mean).abs() <= 3.5 * sd,
+            (n as f64 - mean).abs() <= BAND_SIGMAS * sd,
             "16th {step}: {n} onsets over {bars} bars vs p={p:.3}"
         );
     }
@@ -430,9 +447,9 @@ fn every_seed_is_well_formed() {
             let (s, h) = composed(style, seed);
             assert_well_formed(&s, &h, seed);
             assert!(
-                (writing.bpm.base..=writing.bpm.hi()).contains(&s.bpm),
+                (writing.bpm.base..=writing.bpm.hi()).contains(&s.bpm()),
                 "{style:?} seed {seed}: bpm {}",
-                s.bpm
+                s.bpm()
             );
             for &Note { midi: note, .. } in &s.sparkle {
                 assert!(
@@ -456,7 +473,7 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
     let loop_s = s.loop_secs();
     let bar_s = s.bar_s();
     let bar_of = |at: f32| ((at / bar_s) as usize).min(GEN_LOOP_BARS - 1);
-    for &Note { at, vel, .. } in s.sparkle.iter().chain(s.keys.iter()).chain(s.bass.iter()) {
+    for &Note { at, vel, .. } in s.sparkle.iter().chain(s.comp.iter()).chain(s.bass.iter()) {
         assert!(
             at >= 0.0 && at < loop_s,
             "seed {seed}: event at {at} outside loop {loop_s}"
@@ -473,7 +490,7 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
         );
         assert!(gain > 0.0 && gain <= 1.5, "seed {seed}: drum gain {gain}");
     }
-    for &Note { at, midi: note, .. } in &s.keys {
+    for &Note { at, midi: note, .. } in &s.comp {
         let bar = bar_of(at);
         let chord = s.bar_chords[bar];
         let ninth_pc = (h.bars[bar].root_pc + 2) % 12;
@@ -482,7 +499,7 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
                 .iter()
                 .any(|&c| note == c || note == c + 12 || note == c + 24)
                 || note % 12 == ninth_pc,
-            "seed {seed}: keys note {note} at {at}s not a tone/ninth of {chord:?}"
+            "seed {seed}: comp note {note} at {at}s not a tone/ninth of {chord:?}"
         );
     }
     for &Note { at, midi: note, .. } in &s.sparkle {
@@ -820,15 +837,17 @@ fn a_shell_is_a_chords_third_and_seventh() {
 }
 
 #[test]
-fn hiphop_keys_comp_in_rolled_shell_pairs() {
+fn hiphops_comp_plays_rolled_shell_pairs() {
     for seed in 0..SWEEP {
         let s = compose(&HIPHOP, seed);
-        assert_eq!(s.keys.len() % 2, 0, "seed {seed}: unpaired shell note");
-        for pair in s.keys.chunks(2) {
+        assert_eq!(s.comp.len() % 2, 0, "seed {seed}: unpaired shell note");
+        for pair in s.comp.chunks(2) {
             let (a, b) = (pair[0], pair[1]);
             let roll = b.at - a.at;
+            // a difference of two f32 onsets is off by at most an ulp of the later
+            let ulp = b.at * f32::EPSILON;
             assert!(
-                (0.010..=0.022).contains(&roll),
+                (ROLL.base - ulp..=ROLL.hi() + ulp).contains(&roll),
                 "seed {seed}: shell roll {roll}s outside the hand's range"
             );
             assert!(
@@ -909,9 +928,10 @@ fn a_seeded_groove_lays_every_hit_where_it_did() {
 
 const GOLDEN: u64 = 0xf07e_5f74_f00f_fbfc;
 
-/// Both styles' first eight seeds, every event, the harmonic timeline and the
-/// kit as f32 bits. `compose` runs no transcendental function, so these bits hold on every
-/// platform (Rust RFC 3514), unlike the synth's.
+/// Both styles' first eight seeds: every event, the harmonic timeline, the
+/// instruments' discriminants and the kit's f32 bits. `compose` runs no
+/// transcendental function, so these bits hold on every platform (Rust RFC
+/// 3514), unlike the synth's.
 #[test]
 fn every_seed_composes_the_score_it_did() {
     let mut words: Vec<u64> = Vec::new();
@@ -919,7 +939,7 @@ fn every_seed_composes_the_score_it_did() {
         for seed in 0..8 {
             let s = compose(style, seed);
             words.push(u64::from(s.bpm.to_bits()));
-            for lane in [&s.sparkle, &s.keys, &s.bass] {
+            for lane in [&s.sparkle, &s.comp, &s.bass] {
                 for &Note {
                     at,
                     midi: note,
@@ -948,7 +968,8 @@ fn every_seed_composes_the_score_it_did() {
                 words.extend(s.kicks().map(|t| u64::from(t.to_bits())));
             }
             words.extend(s.bar_chords.iter().flatten().map(|&n| u64::from(n)));
-            words.push(s.lead_voice as u64);
+            words.push(s.lead_instrument as u64);
+            words.push(s.comp_instrument as u64);
             words.extend(s.kit.factors().map(|f| u64::from(f.to_bits())));
         }
     }
@@ -956,4 +977,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x2d73_c98c_0544_bf4c;
+const EVERY_SEED_GOLDEN: u64 = 0x0653_c2f4_84ba_8620;

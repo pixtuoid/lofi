@@ -5,19 +5,19 @@
 
 use std::f64::consts::TAU;
 
-use super::biquad::{Cascade, butter_highpass};
 use super::delay::DelayLine;
-use super::flush;
 use super::onepole::OnePole;
 use crate::compose::Lane;
+use crate::dsp::biquad::{Cascade, butter_highpass};
+use crate::dsp::flush;
 use crate::synth::samples_at;
 
 /// How far under its dry lane each wet lane's return reads on the fold. The
-/// order is opinion: the pad wettest, then the keys, then the lead, which
+/// order is opinion: the pad wettest, then the comp, then the lead, which
 /// stays nearest. The depth is the judge's: the three moved wetter together,
 /// a step at a time, until the genre guard dissented from the next.
 const PAD_RETURN_UNDER_LU: f64 = 4.0;
-const KEYS_RETURN_UNDER_LU: f64 = 6.0;
+const COMP_RETURN_UNDER_LU: f64 = 6.0;
 const SPARKLE_RETURN_UNDER_LU: f64 = 9.6;
 
 /// Each wet lane's send into the plate, in dB on its mix level, set to put
@@ -25,7 +25,7 @@ const SPARKLE_RETURN_UNDER_LU: f64 = 9.6;
 /// sets its lane's wetness, so it moves as a sound change the judge scores;
 /// `lofi_measure --pins` prints each beside the send a run gives now.
 const PAD_SEND_DB: f64 = 0.8;
-const KEYS_SEND_DB: f64 = -0.3;
+const COMP_SEND_DB: f64 = -0.3;
 const SPARKLE_SEND_DB: f64 = -7.1;
 
 /// `lane`'s send into the plate in dB on its mix level, and how far under
@@ -34,7 +34,7 @@ const SPARKLE_SEND_DB: f64 = -7.1;
 pub(crate) fn wet(lane: Lane) -> Option<(f64, f64)> {
     match lane {
         Lane::Pad => Some((PAD_SEND_DB, PAD_RETURN_UNDER_LU)),
-        Lane::Keys => Some((KEYS_SEND_DB, KEYS_RETURN_UNDER_LU)),
+        Lane::Comp => Some((COMP_SEND_DB, COMP_RETURN_UNDER_LU)),
         Lane::Sparkle => Some((SPARKLE_SEND_DB, SPARKLE_RETURN_UNDER_LU)),
         Lane::Drums | Lane::Bass | Lane::Texture => None,
     }
@@ -373,8 +373,8 @@ impl Plate {
 mod tests {
     use super::*;
     use crate::compose::{BEATS_PER_BAR, PHRASE_BARS, fastest_bpm};
+    use crate::dsp::biquad::{butter_highpass, butter_lowpass};
     use crate::dsp::{NoiseStream, SAMPLE_RATE};
-    use crate::stream::biquad::{butter_highpass, butter_lowpass};
 
     /// `frames` of the plate's return, `send` in from frame 0 then silence.
     fn returned(plate: &mut Plate, send: &[f64], frames: usize) -> [Vec<f64>; 2] {
@@ -500,7 +500,7 @@ mod tests {
     #[test]
     fn the_plate_plays_the_same_however_it_is_chunked() {
         let mut out = [Vec::new(), Vec::new()];
-        crate::stream::assert_chunk_invariant(
+        crate::dsp::assert_chunk_invariant(
             rest_bound_secs().ceil() as u32,
             || Plate::new(SAMPLE_RATE),
             |plate, buf| {
@@ -522,7 +522,7 @@ mod tests {
     fn a_plate_rests_exactly_within_a_phrase_of_its_last_send() {
         let sr = SAMPLE_RATE;
         let mut plate = Plate::new(sr);
-        let burst = crate::stream::burst_then_silence(0);
+        let burst = crate::dsp::burst_then_silence(0);
         let mut out = [Vec::new(), Vec::new()];
         plate.process(&burst, &mut out);
         assert!(!plate.at_rest());

@@ -8,7 +8,7 @@
 //! Usage:
 //!   cargo run --release --example lofi_audition -- \
 //!     [--engine whole|stream] [--style hiphop|sleep] [--seeds N] [--start S] [--out DIR] \
-//!     [--tier empty|moderate|busy | --solo pad|sparkle|keys|drums|texture|bass] \
+//!     [--tier empty|moderate|busy | --solo pad|sparkle|comp|drums|texture|bass] \
 //!     [--sweep intensity|dusk|twilight|rain] [--songs N] [--batch judge|card] [--shuffle KEYFILE]
 //!   `--solo` renders a lane whole, so it takes `--engine whole`. `--batch`
 //!   renders what `ab_judge.py` scores (`judge`) or `study/score.sh` reads
@@ -75,9 +75,10 @@ fn run() -> io::Result<()> {
         for &(file, take) in &order {
             let (seed, score) = (take.seed, take.run.score(take.seed));
             println!(
-                "  seed {seed:3}  {:>3.0} bpm  lead={:5}  {}",
+                "  seed {seed:3}  {:>3.0} bpm  lead={:7}  comp={:6}  {}",
                 score.bpm(),
-                score.lead_voice_name(),
+                score.lead_instrument_name(),
+                score.comp_instrument_name(),
                 args.out.join(file).display()
             );
         }

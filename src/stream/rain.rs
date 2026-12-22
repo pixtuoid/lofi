@@ -5,7 +5,7 @@
 use crate::compose::Lane;
 use crate::synth::TILT_LIFT;
 
-/// The tape tilt's lift on the sparkle, keys and drums at rain 1, from
+/// The tape tilt's lift on the sparkle, comp and drums at rain 1, from
 /// [`TILT_LIFT`] dry: a darker top from the shelf every tape already has.
 /// Opinion: dull enough to read as rain under a background bed.
 pub(crate) const RAIN_TILT_LIFT: f32 = -0.098;
@@ -26,7 +26,7 @@ pub(crate) const RAIN_RAMP_BARS: f32 = 4.0;
 /// The lanes rain darkens, spelled apart from [`darkens`] so a test checks
 /// the set instead of restating it.
 #[cfg(test)]
-pub(crate) const DARKENED: [Lane; 3] = [Lane::Sparkle, Lane::Keys, Lane::Drums];
+pub(crate) const DARKENED: [Lane; 3] = [Lane::Sparkle, Lane::Comp, Lane::Drums];
 
 /// The tilt's lift at `rain`.
 pub(crate) fn lift(rain: f64) -> f64 {
@@ -36,7 +36,7 @@ pub(crate) fn lift(rain: f64) -> f64 {
 
 /// Whether rain tilts `lane`'s top.
 pub(crate) fn darkens(lane: Lane) -> bool {
-    matches!(lane, Lane::Sparkle | Lane::Keys | Lane::Drums)
+    matches!(lane, Lane::Sparkle | Lane::Comp | Lane::Drums)
 }
 
 /// `lane`'s level at `rain`, as a factor on its intensity's.

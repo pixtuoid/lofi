@@ -22,11 +22,11 @@ use crate::{frames_lufs, mono_lufs, parse, staging};
 const PLATE_SEEDS: Range<u64> = 0..6;
 
 /// The tier each wet lane's return is read at, the commit that set the
-/// sends': the pad and keys at `moderate`, and the lead at `empty`, where it
+/// sends': the pad and comp at `moderate`, and the lead at `empty`, where it
 /// plays alone.
 const PLATE_TIERS: [(Lane, Tier); 3] = [
     (Lane::Pad, Tier::Moderate),
-    (Lane::Keys, Tier::Moderate),
+    (Lane::Comp, Tier::Moderate),
     (Lane::Sparkle, Tier::Empty),
 ];
 

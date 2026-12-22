@@ -6,8 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, Comp, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, KeysStyle, Kit,
-    Lane, LeadStyle, LeadVoice, SLEEP_GROOVE, Spread, Writing,
+    BassLine, BassStyle, CompStyle, Density, Grooves, HIPHOP_GROOVES, HarmonyStyle, Instrument,
+    Kit, Lane, LeadStyle, SLEEP_GROOVE, Spread, Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, HitRecipe, NoteRecipe, PadTone, Sound};
 
@@ -64,15 +64,23 @@ pub(crate) static HIPHOP: Style = Style {
                 span: 0.10,
             },
             dur: 2.0,
+            instruments: &[
+                (Instrument::Pluck, 35),
+                (Instrument::Kalimba, 25),
+                (Instrument::EpVel, 40),
+            ],
         },
-        keys: KeysStyle {
+        comp: CompStyle {
             density: Density::Drawn(Spread::between(0.28, 0.38)),
             velocity: Spread {
                 base: 0.42,
                 span: 0.30,
             },
-            comp: Comp::Shell,
+            voicing: Voicing::Shell,
             dur: 0.9,
+            // as many of its playlist's typical tracks comp on a guitar as on
+            // keys (the PR that added the guitar holds their stems' split)
+            instruments: &[(Instrument::EpVel, 50), (Instrument::Guitar, 50)],
         },
         drums: Grooves::Drawn(&HIPHOP_GROOVES),
         bass: BassStyle::Line(BassLine {
@@ -83,11 +91,6 @@ pub(crate) static HIPHOP: Style = Style {
                 span: 0.08,
             },
         }),
-        voices: &[
-            (LeadVoice::Pluck, 35),
-            (LeadVoice::Kalimba, 25),
-            (LeadVoice::EpVel, 40),
-        ],
         // each factor's span puts its scorecard row, read off the voices' own
         // kit and assuming the row scales with its factor, across the row's
         // P25 to P75 (the commit that set these spans holds the card)
@@ -119,7 +122,7 @@ pub(crate) static HIPHOP: Style = Style {
             cutoff_hz: 3200.0,
             peak: 0.6,
         },
-        keys: NoteRecipe {
+        comp: NoteRecipe {
             cutoff_hz: 2400.0,
             peak: 0.8,
         },
@@ -155,7 +158,7 @@ pub(crate) static SLEEP: Style = Style {
             lo: 60,
             hi: 79,
             rest_p: Some(0.25),
-            // under R10, the sleepy register, but over the keys' single tones,
+            // under R10, the sleepy register, but over the comp's single tones,
             // so the lead stays the top line
             note_p: 0.35,
             velocity: Spread {
@@ -163,19 +166,20 @@ pub(crate) static SLEEP: Style = Style {
                 span: 0.12,
             },
             dur: 2.2,
+            instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
         },
-        keys: KeysStyle {
+        comp: CompStyle {
             density: Density::Fixed(0.15),
             velocity: Spread {
                 base: 0.35,
                 span: 0.25,
             },
-            comp: Comp::Single,
+            voicing: Voicing::Single,
             dur: 1.1,
+            instruments: &[(Instrument::EpVel, 1)],
         },
         drums: Grooves::Fixed(&SLEEP_GROOVE),
         bass: BassStyle::Pedal,
-        voices: &[(LeadVoice::Vibraphone, 35), (LeadVoice::EpVel, 65)],
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
     },
@@ -199,7 +203,7 @@ pub(crate) static SLEEP: Style = Style {
             cutoff_hz: 2800.0,
             peak: 0.5,
         },
-        keys: NoteRecipe {
+        comp: NoteRecipe {
             cutoff_hz: 2000.0,
             peak: 0.7,
         },
