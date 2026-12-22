@@ -1818,7 +1818,7 @@ mod tests {
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0xae51_2542_4860_4411;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0x47d5_c224_f6b3_e28d;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {

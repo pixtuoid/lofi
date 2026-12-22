@@ -6,7 +6,7 @@
 use std::fmt;
 
 use crate::compose::{
-    BassStyle, CompPart, Density, FormStyle, Grooves, GuitarPart, HIPHOP_GROOVES, HarmonyStyle,
+    BassPart, CompPart, Density, FormStyle, Grooves, GuitarPart, HIPHOP_GROOVES, HarmonyStyle,
     Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, SLEEP_GROOVE,
     Spread, Voicing, Writing,
 };
@@ -129,7 +129,7 @@ pub(crate) static HIPHOP: Style = Style {
             ),
         ],
         drums: Grooves::Drawn(&HIPHOP_GROOVES),
-        bass: BassStyle {
+        bass: BassPart {
             kick_p: Spread::between(0.0, 0.6),
             off_kick_p: Spread::between(0.0, 0.2),
             tone_p: 0.3,
@@ -245,7 +245,7 @@ pub(crate) static SLEEP: Style = Style {
             1,
         )],
         drums: Grooves::Fixed(&SLEEP_GROOVE),
-        bass: BassStyle {
+        bass: BassPart {
             kick_p: Spread::between(0.0, 0.8),
             off_kick_p: Spread::between(0.0, 0.1),
             tone_p: 0.2,

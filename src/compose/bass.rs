@@ -1,0 +1,402 @@
+//! A bass's part: a line that follows the drums' kicks. Every bar has its
+//! chord's root on its downbeat; then notes with its other kicks and on the
+//! eighths no kick is near, by its style's chances, the root again or another
+//! of the chord's tones; and before a new chord a pickup may end the bar. Each
+//! note is held to the next. Its chances, tones and pickups are the
+//! playlists' bass stems' (LOFI-BIBLE §3).
+
+use std::collections::BTreeMap;
+
+use super::{
+    BEATS_PER_BAR, GEN_LOOP_BARS, Harmony, Hit, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
+    STEPS_PER_BEAT, SWING_KICK, Spread, VOICING_FLOOR, in_octave_from, kicks, kind, swing_delay,
+};
+use crate::dsp::NoiseStream;
+
+/// A bass's part, played as its style's tracks play theirs.
+pub(crate) struct BassPart {
+    /// The chance a kick off the downbeat has a note struck with it, drawn
+    /// once a song: the tracks' run from almost none of their kicks to most.
+    pub(crate) kick_p: Spread,
+    /// The chance an eighth without one has a note, drawn once a song.
+    pub(crate) off_kick_p: Spread,
+    /// The chance such a note is one of [`BASS_TONES`], not the root again.
+    pub(crate) tone_p: f32,
+    /// The chance a bar before a new chord ends in one of the [`PICKUPS`].
+    pub(crate) pickup_p: f32,
+    /// How far behind its kick, or its place on the grid, each note lands, in
+    /// seconds.
+    pub(crate) lag: Spread,
+    /// The downbeat root's velocity; a later note's is [`LATER_SOFTER`]
+    /// under it.
+    pub(crate) velocity: Spread,
+}
+
+/// The bass's lowest note, E1, a four-string's (its strings "tuned
+/// E1–A1–D2–G2", <https://en.wikipedia.org/wiki/Bass_guitar>): a pitch class
+/// folds into the octave from here. The panel heard a bass under it worst
+/// (LOFI-BIBLE R7).
+pub const BASS_LOW: u8 = 28;
+
+/// A chord that reached into the bass window would muddy both.
+const _: () = assert!(BASS_LOW + OCTAVE <= VOICING_FLOOR);
+
+/// Fold a pitch class into the bass's window.
+fn bass_pitch(pc: u8) -> u8 {
+    in_octave_from(BASS_LOW, pc)
+}
+
+/// A later note's velocity under the root's.
+const LATER_SOFTER: f32 = 0.2;
+
+const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
+
+/// The chord's tones a note after the root plays in its place, by their index
+/// in the chord, each weighed as often as the tracks' lines play it.
+const BASS_TONES: [(usize, u32); 3] = [(1, 2), (2, 3), (3, 2)];
+
+/// Where in its bar a pickup into the next chord falls: the last eighth.
+const PICKUP_STEP: usize = SIXTEENTHS_PER_BAR - STEPS_PER_EIGHTH;
+
+/// How far over the next chord's root a pickup into it plays, in semitones:
+/// that root early, the semitone under it or the tone over it, each weighed
+/// as often as the hiphop tracks' lines play it.
+const PICKUPS: [(i8, u32); 3] = [(0, 10), (-1, 12), (2, 21)];
+
+/// The figure each bar of the loop plays: two bars, answered by one of their
+/// own at the end of the statement and of the answer, as the tracks' lines
+/// repeat a bar more the further back it lies, up to the statement.
+const BASS_FIGURES: [usize; GEN_LOOP_BARS] = [0, 1, 0, 2, 0, 1, 0, 3];
+
+/// The draws a figure makes: for each 16th of a bar, whether a note starts
+/// there and which it is, and whether it picks up into the next chord, each
+/// against the style's chances. Draws, not notes, so two bars of one figure
+/// part only where their kicks or their chords do.
+struct BassFigure {
+    starts: [f32; SIXTEENTHS_PER_BAR],
+    tones: [f32; SIXTEENTHS_PER_BAR],
+    pickup: f32,
+}
+
+impl BassFigure {
+    fn draw(rng: &mut NoiseStream) -> Self {
+        Self {
+            starts: std::array::from_fn(|_| rng.unit()),
+            tones: std::array::from_fn(|_| rng.unit()),
+            pickup: rng.unit(),
+        }
+    }
+}
+
+impl BassPart {
+    /// The part over the loop, its kicks those of `drums`.
+    pub(super) fn write(
+        &self,
+        rng: &mut NoiseStream,
+        harmony: &Harmony,
+        drums: &[Hit],
+        beat_s: f32,
+    ) -> Vec<Note> {
+        let step_s = SIXTEENTH_BEATS * beat_s;
+        let kicks: BTreeMap<usize, f32> = (kicks(drums).into_iter())
+            .map(|at| ((at / step_s).round() as usize, at))
+            .collect();
+        let (kick_p, off_kick_p) = (self.kick_p.draw(rng), self.off_kick_p.draw(rng));
+        let starts_p = |onset: usize| {
+            if kicks.contains_key(&onset) {
+                kick_p
+            } else if onset.is_multiple_of(STEPS_PER_EIGHTH)
+                && !kicks.contains_key(&(onset - 1))
+                && !kicks.contains_key(&(onset + 1))
+            {
+                off_kick_p
+            } else {
+                0.0
+            }
+        };
+        let figures: [BassFigure; 4] = std::array::from_fn(|_| BassFigure::draw(rng));
+        // each note's 16th from the loop's start, and its pitch
+        let mut line: Vec<(usize, u8)> = Vec::new();
+        for (bar, chord) in harmony.bars.iter().enumerate() {
+            let next = &harmony.bars[(bar + 1) % GEN_LOOP_BARS];
+            let figure = &figures[BASS_FIGURES[bar]];
+            let first = bar * SIXTEENTHS_PER_BAR;
+            line.push((first, bass_pitch(chord.root_pc)));
+            for step in 1..SIXTEENTHS_PER_BAR {
+                if step == PICKUP_STEP
+                    && next.root_pc != chord.root_pc
+                    && figure.pickup < self.pickup_p
+                {
+                    let from_root = kind(figure.pickup / self.pickup_p, &PICKUPS);
+                    // under the window's lowest root there is no semitone to play
+                    let pickup = bass_pitch(next.root_pc).saturating_add_signed(from_root);
+                    line.push((first + step, pickup.max(BASS_LOW)));
+                    break;
+                }
+                if figure.starts[step] < starts_p(first + step) {
+                    let tone = figure.tones[step];
+                    let pc = if tone < self.tone_p {
+                        chord.notes[kind(tone / self.tone_p, &BASS_TONES)] % OCTAVE
+                    } else {
+                        chord.root_pc
+                    };
+                    line.push((first + step, bass_pitch(pc)));
+                }
+            }
+        }
+        let later_velocity = Spread {
+            base: self.velocity.base - LATER_SOFTER,
+            ..self.velocity
+        };
+        let mut notes: Vec<Note> = Vec::with_capacity(line.len());
+        for (onset, midi) in line {
+            let on = kicks.get(&onset).copied().unwrap_or_else(|| {
+                let swung = if onset.is_multiple_of(STEPS_PER_BEAT) {
+                    0.0
+                } else {
+                    swing_delay(SWING_KICK, beat_s / 2.0)
+                };
+                onset as f32 * step_s + swung
+            });
+            let at = self.lag.after(on, rng);
+            if let Some(last) = notes.last_mut() {
+                last.dur = at - last.at;
+            }
+            let velocity = if onset.is_multiple_of(SIXTEENTHS_PER_BAR) {
+                self.velocity
+            } else {
+                later_velocity
+            };
+            notes.push(Note {
+                at,
+                midi,
+                vel: velocity.draw(rng),
+                // to the loop's end, where the next pass strikes its downbeat,
+                // unless a note follows
+                dur: beat_s * BEATS_PER_BAR * GEN_LOOP_BARS as f32 - at,
+            });
+        }
+        notes
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::super::tests::{BAND_SIGMAS, SHARE_SEEDS, SWEEP, pcs, songs};
+    use super::super::{Score, compose, composed};
+    use super::*;
+    use crate::style::{HIPHOP, SLEEP, STYLES};
+
+    /// Each of `s`'s bass notes' 16th from the loop's start, which it lags by
+    /// less than a 16th.
+    fn bass_steps(s: &Score) -> Vec<usize> {
+        let step_s = s.beat_s() * SIXTEENTH_BEATS;
+        s.bass.iter().map(|n| (n.at / step_s) as usize).collect()
+    }
+
+    /// The 16ths `s`'s kicks land nearest.
+    fn kick_steps(s: &Score) -> BTreeSet<usize> {
+        let step_s = s.beat_s() * SIXTEENTH_BEATS;
+        (s.kicks())
+            .map(|at| (at / step_s).round() as usize)
+            .collect()
+    }
+
+    /// A bass that missed its kicks would play a rhythm of its own over the drums:
+    /// the tracks' line sounds on more of its kicks than of the eighths without.
+    #[test]
+    fn a_bass_starts_its_notes_by_its_kicks() {
+        for style in STYLES {
+            let bass = &style.writing.bass;
+            let always = |p| Spread { base: p, span: 0.0 };
+            // a downbeat, another kick, an eighth away from any, and a new
+            // chord's pickup, read where a kick a 16th on leaves it the only note
+            // its eighth can have: how many there are, and how many have a note
+            let mut counts = [
+                (always(1.0), 0u32, 0u32),
+                (bass.kick_p, 0, 0),
+                (bass.off_kick_p, 0, 0),
+                (always(bass.pickup_p), 0, 0),
+            ];
+            for seed in 0..SHARE_SEEDS {
+                let (s, h) = composed(style, seed);
+                let kicks = kick_steps(&s);
+                let struck: BTreeSet<usize> = bass_steps(&s).into_iter().collect();
+                for onset in 0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR {
+                    let (bar, step) = (onset / SIXTEENTHS_PER_BAR, onset % SIXTEENTHS_PER_BAR);
+                    let new_chord =
+                        h.bars[(bar + 1) % GEN_LOOP_BARS].root_pc != h.bars[bar].root_pc;
+                    let beside_kick = kicks.contains(&(onset + 1))
+                        || onset
+                            .checked_sub(1)
+                            .is_some_and(|before| kicks.contains(&before));
+                    let slot = if step == 0 {
+                        0
+                    } else if new_chord && step >= PICKUP_STEP {
+                        if step > PICKUP_STEP || !kicks.contains(&(onset + 1)) {
+                            continue;
+                        }
+                        3
+                    } else if kicks.contains(&onset) {
+                        1
+                    } else if step % STEPS_PER_EIGHTH == 0 && !beside_kick {
+                        2
+                    } else {
+                        assert!(
+                            !struck.contains(&onset),
+                            "{} seed {seed}: a note on 16th {onset}, off its kicks and the eighths",
+                            style.name
+                        );
+                        continue;
+                    };
+                    counts[slot].1 += 1;
+                    counts[slot].2 += u32::from(struck.contains(&onset));
+                }
+            }
+            for (p, slots, notes) in counts {
+                let (n, span) = (f64::from(slots), f64::from(p.span));
+                let p = f64::from(p.base) + span / 2.0;
+                // up to four bars of a loop play one figure's draws, and a song's
+                // notes are as many as the chance it drew, uniform over the span
+                let drawn = (n * span).powi(2) / (12.0 * SHARE_SEEDS as f64);
+                let sd = (4.0 * n * p * (1.0 - p) + drawn).sqrt();
+                assert!(
+                    (f64::from(notes) - n * p).abs() <= BAND_SIGMAS * sd,
+                    "{}: {notes} notes on {slots} slots vs p={p:.2}",
+                    style.name
+                );
+            }
+        }
+    }
+
+    /// A bar that played nothing it had played before would never settle into a
+    /// line: the tracks' repeat a bar's rhythm most from the statement before.
+    #[test]
+    fn a_bass_repeats_its_figures() {
+        for (style, seed) in songs() {
+            let s = compose(style, seed);
+            let (steps, kicks) = (bass_steps(&s), kick_steps(&s));
+            let bar_of = |all: &mut dyn Iterator<Item = usize>, bar: usize| -> Vec<usize> {
+                // a pickup follows the next bar's chord, not the figure
+                all.filter(|step| step / SIXTEENTHS_PER_BAR == bar)
+                    .map(|step| step % SIXTEENTHS_PER_BAR)
+                    .filter(|&step| step < PICKUP_STEP)
+                    .collect()
+            };
+            for (one, two) in [(0, 2), (0, 4), (0, 6), (1, 5)] {
+                let bars = [one, two];
+                let [kicks_one, kicks_two] =
+                    bars.map(|bar| bar_of(&mut kicks.iter().copied(), bar));
+                assert_eq!(kicks_one, kicks_two, "{} seed {seed}", style.name);
+                let [first, again] = bars.map(|bar| bar_of(&mut steps.iter().copied(), bar));
+                assert_eq!(
+                    first, again,
+                    "{} seed {seed}: bars {one}, {two}",
+                    style.name
+                );
+            }
+        }
+    }
+
+    /// The line is legato, as the tracks' are: a note stops where the next
+    /// starts, and the last at the loop's end.
+    #[test]
+    fn each_bass_note_is_held_to_the_next() {
+        for (style, seed) in songs() {
+            let s = compose(style, seed);
+            let ends = (s.bass.iter().skip(1).map(|n| n.at)).chain([s.loop_secs()]);
+            for (note, end) in s.bass.iter().zip(ends) {
+                let held = note.at + note.dur;
+                assert!(
+                    (held - end).abs() < 1e-3,
+                    "{} seed {seed}: a note held to {held}s, not {end}s",
+                    style.name
+                );
+            }
+        }
+    }
+
+    /// A seed's day and night songs, which share its draws, still play basses of
+    /// their own: each follows its style's kicks by its style's chances.
+    #[test]
+    fn a_seeds_day_and_night_songs_play_their_own_bass_rhythms() {
+        let same = (0..SWEEP)
+            .filter(|&seed| {
+                bass_steps(&compose(&HIPHOP, seed)) == bass_steps(&compose(&SLEEP, seed))
+            })
+            .count();
+        assert!(same * 10 < SWEEP as usize, "{same} of {SWEEP} seeds");
+    }
+
+    /// The bass's floor and vocabulary: each bar's root on its downbeat, then
+    /// its chord's tones and pickups into the next chord, none ringing past the
+    /// loop.
+    #[test]
+    fn every_bass_plays_its_chords() {
+        for (style, seed) in songs() {
+            let (s, h) = composed(style, seed);
+            let steps = bass_steps(&s);
+            for (bar, chord) in h.bars.iter().enumerate() {
+                let one = steps
+                    .iter()
+                    .position(|&step| step == bar * SIXTEENTHS_PER_BAR);
+                assert_eq!(
+                    one.map(|i| s.bass[i].midi),
+                    Some(bass_pitch(chord.root_pc)),
+                    "{style:?} seed {seed}: bar {bar}'s downbeat"
+                );
+            }
+            for (i, (note, &step)) in s.bass.iter().zip(&steps).enumerate() {
+                let bar = step / SIXTEENTHS_PER_BAR;
+                let chord = &h.bars[bar];
+                let next = &h.bars[(bar + 1) % GEN_LOOP_BARS];
+                let ends_bar =
+                    (steps.get(i + 1)).is_none_or(|next| next / SIXTEENTHS_PER_BAR != bar);
+                let picks_up = ends_bar
+                    && step % SIXTEENTHS_PER_BAR == PICKUP_STEP
+                    && next.root_pc != chord.root_pc;
+                let pickups = PICKUPS.map(|(semitones, _)| {
+                    (bass_pitch(next.root_pc).saturating_add_signed(semitones)).max(BASS_LOW)
+                });
+                assert!(
+                    pcs(&chord.notes).map(bass_pitch).contains(&note.midi)
+                        || picks_up && pickups.contains(&note.midi),
+                    "{style:?} seed {seed}: bass note {} on 16th {step} is no tone of {chord:?} or pickup",
+                    note.midi
+                );
+                assert!(
+                    (BASS_LOW..VOICING_FLOOR).contains(&note.midi),
+                    "{style:?} seed {seed}: bass note {} outside the bass's register",
+                    note.midi
+                );
+                assert!(
+                    note.dur > 0.0 && note.at + note.dur <= s.loop_secs(),
+                    "{style:?} seed {seed}: a bass note at {}s held {}s rings past the loop",
+                    note.at,
+                    note.dur
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_bass_note_folds_into_its_window() {
+        for pc in 0..2 * OCTAVE {
+            let note = bass_pitch(pc);
+            assert_eq!(note % OCTAVE, pc % OCTAVE, "pc {pc}");
+            assert!((BASS_LOW..BASS_LOW + OCTAVE).contains(&note), "pc {pc}");
+        }
+    }
+
+    /// The bass reaches down to E1, `BASS_LOW`'s four-string floor.
+    #[test]
+    fn a_bass_reaches_down_to_e1() {
+        const E1: u8 = 28;
+        let lowest = (songs().flat_map(|(style, seed)| compose(style, seed).bass))
+            .map(|n| n.midi)
+            .min();
+        assert_eq!(lowest, Some(E1));
+    }
+}

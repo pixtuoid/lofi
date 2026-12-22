@@ -7,7 +7,7 @@ use super::*;
 use crate::score;
 use crate::style::{HIPHOP, SLEEP, STYLES};
 
-const SWEEP: u64 = 64;
+pub(super) const SWEEP: u64 = 64;
 
 /// Every loop a song can draw.
 fn loops() -> impl Iterator<Item = &'static [Degree]> {
@@ -15,14 +15,14 @@ fn loops() -> impl Iterator<Item = &'static [Degree]> {
 }
 
 /// The style and seed of every song the sweep composes.
-fn songs() -> impl Iterator<Item = (&'static Style, u64)> {
+pub(super) fn songs() -> impl Iterator<Item = (&'static Style, u64)> {
     STYLES
         .into_iter()
         .flat_map(|style| (0..SWEEP).map(move |seed| (style, seed)))
 }
 
 /// The pitch classes of `chord`'s notes.
-fn pcs(chord: &[u8; 4]) -> [u8; 4] {
+pub(super) fn pcs(chord: &[u8; 4]) -> [u8; 4] {
     chord.map(|n| n % OCTAVE)
 }
 
@@ -275,8 +275,8 @@ fn a_song_draws_its_kit_inside_its_styles_spread() {
 /// The seeds a drawn share is counted over, and the band its count keeps to
 /// about its mean, in binomial standard deviations: a biased or misplaced draw
 /// fails, an unlucky sample does not.
-const SHARE_SEEDS: u64 = 400;
-const BAND_SIGMAS: f64 = 3.5;
+pub(super) const SHARE_SEEDS: u64 = 400;
+pub(super) const BAND_SIGMAS: f64 = 3.5;
 
 /// A score shows each instrument under a name no other instrument takes,
 /// since lofi's tools count the instruments a batch plays by name.
@@ -411,143 +411,6 @@ fn a_songs_second_comp_writes_a_part_of_its_own() {
     }
 }
 
-/// Each of `s`'s bass notes' 16th from the loop's start, which it lags by
-/// less than a 16th.
-fn bass_steps(s: &Score) -> Vec<usize> {
-    let step_s = s.beat_s() * SIXTEENTH_BEATS;
-    s.bass.iter().map(|n| (n.at / step_s) as usize).collect()
-}
-
-/// The 16ths `s`'s kicks land nearest.
-fn kick_steps(s: &Score) -> BTreeSet<usize> {
-    let step_s = s.beat_s() * SIXTEENTH_BEATS;
-    (s.kicks())
-        .map(|at| (at / step_s).round() as usize)
-        .collect()
-}
-
-/// A bass that missed its kicks would play a rhythm of its own over the drums:
-/// the tracks' line sounds on more of its kicks than of the eighths without.
-#[test]
-fn a_bass_starts_its_notes_by_its_kicks() {
-    for style in STYLES {
-        let bass = &style.writing.bass;
-        let always = |p| Spread { base: p, span: 0.0 };
-        // a downbeat, another kick, an eighth away from any, and a new
-        // chord's pickup, read where a kick a 16th on leaves it the only note
-        // its eighth can have: how many there are, and how many have a note
-        let mut counts = [
-            (always(1.0), 0u32, 0u32),
-            (bass.kick_p, 0, 0),
-            (bass.off_kick_p, 0, 0),
-            (always(bass.pickup_p), 0, 0),
-        ];
-        for seed in 0..SHARE_SEEDS {
-            let (s, h) = composed(style, seed);
-            let kicks = kick_steps(&s);
-            let struck: BTreeSet<usize> = bass_steps(&s).into_iter().collect();
-            for onset in 0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR {
-                let (bar, step) = (onset / SIXTEENTHS_PER_BAR, onset % SIXTEENTHS_PER_BAR);
-                let new_chord = h.bars[(bar + 1) % GEN_LOOP_BARS].root_pc != h.bars[bar].root_pc;
-                let beside_kick = kicks.contains(&(onset + 1))
-                    || onset
-                        .checked_sub(1)
-                        .is_some_and(|before| kicks.contains(&before));
-                let slot = if step == 0 {
-                    0
-                } else if new_chord && step >= PICKUP_STEP {
-                    if step > PICKUP_STEP || !kicks.contains(&(onset + 1)) {
-                        continue;
-                    }
-                    3
-                } else if kicks.contains(&onset) {
-                    1
-                } else if step % STEPS_PER_EIGHTH == 0 && !beside_kick {
-                    2
-                } else {
-                    assert!(
-                        !struck.contains(&onset),
-                        "{} seed {seed}: a note on 16th {onset}, off its kicks and the eighths",
-                        style.name
-                    );
-                    continue;
-                };
-                counts[slot].1 += 1;
-                counts[slot].2 += u32::from(struck.contains(&onset));
-            }
-        }
-        for (p, slots, notes) in counts {
-            let (n, span) = (f64::from(slots), f64::from(p.span));
-            let p = f64::from(p.base) + span / 2.0;
-            // up to four bars of a loop play one figure's draws, and a song's
-            // notes are as many as the chance it drew, uniform over the span
-            let drawn = (n * span).powi(2) / (12.0 * SHARE_SEEDS as f64);
-            let sd = (4.0 * n * p * (1.0 - p) + drawn).sqrt();
-            assert!(
-                (f64::from(notes) - n * p).abs() <= BAND_SIGMAS * sd,
-                "{}: {notes} notes on {slots} slots vs p={p:.2}",
-                style.name
-            );
-        }
-    }
-}
-
-/// A bar that played nothing it had played before would never settle into a
-/// line: the tracks' repeat a bar's rhythm most from the statement before.
-#[test]
-fn a_bass_repeats_its_figures() {
-    for (style, seed) in songs() {
-        let s = compose(style, seed);
-        let (steps, kicks) = (bass_steps(&s), kick_steps(&s));
-        let bar_of = |all: &mut dyn Iterator<Item = usize>, bar: usize| -> Vec<usize> {
-            // a pickup follows the next bar's chord, not the figure
-            all.filter(|step| step / SIXTEENTHS_PER_BAR == bar)
-                .map(|step| step % SIXTEENTHS_PER_BAR)
-                .filter(|&step| step < PICKUP_STEP)
-                .collect()
-        };
-        for (one, two) in [(0, 2), (0, 4), (0, 6), (1, 5)] {
-            let bars = [one, two];
-            let [kicks_one, kicks_two] = bars.map(|bar| bar_of(&mut kicks.iter().copied(), bar));
-            assert_eq!(kicks_one, kicks_two, "{} seed {seed}", style.name);
-            let [first, again] = bars.map(|bar| bar_of(&mut steps.iter().copied(), bar));
-            assert_eq!(
-                first, again,
-                "{} seed {seed}: bars {one}, {two}",
-                style.name
-            );
-        }
-    }
-}
-
-/// The line is legato, as the tracks' are: a note stops where the next
-/// starts, and the last at the loop's end.
-#[test]
-fn each_bass_note_is_held_to_the_next() {
-    for (style, seed) in songs() {
-        let s = compose(style, seed);
-        let ends = (s.bass.iter().skip(1).map(|n| n.at)).chain([s.loop_secs()]);
-        for (note, end) in s.bass.iter().zip(ends) {
-            let held = note.at + note.dur;
-            assert!(
-                (held - end).abs() < 1e-3,
-                "{} seed {seed}: a note held to {held}s, not {end}s",
-                style.name
-            );
-        }
-    }
-}
-
-/// A seed's day and night songs, which share its draws, still play basses of
-/// their own: each follows its style's kicks by its style's chances.
-#[test]
-fn a_seeds_day_and_night_songs_play_their_own_bass_rhythms() {
-    let same = (0..SWEEP)
-        .filter(|&seed| bass_steps(&compose(&HIPHOP, seed)) == bass_steps(&compose(&SLEEP, seed)))
-        .count();
-    assert!(same * 10 < SWEEP as usize, "{same} of {SWEEP} seeds");
-}
-
 #[test]
 fn every_seed_is_well_formed() {
     for style in STYLES {
@@ -590,7 +453,6 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
         );
         assert!(vel > 0.0 && vel <= 1.0, "seed {seed}: velocity {vel}");
     }
-    assert_bass_well_formed(s, h, seed);
     for &Hit { at, gain, .. } in &s.drums {
         assert!(
             at >= 0.0 && at < loop_s,
@@ -639,49 +501,6 @@ fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
         s.sparkle.len() >= 2,
         "seed {seed}: the lead lost its identity"
     );
-}
-
-/// The bass's floor and vocabulary: each bar's root on its downbeat, then
-/// its chord's tones and pickups into the next chord, none ringing past the
-/// loop.
-fn assert_bass_well_formed(s: &Score, h: &Harmony, seed: u64) {
-    let steps = bass_steps(s);
-    for (bar, chord) in h.bars.iter().enumerate() {
-        let one = steps.iter().position(|&step| step == bar * SIXTEENTHS_PER_BAR);
-        assert_eq!(
-            one.map(|i| s.bass[i].midi),
-            Some(bass_pitch(chord.root_pc)),
-            "seed {seed}: bar {bar}'s downbeat"
-        );
-    }
-    for (i, (note, &step)) in s.bass.iter().zip(&steps).enumerate() {
-        let bar = step / SIXTEENTHS_PER_BAR;
-        let chord = &h.bars[bar];
-        let next = &h.bars[(bar + 1) % GEN_LOOP_BARS];
-        let ends_bar = (steps.get(i + 1)).is_none_or(|next| next / SIXTEENTHS_PER_BAR != bar);
-        let picks_up =
-            ends_bar && step % SIXTEENTHS_PER_BAR == PICKUP_STEP && next.root_pc != chord.root_pc;
-        let pickups = PICKUPS.map(|(semitones, _)| {
-            (bass_pitch(next.root_pc).saturating_add_signed(semitones)).max(BASS_LOW)
-        });
-        assert!(
-            pcs(&chord.notes).map(bass_pitch).contains(&note.midi)
-                || picks_up && pickups.contains(&note.midi),
-            "seed {seed}: bass note {} on 16th {step} is no tone of {chord:?} or pickup",
-            note.midi
-        );
-        assert!(
-            (BASS_LOW..VOICING_FLOOR).contains(&note.midi),
-            "seed {seed}: bass note {} outside the bass's register",
-            note.midi
-        );
-        assert!(
-            note.dur > 0.0 && note.at + note.dur <= s.loop_secs(),
-            "seed {seed}: a bass note at {}s held {}s rings past the loop",
-            note.at,
-            note.dur
-        );
-    }
 }
 
 /// One played lead note read back off the grid: its bar, its index in the
@@ -895,25 +714,6 @@ fn a_score_carries_its_harmonys_tonic() {
     }
 }
 
-#[test]
-fn a_bass_note_folds_into_its_window() {
-    for pc in 0..2 * OCTAVE {
-        let note = bass_pitch(pc);
-        assert_eq!(note % OCTAVE, pc % OCTAVE, "pc {pc}");
-        assert!((BASS_LOW..BASS_LOW + OCTAVE).contains(&note), "pc {pc}");
-    }
-}
-
-/// The bass reaches down to E1, `BASS_LOW`'s four-string floor.
-#[test]
-fn a_bass_reaches_down_to_e1() {
-    const E1: u8 = 28;
-    let lowest = (songs().flat_map(|(style, seed)| compose(style, seed).bass))
-        .map(|n| n.midi)
-        .min();
-    assert_eq!(lowest, Some(E1));
-}
-
 /// A comp without a chord's 3rd and 7th would stop saying which chord it is:
 /// the other tests pass any two of its tones.
 #[test]
@@ -1071,4 +871,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0xaaac_8134_cba5_a69a;
+const EVERY_SEED_GOLDEN: u64 = 0xa89a_f448_ebe3_2a6f;

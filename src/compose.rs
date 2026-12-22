@@ -16,16 +16,18 @@
 //! caller that wants a new song picks a new seed; the same seed composes the same
 //! score everywhere.
 
-use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
 use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
 
+mod bass;
 mod form;
 mod guitar;
 mod piano;
 
+pub use bass::BASS_LOW;
+pub(crate) use bass::BassPart;
 pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 pub(crate) use guitar::GuitarPart;
@@ -338,7 +340,7 @@ pub(crate) struct Writing {
     /// part is written for the instrument it plays on.
     pub(crate) comp: &'static [(CompPart, u32)],
     pub(crate) drums: Grooves,
-    pub(crate) bass: BassStyle,
+    pub(crate) bass: BassPart,
     /// The spread its songs' kits are drawn over; with none, each plays
     /// [`Kit::UNIT`].
     pub(crate) kit: Option<Kit<Spread>>,
@@ -441,25 +443,6 @@ pub(crate) enum Grooves {
     Drawn(&'static [GrooveTemplate]),
     /// This one every song, drawing nothing.
     Fixed(&'static GrooveTemplate),
-}
-
-/// How a style's bass plays its line, [`bass`]'s, as its tracks' do.
-pub(crate) struct BassStyle {
-    /// The chance a kick off the downbeat has a note struck with it, drawn
-    /// once a song: the tracks' run from almost none of their kicks to most.
-    pub(crate) kick_p: Spread,
-    /// The chance an eighth without one has a note, drawn once a song.
-    pub(crate) off_kick_p: Spread,
-    /// The chance such a note is one of [`BASS_TONES`], not the root again.
-    pub(crate) tone_p: f32,
-    /// The chance a bar before a new chord ends in one of the [`PICKUPS`].
-    pub(crate) pickup_p: f32,
-    /// How far behind its kick, or its place on the grid, each note lands, in
-    /// seconds.
-    pub(crate) lag: Spread,
-    /// The downbeat root's velocity; a later note's is [`LATER_SOFTER`]
-    /// under it.
-    pub(crate) velocity: Spread,
 }
 
 /// The fastest any song plays, in beats per minute.
@@ -1492,157 +1475,8 @@ fn groove(rng: &mut NoiseStream, g: &GrooveTemplate, beat_s: f32) -> Vec<Hit> {
     out
 }
 
-/// The bass's lowest note, E1, a four-string's (its strings "tuned
-/// E1–A1–D2–G2", <https://en.wikipedia.org/wiki/Bass_guitar>): a pitch class
-/// folds into the octave from here. The panel heard a bass under it worst
-/// (LOFI-BIBLE R7).
-pub const BASS_LOW: u8 = 28;
-
-/// A chord that reached into the bass window would muddy both.
-const _: () = assert!(BASS_LOW + OCTAVE <= VOICING_FLOOR);
-
-/// Fold a pitch class into the bass's window.
-fn bass_pitch(pc: u8) -> u8 {
-    in_octave_from(BASS_LOW, pc)
-}
-
-/// A later note's velocity under the root's.
-const LATER_SOFTER: f32 = 0.2;
-
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
-const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
-
-/// The chord's tones a note after the root plays in its place, by their index
-/// in the chord, each weighed as often as the tracks' lines play it.
-const BASS_TONES: [(usize, u32); 3] = [(1, 2), (2, 3), (3, 2)];
-
-/// Where in its bar a pickup into the next chord falls: the last eighth.
-const PICKUP_STEP: usize = SIXTEENTHS_PER_BAR - STEPS_PER_EIGHTH;
-
-/// How far over the next chord's root a pickup into it plays, in semitones:
-/// that root early, the semitone under it or the tone over it, each weighed
-/// as often as the hiphop tracks' lines play it.
-const PICKUPS: [(i8, u32); 3] = [(0, 10), (-1, 12), (2, 21)];
-
-/// The figure each bar of the loop plays: two bars, answered by one of their
-/// own at the end of the statement and of the answer, as the tracks' lines
-/// repeat a bar more the further back it lies, up to the statement.
-const BASS_FIGURES: [usize; GEN_LOOP_BARS] = [0, 1, 0, 2, 0, 1, 0, 3];
-
-/// The draws a figure makes: for each 16th of a bar, whether a note starts
-/// there and which it is, and whether it picks up into the next chord, each
-/// against the style's chances. Draws, not notes, so two bars of one figure
-/// part only where their kicks or their chords do.
-struct BassFigure {
-    starts: [f32; SIXTEENTHS_PER_BAR],
-    tones: [f32; SIXTEENTHS_PER_BAR],
-    pickup: f32,
-}
-
-impl BassFigure {
-    fn draw(rng: &mut NoiseStream) -> Self {
-        Self {
-            starts: std::array::from_fn(|_| rng.unit()),
-            tones: std::array::from_fn(|_| rng.unit()),
-            pickup: rng.unit(),
-        }
-    }
-}
-
-/// The bass stage: a line that follows the kicks of `drums`. Every bar has its
-/// chord's root on its downbeat; then notes with its other kicks and on the
-/// eighths no kick is near, by the style's chances, the root again or another
-/// of the chord's tones; and before a new chord a pickup may end the bar. Each
-/// note is held to the next.
-fn bass(
-    rng: &mut NoiseStream,
-    harmony: &Harmony,
-    drums: &[Hit],
-    style: &BassStyle,
-    beat_s: f32,
-) -> Vec<Note> {
-    let step_s = SIXTEENTH_BEATS * beat_s;
-    let kicks: BTreeMap<usize, f32> = (kicks(drums).into_iter())
-        .map(|at| ((at / step_s).round() as usize, at))
-        .collect();
-    let (kick_p, off_kick_p) = (style.kick_p.draw(rng), style.off_kick_p.draw(rng));
-    let starts_p = |onset: usize| {
-        if kicks.contains_key(&onset) {
-            kick_p
-        } else if onset.is_multiple_of(STEPS_PER_EIGHTH)
-            && !kicks.contains_key(&(onset - 1))
-            && !kicks.contains_key(&(onset + 1))
-        {
-            off_kick_p
-        } else {
-            0.0
-        }
-    };
-    let figures: [BassFigure; 4] = std::array::from_fn(|_| BassFigure::draw(rng));
-    // each note's 16th from the loop's start, and its pitch
-    let mut line: Vec<(usize, u8)> = Vec::new();
-    for (bar, chord) in harmony.bars.iter().enumerate() {
-        let next = &harmony.bars[(bar + 1) % GEN_LOOP_BARS];
-        let figure = &figures[BASS_FIGURES[bar]];
-        let first = bar * SIXTEENTHS_PER_BAR;
-        line.push((first, bass_pitch(chord.root_pc)));
-        for step in 1..SIXTEENTHS_PER_BAR {
-            if step == PICKUP_STEP
-                && next.root_pc != chord.root_pc
-                && figure.pickup < style.pickup_p
-            {
-                let from_root = kind(figure.pickup / style.pickup_p, &PICKUPS);
-                // under the window's lowest root there is no semitone to play
-                let pickup = bass_pitch(next.root_pc).saturating_add_signed(from_root);
-                line.push((first + step, pickup.max(BASS_LOW)));
-                break;
-            }
-            if figure.starts[step] < starts_p(first + step) {
-                let tone = figure.tones[step];
-                let pc = if tone < style.tone_p {
-                    chord.notes[kind(tone / style.tone_p, &BASS_TONES)] % OCTAVE
-                } else {
-                    chord.root_pc
-                };
-                line.push((first + step, bass_pitch(pc)));
-            }
-        }
-    }
-    let later_velocity = Spread {
-        base: style.velocity.base - LATER_SOFTER,
-        ..style.velocity
-    };
-    let mut notes: Vec<Note> = Vec::with_capacity(line.len());
-    for (onset, midi) in line {
-        let on = kicks.get(&onset).copied().unwrap_or_else(|| {
-            let swung = if onset.is_multiple_of(STEPS_PER_BEAT) {
-                0.0
-            } else {
-                swing_delay(SWING_KICK, beat_s / 2.0)
-            };
-            onset as f32 * step_s + swung
-        });
-        let at = style.lag.after(on, rng);
-        if let Some(last) = notes.last_mut() {
-            last.dur = at - last.at;
-        }
-        let velocity = if onset.is_multiple_of(SIXTEENTHS_PER_BAR) {
-            style.velocity
-        } else {
-            later_velocity
-        };
-        notes.push(Note {
-            at,
-            midi,
-            vel: velocity.draw(rng),
-            // to the loop's end, where the next pass strikes its downbeat,
-            // unless a note follows
-            dur: beat_s * BEATS_PER_BAR * GEN_LOOP_BARS as f32 - at,
-        });
-    }
-    notes
-}
 
 /// The comp's lag behind the grid, its roll between the shell's two voices,
 /// both in seconds, and the rolled voice's softer velocity.
@@ -1834,13 +1668,7 @@ fn composed_with(
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
     let first_notes = parts[0].write(&mut stream(Stage::Comp), &harmony.bars, beat_s);
     let drums = drums(&mut stream(Stage::Drums), &writing.drums, beat_s);
-    let bass = bass(
-        &mut stream(Stage::Bass),
-        &harmony,
-        &drums,
-        &writing.bass,
-        beat_s,
-    );
+    let bass = (writing.bass).write(&mut stream(Stage::Bass), &harmony, &drums, beat_s);
     let lead_instrument = kind(
         stream(Stage::LeadInstrument).unit(),
         writing.lead.instruments,
