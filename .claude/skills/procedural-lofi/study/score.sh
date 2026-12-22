@@ -33,12 +33,12 @@ if [ -n "$(git -C "$tree" status --porcelain)" ]; then
 fi
 card=$("$here/render.sh" "$tree" HEAD card "$out")
 out=$(dirname "$card")
-judge_python=$("$here/venv.sh" "$here/../judge/judge-requirements.txt")
+judge_python=$("$here/venv.sh" "$here/../venvs/judge")
 if [ "$mode" != mix ]; then
-    split_python=$("$here/venv.sh" "$here/split-requirements.txt")
+    split_python=$("$here/venv.sh" "$here/../venvs/split")
 fi
 if [ "$mode" = card ]; then
-    analyze_python=$("$here/venv.sh" "$here/analyze-requirements.txt")
+    analyze_python=$("$here/venv.sh" "$here/../venvs/analyze")
 fi
 
 # gen_STYLE_MIX_STYLE_SEED.wav

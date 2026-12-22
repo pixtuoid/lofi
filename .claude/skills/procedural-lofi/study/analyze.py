@@ -6,7 +6,7 @@ so its known score is this measure's control.
 
 DIR holds `split.py`'s index; PREFIX picks the stems: a style's references,
 `STYLE-`, or a card's takes, `take-`; both go through the same code. It runs
-in the venv `venv.sh` makes of analyze-requirements.txt.
+in the venv `venv.sh` makes of `venvs/analyze`.
 
 Each track's statistics, its drum grid and chord counts among them, land in
 DIR's study*.json, which stays private: only their quartiles are committed,

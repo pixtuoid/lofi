@@ -18,7 +18,7 @@ from record import identity, sha256
 
 # what decides a stem's samples beside its audio: the code that splits it,
 # its settings with it, and the packages that code runs on
-SOURCES = (HERE / "separate.py", HERE / "split-requirements.txt")
+SOURCES = (HERE / "separate.py", SKILL / "venvs" / "split" / "uv.lock")
 
 
 # a measure records the ID its stems came from
@@ -37,10 +37,10 @@ POWERS = "powers.json"
 
 
 def locks():
-    """Every lock the skill holds, `venv.sh`'s `NAME-requirements.txt`, by its
-    path in the skill, at its sha256: each one's packages make a measure, the
-    split's through the stems its ID keys too."""
-    return {str(lock.relative_to(SKILL)): sha256(lock.read_bytes()) for lock in sorted(SKILL.rglob("*-requirements.txt"))}
+    """Every lock `venv.sh` syncs a venv to, by its path in the skill, at its
+    sha256: each one's packages make a measure, the split's through the stems
+    its ID keys too."""
+    return {str(lock.relative_to(SKILL)): sha256(lock.read_bytes()) for lock in sorted(SKILL.glob("venvs/*/uv.lock"))}
 
 
 def provenance(pin):

@@ -13,9 +13,9 @@ style=$1 corpus=$(cd "$2/$1" && pwd) out=$3
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-split_python=$("$here/venv.sh" "$here/split-requirements.txt")
-analyze_python=$("$here/venv.sh" "$here/analyze-requirements.txt")
-judge_python=$("$here/venv.sh" "$here/../judge/judge-requirements.txt")
+split_python=$("$here/venv.sh" "$here/../venvs/split")
+analyze_python=$("$here/venv.sh" "$here/../venvs/analyze")
+judge_python=$("$here/venv.sh" "$here/../venvs/judge")
 
 "$split_python" -I "$here/split.py" "$out" --corpus "$corpus"
 "$analyze_python" -I "$here/analyze.py" "$out" "$style-"

@@ -99,17 +99,17 @@ class Locks(unittest.TestCase):
     def test_the_locks_are_every_lock_the_skill_holds_each_at_its_own_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = Path(tmp)
-            for lock in ("judge/a-requirements.txt", "study/deep/a-requirements.txt"):
-                Path(skill, lock).parent.mkdir(parents=True, exist_ok=True)
+            for lock in ("venvs/a/uv.lock", "venvs/b/uv.lock"):
+                Path(skill, lock).parent.mkdir(parents=True)
                 Path(skill, lock).write_text("x==1\n")
-            Path(skill, "study/a-requirements.in").write_text("x\n")
+            Path(skill, "venvs/a/pyproject.toml").write_text("x\n")
             with mock.patch("stemsplit.SKILL", skill):
                 before = locks()
-                Path(skill, "judge/a-requirements.txt").write_text("x==2\n")
+                Path(skill, "venvs/a/uv.lock").write_text("x==2\n")
                 after = locks()
-        self.assertEqual(set(before), {"judge/a-requirements.txt", "study/deep/a-requirements.txt"})
-        self.assertNotEqual(before["judge/a-requirements.txt"], after["judge/a-requirements.txt"])
-        self.assertEqual(before["study/deep/a-requirements.txt"], after["study/deep/a-requirements.txt"])
+        self.assertEqual(set(before), {"venvs/a/uv.lock", "venvs/b/uv.lock"})
+        self.assertNotEqual(before["venvs/a/uv.lock"], after["venvs/a/uv.lock"])
+        self.assertEqual(before["venvs/b/uv.lock"], after["venvs/b/uv.lock"])
 
 
 class Requested(unittest.TestCase):

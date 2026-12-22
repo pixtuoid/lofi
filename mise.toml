@@ -19,11 +19,9 @@ cargo-binstall = "latest"
 # mise.toml
 "cargo:cargo-public-api" = "0.52.0"
 # runs the stdlib tests in CI's lint job, and the study's stdlib scripts in a
-# shell that activates mise; each venv holds the Python its lock was compiled
-# for
+# shell that activates mise; each venv holds the Python its project requires
 python = "latest"
-# compiles the judge's and the study's locks, and makes the venvs
-# study/venv.sh syncs to them
+# locks the judge's and the study's venvs, which study/venv.sh syncs
 uv = "latest"
 # runs lofi_bench's wasm build (examples/lofi_bench.mjs)
 node = "latest"

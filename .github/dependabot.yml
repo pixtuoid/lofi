@@ -19,17 +19,17 @@ updates:
     cooldown:
       default-days: 7
 
-  # The skill's `uv pip compile` locks, which the uv ecosystem recompiles with
-  # the flags each header names (dependabot-core's
-  # uv/lib/dependabot/uv/file_updater/compile_file_updater.rb). Their packages
-  # make the study's measures, so a bump re-measures targets.json, which
-  # `scorecard.locks` holds them to: a limit of 0 opens no version update, and
-  # security updates still open
+  # The skill's venvs, each a uv project, since the dependency graph takes a
+  # compiled requirements.txt for pip's, whose security updates run pip-compile
+  # and never read this entry; uv's read uv.lock
+  # (https://github.blog/changelog/2025-12-16-dependabot-security-updates-now-support-uv/).
+  # Their packages make the study's measures, so a bump re-measures
+  # targets.json, whose locks test_scorecard.py holds to these: a limit of 0
+  # opens no version update, and security updates still open
   # (https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates).
   - package-ecosystem: uv
     directories:
-      - /.claude/skills/procedural-lofi/judge
-      - /.claude/skills/procedural-lofi/study
+      - /.claude/skills/procedural-lofi/venvs/*
     schedule:
       interval: weekly
     open-pull-requests-limit: 0

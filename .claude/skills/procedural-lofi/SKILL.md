@@ -209,12 +209,12 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    (`~/Developer/pixtuoid/lofi-listen/<change>`), and `ab_judge.py` gates the pair (its header holds FAD's blind
    spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
    REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
-   `judge/judge-requirements.txt`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
+   `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
    beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
    what the last one did costs a render. A batch made by hand, DIR/base and DIR/cand each with the commit it rendered at in COMMIT, is judged
    the same way:
    ```bash
-   S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/judge/judge-requirements.txt)
+   S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
    $J -I $S/scripts/ab_judge.py DIR --refs REFS
    ```
    The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the

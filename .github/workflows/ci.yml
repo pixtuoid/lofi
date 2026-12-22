@@ -99,9 +99,9 @@ jobs:
         with:
           tools: just uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
-      # The judge runs on a Mac (`study/ab.sh`), in a venv `study/venv.sh` syncs
-      # to judge-requirements.txt, so a lock bump that breaks it, a Dependabot
-      # PR's included, fails here before it breaks the next verdict. Only what
+      # The judge runs on a Mac (`study/ab.sh`), in the venv `study/venv.sh`
+      # syncs of venvs/judge, so a lock bump that breaks it, a Dependabot PR's
+      # included, fails here before it breaks the next verdict. Only what
       # touches it runs it, since it downloads the model.
       - if: runner.os == 'macOS'
         id: scope
@@ -118,6 +118,7 @@ jobs:
             .claude/skills/procedural-lofi/judge \
             .claude/skills/procedural-lofi/scripts \
             .claude/skills/procedural-lofi/study \
+            .claude/skills/procedural-lofi/venvs/judge \
             mise.toml \
             .github/workflows/ci.yml; then
             touched=true
@@ -128,7 +129,7 @@ jobs:
         run: |
           set -euo pipefail
           skill=.claude/skills/procedural-lofi
-          python=$("$skill/study/venv.sh" "$skill/judge/judge-requirements.txt")
+          python=$("$skill/study/venv.sh" "$skill/venvs/judge")
           "$python" -I "$skill/scripts/test_ab_judge.py"
           "$python" -I "$skill/study/test_stemfad.py"
           "$python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ab_judge; print("smoke FAD:", ab_judge.smoke())' "$skill/scripts"

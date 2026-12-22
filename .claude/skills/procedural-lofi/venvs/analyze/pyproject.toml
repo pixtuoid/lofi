@@ -1,0 +1,26 @@
+# The analysis's venv, which study/venv.sh syncs to uv.lock. The packages make
+# the measures, so a bump re-measures targets.json.
+[project]
+name = "analyze"
+version = "0"
+# the newest the basic-pitch pin runs on everywhere: off macOS it needs
+# tensorflow<2.15.1 (https://pypi.org/pypi/basic-pitch/0.4.0/json), whose newest
+# has wheels up to cp311 (https://pypi.org/pypi/tensorflow/2.15.0/json)
+requires-python = "==3.11.*"
+dependencies = [
+    "torch==2.5.1",
+    "torchaudio==2.5.1",
+    "basic-pitch==0.4.0",
+    "soundfile==0.12.1",
+    "numpy<2",
+    "beat-this==1.1.0",
+    "lv-chordia==1.1.0",
+    # basic-pitch 0.4.0 caps resampy<0.4.3 (https://pypi.org/pypi/basic-pitch/0.4.0/json),
+    # and resampy 0.4.2 imports pkg_resources, which setuptools removed in 82.0.0
+    # (https://github.com/pypa/setuptools/blob/main/NEWS.rst, "v82.0.0") and a uv
+    # venv doesn't hold; observed: without it, `No module named 'pkg_resources'`
+    "setuptools==81.0.0",
+]
+
+[tool.uv]
+package = false

@@ -8,7 +8,7 @@ to read:
 --corpus names a style's private corpus (`corpus.verified`): each reference
 is keyed `STYLE-NNN`, its manifest index, in everything this prints. KEY=WAV
 names a take of our own, the control, keyed `take-NAME`. It runs in the venv
-`venv.sh` makes of split-requirements.txt.
+`venv.sh` makes of `venvs/split`.
 
 A track is split once for its audio's bytes: a take that renders as it did at
 another commit reads the stems it already has. Apple's GPU splits two runs of
