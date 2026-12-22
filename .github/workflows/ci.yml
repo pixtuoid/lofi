@@ -89,12 +89,48 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # the base the judge's scope diffs against
+          fetch-depth: 0
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
           tools: just aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
+      # The judge runs on a Mac (`study/ab.sh`), in a venv `study/venv.sh` syncs
+      # to judge-requirements.txt, so a lock bump that breaks it, a Dependabot
+      # PR's included, fails here before it breaks the next verdict. Only what
+      # touches it runs it, since it downloads the model.
+      - if: runner.os == 'macOS'
+        id: judge
+        name: Whether this touches the judge's environment
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          # what builds the venv, runs in it, or runs this job
+          touched=false
+          if ! git diff --quiet "$BASE" HEAD -- \
+            .claude/skills/procedural-lofi/judge \
+            .claude/skills/procedural-lofi/scripts \
+            .claude/skills/procedural-lofi/study/venv.sh \
+            mise.toml \
+            .github/workflows/ci.yml; then
+            touched=true
+          fi
+          echo "touched=$touched" >>"$GITHUB_OUTPUT"
+      - if: steps.judge.outputs.touched == 'true'
+        uses: pixtuoid/.github/.github/actions/setup-tools@main
+        with:
+          tools: uv
+      - if: steps.judge.outputs.touched == 'true'
+        name: The judge's tests, then its model on a noise take, in a venv of the lock
+        run: |
+          set -euo pipefail
+          skill=.claude/skills/procedural-lofi
+          python=$("$skill/study/venv.sh" "$skill/judge/judge-requirements.txt")
+          "$python" -I "$skill/scripts/test_ab_judge.py"
+          "$python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ab_judge; print("smoke FAD:", ab_judge.smoke())' "$skill/scripts"
 
   # so a toolchain bump can't raise the real floor under the declared one
   msrv:
@@ -143,63 +179,13 @@ jobs:
           tools: just yq
       - run: just ci-gate-needs
 
-  # The judge's environment where it runs: `study/ab.sh` judges on a Mac, in a
-  # venv `study/venv.sh` syncs to judge-requirements.txt, so a lock bump that
-  # breaks it, a Dependabot PR's included, fails here before it breaks the next
-  # verdict. It takes a Mac only on the queue's draft PR, as `test` does, and
-  # passes with nothing run anywhere else and on a draft that touches none of
-  # it, so ci-gate can need it: a skipped job reads red there
-  # ("skipped and cancelled red too",
-  # github.com/pixtuoid/.github/blob/main/.github/actions/require-jobs/action.yml).
-  judge-env:
-    runs-on: ${{ startsWith(github.head_ref, 'mergify/merge-queue/') && 'macos-latest' || 'ubuntu-latest' }}
-    # the venv's install and the model's download, with room
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # the base the scope step diffs against
-          fetch-depth: 0
-          persist-credentials: false
-      - id: scope
-        name: Whether this is the queue's draft and touches the judge's environment
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          # what builds the venv, runs in it, or runs this job
-          touched=false
-          if [ "$RUNNER_OS" = macOS ] && ! git diff --quiet "$BASE" HEAD -- \
-            .claude/skills/procedural-lofi/judge \
-            .claude/skills/procedural-lofi/scripts \
-            .claude/skills/procedural-lofi/study/venv.sh \
-            mise.toml \
-            .github/workflows/ci.yml; then
-            touched=true
-          fi
-          echo "touched=$touched" >>"$GITHUB_OUTPUT"
-      - if: steps.scope.outputs.touched == 'true'
-        uses: pixtuoid/.github/.github/actions/setup-tools@main
-        with:
-          tools: uv
-      - if: steps.scope.outputs.touched == 'true'
-        name: The judge's tests, then its model on a noise take, in a venv of the lock
-        run: |
-          set -euo pipefail
-          skill=.claude/skills/procedural-lofi
-          python=$("$skill/study/venv.sh" "$skill/judge/judge-requirements.txt")
-          "$python" -I "$skill/scripts/test_ab_judge.py"
-          "$python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ab_judge; print("smoke FAD:", ab_judge.smoke())' "$skill/scripts"
-
   # The one ci.yml check the ruleset and the org's queue require, so a job
   # change needs no edit to either.
   # `always()`, not `!cancelled()`: "A job that is skipped will report its status as
   # 'Success'" (docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
   ci-gate:
     if: ${{ always() }}
-    needs: [lint, test, msrv, wasm, workflows, judge-env]
+    needs: [lint, test, msrv, wasm, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
