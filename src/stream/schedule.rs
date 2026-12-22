@@ -2117,9 +2117,9 @@ mod tests {
         );
     }
 
-    /// Seed 0's first song under `c` at `sr`: each lane's first phrase.
-    fn lanes_at(c: Controls, sr: u32) -> [Vec<f32>; LANES] {
-        let mut run = Schedule::plain(0, 0, sr);
+    /// `seed`'s first song under `c` at `sr`: each lane's first phrase.
+    fn lanes_at(c: Controls, seed: u64, sr: u32) -> [Vec<f32>; LANES] {
+        let mut run = Schedule::plain(seed, 0, sr);
         run.start_song_at(c, UNITY);
         let phrase = phrase_len(&run, sr);
         let mut lanes: [Vec<f32>; LANES] = Default::default();
@@ -2166,17 +2166,55 @@ mod tests {
             .collect()
     }
 
+    /// Seeds whose first songs under `c` sound, between them, every
+    /// instrument its style's lead and comp pools hold, each found by its
+    /// draw, so a pool's weights moving can't leave one unheard.
+    fn seeds_sounding_every_instrument(c: Controls) -> Vec<u64> {
+        let first = |seed| song_score(seed, 0, c);
+        let pools = first(0);
+        let mut unheard: std::collections::BTreeSet<(&str, &str)> = (pools
+            .lead_pool_names()
+            .into_iter()
+            .map(|name| ("lead", name)))
+        .chain(
+            pools
+                .comp_pool_names()
+                .into_iter()
+                .map(|name| ("comp", name)),
+        )
+        .collect();
+        let mut seeds = Vec::new();
+        for seed in 0.. {
+            if unheard.is_empty() {
+                break;
+            }
+            let score = first(seed);
+            let parts = [
+                ("lead", score.lead_instrument_name()),
+                ("comp", score.comp_instrument_name()),
+            ];
+            if parts
+                .iter()
+                .fold(false, |heard, part| unheard.remove(part) | heard)
+            {
+                seeds.push(seed);
+            }
+        }
+        seeds
+    }
+
     #[test]
     fn a_song_at_96_khz_plays_as_it_does_at_the_ratified_rate() {
         const RATE: u32 = 96_000;
         // per lane in `Lane::ALL` order, how far a third octave, and the
         // envelope at its 90th percentile, may stray between the rates: just
-        // past what they stray by, the noise lanes' draws being apart
-        // (opinion)
+        // past what they stray by, the noise lanes' draws being apart and the
+        // comp's guitar straying the most of the voices
+        // (`a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate`) (opinion)
         const STRAY_DB: [(f64, f64); LANES] = [
             (0.5, 0.08),
             (1.0, 0.2),
-            (0.5, 0.08),
+            (0.5, 0.25),
             (2.0, 1.6),
             (1.2, 0.7),
             (0.5, 0.05),
@@ -2186,8 +2224,15 @@ mod tests {
         const FLOOR_DB: f64 = 30.0;
         let loudest = |levels: &[f64]| levels.iter().copied().fold(f64::MIN, f64::max);
         let mut off = Vec::new();
-        for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
-            let [ratified, at] = [SAMPLE_RATE, RATE].map(|sr| lanes_at(c, sr));
+        for (c, seed) in [Controls::default(), Controls::default().with_daylight(0.0)]
+            .into_iter()
+            .flat_map(|c| {
+                seeds_sounding_every_instrument(c)
+                    .into_iter()
+                    .map(move |seed| (c, seed))
+            })
+        {
+            let [ratified, at] = [SAMPLE_RATE, RATE].map(|sr| lanes_at(c, seed, sr));
             let lanes = Lane::ALL.iter().zip(ratified.iter().zip(&at)).zip(STRAY_DB);
             for ((lane, (ratified, at)), (band_db, envelope_db)) in lanes {
                 let (want, got) = (
@@ -2198,7 +2243,7 @@ mod tests {
                 for (k, (w, g)) in want.iter().zip(&got).enumerate() {
                     if *w > top - FLOOR_DB && (g - w).abs() > band_db {
                         off.push(format!(
-                            "{c:?} {lane:?}, third octave {k}: {g:.2} vs {w:.2} dB"
+                            "{c:?} seed {seed} {lane:?}, third octave {k}: {g:.2} vs {w:.2} dB"
                         ));
                     }
                 }
@@ -2211,7 +2256,9 @@ mod tests {
                 strays.sort_by(f64::total_cmp);
                 let stray = strays[(strays.len() - 1) * 9 / 10];
                 if stray > envelope_db {
-                    off.push(format!("{c:?} {lane:?}: the envelope strays {stray:.2} dB"));
+                    off.push(format!(
+                        "{c:?} seed {seed} {lane:?}: the envelope strays {stray:.2} dB"
+                    ));
                 }
             }
         }
