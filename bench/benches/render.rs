@@ -15,7 +15,7 @@ use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
 /// Picked so that their openings leave nothing [`unheard`].
-const SEEDS: [u64; 3] = [1, 4, 6];
+const SEEDS: [u64; 3] = [1, 4, 8];
 
 /// How much of a song a run plays, in seconds: short, because CodSpeed runs a
 /// benchmark six times over and counts the last

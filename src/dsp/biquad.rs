@@ -258,7 +258,9 @@ mod tests {
 
     #[test]
     fn a_band_pass_peaks_at_one_halves_at_its_edges_and_never_opposes() {
-        let (lo, hi) = (60.0, 120.0);
+        // no whole number of octaves: at one or two, a width misused can come
+        // out right
+        let (lo, hi) = (60.0, 200.0);
         for sr in RATES {
             let band = cookbook_bandpass(lo as f32, hi as f32, sr);
             let center = power_gain(&band, f64::sqrt(lo * hi), sr);
@@ -298,25 +300,26 @@ mod tests {
 
     #[test]
     fn a_retuned_low_pass_is_the_low_pass_at_its_new_corner_with_its_state_kept() {
-        for sr in RATES {
-            let mut moved = butter_lowpass(2000.0, 4, sr);
+        for (sr, order) in RATES.into_iter().flat_map(|sr| [(sr, 2), (sr, 4)]) {
+            let mut moved = butter_lowpass(2000.0, order, sr);
             let mut signal = vec![0.5; 64];
             moved.process(&mut signal);
+            assert!(!moved.at_rest(), "order {order} at {sr}");
             let state = |lp: &Lowpass| -> Vec<[f64; 4]> {
                 lp.0.0.iter().map(|s| [s.x1, s.x2, s.y1, s.y2]).collect()
             };
             let before = state(&moved);
             moved.retune(7500.0, sr);
-            let fresh = butter_lowpass(7500.0, 4, sr);
+            let fresh = butter_lowpass(7500.0, order, sr);
             for hz in [100.0, 2000.0, 7500.0, 15_000.0] {
                 assert_eq!(
                     response(&moved.0, hz, sr),
                     response(&fresh.0, hz, sr),
-                    "{sr} at {hz}"
+                    "order {order} at {sr}, {hz} Hz"
                 );
             }
             let (kept, state) = (state(&moved), before);
-            assert_eq!(kept, state, "{sr}");
+            assert_eq!(kept, state, "order {order} at {sr}");
         }
     }
 
