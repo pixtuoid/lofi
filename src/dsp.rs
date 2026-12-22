@@ -14,17 +14,18 @@ pub const SAMPLE_RATE: u32 = 44_100;
 /// Below this a feedback state is silence: "a number whose absolute value is
 /// below 10⁻²⁰ can be considered as 0" ([de Soras][denormal], §3).
 ///
-/// [denormal]: http://ldesoras.free.fr/doc/articles/denormal-en.pdf
+/// [denormal]: https://ldesoras.fr/doc/articles/denormal-en.pdf
 const FLUSH_FLOOR: f64 = 1e-20;
 
-/// `v`, or 0 below [`FLUSH_FLOOR`]. In silence a feedback state otherwise
-/// sticks at a subnormal, slow on a general-purpose CPU, because
-/// round-to-nearest can return a tiny product unchanged: "Output stays
-/// denormalized until input stops being 0" ([de Soras][denormal], §2.1). Per
-/// sample, so no chunking moves it; in code, because `forbid(unsafe_code)`
-/// keeps the FPU's DAZ flag out of reach.
+/// `v`, or 0 below [`FLUSH_FLOOR`]. In silence a feedback state can otherwise
+/// stick at a subnormal, slow on a general-purpose CPU, because
+/// round-to-nearest can return a tiny product unchanged, as it does in a
+/// one-pole that feeds back by more than half: "Output stays denormalized until
+/// input stops being 0" ([de Soras][denormal], §2.1). Per sample, so no
+/// chunking moves it; in code, because `forbid(unsafe_code)` keeps SSE's DAZ
+/// flag (§3.1.1) out of reach.
 ///
-/// [denormal]: http://ldesoras.free.fr/doc/articles/denormal-en.pdf
+/// [denormal]: https://ldesoras.fr/doc/articles/denormal-en.pdf
 pub(crate) fn flush(v: f64) -> f64 {
     if v.abs() < FLUSH_FLOOR { 0.0 } else { v }
 }
