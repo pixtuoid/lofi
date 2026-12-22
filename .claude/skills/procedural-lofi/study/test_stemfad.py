@@ -14,7 +14,6 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "scripts")]
 import ab_judge
 import hearing
 import numpy as np
-from fadtk.fad import calc_embd_statistics
 from stemfad import against, kept_file
 
 SPLIT = "s" * 64
@@ -41,8 +40,8 @@ class Against(unittest.TestCase):
         rng = np.random.default_rng(0)
         known = [rng.standard_normal((40, 3)).tolist() for _ in range(2)]
         rows = rng.standard_normal((40, 3)).tolist()
-        pooled = calc_embd_statistics(np.concatenate([np.array(k) for k in known]))
-        self.assertEqual(against(known)(rows), hearing.distance(pooled, np.array(rows)))
+        pooled = hearing.against(np.concatenate([np.array(k) for k in known]))
+        self.assertEqual(against(known)(rows), pooled(np.array(rows)))
         self.assertNotEqual(against(known[:1])(rows), against(known)(rows))
 
 

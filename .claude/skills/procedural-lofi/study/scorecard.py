@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """A style's Lofi Girl playlist against a set of our takes, row by row, in the
-order the signal chain makes them, so what to work on next reads off the top
-of the card.
+order the signal chain makes them.
 
   scorecard.py targets STYLE DIR
   scorecard.py score DIR PREFIX STYLE

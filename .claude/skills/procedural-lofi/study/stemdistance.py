@@ -30,7 +30,7 @@ def embedding(model, hearing, x, sr):
     x = middle(x, sr)
     if not np.isfinite(hearing.mono_lufs(x, sr)):
         return None
-    return hearing.heard(model, x, sr, LEVEL_LUFS).astype(np.float32).tolist()
+    return hearing.heard(model, x, sr, LEVEL_LUFS).tolist()
 
 
 def heard(model, hearing, read):
