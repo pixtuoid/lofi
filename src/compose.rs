@@ -1544,8 +1544,8 @@ const PICKUP_VELOCITY: Spread = Spread {
 };
 
 /// Each 16th of a bar from its downbeat, the chance a line's bar starts a
-/// note there: the tracks' mean bass onsets a bar on each, `analyze.py`'s
-/// bass `steps`, as the commit that set it records.
+/// note there: the tracks' mean bass onsets a bar on each, as basic-pitch read
+/// them.
 const BASS_STEP_P: [f32; SIXTEENTHS_PER_BAR] = [
     0.392, 0.226, 0.122, 0.111, 0.191, 0.119, 0.163, 0.117, 0.210, 0.150, 0.128, 0.133, 0.191,
     0.131, 0.130, 0.125,

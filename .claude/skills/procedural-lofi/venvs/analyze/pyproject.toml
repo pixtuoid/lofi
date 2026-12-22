@@ -17,6 +17,7 @@ dependencies = [
     "numpy",
     "scikit-learn",
     "soundfile",
+    "swift-f0",
 ]
 
 [tool.uv]
