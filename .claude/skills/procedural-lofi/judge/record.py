@@ -98,7 +98,7 @@ def summary(record):
     commits = record["commits"]
     lines = [f"**lofi judge: {record['overall']}**", "", f"cand `{commits['cand']}` · base `{commits['base']}`"]
     if judge := record.get("judge"):
-        lines.append(f"judged on {judge['device']}: fadtk {judge['package']}, torch {judge['torch']}")
+        lines.append(f"judged on {judge['device']}: transformers {judge['transformers']}, torch {judge['torch']}")
     if record["dissent"]:
         dissent = ", ".join(record["dissent"])
         lines += ["", f"**DISSENT: {dissent}.** {DISSENT}"]

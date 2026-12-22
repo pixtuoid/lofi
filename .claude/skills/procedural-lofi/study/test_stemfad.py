@@ -40,8 +40,8 @@ class Against(unittest.TestCase):
         rng = np.random.default_rng(0)
         known = [rng.standard_normal((40, 3)).tolist() for _ in range(2)]
         rows = rng.standard_normal((40, 3)).tolist()
-        pooled = hearing.frame_statistics(np.concatenate([np.array(k) for k in known]))
-        self.assertEqual(against(known)(rows), hearing.distance(pooled, np.array(rows)))
+        pooled = hearing.against(np.concatenate([np.array(k) for k in known]))
+        self.assertEqual(against(known)(rows), pooled(np.array(rows)))
         self.assertNotEqual(against(known[:1])(rows), against(known)(rows))
 
 

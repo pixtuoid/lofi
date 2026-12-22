@@ -33,8 +33,8 @@ from record import identity, written
 from stemdistance import distances, heard, printed, without_kitless_drums
 from stemsplit import indexed, picked, powers
 
-# the references' embeddings, as `ab_judge.stats_file` keeps a corpus's FAD
-# statistics: in the venv, whose packages compute them as much as the model
+# the references' embeddings, as `ab_judge.corpus_file` keeps a corpus's frames:
+# in the venv, whose packages compute them as much as the model
 KEPT = Path(sys.prefix) / "stemfad"
 
 
@@ -76,9 +76,9 @@ def references(split_id, refs):
 
 def against(known):
     """A track's distance from the references' frames `known`, pooled: the
-    judge's (`hearing.distance`)."""
-    stats = hearing.frame_statistics(np.concatenate([np.array(rows) for rows in known]))
-    return lambda rows: hearing.distance(stats, np.array(rows))
+    judge's (`hearing.against`)."""
+    distance = hearing.against(np.concatenate([np.array(rows) for rows in known]))
+    return lambda rows: distance(np.array(rows))
 
 
 def main(directory, style, prefix):
