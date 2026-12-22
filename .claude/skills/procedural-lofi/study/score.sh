@@ -57,7 +57,7 @@ modal_run() {
 }
 
 cd "$here"
-judge_python="$HOME/.cache/lofi-judge/bin/python"
+judge_python=$("$here/venv.sh" "$here/../judge/judge-requirements.txt")
 case $mode in
 card) modal_run stems.py::split_takes --takes "$in" ;;
 fad)

@@ -123,7 +123,7 @@ impl Chair {
 /// Beats in one bar (4/4).
 pub(super) const BEATS_PER_BAR: f32 = 4.0;
 
-/// Eighth notes in one bar: the keys' and a strum's slots, and the hats'.
+/// Eighth notes in one bar: the keys', a strum's and the hats' slots.
 const EIGHTHS_PER_BAR: usize = 8;
 /// Sixteenth notes in one bar: the bass's steps and the piano's slots.
 const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
@@ -586,6 +586,7 @@ const LOW_INTERVAL_LIMITS: [u8; 17] = [
 
 /// Whether two voices sound muddy together: the lower one under its
 /// interval's floor in [`LOW_INTERVAL_LIMITS`].
+#[cfg(test)]
 fn muddy(a: u8, b: u8) -> bool {
     let (lo, hi) = (a.min(b), a.max(b));
     (LOW_INTERVAL_LIMITS.get(usize::from(hi - lo))).is_some_and(|&floor| lo < floor)
@@ -1378,9 +1379,10 @@ const HAT_JITTER: Jitter = Jitter {
     width: HAT_JITTER_S,
 };
 
-/// An off-eighth's delay at swing `s`: the BIBLE's `(s − 0.5) × 8th`, which
-/// it gives for a 16th pair. An eighth pair spans a quarter, so an off-eighth
-/// delayed by this sits at `0.5 + (s − 0.5) / 2` of its pair.
+/// The delay of a pair's second note at swing `s`: the BIBLE's
+/// `(s − 0.5) × 8th`, which it gives for a 16th pair. An eighth pair spans a
+/// quarter, so an off-eighth delayed by this sits at `0.5 + (s − 0.5) / 2` of
+/// its pair.
 fn swing_delay(s: f32, eighth_s: f32) -> f32 {
     (s - 0.5) * eighth_s
 }

@@ -1,6 +1,7 @@
 # The judge's direct pins. judge-requirements.txt locks them, transitive
-# dependencies and hashes included, for every platform; SKILL.md's step 5 and
-# modal_judge.py's image install it, and build from it, with hashes required.
+# dependencies and hashes included, for every platform; study/venv.sh syncs the
+# judge's venv to it and modal_judge.py's image installs it, each building from
+# it with hashes required.
 fadtk==1.1.0
 huggingface_hub==0.36.2
 # fadtk 1.1.0 pins numpy<2

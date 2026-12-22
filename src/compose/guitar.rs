@@ -10,8 +10,7 @@
 
 use super::{
     BEATS_PER_BAR, Chord, EIGHTHS_PER_BAR, GEN_LOOP_BARS, Note, OCTAVE, SIXTEENTH_BEATS,
-    STEPS_PER_BEAT, Spread, VOICING_FLOOR, chance, comp_onset, hold_until_restruck, muddy,
-    shell_of,
+    STEPS_PER_BEAT, Spread, VOICING_FLOOR, chance, comp_onset, hold_until_restruck, shell_of,
 };
 use crate::dsp::NoiseStream;
 
@@ -119,9 +118,9 @@ fn fingered(shape: &Shape) -> bool {
 /// shape of two notes (its §2.2.1); its third and seventh sounding, the keys'
 /// [`shell_of`], so the chord's quality is heard; its frets [`fingered`]; the
 /// strings it sounds adjacent, so a strum crosses none it leaves silent; and
-/// no two of its notes [`muddy`]. Its root sits at or over
-/// [`VOICING_FLOOR`], where the keys' chords start, since LOFI-BIBLE R7 keeps
-/// the bass line's register for the bass alone.
+/// its root at or over [`VOICING_FLOOR`], where the keys' chords start, since
+/// LOFI-BIBLE R7 keeps the bass line's register for the bass alone. The floor
+/// also keeps every two of its notes over R7's low interval limits.
 fn shapes(chord: &Chord) -> Vec<Shape> {
     let tones = chord.notes.map(|n| n % OCTAVE);
     let (third, seventh) = shell_of(chord);
@@ -173,12 +172,7 @@ fn grow(
             .max()
             .zip(stopped.min())
             .map_or(0, |(hi, lo)| hi - lo);
-        if span <= HAND_SPAN
-            && fingered(shape)
-            && note > held[0]
-            && !held.contains(&note)
-            && !held.iter().any(|&n| muddy(n, note))
-        {
+        if span <= HAND_SPAN && fingered(shape) && note > held[0] && !held.contains(&note) {
             held.push(note);
             grow(shape, held, string + 1, tones, quality, out);
             held.pop();
@@ -220,9 +214,7 @@ fn move_cost(from: &Shape, to: &Shape) -> f32 {
 /// shape [`shapes`] lists first.
 fn hand(chords: &[Chord]) -> Vec<Shape> {
     let states: Vec<Vec<Shape>> = chords.iter().map(shapes).collect();
-    let Some((first, rest)) = states.split_first() else {
-        return Vec::new();
-    };
+    let (first, rest) = states.split_first().expect("a loop has bars");
     let mut cost: Vec<f32> = first.iter().map(|s| start(s) + emission(s)).collect();
     let mut back: Vec<Vec<usize>> = Vec::new();
     let mut prev = first;
@@ -411,7 +403,7 @@ impl GuitarPart {
 #[cfg(test)]
 mod tests {
     use super::super::{
-        COMP_LAG, GEN_LOOP_BARS, MAJOR_LOOPS, MINOR_LOOPS, held_until_restruck, in_bar,
+        COMP_LAG, GEN_LOOP_BARS, MAJOR_LOOPS, MINOR_LOOPS, held_until_restruck, in_bar, muddy,
     };
     use super::*;
 

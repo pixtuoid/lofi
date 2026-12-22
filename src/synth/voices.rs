@@ -38,7 +38,7 @@ pub(super) fn ep_pluck_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> V
 
 /// One mode of the recorded kit's drum, as it rang there: at `db` re the
 /// body's loudest mode, whose `db` is 0, falling at `rate` a second. A hit
-/// rings it as a [`Partial`], at its [`Body`]'s level and pace.
+/// rings it as a [`Partial`], at its [`Body`]'s tune, level and pace.
 #[derive(Clone, Copy)]
 struct Mode {
     hz: f32,
@@ -53,12 +53,14 @@ impl Mode {
 }
 
 /// A drum's body: the recorded kit's six strongest spectral peaks under
-/// 1.2 kHz over its hits' first 300 ms, as modes at `level`, each with the
-/// rate its level fell at there, `pace` times as fast. The recording's modes
-/// keep their rates' ratios, and the pace sets the fall LOFI-BIBLE.md §3
-/// measures on the playlist's.
+/// 1.2 kHz over its hits' first 300 ms, as modes `tune` times as high, at
+/// `level`, each with the rate its level fell at there, `pace` times as fast.
+/// The recording's modes keep their pitches' and their rates' ratios; the tune
+/// sets where the playlist's shells ring, and the pace the fall LOFI-BIBLE.md
+/// §3 measures on the playlist's.
 struct Body {
     modes: &'static [Mode],
+    tune: f32,
     level: f32,
     pace: f32,
 }
@@ -68,9 +70,9 @@ struct Body {
 /// (<https://ccrma.stanford.edu/~jos/sasp/Spectral_Modeling_Synthesis.html>):
 /// its body over its noise, for `len_s`, long enough that all but an open
 /// hat has fallen 35 dB where it ends (opinion). The snare's and the hats'
-/// levels hold the energy the synthesized kit they replaced held under the
-/// drums' low-pass, the balance the mix's levels are fitted around, as the
-/// commit that set them measures.
+/// levels give each piece the share of the kit's power the playlist's pieces
+/// hold, as Logic Pro's split reads six of its tracks (the PR that set them
+/// holds the measure).
 ///
 /// A hit, its body's ring and its noise's fall alike, rises as
 /// `1 - e^(-t / attack_s)`, with `attack_s` fitted to the recorded kit's hits
@@ -94,14 +96,6 @@ struct Noise {
     level: f32,
     decay: f32,
 }
-
-/// The order of the snare's wires' band, under the hats': it falls 48 dB an
-/// octave past its edges, and at the voice's own band leaves the band over
-/// 3 kHz, where the card's split (`study/analyze.py`'s `drum_hits`) hears
-/// hats, to the hats; a kit's `snare_band` over 1 raises the wires into it.
-/// Shallower, the wires read there as hats on snares no hat sits on, and too
-/// few snares stay clear of one for the card to read their rows.
-const UNDER_HATS: u8 = 8;
 
 /// How long a hit's end fades for, on a raised cosine: an open hat is cut
 /// while it still sounds, as a foot closes it, and the fade ends it without
@@ -130,7 +124,7 @@ impl Drum {
             .flat_map(|body| {
                 (body.modes.iter()).map(|m| Partial {
                     amp: 10f32.powf(m.db / 20.0) * body.level,
-                    w: tau * m.hz,
+                    w: tau * m.hz * body.tune,
                     rate: m.rate * body.pace / fall,
                 })
             })
@@ -158,7 +152,7 @@ fn choke(hit: &mut [f32], sr: u32) {
     }
 }
 
-/// A [`Mode`] at its hit's level and pace, as the second-order section a
+/// A [`Mode`] at its hit's tune, level and pace, as the second-order section a
 /// modal model gives each mode, in which "each second-order filter
 /// implements one ringing partial overtone in response to an excitation"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>): the
@@ -177,53 +171,69 @@ impl Partial {
     }
 }
 
-/// The kick: a sine whose pitch starts `KICK_SWEEP_HZ` over `KICK_FLOOR_HZ`
-/// and swoops down to it at `KICK_SWEEP_RATE`, as a synthesized kick's
-/// "always swoops down"
-/// (<https://www.soundonsound.com/techniques/practical-bass-drum-synthesis>),
-/// its level falling at `KICK_DECAY_RATE`, for `KICK_S`. LOFI-BIBLE.md §3
-/// holds why it stays this sub and its click.
+/// The kick, a TR-909's: a sine whose pitch "has an instant Attack and slow
+/// Decay", and on its front noise that "passes through a low-pass filter"
+/// (<https://www.soundonsound.com/techniques/practical-bass-drum-synthesis>).
+/// Its pitch starts `KICK_SWEEP_HZ` over `KICK_FLOOR_HZ`, where LOFI-BIBLE.md
+/// §3 measures the playlist's kicks' power, and falls to it at
+/// `KICK_SWEEP_RATE`; its level holds for `KICK_HOLD_S`, then falls at
+/// `KICK_DECAY_RATE`, for `KICK_S`. The sweep, the hold and the fall are
+/// fitted so the kick sits where the playlist's kicks do as Logic Pro's split
+/// reads six of its tracks: their knock at 120-250 Hz, the level they hold
+/// before they fall (the PR that set them holds the fit). LOFI-BIBLE.md §3
+/// holds why it stays a sub and its click.
 const KICK_S: f32 = 0.2;
-const KICK_FLOOR_HZ: f32 = 44.0;
-const KICK_SWEEP_HZ: f32 = 50.0;
-const KICK_SWEEP_RATE: f32 = 40.0;
-const KICK_DECAY_RATE: f32 = 27.0;
-/// The noise click on a kick's front: its length, its level over the body and
-/// how fast it falls.
+const KICK_FLOOR_HZ: f32 = 50.0;
+const KICK_SWEEP_HZ: f32 = 150.0;
+const KICK_SWEEP_RATE: f32 = 50.0;
+const KICK_HOLD_S: f32 = 0.06;
+const KICK_DECAY_RATE: f32 = 40.0;
+/// The click on a kick's front: its length, its level over the body, how fast
+/// it falls, and its low-pass, a Butterworth whose corner and order leave the
+/// kick as little over 4 kHz as the playlist's kicks hold (the PR that set
+/// them holds the fit).
 const KICK_CLICK_S: f32 = 0.006;
-const KICK_CLICK_LEVEL: f32 = 0.25;
+const KICK_CLICK_LEVEL: f32 = 0.5;
 const KICK_CLICK_RATE: f32 = 300.0;
+const KICK_CLICK_HZ: f32 = 3000.0;
+const KICK_CLICK_ORDER: usize = 8;
 
-/// A kick, its level's fall ([`KICK_DECAY_RATE`]) and its length ([`KICK_S`])
-/// `fall` times as long.
+/// A kick, its hold, its level's fall and its length `fall` times as long.
 fn kick(rng: &mut NoiseStream, fall: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(KICK_S * fall, sr);
     let tau = std::f32::consts::TAU;
-    let mut phase = 0.0f32;
-    let mut buf: Vec<f32> = (0..n)
+    let white = white_noise_gain(sr);
+    let click_n = samples_at(KICK_CLICK_S, sr);
+    let mut click: Vec<f64> = (0..n)
         .map(|i| {
+            let t = i as f32 / sr as f32;
+            let burst = if i < click_n {
+                rng.norm() * white * KICK_CLICK_LEVEL * (-t * KICK_CLICK_RATE).exp()
+            } else {
+                0.0
+            };
+            f64::from(burst)
+        })
+        .collect();
+    butter_lowpass(KICK_CLICK_HZ, KICK_CLICK_ORDER, sr).process(&mut click);
+    let mut phase = 0.0f32;
+    let mut buf: Vec<f32> = (click.into_iter().enumerate())
+        .map(|(i, click)| {
             let t = i as f32 / sr as f32;
             let f = KICK_SWEEP_HZ * (-t * KICK_SWEEP_RATE).exp() + KICK_FLOOR_HZ;
             phase += tau * f / sr as f32;
-            phase.sin() * (-t * KICK_DECAY_RATE / fall).exp()
+            let past_hold = (t - KICK_HOLD_S * fall).max(0.0);
+            phase.sin() * (-past_hold * KICK_DECAY_RATE / fall).exp() + click as f32
         })
         .collect();
-    let white = white_noise_gain(sr);
-    for (i, slot) in buf
-        .iter_mut()
-        .enumerate()
-        .take(samples_at(KICK_CLICK_S, sr))
-    {
-        let t = i as f32 / sr as f32;
-        *slot += rng.norm() * white * KICK_CLICK_LEVEL * (-t * KICK_CLICK_RATE).exp();
-    }
     choke(&mut buf, sr);
     buf
 }
 
-/// The snare: the recorded kit's snare's head modes, and its wires, noise
-/// that with them puts the snare where LOFI-BIBLE.md §3 measures the
-/// playlist's snares.
+/// The snare: the recorded kit's snare's head modes, tuned up to where the
+/// playlist's shells ring, and its wires, noise whose skirt reaches over
+/// 4 kHz as its snares' does, each fitted to six of its tracks as Logic
+/// Pro's split reads them (the PR that set them holds the fit).
 const SNARE: Drum = Drum {
     len_s: 0.2,
     attack_s: 0.003,
@@ -236,30 +246,33 @@ const SNARE: Drum = Drum {
             Mode::new(488.0, -5.0, 8.0),
             Mode::new(557.0, -6.0, 11.0),
         ],
-        level: 0.18,
+        tune: 1.35,
+        level: 0.36,
         pace: 4.0,
     }),
     noise: Noise {
-        lo_hz: 700.0,
+        lo_hz: 650.0,
         hi_hz: 2200.0,
-        order: UNDER_HATS,
-        level: 1.5,
+        order: 3,
+        level: 3.0,
         decay: 62.0,
     },
 };
 
 /// A closed hat: noise centered where LOFI-BIBLE.md §3 measures the
-/// playlist's hats, at a level under the kick's and the snare's.
+/// playlist's hats, its skirts and its fall fitted to six of its tracks' hats
+/// as Logic Pro's split reads them (the PR that set them holds the fit), at a
+/// level under the kick's and the snare's.
 const HAT: Drum = Drum {
     len_s: 0.15,
     attack_s: 0.0005,
     body: None,
     noise: Noise {
-        lo_hz: 1700.0,
+        lo_hz: 2200.0,
         hi_hz: 6000.0,
-        order: 1,
-        level: 0.102,
-        decay: 40.0,
+        order: 2,
+        level: 0.1275,
+        decay: 68.0,
     },
 };
 /// An open hat: a closed one, left to ring until a foot chokes it, at a level
@@ -268,7 +281,7 @@ const HAT: Drum = Drum {
 const OPEN_HAT: Drum = Drum {
     len_s: 0.35,
     noise: Noise {
-        level: 0.128,
+        level: 0.16,
         decay: 9.0,
         ..HAT.noise
     },
@@ -983,6 +996,7 @@ impl Instrument {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dsp::power;
     use crate::synth::{AUDIBLE_STEP_DB, ROLLOFF_HZ, n_samples, onset};
 
     /// A guitar's low open string.
@@ -998,16 +1012,6 @@ mod tests {
     /// `buf`'s mean square, in dB.
     fn mean_square_db(buf: &[f32]) -> f64 {
         10.0 * (buf.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>() / buf.len() as f64).log10()
-    }
-
-    /// Goertzel's power at `hz`
-    /// (<https://en.wikipedia.org/wiki/Goertzel_algorithm#Power-spectrum_terms>).
-    fn power(buf: &[f32], sr: u32, hz: f64) -> f64 {
-        let c = 2.0 * (std::f64::consts::TAU * hz / f64::from(sr)).cos();
-        let (s1, s2) = buf
-            .iter()
-            .fold((0.0, 0.0), |(s1, s2), &x| (f64::from(x) + c * s1 - s2, s1));
-        s1 * s1 + s2 * s2 - c * s1 * s2
     }
 
     /// How fast `note`'s partial at `hz` falls over `span_s`, in dB a second:
@@ -1558,12 +1562,12 @@ mod tests {
         }
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
-            ("snare", DrumKind::Snare, (150.0, 260.0)),
+            ("snare", DrumKind::Snare, (280.0, 340.0)),
         ] {
             let hit = move |sr| drum_hit(&mut NoiseStream::new(3), kind, &Kit::UNIT, sr);
             voices.push((name.into(), Box::new(hit), band));
         }
-        for (name, render, band) in voices {
+        for (name, render, (lo, hi)) in voices {
             let [want, got] = [SAMPLE_RATE, RATE].map(|sr| {
                 let buf = render(sr);
                 // a NaN power would tie every bin, leaving the last the peak
@@ -1571,8 +1575,11 @@ mod tests {
                     buf.iter().all(|v| v.is_finite()),
                     "{name} at {sr} Hz: non-finite"
                 );
-                peak_hz(&buf, sr, band)
+                peak_hz(&buf, sr, (lo, hi))
             });
+            // a peak on the band's edge is no pitch in it, which any rate
+            // would pass
+            assert!(want > lo && want < hi, "{name}: no pitch in {lo}-{hi} Hz");
             assert!(
                 (got - want).abs() <= 1.0,
                 "{name}: {got} Hz at {RATE} vs {want} Hz"
@@ -1631,19 +1638,6 @@ mod tests {
     /// factor wired to another piece sounds a kit its span wasn't drawn for.
     #[test]
     fn each_kit_factor_moves_only_its_pieces() {
-        let fall_s = |hit: &[f32]| {
-            let env: Vec<f32> = hit.iter().map(|v| v.abs()).collect();
-            let smooth: Vec<f32> = (env.windows(samples_at(0.003, SAMPLE_RATE)))
-                .map(|w| w.iter().sum())
-                .collect();
-            let top = smooth.iter().copied().fold(0.0, f32::max);
-            let at = smooth.iter().position(|&v| v == top).unwrap_or(0);
-            let below = smooth[at..]
-                .iter()
-                .position(|&v| v < 0.1 * top)
-                .unwrap_or(0);
-            below as f32 / SAMPLE_RATE as f32
-        };
         let hit = |kind, kit: &Kit| drum_hit(&mut NoiseStream::new(4), kind, kit, SAMPLE_RATE);
         // a measure moves with its factor, not in proportion to it, so a
         // factor of `by` need only take it past `rise` times the voice's own
@@ -1758,6 +1752,147 @@ mod tests {
                 "{name}: {first} over its first quarter attack_s, {later} from one attack_s to two"
             );
         }
+    }
+
+    /// How long `hit` takes from its peak to fall 20 dB, its level read
+    /// over 3 ms windows; the rest of it, if it never does.
+    fn fall_s(hit: &[f32]) -> f32 {
+        let env: Vec<f32> = hit.iter().map(|v| v.abs()).collect();
+        let smooth: Vec<f32> = (env.windows(samples_at(0.003, SAMPLE_RATE)))
+            .map(|w| w.iter().sum())
+            .collect();
+        let top = smooth.iter().copied().fold(0.0, f32::max);
+        let at = smooth.iter().position(|&v| v == top).unwrap_or(0);
+        let below = smooth[at..]
+            .iter()
+            .position(|&v| v < 0.1 * top)
+            .unwrap_or(smooth.len() - at);
+        below as f32 / SAMPLE_RATE as f32
+    }
+
+    /// The power of `window` that sounds in `[lo_hz, hi_hz)`, in dB of all
+    /// of it.
+    fn band_db(window: &[f32], (lo_hz, hi_hz): (f32, f32)) -> f32 {
+        10.0 * crate::dsp::band_energy_share(window, lo_hz, hi_hz).log10()
+    }
+
+    /// Where the playlist's kicks knock (the PR that set the kick holds their
+    /// spectrum).
+    const KNOCK_HZ: (f32, f32) = (120.0, 250.0);
+
+    /// A kick holds near its peak through its hold, then falls, as the
+    /// playlist's kicks do (the PR that set it holds their fall): one that
+    /// falls from its first cycle loses the body they hold.
+    #[test]
+    fn a_kick_holds_its_level_then_falls() {
+        let kick = drum_hit(
+            &mut NoiseStream::new(5),
+            DrumKind::Kick,
+            &Kit::UNIT,
+            SAMPLE_RATE,
+        );
+        // a cycle of the floor, the sub's longest, so each window holds at
+        // least one of its cycles
+        let cycle = KICK_FLOOR_HZ.recip();
+        let level = |at: f32| {
+            let from = samples_at(at, SAMPLE_RATE);
+            mean_square_db(&kick[from..from + samples_at(cycle, SAMPLE_RATE)])
+        };
+        let (front, held, fallen) = (
+            level(0.0),
+            level(KICK_HOLD_S - cycle),
+            level(KICK_HOLD_S + 2.0 * cycle),
+        );
+        // 3 dB is a held level, 10 a fall (opinion)
+        assert!(
+            front - held < 3.0,
+            "{front:.1} dB at its front, {held:.1} at its hold's end"
+        );
+        assert!(
+            held - fallen > 10.0,
+            "{held:.1} dB at its hold's end, {fallen:.1} after"
+        );
+    }
+
+    /// Past its click, a kick's pitch sounds over its sub, where the
+    /// playlist's kicks knock: a sweep that starts under it knocks nowhere.
+    #[test]
+    fn a_kick_knocks_over_its_sub() {
+        let kick = drum_hit(
+            &mut NoiseStream::new(5),
+            DrumKind::Kick,
+            &Kit::UNIT,
+            SAMPLE_RATE,
+        );
+        let from = samples_at(KICK_CLICK_S, SAMPLE_RATE);
+        // two cycles of the knock's floor
+        let past_click = &kick[from..from + samples_at(2.0 / KNOCK_HZ.0, SAMPLE_RATE)];
+        let knock = band_db(past_click, KNOCK_HZ);
+        // half its power, so the knock is what sounds there (opinion)
+        assert!(knock > -3.0, "{knock:.1} dB in the knock past the click");
+    }
+
+    /// A kick's click is dark, as the playlist's kicks' are (the PR that set
+    /// it holds their spectrum, and a white click's): a white click put the
+    /// kick's top where theirs hold almost nothing.
+    #[test]
+    fn a_kicks_click_is_dark() {
+        let kick = drum_hit(
+            &mut NoiseStream::new(5),
+            DrumKind::Kick,
+            &Kit::UNIT,
+            SAMPLE_RATE,
+        );
+        let top = band_db(&kick, (4000.0, SAMPLE_RATE as f32 / 2.0));
+        // a tenth of a white click's share of the hit alone (opinion)
+        assert!(top < -30.0, "{top:.1} dB over 4 kHz");
+    }
+
+    /// The snare's shell rings over the kick's knock and its wires reach past
+    /// 4 kHz, as the playlist's snares' do (the PR that set them holds their
+    /// spectrum, and the untuned snare's): the recorded kit's modes, untuned,
+    /// rang in the knock, and wires cut at 48 dB an octave past 2.2 kHz
+    /// stopped short of 4 kHz.
+    #[test]
+    fn a_snare_is_clear_of_the_knock_and_its_wires_reach_the_top() {
+        let snare = drum_hit(
+            &mut NoiseStream::new(5),
+            DrumKind::Snare,
+            &Kit::UNIT,
+            SAMPLE_RATE,
+        );
+        let (knock, top) = (band_db(&snare, KNOCK_HZ), band_db(&snare, (4000.0, 8000.0)));
+        // a hundredth and a thousandth, each well clear of the untuned
+        // snare's (opinion)
+        assert!(knock < -20.0, "{knock:.1} dB in the knock");
+        assert!(top > -30.0, "{top:.1} dB at 4-8 kHz");
+    }
+
+    /// A closed hat is short and clear of the low mids, as the playlist's
+    /// hats are: a hat with a 6 dB an octave skirt rang into them.
+    #[test]
+    fn a_closed_hat_is_short_and_clear_of_the_low_mids() {
+        // the playlist's hats' fall and their level in the low mids, under
+        // their whole (the PR that set the hat holds them)
+        const THEIR_FALL_S: f32 = 0.027;
+        const THEIR_LOW_MIDS_DB: f32 = -27.5;
+        const LOW_MIDS_HZ: (f32, f32) = (500.0, 1000.0);
+        let hat = drum_hit(
+            &mut NoiseStream::new(5),
+            DrumKind::Hat,
+            &Kit::UNIT,
+            SAMPLE_RATE,
+        );
+        let (fall, low_mids) = (fall_s(&hat), band_db(&hat, LOW_MIDS_HZ));
+        // 10 ms over theirs is a hat that rings (opinion)
+        assert!(
+            fall < THEIR_FALL_S + 0.01,
+            "a closed hat falls 20 dB in {fall:.3} s"
+        );
+        assert!(
+            low_mids < THEIR_LOW_MIDS_DB,
+            "{low_mids:.1} dB in the low mids"
+        );
     }
 
     /// The hat's band, at the highest a kit raises it, centers under the

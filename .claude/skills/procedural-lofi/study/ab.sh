@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Judges TREE's committed head against its merge-base with origin/main, the
-# pair `judge.yml` renders, under OUT, which stays outside the repo and keeps
-# each commit's render for the next run: a factor gets a verdict before it
-# gets a PR. One at a time: a judge takes `judge_local.py`'s SHARDS, and two
-# at once queue until they time out.
+# Judges TREE's committed head against its merge-base with origin/main on this
+# machine, the verdict a PR that changes the render records in its body: renders
+# both commits under OUT, which stays outside the repo and keeps each commit's
+# render for the next run, and runs TREE's `ab_judge.py` over the pair against
+# REFS, each style's private corpus, in the judge's venv, synced to
+# judge-requirements.txt first. A factor gets a verdict before it gets a PR.
 #
-#   ab.sh TREE OUT
+#   ab.sh TREE REFS OUT
 set -euo pipefail
 
-tree=$1 out=$2
+tree=$1 refs=$2 out=$3
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 if [ -n "$(git -C "$tree" status --porcelain)" ]; then
@@ -17,35 +18,32 @@ if [ -n "$(git -C "$tree" status --porcelain)" ]; then
 fi
 cand_sha=$(git -C "$tree" rev-parse HEAD)
 base_sha=$(git -C "$tree" merge-base origin/main HEAD)
-judge_dir="$tree/.claude/skills/procedural-lofi/judge"
-modal_version=$(sed -nE 's/^modal==([^ ]+).*/\1/p' "$judge_dir/modal-requirements.txt")
+skill="$tree/.claude/skills/procedural-lofi"
+python=$("$here/venv.sh" "$skill/judge/judge-requirements.txt")
 
 base=$("$here/render.sh" "$tree" "$base_sha" judge "$out")
 cand=$("$here/render.sh" "$tree" "$cand_sha" judge "$out")
 # the pair's own: a base the merge-base moved from would leave its takes here
 work="$(cd "$out" && pwd)/ab-${base_sha:0:12}-${cand_sha:0:12}"
 mkdir -p "$work/base" "$work/cand"
-# the validator refuses a symlinked side; hard links cost no disk
+# hard links cost no disk
 ln -f "$base"/* "$work/base/"
 ln -f "$cand"/* "$work/cand/"
 
 status=0
-(cd "$judge_dir" && uvx --from "modal==$modal_version" modal run modal_judge.py::judge \
-    --batch "$work" --base "$base_sha" --cand "$cand_sha" --out "$work/out") \
-    >"$work/judge.log" 2>&1 </dev/null || status=$?
+"$python" -I "$skill/scripts/ab_judge.py" "$work" --refs "$refs" >"$work/judge.log" 2>&1 || status=$?
 
 echo "== ${cand_sha:0:12} exit $status"
 # a group's row is its name, then its pairs and identical counts; a take's
 # row starts with its name, whose words `_` joins
-grep -E '^(group |[a-z]+ +[0-9]+ +[0-9]+ )|^(new|gone) at cand|verdict:|invalid|takes: base' "$work/judge.log" |
+grep -E '^(group |[a-z]+ +[0-9]+ +[0-9]+ )|^unpaired|^kept: |verdict:|invalid|takes: base' "$work/judge.log" |
     sed -E 's/^FAD calibration, ([a-z]+):.*takes: /  \1 /' | cut -c1-120 || true
-# `modal run` exited 1 when the workspace's spend limit refused it (observed),
-# as the judge does for a REGRESSION, so a run with no verdict line never scored
+# the judge exits 1 for a failing verdict and for a run that stopped before
+# one alike, so a run with no verdict line never scored
 if ! grep -q '^verdict: ' "$work/judge.log"; then
     echo "ab.sh: no verdict; see $work/judge.log" >&2
     tail -3 "$work/judge.log" >&2
     exit $((status == 0 ? 1 : status))
 fi
-# a REGRESSION is this experiment's result; `judge_local.py`'s NOT_A_SCORE, an
-# infra failure among them, is not
-exit $((status == 1 ? 0 : status))
+# a REGRESSION is this experiment's result, never this script's failure
+exit 0
