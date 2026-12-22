@@ -21,8 +21,8 @@ sys.path.insert(0, str(HERE))
 from ab_listen import CLIP_S, EDGE_FADE_S, LISTENED, PAIRS, agree, agreement, drawn, frames, listen, main, offset, planned
 
 sys.path.insert(0, str(HERE.parent / "judge"))
-from judge_local import JUDGED, published
-from validate_batch import check_wav, take_of, validate
+from judge_local import RECORD
+from validate_batch import take_of, validate
 
 # a rate low enough that a take of a minute stays under a hundred kilobytes,
 # and high enough that `EDGE_FADE_S` spans more than one frame
@@ -140,15 +140,15 @@ class Planned(Batch):
     def test_cuts_each_drawn_pair_into_a_batch_the_judge_reads_and_leaves_out_the_identical(self):
         pairs = planned(self.batch, self.out, 5, random.Random(0))
         self.assertEqual(sorted(p["name"] for p in pairs), [wav("hiphop"), wav("rain")])
-        takes = validate(self.out, SHA["base"], SHA["cand"])
+        takes = validate(self.out)
         self.assertEqual(takes.differ, [wav("hiphop"), wav("rain")])
+        for side in SHA:
+            self.assertEqual((self.out / side / "COMMIT").read_text(), SHA[side] + "\n")
         for p in pairs:
             self.assertIn(p["cand_slot"], ("a", "b"))
             self.assertIsNone(p["verdict"])
             for side in SHA:
-                clip = self.out / side / p["name"]
-                check_wav(clip)
-                with wave.open(str(clip)) as w:
+                with wave.open(str(self.out / side / p["name"])) as w:
                     self.assertEqual(w.getnframes(), CLIP_S * RATE)
 
     def test_cuts_both_takes_of_a_pair_from_one_second(self):
@@ -337,8 +337,7 @@ class Agreement(unittest.TestCase):
         scored `gain` by the judge's record beside it."""
         out.mkdir()
         (out / LISTENED).write_text(json.dumps({"dir": batch, "pairs": self.listened([verdict])}))
-        record = {"table": "", "overall": "INSUFFICIENT", "pairs": self.judged([gain])}
-        (out / JUDGED).write_text(json.dumps(published(record, {})))
+        (out / RECORD).write_text(json.dumps({"overall": "INSUFFICIENT", "pairs": self.judged([gain])}))
         return out
 
     def test_reads_each_sitting_and_the_record_the_judge_wrote_beside_it(self):
