@@ -78,7 +78,7 @@ For the bed and each voice in it:
 Build your oscillators/noise-shapers and drive their parameters until a re-measurement of
 *your* output lands within a few percentage points of the reference fingerprint. The
 `LOFI-BIBLE.md` gives you the starting parameter values per voice; the fingerprint tells
-you which way to push them. Search the literature for the *physics* (inharmonic cantilever
+you which way to push them. Search the literature for the *physics* (inharmonic tine
 modes for a kalimba, tape wow/flutter + head-bump for the lofi chain) but *tune to the
 reference*, not to the physics ideal.
 
@@ -183,7 +183,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
 | lane gains, mix level      | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |
-| song form (intro, sections, outro, edges) | `compose::form`'s consts; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
+| song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | see the checklist below                                  |
 
 **Add-an-instrument checklist** (executed for the lead's instruments and the comp's guitar — repeat verbatim):
@@ -195,8 +195,10 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 2. Add a `compose::Instrument` variant + its arms in `Instrument::name` and `Instrument::voice`
    (the ONE dispatch).
 3. Give it a weight in the `instruments` of each part it plays, `LeadStyle` and `CompStyle` in
-   `style.rs` — the lead draws from `Stage::LeadInstrument`'s stream and the comp from
-   `Stage::CompInstrument`'s, so a new instrument never recomposes a seed's notes.
+   `style.rs` — the lead draws from `Stage::LeadInstrument`'s stream and the comp's two chairs
+   from `Stage::CompInstrument`'s, so a new instrument never recomposes a seed's notes, but one
+   added to a comp pool of one does: each song's second comp then writes a part of its own from
+   `Stage::SecondComp`.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
    reads the new weight off its pool.
 5. Render the batch the judge scores (`cargo run --release --example lofi_audition -- --batch

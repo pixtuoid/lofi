@@ -740,6 +740,16 @@ fn heard_score(seed: u64, k: u64, controls: Controls) -> Score {
     }
 }
 
+/// `score`'s comp as a listing names it: the instrument it opens on, then
+/// `>` and the one its form may hand it to, where that is another.
+pub(crate) fn comp_names(score: &Score) -> String {
+    let first = score.comp_instrument_name();
+    match score.second_comp_instrument_name() {
+        Some(second) => format!("{first}>{second}"),
+        None => first.to_owned(),
+    }
+}
+
 /// `take` faded in from silence and out to it over [`EDGE_FADE_S`].
 fn fade_edges(take: &mut [Frame]) {
     let n = (EDGE_FADE_S * f64::from(SAMPLE_RATE)) as usize;
