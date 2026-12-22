@@ -3,7 +3,9 @@
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
 use crate::compose::{BassStyle, DrumKind, Instrument, Kit};
 use crate::dsp::biquad::butter_lowpass;
-use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass_at, soft_bandpass_at, white_noise_gain};
+use crate::dsp::{
+    NoiseStream, SAMPLE_RATE, bandpass_at, gain_of_db, soft_bandpass_at, white_noise_gain,
+};
 
 /// An electric piano's three partials: each one's fall rate; the 3rd's weight
 /// and its ratio to the note, slightly sharp of a harmonic. The 2nd's weight is
@@ -123,7 +125,7 @@ impl Drum {
         let partials: Vec<Partial> = (self.body.iter())
             .flat_map(|body| {
                 (body.modes.iter()).map(|m| Partial {
-                    amp: 10f32.powf(m.db / 20.0) * body.level,
+                    amp: gain_of_db(f64::from(m.db)) as f32 * body.level,
                     w: tau * m.hz * body.tune,
                     rate: m.rate * body.pace / fall,
                 })
@@ -466,7 +468,7 @@ fn guitar_string(midi: u8, n: usize, vel: f32, sr: u32) -> Vec<f32> {
 /// and a `g` making up the difference would exceed one.
 fn guitar_loss(f0: f32, sr: f32) -> (f32, f32) {
     let per_period = |db_s: f32| db_s / f0;
-    let gain = 10f32.powf(per_period(GUITAR_LOW_DB_S) / 20.0);
+    let gain = gain_of_db(f64::from(per_period(GUITAR_LOW_DB_S))) as f32;
     // the high band's power share of DC's, a period: (1-a)² over
     // 1 - 2a cos ω + a², solved for a
     let share = 10f32.powf(per_period(GUITAR_HIGH_DB_S - GUITAR_LOW_DB_S) / 10.0);
@@ -635,7 +637,7 @@ const PIANO_LEVEL: f32 = 0.84;
 /// PR that added the piano holds the measure).
 pub(super) fn piano_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
-    let after = 10f32.powf(PIANO_AFTERSOUND_DB / 20.0);
+    let after = gain_of_db(f64::from(PIANO_AFTERSOUND_DB)) as f32;
     let unison = 2f32.powf(PIANO_UNISON_CENTS / 1200.0);
     let mut note = vec![0.0f64; n];
     for (hz, level) in piano_partials(midi, vel) {
@@ -705,7 +707,7 @@ fn piano_hammer(vel: f32) -> impl Fn(f32) -> f32 {
 /// zero, as the force a string struck at rest puts on its bridge does.
 fn ring(buf: &mut [f64], hz: f32, db_s: f32, level: f32, sr: u32) {
     let w = std::f64::consts::TAU * f64::from(hz) / f64::from(sr);
-    let r = 10f64.powf(f64::from(db_s) / 20.0 / f64::from(sr));
+    let r = gain_of_db(f64::from(db_s) / f64::from(sr));
     let (c, s) = (r * w.cos(), r * w.sin());
     let (mut re, mut im) = (f64::from(level), 0.0);
     for slot in buf {
@@ -717,7 +719,11 @@ fn ring(buf: &mut [f64], hz: f32, db_s: f32, level: f32, sr: u32) {
 /// The levels of a fundamental and of its harmonics, the 2nd on, each
 /// `harmonics_db` under it: a bass voice's partials.
 fn harmonic_levels(harmonics_db: &[f32]) -> impl Iterator<Item = f32> + '_ {
-    std::iter::once(1.0).chain(harmonics_db.iter().map(|db| 10f32.powf(db / 20.0)))
+    std::iter::once(1.0).chain(
+        harmonics_db
+            .iter()
+            .map(|&db| gain_of_db(f64::from(db)) as f32),
+    )
 }
 
 /// A line's attack length, and the share of the note its release takes: a

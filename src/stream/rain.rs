@@ -3,6 +3,7 @@
 //! did before rain existed.
 
 use crate::compose::Lane;
+use crate::dsp::gain_of_db;
 use crate::synth::TILT_LIFT;
 
 /// The tape tilt's lift on the sparkle, comp and drums at rain 1, from
@@ -46,12 +47,12 @@ pub(crate) fn level(lane: Lane, rain: f64) -> f64 {
         Lane::Pad => RAIN_PAD_DB,
         _ => return 1.0,
     };
-    super::gain_of_db(db * rain)
+    gain_of_db(db * rain)
 }
 
 /// A drum hit's gain at `rain`.
 pub(crate) fn hit(rain: f64) -> f32 {
-    super::gain_of_db(RAIN_DRUM_DB * rain) as f32
+    gain_of_db(RAIN_DRUM_DB * rain) as f32
 }
 
 #[cfg(test)]

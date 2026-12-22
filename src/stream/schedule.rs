@@ -12,13 +12,13 @@ use super::rain::{self, RAIN_RAMP_BARS};
 use super::ramp::{Ramp, Shape};
 use super::shifter::Shifter;
 use super::widener::{self, Widener};
-use super::{BLOCK, LANES, gain_of_db};
+use super::{BLOCK, LANES};
 use crate::Controls;
 use crate::compose::{
     Chair, Edge, Form, GEN_LOOP_BARS, HAT_JITTER_S, Layer, Score, arrange, compose,
 };
 use crate::compose::{Lane, kicks};
-use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
+use crate::dsp::{NoiseStream, SAMPLE_RATE, gain_of_db, splitmix_draw};
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     CRACKLE_POPS_PER_SEC, Part, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, bar_onset,

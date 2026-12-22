@@ -35,6 +35,11 @@ pub(crate) fn flush(v: f64) -> f64 {
     if v.abs() < FLUSH_FLOOR { 0.0 } else { v }
 }
 
+/// `db` decibels as an amplitude gain.
+pub(crate) fn gain_of_db(db: f64) -> f64 {
+    10f64.powf(db / 20.0)
+}
+
 /// A noise burst, then `silence_secs` of zeros for a feedback state to decay
 /// over.
 #[cfg(test)]
@@ -644,6 +649,14 @@ mod tests {
         Band::new(4000.0, 8000.0, 0.089),
         Band::new(8000.0, 16000.0, 0.04),
     ];
+
+    #[test]
+    fn twenty_decibels_are_ten_times_the_amplitude() {
+        for (db, gain) in [(0.0, 1.0), (20.0, 10.0), (-40.0, 0.01)] {
+            let got = gain_of_db(db);
+            assert!((got / gain - 1.0).abs() < 1e-12, "{db} dB is {got}");
+        }
+    }
 
     #[test]
     #[should_panic(expected = "a noise loop is a power-of-two block of at least 2 samples")]
