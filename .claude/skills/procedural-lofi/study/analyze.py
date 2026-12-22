@@ -17,12 +17,12 @@ import json
 import sys
 import tempfile
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grid import BEATS_PER_BAR, STEPS, STEPS_PER_BEAT, has_kit, likeness, placed, placement, without_grid
 from stemsplit import indexed, picked, powers
+from workers import pool
 
 SR = 22050
 HOP = 256
@@ -443,8 +443,8 @@ def analysed(key, root, split_id, tmp):
 def main(directory, prefix):
     split_id, stems = indexed(directory)
     keys = picked(stems, prefix)
-    with ProcessPoolExecutor(WORKERS) as pool:
-        futures = [pool.submit(one, key, stems[key], split_id) for key in keys]
+    with pool(WORKERS) as workers:
+        futures = [workers.submit(one, key, stems[key], split_id) for key in keys]
         rows = []
         for f in futures:
             try:

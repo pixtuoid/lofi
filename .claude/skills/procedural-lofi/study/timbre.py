@@ -6,15 +6,13 @@ usage: timbre.py OUT.json FILE...   in the judge's venv
 
 import json
 import sys
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import librosa
 import numpy as np
 from scipy import signal
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from ab_judge import clicks_per_min
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "scripts")]
+from workers import pool
 
 SR = 44100
 HOP = 441  # 10 ms
@@ -57,6 +55,10 @@ def env_db(x, win_s):
 
 
 def features(path):
+    # both load numba, whose cache a worker's start sets first
+    import librosa
+    from ab_judge import clicks_per_min
+
     y, _ = librosa.load(path, sr=SR, mono=False)
     if y.ndim == 1:
         y = np.stack([y, y])
@@ -106,8 +108,8 @@ def one(path):
 
 def main():
     out, files = Path(sys.argv[1]), sys.argv[2:]
-    with ProcessPoolExecutor(WORKERS) as pool:
-        rows = dict(pool.map(one, files))
+    with pool(WORKERS) as workers:
+        rows = dict(workers.map(one, files))
     out.write_text(json.dumps(rows, indent=0) + "\n")
     failed = sum("error" in r for r in rows.values())
     print(len(rows), "read,", failed, "failed")
