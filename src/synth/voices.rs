@@ -581,12 +581,14 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
 const PIANO_B: f32 = 5e-4;
 /// Where the hammer strikes, as a share of the string from its end (opinion).
 const PIANO_STRIKE_AT: f32 = 0.125;
-/// The hammer's felt as a spring, its force `Q₀xᵖ` at a compression `x`,
-/// with `p = 3.7 + 0.015n` on key `n`, MIDI 21 being key 1
-/// (<https://ccrma.stanford.edu/~jos/pasp/Nonlinear_Spring_Model.html>).
-const PIANO_FELT_P: f32 = 3.7;
-const PIANO_FELT_P_PER_KEY: f32 = 0.015;
-const PIANO_KEY_ONE_MIDI: f32 = 21.0;
+/// The hammer's felt as a spring, its force `Q₀xᵖ` at a compression `x`:
+/// `p = 3.7 + 0.015n` on key `n`
+/// (<https://ccrma.stanford.edu/~jos/pasp/Nonlinear_Spring_Model.html>), at
+/// middle C, key 40 (<https://en.wikipedia.org/wiki/Piano_key_frequencies>),
+/// for every key: its rise with the key moves the partials heard in a comp's
+/// note, those within 20 dB of the fundamental (opinion), by under
+/// [`crate::synth::AUDIBLE_STEP_DB`].
+const PIANO_FELT_P: f32 = 4.3;
 /// The corner of the hammer's filter at full velocity, fitted to the levels
 /// of the 2nd to 4th partials in the hiphop references' piano stems' lone
 /// notes, at those notes' pitches and the middle of the comp's velocities: a
@@ -610,9 +612,7 @@ const PIANO_FALL_DB_S: f32 = -12.5;
 /// rings in (<https://ccrma.stanford.edu/~jos/pasp/Coupled_Strings.html>):
 /// its level in dB re the prompt sound's, its fall as a share of the
 /// prompt's, and its mistuning in cents, which beats against the prompt
-/// sound. A piano's strings, slightly out of tune with each other, beat
-/// more (opinion: Bank et al.'s honky-tonk setting raises "string
-/// detuning", <http://home.mit.bme.hu/~bank/publist/taslp-piano/index.html>).
+/// sound, and sounds out of tune where it is wide (each opinion).
 const PIANO_AFTERSOUND_DB: f32 = -12.0;
 const PIANO_AFTERSOUND_FALL: f32 = 0.25;
 const PIANO_UNISON_CENTS: f32 = 2.0;
@@ -622,7 +622,8 @@ const PIANO_DAMPER_S: f32 = 0.1;
 /// The piano's level, which puts its part as loud as the keys part on the EP.
 const PIANO_LEVEL: f32 = 0.84;
 
-/// A piano note: its strings' partials as modes, each a decaying sinusoid
+/// A piano note, as the force its strings put on their bridge: their
+/// partials as modes, each a decaying sinusoid
 /// (<https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html>), a
 /// prompt sound and its aftersound a partial, as that page's fourth-order
 /// sections build "beating and two-stage-decay effects" into each, and the
@@ -655,15 +656,17 @@ pub(super) fn piano_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
 /// key a comp plays: each stretched by the strings' stiffness
 /// (`f_n = n f₀ √(1 + Bn²)`,
 /// <https://en.wikipedia.org/wiki/Piano_acoustics#Inharmonicity>), and at the
-/// level a blow at [`PIANO_STRIKE_AT`] gives it, `sin(nπβ)`, the n-th mode's
+/// level a blow at [`PIANO_STRIKE_AT`] gives it, `sin(nπβ)`: the n-th mode's
 /// share of the velocity a narrow hammer imparts there to a string at rest
-/// (<https://ccrma.stanford.edu/~jos/pasp/Ideal_Struck_String.html>), through
-/// the hammer's filter, its gain taken re the fundamental's: the filter
-/// shapes the partials over a note whose level is its velocity's, or a soft
-/// high note, its corner under its fundamental, would fall silent.
+/// (<https://ccrma.stanford.edu/~jos/pasp/Ideal_Struck_String.html>), whose
+/// displacement is `1/n` of it and slopes `n` times as steeply at the bridge,
+/// so the force there keeps no `n`. The hammer's filter takes its gain re the
+/// fundamental's: it shapes the partials over a note whose level is its
+/// velocity's, or a soft high note, its corner under its fundamental, would
+/// fall silent.
 fn piano_partials(midi: u8, vel: f32) -> impl Iterator<Item = (f32, f32)> {
     let f0 = midi_freq(f32::from(midi));
-    let hammer = piano_hammer(midi, vel);
+    let hammer = piano_hammer(vel);
     let fundamental = hammer(f0);
     (1u16..).map_while(move |k| {
         let k = f32::from(k);
@@ -676,9 +679,9 @@ fn piano_partials(midi: u8, vel: f32) -> impl Iterator<Item = (f32, f32)> {
     })
 }
 
-/// The hammer's filter for the note `(midi, vel)`, as its gain at a
-/// frequency: a low-pass, as the hammer-string interaction is "filtered in
-/// a v_c-dependent way"
+/// The hammer's filter for a blow at `vel`, as its gain at a frequency: a
+/// low-pass, as the hammer-string interaction is "filtered in a
+/// v_c-dependent way"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Commuted_Piano_Synthesis.html>).
 /// Its corner opens with the blow's velocity `v` in proportion to how much
 /// shorter the felt holds the string: a mass at `v` into the felt's spring
@@ -689,16 +692,15 @@ fn piano_partials(midi: u8, vel: f32) -> impl Iterator<Item = (f32, f32)> {
 /// `1/ωⁿ⁺¹`
 /// (<https://ccrma.stanford.edu/~jos/sasp/Relation_Smoothness_Roll_Off_Rate.html>,
 /// for whole `n`). A Butterworth's shape joins the two (opinion).
-fn piano_hammer(midi: u8, vel: f32) -> impl Fn(f32) -> f32 {
-    let key = f32::from(midi) - PIANO_KEY_ONE_MIDI + 1.0;
-    let p = PIANO_FELT_P + PIANO_FELT_P_PER_KEY * key;
+fn piano_hammer(vel: f32) -> impl Fn(f32) -> f32 {
+    let p = PIANO_FELT_P;
     let corner = PIANO_HAMMER_HZ * vel.powf((p - 1.0) / (p + 1.0));
     move |hz| (1.0 + (hz / corner).powf(2.0 * (p + 1.0))).sqrt().recip()
 }
 
 /// Adds to `buf` a mode at `hz`, from `level` and falling `db_s` a second,
 /// rotating one complex phasor a sample, whose imaginary part starts at
-/// zero, as a struck string's displacement does.
+/// zero, as the force a string struck at rest puts on its bridge does.
 fn ring(buf: &mut [f64], hz: f32, db_s: f32, level: f32, sr: u32) {
     let w = std::f64::consts::TAU * f64::from(hz) / f64::from(sr);
     let r = 10f64.powf(f64::from(db_s) / 20.0 / f64::from(sr));
@@ -1044,6 +1046,16 @@ mod tests {
         num / den
     }
 
+    /// Where `note` peaks, in cents off `hz`, over the span `(lo, hi)`.
+    fn peak_cents(note: &[f32], hz: f64, (lo, hi): (f64, f64)) -> f64 {
+        const STEP_CENTS: f64 = 0.05;
+        let level = |cents: f64| power(note, SAMPLE_RATE, hz * 2f64.powf(cents / 1200.0));
+        (0..=((hi - lo) / STEP_CENTS) as u32)
+            .map(|k| lo + f64::from(k) * STEP_CENTS)
+            .max_by(|&a, &b| level(a).total_cmp(&level(b)))
+            .unwrap()
+    }
+
     /// How far a string's fall may sit from its set rate unheard, as a share
     /// of it (opinion: how far a plucked string's decay may move unheard is
     /// what Järveläinen and Tolonen's listening tests measured, J. Audio Eng.
@@ -1247,16 +1259,10 @@ mod tests {
         const CENTS: f64 = 1.0;
         // a peak further off lands on the search's edge, which fails too
         const SEARCH_CENTS: f64 = 4.0 * CENTS;
-        const STEP_CENTS: f64 = 0.05;
         for midi in NOTES {
             let string = guitar_string(midi, samples_at(DUR_S, SAMPLE_RATE), 0.6, SAMPLE_RATE);
             let f = f64::from(midi_freq(f32::from(midi)));
-            let level = |cents: f64| power(&string, SAMPLE_RATE, f * 2f64.powf(cents / 1200.0));
-            let steps = (SEARCH_CENTS / STEP_CENTS) as i32;
-            let got = (-steps..=steps)
-                .map(|k| f64::from(k) * STEP_CENTS)
-                .max_by(|&a, &b| level(a).total_cmp(&level(b)))
-                .unwrap();
+            let got = peak_cents(&string, f, (-SEARCH_CENTS, SEARCH_CENTS));
             assert!(got.abs() < CENTS, "MIDI {midi}: {got:+.2} cents");
         }
     }
@@ -1370,19 +1376,13 @@ mod tests {
         const C3: u8 = 48;
         const PARTIAL: f64 = 6.0;
         const CENTS: f64 = 1.0;
-        const STEP_CENTS: f64 = 0.05;
         let note = piano_note(C3, 1.0, 0.9, SAMPLE_RATE);
         let harmonic = PARTIAL * f64::from(midi_freq(f32::from(C3)));
         let b = f64::from(PIANO_B);
         let stretch = 1200.0 * (1.0 + b * PARTIAL * PARTIAL).sqrt().log2();
-        let level = |cents: f64| power(&note, SAMPLE_RATE, harmonic * 2f64.powf(cents / 1200.0));
         // from a stretch below the harmonic to one past the stretched partial,
         // so a peak at either lies inside the search
-        let steps = (2.0 * stretch / STEP_CENTS) as i32;
-        let got = (-steps / 2..=steps)
-            .map(|k| f64::from(k) * STEP_CENTS)
-            .max_by(|&a, &b| level(a).total_cmp(&level(b)))
-            .unwrap();
+        let got = peak_cents(&note, harmonic, (-stretch, 2.0 * stretch));
         assert!(
             (got - stretch).abs() < CENTS,
             "{got:+.2} cents re the harmonic, stretched to {stretch:+.2}"

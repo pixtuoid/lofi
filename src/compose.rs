@@ -86,7 +86,7 @@ pub(crate) enum Instrument {
     Vibraphone,
     /// A clean electric guitar's plucked string.
     Guitar,
-    /// A soft, felted piano's struck strings.
+    /// A piano's struck strings.
     Piano,
 }
 
