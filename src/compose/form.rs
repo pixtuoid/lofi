@@ -207,7 +207,7 @@ pub struct Form {
     intro: End,
     /// The layers its intro was drawn with, before the lead's entry held the
     /// lead out of it.
-    opening: Plays,
+    intro_plays: Plays,
     phrases: usize,
     outro: Outro,
     /// Whether the last bar of phrase [`DIP_PHRASE`] low-passes.
@@ -218,7 +218,7 @@ pub struct Form {
 impl Form {
     fn new(
         intro: End,
-        opening: Plays,
+        intro_plays: Plays,
         phrases: usize,
         outro: Outro,
         dip: bool,
@@ -226,7 +226,7 @@ impl Form {
     ) -> Self {
         let form = Self {
             intro,
-            opening,
+            intro_plays,
             phrases,
             outro,
             dip,
@@ -319,7 +319,7 @@ impl Form {
     pub(crate) fn beatless(mut self) -> Self {
         let [intro, body, _] = self.parts();
         for bar in &mut self.plays[intro] {
-            bar.layers = self.opening.layers;
+            bar.layers = self.intro_plays.layers;
         }
         for bar in &mut self.plays[body] {
             bar.layers = Plays::ALL.layers;
@@ -1023,7 +1023,7 @@ mod tests {
     fn a_beatless_intro_plays_as_its_opening_drew_it() {
         let mut held = 0;
         for (seed, form) in forms() {
-            let opening = match kind(Stage::Form.stream(seed).unit(), &INTRO_KINDS) {
+            let intro_plays = match kind(Stage::Form.stream(seed).unit(), &INTRO_KINDS) {
                 Opening::Sparse(plays) => plays,
                 Opening::Edged(_) | Opening::Cold => Plays::ALL,
             };
@@ -1031,13 +1031,13 @@ mod tests {
             held += usize::from(
                 intro
                     .clone()
-                    .any(|bar| form.plays(bar).layers != opening.layers),
+                    .any(|bar| form.plays(bar).layers != intro_plays.layers),
             );
             let beatless = form.clone().beatless();
             for bar in intro {
                 assert_eq!(
                     beatless.plays(bar).layers,
-                    opening.layers,
+                    intro_plays.layers,
                     "seed {seed}: bar {bar}: {form}"
                 );
             }
