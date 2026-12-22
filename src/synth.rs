@@ -87,7 +87,7 @@ mod tests {
     use crate::dsp::NoiseStream;
 
     /// A note fades in over its attack and out over its release, or it
-    /// starts and ends on a click.
+    /// starts at full level and ends on a click.
     #[test]
     fn a_note_fades_in_over_its_attack_and_out_over_its_release() {
         let (n, sr, attack_s, release_s) = (1000, 1000, 0.1, 0.2);
@@ -100,9 +100,7 @@ mod tests {
         );
     }
 
-    /// A lane's notes overlap, so each adds to what the buffer holds, and a
-    /// tail past the buffer's end is dropped, or it would ring into the loop's
-    /// seam.
+    /// A lane's notes overlap, so each adds to what the buffer holds.
     #[test]
     fn a_placed_snippet_adds_into_the_buffer() {
         let mut buf = [1.0; 2];
