@@ -621,7 +621,7 @@ pub(super) fn piano_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let after = 10f32.powf(PIANO_AFTERSOUND_DB / 20.0);
     let unison = 2f32.powf(PIANO_UNISON_CENTS / 1200.0);
     let mut note = vec![0.0f64; n];
-    for (hz, level) in piano_partials(midi, vel, sr) {
+    for (hz, level) in piano_partials(midi, vel) {
         ring(&mut note, hz, PIANO_FALL_DB_S, level, sr);
         ring(
             &mut note,
@@ -638,25 +638,25 @@ pub(super) fn piano_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
 }
 
 /// The note `(midi, vel)`'s partials, as `(hz, level)`, up to the last its
-/// hammer leaves over [`PIANO_FLOOR`] or the Nyquist frequency: each
-/// stretched by the strings' stiffness (`f_n = n f₀ √(1 + Bn²)`,
-/// <https://en.wikipedia.org/wiki/Piano_acoustics#Inharmonicity>), and at
-/// the level a blow at [`PIANO_STRIKE_AT`] gives it, `sin(nπβ)`, the n-th
-/// mode's share of the velocity a narrow hammer imparts there to a string at
-/// rest (<https://ccrma.stanford.edu/~jos/pasp/Ideal_Struck_String.html>),
-/// through the hammer's filter, its gain taken re the fundamental's: the
-/// filter shapes the partials over a note whose level is its velocity's, or
-/// a soft high note, its corner under its fundamental, would fall silent.
-fn piano_partials(midi: u8, vel: f32, sr: u32) -> impl Iterator<Item = (f32, f32)> {
+/// hammer leaves over [`PIANO_FLOOR`], far under the Nyquist frequency on any
+/// key a comp plays: each stretched by the strings' stiffness
+/// (`f_n = n f₀ √(1 + Bn²)`,
+/// <https://en.wikipedia.org/wiki/Piano_acoustics#Inharmonicity>), and at the
+/// level a blow at [`PIANO_STRIKE_AT`] gives it, `sin(nπβ)`, the n-th mode's
+/// share of the velocity a narrow hammer imparts there to a string at rest
+/// (<https://ccrma.stanford.edu/~jos/pasp/Ideal_Struck_String.html>), through
+/// the hammer's filter, its gain taken re the fundamental's: the filter
+/// shapes the partials over a note whose level is its velocity's, or a soft
+/// high note, its corner under its fundamental, would fall silent.
+fn piano_partials(midi: u8, vel: f32) -> impl Iterator<Item = (f32, f32)> {
     let f0 = midi_freq(f32::from(midi));
     let hammer = piano_hammer(midi, vel);
     let fundamental = hammer(f0);
-    let nyquist = sr as f32 / 2.0;
     (1u16..).map_while(move |k| {
         let k = f32::from(k);
         let hz = k * f0 * (1.0 + PIANO_B * k * k).sqrt();
         let gain = hammer(hz) / fundamental;
-        (hz < nyquist && gain >= PIANO_FLOOR).then(|| {
+        (gain >= PIANO_FLOOR).then(|| {
             let strike = (k * std::f32::consts::PI * PIANO_STRIKE_AT).sin();
             (hz, strike * gain)
         })
@@ -1385,45 +1385,37 @@ mod tests {
         );
     }
 
-    /// A piano note falls in two stages, its prompt sound and then its
-    /// aftersound (<https://ccrma.stanford.edu/~jos/pasp/Coupled_Strings.html>):
-    /// its fundamental falls at least twice as fast in its first half
-    /// second as seconds later. A note falling at one rate, as a lone mode
-    /// does, fails it.
+    /// A piano note loses, a second, what each of its two stages is set to
+    /// lose (<https://ccrma.stanford.edu/~jos/pasp/Coupled_Strings.html>),
+    /// read at its fundamental: its prompt sound over its first half second,
+    /// where the aftersound under it barely lifts the fall, and its aftersound
+    /// once the prompt sound is some thirty dB under it. A rate within
+    /// [`FALL_HEARD`] of its target passes; a note falling at one rate, as a
+    /// lone mode does, fails.
     #[test]
-    fn a_piano_note_falls_in_two_stages() {
+    fn a_piano_note_falls_at_its_set_rates() {
         const C4: u8 = 60;
-        const DUR_S: f32 = 6.0;
+        const DUR_S: f32 = 8.0;
         const PROMPT_S: (f32, f32) = (0.05, 0.5);
-        const AFTER_S: (f32, f32) = (3.0, 5.0);
+        const AFTER_S: (f32, f32) = (5.0, 7.0);
         // the damper only acts at the note's end
         assert!(AFTER_S.1 < DUR_S - PIANO_DAMPER_S);
         let note = piano_note(C4, DUR_S, 0.6, SAMPLE_RATE);
         let f = f64::from(midi_freq(f32::from(C4)));
-        let (prompt, after) = (fall_db_s(&note, f, PROMPT_S), fall_db_s(&note, f, AFTER_S));
-        assert!(
-            prompt < 2.0 * after,
-            "{prompt:.1} dB/s, then {after:.1} dB/s"
-        );
-    }
-
-    /// A piano note's prompt sound loses, a second, what it is set to lose,
-    /// read at its fundamental over its first half second, where the
-    /// aftersound under it barely lifts the fall. A rate within
-    /// [`FALL_HEARD`] of its target passes.
-    #[test]
-    fn a_piano_note_falls_at_its_set_rate() {
-        const C4: u8 = 60;
-        const DUR_S: f32 = 1.5;
-        const PROMPT_S: (f32, f32) = (0.05, 0.5);
-        let note = piano_note(C4, DUR_S, 0.6, SAMPLE_RATE);
-        let f = f64::from(midi_freq(f32::from(C4)));
-        let got = fall_db_s(&note, f, PROMPT_S);
-        let want = f64::from(PIANO_FALL_DB_S);
-        assert!(
-            (got / want - 1.0).abs() < FALL_HEARD,
-            "{got:.1} dB/s, set to {want} dB/s"
-        );
+        for (stage, span_s, want) in [
+            ("prompt sound", PROMPT_S, PIANO_FALL_DB_S),
+            (
+                "aftersound",
+                AFTER_S,
+                PIANO_FALL_DB_S * PIANO_AFTERSOUND_FALL,
+            ),
+        ] {
+            let got = fall_db_s(&note, f, span_s);
+            assert!(
+                (got / f64::from(want) - 1.0).abs() < FALL_HEARD,
+                "{stage}: {got:.1} dB/s, set to {want} dB/s"
+            );
+        }
     }
 
     /// A piano note's fundamental sounds at its velocity whatever its key and
