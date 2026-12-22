@@ -1,6 +1,6 @@
-"""The study's Modal image and Volumes: the judge's environment, the model
-cache `stemfad.py`'s embedding mounts, and each style's reference corpus,
-which `upload_refs` fills.
+"""The study's Modal image and Volumes: judge-requirements.txt's packages, the
+model cache `stemfad.py`'s embedding mounts, and each style's reference
+corpus, which `upload_refs` fills.
 
 Usage, with modal-requirements.txt's client and a configured token:
   modal run modal_judge.py::upload_refs --refs-dir REFS --corpus STYLE
