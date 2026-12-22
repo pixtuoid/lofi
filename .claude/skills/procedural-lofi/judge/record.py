@@ -20,8 +20,9 @@ RECORD = "judge.json"
 SUMMARY = "summary.md"
 
 # macOS's version and build, whose MetalPerformanceShadersGraph the judge
-# embeds with (https://github.com/actions/runner-images/issues/14380); a beta
-# and its release candidate share the version `platform` reads here
+# embeds with (https://github.com/actions/runner-images/issues/14380); a beta,
+# its release candidate and the release are builds of one version
+# (https://developer.apple.com/news/releases/), all `platform.platform()` gives
 SYSTEM = Path("/System/Library/CoreServices/SystemVersion.plist")
 
 # what a DISSENT means, beside the groups it names
