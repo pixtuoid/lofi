@@ -655,9 +655,11 @@ fn leaps_stay_within_a_fifth_unless_a_rule_outranks_them() {
 fn a_chord_tone_past_a_fifth_falls_back_to_the_nearest() {
     let (c4, e4, f4, ab4, a4, c5) = (60, 64, 65, 68, 69, 72);
     // C5 a minor sixth over E4: back to C4
-    assert_eq!(within_a_fifth(&[c4, c5], e4, ab4), c4);
+    assert_eq!(nearest_unless_past_a_fifth(&[c4, c5], e4, ab4), c4);
+    // C4 a minor sixth under A♭4: up to C5
+    assert_eq!(nearest_unless_past_a_fifth(&[c4, c5], ab4, e4), c5);
     // a fifth over F4: kept
-    assert_eq!(within_a_fifth(&[c4, c5], f4, a4), c5);
+    assert_eq!(nearest_unless_past_a_fifth(&[c4, c5], f4, a4), c5);
 }
 
 #[test]
