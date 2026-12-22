@@ -26,7 +26,8 @@ exclude-newer = "1 week"
 # the one platform the study runs on (`separate.DEVICE`), so the lock holds no
 # other's packages
 environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]
-# basic-pitch 0.4.0 caps resampy<0.4.3, and resampy 0.4.2 imports
+# basic-pitch 0.4.0 caps resampy<0.4.3
+# (https://pypi.org/pypi/basic-pitch/0.4.0/json), and resampy 0.4.2 imports
 # pkg_resources, which setuptools removed in 82.0.0
 # (https://github.com/pypa/setuptools/blob/main/NEWS.rst, "v82.0.0"); 0.4.3
 # changes only that (https://github.com/bmcfee/resampy/blob/main/docs/changes.rst)

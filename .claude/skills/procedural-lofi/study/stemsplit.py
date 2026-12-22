@@ -4,10 +4,11 @@ splits and the index it hands their readers, in the standard library alone so
 split."""
 
 import argparse
+import contextlib
 import json
 import os
-import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -117,17 +118,22 @@ def pending(tracks, store):
     return {sha: (key, path) for key, (path, sha) in sorted(tracks.items()) if not (store / sha).is_dir()}
 
 
-def kept(partial, dest):
-    """Moves the split in `partial` to `dest`, or drops it where another run
-    put one there first: a split lands whole or not at all, so a concurrent
-    run never reads half of one."""
-    try:
-        # a directory renamed onto a missing name, atomically on POSIX
-        # (https://docs.python.org/3/library/os.html#os.rename)
-        os.rename(partial, dest)
-    except OSError:
-        shutil.rmtree(partial)
-        # a split already there is another run's; any other failure is this
-        # run's own
-        if not dest.is_dir():
-            raise
+@contextlib.contextmanager
+def kept(dest):
+    """A directory to write a split into, moved to `dest` once it is written,
+    or dropped where it fails or another run put one there first: a split
+    lands whole or not at all, so a concurrent run never reads half of one."""
+    # beside `dest`, since a rename may fail across filesystems
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        partial = Path(tmp, dest.name)
+        partial.mkdir()
+        yield partial
+        try:
+            # a directory renamed onto a missing name, atomically on POSIX
+            # (https://docs.python.org/3/library/os.html#os.rename)
+            os.rename(partial, dest)
+        except OSError:
+            # a split already there is another run's; any other failure is this
+            # run's own
+            if not dest.is_dir():
+                raise

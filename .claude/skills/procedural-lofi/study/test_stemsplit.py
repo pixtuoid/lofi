@@ -144,33 +144,38 @@ class Requested(unittest.TestCase):
 
 
 class Store(unittest.TestCase):
-    def split(self, tmp, name, data):
-        partial = Path(tmp) / f".{name}"
-        partial.mkdir()
-        (partial / "bass.flac").write_bytes(data)
-        return partial
+    def split(self, dest, data):
+        with kept(dest) as partial:
+            (partial / "bass.flac").write_bytes(data)
 
     def test_a_split_lands_whole_under_its_name(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp) / "sha"
-            kept(self.split(tmp, "1", b"first"), dest)
+        with tempfile.TemporaryDirectory() as store:
+            dest = Path(store, "sha")
+            self.split(dest, b"first")
             self.assertEqual((dest / "bass.flac").read_bytes(), b"first")
-            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["sha"])
+            self.assertEqual(list(Path(store).iterdir()), [dest])
 
     def test_a_second_split_of_one_track_leaves_the_first(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            dest = Path(tmp) / "sha"
-            kept(self.split(tmp, "1", b"first"), dest)
-            kept(self.split(tmp, "2", b"second"), dest)
+        with tempfile.TemporaryDirectory() as store:
+            dest = Path(store, "sha")
+            self.split(dest, b"first")
+            self.split(dest, b"second")
             self.assertEqual((dest / "bass.flac").read_bytes(), b"first")
-            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["sha"])
+            self.assertEqual(list(Path(store).iterdir()), [dest])
+
+    def test_a_split_that_fails_midway_leaves_nothing(self):
+        with tempfile.TemporaryDirectory() as store:
+            with self.assertRaises(OSError), kept(Path(store, "sha")) as partial:
+                (partial / "bass.flac").write_bytes(b"half")
+                raise OSError("no space left")
+            self.assertEqual(list(Path(store).iterdir()), [])
 
     def test_a_split_that_cannot_land_fails_rather_than_reading_as_kept(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            partial = self.split(tmp, "1", b"first")
-            with self.assertRaises(OSError):
-                kept(partial, Path(tmp) / "missing" / "sha")
-            self.assertFalse(partial.exists())
+        with tempfile.TemporaryDirectory() as store:
+            dest = Path(store, "sha")
+            dest.write_bytes(b"no directory")
+            self.assertRaises(OSError, self.split, dest, b"first")
+            self.assertEqual(list(Path(store).iterdir()), [dest])
 
 
 if __name__ == "__main__":

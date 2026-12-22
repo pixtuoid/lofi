@@ -22,10 +22,14 @@ def own_numba_cache(caches):
 
 @contextlib.contextmanager
 def pool(count):
-    """`count` worker processes, whose numba caches go with them. librosa
-    caches what numba compiles beside its own files, so in the venv, and
-    workers that filled one cache at once left it crashing every later run. A
-    numba release that holds the fix of both races replaces this:
+    """`count` worker processes, whose numba caches go with them. librosa has
+    numba cache what it compiles
+    (https://github.com/librosa/librosa/blob/1.1.0/librosa/sequence.py#L346),
+    which lands beside librosa's own files, so in the venv
+    (https://github.com/numba/numba/blob/0.68.1/numba/core/caching.py#L232-L241),
+    and workers that filled one cache at once left it crashing every later run
+    (https://github.com/numba/numba/issues/10128). A numba release that holds
+    the fix of both races replaces this:
     https://github.com/numba/numba/pull/10814, merged after 0.68.1, and
     https://github.com/numba/numba/issues/10862, open."""
     with (

@@ -33,7 +33,8 @@ updates:
 
   # The skill's venvs, each a uv project, since the dependency graph takes a
   # compiled requirements.txt for pip's, whose security updates run pip-compile
-  # and never read this entry; uv's read uv.lock
+  # and never read this entry
+  # (https://github.com/pixtuoid/lofi/actions/runs/49272756035); uv's read uv.lock
   # (https://github.blog/changelog/2025-12-16-dependabot-security-updates-now-support-uv/).
   # Their packages make the study's measures, so a bump re-measures
   # targets.json, whose locks test_scorecard.py holds to these: one version PR

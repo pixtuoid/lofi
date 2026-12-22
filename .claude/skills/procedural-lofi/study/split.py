@@ -15,7 +15,6 @@ another commit reads the stems it already has. Stems are derived from
 copyrighted audio: they stay in the store, outside the repo.
 """
 
-import os
 import sys
 from pathlib import Path
 
@@ -31,9 +30,8 @@ def main():
     model = None
     for sha, (key, path) in pending(tracks, STORE).items():
         model = model or loaded()
-        partial = STORE / f".{sha}.{os.getpid()}"
-        written(partial, separated(model, path), model.samplerate)
-        kept(partial, STORE / sha)
+        with kept(STORE / sha) as partial:
+            written(partial, separated(model, path), model.samplerate)
         print(key, flush=True)
     written_index(directory, pin, {key: STORE / sha for key, (_, sha) in tracks.items()})
 
