@@ -78,8 +78,7 @@ pub(crate) enum LeadVoice {
     EpVel,
     /// Plucked-string lead ("nylon" family).
     Pluck,
-    /// Plucked-tine lead (hiphop pool) — inharmonic cantilever overtones + a
-    /// resonator-body thump.
+    /// Plucked-tine lead (hiphop pool).
     Kalimba,
     /// Struck-bar lead (sleep pool) — double-octave tuned partials with the
     /// fan tremolo baked in.
@@ -180,9 +179,9 @@ pub(super) const GEN_LOOP_BARS: usize = 8;
 const STATEMENT_BARS: usize = 4;
 
 /// Bars the lead sings before its line comes round: a statement and its
-/// answer, which opens on the first notes of the statement's first bar, where
-/// it sings, as a period's antecedent and consequent each begin "with the same
-/// basic motif" (<https://en.wikipedia.org/wiki/Period_(music)>).
+/// answer, which begin alike ([`QUOTE_NOTES`]), as a period's antecedent and
+/// consequent each begin "with the same basic motif"
+/// (<https://en.wikipedia.org/wiki/Period_(music)>).
 const PERIOD_BARS: usize = 2 * STATEMENT_BARS;
 
 // the loop holds whole periods, so none is cut where the loop comes round
@@ -801,7 +800,8 @@ const DROP_P: f32 = 0.10;
 /// a beat each, in the statement's first and third bars.
 const FALLBACK_STATEMENT: [(usize, f32); 2] = [(0, 1.0), (2, 2.0)];
 
-/// The statement's first notes, which the answer opens by quoting.
+/// How many of the statement's first bar's notes the answer's first bar opens
+/// by quoting, where both sing.
 const QUOTE_NOTES: usize = 2;
 /// The answer's peak, in the bar after the quote.
 const PEAK_BAR: usize = STATEMENT_BARS + 1;
@@ -837,7 +837,7 @@ const LEAD_ACCENT: Spread = Spread {
 /// in order, that applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Role {
-    /// The answer opens on the statement's opening notes.
+    /// The answer's opening quote of the statement, [`QUOTE_NOTES`] long.
     Quote,
     /// The period's last note returns near the opening, onto a chord tone.
     Close,

@@ -64,8 +64,8 @@ pub(crate) const PLATE_PREDELAY_S: f32 = 0.02;
 const DECAY_DIFFUSION_2_OVER_DECAY: f64 = 0.15;
 const DECAY_DIFFUSION_2_RANGE: (f64, f64) = (0.25, 0.5);
 
-/// Where the tank's damping one-pole sits: Dattorro's `damping` of about
-/// 0.5 at 44.1 kHz, so the tail darkens as it rings. Opinion.
+/// Where the tank's damping one-pole sits, so the tail darkens as it rings.
+/// Opinion: a `damping` of about 0.5 at 44.1 kHz, over Table 1's 0.0005.
 const PLATE_DAMPING_HZ: f32 = 5000.0;
 
 /// The return's high-pass: "Any reverb return HPF ≥300 Hz" (LOFI-BIBLE.md,
@@ -148,8 +148,7 @@ fn scaled(at: f64, sr: u32) -> usize {
     (at * f64::from(sr) / DATTORRO_HZ).round() as usize
 }
 
-/// A lattice all-pass, `w = x + g·d`, `y = d − g·w`, `d` being `w` delayed:
-/// flat in magnitude.
+/// A lattice all-pass, `w = x + g·d`, `y = d − g·w`, `d` being `w` delayed.
 #[derive(Debug)]
 struct Allpass {
     line: DelayLine,
