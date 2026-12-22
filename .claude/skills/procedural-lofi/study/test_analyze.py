@@ -17,8 +17,8 @@ WITHIN_S = 0.05
 # (start s, length s, MIDI): a root low in a bass's range, damped and struck
 # again; a step of a semitone and one of an octave, each held into the next; a
 # rest; a pickup as short as a 16th at a slow tempo; and a root struck again
-# out of a dip too short to leave the pitch or the floor, which its level alone
-# splits
+# after a dip too short to lose the pitch or fall under the floor, so its level
+# alone splits it
 LINE = [
     (0.50, 0.90, 28),
     (1.50, 0.80, 28),
@@ -28,7 +28,7 @@ LINE = [
     (4.85, 0.97, 33),
     (5.85, 0.60, 33),
 ]
-# what a separation leaves in the line's rest: a pitch, 50 dB under the line
+# a pitch in the line's rest, as a separation leaves one, under `BASS_FLOOR_DB`
 RESIDUE = (4.00, 0.50, 45)
 LINE_GAIN = 0.2
 RESIDUE_GAIN = LINE_GAIN * 10 ** (-50 / 20)
