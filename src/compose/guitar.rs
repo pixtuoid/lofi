@@ -9,8 +9,8 @@
 //! rules for a shape that are this crate's own.
 
 use super::{
-    BEATS_PER_BAR, COMP_LAG, Chord, EIGHTHS_PER_BAR, GEN_LOOP_BARS, Note, OCTAVE, SIXTEENTH_BEATS,
-    STEPS_PER_BEAT, SWING_COMP, Spread, VOICING_FLOOR, chance, shell_of, swing_delay,
+    BEATS_PER_BAR, Chord, EIGHTHS_PER_BAR, GEN_LOOP_BARS, Note, OCTAVE, SIXTEENTH_BEATS,
+    STEPS_PER_BEAT, Spread, VOICING_FLOOR, chance, comp_onset, hold_until_restruck, shell_of,
 };
 use crate::dsp::NoiseStream;
 
@@ -347,11 +347,12 @@ impl GuitarPart {
             let strings = sounding(shape);
             let mut notes: Vec<Note> = Vec::new();
             for &(slot, stroke) in &figure.strokes {
-                let mut at = start + slot as f32 * sixteenth;
-                if figure.swung(slot) {
-                    at += swing_delay(SWING_COMP, eighth);
-                }
-                at += COMP_LAG.draw(rng);
+                let at = comp_onset(
+                    rng,
+                    start + slot as f32 * sixteenth,
+                    figure.swung(slot),
+                    eighth,
+                );
                 let vel = self.velocity.draw(rng);
                 let mut strike = |at, (_, midi): (usize, u8), vel| {
                     notes.push(Note {
@@ -387,12 +388,7 @@ impl GuitarPart {
             // shape for the next bar's; a shape sounds no pitch twice, so a
             // pitch is its string
             let end = start + bar_s;
-            for i in 0..notes.len() {
-                let next = (notes[i + 1..].iter())
-                    .find(|n| n.midi == notes[i].midi)
-                    .map_or(end, |n| n.at);
-                notes[i].dur = next.min(end) - notes[i].at;
-            }
+            hold_until_restruck(&mut notes, end);
             out.extend(notes);
         }
         out
@@ -401,7 +397,9 @@ impl GuitarPart {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{GEN_LOOP_BARS, MAJOR_LOOPS, MINOR_LOOPS, muddy};
+    use super::super::{
+        COMP_LAG, GEN_LOOP_BARS, MAJOR_LOOPS, MINOR_LOOPS, held_until_restruck, in_bar, muddy,
+    };
     use super::*;
 
     /// Every chord the grammars voice, in every key.
@@ -524,17 +522,6 @@ mod tests {
         (notes, hand(&bars), beat_s)
     }
 
-    /// The notes of `notes` in bar `bar`.
-    fn in_bar(notes: &[Note], bar: usize, beat_s: f32) -> Vec<Note> {
-        let bar_s = beat_s * BEATS_PER_BAR;
-        let range = bar as f32 * bar_s..(bar + 1) as f32 * bar_s;
-        notes
-            .iter()
-            .copied()
-            .filter(|n| range.contains(&n.at))
-            .collect()
-    }
-
     /// A strum sounds its bar's whole shape, down low to high or up high to
     /// low, a string every [`STRING_GAP`] of a beat, and each bar opens on a
     /// downstroke.
@@ -616,12 +603,7 @@ mod tests {
                 for bar in 0..GEN_LOOP_BARS {
                     let played = in_bar(&notes, bar, beat_s);
                     let end = (bar + 1) as f32 * beat_s * BEATS_PER_BAR;
-                    for (i, n) in played.iter().enumerate() {
-                        let next = played[i + 1..].iter().find(|m| m.midi == n.midi);
-                        let until = next.map_or(end, |m| m.at);
-                        assert!(n.dur > 0.0, "seed {seed}: a silent note");
-                        assert!((n.at + n.dur - until).abs() < 1e-4, "seed {seed} bar {bar}");
-                    }
+                    assert!(held_until_restruck(&played, end), "seed {seed} bar {bar}");
                 }
             }
         }
