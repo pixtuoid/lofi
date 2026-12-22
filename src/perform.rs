@@ -1118,11 +1118,10 @@ mod tests {
         );
     }
 
-    /// A performance's `Debug` is never empty
-    /// (<https://rust-lang.github.io/api-guidelines/debuggability.html#debug-representation-is-never-empty-c-debug-nonempty>),
-    /// though it leaves its rings out.
+    /// The Rust API Guidelines' C-DEBUG-NONEMPTY
+    /// (<https://rust-lang.github.io/api-guidelines/debuggability.html#debug-representation-is-never-empty-c-debug-nonempty>).
     #[test]
-    fn a_performance_debugs_as_one() {
+    fn a_performances_debug_is_never_empty() {
         let performance = Performance::new(1, Controls::default());
         assert!(format!("{performance:?}").starts_with("Performance {"));
     }

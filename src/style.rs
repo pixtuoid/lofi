@@ -232,7 +232,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_style_debugs_as_its_name() {
+    fn a_style_prints_its_name() {
         for style in STYLES {
             assert_eq!(format!("{style:?}"), style.name);
         }
