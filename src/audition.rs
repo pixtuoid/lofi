@@ -345,9 +345,8 @@ mod tests {
         song(1, 0, c, &[(song_len(1, 0, c), c)]);
     }
 
-    /// The targets are the depth the judge took the plate to. A send edited
-    /// alone, or a lane's writing moved under it, leaves that depth, and no
-    /// other test fails.
+    /// The targets are the depth the judge took the plate to: a send edited
+    /// alone, or a lane's writing moved under it, leaves that depth.
     #[test]
     fn every_wet_lanes_return_reads_its_target_under_its_lane() {
         assert_eq!(
