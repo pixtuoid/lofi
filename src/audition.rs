@@ -366,4 +366,31 @@ mod tests {
         let c = Controls::default();
         song(1, 0, c, &[(song_len(1, 0, c), c)]);
     }
+
+    /// Three readings a unit apart spread by exactly one over n − 1, the
+    /// sample's divisor, where the population's would read √(2/3).
+    #[test]
+    fn lufs_vary_by_their_sample_standard_deviation() {
+        assert_eq!(lufs_sd(&[-23.0, -24.0, -25.0]), 1.0);
+    }
+
+    /// The bound sits two standard errors of the difference over the
+    /// reference: the two sample standard deviations' relative errors, each
+    /// 1/√(2(n−1)), added in quadrature.
+    #[test]
+    fn the_loudness_bound_is_two_standard_errors_over_the_reference() {
+        let measured = LUFS_SEEDS.count();
+        let relative = |n: usize| (2.0 * (n as f64 - 1.0)).sqrt().recip();
+        for &(.., reference) in &WHOLE_LANE_LUFS_SD {
+            for songs in [measured, 6] {
+                let se = reference * relative(measured).hypot(relative(songs));
+                let want = reference + 2.0 * se;
+                let got = lufs_sd_bound(reference, songs);
+                assert!(
+                    (got - want).abs() < 1e-12,
+                    "{songs} songs against {reference} LU: {got}, not {want}"
+                );
+            }
+        }
+    }
 }
