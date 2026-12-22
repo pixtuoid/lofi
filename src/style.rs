@@ -30,7 +30,9 @@ pub(crate) struct Style {
     /// A gain sets its lane's level in the stream, so it moves as a sound
     /// change the judge scores; `lofi_measure --pins` prints each beside the
     /// median of its normalizations over `audition::STAGING_SEEDS`, and how
-    /// far apart they sit.
+    /// far apart they sit. That gap is judged too (#45): a change both engines
+    /// play scales each gain by its median's move, and one only the whole lane
+    /// plays leaves it, or a tool's fix would move the stream's level.
     pub(crate) staging: [[f64; 2]; Lane::ALL.len()],
 }
 
@@ -161,7 +163,7 @@ pub(crate) static HIPHOP: Style = Style {
         [1.0414, 0.5369],
         [0.5419, 0.7848],
         [0.5469, 0.5642],
-        [3.1570, 0.5869],
+        [3.2154, 0.5857],
         [1.0141, 0.7346],
     ],
 };
@@ -253,7 +255,7 @@ pub(crate) static SLEEP: Style = Style {
         [1.1510, 0.5543],
         [1.0453, 0.6983],
         [0.9623, 0.5451],
-        [3.0763, 0.6012],
+        [3.0836, 0.6021],
         [0.6594, 0.7179],
     ],
 };
