@@ -1,14 +1,17 @@
-//! Minimal DSP kernel for the procedural synth — brickwall band filters,
-//! spectral-envelope noise shaping, its spectral measures, and a deterministic
-//! noise stream. Its FFT filters take a whole buffer — one voice's note, one
-//! foley one-shot — never a stream, so none runs per audio frame.
-//! Dependency-free on purpose: a consumer's wasm ships this module, and an FFT
-//! crate is a download every visitor pays.
+//! Building blocks for sound effects: filters, shaped noise, and measures of
+//! a sound.
+//!
+//! Playing the music takes only [`SAMPLE_RATE`] from here. The rest is for a
+//! program that makes sounds of its own beside it, as pixtuoid makes its
+//! office's. The filters take a whole sound at once, never a stream, so make
+//! a sound before it is due, not while it plays.
+// dependency-free on purpose: a consumer's wasm ships this module, and an FFT
+// crate is a download every visitor pays
 
 pub(crate) mod biquad;
 
-/// The one sample rate every buffer this crate makes or measures uses
-/// (CD-standard mono).
+/// Samples a second on each channel, in every buffer this crate makes or
+/// measures.
 pub const SAMPLE_RATE: u32 = 44_100;
 
 /// Below this a feedback state is silence: "a number whose absolute value is
@@ -94,9 +97,11 @@ pub(crate) fn splitmix_draw(seed: u64, n: u64) -> u64 {
     splitmix64(seed.wrapping_add(n.wrapping_mul(GOLDEN_GAMMA)))
 }
 
-/// Deterministic noise stream over the splitmix64 finalizer — seedable, so
-/// synthesized assets are reproducible run-to-run. No `Clone`: a clone replays
-/// the same draws, and the draw order is the sound.
+/// Random numbers from a seed: a sound made from the same seed comes out the
+/// same every time.
+///
+/// It has no `Clone`: a clone would replay the same draws, and the order of
+/// the draws is the sound.
 #[derive(Debug)]
 pub struct NoiseStream {
     seed: u64,
@@ -326,12 +331,13 @@ fn bin_freq(k: usize, n: usize, hz_per_bin: f32) -> f32 {
     (if k <= n / 2 { k } else { n - k }) as f32 * hz_per_bin
 }
 
-/// Brickwall band-pass via FFT bin zeroing, keeping `lo_hz` and `hi_hz`
-/// themselves, where a [`Band`]'s `hi_hz` is outside it. Construction-time
-/// only — a linear-phase FIR would be overkill for pre-rendered assets. Keeps
-/// `buf.len()`; `buf` is zero-padded to the next power of two, so a
-/// power-of-two buffer filters circularly (a seamless loop stays seamless) and
-/// any other length does not.
+/// `buf` with only its frequencies from `lo_hz` to `hi_hz` left, cut off
+/// sharply at both.
+///
+/// Both ends are kept, where a [`Band`]'s `hi_hz` is outside it. The result is
+/// as long as `buf`. A loop whose length is a power of two still loops without
+/// a click; any other length is padded with silence to filter it, so its ends
+/// may no longer meet.
 ///
 /// # Panics
 ///
@@ -394,7 +400,8 @@ fn shaped_at(buf: &[f32], sr: u32, gain: impl Fn(f32) -> f32) -> Vec<f32> {
     out
 }
 
-/// Brickwall low-pass at `cutoff_hz`.
+/// `buf` with only its frequencies up to `cutoff_hz` left: a [`bandpass`] from
+/// 0 Hz.
 ///
 /// # Panics
 ///
@@ -491,10 +498,10 @@ impl Band {
 /// at its loop of 2^19 samples, in Hz, so a loop of any length smooths as much.
 const EDGE_SMOOTHING_HZ: f32 = 201.0 * SAMPLE_RATE as f32 / (1 << 19) as f32;
 
-/// A power-of-two block of noise FFT-shaped to a measured envelope —
-/// CIRCULARLY seamless by construction (FFT-domain shaping is periodic in the
-/// block), so the returned block loops without a click. The block is
-/// normalized to peak 1.0.
+/// A loop of noise, `n_pow2` samples long, with its power spread over `bands`
+/// by their shares.
+///
+/// It repeats without a click, and its loudest sample is at 1.0.
 ///
 /// ```
 /// use pixtuoid_lofi::dsp::{Band, NoiseStream, band_energy_share, shaped_noise_loop};
@@ -570,8 +577,10 @@ fn moving_average(x: &[f32], window: usize) -> Vec<f32> {
     out
 }
 
-/// Spectral centroid of `buf` in Hz: its bins' frequencies weighted by their
-/// power, over the bins [`band_energy_share`] reads.
+/// How bright `buf` is, in Hz: the average of its frequencies, each weighted by
+/// its power (the spectral centroid).
+///
+/// It reads the frequencies [`band_energy_share`] does.
 #[must_use]
 pub fn centroid_hz(buf: &[f32]) -> f32 {
     let (re, im, _, hz_per_bin) = forward_spectrum(buf, SAMPLE_RATE);
@@ -584,8 +593,11 @@ pub fn centroid_hz(buf: &[f32]) -> f32 {
     (num / den.max(1e-12)) as f32
 }
 
-/// Fraction of `buf`'s spectral power inside `[lo_hz, hi_hz)`, over the bins
-/// from 0 Hz to Nyquist of `buf` zero-padded to the next power of two.
+/// How much of `buf`'s power lies from `lo_hz` up to `hi_hz`, `hi_hz` outside
+/// it: a fraction of the whole.
+///
+/// The whole is every frequency from 0 Hz to half of [`SAMPLE_RATE`], of `buf`
+/// padded with silence to the next power of two.
 #[must_use]
 pub fn band_energy_share(buf: &[f32], lo_hz: f32, hi_hz: f32) -> f32 {
     let (re, im, tw, hz_per_bin) = forward_spectrum(buf, SAMPLE_RATE);

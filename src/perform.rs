@@ -8,26 +8,38 @@ use crate::stream::master::{Ceiling, TIER_INTENSITIES};
 use crate::stream::schedule::Schedule;
 use crate::stream::{BLOCK, LANES};
 
-/// One stereo frame, `[left, right]`, at [`SAMPLE_RATE`].
+/// One stereo frame, `[left, right]`, each from -1 to 1, at [`SAMPLE_RATE`].
 pub type Frame = [f32; 2];
 
-/// What the listener's world asks of the music; how it sounds is lofi's call.
-/// Out-of-range values clamp; NaN reads as the default.
+/// What the music follows: the time of day, how busy the room is, and rain.
+///
+/// Each runs from 0 to 1. A value past either end counts as that end, and NaN
+/// as the [default](Self::default).
+///
+/// ```
+/// use pixtuoid_lofi::Controls;
+///
+/// let rainy_night = Controls::default().with_daylight(0.0).with_rain(1.0);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct Controls {
-    /// 0 = night … 1 = full day.
+    /// 0 = night … 1 = full day: the sound darkens toward the night. A song
+    /// that starts below [`DUSK`](Self::DUSK) is a sleepy one, any other a
+    /// hip-hop one.
     pub daylight: f32,
-    /// 0 = an empty room … 1 = a busy one.
+    /// 0 = an empty room … 1 = a busy one: at 0 the drums and the rhythm of
+    /// the chords are silent; above it they come in, louder as it rises.
     pub intensity: f32,
-    /// 0 = dry … 1 = raining: the playing song darkens and softens, its
-    /// tempo, key, harmony and melody kept. lofi plays no rain itself.
+    /// 0 = dry … 1 = raining: the playing song grows darker and softer, its
+    /// notes and its tempo kept. lofi plays no rain sound itself.
     pub rain: f32,
 }
 
 impl Default for Controls {
-    /// Full day, pixtuoid's Moderate office (its taste anchor).
+    /// Full day, a half-busy room, no rain.
     fn default() -> Self {
+        // the office the taste was first anchored in (docs/phase0-ratification.md)
         let [_, moderate, _] = TIER_INTENSITIES;
         Self {
             daylight: 1.0,
@@ -38,8 +50,8 @@ impl Default for Controls {
 }
 
 impl Controls {
-    /// The daylight below which a song is composed for the night, picked at
-    /// the next song's first bar; within a song, any daylight grades its colour.
+    /// The [`daylight`](Self::daylight) below which the next song is a sleepy
+    /// one. The song already playing keeps its notes.
     pub const DUSK: f32 = 0.5;
 
     /// These controls with `daylight` replaced.
@@ -103,8 +115,26 @@ impl Probe for () {
     fn gain(&mut self, _: f64) {}
 }
 
-/// An endless run of the songs a seed composes. Its output is a pure function
-/// of the seed, the starting controls, and each
+/// An endless run of songs, one after another.
+///
+/// [`new`](Self::new) starts it, [`render`](Self::render) gives the next bit
+/// of sound, and [`set_controls`](Self::set_controls) tells it when the room
+/// changes.
+///
+/// ```
+/// use pixtuoid_lofi::{Controls, Frame, Performance};
+///
+/// let day = Controls::default();
+/// let mut music = Performance::new(7, day);
+/// let mut chunk = [Frame::default(); 1024];
+/// music.render(&mut chunk);
+///
+/// // night falls: this song grows darker, and the next one is sleepy
+/// music.set_controls(day.with_daylight(0.0));
+/// music.render(&mut chunk);
+/// ```
+///
+/// What it plays depends only on the seed, the starting controls, and each
 /// [`set_controls`](Self::set_controls) call with the
 /// [`position`](Self::position) it is made at.
 pub struct Performance {
@@ -134,15 +164,19 @@ impl fmt::Debug for Performance {
 }
 
 impl Performance {
-    /// The mix's gain into the ceiling: lofi's mastering level for a background
-    /// bed, the level pixtuoid's office has played the lanes at
-    /// (<https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mixer.rs#L63-L65>),
-    /// which leaves the ceiling a rare backstop; a host that stages its own
-    /// sounds alike keeps the balance lofi masters at.
+    /// The gain [`render`](Self::render) has already applied to the music.
+    ///
+    /// It is here for a program that plays sounds of its own beside the music:
+    /// scaled by the same gain, they keep their balance with it.
+    // the level pixtuoid's office has played the lanes at
+    // (<https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mixer.rs#L63-L65>),
+    // which leaves the ceiling a rare backstop
     pub const MASTER_GAIN: f64 = 0.35;
 
-    /// `seed` picks the whole sequence of songs; lofi reads no clock, so the
-    /// caller supplies it.
+    /// Starts at the first of `seed`'s songs.
+    ///
+    /// The seed picks every song that follows. lofi reads no clock, so for
+    /// other songs each time, pass a seed that changes, such as the time.
     pub fn new(seed: u64, controls: Controls) -> Self {
         Self::from_song(seed, 0, controls)
     }
@@ -167,22 +201,23 @@ impl Performance {
         }
     }
 
-    /// Applies from the next bar on, latched a little before its line so a
-    /// note played early for it plays under it; a song's first bar latches on
-    /// its line, the first song's what was asked last before the first render.
-    /// It is heard from the latch plus the ceiling's lookahead, `LOOKAHEAD_S`
-    /// in `stream::master`. The intensity enters a lane at its first note in
-    /// the bar and moves its level within a beat; the daylight grades the
-    /// colour within a bar and picks the next song's style. Of
-    /// several calls before one latch, the last wins.
+    /// Asks for new controls, which the music takes up at the next bar.
+    ///
+    /// It moves to them smoothly: the levels within a beat, the daylight's
+    /// colour within a bar, the rain over a few bars. A change of style waits
+    /// for the next song. Of several calls before one bar, the last wins, and
+    /// one before the first [`render`](Self::render) replaces the controls
+    /// [`new`](Self::new) was given.
     pub fn set_controls(&mut self, controls: Controls) {
         self.asked = controls;
     }
 
-    /// Fills `out` with the next frames, identical however the calls chunk it.
-    /// The stream is mastered as a background bed, under lofi's own ceiling:
-    /// play it at the listener's volume, with no further trim. May allocate,
-    /// so callers render ahead, off the real-time thread.
+    /// Fills `out` with the next frames, the same ones however many each call
+    /// asks for.
+    ///
+    /// They are already at the level of background music, so the listener's
+    /// volume is all to add. A call may allocate memory: render ahead of time,
+    /// not inside a real-time audio callback.
     pub fn render(&mut self, out: &mut [Frame]) {
         self.render_probed(out, &mut ());
     }
@@ -220,7 +255,8 @@ impl Performance {
         }));
     }
 
-    /// Frames rendered so far.
+    /// How many frames have been rendered so far, [`SAMPLE_RATE`] of them a
+    /// second.
     pub fn position(&self) -> u64 {
         self.position
     }
