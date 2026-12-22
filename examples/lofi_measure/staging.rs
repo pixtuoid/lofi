@@ -4,7 +4,7 @@
 //! the loudness's medians.
 
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, Lane, STAGING_SEEDS, gated_lufs};
+use pixtuoid_lofi::audition::{self, Lane, STAGING_SEEDS, Staged, gated_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 
 use crate::batch::STYLES;
@@ -37,13 +37,15 @@ pub(crate) fn print() {
             for seed in STAGING_SEEDS {
                 let score = audition::song_score(seed, 0, controls);
                 let mut noise = audition::lane_noise(seed);
-                let (buf, [gain_in, gain_out]) =
-                    audition::staged_lane(&score, lane, &mut noise[lane as usize]);
+                let Staged {
+                    buf,
+                    gains: [gain_in, gain_out],
+                } = audition::staged_lane(&score, lane, &mut noise[lane as usize]);
                 ins.push(f64::from(gain_in));
                 outs.push(f64::from(gain_out));
                 lufs.push(gated_lufs(&[&buf], SAMPLE_RATE));
             }
-            let [gain_in, gain_out] = audition::staging(&first, lane);
+            let [gain_in, gain_out] = first.staging(lane);
             let (median_in, median_out) = (median(ins), median(outs));
             let off_db = 20.0 * (gain_in * gain_out / (median_in * median_out)).log10();
             println!(

@@ -69,12 +69,13 @@ pub(crate) enum Chain {
 }
 
 impl Chain {
-    /// `lane`'s chain in a `style` song `len` frames long at `sr`, picked by
-    /// its `part` as `render_lane` picks its whole-lane core, playing under
+    /// `lane`'s chain in a song `len` frames long at `sr`, staged at `gains`
+    /// ([`Score::staging`](crate::compose::Score::staging)), picked by its
+    /// `part` as `render_lane` picks its whole-lane core, playing under
     /// `automation` from its first frame; the sidechained lanes and a
     /// breathing texture duck under each onset in `kicks`.
     pub(crate) fn new(
-        style: &Style,
+        gains: [f64; 2],
         lane: Lane,
         part: &Part<'_>,
         len: usize,
@@ -82,7 +83,6 @@ impl Chain {
         automation: &Automation,
         sr: u32,
     ) -> Self {
-        let gains = style.staging[lane as usize];
         let darkens = rain::darkens(lane);
         let duck = sidechained(lane).then(|| {
             Duck::new(
@@ -793,8 +793,9 @@ mod tests {
                 *slot = f64::from(s * gain);
             }
             let automation = Automation::new(controls(style), None);
+            let gains = style.staging[Lane::Drums as usize];
             let mut chain =
-                Chain::new(style, Lane::Drums, &part, drums.len(), &[], &automation, sr);
+                Chain::new(gains, Lane::Drums, &part, drums.len(), &[], &automation, sr);
             let (mut noise, mut work) = (NoiseStream::new(0), Vec::new());
             chain.process(&mut drums, 0, &automation, &mut noise, true, &mut work);
             // from rest, a causal chain is exactly silent until its input
@@ -839,7 +840,7 @@ mod tests {
         let len = samples_at(60.0, SAMPLE_RATE);
         let automation = Automation::new(controls, None);
         match Chain::new(
-            style,
+            score.staging(lane),
             lane,
             &part(&score, lane),
             len,
@@ -980,7 +981,7 @@ mod tests {
             let score = crate::compose::compose(&HIPHOP, 0);
             let automation = Automation::new(Controls::default().with_daylight(0.5), None);
             let chain = Chain::new(
-                &HIPHOP,
+                score.staging(lane),
                 lane,
                 &part(&score, lane),
                 1,

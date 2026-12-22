@@ -254,6 +254,12 @@ impl Score {
         self.style.name
     }
 
+    /// `lane`'s fixed gains `[in, out]` in the stream, which stand in for the
+    /// whole-lane render's peak normalizations.
+    pub fn staging(&self, lane: Lane) -> [f64; 2] {
+        self.style.staging[lane as usize]
+    }
+
     /// The key's tonic pitch class: the major tonic, or over a minor loop
     /// its relative minor's.
     pub fn tonic_pc(&self) -> u8 {

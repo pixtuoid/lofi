@@ -554,7 +554,6 @@ impl Song {
     /// [`new`](Self::new) playing `form`: its own, or a test's.
     fn with_form(seed: u64, k: u64, controls: Controls, form: Form, sr: u32) -> Self {
         let score = song_score(seed, k, controls);
-        let style = score.style;
         let window = Window::new(&score, &form, sr);
         let len = window.len;
         let mut noise = NoiseStream::new(song_seed(seed, k));
@@ -574,7 +573,7 @@ impl Song {
         let automation = Automation::new(controls, sweep(&form, &window, level_ramp));
         let chains = Lane::ALL.map(|lane| {
             Chain::new(
-                style,
+                score.staging(lane),
                 lane,
                 &part(&score, lane),
                 len,

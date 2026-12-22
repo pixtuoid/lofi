@@ -12,8 +12,9 @@ pub use loudness::{channels, fold, gated_lufs};
 pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
+pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{bar_frames, lane_and_return, song_bars, song_form, song_score};
-pub use crate::synth::{render_lane, samples_at};
+pub use crate::synth::{Staged, render_lane, samples_at, staged_lane};
 
 /// Each lane's noise for a whole-lane take seeded at `seed`: one fork of the
 /// seed's stream a lane, in [`Lane::ALL`] order, as a stream song gives each
@@ -26,29 +27,6 @@ pub fn lane_noise(seed: u64) -> [crate::dsp::NoiseStream; Lane::ALL.len()] {
 /// `score` as a room whose drums don't sound plays it.
 pub fn unbeaten(score: &Score) -> Score {
     score.unbeaten()
-}
-
-/// [`render_lane`] with the gains its peak normalizations applied, `[in,
-/// out]`, which the stream's staging stands in for.
-pub fn staged_lane(
-    score: &Score,
-    lane: Lane,
-    rng: &mut crate::dsp::NoiseStream,
-) -> (Vec<f32>, [f32; 2]) {
-    let staged = crate::synth::staged_lane(score, lane, rng);
-    (staged.buf, staged.gains)
-}
-
-/// The stream's staging of `lane` in `score`'s style: its fixed gains `[in,
-/// out]`, which stand in for those [`staged_lane`] reports.
-pub fn staging(score: &Score, lane: Lane) -> [f64; 2] {
-    score.style.staging[lane as usize]
-}
-
-/// `lane`'s send into the plate in dB, and how far under its dry lane that
-/// puts its return on the fold, in LU; `None` for a lane kept dry.
-pub fn plate_wet(lane: Lane) -> Option<(f64, f64)> {
-    crate::stream::plate::wet(lane)
 }
 
 use crate::dsp::SAMPLE_RATE;
