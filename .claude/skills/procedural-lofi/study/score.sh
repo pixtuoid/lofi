@@ -1,23 +1,20 @@
 #!/usr/bin/env bash
 # Prints TREE's committed head's scorecards, one per style: renders the card
-# batch (`lofi_audition`'s `Named::Card`), splits its takes into stems on Modal,
+# batch (`lofi_audition`'s `Named::Card`), splits its takes into stems,
 # measures them as the style's references were measured (`targets.sh`), and
 # reads them against the style's targets.json entry.
 #
-#   score.sh [--mix | --fad] TREE OUT
+#   score.sh [--mix | --fad] TREE REFS OUT
 #
-# --mix prints only the rows the mixes measure (`scorecard.py mix`), on this
-# machine alone, so iterating on them takes no Modal until the full card.
-# --fad prints only the stems' FAD rows (`scorecard.py fad`), the takes split
-# and embedded on this machine (`localsplit.py`, `localfad.py`) against the
-# references' embeddings a full card left on the Volume, so iterating on them
-# takes no Modal GPU; the references' stems were split on Modal's, so a row
-# reads near, not at, the full card's.
+# --mix prints only the rows the mixes measure (`scorecard.py mix`), which no
+# stem decides, so iterating on them takes no split. --fad prints only the
+# stems' FAD rows (`scorecard.py fad`), as the full card reads them.
 #
-# OUT stays outside the repo: it holds renders, in a directory of each commit's
-# own, so no card reads another's takes. A Volume's stems are keyed by the
-# take's name, which the head's sha makes fresh, so a dirty tree is refused
-# rather than scored under a commit that isn't what played.
+# REFS holds each style's corpus at REFS/STYLE, as `targets.sh` reads it: the
+# references' stems a split already holds are read, not split again. OUT stays
+# outside the repo: it holds renders, in a directory of each commit's own, so
+# no card reads another's takes. The card is the committed head's, so a dirty
+# tree is refused rather than scored as edits that never played.
 set -euo pipefail
 
 mode=card
@@ -27,9 +24,8 @@ case "${1-}" in
     shift
     ;;
 esac
-tree=$1 out=$2
+tree=$1 refs=$(cd "$2" && pwd) out=$3
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-modal_version=$(sed -nE 's/^modal==([^ ]+).*/\1/p' "$here/../judge/modal-requirements.txt")
 
 if [ -n "$(git -C "$tree" status --porcelain)" ]; then
     echo "score.sh: $tree has uncommitted changes" >&2
@@ -37,62 +33,44 @@ if [ -n "$(git -C "$tree" status --porcelain)" ]; then
 fi
 card=$("$here/render.sh" "$tree" HEAD card "$out")
 out=$(dirname "$card")
-# the card's own names, locally and on the Volume, so no other batch's takes
-# of this commit, linked or split, are read as its
-name=$(basename "$out")-card
-prefix="take-${name}_"
-in="$out/card-in"
-mkdir -p "$in"
+judge_python=$("$here/venv.sh" "$here/../venvs/judge")
+if [ "$mode" != mix ]; then
+    split_python=$("$here/venv.sh" "$here/../venvs/split")
+fi
+if [ "$mode" = card ]; then
+    analyze_python=$("$here/venv.sh" "$here/../venvs/analyze")
+fi
 
 # gen_STYLE_MIX_STYLE_SEED.wav
 styles=()
 for take in "$card/gen_"*.wav; do
     IFS=_ read -r _ style _ <<<"$(basename "$take")"
-    ln -f "$take" "$in/${name}_$(basename "$take")"
     case " ${styles[*]-} " in *" $style "*) ;; *) styles+=("$style") ;; esac
 done
 
-modal_run() {
-    uvx --with numpy --with scipy --from "modal==$modal_version" modal run "$@" </dev/null
-}
-
-cd "$here"
-judge_python=$("$here/venv.sh" "$here/../judge/judge-requirements.txt")
-case $mode in
-card) modal_run stems.py::split_takes --takes "$in" ;;
-fad)
-    stems="$out/card-stems-local"
-    # `-I` ignores PYTHON* variables and the user's site-packages
-    # (https://docs.python.org/3/using/cmdline.html#cmdoption-I); the study's
-    # directory goes on the path explicitly
-    of_split() { python3 -I -c "import sys; sys.path.insert(0, '.'); import stemsplit; $1"; }
-    packages=()
-    while IFS= read -r package; do
-        packages+=(--with "$package")
-    done < <(of_split 'print("\n".join(stemsplit.LOCAL_PACKAGES))')
-    uv run --no-project --python "$(of_split 'print(stemsplit.PYTHON)')" \
-        "${packages[@]}" python -I localsplit.py "$stems" "$in"/*.wav
-    ;;
-esac
 for style in "${styles[@]}"; do
-    takes="${prefix}gen_${style}_"
     dir="$out/$style"
     mkdir -p "$dir"
+    takes=("$card/gen_${style}_"*.wav)
+    if [ "$mode" != mix ]; then
+        keyed=()
+        for take in "${takes[@]}"; do
+            keyed+=("take-$(basename "$take" .wav)=$take")
+        done
+        "$split_python" -I "$here/split.py" "$dir" --corpus "$refs/$style" "${keyed[@]}"
+    fi
     case $mode in
     card)
-        modal_run analyze.py::run --prefix "$takes" --out "$dir"
-        modal_run basstone.py::run --prefix "$takes" --out "$dir"
-        modal_run stemfad.py::run --corpus "$style" --prefix "$takes" --out "$dir"
-        ;;
-    fad)
-        modal_run stemfad.py::kept --corpus "$style" --out "$dir/references.npz"
-        "$judge_python" -I localfad.py "$style" "$dir/references.npz" "$stems/current" "$takes" "$dir"
+        "$analyze_python" -I "$here/analyze.py" "$dir" take-
+        "$judge_python" -I "$here/basstone.py" "$dir" take-
         ;;
     esac
-    [ "$mode" = fad ] || "$judge_python" -I timbre.py "$dir/timbre.json" "$in/${name}_gen_${style}_"*.wav
+    [ "$mode" = mix ] || "$judge_python" -I "$here/stemfad.py" "$dir" "$style" take-
+    [ "$mode" = fad ] || "$judge_python" -I "$here/timbre.py" "$dir/timbre.json" "${takes[@]}"
     echo "== $style"
     case $mode in
-    card) python3 -I scorecard.py score "$dir" "$takes" "$style" ;;
-    *) python3 -I scorecard.py "$mode" "$dir" "$style" ;;
+    card) python3 -I "$here/scorecard.py" score "$dir" take- "$style" ;;
+    mix) python3 -I "$here/scorecard.py" mix "$dir" "$style" ;;
+    fad) python3 -I "$here/scorecard.py" fad "$dir" take- "$style" ;;
     esac
 done

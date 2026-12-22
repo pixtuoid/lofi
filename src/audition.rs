@@ -7,13 +7,14 @@ use std::ops::Range;
 
 mod loudness;
 
-pub use loudness::{channels, fold, gated_lufs};
+pub use loudness::{channels, fold, gated_lufs, mono_lufs};
 
 pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
+pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
-pub use crate::synth::{render_lane, samples_at};
+pub use crate::synth::{Staged, render_lane, samples_at, staged_lane};
 
 use crate::style::{HIPHOP, SLEEP};
 
@@ -34,69 +35,11 @@ pub fn unbeaten(score: &Score) -> Score {
     score.unbeaten()
 }
 
-/// [`render_lane`] with the gains its peak normalizations applied, `[in,
-/// out]`, which the stream's staging stands in for.
-pub fn staged_lane(
-    score: &Score,
-    lane: Lane,
-    rng: &mut crate::dsp::NoiseStream,
-) -> (Vec<f32>, [f32; 2]) {
-    let staged = crate::synth::staged_lane(score, lane, rng);
-    (staged.buf, staged.gains)
-}
-
-/// The stream's staging of `lane` in `score`'s style: its fixed gains `[in,
-/// out]`, which stand in for those [`staged_lane`] reports.
-pub fn staging(score: &Score, lane: Lane) -> [f64; 2] {
-    score.style.staging[lane as usize]
-}
-
-/// `lane`'s send into the plate in dB, and how far under its dry lane that
-/// puts its return on the fold, in LU; `None` for a lane kept dry.
-pub fn plate_wet(lane: Lane) -> Option<(f64, f64)> {
-    crate::stream::plate::wet(lane)
-}
-
-/// A song's plate's return to `send` at unity from its first frame, dipping
-/// under `score`'s kicks loop after loop as a playing song's does: the plate
-/// is linear, so a lane's own return is the plate on that lane alone.
-pub fn plate_return(score: &Score, send: &[f32]) -> Vec<Frame> {
-    let mut out = [Vec::new(), Vec::new()];
-    let send: Vec<f64> = send.iter().map(|&x| f64::from(x)).collect();
-    crate::stream::plate::Plate::new(SAMPLE_RATE).process(&send, &mut out);
-    let loop_len = samples_at(score.loop_secs(), SAMPLE_RATE);
-    let kicks: Vec<usize> = (0..=send.len() / loop_len)
-        .flat_map(|k| {
-            let onsets = kicks(&score.drums);
-            onsets
-                .into_iter()
-                .map(move |at| k * loop_len + samples_at(at, SAMPLE_RATE))
-        })
-        .collect();
-    let mut duck = Duck::new(
-        &kicks,
-        SIDECHAIN_DB,
-        SIDECHAIN_ATTACK_S,
-        SIDECHAIN_RELEASE_S,
-        SAMPLE_RATE,
-    );
-    duck.reach(send.len(), true);
-    let [left, right] = out;
-    (left.into_iter().zip(right).enumerate())
-        .map(|(n, (l, r))| {
-            let gain = duck.gain(n);
-            [(l * gain) as f32, (r * gain) as f32]
-        })
-        .collect()
-}
-
-use crate::compose::kicks;
 use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
-use crate::stream::lanes::Duck;
 use crate::stream::master::lookahead;
-use crate::synth::{SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S};
+use crate::stream::schedule::lane_and_return;
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played
@@ -220,6 +163,41 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     (re, im)
 }
 
+/// How far under each wet lane its plate return at unity reads on the fold, in
+/// LU, a reading each of `PLATE_SEEDS` in each of [`STYLES`], at the lane's
+/// intensity in `PLATE_TIERS`: what the plate's sends are set from.
+pub fn returns_under() -> [(Lane, Vec<f64>); PLATE_TIERS.len()] {
+    PLATE_TIERS.map(|(lane, intensity)| {
+        let read = STYLES.into_iter().flat_map(|(_, daylight)| {
+            let controls = Controls::default()
+                .with_daylight(daylight)
+                .with_intensity(intensity);
+            PLATE_SEEDS.map(move |seed| return_under(seed, controls, lane))
+        });
+        (lane, read.collect())
+    })
+}
+
+/// How far under `lane` its plate return at unity reads, as `seed`'s first
+/// song plays the two under `controls`: over the song's second phrase, the
+/// first one its own tails ring into.
+fn return_under(seed: u64, controls: Controls, lane: Lane) -> f64 {
+    let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
+    let (dry, wet) = lane_and_return(seed, 0, controls, lane, 2 * phrase);
+    mono_lufs(&dry[phrase..]) - mono_lufs(&wet[phrase..])
+}
+
+/// The median of `values`, the middle two's mean when they are even.
+pub fn median(mut values: Vec<f64>) -> f64 {
+    values.sort_by(f64::total_cmp);
+    let mid = values.len() / 2;
+    if values.len().is_multiple_of(2) {
+        f64::midpoint(values[mid - 1], values[mid])
+    } else {
+        values[mid]
+    }
+}
+
 /// The gated loudness `lofi_audition` renders a mix take at, its peak allowing,
 /// so a blind A/B compares takes, not gain: inside LOFI-BIBLE.md §4's loudness
 /// target.
@@ -234,14 +212,28 @@ pub const LUFS_SEEDS: Range<u64> = 0..24;
 /// loudest few pops, so fewer seeds' median wanders with them.
 pub const STAGING_SEEDS: Range<u64> = 0..256;
 
+/// The seeds the plate's sends were measured over, each seed's first song.
+const PLATE_SEEDS: Range<u64> = 0..6;
+
+/// Each wet lane and the intensity its return is read at: the pad and comp at
+/// pixtuoid's Moderate, and the lead at its Empty, where the comp and drums
+/// rest.
+const PLATE_TIERS: [(Lane, f32); 3] = [
+    (Lane::Pad, TIER_INTENSITIES[1]),
+    (Lane::Comp, TIER_INTENSITIES[1]),
+    (Lane::Sparkle, TIER_INTENSITIES[0]),
+];
+
 /// How much the whole-lane mix's gated loudness varied across
 /// [`LUFS_SEEDS`], as [`lufs_sd`] reads it, at an intensity and a daylight:
 /// `(intensity, daylight, LU)`. What lofi played before it streamed, which a
 /// `Performance`'s phrase, unarranged, varies no more than: `lofi_measure
-/// --pins` prints it beside this. A non-regression, not a target.
+/// --pins` prints it beside this. A non-regression, not a target: a run
+/// re-pins a row, but not for a rise the stream's songs don't share, which
+/// would only loosen their bound.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
-    (TIER_INTENSITIES[1], 1.0, 0.2702),
-    (TIER_INTENSITIES[1], 0.0, 0.8525),
+    (TIER_INTENSITIES[1], 1.0, 0.5158),
+    (TIER_INTENSITIES[1], 0.0, 0.8027),
 ];
 
 /// The most `songs` songs' loudness may vary against `reference`, a row of
@@ -267,6 +259,8 @@ pub fn lufs_sd(lufs: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stream::plate;
+    use crate::synth::AUDIBLE_STEP_DB;
 
     #[test]
     fn the_tools_name_every_style() {
@@ -375,6 +369,41 @@ mod tests {
     fn a_song_refuses_a_call_past_its_end() {
         let c = Controls::default();
         song(1, 0, c, &[(song_len(1, 0, c), c)]);
+    }
+
+    /// The targets are the depth the judge took the plate to: a send edited
+    /// alone, or a lane's writing moved under it, leaves that depth.
+    #[test]
+    fn every_wet_lanes_return_reads_its_target_under_its_lane() {
+        assert_eq!(
+            Lane::ALL.map(|lane| plate_wet(lane).is_some()),
+            Lane::ALL.map(|lane| PLATE_TIERS.iter().any(|&(wet, _)| wet == lane)),
+            "a lane sends that no reading set, or a wet one is dry"
+        );
+        for (lane, gaps) in returns_under() {
+            let (_, under) = plate_wet(lane).expect("a wet lane sends");
+            // the gain a song's lane goes in at, not `wet`'s dB behind it
+            let send = 20.0 * plate::send(lane).expect("a wet lane sends").log10();
+            let read: Vec<f64> = gaps.into_iter().map(|gap| gap - send).collect();
+            assert!(
+                read.iter().all(|gap| gap.is_finite()),
+                "a silent {}: {read:.2?}",
+                lane.name()
+            );
+            let median = median(read);
+            assert!(
+                (median - under).abs() < AUDIBLE_STEP_DB,
+                "the {}'s return reads {median:.2} LU under it, for {under}: \
+                 `lofi_measure --pins` prints the send that puts it there",
+                lane.name()
+            );
+        }
+    }
+
+    #[test]
+    fn a_median_is_the_middle_value_or_the_middle_twos_mean() {
+        assert_eq!(median(vec![4.0, 1.0, 2.0]), 2.0);
+        assert_eq!(median(vec![8.0, 1.0, 2.0, 4.0]), 3.0);
     }
 
     /// Three readings a unit apart spread by exactly one over n − 1, the

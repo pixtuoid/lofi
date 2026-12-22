@@ -28,8 +28,9 @@ pub(crate) struct PadTone {
 }
 
 impl PadTone {
-    /// The swell's gain at its phase in radians, which the caller's clock
-    /// keeps as [`room_tone`](super::room_tone)'s does.
+    /// The swell's gain at its phase in radians: the caller keeps the clock,
+    /// since [`bed_swell`](Self::bed_swell)'s f32 clock is ratified and a
+    /// song's outruns f32.
     pub(crate) fn swell(self, phase: f32) -> f32 {
         1.0 + self.swell_depth * phase.sin()
     }
@@ -234,7 +235,7 @@ mod tests {
                     );
                 }
             }
-            let pool = style.writing.comp.instruments;
+            let pool: Vec<_> = style.writing.comp_instruments().collect();
             for (&(first, _), &(second, _)) in pool.iter().zip(pool.iter().cycle().skip(1)) {
                 let mut score = compose(style, 0);
                 for (comp, instrument) in score.comps.iter_mut().zip([first, second]) {

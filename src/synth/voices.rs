@@ -369,8 +369,8 @@ fn pluck_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
 
 /// What the guitar's string loses a second: at DC, which a note's fundamental
 /// loses a little more of the higher it sits, and at the geometric centre of
-/// [`GUITAR_HIGH_BAND`]. Fitted so the comp's guitar
-/// takes lose, over 80-800 Hz and over that band from 50 to 600 ms after each
+/// [`GUITAR_HIGH_BAND`]. Fitted so the keys' part on the
+/// guitar lost, over 80-800 Hz and over that band from 50 to 600 ms after each
 /// onset, what the hiphop references' guitar stems do (the PR that added the
 /// guitar holds the fit).
 const GUITAR_LOW_DB_S: f32 = -5.3;
@@ -387,13 +387,14 @@ const GUITAR_MUTE_S: f32 = 0.05;
 /// (<https://ccrma.stanford.edu/~jos/pasp/First_Order_Allpass_Interpolation.html>).
 const TUNING_MIN_FRAC: f32 = 0.1;
 /// The amp and cabinet: a Butterworth low-pass of `GUITAR_CAB_ORDER` (opinion)
-/// at `GUITAR_CAB_HZ`, its corner set so the comp's guitar takes' spectral
-/// centroid sits within the references' guitar stems' spread (the PR that
+/// at `GUITAR_CAB_HZ`, its corner set so the keys' part on the guitar had its
+/// spectral centroid within the references' guitar stems' spread (the PR that
 /// added the guitar holds the fit).
 const GUITAR_CAB_HZ: f32 = 550.0;
 const GUITAR_CAB_ORDER: usize = 2;
-/// The guitar's level, which puts a song's comp on it as loud as on the EP.
-const GUITAR_LEVEL: f32 = 3.0;
+/// The guitar's level, which puts its part, over a style's songs, as loud as
+/// the keys part.
+const GUITAR_LEVEL: f32 = 2.25;
 /// The pick's [`note_noise`] seed, the guitar's own.
 const GUITAR_PICK_SEED: u64 = 0x4755_4954;
 
@@ -1241,11 +1242,8 @@ mod tests {
     fn drawn_instruments() -> Vec<Instrument> {
         let mut drawn = Vec::new();
         for style in crate::style::STYLES {
-            let (lead, comp) = (
-                style.writing.lead.instruments,
-                style.writing.comp.instruments,
-            );
-            for &(instrument, _) in lead.iter().chain(comp) {
+            let lead = style.writing.lead.instruments.iter().copied();
+            for (instrument, _) in lead.chain(style.writing.comp_instruments()) {
                 if !drawn.contains(&instrument) {
                     drawn.push(instrument);
                 }

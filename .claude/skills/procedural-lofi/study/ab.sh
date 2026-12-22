@@ -4,7 +4,7 @@
 # both commits under OUT, which stays outside the repo and keeps each commit's
 # render for the next run, and runs TREE's `ab_judge.py` over the pair against
 # REFS, each style's private corpus, in the judge's venv, synced to
-# judge-requirements.txt first. A factor gets a verdict before it gets a PR.
+# its lock first. A factor gets a verdict before it gets a PR.
 #
 #   ab.sh TREE REFS OUT
 set -euo pipefail
@@ -19,7 +19,7 @@ fi
 cand_sha=$(git -C "$tree" rev-parse HEAD)
 base_sha=$(git -C "$tree" merge-base origin/main HEAD)
 skill="$tree/.claude/skills/procedural-lofi"
-python=$("$here/venv.sh" "$skill/judge/judge-requirements.txt")
+python=$("$here/venv.sh" "$skill/venvs/judge")
 
 base=$("$here/render.sh" "$tree" "$base_sha" judge "$out")
 cand=$("$here/render.sh" "$tree" "$cand_sha" judge "$out")

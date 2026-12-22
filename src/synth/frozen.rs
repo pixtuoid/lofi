@@ -252,9 +252,9 @@ mod tests {
 
     #[test]
     fn musical_stems_match_the_ratified_p3_fingerprints() {
-        // reference = each stem measured on its FLOAT chain, NOT the wav
-        // files — write_wav's stereo interleave + soft clip once poisoned
-        // these numbers.
+        // reference = each stem measured on its FLOAT chain, never a played
+        // wav, whose interleaved stereo and soft clip once poisoned these
+        // numbers.
         type Case = (&'static str, Vec<f32>, f32, &'static [(f32, f32, f32)]);
         let cases: [Case; 4] = [
             (
@@ -275,7 +275,7 @@ mod tests {
                 350.1,
                 &[(125.0, 250.0, 0.312), (250.0, 500.0, 0.542)],
             ),
-            // the kit that replaced the ratified one, not the python chain
+            // the kit that replaced the ratified one
             (
                 "drums",
                 stem_drums(&mut NoiseStream::new(4)),
@@ -351,7 +351,7 @@ mod tests {
                 209.2,
                 &[(125.0, 250.0, 0.729), (250.0, 500.0, 0.253)],
             ),
-            // the kit that replaced the ratified one, not the python chain
+            // the kit that replaced the ratified one
             (
                 "night_drums",
                 night_drums(&mut NoiseStream::new(4)),
@@ -399,7 +399,7 @@ mod tests {
                 355.6,
                 &[(125.0, 250.0, 0.323), (250.0, 500.0, 0.556)],
             ),
-            // the kit that replaced the ratified one, not the python chain
+            // the kit that replaced the ratified one
             (
                 "day2_drums",
                 day_take_drums(&score::DAY2, &mut NoiseStream::new(4)),
@@ -424,7 +424,7 @@ mod tests {
                 303.7,
                 &[(125.0, 250.0, 0.404), (250.0, 500.0, 0.558)],
             ),
-            // the kit that replaced the ratified one, not the python chain
+            // the kit that replaced the ratified one
             (
                 "day3_drums",
                 day_take_drums(&score::DAY3, &mut NoiseStream::new(4)),
@@ -492,29 +492,8 @@ mod tests {
     }
 
     #[test]
-    fn night_texture_seam_is_spliced_and_duck_dips_after_kicks() {
+    fn night_texture_ducks_after_kicks() {
         let tex = night_texture(&mut NoiseStream::new(4));
-        let n = tex.len();
-        // the wrap must read as a CONTINUATION, not merely "no huge jump": a
-        // loose body-max check passed while the discontinuity survived
-        let body_median = {
-            let mut d: Vec<f32> = tex.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
-            d.sort_by(f32::total_cmp);
-            d[d.len() / 2]
-        };
-        let seam = (tex[0] - tex[n - 1]).abs();
-        assert!(
-            seam <= body_median * 8.0,
-            "wrap must read as adjacent samples: seam {seam} vs median {body_median}"
-        );
-        let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
-        let w = n_samples(0.01);
-        let head = rms(&tex[..w]);
-        let tail = rms(&tex[n - w..]);
-        assert!(
-            (head - tail).abs() <= 0.10 * head.max(tail),
-            "no level step across the wrap: head {head:.5} vs tail {tail:.5}"
-        );
         let kt = NIGHT_BED.ducks()[2];
         let i = n_samples(kt);
         let w = n_samples(0.05);

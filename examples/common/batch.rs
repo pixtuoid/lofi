@@ -239,7 +239,7 @@ const LANE_SEED: u64 = 9;
 /// The loudest gated level at which every lane's solo take, both styles and
 /// [`audition::LUFS_SEEDS`], keeps its peak under full scale, rounded down:
 /// `lofi_measure --pins` prints it beside this.
-pub(crate) const SOLO_SAFE_LUFS: f64 = -29.9;
+pub(crate) const SOLO_SAFE_LUFS: f64 = -28.3;
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a stream or a loop, it starts and ends mid-waveform, and the click
@@ -728,7 +728,7 @@ pub(crate) fn lane_gains(controls: Controls) -> [f32; Lane::ALL.len()] {
 
 /// Song `k` of `seed`'s run as `controls` hear it: with no drums sounding, no
 /// kick for a lane to duck under, as a stream song has none.
-pub(crate) fn heard_score(seed: u64, k: u64, controls: Controls) -> Score {
+fn heard_score(seed: u64, k: u64, controls: Controls) -> Score {
     let score = audition::song_score(seed, k, controls);
     if lane_gain(Lane::Drums, controls.intensity) > 0.0 {
         score
@@ -772,8 +772,8 @@ mod tests {
 
     use super::*;
 
-    /// Inverted, a take and a plate's pin would duck under kicks nobody
-    /// hears, and lose the ones a room does.
+    /// Inverted, a take would duck under kicks nobody hears, and lose the ones
+    /// a room does.
     #[test]
     fn a_room_hears_its_drums_only_while_they_sound() {
         for (tier, drums_sound) in [(Tier::Empty, false), (Tier::Moderate, true)] {

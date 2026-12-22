@@ -1,77 +1,139 @@
-"""Which split makes a take's stems, on Modal (`stems.py`) or this machine
-(`localsplit.py`), where the Volume keeps them and how a take's name reaches
-them, in the standard library alone so every reader of the stems, and the
-study's tests, name the same split."""
+"""Which split a track's stems are, where they are kept, which tracks a run
+splits and the index it hands their readers, in the standard library alone so
+`split.py`, every reader of the stems, and the study's tests name the same
+split."""
 
-import hashlib
+import argparse
+import contextlib
 import json
 import os
+import sys
+import tempfile
+from pathlib import Path
 
-# Rouard et al., ICASSP 2023; "achieves a SDR of 9.00 dB on the MUSDB HQ test
-# set" (https://github.com/facebookresearch/demucs)
-MODEL = "htdemucs_ft"
-# apply_model offsets the mix by an unseeded random draw per shift and averages
-# the shifts (https://github.com/facebookresearch/demucs/blob/v4.0.1/demucs/apply.py#L206-L218):
-# one shift averages nothing, so it only made two splits of one take differ,
-# and a card read the draw as the sound
-SHIFTS = 0
-OVERLAP = 0.25
-# the image's packages and GPU make the stems too: deterministic kernels give
-# the same stems only on one release and platform
-# (https://pytorch.org/docs/2.0/notes/randomness.html)
-PACKAGES = ["torch==2.0.1", "torchaudio==2.0.2", "demucs==4.0.1", "soundfile==0.12.1", "numpy<2"]
-# `PACKAGES` on this machine: torch 2.0.1 reads `packaging` from pkg_resources
-# when packaging isn't installed
-# (https://github.com/pytorch/pytorch/blob/v2.0.1/torch/torch_version.py#L22-L28),
-# which demucs's einops reaches by comparing torch's version
-# (https://github.com/arogozhnikov/einops/blob/v0.8.2/einops/_torch_specific.py#L108,
-# the einops `PACKAGES` resolved to); observed: `PACKAGES` alone raised
-# `ModuleNotFoundError: No module named 'pkg_resources'` there. Modal's split
-# runs on `PACKAGES`, so `ID` stays its.
-LOCAL_PACKAGES = [*PACKAGES, "packaging==26.4"]
-# the newest Python `PACKAGES`'s torch has wheels for
-# (https://pypi.org/pypi/torch/2.0.1/json)
-PYTHON = "3.11"
-GPU = "T4"
-SPLIT = {"model": MODEL, "shifts": SHIFTS, "overlap": OVERLAP, "packages": PACKAGES, "gpu": GPU}
+HERE = Path(__file__).resolve().parent
+SKILL = HERE.parent
+sys.path.insert(0, str(HERE.parent / "judge"))
+from corpus import MANIFESTS, digest, verified
+from record import identity, sha256
+
+# what decides a stem's samples beside its audio: the code that splits it,
+# its settings with it, and the packages that code runs on
+SOURCES = (HERE / "separate.py", SKILL / "venvs" / "split" / "uv.lock")
+
+
 # a measure records the ID its stems came from
-ID = hashlib.sha256(json.dumps(SPLIT, sort_keys=True).encode()).hexdigest()
-# the Volume keeps a split's stems under its ID, as `ab_judge.py` keeps a
-# verdict under the key of what decided it: a checkout reads only stems split
-# its own way, whatever another one splits
-STEMS_DIR = f"stems/{ID}"
-# the Volume the study's scripts mount: v2, where "multiple paths can
-# point to the same inode" (https://modal.com/docs/guide/volumes), so a take's
-# name links the stems its bytes split into rather than copy them
-VOLUME = "lofi-study"
-VOLUME_VERSION = 2
-# `judge_local`'s, which `stems.py`'s image, holding no `judge/`, can't import
-REFS_VOLUME = "lofi-judge-refs"
-REFS_VERSION = 2
-# a take's stems under its bytes' sha256, so a take that renders as it did at
-# another commit reads the stems it already has instead of taking a GPU again
-TAKES_DIR = f"takes/{ID}"
+ID = identity(SOURCES)
+# a track's stems, under the split's ID and its audio's sha256: a take that
+# renders as it did at another commit reads the stems it has, and a checkout
+# reads only stems split its own way. A cache: deleting it costs a split
+STORE = Path.home() / ".cache" / "lofi-stems" / ID
+# what `split.py` writes into the directory it is given, the one each reader
+# of the stems is given: the split's ID, what the run measures under
+# (`provenance`), and each track's stems by key, a reference's `STYLE-NNN`,
+# its manifest index, and a take's `take-NAME`
+INDEX = "stems.json"
+# each stem's power, which its split records beside it
+POWERS = "powers.json"
 
 
-def local_id(device, window_s):
-    """The ID of a split on this machine's `device`, of the middle `window_s`
-    of each take: never `ID`, so a card never reads such stems as Modal's."""
-    local = {**SPLIT, "gpu": device, "window_s": window_s}
-    return hashlib.sha256(json.dumps(local, sort_keys=True).encode()).hexdigest()
+def locks():
+    """Every lock `venv.sh` syncs a venv to, by its path in the skill, at its
+    sha256: each one's packages make a measure, the split's through the stems
+    its ID keys too."""
+    return {str(lock.relative_to(SKILL)): sha256(lock.read_bytes()) for lock in sorted(SKILL.glob("venvs/*/uv.lock"))}
 
 
-def to_split(takes, held):
-    """The takes to split, `takes` mapping a take's key to its bytes' sha256:
-    one for each sha256 `held` lacks, keyed by it."""
-    return {digest: key for key, digest in sorted(takes.items()) if digest not in held}
+def provenance(pin):
+    """What a run that splits the corpus `pin` names (`corpus.MANIFESTS`),
+    None for takes alone, measures under: that pin, and every lock the skill
+    holds, whose venvs `venv.sh` built for the run before its split."""
+    return {"corpus": pin, "locks": locks()}
 
 
-def link_takes(root, takes):
-    """Links each take's key in `takes` to the stems of its bytes' sha256,
-    under `root`, the Volume's mount, replacing what its key held."""
-    for key, digest in takes.items():
-        out = root / STEMS_DIR / key
-        out.mkdir(parents=True, exist_ok=True)
-        for stem in (root / TAKES_DIR / digest).iterdir():
-            (out / stem.name).unlink(missing_ok=True)
-            os.link(stem, out / stem.name)
+def written_index(directory, pin, stems):
+    """Writes `directory`'s `INDEX`: the split's `ID`, the `provenance` of a
+    run that splits the corpus `pin` names, and each key's stems directory,
+    as `stems` holds them."""
+    index = {"split_id": ID, "provenance": provenance(pin), "stems": {key: str(root) for key, root in sorted(stems.items())}}
+    (directory / INDEX).write_text(json.dumps(index, indent=0) + "\n")
+
+
+def indexed(directory):
+    """The split ID and each key's stems directory `directory`'s `INDEX`
+    holds."""
+    index = json.loads((directory / INDEX).read_text())
+    return index["split_id"], {key: Path(root) for key, root in index["stems"].items()}
+
+
+def indexed_provenance(directory):
+    """The `provenance` of the run that split `directory`'s stems, as `INDEX`
+    holds it, so the targets it measured name what measured them."""
+    return json.loads((directory / INDEX).read_text())["provenance"]
+
+
+def picked(stems, prefix):
+    """The keys of `stems` that start with `prefix`, sorted; exits where none does."""
+    keys = sorted(k for k in stems if k.startswith(prefix))
+    if not keys:
+        raise SystemExit(f"no stems start with {prefix!r}: split.py splits them")
+    return keys
+
+
+def powers(root):
+    """The powers of the stems in `root`, which their split recorded."""
+    return json.loads((root / POWERS).read_text())
+
+
+def corpus_tracks(corpus):
+    """Each reference of `corpus` (`corpus.verified`) by its key,
+    `STYLE-NNN`, its manifest index: its path and its sha256."""
+    return {f"{corpus.name}-{i:03d}": track for i, track in enumerate(verified(corpus))}
+
+
+def requested(argv):
+    """The DIR `split.py`'s arguments `argv` name, the pin of the corpus they
+    name, None for none, and each track they name by its key, its path and its
+    sha256: a corpus's references (`corpus_tracks`) and each take, KEY=WAV."""
+    ap = argparse.ArgumentParser(prog="split.py", description="Split tracks into stems.")
+    ap.add_argument("dir", type=Path, help="where to write the stems' index")
+    ap.add_argument("--corpus", type=Path, help="a style's corpus: audio/ and its manifest")
+    ap.add_argument("takes", nargs="*", metavar="KEY=WAV", help="a take of our own")
+    # the takes follow --corpus, as score.sh passes them
+    # (https://docs.python.org/3/library/argparse.html#intermixed-parsing)
+    args = ap.parse_intermixed_args(argv)
+    tracks = corpus_tracks(args.corpus) if args.corpus else {}
+    for take in args.takes:
+        key, _, path = take.partition("=")
+        if (sha := digest(Path(path))) is None:
+            sys.exit(f"split.py: {key}'s {path} is no file")
+        tracks[key] = (Path(path), sha)
+    return args.dir, MANIFESTS[args.corpus.name] if args.corpus else None, tracks
+
+
+def pending(tracks, store):
+    """The tracks to split, `tracks` holding each key's audio and its sha256:
+    one for each sha256 `store` lacks, keyed by it, with a key of its own and
+    its audio."""
+    return {sha: (key, path) for key, (path, sha) in sorted(tracks.items()) if not (store / sha).is_dir()}
+
+
+@contextlib.contextmanager
+def kept(dest):
+    """A directory to write a split into, moved to `dest` once it is written,
+    or dropped where it fails or another run put one there first: a split
+    lands whole or not at all, so a concurrent run never reads half of one."""
+    # beside `dest`, since a rename may fail across filesystems
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        partial = Path(tmp, dest.name)
+        partial.mkdir()
+        yield partial
+        try:
+            # a directory renamed onto a missing name, atomically on POSIX
+            # (https://docs.python.org/3/library/os.html#os.rename)
+            os.rename(partial, dest)
+        except OSError:
+            # a split already there is another run's; any other failure is this
+            # run's own
+            if not dest.is_dir():
+                raise

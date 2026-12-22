@@ -5,6 +5,7 @@
 use std::f64::consts::PI;
 
 use crate::Frame;
+use crate::dsp::SAMPLE_RATE;
 
 /// A second-order section, `[b0, b1, b2, a1, a2]` over `a0 = 1`.
 type Biquad = [f64; 5];
@@ -79,8 +80,13 @@ fn run_circular(x: &[f64], filter: &[Biquad]) -> Vec<f64> {
     y
 }
 
+/// A mono signal's gated loudness, heard from both speakers.
+pub fn mono_lufs(mono: &[f32]) -> f64 {
+    gated_lufs(&[mono, mono], SAMPLE_RATE)
+}
+
 /// Stereo `frames` as the one mono a spectrum and the judge read:
-/// (L + R) / 2, as `ab_judge.py`'s `mono` folds a take, so a centred frame
+/// (L + R) / 2, as `hearing.py`'s `mono` folds a take, so a centred frame
 /// reads its left channel exactly.
 pub fn fold(frames: &[Frame]) -> Vec<f32> {
     frames

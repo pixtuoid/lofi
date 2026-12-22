@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from grid import MIN_KIT_SHARE
-from stemdistance import HOLDOUT_EVERY, MIDDLE_S, distances, held_out, middle, references, takes_of, unembedded, without_kitless_drums
+from stemdistance import HOLDOUT_EVERY, MIDDLE_S, distances, held_out, middle, without_kitless_drums
 
 
 def by_count(known):
@@ -34,7 +34,7 @@ class Distances(unittest.TestCase):
 
     def test_a_take_and_a_held_out_reference_read_against_the_training_references_alone(self):
         frames = self.REFS | {"take-a": {"bass": [[0.0]] * 3}}
-        by_track, report = distances(frames, "sleep-", "take-", by_count)
+        by_track, report = distances(frames, list(self.REFS), ["take-a"], by_count)
         train = HOLDOUT_EVERY - 1
         self.assertEqual(set(by_track), {"sleep-000", "sleep-009", "take-a"})
         self.assertEqual(by_track["take-a"], {"bass": train * 2 * 100 + 3})
@@ -47,38 +47,21 @@ class Distances(unittest.TestCase):
         held, _ = held_out(refs)
         counts = dict(zip(held, (2, 5, 9, 3)))
         frames = {k: {"bass": [[0.0]] * counts.get(k, 2)} for k in refs}
-        _, report = distances(frames, "sleep-", "take-", by_count)
+        _, report = distances(frames, refs, [], by_count)
         train = len(refs) - len(held)
         self.assertEqual(report["bass"]["held"], (train * 2 * 100 + 4, len(held)))
 
     def test_a_stem_no_reference_holds_reads_as_none(self):
         frames = self.REFS | {"take-a": {"drums": [[0.0]]}}
-        by_track, report = distances(frames, "sleep-", "take-", by_count)
+        by_track, report = distances(frames, list(self.REFS), ["take-a"], by_count)
         self.assertIsNone(report["drums"])
         self.assertNotIn("take-a", by_track)
 
-    def test_the_takes_rows_leave_out_the_held_out_references(self):
-        frames = self.REFS | {"take-a": {"bass": [[0.0]] * 3}}
-        by_track, _ = distances(frames, "sleep-", "take-", by_count)
-        self.assertEqual(takes_of(by_track, "take-"), {"take-a": by_track["take-a"]})
-        self.assertEqual(takes_of(by_track, ""), {})
-
-    def test_with_no_reference_there_is_nothing_to_read_against(self):
-        with self.assertRaisesRegex(ValueError, "sleep-"):
-            distances({"take-a": {"bass": [[0.0]]}}, "sleep-", "take-", by_count)
-
-
-class References(unittest.TestCase):
-    def test_a_split_with_no_reference_names_the_script_that_splits_them(self):
-        self.assertEqual(references(["take-a", "sleep-001", "sleep-000"], "sleep-"), ["sleep-001", "sleep-000"])
-        with self.assertRaisesRegex(ValueError, "targets.sh"):
-            references(["take-a"], "sleep-")
-
-    def test_a_reference_with_stems_but_no_embedding_is_named(self):
-        frames = {"sleep-000": {"bass": [[0.0]]}}
-        self.assertEqual(unembedded(frames, ["sleep-000", "sleep-001"]), ["sleep-001"])
-        self.assertEqual(unembedded(frames, ["sleep-000"]), [])
-        self.assertEqual(unembedded(frames | {"sleep-001": {}}, ["sleep-000", "sleep-001"]), ["sleep-001"])
+    def test_a_track_named_neither_a_reference_nor_a_take_is_not_read(self):
+        frames = self.REFS | {"take-a": {"bass": [[0.0]]}, "take-b": {"bass": [[0.0]]}}
+        by_track, report = distances(frames, list(self.REFS), ["take-a"], by_count)
+        self.assertNotIn("take-b", by_track)
+        self.assertEqual(report["bass"]["takes"][1], 1)
 
 
 class Middle(unittest.TestCase):

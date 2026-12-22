@@ -31,35 +31,32 @@ updates:
     cooldown:
       default-days: 7
 
-  # The judge's two `uv pip compile` locks, which the uv ecosystem recompiles
-  # with the flags each one's header names (dependabot-core's
-  # uv/lib/dependabot/uv/file_updater/compile_file_updater.rb).
+  # The skill's venvs, each a uv project, since the dependency graph takes a
+  # compiled requirements.txt for pip's, whose security updates run pip-compile
+  # and never read this entry
+  # (https://github.com/pixtuoid/lofi/actions/runs/49272756035); uv's read uv.lock
+  # (https://github.blog/changelog/2025-12-16-dependabot-security-updates-now-support-uv/).
+  # Their packages make the study's measures, so a bump re-measures
+  # targets.json, whose locks test_scorecard.py holds to these: one version PR
+  # a quarter moves all three, and one security PR takes the open alerts' fixes,
+  # since each PR is hours of measuring and leaves another's measures stale.
   - package-ecosystem: uv
-    directory: /.claude/skills/procedural-lofi/judge
+    directories:
+      - /.claude/skills/procedural-lofi/venvs/*
     schedule:
-      interval: weekly
+      interval: quarterly
+    allow:
+      - dependency-type: all
     groups:
-      judge:
+      venvs:
         patterns: ["*"]
-    open-pull-requests-limit: 5
-    # The bumps the judge's own dependencies forbid, which would only turn the
-    # update job red with "No solution found" every week. Lift each when the
-    # bound holding it lifts.
-    ignore:
-      # laion-clap 1.1.7 and fadtk 1.1.0, both their newest, require numpy<2
-      # (https://pypi.org/pypi/laion-clap/1.1.7/json and
-      # https://pypi.org/pypi/fadtk/1.1.0/json, `requires_dist`)
-      - dependency-name: numpy
-        update-types: ["version-update:semver-major"]
-      # scipy 1.18 requires numpy>=2 (https://pypi.org/pypi/scipy/1.18.1/json)
-      - dependency-name: scipy
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # fadtk 1.1.0 requires transformers<5 (https://pypi.org/pypi/fadtk/1.1.0/json)
-      - dependency-name: transformers
-        update-types: ["version-update:semver-major"]
-      # transformers 4.57.6 requires huggingface-hub<1.0
-      # (https://pypi.org/pypi/transformers/4.57.6/json)
-      - dependency-name: huggingface-hub
-        update-types: ["version-update:semver-major"]
+      venvs-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    # each project's `exclude-newer` too, since this holds back only the package
+    # an update names, and a lock takes others with it. A fix newer than that
+    # fails its security update, which Dependabot doesn't try again
+    # (https://github.com/dependabot/dependabot-core/issues/16984): the next
+    # version PR takes it, or `uv lock --upgrade-package` once it is a week old.
     cooldown:
       default-days: 7

@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompStyle, Density, FormStyle, Grooves, HIPHOP_GROOVES, HarmonyStyle,
-    Instrument, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, SLEEP_GROOVE, Spread, Voicing,
-    Writing,
+    BassLine, BassStyle, CompPart, Density, FormStyle, Grooves, GuitarPart, HIPHOP_GROOVES,
+    HarmonyStyle, Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, SLEEP_GROOVE,
+    Spread, Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
 
@@ -30,7 +30,9 @@ pub(crate) struct Style {
     /// A gain sets its lane's level in the stream, so it moves as a sound
     /// change the judge scores; `lofi_measure --pins` prints each beside the
     /// median of its normalizations over `audition::STAGING_SEEDS`, and how
-    /// far apart they sit.
+    /// far apart they sit. That gap is judged too (#45): a change both engines
+    /// play scales each gain by its median's move, and one only the whole lane
+    /// plays leaves it, or a tool's fix would move the stream's level.
     pub(crate) staging: [[f64; 2]; Lane::ALL.len()],
 }
 
@@ -49,6 +51,18 @@ impl fmt::Debug for Style {
 /// Every style, which the tests sweep.
 #[cfg(test)]
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
+
+/// Hiphop's keys part, on the EP.
+const HIPHOP_KEYS: KeysPart = KeysPart {
+    instrument: Instrument::EpVel,
+    density: Density::Drawn(Spread::between(0.28, 0.38)),
+    velocity: Spread {
+        base: 0.42,
+        span: 0.30,
+    },
+    voicing: Voicing::Shell,
+    dur: 0.9,
+};
 
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
@@ -71,18 +85,27 @@ pub(crate) static HIPHOP: Style = Style {
                 (Instrument::EpVel, 40),
             ],
         },
-        comp: CompStyle {
-            density: Density::Drawn(Spread::between(0.28, 0.38)),
-            velocity: Spread {
-                base: 0.42,
-                span: 0.30,
-            },
-            voicing: Voicing::Shell,
-            dur: 0.9,
-            // as many of its playlist's typical tracks comp on a guitar as on
-            // keys (the PR that added the guitar holds their stems' split)
-            instruments: &[(Instrument::EpVel, 50), (Instrument::Guitar, 50)],
-        },
+        // as many of its playlist's typical tracks comp on a guitar as on
+        // keys (the PR that added the guitar holds their stems' split)
+        comp: &[
+            (CompPart::Keys(HIPHOP_KEYS), 50),
+            (
+                CompPart::Guitar(GuitarPart {
+                    // opinion: the references' guitar stems don't show how
+                    // many strum (the PR that wrote the guitar's part holds
+                    // what was tried)
+                    strum_share: 0.5,
+                    // each chance's span fitted to the onsets a second of
+                    // the references' guitar stems (the same PR)
+                    strums: Spread::between(0.6, 0.9),
+                    picks: Spread::between(0.4, 1.0),
+                    // the keys' velocities, which the guitar's string and
+                    // cabinet were fitted at
+                    velocity: HIPHOP_KEYS.velocity,
+                }),
+                50,
+            ),
+        ],
         drums: Grooves::Drawn(&HIPHOP_GROOVES),
         bass: BassStyle::Line(BassLine {
             fifth_p: 0.4,
@@ -167,7 +190,7 @@ pub(crate) static HIPHOP: Style = Style {
         [1.0414, 0.5369],
         [0.5419, 0.7848],
         [0.5469, 0.5642],
-        [3.1570, 0.5869],
+        [3.2154, 0.5857],
         [1.2290, 0.7642],
     ],
 };
@@ -193,16 +216,19 @@ pub(crate) static SLEEP: Style = Style {
             dur: 2.2,
             instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
         },
-        comp: CompStyle {
-            density: Density::Fixed(0.15),
-            velocity: Spread {
-                base: 0.35,
-                span: 0.25,
-            },
-            voicing: Voicing::Single,
-            dur: 1.1,
-            instruments: &[(Instrument::EpVel, 1)],
-        },
+        comp: &[(
+            CompPart::Keys(KeysPart {
+                instrument: Instrument::EpVel,
+                density: Density::Fixed(0.15),
+                velocity: Spread {
+                    base: 0.35,
+                    span: 0.25,
+                },
+                voicing: Voicing::Single,
+                dur: 1.1,
+            }),
+            1,
+        )],
         drums: Grooves::Fixed(&SLEEP_GROOVE),
         bass: BassStyle::Pedal,
         // the voices' own kit: no spread is fitted to its tracks' kit yet
@@ -262,7 +288,7 @@ pub(crate) static SLEEP: Style = Style {
         [1.1510, 0.5543],
         [1.0453, 0.6983],
         [0.9623, 0.5451],
-        [3.0763, 0.6012],
+        [3.0836, 0.6021],
         [0.6594, 0.7179],
     ],
 };

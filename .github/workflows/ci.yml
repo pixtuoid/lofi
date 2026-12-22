@@ -29,7 +29,7 @@ jobs:
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          tools: just cargo-binstall cargo:cargo-public-api python
+          tools: just cargo:cargo-public-api python
       - run: just preflight
       - run: cargo package --locked
       # cargo 1.99.1's verify build passed a package whose example doesn't
@@ -59,8 +59,10 @@ jobs:
         run: python3 -I .claude/skills/procedural-lofi/scripts/test_ab_listen.py
       - name: the judge's batch validator holds its tests
         run: python3 -I .claude/skills/procedural-lofi/judge/test_validate_batch.py
-      - name: the judge's standard-library logic holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/judge/test_judge_local.py
+      - name: the judge's record holds its tests
+        run: python3 -I .claude/skills/procedural-lofi/judge/test_record.py
+      - name: the corpus reader holds its tests
+        run: python3 -I .claude/skills/procedural-lofi/judge/test_corpus.py
       - name: the scorecard holds its tests
         run: python3 -I .claude/skills/procedural-lofi/study/test_scorecard.py
       - name: the study's beat grid holds its tests
@@ -69,19 +71,23 @@ jobs:
         run: python3 -I .claude/skills/procedural-lofi/study/test_stemsplit.py
       - name: the study's kept embeddings hold their tests
         run: python3 -I .claude/skills/procedural-lofi/study/test_embedded.py
+      - name: the study's workers hold their tests
+        run: python3 -I .claude/skills/procedural-lofi/study/test_workers.py
       - name: the study's stem distances hold their tests
         run: python3 -I .claude/skills/procedural-lofi/study/test_stemdistance.py
+      - name: the skill's uv projects hold Dependabot's cooldown
+        run: python3 -I .claude/skills/procedural-lofi/study/test_venvs.py
 
   test:
     strategy:
       fail-fast: false
       matrix:
-        # Two-step CI (https://docs.mergify.com/merge-queue/two-step/): macOS
-        # jobs "may take longer to start"
-        # (https://docs.github.com/en/actions/reference/limits), so a PR's own
-        # pushes leave it to the queue's draft PR. A release PR never queues,
-        # and release-plz.yml publishes without waiting for main's run.
-        runner: ${{ fromJSON((github.event_name == 'push' || startsWith(github.head_ref, 'mergify/merge-queue/') || startsWith(github.head_ref, 'release-plz-')) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        # macOS runs after the merge: GitHub cancels a macOS job it finds no
+        # machine for (https://github.com/orgs/community/discussions/211885),
+        # and one the queue waits on puts its PRs out of the queue. A release
+        # PR runs it too, since release-plz.yml publishes without waiting for
+        # main's run.
+        runner: ${{ fromJSON((github.event_name == 'push' || startsWith(github.head_ref, 'release-plz-')) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
@@ -97,10 +103,11 @@ jobs:
         with:
           tools: just uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
-      # The judge runs on a Mac (`study/ab.sh`), in a venv `study/venv.sh` syncs
-      # to judge-requirements.txt, so a lock bump that breaks it, a Dependabot
-      # PR's included, fails here before it breaks the next verdict. Only what
-      # touches it runs it, since it downloads the model.
+      # On a Mac alone: the judge's lock holds no other platform's packages,
+      # and render.sh locks by macOS's lockf(1). A lock bump is measured before
+      # it merges (`scorecard.pinned`), but not through ab_judge.py's scoring,
+      # so it runs these too. Only what touches them runs them, since the model
+      # is downloaded.
       - if: runner.os == 'macOS'
         id: scope
         name: Whether this touches the judge's environment
@@ -108,24 +115,29 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          # what builds the venv, what the next step runs in it, or what runs that
+          # what builds the venv, what the next step runs in it (the study's
+          # stemfad.py, whose siblings it imports, and render.sh, so the whole
+          # study), or what runs that
           touched=false
           if ! git diff --quiet "$BASE" HEAD -- \
             .claude/skills/procedural-lofi/judge \
             .claude/skills/procedural-lofi/scripts \
-            .claude/skills/procedural-lofi/study/venv.sh \
+            .claude/skills/procedural-lofi/study \
+            .claude/skills/procedural-lofi/venvs/judge \
             mise.toml \
             .github/workflows/ci.yml; then
             touched=true
           fi
           echo "touched=$touched" >>"$GITHUB_OUTPUT"
       - if: steps.scope.outputs.touched == 'true'
-        name: The judge's tests, then its model on a noise take, in a venv of the lock
+        name: The judge's tests, the stems' and the render's, then its model on a noise take, in a venv of the lock
         run: |
           set -euo pipefail
           skill=.claude/skills/procedural-lofi
-          python=$("$skill/study/venv.sh" "$skill/judge/judge-requirements.txt")
+          python=$("$skill/study/venv.sh" "$skill/venvs/judge")
           "$python" -I "$skill/scripts/test_ab_judge.py"
+          "$python" -I "$skill/study/test_stemfad.py"
+          "$python" -I "$skill/study/test_render.py"
           "$python" -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ab_judge; print("smoke FAD:", ab_judge.smoke())' "$skill/scripts"
 
   # so a toolchain bump can't raise the real floor under the declared one

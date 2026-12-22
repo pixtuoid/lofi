@@ -1,7 +1,7 @@
 ---
 name: procedural-lofi
 version: 1.0.0
-description: "Generate a lofi soundtrack ENTIRELY in code — no sampled audio ships. Fingerprint a beloved reference recording, shape synthesis to the measured spectral + temporal curve, freeze one human-blessed take into constant tables, then grow a seeded generator judged by A/B batches (~0 KB, no sample to license). Use when adding generative lofi to an app, game, terminal UI, or site, or on 'add another lofi voice'. Bundles the parameter tables (LOFI-BIBLE.md) + the numpy synth/freeze pipeline."
+description: "Generate a lofi soundtrack ENTIRELY in code — no sampled audio ships. Fingerprint a beloved reference recording, shape synthesis to the measured spectral + temporal curve, freeze one human-blessed take into constant tables, then grow a seeded generator judged by A/B batches (~0 KB, no sample to license). Use when adding generative lofi to an app, game, terminal UI, or site, or on 'add another lofi voice'. Bundles the parameter tables (LOFI-BIBLE.md), the A/B judge and the playlist study."
 ---
 
 # Procedural Lofi — build a soundtrack in code, not in a sample pack
@@ -53,9 +53,8 @@ The one law of the whole method:
 ### Phase 0 — Audition in a scripting language first (numpy), NOT in your ship language
 
 Prototype the whole sound in Python/numpy where the write→hear loop is seconds. Only port
-to Rust/C++/wasm once a human has ratified the *sound*. `scripts/synth_audition.py` is a
-worked example: deterministic numpy that writes `audio-demos/*.wav` beside the script. Iterating synth
-recipes in a compiled language first is the classic time sink.
+to Rust/C++/wasm once a human has ratified the *sound*. Iterating synth recipes in a compiled
+language first is the classic time sink.
 
 ### Phase 1 — Reference-fingerprint each sound
 
@@ -91,7 +90,7 @@ them the wav). On yes:
 
 The generative script drew notes/velocities/timings from a seeded RNG. That *one seed's
 output* is what got ratified — so capture its exact event stream into **constant tables**
-(`export_score.py` → a `.rs` / `.h` table), plus a **full-table checksum**. Do NOT re-run
+(an exporter that prints a `.rs` / `.h` table), plus a **full-table checksum**. Do NOT re-run
 the RNG in production and hope; a later library bump silently redraws and you ship a
 different, un-ratified take. **The freeze is the contract.** (Subtlety: your exporter must
 reproduce the *exact draw order* of the original — argument-evaluation order, nested draws
@@ -133,8 +132,9 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   measure them *temporally* (level vs. bed, onset rate) or you'll "match" a reference and
   still be missing its soul.
 - **Head-only crossfade ≠ a seamless loop.** Fading the *start* of a loop back over its end
-  leaves the wrap audible. A real seamless loop synthesizes a genuine *continuation* past the
-  loop point and blends that in.
+  leaves the wrap audible. A noise bed is filtered between copies of itself, as `synth::whole`'s
+  `room_bed` is, so its ends meet: blending in a continuation past the loop point hides the step
+  but mixes two unrelated noises, whose level dips in a linear blend.
 - **Two frozen copies of one truth desync silently.** Derive the copy from its source, as the
   night bed's duck list reads the drums' kicks, or a later edit to one drifts from the other
   with no error.
@@ -150,18 +150,15 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 
 ## Quickstart for a fresh project
 
-1. Copy `reference/LOFI-BIBLE.md` and `scripts/` into your repo (or just read them).
+1. Copy `reference/LOFI-BIBLE.md` into your repo (or just read it).
 2. Install: `python3 -m venv .venv && .venv/bin/pip install numpy scipy` (+ `yt-dlp`,
    `ffmpeg` for grabbing references).
 3. Pick and *character-confirm* a reference, and fingerprint it (Phase 1).
-4. Adapt `synth_audition.py`'s voices toward the fingerprint; re-measure to convergence.
-5. Human listens once. On yes, `export_score.py` freezes the take + checksum.
+4. Prototype the voices in numpy (Phase 0) and shape them to the fingerprint until a
+   re-measurement converges (Phase 2).
+5. Human listens once. On yes, freeze the take + checksum (Phase 3).
 6. Port to your runtime; keep the fingerprint tests as the oracle; synthesize at launch,
    loop the frozen composition, gate stems by busy-ness.
-
-(The `scripts/` are the real working prototypes from pixtuoid's Phase 0, kept as a concrete
-starting point — not a turnkey CLI; `synth_audition.py` runs standalone, and `export_score.py`
-imports `phase2_audition.py` — both are bundled. Adapt the voices to your own reference.)
 
 ---
 
@@ -175,9 +172,10 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 
 | Want to change…            | Edit (all in `compose.rs` unless noted)                  |
 |----------------------------|----------------------------------------------------------|
-| what to work on next       | `study/score.sh TREE OUT`'s scorecard, top layer first; the mix's rows alone, no Modal: `--mix`; the stems' FAD rows, no Modal GPU: `--fad`; one factor's A/B: `study/ab.sh` |
+| what to work on next       | `study/score.sh TREE REFS OUT`'s scorecard, top layer first; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
 | a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
+| the guitar's part (hand shapes, strum, pick) | `compose::guitar`'s rules and consts; its strum share and chances: `style.rs` |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | groove feel                | `HIPHOP_GROOVES` / `SLEEP_GROOVE` templates + the swing consts |
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
@@ -190,16 +188,19 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 **Add-an-instrument checklist** (executed for the lead's instruments and the comp's guitar — repeat verbatim):
 1. Write the voice as a pure note fn in `synth/voices.rs`, a `NoteVoice` rendered at the rate it
    is given, physics-first then tuned by ear/fingerprint (Phase 1-2 of this skill still apply).
-   A comp's voice sets its level so its comp plays as loud as on its pool's first, as
-   `GUITAR_LEVEL` does; the synth suite's `every_comp_instrument_plays_as_loud_as_its_pools_first`
+   A comp's voice sets its level so its part plays as loud as its pool's first, as
+   `GUITAR_LEVEL` does; the synth suite's `every_comp_part_plays_as_loud_as_its_pools_first`
    holds it.
 2. Add a `compose::Instrument` variant + its arms in `Instrument::name` and `Instrument::voice`
-   (the ONE dispatch).
-3. Give it a weight in the `instruments` of each part it plays, `LeadStyle` and `CompStyle` in
-   `style.rs` — the lead draws from `Stage::LeadInstrument`'s stream and the comp's two chairs
-   from `Stage::CompInstrument`'s, so a new instrument never recomposes a seed's notes, but one
-   added to a comp pool of one does: each song's second comp then writes a part of its own from
-   `Stage::SecondComp`.
+   (the ONE dispatch). A comp part written its own way, as the guitar's is, also adds a
+   `CompPart` variant, its arms in `CompPart::instrument` and `CompPart::write`, and its writer
+   (`compose::guitar`).
+3. Give it a weight in `style.rs`: in `LeadStyle::instruments` for the lead, and for the comp a
+   `CompPart` in `Writing::comp`, which names the instrument and how its part is written. The
+   lead draws from `Stage::LeadInstrument`'s stream, so a new lead instrument never recomposes a
+   seed's notes; the comp's two chairs draw their parts from `Stage::CompPart`'s, so a new comp
+   part recomposes the comps of each seed whose draws it moves, and the every-seed golden moves
+   with it.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
    reads the new weight off its pool.
 5. Render the batch the judge scores (`cargo run --release --example lofi_audition -- --batch
@@ -209,12 +210,12 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    (`~/Developer/pixtuoid/lofi-listen/<change>`), and `ab_judge.py` gates the pair (its header holds FAD's blind
    spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
    REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
-   `judge/judge-requirements.txt`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
+   `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
    beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
    what the last one did costs a render. A batch made by hand, DIR/base and DIR/cand each with the commit it rendered at in COMMIT, is judged
    the same way:
    ```bash
-   S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/judge/judge-requirements.txt)
+   S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
    $J -I $S/scripts/ab_judge.py DIR --refs REFS
    ```
    The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the
