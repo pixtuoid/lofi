@@ -24,9 +24,9 @@ updates:
   # and never read this entry; uv's read uv.lock
   # (https://github.blog/changelog/2025-12-16-dependabot-security-updates-now-support-uv/).
   # Their packages make the study's measures, so a bump re-measures
-  # targets.json, whose locks test_scorecard.py holds to these: one PR a
-  # quarter moves every package of all three, so they are measured anew once.
-  # Security updates open as their alerts do.
+  # targets.json, whose locks test_scorecard.py holds to these: one version PR
+  # a quarter moves all three, and one security PR takes the open alerts' fixes,
+  # since each PR is hours of measuring and leaves another's measures stale.
   - package-ecosystem: uv
     directories:
       - /.claude/skills/procedural-lofi/venvs/*
@@ -37,10 +37,13 @@ updates:
     groups:
       venvs:
         patterns: ["*"]
+      venvs-security:
+        applies-to: security-updates
+        patterns: ["*"]
     # each project's `exclude-newer` too, since this holds back only the package
     # an update names, and a lock takes others with it. A fix newer than that
-    # fails its security update and its alert stays open, until the project
-    # names the package in `exclude-newer-package`
-    # (https://github.com/dependabot/dependabot-core/issues/16984).
+    # fails its security update, which Dependabot doesn't try again
+    # (https://github.com/dependabot/dependabot-core/issues/16984): the next
+    # version PR takes it, or `uv lock --upgrade-package` once it is a week old.
     cooldown:
       default-days: 7

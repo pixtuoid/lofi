@@ -8,16 +8,17 @@ import json
 import sys
 from pathlib import Path
 
+import librosa
 import numpy as np
 from scipy import signal
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "scripts")]
+from ab_judge import clicks_per_min
 from workers import pool
 
 SR = 44100
 HOP = 441  # 10 ms
 WIDTH_BANDS = {"<125": (20, 125), "125-500": (125, 500), "500-2k": (500, 2000), "2k-8k": (2000, 8000)}
-# ab_judge.py's click meter
 SILENT_DB = -50.0
 WORKERS = 8
 BAND_ORDER = 4
@@ -55,10 +56,6 @@ def env_db(x, win_s):
 
 
 def features(path):
-    # both load numba, whose cache a worker's start sets first
-    import librosa
-    from ab_judge import clicks_per_min
-
     y, _ = librosa.load(path, sr=SR, mono=False)
     if y.ndim == 1:
         y = np.stack([y, y])

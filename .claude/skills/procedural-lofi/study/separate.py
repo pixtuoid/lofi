@@ -15,9 +15,9 @@ from demucs.hf import load_safetensors_model
 from huggingface_hub import snapshot_download
 from stemsplit import POWERS
 
-# Rouard et al., ICASSP 2023; "using sparse attention kernels to extend its
-# receptive field and per source fine-tuning, we achieve state-of-the-art 9.20
-# dB of SDR" (https://github.com/adefossez/demucs/blob/v4.1.0/README.md)
+# Rouard et al., ICASSP 2023; "HT Demucs f.t. (v4)", an overall SDR of 9.0
+# (https://github.com/adefossez/demucs/blob/v4.1.0/README.md, "Comparison of
+# accuracy")
 MODEL = "htdemucs_ft"
 # the weights demucs loads for `MODEL`, at a revision, since `get_model` takes
 # the repo's head
