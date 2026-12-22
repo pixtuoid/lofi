@@ -587,7 +587,7 @@ const PIANO_STRIKE_AT: f32 = 0.125;
 /// middle C, key 40 (<https://en.wikipedia.org/wiki/Piano_key_frequencies>),
 /// for every key: its rise with the key moves the partials heard in a comp's
 /// note, those within 20 dB of the fundamental (opinion), by under
-/// [`crate::synth::AUDIBLE_STEP_DB`].
+/// `synth`'s `AUDIBLE_STEP_DB`.
 const PIANO_FELT_P: f32 = 4.3;
 /// The corner of the hammer's filter at full velocity, fitted to the levels
 /// of the 2nd to 4th partials in the hiphop references' piano stems' lone
