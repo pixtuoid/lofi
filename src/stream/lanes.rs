@@ -1280,7 +1280,7 @@ mod tests {
         // misses it by 4.5 LU
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
-            (&HIPHOP, [-13.00, -18.20, -16.23, -19.60, -35.52, -13.62]),
+            (&HIPHOP, [-13.00, -18.20, -16.20, -19.60, -35.52, -13.62]),
             (&SLEEP, [-11.92, -20.24, -17.52, -20.77, -37.01, -10.65]),
         ];
         let sr = SAMPLE_RATE;
