@@ -842,7 +842,7 @@ mod tests {
         for (k, &gain) in gains.iter().enumerate().skip(near) {
             assert!(
                 gain > 0.9,
-                "bin {k}, under Nyquist, at {gain} of the band's gain"
+                "bin {k}, at or under Nyquist, at {gain} of the band's gain"
             );
         }
     }
