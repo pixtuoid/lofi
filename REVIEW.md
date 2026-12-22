@@ -32,3 +32,9 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 
 1. **Consumers**: trace each changed `pub` item to its consumers here (`examples/`, the README's doctest) and to pixtuoid, whose office plays a `Performance` and whose foley calls `dsp`.
 2. **Load-bearing**: a hand-rolled mechanism `std` already provides is answered "reuse X", never with a new dependency. The zero dependencies, the chunk-invariant and history-free render, and the frozen chains are load-bearing.
+
+## Must-run
+
+The review only reads, so the author runs each item here the diff touches and writes its result, for the head it ran at, into the PR body; the `/pixtuoid-dev:local-review` skill runs them.
+
+- **`lofi_bench`**: a change whose CodSpeed check fails runs it natively and on wasm, and its result names the machine and the numbers.

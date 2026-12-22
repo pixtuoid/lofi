@@ -1,0 +1,20 @@
+# A crate of its own, outside the library's package, which takes no
+# dependency, a dev one included (ci.yml's lint job checks it).
+[package]
+name    = "pixtuoid-lofi-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dev-dependencies]
+# CodSpeed's compat crate, "a passthrough when not using `cargo codspeed`"
+# (https://codspeed.io/docs/benchmarks/rust/criterion); without its default
+# features it builds no plotters or rayon.
+criterion     = { package = "codspeed-criterion-compat", version = "6", default-features = false, features = ["cargo_bench_support"] }
+pixtuoid-lofi = { path = ".." }
+
+[[bench]]
+name    = "render"
+harness = false

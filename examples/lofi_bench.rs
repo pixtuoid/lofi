@@ -1,11 +1,14 @@
-//! Gates `Performance::render`'s cost, and a run of each room playing finite
-//! at a steady level. A shared runner's clock times its neighbors too, which
-//! only raises a time, so a pass holds and a failed time is re-run before it
-//! is read as the change's (opinion). Exits non-zero when a gate fails, and
-//! names the machine, since the times are only its.
+//! Local gates for what CI can't afford: `Performance::render`'s cost, and a
+//! run of each room playing finite at a steady level. Never in CI, which
+//! would spend minutes on them and whose shared runners' clocks time their
+//! neighbors too (opinion). Exits non-zero when a gate fails, and names the
+//! machine, since the times are only its.
 //!
-//! Usage: `just bench` natively, and `just bench-wasm` on wasm32 under Node,
-//! through a harness that lends the build what its wasm32 `host` imports.
+//! Usage, natively, then on wasm32 under Node, through a harness that lends the
+//! build what its wasm32 `host` imports:
+//!   cargo run --release --example lofi_bench
+//!   cargo build --release --example lofi_bench --target wasm32-unknown-unknown
+//!   node examples/lofi_bench.mjs target/wasm32-unknown-unknown/release/examples/lofi_bench.wasm
 
 use std::hint::black_box;
 use std::ops::Range;

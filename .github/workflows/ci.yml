@@ -128,27 +128,6 @@ jobs:
           tools: just
       - run: just wasm
 
-  bench:
-    strategy:
-      fail-fast: false
-      matrix:
-        recipe: [bench, bench-wasm]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pixtuoid/.github/.github/actions/setup-rust@main
-        with:
-          targets: wasm32-unknown-unknown
-      - uses: pixtuoid/.github/.github/actions/setup-tools@main
-        with:
-          tools: just node
-      - run: just ${{ matrix.recipe }}
-
   workflows:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -241,7 +220,7 @@ jobs:
   # 'Success'" (docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
   ci-gate:
     if: ${{ always() }}
-    needs: [lint, test, msrv, wasm, bench, workflows, judge-env]
+    needs: [lint, test, msrv, wasm, workflows, judge-env]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
