@@ -15,14 +15,14 @@ use super::onepole::Tilt;
 use super::rain;
 use super::ramp::{Ramp, Shape};
 use crate::Controls;
-use crate::compose::Lane;
+use crate::compose::{Chair, Lane, Score};
 use crate::dsp::NoiseStream;
 use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL, HUM_HZ,
     HUM_SWELL_HZ, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S,
-    TILT_HZ, TILT_LIFT, WARPS, room_tone, samples_at, sidechain_gain, sidechained,
+    TILT_HZ, TILT_LIFT, WARPS, part, room_tone, samples_at, sidechain_gain, sidechained,
 };
 
 /// The order of each slope that stands in for a whole-lane brickwall.
@@ -67,23 +67,24 @@ pub(crate) enum Chain {
 }
 
 impl Chain {
-    /// `lane`'s chain in a `style` song `len` frames long at `sr`, picked by
-    /// its `part` as `render_lane` picks its whole-lane core, playing under
-    /// `automation` from its first frame; the sidechained lanes and a
-    /// breathing texture duck under each onset in `kicks`, and the texture's
-    /// room forks its side's noise from `noise`.
-    #[expect(clippy::too_many_arguments, reason = "one per thing a chain is cut to")]
+    /// `lane`'s chain in a song of `score`'s `len` frames long at `sr`, staged
+    /// at its [`Score::staging`] and picked by its [`part`] as `render_lane`
+    /// picks its whole-lane core, playing under `automation` from its first
+    /// frame; the sidechained lanes and a breathing texture duck under each
+    /// onset in `kicks`, and the texture's room forks its side's noise from
+    /// `noise`.
     pub(crate) fn new(
-        style: &Style,
+        score: &Score,
         lane: Lane,
-        part: &Part<'_>,
         len: usize,
         kicks: &[usize],
         automation: &Automation,
         noise: &mut NoiseStream,
         sr: u32,
     ) -> Self {
-        let gains = style.staging[lane as usize];
+        let gains = score.staging(lane);
+        // a chain reads its lane's recipe, which no chair moves
+        let part = part(score, lane, Chair::First);
         let darkens = rain::darkens(lane);
         let duck = sidechained(lane).then(|| {
             Duck::new(
@@ -780,15 +781,17 @@ impl Room {
 mod tests {
     use super::*;
     use crate::Controls;
-    use crate::compose::{Chair, DrumKind, Hit, Kit, spans_a_form};
+    use crate::compose::{DrumKind, Hit, Kit, spans_a_form};
     use crate::dsp::{SAMPLE_RATE, band_energy_share, power};
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
-    use crate::synth::{WOW, part};
+    use crate::synth::WOW;
 
     /// A daylight a `style` song is chosen at.
     fn controls(style: &Style) -> Controls {
-        let daylight = if *style == SLEEP { 0.0 } else { 1.0 };
+        let (_, daylight) = (crate::audition::STYLES.into_iter())
+            .find(|&(name, _)| name == style.name)
+            .expect("a daylight plays every style");
         Controls::default().with_daylight(daylight)
     }
 
@@ -832,11 +835,11 @@ mod tests {
                 *slot = f64::from(s * gain);
             }
             let automation = Automation::new(controls(style), None);
+            let score = crate::compose::compose(style, 0);
             let (mut noise, mut work) = (NoiseStream::new(0), Vec::new());
             let mut chain = Chain::new(
-                style,
+                &score,
                 Lane::Drums,
-                &part,
                 drums.len(),
                 &[],
                 &automation,
@@ -885,16 +888,8 @@ mod tests {
         let score = crate::compose::compose(style, 0);
         let len = samples_at(60.0, SAMPLE_RATE);
         let automation = Automation::new(controls, None);
-        match Chain::new(
-            style,
-            lane,
-            &part(&score, lane, Chair::First),
-            len,
-            &[],
-            &automation,
-            &mut NoiseStream::new(0),
-            SAMPLE_RATE,
-        ) {
+        let mut noise = NoiseStream::new(0);
+        match Chain::new(&score, lane, len, &[], &automation, &mut noise, SAMPLE_RATE) {
             Chain::Tape(tape) => Playing {
                 tape,
                 automation,
@@ -1027,16 +1022,8 @@ mod tests {
         for lane in [Lane::Pad, Lane::Texture] {
             let score = crate::compose::compose(&HIPHOP, 0);
             let automation = Automation::new(Controls::default().with_daylight(0.5), None);
-            let chain = Chain::new(
-                &HIPHOP,
-                lane,
-                &part(&score, lane, Chair::First),
-                1,
-                &[],
-                &automation,
-                &mut NoiseStream::new(0),
-                SAMPLE_RATE,
-            );
+            let mut noise = NoiseStream::new(0);
+            let chain = Chain::new(&score, lane, 1, &[], &automation, &mut noise, SAMPLE_RATE);
             assert!(!chain.grades(), "{lane:?} grades");
         }
     }
@@ -1338,7 +1325,7 @@ mod tests {
                     lufs.push(crate::audition::gated_lufs(&[&lane], sr));
                 }
             }
-            for ((lane, mut got), want) in Lane::ALL.iter().zip(lufs).zip(want) {
+            for ((lane, got), want) in Lane::ALL.iter().zip(lufs).zip(want) {
                 // the median would hide a seed or two that isn't finite
                 if got.iter().any(|v| !v.is_finite()) {
                     off.push(format!(
@@ -1346,8 +1333,7 @@ mod tests {
                     ));
                     continue;
                 }
-                got.sort_by(f64::total_cmp);
-                let median = f64::midpoint(got[got.len() / 2 - 1], got[got.len() / 2]);
+                let median = crate::audition::median(got);
                 if (median - want).abs() > TOLERANCE_LU {
                     off.push(format!("{style:?} {lane:?}: {median:.2} vs {want}"));
                 }

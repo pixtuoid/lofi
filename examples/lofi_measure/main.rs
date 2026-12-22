@@ -34,7 +34,7 @@ use pixtuoid_lofi::dsp::SAMPLE_RATE;
 
 use batch::{Batch, Engine, WholeSong, lane_gains, usage_error, valid_flags};
 use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percentile, spread};
-use pixtuoid_lofi::audition::{channels, fold, gated_lufs};
+use pixtuoid_lofi::audition::{channels, fold, gated_lufs, mono_lufs};
 
 const SR: f64 = SAMPLE_RATE as f64;
 
@@ -220,11 +220,6 @@ fn run() -> io::Result<()> {
         }
     }
     Ok(())
-}
-
-/// A mono signal's gated loudness, heard from both speakers.
-fn mono_lufs(mono: &[f32]) -> f64 {
-    gated_lufs(&[mono, mono], SAMPLE_RATE)
 }
 
 /// Frames' gated loudness, on their two channels.
@@ -753,9 +748,8 @@ mod tests {
             .iter()
             .flat_map(WholeSong::mix)
             .collect();
-        let whole = gated_lufs(&[&whole, &whole], SAMPLE_RATE);
-        let [left, right] = channels(&batch.perform(seed));
-        let stream = gated_lufs(&[&left, &right], SAMPLE_RATE);
+        let whole = mono_lufs(&whole);
+        let stream = frames_lufs(&batch.perform(seed));
         // half the staging in dB, which a mix staged once less or once more
         // reads past
         let bound = -10.0 * Performance::MASTER_GAIN.log10();
