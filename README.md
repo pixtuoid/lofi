@@ -44,7 +44,7 @@ The style is picked first, by the time of day, and shapes every layer under it. 
 In a clone of this repo, this writes four of them to wav files:
 
 ```sh
-cargo run --release --example lofi_audition -- --seeds 4
+cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 4
 ```
 
 ## Use it in your own program

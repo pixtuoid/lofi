@@ -9,14 +9,13 @@ repository   = "https://github.com/pixtuoid/lofi"
 readme       = "README.md"
 keywords     = ["lofi", "music", "procedural", "synthesis", "audio"]
 categories   = ["multimedia::audio"]
-# An allowlist, so a repo-only file added later doesn't ship. ci.yml builds the
-# packaged examples, which cargo 1.99.1's verify build doesn't (observed).
-include      = ["/src", "/examples/lofi_audition.rs", "/examples/common", "/LICENSE", "/README.md"]
+# An allowlist, so a repo-only file added later doesn't ship.
+include      = ["/src", "/LICENSE", "/README.md"]
 
-# The benchmark, whose dependencies stay out of this package that way: it takes
-# none, dev ones included (ci.yml's lint job checks it).
+# The benchmark and lofi's own tools, whose dependencies stay out of this package
+# that way: it takes none, dev ones included (ci.yml's lint job checks it).
 [workspace]
-members = ["bench"]
+members = ["bench", "tools"]
 
 [lints]
 workspace = true

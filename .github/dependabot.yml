@@ -19,13 +19,13 @@ updates:
     cooldown:
       default-days: 7
 
-  # bench/'s dependencies; the library has none to bump.
+  # The members' dependencies; the library has none to bump.
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
     groups:
-      bench:
+      members:
         patterns: ["*"]
     open-pull-requests-limit: 5
     cooldown:

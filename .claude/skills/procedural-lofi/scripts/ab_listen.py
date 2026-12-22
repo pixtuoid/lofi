@@ -52,7 +52,7 @@ CLIP_S = 20
 PAIRS = 20
 # what a sitting writes beside its clips
 LISTENED = "listen.json"
-# examples/common/batch.rs's, which a take's edges fade over: a clip cut from
+# tools/src/batch.rs's, which a take's edges fade over: a clip cut from
 # inside a take starts and ends mid-waveform as well
 EDGE_FADE_S = 0.01
 

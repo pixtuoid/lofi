@@ -204,9 +204,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    with it.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
    reads the new weight off its pool.
-5. Render the instrument's lane alone (`cargo run --release --example lofi_audition -- --engine whole
+5. Render the instrument's lane alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --engine whole
    --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
-   scores (`cargo run --release --example lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
+   scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
    or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
    the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo
    (`~/Developer/pixtuoid/lofi-listen/<change>`), and `ab_judge.py` gates the pair (its header holds FAD's blind

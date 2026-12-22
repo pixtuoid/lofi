@@ -26,7 +26,7 @@ from verdict import (
 )
 
 # where the judge batch's matrix and its groups are spelled in Rust
-BATCH_RS = HERE.parents[3] / "examples" / "common" / "batch.rs"
+BATCH_RS = HERE.parents[3] / "tools" / "src" / "batch.rs"
 STYLE_RS = HERE.parents[3] / "src" / "style.rs"
 
 # held-out FADs whose spread sets a margin far under a unit gain
@@ -199,12 +199,9 @@ class RustCopies(unittest.TestCase):
         self.assertIsNotNone(sweeps, f"no JUDGE_SWEEPS in {BATCH_RS}")
         styles = re.findall(r'^    name: "([a-z]+)",$', STYLE_RS.read_text(), re.MULTILINE)
         self.assertEqual(tuple(styles), STYLES)
-        names = list(STYLES)
-        for variant in re.findall(r"Sweep::(\w+)", sweeps[1]):
-            name = re.search(rf'Sweep::{variant} => "([a-z]+)"', text)
-            self.assertIsNotNone(name, f"Sweep::{variant} has no name in {BATCH_RS}")
-            names.append(name[1])
-        self.assertEqual(tuple(names), GROUPS)
+        # clap's derive spells a variant in kebab case, a one-word one in lower
+        names = [variant.lower() for variant in re.findall(r"Sweep::(\w+)", sweeps[1])]
+        self.assertEqual((*STYLES, *names), GROUPS)
 
 
 if __name__ == "__main__":

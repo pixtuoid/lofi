@@ -194,8 +194,8 @@ class Planned(Batch):
 
     def test_fades_over_the_takes_own_edge(self):
         root = Path(__file__).resolve().parents[4]
-        rust = re.search(r"const EDGE_FADE_S: f64 = ([\d.]+);", (root / "examples/common/batch.rs").read_text())
-        self.assertIsNotNone(rust, "no EDGE_FADE_S in examples/common/batch.rs")
+        rust = re.search(r"const EDGE_FADE_S: f64 = ([\d.]+);", (root / "tools/src/batch.rs").read_text())
+        self.assertIsNotNone(rust, "no EDGE_FADE_S in tools/src/batch.rs")
         self.assertEqual(EDGE_FADE_S, float(rust[1]))
 
 

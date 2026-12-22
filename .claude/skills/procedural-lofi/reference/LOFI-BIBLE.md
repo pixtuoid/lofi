@@ -1,6 +1,6 @@
 # Lofi Production Bible (synthesis of 5 research reports)
 
-Report tags: [H]=harmony, [R]=rhythm, [SD]=sound-design, [M]=mixing, [G]=generative. Ratified rule applied throughout: **where literature and our measurements (the reference corpus's spectrum in `examples/lofi_measure/corpus.rs`, the archive.org corpus's form in R11) disagree, the measurement wins.**
+Report tags: [H]=harmony, [R]=rhythm, [SD]=sound-design, [M]=mixing, [G]=generative. Ratified rule applied throughout: **where literature and our measurements (the reference corpus's spectrum in `tools/src/bin/lofi_measure/corpus.rs`, the archive.org corpus's form in R11) disagree, the measurement wins.**
 
 ---
 
@@ -49,7 +49,7 @@ Each rule → the parameter it maps to here.
 
 ## 4. MIX targets (measurement-reconciled)
 
-- **Band shares, centroid and LTAS slope: 108 tracks of Lofi Girl's own playlist (MEASURED), `examples/lofi_measure/corpus.rs`'s `CORPUS`, which `lofi_measure` reads every take against.** The archive.org corpus before it read 445 Hz where these read 211 (owner, 2026-11-01: "挺不lofi的 lofi girl的曲目你没采用？"); the two Lofi Girl masters it had displaced were nearer: 55% under 125 Hz here.
+- **Band shares, centroid and LTAS slope: 108 tracks of Lofi Girl's own playlist (MEASURED), `tools/src/bin/lofi_measure/corpus.rs`'s `CORPUS`, which `lofi_measure` reads every take against.** The archive.org corpus before it read 445 Hz where these read 211 (owner, 2026-11-01: "挺不lofi的 lofi girl的曲目你没采用？"); the two Lofi Girl masters it had displaced were nearer: 55% under 125 Hz here.
 - **Enforce by subtraction, not boost**: HPF every non-bass stem ~140 Hz; HPF master at 30 Hz; sub register belongs to the bass stem alone (R7). [M lofiweekly.com]
 - **Head-bump conflict — RESOLVED (2026-08)**: the chain bumped 80–120 Hz while literature pins 15 ips ≈ 60 Hz / 30 ips ≈ 120 Hz, and the bass lane's fundamentals (36–73 Hz) landed under the old floor. `lofi_post` now bumps the widened **60–120 Hz**; the frozen night-pad 62–125 pin re-measured 0.191 → 0.299 and the batch was re-LISTEN-gated. [SD help.uaudio.com Oxide manual; M]
 - **6.5 kHz rolloff: keep.** Real cassette rolls off 10–12 kHz — ours is deliberately darker, matching genre practice and anti-fatigue (2–5 kHz is the ear's fatigue band). MEASURED 2026-10-26 on 95 judge takes: a +3 dB shelf above 1 kHz lost every judge (Audiobox CE 0/95, MuQ-Eval 0/95, FAD 5/90), and a −4 dB cut at 350 Hz won FAD 95/0 but lost the other two 0/95. [SD ultraferric.com; M babyaud.io]

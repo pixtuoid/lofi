@@ -46,6 +46,8 @@ A PR that changes the render records in its body the judge's verdict at its head
 - `score`: test-only frozen takes that the fingerprint pins guard.
 - `audition`: lofi's own tools' access to the parts; no contract.
 
+Beside `src/`, the unpublished members: `tools/`'s `lofi_audition` renders takes and `lofi_measure` reads them, and `bench/` is CodSpeed's benchmark.
+
 ## Invariants no single item owns
 
 - **The score is bit-identical everywhere; rendered audio is not.** `+ - * /` are exact ([RFC 3514](https://rust-lang.github.io/rfcs/3514-float-semantics.html)) but `sin`/`exp` [are not](https://doc.rust-lang.org/std/primitive.f32.html#method.sin), so tests pin fingerprints, never sample values.
@@ -63,6 +65,6 @@ A PR that changes the render records in its body the judge's verdict at its head
 
 ## Conventions
 
-- Reuse never adds a dependency: the crate has none, on purpose.
+- Reuse never adds a dependency to the published crate, which has none on purpose; an unpublished member takes a maintained crate over code of its own.
 - Self-evident `0`/`1`/`2`, indices and test fixtures aren't magic numbers.
 - A design change first looks up the field's standard design for its seam.

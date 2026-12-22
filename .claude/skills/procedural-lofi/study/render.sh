@@ -36,9 +36,9 @@ if [ ! -f "$takes/COMMIT" ]; then
     # (git-archive(1)), and cargo rebuilds a source only if it is newer than the
     # last build (https://github.com/rust-lang/cargo/blob/master/src/compiler/fingerprint/mod.rs,
     # "Mtime comparison"), so a shared target rendered another commit's binary
-    (cd "$src" && cargo build --locked --release --example lofi_audition) 9>&-
+    (cd "$src" && cargo build --locked --release -p pixtuoid-lofi-tools --bin lofi_audition) 9>&-
     log="$dir/$batch.log"
-    if ! "$src/target/release/examples/lofi_audition" --batch "$batch" --out "$stage/$batch" \
+    if ! "$src/target/release/lofi_audition" --batch "$batch" --out "$stage/$batch" \
         >"$log" 2>&1 9>&-; then
         echo "render.sh: the $batch render at ${sha:0:12} failed; see $log" >&2
         tail -3 "$log" >&2
