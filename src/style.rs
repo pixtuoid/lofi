@@ -88,10 +88,9 @@ pub(crate) static HIPHOP: Style = Style {
             (CompPart::Keys(HIPHOP_KEYS), 50),
             (
                 CompPart::Guitar(GuitarPart {
-                    // of the references' three guitar stems one strums the
-                    // eighths and two pick the sixteenths, too few to weigh
-                    // (opinion; the PR that wrote the guitar's part holds
-                    // their measures)
+                    // opinion: the references' guitar stems don't show how
+                    // many strum (the PR that wrote the guitar's part holds
+                    // what was tried)
                     strum_share: 0.5,
                     // each chance's span fitted to the onsets a second of
                     // the references' guitar stems (the same PR)
