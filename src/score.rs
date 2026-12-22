@@ -381,7 +381,6 @@ pub(super) static DAY3: DayTake = DayTake {
     drums: &DAY3_DRUMS,
 };
 
-// frozen take A
 pub(super) const DAY2_BPM: f32 = 76.0;
 pub(super) const DAY2_CHORDS: [[u8; 4]; 4] = [
     [53, 57, 60, 64],
@@ -527,7 +526,6 @@ pub(super) const DAY2_DRUMS: [Hit; 85] = hits([
     (24.8879, DrumKind::OpenHat, 0.473727),
 ]);
 
-// frozen take B
 pub(super) const DAY3_BPM: f32 = 74.0;
 pub(super) const DAY3_CHORDS: [[u8; 4]; 4] = [
     [48, 52, 55, 59],
