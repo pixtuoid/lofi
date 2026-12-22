@@ -742,7 +742,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
 mod tests {
     use super::*;
     use crate::compose::{band, compose, fnv1a};
-    use crate::style::{HIPHOP, STYLES};
+    use crate::style::{HIPHOP, SLEEP, STYLES};
 
     /// The forms every test here sweeps: hiphop's, whose lead draws every
     /// entry and rest. A style's form moves its lead alone
@@ -998,6 +998,24 @@ mod tests {
                         at(&format!("bar {bar}"))
                     );
                 }
+            }
+        }
+    }
+
+    /// Sleep's lead plays wherever its keys play, as every style's did before
+    /// a style's lead moved: the lead-stem read finds too few leads in its
+    /// playlist, and none in our own takes, to set its entry or its rests.
+    #[test]
+    fn sleeps_lead_plays_wherever_its_keys_play() {
+        for seed in 0..FORMS {
+            let form = arrange(seed, &SLEEP.writing.form);
+            for bar in 0..form.bars() {
+                let plays = form.plays(bar);
+                assert_eq!(
+                    plays.has(Layer::Lead),
+                    plays.has(Layer::Comp),
+                    "seed {seed}, bar {bar}: {form}"
+                );
             }
         }
     }

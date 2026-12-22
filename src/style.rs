@@ -202,15 +202,14 @@ pub(crate) static SLEEP: Style = Style {
         bass: BassStyle::Pedal,
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
-        // hiphop's, until sleep's own read
+        // the lead plays wherever its keys play: the lead-stem read that sets
+        // hiphop's finds a lead in 2 of the playlist's 48 tracks and in none
+        // of our 8 hiphop takes, so it can't set these, and the judge scores
+        // this lead ahead of hiphop's entries and rests (the PR that set these
+        // holds both reads)
         form: FormStyle {
-            lead_entries: &[
-                (LeadEntry::Intro, 1),
-                (LeadEntry::Body(0), 1),
-                (LeadEntry::Body(PHRASE_BARS / 2), 1),
-                (LeadEntry::Body(PHRASE_BARS), 2),
-            ],
-            lead_rest_p: 0.75,
+            lead_entries: &[(LeadEntry::Intro, 1)],
+            lead_rest_p: 0.0,
         },
     },
     sound: Sound {
