@@ -2,7 +2,7 @@
 
 Endless lofi, played by code. There are no recordings inside: every drum hit, chord and guitar note is worked out while you listen, and the songs keep coming for as long as you leave it on.
 
-**Hear it now:** open [pixtuoid.dev](https://pixtuoid.dev/) and click the speaker in the bottom-right corner. It is the soundtrack of [pixtuoid](https://github.com/pixtuoid/pixtuoid), a little pixel office for your coding agents. If your system is set to reduce motion, the page stays still and shows no speaker; [save some songs](#save-some-songs) instead.
+**Hear it now:** open [pixtuoid.dev](https://pixtuoid.dev/) and click the speaker in the bottom-right corner. It is the soundtrack of [pixtuoid](https://github.com/pixtuoid/pixtuoid), a little pixel office for your coding agents. If your system is set to reduce motion, the page stays still and shows no speaker; [play it on your computer](#play-it-on-your-computer) instead.
 
 ## The goal
 
@@ -39,9 +39,29 @@ flowchart BT
 
 The style is picked first, by the time of day, and shapes every layer under it. When one song ends, a new one begins. The music also follows the room: tell it the time of day, how busy it is and whether it's raining, and it adjusts as it plays.
 
+## Play it on your computer
+
+With [Rust installed](https://rustup.rs/), this downloads the code and plays it through your speakers until you press Ctrl+C:
+
+```sh
+git clone https://github.com/pixtuoid/lofi
+cd lofi
+cargo run --release -p pixtuoid-lofi-play
+```
+
+The first run takes a little longer, because it builds the player. On Linux, install `pkg-config` and ALSA's development files before it: `libasound2-dev` on Debian and Ubuntu, `alsa-lib-devel` on Fedora.
+
+To choose what you hear, add your choices after `--`. This is sleepy lofi with no drums, on a rainy day:
+
+```sh
+cargo run --release -p pixtuoid-lofi-play -- --style sleepy --mood calm --rain
+```
+
+`--help` in the same place lists them all.
+
 ## Save some songs
 
-In a clone of this repo, this writes four of them to wav files:
+In the same folder, this writes four songs to wav files:
 
 ```sh
 cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 4
@@ -65,7 +85,7 @@ music.render(&mut chunk);
 assert_eq!(music.position(), 1024);
 ```
 
-It brings in no other crates, and it doesn't play the sound itself: your program sends each chunk to the speakers. Each `Frame` is one left and one right sample, at `dsp::SAMPLE_RATE` a second.
+It brings in no other crates, and it doesn't play the sound itself: your program sends each chunk to the speakers, as [this small player](https://github.com/pixtuoid/lofi/blob/main/play/src/main.rs) does. Each `Frame` is one left and one right sample, at `dsp::SAMPLE_RATE` a second.
 
 [The docs of `Controls`](https://docs.rs/pixtuoid-lofi/latest/pixtuoid_lofi/struct.Controls.html) say what each one changes in the music.
 
