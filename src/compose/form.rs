@@ -885,9 +885,9 @@ mod tests {
         for (seed, form) in forms() {
             let at = |what: &str| format!("seed {seed}: {what}: {form}");
             let [intro, body, _] = form.parts();
-            let thin = body.start + form.body() / PHRASE_BARS / 2 * PHRASE_BARS;
-            let span_starts = [thin, thin + PHRASE_BARS / 2];
-            let span_end = thin + PHRASE_BARS;
+            let thin_bar = body.start + form.body() / PHRASE_BARS / 2 * PHRASE_BARS;
+            let span_starts = [thin_bar, thin_bar + PHRASE_BARS / 2];
+            let span_end = thin_bar + PHRASE_BARS;
             for bar in body.clone() {
                 assert!(
                     form.plays(bar).has(Layer::Comp),
@@ -897,8 +897,8 @@ mod tests {
             }
             let leads = intro
                 .clone()
-                .filter(|&bar| form.plays(bar).has(Layer::Lead));
-            let leads = leads.count();
+                .filter(|&bar| form.plays(bar).has(Layer::Lead))
+                .count();
             assert!(
                 [0, intro.len()].contains(&leads),
                 "{}",
@@ -915,19 +915,20 @@ mod tests {
             with_intro += usize::from(form.entry().is_none() && leads > 0);
             let mut rest_start = None;
             for (first, len) in runs(&form, body.clone(), |p| !p.has(Layer::Lead)) {
-                let entry = first == body.start && [PHRASE_BARS / 2, PHRASE_BARS].contains(&len);
+                let enters_late =
+                    first == body.start && [PHRASE_BARS / 2, PHRASE_BARS].contains(&len);
                 let rest = span_starts.contains(&first) && first + len == span_end;
                 assert!(
-                    entry || rest,
+                    enters_late || rest,
                     "{}",
                     at(&format!("the lead out {first}-{}", first + len - 1))
                 );
                 assert!(
-                    !entry || leads == 0,
+                    !enters_late || leads == 0,
                     "{}",
                     at("the lead leaves the body's first bars after the intro")
                 );
-                late += usize::from(entry);
+                late += usize::from(enters_late);
                 rests += usize::from(rest);
                 if rest {
                     rest_start = Some(first);
@@ -978,8 +979,8 @@ mod tests {
             plays
         };
         for seed in 0..FORMS {
-            let [first, rest @ ..] = STYLES.map(|style| arrange(seed, &style.writing.form));
-            for form in &rest {
+            let [first, others @ ..] = STYLES.map(|style| arrange(seed, &style.writing.form));
+            for form in &others {
                 let at = |what: &str| format!("seed {seed}: {what}: {first} against {form}");
                 assert_eq!(form.parts(), first.parts(), "{}", at("parts"));
                 assert_eq!(
