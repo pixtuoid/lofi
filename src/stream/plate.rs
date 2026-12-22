@@ -24,7 +24,7 @@ const SPARKLE_RETURN_UNDER_LU: f64 = 9.6;
 /// sets its lane's wetness, so it moves as a sound change the judge scores;
 /// `lofi_measure --pins` prints each beside the send a run gives now.
 const PAD_SEND_DB: f64 = 0.8;
-const COMP_SEND_DB: f64 = -0.3;
+const COMP_SEND_DB: f64 = -2.0;
 const SPARKLE_SEND_DB: f64 = -7.1;
 
 /// `lane`'s send into the plate in dB on its mix level, and how far under
