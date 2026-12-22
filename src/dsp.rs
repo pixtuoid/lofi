@@ -873,7 +873,7 @@ mod tests {
         let narrow = Band::new(at as f32 * hz_per_bin, at as f32 * hz_per_bin + 1.0, 0.5);
         let wide = Band::new(5_000.0, 15_000.0, 0.5);
         let gains = envelope(n, &[narrow, wide]);
-        let mid = ((wide.lo_hz() + wide.hi_hz()) / 2.0 / hz_per_bin) as usize;
+        let mid = (f32::midpoint(wide.lo_hz(), wide.hi_hz()) / hz_per_bin) as usize;
         let ratio = (gains[at] / gains[mid]).powi(2);
         let want = (wide.hi_hz() - wide.lo_hz()) / hz_per_bin;
         assert!(
