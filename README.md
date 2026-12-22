@@ -2,7 +2,7 @@
 
 Endless lofi, played by code. There are no recordings inside: every drum hit, chord and guitar note is worked out while you listen, and the songs keep coming for as long as you leave it on.
 
-**Hear it now:** open [pixtuoid.dev](https://pixtuoid.dev/) and click the speaker in the bottom-right corner. It is the soundtrack of [pixtuoid](https://github.com/pixtuoid/pixtuoid), a little pixel office for your coding agents.
+**Hear it now:** open [pixtuoid.dev](https://pixtuoid.dev/) and click the speaker in the bottom-right corner. It is the soundtrack of [pixtuoid](https://github.com/pixtuoid/pixtuoid), a little pixel office for your coding agents. If your system is set to reduce motion, the page stays still and shows no speaker; [save some songs](#save-some-songs) instead.
 
 ## The goal
 
@@ -16,7 +16,7 @@ Each of our styles has a Lofi Girl playlist to learn from. We measure how that m
 
 ## How a song is made
 
-From the bottom up, the way a band would do it:
+In layers, each resting on the one below:
 
 ```mermaid
 ---
@@ -25,8 +25,8 @@ config:
     wrappingWidth: 600
 ---
 flowchart BT
-  accTitle: How a lofi song is made, from the bottom up
-  accDescr: First the instruments, such as drums, bass, guitar and electric piano. Then what each one plays, such as the beat and the bass line. Then the chords and the melody. Then the whole song, its beginning, middle and end, and who plays when. Then the style, hip-hop by day and sleepy by night. Last the mix, which balances everything and adds some echo and stereo, and that is what you hear.
+  accTitle: The layers of a lofi song
+  accDescr: From the bottom up, the instruments, the playing, the chords and melody, the song, the style, then the mix, which is what you hear.
   L1["<b>1 · Instruments</b><br/>drums, bass, guitar, electric piano, vibraphone…"]
   L2["<b>2 · Playing</b><br/>the beat, the bass line, the rhythm of the chords"]
   L3["<b>3 · Chords and melody</b><br/>the tune, and the harmony under it"]
@@ -37,7 +37,7 @@ flowchart BT
   L1 --> L2 --> L3 --> L4 --> L5 --> MIX --> OUT
 ```
 
-When one song ends, a new one begins. The music also follows the room: tell it the time of day, how busy it is and whether it's raining, and it adjusts as it plays.
+The style is picked first, by the time of day, and shapes every layer under it. When one song ends, a new one begins. The music also follows the room: tell it the time of day, how busy it is and whether it's raining, and it adjusts as it plays.
 
 ## Save some songs
 
