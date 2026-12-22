@@ -22,7 +22,7 @@ cargo-binstall = "latest"
 # that activates mise, as their uvx already needs; the judge's venv and each
 # Modal image hold the version their pins allow
 python = "latest"
-# compiles the judge's locks, and installs SKILL.md's judge venv
+# compiles the judge's locks, and makes and syncs study/venv.sh's venvs
 uv = "latest"
 # runs lofi_bench's wasm build (examples/lofi_bench.mjs)
 node = "latest"

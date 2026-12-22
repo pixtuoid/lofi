@@ -250,6 +250,14 @@ class Judging(unittest.TestCase):
         (self.refs / "sleep" / "manifest.json").write_text(json.dumps({"tracks": ["other"]}))
         self.assertEqual(self.run_judge(), len(self.FAD))
 
+    def test_another_selection_of_a_corpus_nothing_scored_reads_keeps_the_verdict(self):
+        # hiphop's takes alike on both sides, so sleep's alone is scored
+        for name in self.NAMES[:2]:
+            (self.batch / "cand" / name).write_bytes((self.batch / "base" / name).read_bytes())
+        self.assertEqual(self.run_judge(), 1)
+        (self.refs / "hiphop" / "manifest.json").write_text(json.dumps({"tracks": ["other"]}))
+        self.assertEqual(self.run_judge(), 0)
+
     def test_the_summary_a_pr_body_carries_is_written_beside_the_record(self):
         self.run_judge()
         text = (self.batch / SUMMARY).read_text()

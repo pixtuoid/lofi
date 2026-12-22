@@ -54,8 +54,8 @@ image = (
     .add_local_dir(SCRIPTS, REMOTE_SCRIPTS, ignore=["**/__pycache__"])
     .add_local_dir(JUDGE, REMOTE_JUDGE, ignore=["**/__pycache__"])
 )
-# the judge's container, sized for its cache build and its batches, which the
-# commit that set them records; `stemfad.py`'s embedding takes it too
+# `stemfad.py`'s embedding container, sized as the judge's cache build was,
+# which the commit that set them records
 CPU = 2.0
 MEMORY_MIB = 12288
 

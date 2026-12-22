@@ -151,18 +151,18 @@ class Reading(unittest.TestCase):
 
 
 class Dealing(unittest.TestCase):
-    def test_every_pair_goes_to_one_shard_of_the_most_a_batch_takes(self):
-        pairs = [f"gen_hiphop_empty_hiphop_{i:03}.wav" for i in range(95)]
-        shards = dealt(pairs)
+    def test_every_item_goes_to_one_shard_of_the_most_a_job_takes(self):
+        items = list(range(95))
+        shards = dealt(items)
         self.assertEqual(len(shards), SHARDS)
-        self.assertEqual(sorted(name for shard in shards for name in shard), pairs)
+        self.assertEqual(sorted(item for shard in shards for item in shard), items)
 
-    def test_the_shards_of_a_batch_differ_by_at_most_one_pair(self):
+    def test_the_shards_differ_by_at_most_one_item(self):
         sizes = [len(shard) for shard in dealt(list(range(95)))]
         self.assertLessEqual(max(sizes) - min(sizes), 1)
 
-    def test_a_batch_smaller_than_the_shards_takes_one_each_and_no_empty_one(self):
-        self.assertEqual(dealt(PAIRS), [PAIRS[:1], PAIRS[1:]])
+    def test_fewer_items_than_shards_take_one_each_and_no_empty_one(self):
+        self.assertEqual(dealt(["a", "b"]), [["a"], ["b"]])
 
 
 class RustCopies(unittest.TestCase):

@@ -12,9 +12,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-# the T4s a batch takes at once, under the Starter plan's 10 GPUs
-# (https://modal.com/pricing), so a rehearsal or a second PR still gets one
-# (opinion)
+# the T4s one of the study's jobs takes at once, under the Starter plan's 10
+# GPUs (https://modal.com/pricing), so a second job still gets one (opinion)
 SHARDS = 8
 
 # the Volumes the study mounts, at the version Modal recommends "for all new
@@ -105,9 +104,9 @@ def judged_pairs(batch):
     return json.loads(record.read_text())["pairs"]
 
 
-def dealt(pairs):
-    """`pairs` dealt to `SHARDS` containers, or one each if fewer."""
-    return [pairs[i::SHARDS] for i in range(min(SHARDS, len(pairs)))]
+def dealt(items):
+    """`items` dealt to `SHARDS` containers, or one each if fewer."""
+    return [items[i::SHARDS] for i in range(min(SHARDS, len(items)))]
 
 
 def replaced(corpus, held, local):
