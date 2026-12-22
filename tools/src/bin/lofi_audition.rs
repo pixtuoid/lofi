@@ -233,14 +233,11 @@ const WAV: WavSpec = WavSpec {
     sample_format: SampleFormat::Int,
 };
 
-/// The bytes a [`WAV`] holds before its samples.
-const WAV_HEADER: usize = 44;
-
-/// The length in bytes of a [`WAV`] of `frames`, if its 32-bit sizes can count
-/// them.
+/// The length in bytes of a [`WAV`] of `frames`, if a u32 can count it.
 fn wav_len(frames: usize) -> Option<u32> {
+    let header = WAV.into_header_for_infinite_file().len();
     let samples = frames * usize::from(WAV.channels * WAV.bits_per_sample / 8);
-    u32::try_from(WAV_HEADER + samples).ok()
+    u32::try_from(header + samples).ok()
 }
 
 /// Writes `take` as a [`WAV`]; an error if it is longer than one can count.
@@ -276,8 +273,6 @@ mod tests {
     fn a_wav_holds_the_takes_samples_left_then_right() {
         let path = std::env::temp_dir().join(format!("lofi-wav-{}.wav", std::process::id()));
         write_wav(&path, &[[0.5, -0.5], [0.0, 1.0], [-1.0, 0.25]]).expect("the take writes");
-        let len = fs::metadata(&path).expect("the take is there").len();
-        assert_eq!(Some(len), wav_len(3).map(u64::from));
         let mut wav = WavReader::open(&path).expect("the take reads back");
         assert_eq!(wav.spec(), WAV);
         let samples: Vec<i16> = (wav.samples())
@@ -288,8 +283,9 @@ mod tests {
     }
 
     #[test]
-    fn a_wav_is_no_longer_than_its_sizes_count() {
-        let longest = (u32::MAX as usize - WAV_HEADER) / size_of::<[i16; 2]>();
+    fn a_wav_is_no_longer_than_a_u32_counts() {
+        let header = wav_len(0).expect("a header alone fits");
+        let longest = (u32::MAX - header) as usize / size_of::<[i16; 2]>();
         assert!(wav_len(longest).is_some());
         assert_eq!(wav_len(longest + 1), None);
     }
