@@ -152,7 +152,7 @@ fn run() -> io::Result<()> {
                 batch.group_name(),
                 rail(f64::from(score.bpm()), BPM_RAIL, " bpm"),
                 score.lead_instrument_name(),
-                score.comp_instrument_name(),
+                batch::comp_names(&score),
                 loop_len as f64 / SR,
                 audition::song_len(seed, 0, batch.controls()) as f64 / SR,
                 audition::song_form(seed, 0, batch.controls())
