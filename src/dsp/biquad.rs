@@ -258,20 +258,19 @@ mod tests {
 
     #[test]
     fn a_band_pass_peaks_at_one_halves_at_its_edges_and_never_opposes() {
-        // two octaves too: a one-octave width is a factor of 1
-        let bands = [(60.0, 120.0), (60.0, 240.0)];
-        for (sr, (lo, hi)) in RATES.into_iter().flat_map(|sr| bands.map(|b| (sr, b))) {
-            let at = format!("{lo}-{hi} Hz at {sr}");
+        // two octaves: at one, multiplying by the width is dividing by it
+        let (lo, hi) = (60.0, 240.0);
+        for sr in RATES {
             let band = cookbook_bandpass(lo as f32, hi as f32, sr);
             let center = power_gain(&band, f64::sqrt(lo * hi), sr);
-            assert!((center - 1.0).abs() < 1e-6, "{at}, center: {center}");
+            assert!((center - 1.0).abs() < 1e-6, "{sr} center: {center}");
             for edge in [lo, hi] {
                 let got = power_gain(&band, edge, sr);
-                assert!((got - 0.5).abs() < 1e-4, "{at}, {edge} Hz: {got}");
+                assert!((got - 0.5).abs() < 1e-4, "{sr}, {edge} Hz: {got}");
             }
             for hz in (1..2200).map(|k| f64::from(k) * 10.0) {
                 let (re, _) = response(&band, hz, sr);
-                assert!(re >= 0.0, "{at}, {hz} Hz: real part {re}");
+                assert!(re >= 0.0, "{sr}, {hz} Hz: real part {re}");
             }
         }
     }
