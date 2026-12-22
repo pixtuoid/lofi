@@ -1539,8 +1539,7 @@ mod tests {
         for seed in 0..64 {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
                 let song = Song::new(seed, 0, c, SAMPLE_RATE);
-                // nearer a bar line than any onset the bar before plays late,
-                // whose latest sits a sixteenth or more before it
+                // nearer a bar line than any onset the bar before plays late
                 let window = samples_at(song.score.beat_s() / 8.0, SAMPLE_RATE);
                 for (lane, cues) in Lane::ALL.iter().zip(&song.cues) {
                     for &Cue { at, .. } in &cues.order {

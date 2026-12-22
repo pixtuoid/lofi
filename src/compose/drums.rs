@@ -13,8 +13,8 @@ use crate::dsp::NoiseStream;
 
 /// How a style's songs draw their drums. Its shares and chances are its
 /// playlist's drum stems' (the PR that added the part holds their measures),
-/// but for the downbeat's kick and, where it is 0, sleep's register,
-/// `open_hat_p`.
+/// but for the downbeat's kick, and `open_hat_p` where it is 0, sleep's
+/// register.
 pub(crate) struct DrumPart {
     /// The share of its songs whose snare falls on beat 3 alone, not on 2 and
     /// 4.
