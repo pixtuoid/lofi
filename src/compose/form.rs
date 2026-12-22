@@ -878,4 +878,28 @@ mod tests {
         cut.plays[7].set(Layer::Drums, false);
         assert_eq!(cut.to_string(), "intro 0 · body 32: drums 7 · outro 0");
     }
+
+    #[test]
+    fn songs_span_a_form_only_where_one_mutes_and_one_fades_or_filters() {
+        let whole = Form::plain();
+        let mut mutes = whole.clone();
+        mutes.plays[7].set(Layer::Drums, false);
+        let faded = End::Edged(bars(PHRASE_BARS), Edge::Fade);
+        let part =
+            |intro, outro| Form::new(intro, 1, outro, false, vec![Plays::ALL; 2 * PHRASE_BARS]);
+        let fades_in = part(faded, Outro::Ends(End::Cold));
+        let fades_out = part(End::Cold, Outro::Ends(faded));
+        let dips = Form {
+            dip: true,
+            ..whole.clone()
+        };
+
+        for edged in [&fades_in, &fades_out, &dips] {
+            assert_eq!(spans_a_form([&mutes, edged]), Ok(()), "{edged}");
+            let e = spans_a_form([&whole, edged]).unwrap_err();
+            assert!(e.starts_with("no song mutes a layer"), "{edged}: {e}");
+        }
+        let e = spans_a_form([&whole, &mutes]).unwrap_err();
+        assert!(e.starts_with("no song fades or filters"), "{e}");
+    }
 }
