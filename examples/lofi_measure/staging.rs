@@ -4,10 +4,9 @@
 //! the loudness's medians.
 
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, Lane, STAGING_SEEDS, gated_lufs};
+use pixtuoid_lofi::audition::{self, Lane, STAGING_SEEDS, STYLES, gated_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 
-use crate::batch::STYLES;
 use crate::corpus::spread;
 
 pub(crate) fn median(values: Vec<f64>) -> f64 {

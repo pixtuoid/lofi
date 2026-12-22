@@ -19,9 +19,9 @@ updates:
     cooldown:
       default-days: 7
 
-  # The benchmark crate's lock; the library has no dependency to bump.
+  # bench/'s dependencies; the library has none to bump.
   - package-ecosystem: cargo
-    directory: /bench
+    directory: /
     schedule:
       interval: weekly
     groups:

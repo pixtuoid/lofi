@@ -30,10 +30,9 @@ preflight: fmt-check clippy doc api-check
 
 fmt-check:
     cargo fmt --all --check
-    cargo fmt --manifest-path bench/Cargo.toml --check
 
 clippy:
-    cargo clippy --all-targets -- -D warnings
+    cargo clippy --workspace --all-targets -- -D warnings
 
 # The public docs, then every item's and every example's: rustdoc resolves a
 # link only on an item it renders

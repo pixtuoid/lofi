@@ -18,7 +18,7 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 - Anything a [`ci.yml`](.github/workflows/ci.yml) job gates, compiling included; pure style.
 - Behavior documented where it is constrained: read the item's doc comment and the comments on the lines it governs first.
 - Speculative defense in depth where a primary defense holds; risks that need unreachable preconditions.
-- Runtime cost off `Performance::render`'s path, unless measurable. `render` runs for as long as the listener plays, so a cost on its path is flagged against `examples/lofi_bench.rs`'s per-chunk and mean-CPU gates.
+- Runtime cost off `Performance::render`'s path, unless measurable. `render` runs for as long as the listener plays, so a cost on its path is flagged against the Must-run figures below.
 
 ## Correctness
 
@@ -37,4 +37,4 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 
 The review only reads, so the author runs each item here the diff touches and writes its result, for the head it ran at, into the PR body; the `/pixtuoid-dev:local-review` skill runs them.
 
-- **`lofi_bench`**: a change whose CodSpeed check fails, and a release PR, since rises too small to fail that check add up, run it natively and on wasm, and its result names the machine and the numbers.
+- **Render cost**: a change on `Performance::render`'s path names the result of its head's `CodSpeed Performance Analysis` check. Unless that check passed, the author runs `lofi_bench` natively and on wasm, and its result names the machine and the numbers. A release PR always does, since rises too small to fail the check add up.

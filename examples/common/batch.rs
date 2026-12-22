@@ -6,14 +6,11 @@ use std::f64::consts::PI;
 use std::io;
 use std::ops::Range;
 
-use pixtuoid_lofi::audition::{self, Lane, Score, TIER_INTENSITIES, lane_gain, render_lane};
+use pixtuoid_lofi::audition::{
+    self, Lane, STYLES, Score, TIER_INTENSITIES, lane_gain, render_lane,
+};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
-
-/// The `--style` vocabulary, each its record's name, paired with a daylight
-/// that plays it, so the parse and the error message can't list different
-/// spellings.
-pub(crate) const STYLES: [(&str, f32); 2] = [("hiphop", 1.0), ("sleep", 0.0)];
 
 /// How busy pixtuoid's office is, which picks the intensity a take plays at.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

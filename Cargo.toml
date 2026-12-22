@@ -13,6 +13,11 @@ categories   = ["multimedia::audio"]
 # packaged examples, which cargo 1.99.1's verify build doesn't (observed).
 include      = ["/src", "/examples/lofi_audition.rs", "/examples/common", "/LICENSE", "/README.md"]
 
+# The benchmark, whose dependencies stay out of this package that way: it takes
+# none, dev ones included (ci.yml's lint job checks it).
+[workspace]
+members = ["bench"]
+
 # The synthesis tests render whole takes, so unoptimized code sets the suite's
 # wall time; pixtuoid's `[profile.dev.package.pixtuoid-lofi]` exists for the same reason.
 [profile.test]

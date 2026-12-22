@@ -1,12 +1,12 @@
 name: codspeed
 
-# Sets what `Performance::render` costs on a PR against main's. CodSpeed's
-# simulation counts instructions and cache misses, "independent of your
-# hardware" (https://codspeed.io/docs/instruments/cpu), where a shared
-# runner's clock moves with the CPU it draws. Nothing requires the check:
-# REVIEW.md's must-run item says what follows when it fails.
+# Compares what `Performance::render` costs on a PR with what it costs on main.
+# CodSpeed counts instructions and simulates the cache
+# (https://codspeed.io/docs/instruments/cpu), where a shared runner's clock
+# moves with the CPU it draws. REVIEW.md's Must-run says what a PR owes when
+# the check doesn't pass.
 on:
-  # A PR is set against the latest base commit that has a run
+  # A PR is compared with the latest base commit that has a run
   # (https://codspeed.io/docs/features/understanding-the-metrics#pull-request),
   # so a push that can't move the render needs none.
   push:
@@ -15,6 +15,7 @@ on:
       - "src/**"
       - "bench/**"
       - "Cargo.toml"
+      - "Cargo.lock"
       - "rust-toolchain.toml"
       - ".github/workflows/codspeed.yml"
   pull_request:
@@ -23,14 +24,16 @@ on:
 permissions: {}
 
 concurrency:
-  # main's runs in their own groups, since each is what later PRs are set against
+  # main's runs in their own groups, since later PRs are compared with each
   group: codspeed-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  render:
-    # one Ubuntu release for a PR's run and main's, since a toolchain update
-    # moves the count
+  benchmark:
+    # the queue's draft PR waits for no result of this one
+    if: ${{ !startsWith(github.head_ref, 'mergify/merge-queue/') }}
+    # one Ubuntu release for a PR's run and main's, since a new one moves the
+    # count
     # (https://codspeed.io/docs/instruments/cpu/regression-causes#toolchain-updates)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -42,13 +45,16 @@ jobs:
         with:
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
-      - uses: pixtuoid/.github/.github/actions/setup-tools@main
-        with:
-          tools: github:CodSpeedHQ/codspeed-rust
-      - run: cargo codspeed build
-        working-directory: bench
+      # At the lockfile's version, which its compat crate shares: it sets the
+      # build's flags, so a version of its own would move the count between a
+      # PR's run and main's.
+      - run: |
+          set -euo pipefail
+          version=$(cargo metadata --format-version 1 --locked |
+            jq -er '.packages[] | select(.name == "codspeed-criterion-compat").version')
+          cargo install --locked cargo-codspeed --version "$version"
+      - run: cargo codspeed build -p pixtuoid-lofi-bench
       - uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
         with:
           mode: simulation
-          working-directory: bench
-          run: cargo codspeed run
+          run: cargo codspeed run -p pixtuoid-lofi-bench

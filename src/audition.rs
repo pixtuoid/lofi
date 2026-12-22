@@ -1,6 +1,6 @@
-//! Score access and per-lane renders for lofi's own tools (`examples/`) to
-//! solo, mute and measure, and the loudness bounds lofi's gates share. Not a
-//! contract: any release may change it.
+//! Score access and per-lane renders for lofi's own tools (`examples/`,
+//! `bench/`) to solo, mute and measure, and the loudness bounds lofi's gates
+//! share. Not a contract: any release may change it.
 
 use std::collections::VecDeque;
 use std::ops::Range;
@@ -14,6 +14,10 @@ pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
 pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
 pub use crate::synth::{render_lane, samples_at};
+
+/// Each style's record name, the tools' `--style` vocabulary, paired with a
+/// daylight that plays it.
+pub const STYLES: [(&str, f32); 2] = [("hiphop", 1.0), ("sleep", 0.0)];
 
 /// Each lane's noise for a whole-lane take seeded at `seed`: one fork of the
 /// seed's stream a lane, in [`Lane::ALL`] order, as a stream song gives each
