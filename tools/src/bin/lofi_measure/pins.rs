@@ -4,17 +4,15 @@
 //! whole-lane rows as the level test should hold them. A sound change moves
 //! them, each as its own doc says.
 
-use std::num::NonZero;
-use std::ops::Range;
-use std::thread;
-
+use clap::ValueEnum as _;
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{
     self, LUFS_SEEDS, Lane, STYLES, TIER_INTENSITIES, WHOLE_LANE_LUFS_SD, median, mono_lufs,
 };
+use pixtuoid_lofi_tools::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, lane_gains, spelled};
+use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 
-use crate::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, lane_gains};
-use crate::{frames_lufs, parse, staging};
+use crate::{frames_lufs, staging};
 
 /// Prints each pinned constant as the source holds it, from a run.
 pub(crate) fn print() {
@@ -26,36 +24,14 @@ pub(crate) fn print() {
 
 /// The whole-lane batch `--tier` and `--style` select.
 fn batch(tier: Tier, style: &str) -> Batch {
-    let args = [
-        "--engine".into(),
-        Engine::WholeLane.name().into(),
-        "--tier".into(),
-        tier.name().into(),
-        "--style".into(),
-        style.into(),
-    ];
-    parse(args.into_iter()).expect("a pinned row's flags parse")
+    let (engine, tier) = (spelled(Engine::WholeLane), spelled(tier));
+    Batch::from_flags(&["--engine", &engine, "--tier", &tier, "--style", style])
+        .expect("a pinned row's flags parse")
 }
 
-/// `f` of each seed in order, as many on their own threads at once as the
-/// machine runs in parallel: a take's render holds a few hundred MB.
-fn over<T: Send>(seeds: Range<u64>, f: impl Fn(u64) -> T + Sync) -> Vec<T> {
-    let f = &f;
-    let width = thread::available_parallelism().map_or(1, NonZero::get);
-    let seeds: Vec<u64> = seeds.collect();
-    (seeds.chunks(width))
-        .flat_map(|chunk| {
-            thread::scope(|scope| {
-                let runs: Vec<_> = chunk
-                    .iter()
-                    .map(|&seed| scope.spawn(move || f(seed)))
-                    .collect();
-                (runs.into_iter())
-                    .map(|run| run.join().expect("a render panicked"))
-                    .collect::<Vec<_>>()
-            })
-        })
-        .collect()
+/// `f` of each of [`LUFS_SEEDS`] in order, on every core.
+fn over_seeds<T: Send>(f: impl Fn(u64) -> T + Send + Sync) -> Vec<T> {
+    LUFS_SEEDS.into_par_iter().map(f).collect()
 }
 
 /// [`WHOLE_LANE_LUFS_SD`]'s rows, each measured over [`LUFS_SEEDS`] through
@@ -71,10 +47,8 @@ fn spreads() {
         let (style, _) = (STYLES.into_iter())
             .find(|&(_, d)| d == daylight)
             .expect("a pinned row's daylight is a style's");
-        let batch = batch(Tier::ALL[index], style);
-        let lufs = over(LUFS_SEEDS, |seed| {
-            mono_lufs(&batch.whole(seed, lane_gains).remove(0).mix())
-        });
+        let batch = batch(Tier::value_variants()[index], style);
+        let lufs = over_seeds(|seed| mono_lufs(&batch.whole(seed, lane_gains).remove(0).mix()));
         println!(
             "(TIER_INTENSITIES[{index}], {daylight:.1}, {:.4}), // held {held:.4}",
             audition::lufs_sd(&lufs)
@@ -89,7 +63,7 @@ fn solo() {
     for (style, _) in STYLES {
         let batch = batch(Tier::default(), style);
         for lane in Lane::ALL {
-            let safe = over(LUFS_SEEDS, |seed| safe_lufs(&batch.take(seed, Some(lane))));
+            let safe = over_seeds(|seed| safe_lufs(&batch.take(seed, Some(lane))));
             for (seed, safe) in LUFS_SEEDS.zip(safe) {
                 if safest.as_ref().is_none_or(|&(s, _)| safe < s) {
                     safest = Some((safe, format!("{style} {}, seed {seed}", lane.name())));
