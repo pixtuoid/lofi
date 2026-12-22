@@ -245,8 +245,8 @@ def bass_notes(path):
     pitch, voiced, _ = librosa.pyin(y, fmin=BASS_LOW_HZ, fmax=BASS_HIGH_HZ, sr=BASS_SR, frame_length=BASS_FRAME, hop_length=hop)
     # over the length `PitchResult` documents its loudness by
     level = librosa.amplitude_to_db(librosa.feature.rms(y=y, frame_length=2 * hop, hop_length=hop)[0], ref=np.max)
-    line = PitchResult(np.arange(pitch.size) * FRAME_PERIOD, pitch, voiced & (level > -BASS_FLOOR_DB), level)
-    return [(n.start, n.end, round(float(librosa.hz_to_midi(n.pitch_hz))), 1.0) for n in segment_notes(line)]
+    contour = PitchResult(np.arange(pitch.size) * FRAME_PERIOD, pitch, voiced & (level > -BASS_FLOOR_DB), level)
+    return [(n.start, n.end, round(float(librosa.hz_to_midi(n.pitch_hz))), 1.0) for n in segment_notes(contour)]
 
 
 def other_notes(path):
