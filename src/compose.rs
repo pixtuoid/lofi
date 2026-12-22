@@ -212,8 +212,8 @@ pub struct Score {
 /// alone (#86).
 pub(super) const GEN_LOOP_BARS: usize = 8;
 
-/// Bars in the lead's statement, and in its answer: the hiphop kit's ghost
-/// kick and open hat mark each one's end.
+/// Bars in the lead's statement, and in its answer, and those the kick's
+/// figures run over.
 const STATEMENT_BARS: usize = 4;
 
 /// Bars the lead sings before its line comes round: a statement and its
