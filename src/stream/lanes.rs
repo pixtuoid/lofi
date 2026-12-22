@@ -1331,9 +1331,8 @@ mod tests {
         let reach = (10.0 * FRAME as f64 / f64::from(sr)).round() as usize;
         (reach..FRAME / 2 - reach)
             .map(|k| {
-                let mut around = power[k - reach..=k + reach].to_vec();
-                let (_, median, _) = around.select_nth_unstable_by(reach, f64::total_cmp);
-                10.0 * (power[k] / *median).log10()
+                let median = crate::audition::median(power[k - reach..=k + reach].to_vec());
+                10.0 * (power[k] / median).log10()
             })
             .fold(f64::NEG_INFINITY, f64::max)
     }
@@ -1342,8 +1341,7 @@ mod tests {
     fn the_texture_sounds_no_pitch_in_either_chain() {
         // everything pitched is the score's, in its song's key, so a fixed
         // line in the bed sits off every key but its own; a bed of noise
-        // reads its bins' scatter, a few dB, and the bound sits well over
-        // that (opinion)
+        // reads its bins' scatter, which the bound sits over (opinion)
         const LINE_DB: f64 = 12.0;
         let sr = SAMPLE_RATE;
         let texture = Lane::Texture as usize;

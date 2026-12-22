@@ -507,9 +507,8 @@ mod tests {
     /// pads it.
     #[test]
     fn a_bed_loops_without_a_seam() {
-        // the wrap's rms second difference over the bed's own, which noise
-        // filtered without its copies raises about tenfold (opinion: the
-        // bound between)
+        // the wrap's rms second difference over the bed's own (opinion: a
+        // bound between what the bed reads with its copies and without them)
         const STEP: f32 = 3.0;
         let n = n_samples(1.0);
         let (mut wrap, mut body) = (0.0, 0.0);
