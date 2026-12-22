@@ -1,10 +1,9 @@
 name: judge
 
-# Posts `ab_judge.py`'s score for a PR that changes the render, as codecov
-# posts coverage: nothing requires it. `render` runs the PR's code with no
-# secret; `judge` holds the Modal token and runs only the base branch's
-# scripts over the batch as bytes; `verdict` comments with the pull-requests
-# permission alone.
+# Posts `ab_judge.py`'s score for a PR that changes the render; nothing
+# requires it. `render` runs the PR's code with no secret; `judge` holds the
+# Modal token and runs only the base branch's scripts over the batch as bytes;
+# `verdict` comments with the pull-requests permission alone.
 on:
   pull_request:
     paths:
