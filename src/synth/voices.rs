@@ -845,6 +845,7 @@ impl Instrument {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dsp::power;
     use crate::synth::{AUDIBLE_STEP_DB, ROLLOFF_HZ, n_samples, onset};
 
     /// A guitar's low open string.
@@ -860,16 +861,6 @@ mod tests {
     /// `buf`'s mean square, in dB.
     fn mean_square_db(buf: &[f32]) -> f64 {
         10.0 * (buf.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>() / buf.len() as f64).log10()
-    }
-
-    /// Goertzel's power at `hz`
-    /// (<https://en.wikipedia.org/wiki/Goertzel_algorithm#Power-spectrum_terms>).
-    fn power(buf: &[f32], sr: u32, hz: f64) -> f64 {
-        let c = 2.0 * (std::f64::consts::TAU * hz / f64::from(sr)).cos();
-        let (s1, s2) = buf
-            .iter()
-            .fold((0.0, 0.0), |(s1, s2), &x| (f64::from(x) + c * s1 - s2, s1));
-        s1 * s1 + s2 * s2 - c * s1 * s2
     }
 
     /// The pedal holds its level over each bar and into the next, as the sleep

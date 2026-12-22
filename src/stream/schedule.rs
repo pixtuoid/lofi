@@ -10,7 +10,10 @@ use super::master::{lane_gain, resting_gain};
 use super::plate::{self, Plate};
 use super::rain::{self, RAIN_RAMP_BARS};
 use super::ramp::{Ramp, Shape};
+use super::shifter::Shifter;
+use super::widener::{self, Widener};
 use super::{BLOCK, LANES, gain_of_db};
+use crate::Controls;
 use crate::compose::{
     Chair, Edge, Form, GEN_LOOP_BARS, HAT_JITTER_S, Layer, Score, arrange, compose,
 };
@@ -21,7 +24,6 @@ use crate::synth::{
     CRACKLE_POPS_PER_SEC, Part, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, bar_onset,
     crackle_pop, part, samples_at,
 };
-use crate::{Controls, Frame};
 
 /// How long before its bar line a bar latches the controls asked for: the
 /// composer's earliest anticipation, a downbeat hat's half of
@@ -108,35 +110,31 @@ pub fn song_bars(seed: u64, k: u64) -> usize {
 }
 
 /// Song `k` of `seed`'s `lane` under `controls` over its first `frames`
-/// frames, and the plate's return to it at unity: the song's own plate,
-/// dipping under its kicks as it does playing, with the lane alone sending.
-/// The plate is linear, so the wet lanes' returns at their sends sum to the
-/// song's.
+/// frames, and the mid of the plate's return to it at unity: the song's own
+/// plate, dipping under its kicks as it does playing, with the lane alone
+/// sending. The plate is linear, so the wet lanes' returns at their sends sum
+/// to the song's. The return's side cancels on the fold the tools read.
 pub fn lane_and_return(
     seed: u64,
     k: u64,
     controls: Controls,
     lane: Lane,
     frames: usize,
-) -> (Vec<f32>, Vec<Frame>) {
+) -> (Vec<f32>, Vec<f32>) {
     let mut song = Song::new(seed, k, controls, SAMPLE_RATE);
     let mut alone = Song::new(seed, k, controls, SAMPLE_RATE).plate_return;
     let (mut dry, mut wet) = (Vec::with_capacity(frames), Vec::with_capacity(frames));
-    let (mut scratch, mut returned) = (Scratch::new(), [Vec::new(), Vec::new()]);
+    let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
+    let mut returned = [Vec::new(), Vec::new()];
     while song.played < frames {
         let (from, n) = (song.played, BLOCK.min(frames - song.played));
-        let mut sums: [Vec<f64>; LANES] = std::array::from_fn(|_| vec![0.0; n]);
-        song.play(
-            &mut sums,
-            &mut [vec![0.0; n], vec![0.0; n]],
-            &mut scratch,
-            n,
-        );
-        let sum = &sums[lane as usize];
+        buses.reset(n);
+        song.play(&mut buses, &mut scratch, n);
+        let sum = &buses.sums[lane as usize];
         alone.process(sum, from, song.present[Lane::Drums as usize], &mut returned);
         dry.extend(sum.iter().map(|&x| x as f32));
         let [left, right] = &returned;
-        wet.extend(left.iter().zip(right).map(|(&l, &r)| [l as f32, r as f32]));
+        wet.extend(left.iter().zip(right).map(|(l, r)| l.midpoint(*r) as f32));
     }
     (dry, wet)
 }
@@ -246,6 +244,9 @@ pub(crate) struct Scratch {
     /// The plate's send and its stereo return.
     send: Vec<f64>,
     wet: [Vec<f64>; 2],
+    /// The widened lanes' sum, and the song's side before it turns.
+    spread: Vec<f64>,
+    unturned: Vec<f64>,
 }
 
 impl Default for Scratch {
@@ -264,6 +265,36 @@ impl Scratch {
             edged: block(),
             send: block(),
             wet: [block(), block()],
+            spread: block(),
+            unturned: block(),
+        }
+    }
+}
+
+/// What a step plays into, its frames long: each lane's sum, the plates'
+/// mid and the songs' side, sized to [`BLOCK`] once as [`Scratch`] is.
+struct Buses {
+    sums: [Vec<f64>; LANES],
+    plates: Vec<f64>,
+    side: Vec<f64>,
+}
+
+impl Buses {
+    fn new() -> Self {
+        let block = || Vec::with_capacity(BLOCK);
+        Self {
+            sums: std::array::from_fn(|_| block()),
+            plates: block(),
+            side: block(),
+        }
+    }
+
+    /// Every bus `n` frames of silence, for a step to play into.
+    fn reset(&mut self, n: usize) {
+        let mid_and_side = [&mut self.plates, &mut self.side];
+        for bus in self.sums.iter_mut().chain(mid_and_side) {
+            bus.clear();
+            bus.resize(n, 0.0);
         }
     }
 }
@@ -278,10 +309,8 @@ pub(crate) struct Schedule {
     song: Option<Song>,
     /// Songs past their last bar whose chains still sound.
     fading: Vec<Song>,
-    /// Each lane's sum over the step just played.
-    sums: [Vec<f64>; LANES],
-    /// The plates' stereo return over the step just played.
-    plates: [Vec<f64>; 2],
+    /// What the step just played played into.
+    buses: Buses,
     scratch: Scratch,
     /// The form every song plays instead of its own, for a test of a
     /// mechanism a form would mute.
@@ -298,8 +327,7 @@ impl Schedule {
             next_song: first,
             song: None,
             fading: Vec::new(),
-            sums: std::array::from_fn(|_| Vec::with_capacity(BLOCK)),
-            plates: std::array::from_fn(|_| Vec::with_capacity(BLOCK)),
+            buses: Buses::new(),
             scratch: Scratch::new(),
             #[cfg(test)]
             form: None,
@@ -355,8 +383,8 @@ impl Schedule {
     /// handles "every events that happrens at the frame "i"" and then
     /// processes "every samples until the next event"
     /// (<https://github.com/free-audio/clap/blob/main/src/plugin-template.c>).
-    /// Returns the frames it played, whose sums [`sums`](Self::sums) and
-    /// [`returned`](Self::returned) read.
+    /// Returns the frames it played, whose sums [`sums`](Self::sums),
+    /// [`returned`](Self::returned) and [`side`](Self::side) read.
     pub(crate) fn step(&mut self, controls: Controls, max: usize) -> usize {
         self.start_if_due(controls);
         self.latch_due(controls);
@@ -420,27 +448,30 @@ impl Schedule {
     /// each song's at its level.
     pub(crate) fn play(&mut self, n: usize) -> &[Vec<f64>; LANES] {
         debug_assert!(n <= BLOCK && n <= self.song_left());
-        for sum in self.sums.iter_mut().chain(&mut self.plates) {
-            sum.clear();
-            sum.resize(n, 0.0);
-        }
+        self.buses.reset(n);
         for song in self.song.iter_mut().chain(&mut self.fading) {
-            song.play(&mut self.sums, &mut self.plates, &mut self.scratch, n);
+            song.play(&mut self.buses, &mut self.scratch, n);
         }
         // a song at rest adds only zeros, so dropping it moves no frame
         self.fading.retain(|song| !song.at_rest());
-        &self.sums
+        &self.buses.sums
     }
 
     /// Each lane's sum over the step [`play`](Self::play) played last.
     pub(crate) fn sums(&self) -> &[Vec<f64>; LANES] {
-        &self.sums
+        &self.buses.sums
     }
 
-    /// The plates' stereo return over the step [`play`](Self::play) played
-    /// last, beside its lanes' sums.
-    pub(crate) fn returned(&self) -> &[Vec<f64>; 2] {
-        &self.plates
+    /// The plates' mid over the step [`play`](Self::play) played last,
+    /// beside its lanes' sums; their side plays in [`side`](Self::side).
+    pub(crate) fn returned(&self) -> &[f64] {
+        &self.buses.plates
+    }
+
+    /// The songs' side over the step [`play`](Self::play) played last, which
+    /// the mix adds to the left channel and takes from the right.
+    pub(crate) fn side(&self) -> &[f64] {
+        &self.buses.side
     }
 }
 
@@ -473,6 +504,10 @@ struct Song {
     automation: Automation,
     rain_ramp: usize,
     plate_return: PlateReturn,
+    /// The song's widener, which rings out with its tails.
+    widener: Widener,
+    /// The song's side's shifter, which rings out with its tails.
+    shifter: Shifter,
     /// The music lanes' level through the intro's edge and the outro's, each
     /// held at 1 where its edge is plain.
     edges: [Ramp; 2],
@@ -591,7 +626,9 @@ impl Song {
             .collect();
         let level_ramp = samples_at(LEVEL_RAMP_BEATS * score.beat_s(), sr);
         let automation = Automation::new(controls, sweep(&form, &window, level_ramp));
-        // a chain reads its lane's recipe, which no chair moves
+        // a chain reads its lane's recipe, which no chair moves; the room's
+        // forks its side's noise after the crackle's, so it moves none of
+        // theirs
         let chains = Lane::ALL.map(|lane| {
             Chain::new(
                 style,
@@ -600,6 +637,7 @@ impl Song {
                 len,
                 &kicks,
                 &automation,
+                &mut noise,
                 sr,
             )
         });
@@ -613,6 +651,8 @@ impl Song {
             grade_ramp: samples_at(GRADE_RAMP_BARS * score.bar_s(), sr),
             automation,
             rain_ramp: samples_at(RAIN_RAMP_BARS * score.bar_s(), sr),
+            widener: Widener::new(sr),
+            shifter: Shifter::new(sr),
             plate_return: PlateReturn {
                 plate: Plate::new(sr),
                 duck: Duck::new(
@@ -737,14 +777,11 @@ impl Song {
 
     /// Strikes each note whose onset falls in the next `n` frames, then adds
     /// those frames of each lane, through its chain and at its gain, into
-    /// `sums`, working in `scratch`.
-    fn play(
-        &mut self,
-        sums: &mut [Vec<f64>; LANES],
-        plates: &mut [Vec<f64>; 2],
-        scratch: &mut Scratch,
-        n: usize,
-    ) {
+    /// `sums`, its plate's mid into `plates` and its side, the room's, the
+    /// widened lanes' and the plate's, turned, into `side`, working in
+    /// `scratch`.
+    fn play(&mut self, buses: &mut Buses, scratch: &mut Scratch, n: usize) {
+        let Buses { sums, plates, side } = buses;
         let Scratch {
             lane: buf,
             gains,
@@ -752,10 +789,14 @@ impl Song {
             edged,
             send: sent,
             wet,
+            spread,
+            unturned,
         } = scratch;
         let end = self.played + n;
-        sent.clear();
-        sent.resize(n, 0.0);
+        for sum in [&mut *sent, &mut *spread, &mut *unturned] {
+            sum.clear();
+            sum.resize(n, 0.0);
+        }
         let rain = *self.automation.rain();
         let hit = |at: usize| rain::hit(rain.at(at));
         let unity = |_: usize| 1.0;
@@ -810,24 +851,44 @@ impl Song {
                     *s += send * x;
                 }
             }
+            if let Some(width) = widener::width(lane) {
+                for (s, x) in spread.iter_mut().zip(buf.iter()) {
+                    *s += width * x;
+                }
+            }
+            let room = self.chains[i].side().iter().zip(gains.iter());
+            for (s, (x, gain)) in unturned.iter_mut().zip(room) {
+                *s += x * gain;
+            }
         }
+        // the side dips with its lanes: its widener rings far shorter than
+        // the duck's release, so unlike the plate's tail it fills no dip in
+        self.widener.process(spread, unturned);
         self.plate_return
             .process(sent, self.played, self.present[Lane::Drums as usize], wet);
-        for (sum, wet) in plates.iter_mut().zip(wet.iter()) {
-            for (s, x) in sum.iter_mut().zip(wet) {
-                *s += x;
-            }
+        let [left, right] = &*wet;
+        let mid_and_side = plates.iter_mut().zip(unturned.iter_mut());
+        for ((mid, s), (l, r)) in mid_and_side.zip(left.iter().zip(right)) {
+            *mid += l.midpoint(*r);
+            *s += (l - r) / 2.0;
+        }
+        self.shifter.process(unturned);
+        for (s, x) in side.iter_mut().zip(unturned.iter()) {
+            *s += x;
         }
         self.played = end;
     }
 
     /// Whether the song has played out: past its last bar, every tail taken
-    /// and every chain and its plate at rest, so all it can add is silence.
+    /// and every chain, its plate, its widener and its shifter at rest, so
+    /// all it can add is silence.
     fn at_rest(&self) -> bool {
         self.played >= self.window.len
             && self.rings.iter().all(|ring| ring.0.is_empty())
             && self.chains.iter().all(|chain| chain.at_rest(self.played))
             && self.plate_return.plate.at_rest()
+            && self.widener.at_rest()
+            && self.shifter.at_rest()
     }
 }
 
@@ -1011,6 +1072,22 @@ mod tests {
     /// A phrase of the playing song at `sr`, in frames.
     fn phrase_len(run: &Schedule, sr: u32) -> usize {
         samples_at(run.playing().expect("a song plays").phrase_secs(), sr)
+    }
+
+    /// The lanes' sum on frame `k` of `sums`, each at its `gain`, summed in
+    /// `Lane::ALL` order, as a song sums them.
+    fn summed(gain: fn(Lane) -> Option<f64>, sums: &[Vec<f64>; LANES], k: usize) -> f64 {
+        (Lane::ALL.iter().zip(sums))
+            .filter_map(|(&lane, sum)| gain(lane).map(|g| g * sum[k]))
+            .fold(0.0, |s, x| s + x)
+    }
+
+    /// The side a song's widener and shifter, built with it, play of `spread`.
+    fn turned(spread: &[f64], sr: u32) -> Vec<f64> {
+        let mut side = vec![0.0; spread.len()];
+        Widener::new(sr).process(spread, &mut side);
+        Shifter::new(sr).process(&mut side);
+        side
     }
 
     #[test]
@@ -1198,15 +1275,10 @@ mod tests {
             )
         });
         let to = empty.window.bars[bars];
-        let (mut sums, mut buf) = (std::array::from_fn(|_| Vec::new()), Scratch::new());
+        let (mut buses, mut buf) = (Buses::new(), Scratch::new());
         for song in [&mut empty, &mut moderate] {
             while song.played < to {
-                song.play(
-                    &mut sums,
-                    &mut [Vec::new(), Vec::new()],
-                    &mut buf,
-                    BLOCK.min(to - song.played),
-                );
+                song.play(&mut buses, &mut buf, BLOCK.min(to - song.played));
             }
         }
         assert!(!empty.present[drums()] && moderate.present[drums()]);
@@ -1367,9 +1439,9 @@ mod tests {
         let seed = 6;
         let [mut dry, mut wet] = [0.0, 1.0]
             .map(|rain| plain_song(seed, 0, Controls::default().with_rain(rain), SAMPLE_RATE));
-        let (mut sums, mut buf) = (std::array::from_fn(|_| Vec::new()), Scratch::new());
+        let (mut buses, mut buf) = (Buses::new(), Scratch::new());
         for song in [&mut dry, &mut wet] {
-            song.play(&mut sums, &mut [Vec::new(), Vec::new()], &mut buf, BLOCK);
+            song.play(&mut buses, &mut buf, BLOCK);
         }
         let [dry, wet] =
             [&dry, &wet].map(|song| song.rings[drums()].0.iter().copied().collect::<Vec<f32>>());
@@ -1542,26 +1614,120 @@ mod tests {
     fn the_plate_answers_the_pads_first_chord_only_after_its_pre_delay() {
         // the pad strikes on the song's first frame, before any other wet lane
         let (seed, c) = (2, Controls::default());
-        let (mut run, mut plate) = (
-            Schedule::plain(seed, 0, SAMPLE_RATE),
-            [Vec::new(), Vec::new()],
-        );
+        let (mut run, mut plate) = (Schedule::plain(seed, 0, SAMPLE_RATE), Vec::new());
         run.start_song(c);
         let phrase = phrase_len(&run, SAMPLE_RATE);
-        while plate[0].len() < phrase {
+        while plate.len() < phrase {
             run.play(BLOCK);
-            for (side, got) in plate.iter_mut().zip(run.returned()) {
-                side.extend_from_slice(got);
-            }
+            plate.extend_from_slice(run.returned());
         }
-        let first = plate
-            .iter()
-            .filter_map(|side| side.iter().position(|&x| x != 0.0))
-            .min();
+        let first = plate.iter().position(|&x| x != 0.0);
         let earliest = samples_at(super::plate::PLATE_PREDELAY_S, SAMPLE_RATE);
         assert!(
             first.is_some_and(|f| f >= earliest),
             "the plate answered at {first:?}, before {earliest}"
+        );
+    }
+
+    #[test]
+    fn the_side_is_the_widened_lanes_and_the_plates_side_turned() {
+        let (seed, c, sr) = (2, Controls::default(), SAMPLE_RATE);
+        let mut run = Schedule::plain(seed, 0, sr);
+        // the room's own side muted, so the rest is the whole side
+        let mut levels = UNITY;
+        levels[index(Lane::Texture)] = 0.0;
+        run.start_song_at(c, levels);
+        let phrase = phrase_len(&run, sr);
+        let (mut spread, mut sent, mut side) = (Vec::new(), Vec::new(), Vec::new());
+        while side.len() < phrase {
+            run.play(BLOCK.min(phrase - side.len()));
+            let frames = 0..run.side().len();
+            spread.extend((frames.clone()).map(|k| summed(widener::width, run.sums(), k)));
+            sent.extend(frames.map(|k| summed(plate::send, run.sums(), k)));
+            side.extend_from_slice(run.side());
+        }
+        // the same song's parts, unplayed
+        let mut parts = plain_song(seed, 0, c, sr);
+        let (mut want, mut wet) = (vec![0.0; phrase], [Vec::new(), Vec::new()]);
+        parts.widener.process(&spread, &mut want);
+        parts.plate_return.process(&sent, 0, true, &mut wet);
+        let mut plate_peak = 0.0f64;
+        for (s, (l, r)) in want.iter_mut().zip(wet[0].iter().zip(&wet[1])) {
+            let plate = (l - r) / 2.0;
+            plate_peak = plate_peak.max(plate.abs());
+            *s += plate;
+        }
+        assert!(
+            spread.iter().any(|&x| x != 0.0) && plate_peak > 0.0,
+            "no lane plays wide or no plate answers, so nothing proves the side"
+        );
+        parts.shifter.process(&mut want);
+        let diff = (side.iter().zip(&want)).position(|(g, w)| g.to_bits() != w.to_bits());
+        assert_eq!(diff, None, "the first frame of the side that differs");
+    }
+
+    #[test]
+    fn the_rooms_side_plays_at_the_textures_gain() {
+        let (seed, c, sr) = (2, Controls::default(), SAMPLE_RATE);
+        let sides = [1.0, 0.5].map(|gain| {
+            let mut levels = [0.0; LANES];
+            levels[Lane::Texture as usize] = gain;
+            let mut run = Schedule::plain(seed, 0, sr);
+            run.start_song_at(c, levels);
+            let phrase = phrase_len(&run, sr);
+            let mut side = Vec::new();
+            while side.len() < phrase {
+                run.play(BLOCK.min(phrase - side.len()));
+                side.extend_from_slice(run.side());
+            }
+            side
+        });
+        assert!(
+            sides[0].iter().any(|&x| x != 0.0),
+            "the room plays no side, so nothing proves its gain"
+        );
+        let diff = (sides[0].iter().zip(&sides[1]))
+            .position(|(full, half)| (full * 0.5).to_bits() != half.to_bits());
+        assert_eq!(diff, None, "the first frame the half-level side isn't half");
+    }
+
+    /// The room plays a side of its own, so nothing its bed sounds reaches
+    /// the side: a pop on the bed, against the same song without it.
+    #[test]
+    fn the_beds_sound_never_reaches_the_side() {
+        let (sr, texture) = (SAMPLE_RATE, index(Lane::Texture));
+        let mut levels = [0.0; LANES];
+        levels[texture] = 1.0;
+        let len = samples_at(2.0, sr);
+        let play = |pop: bool| {
+            let mut song = plain_song(2, 0, Controls::default(), sr).at_levels(levels);
+            if pop {
+                song.rings[texture].add(len / 2, &[1.0], 1.0);
+            }
+            let (mut bed, mut side) = (Vec::new(), Vec::new());
+            let (mut buses, mut buf) = (Buses::new(), Scratch::new());
+            while side.len() < len {
+                let n = BLOCK.min(len - side.len());
+                buses.reset(n);
+                song.play(&mut buses, &mut buf, n);
+                bed.extend_from_slice(&buses.sums[texture]);
+                side.extend_from_slice(&buses.side);
+            }
+            (bed, side)
+        };
+        let ((bed, side), (popped, popped_side)) = (play(false), play(true));
+        assert_ne!(
+            bed, popped,
+            "the pop never sounds, so nothing proves the side"
+        );
+        assert!(
+            side.iter().any(|&x| x != 0.0),
+            "the room plays no side, so nothing proves it its own"
+        );
+        let diff = (side.iter().zip(&popped_side)).position(|(a, b)| a.to_bits() != b.to_bits());
+        assert_eq!(
+            diff, None,
+            "the first frame of the side the bed's pop reaches"
         );
     }
 
@@ -1579,7 +1745,7 @@ mod tests {
         let mut run = Schedule::new(seed, 0, sr);
         let mut first = Song::new(seed, 0, c, sr).at_levels(levels[0]);
         let mut second = Song::new(seed, 1, c, sr).at_levels(levels[1]);
-        let mut buf = Scratch::new();
+        let (mut alone, mut buf) = (Buses::new(), Scratch::new());
         // through song 1's first phrase, past every tail of song 0
         let span = first.window.len + samples_at(second.score.phrase_secs(), sr);
         let mut at = 0;
@@ -1589,28 +1755,29 @@ mod tests {
                 run.start_song_at(c, levels.next().expect("two songs start"));
             }
             let n = run.song_left().min(BLOCK);
-            let mut alone: [Vec<f64>; LANES] = std::array::from_fn(|_| vec![0.0; n]);
-            let mut plates: [Vec<f64>; 2] = std::array::from_fn(|_| vec![0.0; n]);
+            alone.reset(n);
             // as the run sums them: the playing song, then the fading one,
             // which plays here past its rest rather than being dropped
             if at >= first.window.len {
-                second.play(&mut alone, &mut plates, &mut buf, n);
+                second.play(&mut alone, &mut buf, n);
             }
-            first.play(&mut alone, &mut plates, &mut buf, n);
+            first.play(&mut alone, &mut buf, n);
             run.play(n);
-            let returned = run.returned().iter().zip(&plates).enumerate();
-            for (side, (got, want)) in returned {
-                let diff = got
-                    .iter()
-                    .zip(want)
-                    .position(|(g, w)| g.to_bits() != w.to_bits());
-                assert_eq!(
-                    diff.map(|i| at + i),
-                    None,
-                    "the plates' side {side}: the first frame that differs"
-                );
-            }
-            for ((lane, got), want) in Lane::ALL.iter().zip(run.sums()).zip(&alone) {
+            let diff =
+                (run.side().iter().zip(&alone.side)).position(|(g, w)| g.to_bits() != w.to_bits());
+            assert_eq!(
+                diff.map(|i| at + i),
+                None,
+                "the side: the first frame that differs"
+            );
+            let diff = (run.returned().iter().zip(&alone.plates))
+                .position(|(g, w)| g.to_bits() != w.to_bits());
+            assert_eq!(
+                diff.map(|i| at + i),
+                None,
+                "the plates: the first frame that differs"
+            );
+            for ((lane, got), want) in Lane::ALL.iter().zip(run.sums()).zip(&alone.sums) {
                 let diff = got
                     .iter()
                     .zip(want)
@@ -1636,12 +1803,13 @@ mod tests {
         let mut song = plain_song(4, 0, night, sr).at_levels(UNITY);
         let phrase = samples_at(song.score.phrase_secs(), sr);
         let texture = Lane::ALL.iter().position(|&l| l == Lane::Texture).unwrap();
-        let (mut bed, mut buf) = (Vec::with_capacity(phrase), Scratch::new());
+        let (mut bed, mut buses, mut buf) =
+            (Vec::with_capacity(phrase), Buses::new(), Scratch::new());
         while bed.len() < phrase {
             let n = BLOCK.min(phrase - bed.len());
-            let mut sums: [Vec<f64>; LANES] = std::array::from_fn(|_| vec![0.0; n]);
-            song.play(&mut sums, &mut [vec![0.0; n], vec![0.0; n]], &mut buf, n);
-            bed.extend_from_slice(&sums[texture]);
+            buses.reset(n);
+            song.play(&mut buses, &mut buf, n);
+            bed.extend_from_slice(&buses.sums[texture]);
         }
         let window = samples_at(0.05, sr);
         let energy = |from: usize| bed[from..from + window].iter().map(|v| v * v).sum::<f64>();
@@ -1695,13 +1863,14 @@ mod tests {
 
     /// `song`'s lanes from its first frame to `to`, each at its own level.
     fn play_to(song: &mut Song, to: usize) -> [Vec<f64>; LANES] {
-        let (mut lanes, mut buf): ([Vec<f64>; LANES], _) = Default::default();
+        let (mut lanes, mut buses, mut buf): ([Vec<f64>; LANES], _, _) =
+            (Default::default(), Buses::new(), Scratch::new());
         while song.played < to {
             let n = BLOCK.min(to - song.played);
-            let mut sums: [Vec<f64>; LANES] = std::array::from_fn(|_| vec![0.0; n]);
-            song.play(&mut sums, &mut [vec![0.0; n], vec![0.0; n]], &mut buf, n);
-            for (lane, sum) in lanes.iter_mut().zip(sums) {
-                lane.extend(sum);
+            buses.reset(n);
+            song.play(&mut buses, &mut buf, n);
+            for (lane, sum) in lanes.iter_mut().zip(&buses.sums) {
+                lane.extend_from_slice(sum);
             }
         }
         lanes
@@ -1954,9 +2123,10 @@ mod tests {
         }
     }
 
-    /// The plate's return dips with its lanes, or its tail fills their dip
-    /// back in: a kick off the bar line, against the plate at the same frames
-    /// with the drums absent.
+    /// The plate's return dips with its lanes, its mid and its side, or its
+    /// tail fills their dip back in: a kick off the bar line, against the
+    /// plate at the same frames with the drums absent, the room's side muted
+    /// and the widened lanes' taken out, so the plate's is the side left.
     #[test]
     fn the_plate_return_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
@@ -1969,24 +2139,33 @@ mod tests {
                 .find(|&kick| kick > bar && kick % bar > bar / 4)
                 .expect("a kick off the bar line");
             let end = kick + samples_at(0.05, sr);
-            let (mut left, mut buf) = (Vec::with_capacity(end), Scratch::new());
-            while left.len() < end {
-                let n = BLOCK.min(end - left.len());
-                let mut sums: [Vec<f64>; LANES] = std::array::from_fn(|_| vec![0.0; n]);
-                let mut plates = [vec![0.0; n], vec![0.0; n]];
-                song.play(&mut sums, &mut plates, &mut buf, n);
-                left.extend_from_slice(&plates[0]);
+            let (mut mid, mut side, mut spread) = (Vec::new(), Vec::new(), Vec::new());
+            let (mut buses, mut buf) = (Buses::new(), Scratch::new());
+            while mid.len() < end {
+                let n = BLOCK.min(end - mid.len());
+                buses.reset(n);
+                song.play(&mut buses, &mut buf, n);
+                mid.extend_from_slice(&buses.plates);
+                side.extend_from_slice(&buses.side);
+                spread.extend((0..n).map(|k| summed(widener::width, &buses.sums, k)));
             }
-            (left, kick)
+            for (s, lanes) in side.iter_mut().zip(turned(&spread, sr)) {
+                *s -= lanes;
+            }
+            ([mid, side], kick)
         };
-        let (ducked, kick) = play(UNITY);
-        let mut unbeaten = UNITY;
+        let mut roomless = UNITY;
+        roomless[index(Lane::Texture)] = 0.0;
+        let (ducked, kick) = play(roomless);
+        let mut unbeaten = roomless;
         unbeaten[index(Lane::Drums)] = 0.0;
         let (free, _) = play(unbeaten);
         let at = kick + samples_at(SIDECHAIN_ATTACK_S, sr);
         let window = samples_at(0.03, sr);
-        let dip = (energy(&ducked[at..at + window]) / energy(&free[at..at + window])).sqrt();
-        assert!(dip < 0.75, "the plate's return must dip: {dip:.3}");
+        for (part, (ducked, free)) in ["mid", "side"].into_iter().zip(ducked.iter().zip(&free)) {
+            let dip = (energy(&ducked[at..at + window]) / energy(&free[at..at + window])).sqrt();
+            assert!(dip < 0.75, "the plate's {part} must dip: {dip:.3}");
+        }
     }
 
     /// What lofi's tools take for a lane and its plate return at unity is the
@@ -2003,24 +2182,20 @@ mod tests {
             for seed in 0..4 {
                 let mut song = Song::new(seed, 0, c, sr);
                 let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
-                let (mut lanes, mut plate): ([Vec<f64>; LANES], [Vec<f64>; 2]) = Default::default();
-                let mut scratch = Scratch::new();
+                let (mut lanes, mut plate): ([Vec<f64>; LANES], Vec<f64>) = Default::default();
+                let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
                 while song.played < to {
                     let n = BLOCK.min(to - song.played);
-                    let mut sums: [Vec<f64>; LANES] = std::array::from_fn(|_| vec![0.0; n]);
-                    let mut plates = [vec![0.0; n], vec![0.0; n]];
-                    song.play(&mut sums, &mut plates, &mut scratch, n);
-                    for (all, step) in lanes
-                        .iter_mut()
-                        .chain(&mut plate)
-                        .zip(sums.into_iter().chain(plates))
-                    {
-                        all.extend(step);
+                    buses.reset(n);
+                    song.play(&mut buses, &mut scratch, n);
+                    for (all, step) in lanes.iter_mut().zip(&buses.sums) {
+                        all.extend_from_slice(step);
                     }
+                    plate.extend_from_slice(&buses.plates);
                 }
-                let peak = plate.iter().flatten().fold(0.0_f64, |m, x| m.max(x.abs()));
+                let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
                 assert!(peak > 0.0, "seed {seed}: a plate that sounds");
-                let mut summed = [vec![0.0; to], vec![0.0; to]];
+                let mut summed = vec![0.0; to];
                 for lane in Lane::ALL {
                     let Some(send) = plate::send(lane) else {
                         continue;
@@ -2033,20 +2208,16 @@ mod tests {
                         "seed {seed}: {} as the song plays it",
                         lane.name()
                     );
-                    for (n, frame) in wet.iter().enumerate() {
-                        for (side, x) in summed.iter_mut().zip(frame) {
-                            side[n] += send * f64::from(*x);
-                        }
+                    for (sum, x) in summed.iter_mut().zip(wet) {
+                        *sum += send * f64::from(x);
                     }
                 }
                 // each return the tools hear is rounded to f32
-                for (want, got) in plate.iter().zip(&summed) {
-                    for (n, (s, t)) in want.iter().zip(got).enumerate() {
-                        assert!(
-                            (s - t).abs() < 1e-5 * peak,
-                            "intensity {intensity}, seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
-                        );
-                    }
+                for (n, (s, t)) in plate.iter().zip(&summed).enumerate() {
+                    assert!(
+                        (s - t).abs() < 1e-5 * peak,
+                        "intensity {intensity}, seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
+                    );
                 }
             }
         }
@@ -2154,7 +2325,7 @@ mod tests {
     /// on, latching `c` at every latch frame it reaches, as a `Performance`
     /// asked for `c` does.
     fn corners(song: &mut Song, to: usize, c: Controls) -> Vec<(usize, [Option<f32>; LANES])> {
-        let (mut sums, mut buf): ([Vec<f64>; LANES], _) = Default::default();
+        let (mut buses, mut buf) = (Buses::new(), Scratch::new());
         let mut out = Vec::new();
         while song.played < to {
             if song.next_latch() == Some(song.played) {
@@ -2162,11 +2333,8 @@ mod tests {
             }
             let next = song.next_latch().unwrap_or(to).min(to);
             let n = COEFF_BLOCK.min(next - song.played);
-            for sum in &mut sums {
-                sum.clear();
-                sum.resize(n, 0.0);
-            }
-            song.play(&mut sums, &mut [vec![0.0; n], vec![0.0; n]], &mut buf, n);
+            buses.reset(n);
+            song.play(&mut buses, &mut buf, n);
             out.push((song.played, song.chains.each_ref().map(Chain::tuned_hz)));
         }
         out

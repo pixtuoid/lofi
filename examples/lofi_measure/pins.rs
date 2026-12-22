@@ -158,5 +158,5 @@ fn unity_gap(seed: u64, controls: Controls, lane: Lane) -> f64 {
     let phrase = audition::samples_at(score.phrase_secs(), SAMPLE_RATE);
     let (dry, wet) = audition::lane_and_return(seed, 0, controls, lane, 2 * phrase);
     let second = phrase..2 * phrase;
-    mono_lufs(&dry[second.clone()]) - mono_lufs(&audition::fold(&wet)[second])
+    mono_lufs(&dry[second.clone()]) - mono_lufs(&wet[second])
 }
