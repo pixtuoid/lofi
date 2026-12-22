@@ -1317,10 +1317,13 @@ mod tests {
     }
 
     /// The strongest line in `buf`'s mean spectrum: a bin's power, summed
-    /// over `buf`'s whole frames of 2¹⁶, in dB over the median of the bins
-    /// within 10 Hz of it.
+    /// over `buf`'s whole `FRAME`s, in dB over the median of the bins within
+    /// `REACH_HZ` of it.
     fn line_db(buf: &[f32], sr: u32) -> f64 {
         const FRAME: usize = 1 << 16;
+        // wide enough that a line leaves the median alone, narrow enough that
+        // the bed's own slope does (opinion)
+        const REACH_HZ: f64 = 10.0;
         let mut power = vec![0.0f64; FRAME / 2];
         for frame in buf.as_chunks::<FRAME>().0 {
             let (re, im) = crate::audition::transform(frame);
@@ -1328,7 +1331,7 @@ mod tests {
                 *p += r * r + i * i;
             }
         }
-        let reach = (10.0 * FRAME as f64 / f64::from(sr)).round() as usize;
+        let reach = (REACH_HZ * FRAME as f64 / f64::from(sr)).round() as usize;
         (reach..FRAME / 2 - reach)
             .map(|k| {
                 let median = crate::audition::median(power[k - reach..=k + reach].to_vec());
