@@ -574,8 +574,9 @@ fn strike(buf: &mut [f32], strike: Strike, midi: u8, vel: f32, sr: u32) {
     }
 }
 
-/// The piano's strings' stiffness, their inharmonicity coefficient `B`: the
-/// worked example of <https://en.wikipedia.org/wiki/Piano_acoustics#Inharmonicity>,
+/// The piano's strings' stiffness, their inharmonicity coefficient `B` in a
+/// partial's `f_n = n f₀ √(1 + Bn²)`: the worked example of
+/// <https://en.wikipedia.org/wiki/Piano_acoustics#Inharmonicity_coefficient_and_quantitative_explanation_of_the_Railsback_curve>,
 /// one value across the register, where a real piano's rises away from its
 /// middle (opinion: the comp plays near the middle).
 const PIANO_B: f32 = 5e-4;
@@ -590,9 +591,8 @@ const PIANO_FELT_P: f32 = 4.3;
 /// The corner of the hammer's filter at full velocity, fitted to the levels
 /// of the 2nd to 4th partials in the hiphop references' piano stems' lone
 /// notes, at those notes' pitches and the middle of the comp's velocities: a
-/// corner in hertz, whatever the key, darkens a higher note as theirs darken.
-/// [`PIANO_FALL_DB_S`] is fitted with it so the comp's piano takes' bands
-/// fall as the stems' do (the PR that added the piano holds the fit).
+/// corner in hertz, whatever the key, darkens a higher note as theirs darken
+/// (the PR that added the piano holds the fit).
 const PIANO_HAMMER_HZ: f32 = 570.0;
 /// The quietest partial a note sounds, as its hammer's gain re its
 /// fundamental's: a partial forty dB down is lost under the lane's other
@@ -600,11 +600,12 @@ const PIANO_HAMMER_HZ: f32 = 570.0;
 const PIANO_FLOOR: f32 = 0.01;
 /// What a partial's prompt sound loses a second, the string's
 /// "frequency-independent" loss "R₀"
-/// (<https://ccrma.stanford.edu/~jos/pasp/Piano_String_Wave_Equation.html>).
-/// Its loss that "increases with frequency", "R₂", is left out: fitted
-/// beside this one, it sped the highest partial a comp note sounds over
-/// [`PIANO_FLOOR`] by about a ninth, short of a fall a listener tells apart
-/// (opinion: the bound the voices' falls tests hold).
+/// (<https://ccrma.stanford.edu/~jos/pasp/Piano_String_Wave_Equation.html>),
+/// fitted with [`PIANO_HAMMER_HZ`] so the comp's piano takes' bands fall as
+/// the stems' do. Its loss that "increases with frequency", "R₂", is left
+/// out: fitted beside this one, it sped the highest partial a comp note
+/// sounds over [`PIANO_FLOOR`] by about a ninth, short of a fall a listener
+/// tells apart (opinion: the bound the voices' falls tests hold).
 const PIANO_FALL_DB_S: f32 = -12.5;
 /// Each partial's aftersound, the slower of the two modes a struck unison
 /// rings in (<https://ccrma.stanford.edu/~jos/pasp/Coupled_Strings.html>):
@@ -651,11 +652,10 @@ pub(super) fn piano_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
 
 /// The note `(midi, vel)`'s partials, as `(hz, level)`, up to the last its
 /// hammer leaves over [`PIANO_FLOOR`], far under the Nyquist frequency on any
-/// key a comp plays: each stretched by the strings' stiffness
-/// (`f_n = n f₀ √(1 + Bn²)`,
-/// <https://en.wikipedia.org/wiki/Piano_acoustics#Inharmonicity>), and at the
-/// level a blow at [`PIANO_STRIKE_AT`] gives it, `sin(nπβ)`: the n-th mode's
-/// share of the velocity a narrow hammer imparts there to a string at rest
+/// key a comp plays: each stretched by the strings' stiffness ([`PIANO_B`]),
+/// and at the level a blow at [`PIANO_STRIKE_AT`] gives it, `sin(nπβ)`: the
+/// n-th mode's share of the velocity a narrow hammer imparts there to a
+/// string at rest
 /// (<https://ccrma.stanford.edu/~jos/pasp/Ideal_Struck_String.html>), whose
 /// displacement is `1/n` of it and slopes `n` times as steeply at the bridge,
 /// so the force there keeps no `n`. The hammer's filter takes its gain re the
@@ -1372,10 +1372,8 @@ mod tests {
     }
 
     /// A piano's strings are stiff, so its partials stretch sharp of the
-    /// harmonics, the n-th to `n f0 √(1 + B n²)`
-    /// (<https://en.wikipedia.org/wiki/Piano_acoustics#Inharmonicity>): its
-    /// 6th peaks within a cent of there, a fifteenth of its stretch from the
-    /// harmonic.
+    /// harmonics, as [`PIANO_B`] sets: its 6th peaks within a cent of there, a
+    /// fifteenth of its stretch from the harmonic.
     #[test]
     fn a_piano_partial_sounds_stretched_by_its_strings_stiffness() {
         const C3: u8 = 48;
