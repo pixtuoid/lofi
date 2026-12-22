@@ -77,8 +77,7 @@ pub(crate) enum Instrument {
     EpVel,
     /// Plucked-string lead ("nylon" family).
     Pluck,
-    /// Plucked tine — inharmonic cantilever overtones + a resonator-body
-    /// thump.
+    /// Plucked tine.
     Kalimba,
     /// Struck bar — double-octave tuned partials with the fan tremolo baked
     /// in.
@@ -184,8 +183,8 @@ pub(super) const GEN_LOOP_BARS: usize = 8;
 const STATEMENT_BARS: usize = 4;
 
 /// Bars the lead sings before its line comes round: a statement and its
-/// answer, which opens on the statement's first notes, as a period's
-/// antecedent and consequent each begin "with the same basic motif"
+/// answer, which begin alike ([`QUOTE_NOTES`]), as a period's antecedent and
+/// consequent each begin "with the same basic motif"
 /// (<https://en.wikipedia.org/wiki/Period_(music)>).
 const PERIOD_BARS: usize = 2 * STATEMENT_BARS;
 
@@ -364,9 +363,9 @@ pub(crate) enum Grooves {
 pub(crate) enum BassStyle {
     /// A line under each bar's chord, [`bass_line`]'s.
     Line(BassLine),
-    /// A pedal, "a sustained tone, typically in the bass", on the tonic, where
-    /// pedals "are usually" (<https://en.wikipedia.org/wiki/Pedal_point>):
-    /// the key's tonic held through every bar, whatever its chord.
+    /// A pedal, "a sustained tone, typically in the bass", "usually on either
+    /// the tonic or the dominant" (<https://en.wikipedia.org/wiki/Pedal_point>):
+    /// the key's tonic, held through every bar, whatever its chord.
     Pedal,
 }
 
@@ -828,7 +827,8 @@ const DROP_P: f32 = 0.10;
 /// a beat each, in the statement's first and third bars.
 const FALLBACK_STATEMENT: [(usize, f32); 2] = [(0, 1.0), (2, 2.0)];
 
-/// The statement's first notes, which the answer opens by quoting.
+/// How many of the statement's first bar's notes, at most, the answer's first
+/// bar opens by quoting: as many as both bars sing.
 const QUOTE_NOTES: usize = 2;
 /// The answer's peak, in the bar after the quote.
 const PEAK_BAR: usize = STATEMENT_BARS + 1;
@@ -864,9 +864,11 @@ const LEAD_ACCENT: Spread = Spread {
 /// in order, that applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Role {
-    /// The answer opens on the statement's opening notes.
+    /// The answer's opening quote of the statement, at most [`QUOTE_NOTES`]
+    /// long.
     Quote,
-    /// The period's last note returns near the opening, onto a chord tone.
+    /// The period's last bar's last note returns near the opening, onto a chord
+    /// tone.
     Close,
     /// The answer's peak: a lift onto a chord tone.
     Peak,
