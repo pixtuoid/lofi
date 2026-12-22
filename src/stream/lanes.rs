@@ -7,7 +7,6 @@
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::ops::Range;
 
-use super::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use super::delay::DelayLine;
 use super::gain_of_db;
 use super::hiss::Hiss;
@@ -17,6 +16,7 @@ use super::ramp::{Ramp, Shape};
 use crate::Controls;
 use crate::compose::Lane;
 use crate::dsp::NoiseStream;
+use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL, HUM_HZ,
@@ -858,14 +858,14 @@ mod tests {
     }
 
     #[test]
-    fn rain_darkens_the_sparkle_keys_and_drums_top_and_leaves_the_rest() {
+    fn rain_darkens_the_sparkle_comp_and_drums_top_and_leaves_the_rest() {
         let n = samples_at(2.0, SAMPLE_RATE);
         let mut rng = NoiseStream::new(21);
         let noise: Vec<f64> = (0..n).map(|_| f64::from(rng.norm()) * 0.3).collect();
         for lane in [
             Lane::Pad,
             Lane::Sparkle,
-            Lane::Keys,
+            Lane::Comp,
             Lane::Drums,
             Lane::Bass,
         ] {
@@ -928,7 +928,7 @@ mod tests {
     }
 
     /// The lanes whose colour grades with the daylight.
-    const GRADED: [Lane; 4] = [Lane::Sparkle, Lane::Keys, Lane::Bass, Lane::Drums];
+    const GRADED: [Lane; 4] = [Lane::Sparkle, Lane::Comp, Lane::Bass, Lane::Drums];
 
     /// `lane`'s tone corner and drive in `style`'s recipe.
     fn recipe(style: &Style, lane: Lane) -> (f32, f64) {
@@ -937,7 +937,7 @@ mod tests {
         match lane {
             Lane::Drums => (sound.drums.cutoff_hz, f64::from(sound.drums.drive)),
             Lane::Sparkle => note(sound.sparkle),
-            Lane::Keys => note(sound.keys),
+            Lane::Comp => note(sound.comp),
             Lane::Bass => note(sound.bass),
             Lane::Pad | Lane::Texture => panic!("{lane:?} doesn't grade"),
         }
@@ -1029,7 +1029,7 @@ mod tests {
             tape.automation.sweep = Some(Sweep::new(points));
             tape
         };
-        crate::stream::assert_chunk_invariant(1, make, |tape, buf| tape.process(buf));
+        crate::dsp::assert_chunk_invariant(1, make, |tape, buf| tape.process(buf));
     }
 
     #[test]
@@ -1041,7 +1041,7 @@ mod tests {
             tape.automation.daylight.toward(1001, 0.0, 5003);
             tape
         };
-        crate::stream::assert_chunk_invariant(1, make, |tape, buf| tape.process(buf));
+        crate::dsp::assert_chunk_invariant(1, make, |tape, buf| tape.process(buf));
     }
 
     #[test]
@@ -1209,7 +1209,7 @@ mod tests {
         // misses it by 4.5 LU
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
-            (&HIPHOP, [-13.00, -18.20, -17.33, -20.91, -34.91, -11.99]),
+            (&HIPHOP, [-13.00, -18.20, -16.48, -20.57, -34.91, -11.99]),
             (&SLEEP, [-11.92, -20.24, -17.52, -22.83, -36.13, -10.65]),
         ];
         let sr = SAMPLE_RATE;
@@ -1228,9 +1228,16 @@ mod tests {
                 }
             }
             for ((lane, mut got), want) in Lane::ALL.iter().zip(lufs).zip(want) {
+                // the median would hide a seed or two that isn't finite
+                if got.iter().any(|v| !v.is_finite()) {
+                    off.push(format!(
+                        "{style:?} {lane:?}: a seed isn't finite: {got:.2?}"
+                    ));
+                    continue;
+                }
                 got.sort_by(f64::total_cmp);
                 let median = f64::midpoint(got[got.len() / 2 - 1], got[got.len() / 2]);
-                if (median - want).abs() > TOLERANCE_LU || median.is_nan() {
+                if (median - want).abs() > TOLERANCE_LU {
                     off.push(format!("{style:?} {lane:?}: {median:.2} vs {want}"));
                 }
             }

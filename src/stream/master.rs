@@ -20,10 +20,10 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
         // the bed of an empty room, and under the beat at the working tiers
         Lane::Pad => [0.75, 0.45, 0.40],
         // a melodic layer at every tier, as lofi tracks carry one (Fields-Meyer
-        // 2025, pp.117-118): under the keys, and a little more where "busy
+        // 2025, pp.117-118): under the comp, and a little more where "busy
         // adds" (docs/phase0-ratification.md); the levels are opinion
         Lane::Sparkle => [0.70, 0.50, 0.55],
-        Lane::Keys => [0.0, 0.60, 0.70],
+        Lane::Comp => [0.0, 0.60, 0.70],
         Lane::Drums => {
             [0.0, 0.65, 0.80].map(|gain| gain * gain_of_db(f64::from(DRUMS_LIFT_DB)) as f32)
         }
@@ -31,7 +31,7 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
         // and crackle were inaudible
         Lane::Texture => [0.78, 0.84, 0.78],
         // never 0, and rising where the pad's falls: the lane must hold up
-        // once the drums, the keys and pixtuoid's typing enter
+        // once the drums, the comp and pixtuoid's typing enter
         Lane::Bass => {
             [0.60, 0.70, 0.75].map(|gain| gain * gain_of_db(f64::from(BASS_TRIM_DB)) as f32)
         }
@@ -227,15 +227,15 @@ impl Ceiling {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dsp::assert_chunk_invariant;
     use crate::dsp::{NoiseStream, SAMPLE_RATE};
-    use crate::stream::assert_chunk_invariant;
 
     #[test]
     fn a_lane_rests_at_its_nearest_playing_tier() {
         let [empty, moderate, busy] = TIER_INTENSITIES;
         for (lane, intensity, want) in [
             (Lane::Drums, empty, lane_gain(Lane::Drums, moderate)),
-            (Lane::Keys, empty, lane_gain(Lane::Keys, moderate)),
+            (Lane::Comp, empty, lane_gain(Lane::Comp, moderate)),
             (Lane::Pad, busy, lane_gain(Lane::Pad, busy)),
         ] {
             assert_eq!(

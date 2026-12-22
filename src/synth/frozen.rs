@@ -59,9 +59,9 @@ pub(crate) fn stem_sparkle() -> Vec<f32> {
     events_stem_voiced(loop_s, &events, r.cutoff_hz, r.peak, ep_pluck).buf
 }
 
-pub(crate) fn stem_keys() -> Vec<f32> {
-    let r = HIPHOP.sound.keys;
-    let events = anchor_events(&score::KEYS_SCORE, score::DAY_KEYS_DUR);
+pub(crate) fn stem_comp() -> Vec<f32> {
+    let r = HIPHOP.sound.comp;
+    let events = anchor_events(&score::COMP_SCORE, score::DAY_COMP_DUR);
     events_stem_voiced(score::loop_secs(), &events, r.cutoff_hz, r.peak, ep_pluck).buf
 }
 
@@ -151,14 +151,14 @@ fn night_part(part: &Part<'_>, rng: &mut NoiseStream) -> Vec<f32> {
     render_part(part, score::night_loop_secs(), rng).buf
 }
 
-pub(crate) fn night_keys() -> Vec<f32> {
-    let keys = Part::Notes {
-        events: &score::NIGHT_KEYS,
+pub(crate) fn night_comp() -> Vec<f32> {
+    let comp = Part::Notes {
+        events: &score::NIGHT_COMP,
         voice: ep_pluck_vel,
-        recipe: |sound| sound.keys,
+        recipe: |sound| sound.comp,
         sound: &SLEEP.sound,
     };
-    night_part(&keys, &mut NoiseStream::new(0))
+    night_part(&comp, &mut NoiseStream::new(0))
 }
 
 pub(crate) fn night_sparkle() -> Vec<f32> {
@@ -220,14 +220,14 @@ pub(super) fn day_take_sparkle(take: &score::DayTake) -> Vec<f32> {
     day_take_part(take, &sparkle, &mut NoiseStream::new(0))
 }
 
-pub(super) fn day_take_keys(take: &score::DayTake) -> Vec<f32> {
-    let keys = Part::Notes {
-        events: take.keys,
+pub(super) fn day_take_comp(take: &score::DayTake) -> Vec<f32> {
+    let comp = Part::Notes {
+        events: take.comp,
         voice: ep_pluck_vel,
-        recipe: |sound| sound.keys,
+        recipe: |sound| sound.comp,
         sound: &HIPHOP.sound,
     };
-    day_take_part(take, &keys, &mut NoiseStream::new(0))
+    day_take_part(take, &comp, &mut NoiseStream::new(0))
 }
 
 pub(super) fn day_take_drums(take: &score::DayTake, rng: &mut NoiseStream) -> Vec<f32> {
@@ -275,8 +275,8 @@ mod tests {
                 &[(250.0, 500.0, 0.313), (500.0, 1000.0, 0.641)],
             ),
             (
-                "keys",
-                stem_keys(),
+                "comp",
+                stem_comp(),
                 350.1,
                 &[(125.0, 250.0, 0.312), (250.0, 500.0, 0.542)],
             ),
@@ -324,7 +324,7 @@ mod tests {
         let n = stem_pad().len();
         assert_eq!(n, n_samples(score::loop_secs()));
         assert_eq!(stem_sparkle().len(), n);
-        assert_eq!(stem_keys().len(), n);
+        assert_eq!(stem_comp().len(), n);
         assert_eq!(stem_drums(&mut NoiseStream::new(4)).len(), n);
     }
 
@@ -352,8 +352,8 @@ mod tests {
                 &[(250.0, 500.0, 0.527), (500.0, 1000.0, 0.449)],
             ),
             (
-                "night_keys",
-                night_keys(),
+                "night_comp",
+                night_comp(),
                 209.2,
                 &[(125.0, 250.0, 0.729), (250.0, 500.0, 0.253)],
             ),
@@ -400,8 +400,8 @@ mod tests {
                 &[(250.0, 500.0, 0.312), (500.0, 1000.0, 0.659)],
             ),
             (
-                "day2_keys",
-                day_take_keys(&score::DAY2),
+                "day2_comp",
+                day_take_comp(&score::DAY2),
                 355.6,
                 &[(125.0, 250.0, 0.323), (250.0, 500.0, 0.556)],
             ),
@@ -425,8 +425,8 @@ mod tests {
                 &[(250.0, 500.0, 0.218), (500.0, 1000.0, 0.751)],
             ),
             (
-                "day3_keys",
-                day_take_keys(&score::DAY3),
+                "day3_comp",
+                day_take_comp(&score::DAY3),
                 303.7,
                 &[(125.0, 250.0, 0.404), (250.0, 500.0, 0.558)],
             ),
@@ -474,7 +474,7 @@ mod tests {
             let n = day_take_pad(take).len();
             assert_eq!(n, n_samples(take.loop_secs()));
             assert_eq!(day_take_sparkle(take).len(), n);
-            assert_eq!(day_take_keys(take).len(), n);
+            assert_eq!(day_take_comp(take).len(), n);
             assert_eq!(day_take_drums(take, &mut NoiseStream::new(4)).len(), n);
             assert_ne!(n, n_samples(score::loop_secs()));
             assert_ne!(n, n_samples(score::night_loop_secs()));
@@ -492,7 +492,7 @@ mod tests {
         let n = night_pad().len();
         assert_eq!(n, n_samples(score::night_loop_secs()));
         assert_eq!(night_sparkle().len(), n);
-        assert_eq!(night_keys().len(), n);
+        assert_eq!(night_comp().len(), n);
         assert_eq!(night_drums(&mut NoiseStream::new(4)).len(), n);
         assert_eq!(night_texture(&mut NoiseStream::new(4)).len(), n);
         assert_ne!(n, n_samples(score::loop_secs()));
