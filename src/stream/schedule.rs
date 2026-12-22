@@ -114,7 +114,7 @@ pub fn song_bars(seed: u64, k: u64) -> usize {
 /// plate, dipping under its kicks as it does playing, with the lane alone
 /// sending. The plate is linear, so the wet lanes' returns at their sends sum
 /// to the song's. The return's side cancels on the fold the tools read.
-pub fn lane_and_return(
+pub(crate) fn lane_and_return(
     seed: u64,
     k: u64,
     controls: Controls,
@@ -608,7 +608,6 @@ impl Song {
     /// `score` played as `form` at `sr`, as the song seeded `seed`, which
     /// seeds its noise, its first bar latching `controls`.
     fn of(score: Score, form: Form, seed: u64, controls: Controls, sr: u32) -> Self {
-        let style = score.style;
         let window = Window::new(&score, &form, sr);
         let len = window.len;
         let mut noise = NoiseStream::new(seed);
@@ -626,21 +625,10 @@ impl Song {
             .collect();
         let level_ramp = samples_at(LEVEL_RAMP_BEATS * score.beat_s(), sr);
         let automation = Automation::new(controls, sweep(&form, &window, level_ramp));
-        // a chain reads its lane's recipe, which no chair moves; the room's
-        // forks its side's noise after the crackle's, so it moves none of
-        // theirs
-        let chains = Lane::ALL.map(|lane| {
-            Chain::new(
-                style,
-                lane,
-                &part(&score, lane, Chair::First),
-                len,
-                &kicks,
-                &automation,
-                &mut noise,
-                sr,
-            )
-        });
+        // the room's chain forks its side's noise after the cues' and the
+        // crackle's, so it moves none of their draws
+        let chains = Lane::ALL
+            .map(|lane| Chain::new(&score, lane, len, &kicks, &automation, &mut noise, sr));
         let present = Lane::ALL.map(|lane| lane_gain(lane, controls.intensity) > 0.0);
         let levels = Lane::ALL
             .map(|lane| Ramp::held(f64::from(resting_gain(lane, controls.intensity)), Shape::Db));
