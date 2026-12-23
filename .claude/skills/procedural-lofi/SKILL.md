@@ -175,11 +175,12 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
-| a style's tempo, harmony lean (`major_share`), lead register and density, comping, bass, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
+| a style's tempo, harmony lean (`major_share`), lead register and density, comping, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
 | the guitar's part (hand shapes, strum, pick) | `compose::guitar`'s rules and consts; its strum share and chances: `style.rs` |
 | the piano's part (the left hand's shell, the right hand's reach) | `compose::piano`'s rules and consts; its fills: `style.rs` |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
-| groove feel                | `HIPHOP_GROOVES` / `SLEEP_GROOVE` templates + the swing consts |
+| the drums' part (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; its shares, chances and gains: `style.rs`'s `DrumPart`s |
+| the bass's part (figures, tones, pickups, register, velocity) | `compose::bass`' consts; its chances and lag: `style.rs`'s `BassPart`s |
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
 | lane gains, mix level      | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |

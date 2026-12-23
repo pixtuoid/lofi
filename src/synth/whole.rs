@@ -467,11 +467,11 @@ mod tests {
         assert!(top < 0.001, "HF must die past the 6.5k rolloff: {top:.5}");
     }
 
-    /// The tape adds little to a line's own 3rd harmonic, so the bass lane
+    /// The tape adds little to the bass's own 3rd harmonic, so its lane
     /// sounds what its voice is fitted to: the shared drive's tanh wrote a 3rd
     /// of its own over it.
     #[test]
-    fn a_lines_tape_adds_little_third() {
+    fn the_bass_lanes_tape_adds_little_third() {
         const A1: u8 = 33;
         const DUR_S: f32 = 2.0;
         let f = crate::synth::midi_freq(f32::from(A1));

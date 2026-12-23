@@ -408,6 +408,83 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_send_enters_both_halves_through_the_input_diffusers() {
+        // Table 1's "input diffusion 1" on Fig. 1's first two lattices, its
+        // 2 on the last two: `(length, coefficient)`
+        let lattices = [(142.0, 0.75), (107.0, 0.75), (379.0, 0.625), (277.0, 0.625)];
+        let sr = SAMPLE_RATE;
+        let mut plate = Plate::new(sr);
+        let raw: Vec<[f64; 2]> = (0..sr / 10)
+            .map(|n| plate.step(f64::from(u8::from(n == 0))))
+            .collect();
+        for side in 0..2 {
+            // the side's first tap to hear the send, on one half's first delay
+            let (_, back, _) = plate.taps[side][0];
+            let start = samples_at(PLATE_PREDELAY_S, sr) + back;
+            assert!(
+                raw[..start].iter().all(|x| x[side] == 0.0),
+                "side {side} answers before frame {start}"
+            );
+            // a lattice passes `-g` at once and `1 - g²` its length later, and
+            // the half's own `+g` at once: each sign the opposite of Fig. 1's
+            let at_once = lattices.iter().map(|&(_, g)| -g).product::<f64>();
+            let echoes = lattices.map(|(len, g)| (scaled(len, sr), at_once / -g * (1.0 - g * g)));
+            for (after, want) in std::iter::once((0, at_once)).chain(echoes) {
+                let got = raw[start + after][side] / (TAP_GAIN * DECAY_DIFFUSION_1);
+                assert!(
+                    (got - want).abs() < 1e-12,
+                    "side {side}, {after} frames in: {got}, not {want}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn each_half_feeds_the_other_through_its_modulated_diffuser() {
+        let sr = SAMPLE_RATE;
+        let excursion = EXCURSION * f64::from(sr) / DATTORRO_HZ;
+        for (from, line) in [(0, TankLine::LeftDelay2), (1, TankLine::RightDelay2)] {
+            let mut plate = Plate::new(sr);
+            plate.impulse_into = Some(line);
+            // the impulse leaves half `from` for the other, whose first delay
+            // is output `from`'s first tap
+            let leaves = scaled(HALVES[from][3], sr);
+            let len = scaled(HALVES[1 - from][0], sr);
+            let (_, back, _) = plate.taps[from][0];
+            // short of any later tap
+            let heard = leaves..leaves + 2 * len;
+            let raw: Vec<f64> = (0..heard.end + back)
+                .map(|_| plate.step(0.0)[from])
+                .collect();
+            let mut diffuser = Allpass::new(len, excursion);
+            for n in heard {
+                let fed = if n == leaves { plate.decay } else { 0.0 };
+                let turn = crate::stream::phase(LFO_HZ, n as u64, sr);
+                let stretch = excursion * [turn.sin(), turn.cos()][1 - from];
+                let want = TAP_GAIN * diffuser.step_stretched(fed, -DECAY_DIFFUSION_1, stretch);
+                assert_eq!(raw[n + back], want, "from half {from}, frame {n}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_second_decay_diffusers_take_table_1s_coefficient() {
+        let sr = SAMPLE_RATE;
+        for (half, line) in [(0, TankLine::LeftDiffuser2), (1, TankLine::RightDiffuser2)] {
+            let mut plate = Plate::new(sr);
+            plate.impulse_into = Some(line);
+            // what a lattice stores leaves it its length later at `1 - g²`,
+            // for the half's last delay, which output `half` taps last
+            let (_, back, sign) = plate.taps[half][6];
+            let at = scaled(HALVES[half][2], sr) + back;
+            let raw: Vec<f64> = (0..=at).map(|_| plate.step(0.0)[half]).collect();
+            // "decay + 0.15, floor = 0.25, ceiling = 0.50"
+            let g = (plate.decay + 0.15).clamp(0.25, 0.5);
+            assert_eq!(raw[at], TAP_GAIN * sign * (1.0 - g * g), "half {half}");
+        }
+    }
+
     /// The time a band of `ir` takes to fall 60 dB, from its Schroeder
     /// integral's −5 to −25 dB, tripled.
     fn t60(ir: &[f64], sr: u32) -> f64 {
@@ -521,25 +598,6 @@ mod tests {
         assert!(
             (-0.1..=0.5).contains(&rho),
             "the return's channels correlate at {rho:.3}"
-        );
-    }
-
-    #[test]
-    fn nothing_returns_before_a_send_and_its_pre_delay() {
-        let sr = SAMPLE_RATE;
-        let at = 1000;
-        let mut send = vec![0.0; at];
-        send.push(1.0);
-        let out = returned(&mut Plate::new(sr), &send, at + samples_at(1.0, sr));
-        let first = out
-            .iter()
-            .map(|side| side.iter().position(|&x| x != 0.0))
-            .min()
-            .flatten();
-        let earliest = at + samples_at(PLATE_PREDELAY_S, sr);
-        assert!(
-            first.is_some_and(|f| f >= earliest),
-            "the plate answered at {first:?}, before {earliest}"
         );
     }
 }

@@ -760,6 +760,8 @@ impl Room {
 
 #[cfg(test)]
 mod tests {
+    use std::f64::consts::PI;
+
     use super::*;
     use crate::Controls;
     use crate::compose::{DrumKind, Hit, Kit, spans_a_form};
@@ -982,15 +984,10 @@ mod tests {
             }
             let tape = graded_tape(&HIPHOP, lane, 1.0);
             let grade = tape.tape.grade().expect("the lane grades");
-            let (corners, mut drives): (Vec<f32>, Vec<f64>) = (0..=16)
+            let (corners, drives): (Vec<f32>, Vec<f64>) = (0..=16)
                 .map(|i| f64::from(i) / 16.0)
                 .map(|t| (grade.corner_hz(t), grade.drive(t)))
                 .unzip();
-            // a line's drive falls by day, where its voice sounds its own
-            // harmonics
-            if drives.first() > drives.last() {
-                drives.reverse();
-            }
             assert!(
                 corners.is_sorted_by(|a, b| a < b) && drives.is_sorted(),
                 "{lane:?} grades out of order: {corners:?} {drives:?}"
@@ -1158,6 +1155,49 @@ mod tests {
         assert!(tilt > 1.5, "the tilt must lift the top: {tilt:.2} dB");
     }
 
+    /// Each of [`WARPS`] bends a held tone's pitch by its deviation, at its
+    /// rate.
+    #[test]
+    fn a_held_tone_wows_and_flutters() {
+        // whole periods to a window, so the drive's harmonics cancel out of
+        // the phase it reads
+        const PERIOD: usize = 20;
+        const WINDOW: usize = 20 * PERIOD;
+        // opinion: a sixth of the shallowest pair's deviation, so a tape
+        // without that pair strays past it
+        let shallowest = WARPS.iter().map(|&(_, dev)| dev).fold(f32::MAX, f32::min);
+        let within = f64::from(shallowest) / 6.0;
+        let per_frame = TAU / PERIOD as f64;
+        let mut buf: Vec<f64> = (0..samples_at(2.0 / WOW.0, SAMPLE_RATE))
+            .map(|n| 0.1 * (per_frame * n as f64).sin())
+            .collect();
+        tape(&HIPHOP, Lane::Drums, Controls::default()).process(&mut buf);
+        // how far the tone's phase leads the input's over each window
+        let phases: Vec<f64> = (buf.as_chunks::<WINDOW>().0.iter())
+            .map(|window| {
+                let (sin, cos) = (window.iter().enumerate()).fold((0.0, 0.0), |(s, c), (n, x)| {
+                    let (sin, cos) = (per_frame * n as f64).sin_cos();
+                    (s + x * sin, c + x * cos)
+                });
+                f64::atan2(cos, sin)
+            })
+            .collect();
+        // past the first window, where the filters are still filling
+        let off: Vec<String> = (phases.windows(2).enumerate().skip(1))
+            .filter_map(|(k, pair)| {
+                let step = (pair[1] - pair[0] + PI).rem_euclid(TAU) - PI;
+                let bend = step / (per_frame * WINDOW as f64);
+                let t = ((k + 1) * WINDOW) as f64 / f64::from(SAMPLE_RATE);
+                let want: f64 = (WARPS.iter())
+                    .map(|&(hz, dev)| f64::from(dev) * (TAU * f64::from(hz) * t).cos())
+                    .sum();
+                ((bend - want).abs() >= within)
+                    .then(|| format!("{t:.3} s: bent {bend:.5}, not {want:.5}"))
+            })
+            .collect();
+        assert!(off.is_empty(), "the tape's pitch strays: {off:#?}");
+    }
+
     #[test]
     fn the_song_clock_keeps_its_precision_past_2_24_frames() {
         // 2²⁴ frames is f32's last exact integer, under three minutes at 96 kHz
@@ -1279,8 +1319,8 @@ mod tests {
         // misses it by 4.5 LU
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
-            (&HIPHOP, [-13.00, -18.20, -16.20, -19.60, -35.52, -13.62]),
-            (&SLEEP, [-11.92, -20.24, -17.52, -20.77, -37.01, -10.65]),
+            (&HIPHOP, [-13.05, -18.28, -16.22, -19.31, -35.52, -14.57]),
+            (&SLEEP, [-11.93, -20.28, -17.45, -20.52, -37.04, -14.40]),
         ];
         let sr = SAMPLE_RATE;
         let mut off = Vec::new();

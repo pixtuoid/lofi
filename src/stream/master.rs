@@ -38,9 +38,10 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
     }
 }
 
-/// How far under pixtuoid's tier gains the bass plays: what holds its share of
-/// the mix's gated loudness since its window rose (`compose`'s `BASS_LOW`).
-/// Opinion, sized by the measurement in the commit that set it.
+/// How far under pixtuoid's tier gains the bass plays. Opinion, sized to hold
+/// its share of the mix's gated loudness when its window rose to G1, by the
+/// measurement in the commit that set it, and kept as the window came down
+/// (`compose`'s `BASS_LOW`).
 pub(crate) const BASS_TRIM_DB: f32 = -1.5;
 
 /// How far over its stem's peak the drums play: toward LOFI-BIBLE.md §3's stem
@@ -80,6 +81,8 @@ pub(crate) fn resting_gain(lane: Lane, intensity: f32) -> f32 {
 /// sample peaks: a true peak needs oversampling, so a peak between two samples
 /// can still pass it.
 const CEILING_DBFS: f32 = -1.0;
+// a sample past full scale is past what `Frame` promises
+const _: () = assert!(CEILING_DBFS <= 0.0);
 
 /// How far ahead the limiter looks: how late the mix plays, and how long the
 /// gain takes to fall to a peak's need. Opinion: [Luff]'s example.

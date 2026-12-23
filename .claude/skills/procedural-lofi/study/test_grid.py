@@ -12,7 +12,6 @@ from grid import STEPS, has_kit, likeness, placed, placement, without_grid
 
 # beats a second apart from a downbeat at 0, two bars of them
 BEATS = [float(t) for t in range(9)]
-NEAR_S = 0.05
 
 
 class Placed(unittest.TestCase):
@@ -36,26 +35,28 @@ class Placed(unittest.TestCase):
 
 class Placement(unittest.TestCase):
     def test_each_start_counts_on_a_beat_an_off_eighth_or_neither(self):
-        made = placement([0.0, 1.5, 2.25, 3.0], BEATS, [], NEAR_S, 1)
+        made = placement([0.0, 1.5, 2.25, 3.0], BEATS, [], 1)
         self.assertEqual((made["on_beat_share"], made["off_eighth_share"]), (0.5, 0.25))
 
     def test_the_steps_are_onsets_a_bar_on_each_16th(self):
-        made = placement([0.0, 4.0, 1.5], BEATS, [], NEAR_S, 2)
+        made = placement([0.0, 4.0, 1.5], BEATS, [], 2)
         self.assertEqual(len(made["steps"]), STEPS)
         self.assertEqual((made["steps"][0], made["steps"][6], sum(made["steps"])), (1.0, 0.5, 1.5))
 
-    def test_a_start_is_with_a_kick_only_nearer_than_near_s(self):
-        made = placement([0.0, 1.0, 2.0, 3.0], BEATS, [0.01, 1.2, 2.049], NEAR_S, 1)
-        self.assertEqual(made["with_kick_share"], 0.5)
+    def test_a_start_is_with_a_kick_nearer_than_half_a_16th(self):
+        starts, kicks = [0.0, 1.0, 2.0, 3.0], [0.01, 1.2, 2.12]
+        self.assertEqual(placement(starts, BEATS, kicks, 1)["with_kick_share"], 0.5)
+        slower = [2 * beat for beat in BEATS]
+        self.assertEqual(placement(starts, slower, kicks, 1)["with_kick_share"], 0.75)
 
     def test_no_kick_puts_no_start_with_one(self):
-        self.assertEqual(placement([0.0, 1.0], BEATS, [], NEAR_S, 1)["with_kick_share"], 0.0)
+        self.assertEqual(placement([0.0, 1.0], BEATS, [], 1)["with_kick_share"], 0.0)
 
     def test_starts_all_off_the_grid_have_no_shares(self):
-        made = placement([-1.0, 9.0], BEATS, [], NEAR_S, 1)
+        made = placement([-1.0, 9.0], BEATS, [], 1)
         self.assertIsNone(made["on_beat_share"])
         self.assertIsNone(made["off_eighth_share"])
-
+        self.assertIsNone(made["with_kick_share"])
 
 
 class Likeness(unittest.TestCase):
