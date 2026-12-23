@@ -23,11 +23,11 @@ const KNOT_S: f64 = 0.5;
 /// 3/2, so no swing bends the pitch past 3.2 times [`WOW_RMS`].
 const WOW_S: f64 = WOW_RMS * KNOT_S * 3.0 / SQRT_2;
 
-/// The flutter's rate and its pitch deviation: a sine, since a capstan turns
-/// at one rate (opinion).
+/// The flutter's rate and its peak pitch deviation: a sine, since a capstan
+/// turns at one rate (opinion).
 const FLUTTER_HZ: f64 = 8.0;
-pub(crate) const FLUTTER: f64 = 0.0006;
-const FLUTTER_S: f64 = FLUTTER / (TAU * FLUTTER_HZ);
+pub(crate) const FLUTTER_PEAK: f64 = 0.0006;
+const FLUTTER_S: f64 = FLUTTER_PEAK / (TAU * FLUTTER_HZ);
 
 /// One tape's wow and flutter: a pure function of the time, so neither how the
 /// frames are chunked nor the song before moves it.
@@ -110,7 +110,7 @@ mod tests {
         let flutter = 2.0 * power(&pitch, READS, FLUTTER_HZ).sqrt() / n;
         let square = pitch.iter().map(|p| p * p).sum::<f64>() / n;
         let wow = (square - flutter * flutter / 2.0).sqrt();
-        for (name, got, want) in [("wow", wow, WOW_RMS), ("flutter", flutter, FLUTTER)] {
+        for (name, got, want) in [("wow", wow, WOW_RMS), ("flutter", flutter, FLUTTER_PEAK)] {
             // opinion: over how far an hour's draws stray
             assert!(
                 (got / want - 1.0).abs() < 0.03,

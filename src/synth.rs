@@ -74,7 +74,7 @@ pub(crate) use whole::{
 };
 
 #[cfg(test)]
-pub(crate) use wow_flutter::FLUTTER;
+pub(crate) use wow_flutter::FLUTTER_PEAK;
 pub(crate) use wow_flutter::WowFlutter;
 
 /// A level step a listener reads: under a dB is none (opinion).

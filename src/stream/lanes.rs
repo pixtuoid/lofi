@@ -610,7 +610,7 @@ mod tests {
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share};
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
-    use crate::synth::FLUTTER;
+    use crate::synth::FLUTTER_PEAK;
 
     /// A tape played at the level it is given.
     const AS_IT_COMES: Gains = Gains {
@@ -1009,7 +1009,7 @@ mod tests {
         const WINDOW: usize = 20 * PERIOD;
         // opinion: a sixth of the flutter's deviation, the shallower of the two
         // a tape follows
-        const WITHIN: f64 = FLUTTER / 6.0;
+        const WITHIN: f64 = FLUTTER_PEAK / 6.0;
         let per_frame = TAU / PERIOD as f64;
         let mut buf: Vec<f64> = (0..samples_at(4.0, SAMPLE_RATE))
             .map(|n| 0.1 * (per_frame * n as f64).sin())
