@@ -539,7 +539,7 @@ mod tests {
     }
 
     #[test]
-    fn each_styles_tempo_rail_is_lofi_bibles_row() {
+    fn each_styles_songs_span_lofi_bibles_tempo_row() {
         let bible =
             include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
         for ((style, daylight), [lo, hi]) in STYLES.into_iter().zip(BPM_RAILS) {
@@ -549,8 +549,16 @@ mod tests {
                 "LOFI-BIBLE.md no longer reads {rail:?}"
             );
             let controls = pixtuoid_lofi::Controls::default().with_daylight(daylight);
-            let score = audition::song_score(0, 0, controls);
-            assert_eq!(bpm_rail(&score), [lo, hi], "{style}");
+            // enough songs to draw each end's rounded tempo, a half of one of
+            // the 20 and more a style spans
+            let songs = (0..512).map(|seed| audition::song_score(seed, 0, controls));
+            let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);
+            for score in songs {
+                assert_eq!(bpm_rail(&score), [lo, hi], "{style}");
+                slowest = slowest.min(f64::from(score.bpm()));
+                fastest = fastest.max(f64::from(score.bpm()));
+            }
+            assert_eq!([slowest, fastest], [lo, hi], "{style}'s songs");
         }
     }
 

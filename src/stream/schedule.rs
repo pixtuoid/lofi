@@ -2253,18 +2253,19 @@ mod tests {
         }
     }
 
-    /// The first seed whose song 0 under the default controls has a form
-    /// `want` holds.
-    fn seed_where(want: impl Fn(&Form) -> bool) -> u64 {
+    /// The first seed whose song 0 under `c` has a form `want` holds.
+    fn seed_where(c: Controls, want: impl Fn(&Form) -> bool) -> u64 {
         (0..512)
-            .find(|&seed| want(&song_form(seed, 0, Controls::default())))
+            .find(|&seed| want(&song_form(seed, 0, c)))
             .expect("a seed draws the form")
     }
 
     #[test]
     fn an_edge_fades_between_silence_and_the_body_in_even_steps_of_level() {
         let c = Controls::default();
-        let seed = seed_where(|f| f.entry() == Some(Edge::Fade) && f.exit() == Some(Edge::Fade));
+        let seed = seed_where(c, |f| {
+            f.entry() == Some(Edge::Fade) && f.exit() == Some(Edge::Fade)
+        });
         let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
         let (body, outro) = (
             song.window.bars[form.intro()],
@@ -2333,7 +2334,7 @@ mod tests {
     /// its twin with a plain one, both latching as a `Performance` does, and
     /// the frame the body starts on.
     fn filtered_and_open(c: Controls) -> (Song, Song, usize) {
-        let seed = seed_where(|f| f.entry() == Some(Edge::Filter));
+        let seed = seed_where(c, |f| f.entry() == Some(Edge::Filter));
         let form = song_form(seed, 0, c);
         let open = form.clone().with_edges(None, form.exit());
         let filtered = Song::new(seed, 0, c, SAMPLE_RATE);
@@ -2412,7 +2413,7 @@ mod tests {
     #[test]
     fn the_dip_closes_and_reopens_within_a_beat() {
         let c = Controls::default();
-        let seed = seed_where(|f| f.dip().is_some());
+        let seed = seed_where(c, |f| f.dip().is_some());
         let mut song = Song::new(seed, 0, c, SAMPLE_RATE);
         let dip = song_form(seed, 0, c).dip().expect("a dip");
         let beat = samples_at(song.score.beat_s(), SAMPLE_RATE);
@@ -2435,7 +2436,9 @@ mod tests {
     #[test]
     fn every_lane_plays_through_the_edges_but_the_room() {
         let c = Controls::default();
-        let seed = seed_where(|f| f.entry() == Some(Edge::Fade) && f.exit() == Some(Edge::Fade));
+        let seed = seed_where(c, |f| {
+            f.entry() == Some(Edge::Fade) && f.exit() == Some(Edge::Fade)
+        });
         let form = song_form(seed, 0, c);
         let mut faded = Song::new(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
         let plain = form.with_edges(None, None);
@@ -2461,7 +2464,7 @@ mod tests {
     #[test]
     fn a_fade_out_leaves_its_tails_silent() {
         let c = Controls::default();
-        let seed = seed_where(|f| f.exit() == Some(Edge::Fade));
+        let seed = seed_where(c, |f| f.exit() == Some(Edge::Fade));
         let form = song_form(seed, 0, c);
         let mut faded = Song::new(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
         let plain_exit = form.clone().with_edges(form.entry(), None);

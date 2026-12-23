@@ -336,7 +336,8 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
 pub(crate) struct Writing {
     pub(crate) harmony: HarmonyStyle,
     /// LOFI-BIBLE's measured tempo, in beats per minute, drawn once a song and
-    /// rounded.
+    /// rounded: a uniform draw as wide as twice its playlist's interquartile
+    /// range has its playlist's quartiles.
     pub(crate) bpm: Spread,
     pub(crate) lead: LeadStyle,
     /// The parts its songs' comps draw from, each with its weight: a comp's

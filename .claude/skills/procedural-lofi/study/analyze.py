@@ -47,9 +47,9 @@ TEMPO_AGREES = 0.08
 # the tempo prior a beat grid is checked against: `librosa.feature.tempo`'s
 # default, log-normal over log2 of the tempo
 # (https://github.com/librosa/librosa/blob/1.1.0/librosa/feature/rhythm.py#L527),
-# so its width is in octaves, centred on LOFI-BIBLE.md's BPM centre; the width
-# is the one that agreed most with the hand hints it replaced, as the commit
-# that set it records
+# so its width is in octaves; centred for every style on the literature's 74-80
+# in LOFI-BIBLE.md's BPM row; the width is the one that agreed most with the
+# hand hints it replaced, as the commit that set it records
 PRIOR_BPM = 77.0
 PRIOR_OCTAVES = 0.5
 # Krumhansl & Kessler's key profiles

@@ -231,12 +231,12 @@ pub(crate) static HIPHOP: Style = Style {
         bed: Bed::Free,
     },
     staging: [
-        [0.1376, 0.7424],
-        [1.0414, 0.5369],
-        [0.5689, 0.7984],
-        [0.5398, 0.5610],
+        [0.1385, 0.7417],
+        [1.0560, 0.5385],
+        [0.5710, 0.8019],
+        [0.5397, 0.5600],
         [3.2154, 0.5857],
-        [1.1600, 0.7798],
+        [1.1600, 0.7814],
     ],
 };
 
@@ -303,10 +303,6 @@ pub(crate) static SLEEP: Style = Style {
         },
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
-        // the lead plays wherever its keys play: the lead-stem read behind
-        // hiphop's can't read this playlist's (LOFI-BIBLE R11), and the judge
-        // scores this lead ahead of hiphop's entries and rests (the PR that
-        // set these holds the run)
         form: FormStyle {
             // its playlist's tracks, counted (LOFI-BIBLE R11)
             phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],
@@ -316,6 +312,10 @@ pub(crate) static SLEEP: Style = Style {
                 (&[Layer::Drums], 5),
                 (&[], 18),
             ],
+            // the lead plays wherever its keys play: the lead-stem read behind
+            // hiphop's can't read this playlist's (LOFI-BIBLE R11), and the
+            // judge scores this lead ahead of one with hiphop's lead entries
+            // and lead rests (the PR that set these two holds the run)
             lead_entries: &[(LeadEntry::Intro, 1)],
             lead_rest_p: 0.0,
         },
@@ -358,12 +358,12 @@ pub(crate) static SLEEP: Style = Style {
         bed: Bed::Breathing,
     },
     staging: [
-        [0.2049, 0.7833],
-        [1.1510, 0.5543],
-        [1.0453, 0.6983],
-        [0.9768, 0.5434],
-        [3.0836, 0.6021],
-        [1.1590, 0.7793],
+        [0.2016, 0.7874],
+        [1.1648, 0.5548],
+        [1.0480, 0.6978],
+        [0.9773, 0.5436],
+        [3.0822, 0.6026],
+        [1.1590, 0.7798],
     ],
 };
 

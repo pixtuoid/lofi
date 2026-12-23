@@ -3,9 +3,9 @@
 //! edges fade or filter. Its plan is one a listener can follow, the
 //! playlists' own (LOFI-BIBLE R11): the keys alone, the band, a rest once the
 //! loop has come round, the band back, the keys alone. The weights are their
-//! tracks' counts; a layer only ever drops out over the loop, and a hand-off
-//! only picks which of its score's comps plays, so a form adds nothing to
-//! the music.
+//! tracks' counts, but where a const or a style says otherwise; a layer only
+//! ever drops out over the loop, and a hand-off only picks which of its
+//! score's comps plays, so a form adds nothing to the music.
 
 use std::fmt;
 use std::num::NonZeroUsize;
@@ -13,8 +13,8 @@ use std::ops::Range;
 
 use super::{Chair, GEN_LOOP_BARS, Lane, Stage, chance, kind};
 
-/// What a form arranges: R11's measured layers, its "keys" band split into
-/// the lead and the comp, which enter and leave apart. The texture is in
+/// What a form arranges: R11's layers, its keys split into the lead and the
+/// comp, which enter and leave apart. The texture is in
 /// none: the room plays every bar of every song and through every edge, which
 /// links one song to the next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -296,9 +296,9 @@ impl Form {
 
     /// The form a band with no beat plays: its intro's lead with its comp, its
     /// outro as drawn, its body whole, and no edge or dip. A body's rest and
-    /// an edge move a groove; with no beat they thin R11's drums-out band
-    /// further, which the judge's Empty takes heard as worse and the corpus as
-    /// no closer (the figures are in the commit that made this rule). The
+    /// an edge move a groove; with no beat they thin a band already without its
+    /// kit, which the judge's Empty takes heard as worse and the corpus as no
+    /// closer (the figures are in the commit that made this rule). The
     /// lead's entry and its rest thin it the same way, an extension no judge
     /// run has scored apart (opinion). A hand-off thins nothing, so the comp
     /// passes as drawn.
@@ -438,8 +438,7 @@ enum Closing {
     Cold,
 }
 
-/// Bars in a phrase, R11's "8-bar phrase": the body's unit, which its rest
-/// and its dip fall on.
+/// Bars in a phrase: the body's unit, which its rest and its dip fall on.
 pub(crate) const PHRASE_BARS: usize = 8;
 const HALF_PHRASE: usize = PHRASE_BARS / 2;
 
@@ -447,28 +446,22 @@ const HALF_PHRASE: usize = PHRASE_BARS / 2;
 /// it back so long (R11): none, half a phrase, or a phrase and more.
 const INTRO_BARS: [(usize, u32); 3] = [(0, 6), (HALF_PHRASE, 42), (PHRASE_BARS, 108)];
 
-/// Who plays an intro: the corpus's sparse ones with no beat (R11), its keys
-/// in or its bed alone, since no stem holds the pad apart from the keys.
+/// Who plays an intro: the keys, or the pad alone. No stem holds the pad apart
+/// from the keys, so the counts are the archive.org corpus's (R11).
 const INTRO_KINDS: [(Plays, u32); 2] = [(Plays::KEYS, 27), (Plays::BED, 7)];
 
-/// When the bass enters: half a phrase before the kit, with it, or half a
-/// phrase after, each with the playlists' tracks whose bass does (R11).
-const BASS_ENTRIES: [(BassEntry, u32); 3] = [
-    (BassEntry::Before, 24),
-    (BassEntry::With, 109),
-    (BassEntry::After, 20),
+/// How many bars after the kit the bass enters, each with the playlists'
+/// tracks whose bass does (R11).
+const BASS_ENTRIES: [(isize, u32); 3] = [
+    (-(HALF_PHRASE as isize), 24),
+    (0, 109),
+    (HALF_PHRASE as isize, 20),
 ];
 
-#[derive(Clone, Copy)]
-enum BassEntry {
-    Before,
-    With,
-    After,
-}
-
-/// How a song closes, each way with the playlists' tracks that do (R11):
-/// theirs whose kit plays to within two bars of the end are split by whether
-/// they fade there, and the rest of those as the corpus's ends are.
+/// How a song closes, each way with the playlists' tracks that do (R11). A kit
+/// that plays to within two bars of the end fades there in 15 tracks, the
+/// band's row. No stem says how the other 22 end, so the archive.org corpus's
+/// ends split them, 18 ringing out to 4 cold.
 const OUTRO_KINDS: [(Closing, u32); 4] = [
     (Closing::Keys, 119),
     (Closing::RingOut, 18),
@@ -561,11 +554,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let body = intro_bars..intro_bars + phrases * PHRASE_BARS;
     let mut plays = vec![intro_plays; body.start];
     plays.resize(body.end, Plays::ALL);
-    let bass_at = match bass_entry {
-        BassEntry::Before => body.start.saturating_sub(HALF_PHRASE),
-        BassEntry::With => body.start,
-        BassEntry::After => body.start + HALF_PHRASE,
-    };
+    let bass_at = body.start.saturating_add_signed(bass_entry);
     for (bar, plays) in plays.iter_mut().enumerate() {
         plays.set(Layer::Bass, bar >= bass_at);
     }
@@ -614,6 +603,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+    use crate::audition::median;
     use crate::compose::{band, compose, fnv1a};
     use crate::style::{HIPHOP, SLEEP, STYLES, Style};
 
@@ -846,8 +836,8 @@ mod tests {
         );
     }
 
-    /// Sleep's lead never moves apart from its keys (`SLEEP`'s `form` says
-    /// why).
+    /// Sleep's lead never moves apart from its keys (`SLEEP`'s `lead_entries`
+    /// says why).
     #[test]
     fn sleeps_lead_plays_wherever_its_keys_play() {
         for seed in 0..FORMS {
@@ -903,25 +893,11 @@ mod tests {
         }
     }
 
-    /// The value a share `p` of `xs` sits at or under.
-    fn percentile(mut xs: Vec<f32>, p: f32) -> f32 {
-        xs.sort_by(f32::total_cmp);
-        xs[((xs.len() as f32 * p) as usize).min(xs.len() - 1)]
-    }
-
-    fn median(xs: Vec<f32>) -> f32 {
-        percentile(xs, 0.5)
-    }
-
-    fn share(hits: usize, of: usize) -> f32 {
-        hits as f32 / of as f32
-    }
-
     /// The bands are each playlist's quartiles, as LOFI-BIBLE R11 gives them:
     /// a style's median song sits inside its own.
     #[test]
     fn a_styles_median_song_is_laid_out_as_its_playlists_are() {
-        type Row = (&'static str, [f32; 2]);
+        type Row = (&'static str, [f64; 2]);
         let playlists: [(&Style, [Row; 4]); 2] = [
             (
                 &HIPHOP,
@@ -943,20 +919,20 @@ mod tests {
             ),
         ];
         for (style, rows) in playlists {
-            let songs: Vec<[f32; 4]> = (0..FORMS)
+            let songs: Vec<[f64; 4]> = (0..FORMS)
                 .map(|seed| {
                     let (form, bar_s) = (
                         arrange(seed, &style.writing.form),
-                        compose(style, seed).bar_s(),
+                        f64::from(compose(style, seed).bar_s()),
                     );
                     let plays = |layer| {
                         let bars = (0..form.bars()).filter(|&bar| form.plays(bar).has(layer));
-                        100.0 * share(bars.count(), form.bars())
+                        100.0 * bars.count() as f64 / form.bars() as f64
                     };
                     [
-                        form.bars() as f32 * bar_s,
+                        form.bars() as f64 * bar_s,
                         plays(Layer::Drums),
-                        form.intro() as f32 * bar_s,
+                        form.intro() as f64 * bar_s,
                         plays(Layer::Bass),
                     ]
                 })

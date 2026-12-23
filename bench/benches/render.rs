@@ -14,8 +14,9 @@ use pixtuoid_lofi::audition::{Lane, STYLES, Score, Stems, song_score};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
-/// Picked so that their openings leave nothing [`unheard`].
-const SEEDS: [u64; 3] = [1, 4, 8];
+/// Picked so that their openings leave nothing [`unheard`], and of those for
+/// the longest their kits and basses play: a song opens without either.
+const SEEDS: [u64; 3] = [18, 21, 27];
 
 /// How much of a song a run plays, in seconds: short, because CodSpeed runs a
 /// benchmark six times over and counts the last
