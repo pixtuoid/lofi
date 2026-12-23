@@ -1,8 +1,7 @@
 //! Each lane's chain for one song: the whole-lane recipe (`synth`'s lane
-//! recipes, `lofi_post`, `master` and `brighten`) over causal filters,
-//! with fixed gains where a whole lane normalized to its peak. A song's chains
-//! start at rest on its first frame, so how it sounds never depends on the
-//! songs before it.
+//! recipes, `lofi_post`, `master` and `brighten`) over causal filters. A
+//! song's chains start at rest on its first frame, so how it sounds never
+//! depends on the songs before it.
 
 use std::f64::consts::TAU;
 use std::ops::Range;
@@ -17,7 +16,7 @@ use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use crate::dsp::gain_of_db;
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
-    DRIVE, HEAD_BUMP_HZ, HEAD_BUMP_MIX, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S,
+    DRIVE, Gains, HEAD_BUMP_HZ, HEAD_BUMP_MIX, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S,
     SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT, WARPS, part, samples_at, sidechain_gain,
     sidechained,
 };
@@ -50,19 +49,16 @@ pub(crate) const FILTERED_HZ: f32 = 800.0;
 #[derive(Debug)]
 pub(crate) enum Chain {
     Tape(Box<Tape>),
-    /// The tilt alone, and the lane's gain: the crackle is the record's own
-    /// noise, not the music on it, so no tape plays it and no kick ducks it.
-    Crackle {
-        tilt: Tilt,
-        gain: f64,
-    },
+    /// The tilt alone: the crackle is the record's own noise, not the music on
+    /// it, so no tape plays it and no kick ducks it, and a pop holds its level.
+    Crackle(Tilt),
 }
 
 impl Chain {
-    /// `lane`'s chain in a song of `score`'s at `sr`, staged at its
-    /// [`Score::staging`] and picked by its [`part`] as `render_lane` picks its
-    /// whole-lane core, playing under `automation` from its first frame; the
-    /// sidechained lanes duck under each onset in `kicks`.
+    /// `lane`'s chain in a song of `score`'s at `sr`, picked by its [`part`]
+    /// as `render_lane` picks its whole-lane core, at the gains its part
+    /// names, playing under `automation` from its first frame; the sidechained
+    /// lanes duck under each onset in `kicks`.
     pub(crate) fn new(
         score: &Score,
         lane: Lane,
@@ -70,12 +66,11 @@ impl Chain {
         automation: &Automation,
         sr: u32,
     ) -> Self {
-        let gains = score.staging(lane);
         // a chain reads its lane's recipe, which no chair moves
         let part = part(score, lane, Chair::First);
         let darkens = rain::darkens(lane);
         let duck = sidechained(lane).then(|| Duck::new(kicks, sr));
-        let tape = |own, pad, duck| {
+        let tape = |own, pad, gains, duck| {
             Self::Tape(Box::new(Tape::new(
                 own, pad, darkens, gains, duck, automation, sr,
             )))
@@ -87,9 +82,9 @@ impl Chain {
                     corner_hz: pad.cutoff_hz,
                     drive: f64::from(DRIVE),
                 };
-                tape(own, Some(pad), duck)
+                tape(own, Some(pad), pad.gains, duck)
             }
-            Part::Notes { recipe, .. } | Part::Hits { recipe, .. } => {
+            Part::Notes { recipe, sound, .. } | Part::Hits { recipe, sound, .. } => {
                 let [night, day] = Grade::ENDS.map(|style| recipe(&style.sound));
                 tape(
                     Tone::Graded(Grade::new(
@@ -97,13 +92,11 @@ impl Chain {
                         [night.drive, day.drive],
                     )),
                     None,
+                    recipe(sound).gains,
                     duck,
                 )
             }
-            Part::Crackle => Self::Crackle {
-                tilt: Tilt::new(TILT_HZ, f64::from(TILT_LIFT), sr),
-                gain: gains.iter().product(),
-            },
+            Part::Crackle => Self::Crackle(Tilt::new(TILT_HZ, f64::from(TILT_LIFT), sr)),
         }
     }
 
@@ -124,7 +117,7 @@ impl Chain {
     pub(crate) fn tuned_hz(&self) -> Option<f32> {
         match self {
             Self::Tape(tape) => Some(tape.tuned),
-            Self::Crackle { .. } => None,
+            Self::Crackle(_) => None,
         }
     }
 
@@ -141,10 +134,7 @@ impl Chain {
     ) {
         match self {
             Self::Tape(tape) => tape.process(buf, from, automation, drums_present, work),
-            Self::Crackle { tilt, gain } => {
-                tilt.process(buf);
-                buf.iter_mut().for_each(|x| *x *= *gain);
-            }
+            Self::Crackle(tilt) => tilt.process(buf),
         }
     }
 
@@ -152,7 +142,7 @@ impl Chain {
     pub(crate) fn at_rest(&self) -> bool {
         match self {
             Self::Tape(tape) => tape.at_rest(),
-            Self::Crackle { tilt, .. } => tilt.at_rest(),
+            Self::Crackle(tilt) => tilt.at_rest(),
         }
     }
 }
@@ -416,7 +406,7 @@ pub(crate) struct Tape {
     duck: Option<Duck>,
     /// The corner the tone is tuned to.
     tuned: f32,
-    gains: [f64; 2],
+    gains: Gains,
     warp: DelayLine,
     /// Wow and flutter, each `(radians per frame, read-head excursion in
     /// frames)`.
@@ -436,7 +426,7 @@ impl Tape {
         own: Tone,
         pad: Option<PadTone>,
         darkens: bool,
-        gains: [f64; 2],
+        gains: Gains,
         duck: Option<Duck>,
         automation: &Automation,
         sr: u32,
@@ -486,7 +476,7 @@ impl Tape {
         drums_present: bool,
         band: &mut Vec<f64>,
     ) {
-        let [gain_in, gain_out] = self.gains;
+        let Gains { into_tape, out } = self.gains;
         let len = buf.len();
         let sweep = automation.sweep.as_ref();
         for (range, n) in pieces(&self.own, automation, from, len) {
@@ -499,7 +489,7 @@ impl Tape {
             self.tone.process(&mut buf[range]);
         }
         for (n, x) in (from..).zip(buf.iter_mut()) {
-            *x *= self.swell(n) * gain_in;
+            *x *= self.swell(n) * into_tape;
         }
         let (warps, reach) = (self.warps, self.reach);
         self.warp.process(buf, |n| {
@@ -531,7 +521,7 @@ impl Tape {
             false => self.tilt.process(buf),
         }
         for x in buf.iter_mut() {
-            *x *= gain_out;
+            *x *= out;
         }
         if let Some(duck) = &mut self.duck {
             duck.reach(from + len, drums_present);
@@ -631,6 +621,12 @@ mod tests {
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
     use crate::synth::WOW;
+
+    /// A tape played at the level it is given.
+    const AS_IT_COMES: Gains = Gains {
+        into_tape: 1.0,
+        out: 1.0,
+    };
 
     /// A daylight a `style` song is chosen at.
     fn controls(style: &Style) -> Controls {
@@ -966,7 +962,7 @@ mod tests {
                 drive: f64::from(drive),
             };
             let automation = Automation::new(Controls::default(), None);
-            let mut tape = Tape::new(own, None, false, [1.0, 1.0], None, &automation, sr);
+            let mut tape = Tape::new(own, None, false, AS_IT_COMES, None, &automation, sr);
             let mut buf: Vec<f64> = input.iter().map(|&v| f64::from(v)).collect();
             tape.process(&mut buf, 0, &automation, false, &mut Vec::new());
             buf.iter().map(|&v| v as f32).collect()
@@ -1061,7 +1057,7 @@ mod tests {
             drive: f64::from(DRIVE),
         };
         let automation = Automation::new(Controls::default(), None);
-        let tape = Tape::new(own, Some(pad), false, [1.0, 1.0], None, &automation, sr);
+        let tape = Tape::new(own, Some(pad), false, AS_IT_COMES, None, &automation, sr);
         // a step and a half of f32 near 1, so a phase that rounds the other
         // way still passes
         let tolerance = 1.5 * f64::from(f32::EPSILON);
@@ -1165,43 +1161,41 @@ mod tests {
         }
     }
 
+    /// A song's stream and its whole-lane render play one recipe, so each
+    /// lane's first phrase, which no earlier one rings into, reads as loud as
+    /// its whole loop.
     #[test]
     fn every_lane_plays_at_its_whole_lane_level() {
-        // `lofi_measure --pins`' rows: each lane's median gated loudness
-        // over the whole-lane renders whose peak normalizations the staging
-        // stands in for; the tolerance is opinion, and a staging off by 2×
-        // misses it by 4.5 LU
+        // opinion: causal filters in place of brickwalls move a phrase by
+        // less, a bass's the most, at the head bump's edges, and the pad's and
+        // comp's gains missed or taken twice move theirs by more
         const TOLERANCE_LU: f64 = 1.5;
-        let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
-            (&HIPHOP, [-12.97, -18.08, -16.19, -19.62, -38.88, -14.77]),
-            (&SLEEP, [-11.91, -20.42, -17.52, -20.51, -38.85, -14.40]),
-        ];
         let sr = SAMPLE_RATE;
         let mut off = Vec::new();
-        for (style, want) in whole_lane {
-            let mut lufs = vec![Vec::new(); Lane::ALL.len()];
+        for style in crate::style::STYLES {
             for seed in 0..6 {
                 let mut run = Schedule::plain(seed, 0, sr);
                 run.start_song_at(controls(style), UNITY);
-                let phrase = samples_at(run.playing().expect("a song plays").phrase_secs(), sr);
-                // the second phrase, which the first's tails ring into as
-                // every later one does
-                lanes(&mut run, phrase);
-                for (lufs, lane) in lufs.iter_mut().zip(lanes(&mut run, phrase)) {
-                    lufs.push(crate::audition::gated_lufs(&[&lane], sr));
-                }
-            }
-            for ((lane, got), want) in Lane::ALL.iter().zip(lufs).zip(want) {
-                // the median would hide a seed or two that isn't finite
-                if got.iter().any(|v| !v.is_finite()) {
-                    off.push(format!(
-                        "{style:?} {lane:?}: a seed isn't finite: {got:.2?}"
-                    ));
-                    continue;
-                }
-                let median = crate::audition::median(got);
-                if (median - want).abs() > TOLERANCE_LU {
-                    off.push(format!("{style:?} {lane:?}: {median:.2} vs {want}"));
+                let score = run.playing().expect("a song plays").clone();
+                let phrase = samples_at(score.phrase_secs(), sr);
+                for (lane, stream) in Lane::ALL.into_iter().zip(lanes(&mut run, phrase)) {
+                    // a few pops, which each engine draws for itself
+                    // (`the_crackle_plays_at_its_whole_lane_level`)
+                    if lane == Lane::Texture {
+                        continue;
+                    }
+                    let mut noise = NoiseStream::new(seed);
+                    let whole = crate::synth::render_lane(&score, lane, &mut noise);
+                    let [stream, whole] =
+                        [stream, whole].map(|b| crate::audition::gated_lufs(&[&b], sr));
+                    // a silent phrase reads −∞ and a broken one NaN, neither of
+                    // which a bound alone fails
+                    let gap = (stream - whole).abs();
+                    if !gap.is_finite() || gap > TOLERANCE_LU {
+                        off.push(format!(
+                            "{style:?} seed {seed} {lane:?}: {stream:.2} for {whole:.2}"
+                        ));
+                    }
                 }
             }
         }
@@ -1209,8 +1203,8 @@ mod tests {
     }
 
     /// The texture holds the crackle alone, so between two pops it plays
-    /// nothing: the owner turned down a hum, then a hiss, under the music
-    /// (LOFI-BIBLE.md §3, Texture).
+    /// nothing: the owner had a hum, then a hiss, taken out from under the
+    /// music (LOFI-BIBLE.md §3, Texture).
     #[test]
     fn the_texture_is_silent_between_its_pops() {
         let sr = SAMPLE_RATE;

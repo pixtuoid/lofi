@@ -13,8 +13,11 @@ pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 /// Each lane's gain at each of [`TIER_INTENSITIES`]: pixtuoid's `TierGain`s,
 /// moved here from
 /// <https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mod.rs#L98-L107>,
-/// but the lead's at the working tiers, the pad's and drums' there to
-/// LOFI-BIBLE.md §3's stem shares, and the bass's under [`BASS_TRIM_DB`].
+/// but the lead's at the working tiers, and the pad's and drums' there to
+/// LOFI-BIBLE.md §3's stem shares. They say how a lane's level moves with the
+/// intensity. How loud a style sounds the lane is its recipe's
+/// [`Gains`](crate::synth::Gains), or the level each of the crackle's pops
+/// ([`crackle_pop`](crate::synth::crackle_pop)) draws.
 fn tier_gains(lane: Lane) -> [f32; 3] {
     match lane {
         // the bed of an empty room, and under the beat at the working tiers
@@ -24,31 +27,15 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
         // adds" (docs/phase0-ratification.md); the levels are opinion
         Lane::Sparkle => [0.70, 0.50, 0.55],
         Lane::Comp => [0.0, 0.60, 0.70],
-        Lane::Drums => {
-            [0.0, 0.65, 0.80].map(|gain| gain * gain_of_db(f64::from(DRUMS_LIFT_DB)) as f32)
-        }
+        Lane::Drums => [0.0, 0.65, 0.80],
         // far past the Phase-0 ratification: at its ratified level the crackle
         // was inaudible
         Lane::Texture => [0.78, 0.84, 0.78],
         // never 0, and rising where the pad's falls: the lane must hold up
         // once the drums, the comp and pixtuoid's typing enter
-        Lane::Bass => {
-            [0.60, 0.70, 0.75].map(|gain| gain * gain_of_db(f64::from(BASS_TRIM_DB)) as f32)
-        }
+        Lane::Bass => [0.60, 0.70, 0.75],
     }
 }
-
-/// How far under pixtuoid's tier gains the bass plays. Opinion, sized to hold
-/// its share of the mix's gated loudness when its window rose to G1, by the
-/// measurement in the commit that set it, and kept as the window came down
-/// (`compose`'s `BASS_LOW`).
-pub(crate) const BASS_TRIM_DB: f32 = -1.5;
-
-/// How far over its stem's peak the drums play: toward LOFI-BIBLE.md §3's stem
-/// share, which no gain under unity reaches from a stem normalized to its
-/// peak, and as far as a take at
-/// [`TARGET_LUFS`](crate::audition::TARGET_LUFS) keeps from clipping.
-pub(crate) const DRUMS_LIFT_DB: f32 = 4.5;
 
 /// `lane`'s gain at `intensity`: its tier's at each of
 /// [`TIER_INTENSITIES`], linear between them, which is opinion.

@@ -1,8 +1,7 @@
 //! The constants the source pins to a run's measurement, measured again: the
-//! loudness spreads, the solo's safe level, the plate's sends and the
-//! staging, each printed beside the value the source holds, and the
-//! whole-lane rows as the level test should hold them. A sound change moves
-//! them, each as its own doc says.
+//! loudness spreads, the solo's safe level and the plate's sends, each printed
+//! beside the value the source holds. A sound change moves them, each as its
+//! own doc says.
 
 use clap::ValueEnum as _;
 use pixtuoid_lofi::Frame;
@@ -12,14 +11,13 @@ use pixtuoid_lofi::audition::{
 use pixtuoid_lofi_tools::batch::{Batch, Engine, SOLO_SAFE_LUFS, Tier, lane_gains, spelled};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 
-use crate::{frames_lufs, staging};
+use crate::frames_lufs;
 
 /// Prints each pinned constant as the source holds it, from a run.
 pub(crate) fn print() {
     spreads();
     solo();
     plate();
-    staging::print();
 }
 
 /// The whole-lane batch `--tier` and `--style` select.

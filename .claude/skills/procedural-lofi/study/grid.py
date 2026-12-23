@@ -10,33 +10,54 @@ STEPS = BEATS_PER_BAR * STEPS_PER_BEAT
 
 
 def placed(t, beats):
-    """Where `t` falls on the grid `beats` lays from a downbeat: its 16th in
-    its bar, its phase in its beat and that beat's length; None off the grid."""
+    """Where `t` falls on the grid `beats` lays from a downbeat: its 16th from
+    that downbeat, its phase in its beat and that beat's length; None off the
+    grid."""
     at = bisect_right(beats, t) - 1
     if at < 0 or at + 1 >= len(beats):
         return None
     span = beats[at + 1] - beats[at]
     phase = (t - beats[at]) / span
-    return int(round((at % BEATS_PER_BAR) * STEPS_PER_BEAT + phase * STEPS_PER_BEAT)) % STEPS, phase, span
+    return at * STEPS_PER_BEAT + int(round(phase * STEPS_PER_BEAT)), phase, span
 
 
-def placement(starts, beats, kicks, n_bars):
-    """Where `starts` fall on the grid `beats` lays: each 16th's onsets a bar
-    over `n_bars`, and the shares on a beat, on an off-eighth, and with one of
-    `kicks`, nearer it than half a 16th: a bass speaks later than the kick it
-    is struck with."""
-    on_grid = [(t, where) for t in starts if (where := placed(t, beats))]
-    steps = [step for _, (step, _, _) in on_grid]
+def whole_bars(beats):
+    """How many whole bars the grid `beats` lays, one at least."""
+    return max(1, (len(beats) - 1) // BEATS_PER_BAR)
 
-    def share(held):
-        return round(sum(held) / len(on_grid), 3) if on_grid else None
 
+def in_whole_bars(notes, beats):
+    """Each of `notes`, rows led by their start, that `placed` puts in a whole
+    bar of the grid `beats` lays, paired with what it gives. A bar the track
+    cuts off holds notes but counts as no bar."""
+    end = STEPS * whole_bars(beats)
+    return [(note, where) for note in notes if (where := placed(note[0], beats)) and where[0] < end]
+
+
+def share(held):
+    """The share of `held` that holds, None of none."""
+    held = list(held)
+    return round(sum(held) / len(held), 3) if held else None
+
+
+def placement(notes, beats):
+    """Where `notes` fall over the whole bars of the grid `beats` lays: the
+    notes a bar, each 16th's, and the shares on a beat and on an off-eighth."""
+    n_bars = whole_bars(beats)
+    steps = [step % STEPS for _, (step, _, _) in in_whole_bars(notes, beats)]
     return {
-        "steps": [round(steps.count(step) / max(n_bars, 1), 3) for step in range(STEPS)],
+        "notes_per_bar": round(len(steps) / n_bars, 2),
+        "steps": [round(steps.count(step) / n_bars, 3) for step in range(STEPS)],
         "on_beat_share": share(step % STEPS_PER_BEAT == 0 for step in steps),
         "off_eighth_share": share(step % STEPS_PER_BEAT == STEPS_PER_BEAT // 2 for step in steps),
-        "with_kick_share": share(any(abs(k - t) < span / STEPS_PER_BEAT / 2 for k in kicks) for t, (_, _, span) in on_grid),
     }
+
+
+def with_kick(notes, beats, kicks):
+    """The share of `notes` in the whole bars of the grid `beats` lays with one
+    of `kicks`, nearer it than half a 16th: a bass speaks later than the kick it
+    is struck with."""
+    return share(any(abs(k - note[0]) < span / STEPS_PER_BEAT / 2 for k in kicks) for note, (_, _, span) in in_whole_bars(notes, beats))
 
 
 def likeness(line, lag):
@@ -57,11 +78,11 @@ def likeness(line, lag):
 # residue, no kit: it sits between the kitless playlists' highest share and the
 # kit ones' lowest, as the commit that set it records
 MIN_KIT_SHARE = 0.01
-# what each part keeps without a grid, which its tracker's grid only segments:
-# where its notes sit and how they move, a chord's quality and root; never a
+# what each part keeps without a grid: where its notes sit and how they move,
+# and a chord's quality and root, which the fixed grid only segments; never a
 # count a bar, a place on the grid or a drum hit
 UNGRIDDED_BASS = ("register", "legato", "median_note_ms")
-UNGRIDDED_MELODY = ("register", "interval_hist", "pentatonic_share", "step_share")
+UNGRIDDED_MELODY = ("register", "pentatonic_share", "step_share")
 UNGRIDDED_HARMONY = ("qualities", "roots")
 
 
@@ -73,7 +94,7 @@ def has_kit(powers):
 def without_grid(row):
     """`row` with every count a bar, every place on the grid and every drum hit
     unset: a track without a kit has no beat grid, only the fixed one
-    `analyze.py` segments what it keeps on."""
+    `analyze.py` segments its chords on."""
     def keep(part, fields):
         return part and {k: (v if k in fields else None) for k, v in part.items()}
 

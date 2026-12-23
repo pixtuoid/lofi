@@ -1021,7 +1021,7 @@ mod tests {
     use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
-    use crate::synth::SIDECHAIN_ATTACK_S;
+    use crate::synth::{AUDIBLE_STEP_DB, SIDECHAIN_ATTACK_S, render_lane};
 
     /// Song `k` of `seed`'s run under `c` at `sr`, playing [`Form::plain`].
     fn plain_song(seed: u64, k: u64, c: Controls, sr: u32) -> Song {
@@ -2401,28 +2401,34 @@ mod tests {
         assert!(ringing > 0, "no lane rings a tail to fade");
     }
 
+    /// `secs` of the stream's crackle at `sr` through its chain: the gap before
+    /// each pop, in seconds, and the pops end to end.
+    fn crackle_over(secs: f32, sr: u32) -> (Vec<f64>, Vec<f32>) {
+        let mut crackle = Crackle::new(NoiseStream::new(5), sr);
+        let (mut gaps, mut last, mut pops) = (Vec::new(), 0, Vec::new());
+        while crackle.next < samples_at(secs, sr) {
+            gaps.push((crackle.next - last) as f64 / f64::from(sr));
+            last = crackle.next;
+            let mut ring = Ring::default();
+            crackle.strike(last, last + 1, &mut ring, true, sr);
+            let mut pop = vec![0.0; ring.0.len()];
+            ring.take(&mut pop);
+            pops.append(&mut pop);
+        }
+        let automation = Automation::new(Controls::default(), None);
+        let score = compose(&HIPHOP, 0);
+        let mut chain = Chain::new(&score, Lane::Texture, &[], &automation, sr);
+        chain.process(&mut pops, 0, &automation, false, &mut Vec::new());
+        (gaps, pops.iter().map(|&v| v as f32).collect())
+    }
+
     #[test]
     fn crackle_pops_at_its_rate_at_poisson_times() {
         let secs = 3600.0;
-        let score = compose(&HIPHOP, 0);
         // a second rate, so a gap, a pop or a chain that counts
         // `SAMPLE_RATE`'s frames misses it
         let [ratified, at] = [SAMPLE_RATE, 96_000].map(|sr| {
-            let mut crackle = Crackle::new(NoiseStream::new(5), sr);
-            let (mut gaps, mut last, mut pops) = (Vec::new(), 0, Vec::new());
-            while crackle.next < samples_at(secs, sr) {
-                gaps.push((crackle.next - last) as f64 / f64::from(sr));
-                last = crackle.next;
-                let mut ring = Ring::default();
-                crackle.strike(last, last + 1, &mut ring, true, sr);
-                let mut pop = vec![0.0; ring.0.len()];
-                ring.take(&mut pop);
-                pops.append(&mut pop);
-            }
-            let automation = Automation::new(Controls::default(), None);
-            let mut chain = Chain::new(&score, Lane::Texture, &[], &automation, sr);
-            chain.process(&mut pops, 0, &automation, false, &mut Vec::new());
-            let pops: Vec<f32> = pops.iter().map(|&v| v as f32).collect();
+            let (gaps, pops) = crackle_over(secs, sr);
             // a Poisson count's standard deviation is the square root of its mean
             let want = f64::from(CRACKLE_POPS_PER_SEC * secs);
             let count = gaps.len() as f64;
@@ -2445,6 +2451,31 @@ mod tests {
         assert!(
             (at - ratified).abs() < 0.5,
             "an hour's pops play at {at:.2} dB at 96 kHz, {ratified:.2} dB at {SAMPLE_RATE} Hz"
+        );
+    }
+
+    /// The stream's crackle and the whole lane's draw pops of their own, a few a
+    /// phrase, so they are as loud only over many: an hour of each, the whole
+    /// lane's over songs whose loops differ in length.
+    #[test]
+    fn the_crackle_plays_at_its_whole_lane_level() {
+        let secs = 3600.0;
+        let energy = |buf: &[f32]| buf.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>();
+        let stream = energy(&crackle_over(secs, SAMPLE_RATE).1) / f64::from(secs);
+        let (mut whole, mut played) = (0.0, 0.0);
+        for seed in 0.. {
+            if played >= secs {
+                break;
+            }
+            let score = compose(&HIPHOP, seed);
+            let mut noise = NoiseStream::new(seed);
+            whole += energy(&render_lane(&score, Lane::Texture, &mut noise));
+            played += score.loop_secs();
+        }
+        let off = 10.0 * (stream / (whole / f64::from(played))).log10();
+        assert!(
+            off.abs() < AUDIBLE_STEP_DB,
+            "the stream's crackle plays {off:+.2} dB off"
         );
     }
 

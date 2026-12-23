@@ -39,13 +39,11 @@ impl Tier {
 
 /// Which engine renders a take. Both play the same score for as long, the
 /// whole-lane engine its loop unarranged, so a batch from each is a blind A/B
-/// of the stream and its song's form against the loop as the office played it
-/// before.
+/// of the stream and its song's form against the bare loop.
 #[derive(Clone, Copy, Debug, Default, PartialEq, ValueEnum)]
 pub enum Engine {
     /// The lanes rendered whole as one loop each, then looped and mixed as long
-    /// as the song: how pixtuoid's office played lofi before the stream, and
-    /// before songs had a form.
+    /// as the song.
     #[value(name = "whole")]
     WholeLane,
     /// A `Performance`, which is what lofi ships, so a sound change is heard

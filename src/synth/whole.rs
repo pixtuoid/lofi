@@ -1,29 +1,14 @@
 //! The whole-lane chain behind `render_lane`.
 
-use super::recipe::{PadTone, Part, Recipe, part};
+use super::recipe::{Gains, PadTone, Part, Recipe, part};
 use super::voices::{chord, drum_hit};
 use super::{NoteVoice, SR, n_samples, place, samples_at};
 use crate::compose::kicks;
 use crate::compose::{Chair, Hit, Kit, Lane, Note, Score, Spread};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, gain_of_db, lowpass, white_noise_gain};
 
-/// Scales `buf` to peak at `peak`, and returns the gain it applied.
-fn normalize(buf: &mut [f32], peak: f32) -> f32 {
-    let m = buf.iter().fold(0.0f32, |a, &v| a.max(v.abs())).max(1e-9);
-    let gain = peak / m;
-    buf.iter_mut().for_each(|v| *v *= gain);
-    gain
-}
-
-/// A whole-lane render and the gains its peak normalizations applied.
-#[derive(Debug)]
-pub struct Staged {
-    /// The render.
-    pub buf: Vec<f32>,
-    /// The first gain, which sets the level into the drive, and the product of
-    /// the rest, both 1 for the texture. The stream's staging stands in for the
-    /// two.
-    pub gains: [f32; 2],
+fn scale(buf: &mut [f32], gain: f64) {
+    buf.iter_mut().for_each(|v| *v *= gain as f32);
 }
 
 /// How often the vinyl's crackle pops a second, on average.
@@ -95,17 +80,13 @@ fn lofi_post(buf: &[f32], drive: f32) -> Vec<f32> {
     lowpass(&bumped, ROLLOFF_HZ)
 }
 
-/// ONE site, so a stem can't silently skip the ratified post: `buf` to
-/// `peak`, which sets the level into the drive, then through the tape and
-/// back to `peak`.
-fn master(mut buf: Vec<f32>, drive: f32, peak: f32) -> Staged {
-    let gain_in = normalize(&mut buf, peak);
+/// ONE site, so a stem can't silently skip the ratified post: `buf` through
+/// the tape at `drive`, between its `gains`.
+fn master(mut buf: Vec<f32>, drive: f32, gains: Gains) -> Vec<f32> {
+    scale(&mut buf, gains.into_tape);
     let mut out = lofi_post(&buf, drive);
-    let gain = normalize(&mut out, peak);
-    Staged {
-        buf: out,
-        gains: [gain_in, gain],
-    }
+    scale(&mut out, gains.out);
+    out
 }
 
 /// The sidechain every lane but the drums and the crackle sits under: what
@@ -150,17 +131,10 @@ fn sidechain(buf: &mut [f32], kicks: &[f32]) {
 pub(crate) const TILT_HZ: f32 = 1200.0;
 pub(crate) const TILT_LIFT: f32 = 0.8;
 
-/// The "bright" master for GENERATED takes: the tilt, then re-normalize to the
-/// lane's pre-tilt peak, returning that gain. FROZEN takes keep their darker
-/// chain — brightening them would invalidate their fingerprint pins.
-fn brighten(buf: &mut [f32]) -> f32 {
-    let pre_peak = buf.iter().fold(0.0f32, |a, &v| a.max(v.abs()));
-    tilt(buf);
-    normalize(buf, pre_peak.max(1e-6))
-}
-
-/// The one-pole tilt shelf.
-fn tilt(buf: &mut [f32]) {
+/// The "bright" master for GENERATED takes: a one-pole tilt shelf. FROZEN
+/// takes keep their darker chain — brightening them would invalidate their
+/// fingerprint pins.
+fn brighten(buf: &mut [f32]) {
     let a = (-std::f32::consts::TAU * TILT_HZ / SR).exp();
     let mut lp = 0.0f32;
     for s in buf.iter_mut() {
@@ -176,7 +150,7 @@ pub(super) fn pad_core(
     bar_s: f32,
     loop_bars: usize,
     bar: impl Fn(usize) -> Vec<f32>,
-) -> Staged {
+) -> Vec<f32> {
     let mut buf = vec![0.0f32; n_samples(bar_s * loop_bars as f32)];
     for b in 0..loop_bars {
         place(&mut buf, &bar(b), b as f32 * bar_s, 1.0);
@@ -185,27 +159,17 @@ pub(super) fn pad_core(
     for (i, v) in buf.iter_mut().enumerate() {
         *v *= tone.bed_swell(i);
     }
-    master(buf, DRIVE, tone.peak)
+    master(buf, DRIVE, tone.gains)
 }
 
 /// A note lane's stem over a loop `loop_secs` long: each of `events` through
-/// `note_fn`, then `recipe`'s low-pass, its peak and its tape.
+/// `note_fn`, then `recipe`'s low-pass and its tape.
 pub(super) fn events_stem_voiced(
     loop_secs: f32,
     events: &[Note],
     recipe: Recipe,
     note_fn: NoteVoice,
-) -> Staged {
-    master(
-        voiced_notes(loop_secs, events, recipe.cutoff_hz, note_fn),
-        recipe.drive,
-        recipe.peak,
-    )
-}
-
-/// [`events_stem_voiced`] before its peak and tape: each of `events` through
-/// `note_fn`, low-passed.
-fn voiced_notes(loop_secs: f32, events: &[Note], cutoff_hz: f32, note_fn: NoteVoice) -> Vec<f32> {
+) -> Vec<f32> {
     let mut buf = vec![0.0f32; n_samples(loop_secs)];
     for n in events {
         place(
@@ -215,54 +179,42 @@ fn voiced_notes(loop_secs: f32, events: &[Note], cutoff_hz: f32, note_fn: NoteVo
             1.0,
         );
     }
-    lowpass(&buf, cutoff_hz)
+    master(lowpass(&buf, recipe.cutoff_hz), recipe.drive, recipe.gains)
 }
 
 /// The drums' stem over a loop `loop_secs` long: each hit of `table` on
-/// `kit`, then `recipe`'s low-pass, its peak and its tape.
+/// `kit`, then `recipe`'s low-pass and its tape.
 pub(super) fn drums_core(
     loop_secs: f32,
     table: &[Hit],
     kit: &Kit,
     recipe: Recipe,
     rng: &mut NoiseStream,
-) -> Staged {
+) -> Vec<f32> {
     let mut buf = vec![0.0f32; n_samples(loop_secs)];
     for h in table {
         let hit = drum_hit(rng, h.kind, kit, SAMPLE_RATE);
         place(&mut buf, &hit, h.at, h.gain);
     }
-    master(lowpass(&buf, recipe.cutoff_hz), recipe.drive, recipe.peak)
+    master(lowpass(&buf, recipe.cutoff_hz), recipe.drive, recipe.gains)
 }
 
-/// Render one lane of `score`'s loop to mono f32 at [`SAMPLE_RATE`], peaking
-/// at most 1.0, for lofi's tools to audition: unarranged, so the comp plays
-/// its song's first. Every lane is the score's loop long, so a caller loops
-/// them in phase.
+/// Render one lane of `score`'s loop to mono f32 at [`SAMPLE_RATE`], for
+/// lofi's tools to audition: unarranged, so the comp plays its song's first.
+/// Every lane is the score's loop long, so a caller loops them in phase.
 pub fn render_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Vec<f32> {
-    staged_lane(score, lane, rng).buf
-}
-
-/// [`render_lane`], with the gains its peak normalizations applied.
-pub fn staged_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Staged {
-    let part = part(score, lane, Chair::First);
-    let mut staged = render_part(&part, score.loop_secs(), rng);
-    if matches!(part, Part::Crackle) {
-        // a pop sets its own level, which a peak, the loudest pop's, would move
-        tilt(&mut staged.buf);
-    } else {
-        staged.gains[1] *= brighten(&mut staged.buf);
-    }
+    let mut buf = render_part(&part(score, lane, Chair::First), score.loop_secs(), rng);
+    brighten(&mut buf);
     if sidechained(lane) {
-        sidechain(&mut staged.buf, &kicks(&score.drums));
+        sidechain(&mut buf, &kicks(&score.drums));
     }
-    staged
+    buf
 }
 
 /// `part` through its whole-lane core, over a loop `loop_s` long unless the
 /// part sets its own length, as a pad does by its chords' bars: what
 /// [`render_lane`] brightens, and the frozen takes' parts.
-pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -> Staged {
+pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -> Vec<f32> {
     match *part {
         // the generated night pad renders NO baked sub — the bass lane owns that register
         Part::Chords {
@@ -284,10 +236,7 @@ pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -
             recipe,
             sound,
         } => drums_core(loop_s, hits, &kit, recipe(sound), rng),
-        Part::Crackle => Staged {
-            buf: crackle(loop_s, rng),
-            gains: [1.0; 2],
-        },
+        Part::Crackle => crackle(loop_s, rng),
     }
 }
 
@@ -309,18 +258,17 @@ mod tests {
     }
 
     /// Against the brightened core, with no sidechain of its own to agree
-    /// with: a staged pad falls to the floor a kick's attack after it.
+    /// with: a pad falls to the floor a kick's attack after it.
     #[test]
-    fn a_staged_lane_reaches_the_floor_under_a_kick() {
+    fn a_lane_reaches_the_floor_under_a_kick() {
         let score = crate::compose::compose(&HIPHOP, 0);
-        let core = render_part(
+        let mut bright = render_part(
             &part(&score, Lane::Pad, Chair::First),
             score.loop_secs(),
             &mut NoiseStream::new(2),
         );
-        let mut bright = core.buf;
         brighten(&mut bright);
-        let staged = staged_lane(&score, Lane::Pad, &mut NoiseStream::new(2));
+        let pad = render_lane(&score, Lane::Pad, &mut NoiseStream::new(2));
         let times = kicks(&score.drums);
         let span = SIDECHAIN_ATTACK_S + SIDECHAIN_RELEASE_S;
         let kick = (times.windows(2))
@@ -341,7 +289,7 @@ mod tests {
         let elapsed = (i - at) as f64 / n_samples(SIDECHAIN_RELEASE_S) as f64;
         let floor = gain_of_db(f64::from(SIDECHAIN_DB));
         let want = floor + (1.0 - floor) * elapsed;
-        let got = f64::from(staged.buf[i] / bright[i]);
+        let got = f64::from(pad[i] / bright[i]);
         assert!(
             (got - want).abs() < 1e-3,
             "{got} under the kick, for {want}"
@@ -358,8 +306,8 @@ mod tests {
             bar_s,
             sound: &HIPHOP.sound,
         };
-        let staged = render_part(&pad, 8.0 * bar_s, &mut NoiseStream::new(0));
-        assert_eq!(staged.buf.len(), n_samples(2.0 * bar_s));
+        let rendered = render_part(&pad, 8.0 * bar_s, &mut NoiseStream::new(0));
+        assert_eq!(rendered.len(), n_samples(2.0 * bar_s));
     }
 
     #[test]
@@ -440,24 +388,10 @@ mod tests {
             dur: DUR_S,
         };
         let voice = bass_note(A1, DUR_S, 0.8, SAMPLE_RATE);
-        let lane = events_stem_voiced(DUR_S, &[note], HIPHOP.sound.bass, bass_note).buf;
+        let lane = events_stem_voiced(DUR_S, &[note], HIPHOP.sound.bass, bass_note);
         let added = third_db(&lane) - third_db(&voice);
         // 3 dB, twice its power, is a harmonic the tape writes (opinion)
         assert!(added < 3.0, "the tape adds {added:.1} dB of 3rd harmonic");
-    }
-
-    /// The tape's two normalizations, as the staging stands in for them: the
-    /// first sets the input's peak, and the second the taped buffer's.
-    #[test]
-    fn the_master_reports_its_two_normalizations() {
-        const PEAK: f32 = 0.7;
-        let mut rng = NoiseStream::new(5);
-        let dry: Vec<f32> = (0..n_samples(1.0)).map(|_| rng.norm() * 0.3).collect();
-        let peak = |b: &[f32]| b.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-        let staged = master(dry.clone(), DRIVE, PEAK);
-        assert_eq!(staged.gains[0], PEAK / peak(&dry));
-        let into_drive: Vec<f32> = dry.iter().map(|v| v * staged.gains[0]).collect();
-        assert_eq!(staged.gains[1], PEAK / peak(&lofi_post(&into_drive, DRIVE)));
     }
 
     /// A loop holds a whole number of pops, which must average the rate over
@@ -494,14 +428,12 @@ mod tests {
                 HIPHOP.sound.drums,
                 rng,
             )
-            .buf
         };
         let rendered = render_part(
             &part(&score, Lane::Drums, Chair::First),
             score.loop_secs(),
             &mut NoiseStream::new(2),
-        )
-        .buf;
+        );
         assert!(rendered == core(&score.kit), "the lane left its song's kit");
         assert!(
             rendered != core(&Kit::UNIT),
@@ -509,91 +441,160 @@ mod tests {
         );
     }
 
-    /// Every part a style's comp draws plays, over the style's songs, as loud
-    /// as its pool's first: the stream drives the comp lane's tape at one
-    /// staged gain for them all, so a song's comp, as each part writes it,
-    /// low-passed and driven at that gain, reads as loud on each. A song's
-    /// register still moves one part against the other, so the songs' mean is
-    /// what is bounded.
+    /// A lane's level is given ([`Gains`]), never read off what it plays: with
+    /// every note of its second half struck twice at once, its first half
+    /// sounds as it did.
     #[test]
-    fn every_comp_part_plays_as_loud_as_its_pools_first() {
-        use crate::compose::{CompPart, compose_with};
-        use crate::style::{STYLES, Style};
-        use crate::synth::AUDIBLE_STEP_DB;
-        const SONGS: u64 = 12;
-        let comp = |style: &'static Style, seed, comp_part: CompPart| {
-            let score = compose_with(style, seed, comp_part);
-            let [gain_in, _] = score.staging(Lane::Comp);
-            let Part::Notes {
-                events,
-                voice,
-                recipe,
-                sound,
-            } = part(&score, Lane::Comp, Chair::First)
-            else {
-                panic!("the comp plays notes");
-            };
-            let recipe = recipe(sound);
-            let notes = voiced_notes(score.loop_secs(), events, recipe.cutoff_hz, voice);
-            let staged: Vec<f32> = notes.iter().map(|v| v * gain_in as f32).collect();
-            crate::audition::gated_lufs(&[&lofi_post(&staged, recipe.drive)], SAMPLE_RATE)
-        };
-        for style in STYLES {
-            let [(first, _), rest @ ..] = style.writing.comp else {
-                panic!("{style:?}'s comp draws no part");
-            };
-            for &(other, _) in rest {
-                let step = (0..SONGS)
-                    .map(|seed| comp(style, seed, other) - comp(style, seed, *first))
-                    .sum::<f64>()
-                    / SONGS as f64;
-                let (instrument, first) = (other.instrument(), first.instrument());
-                // a step of LUs, which tell LKFS readings apart, is one of dB:
-                // "The LKFS unit is equivalent to a decibel" (BS.1770-5, the
-                // source `audition::loudness` cites)
+    fn a_lane_plays_a_note_as_loud_whatever_else_it_plays() {
+        use crate::compose::compose;
+        // what the filters ring ahead of the first doubled note, re the
+        // lane's peak; turned to its peak, the half would sound half as loud
+        const RING: f32 = 0.01;
+        fn double<T: Clone>(events: &mut Vec<T>, late: impl Fn(&T) -> bool) {
+            let twice: Vec<T> = events.iter().filter(|e| late(e)).cloned().collect();
+            events.extend(twice);
+        }
+        for style in crate::style::STYLES {
+            let score = compose(style, 0);
+            let half = score.loop_secs() / 2.0;
+            for lane in Lane::ALL {
+                let mut doubled = score.clone();
+                match lane {
+                    Lane::Sparkle => double(&mut doubled.sparkle, |n| n.at >= half),
+                    Lane::Comp => double(&mut doubled.comps[0].notes, |n| n.at >= half),
+                    Lane::Bass => double(&mut doubled.bass, |n| n.at >= half),
+                    Lane::Drums => double(&mut doubled.drums, |h| h.at >= half),
+                    // `Score::bar_chords` is a chord a bar, of as many notes
+                    // in every song, and the crackle plays none: neither can
+                    // be struck twice
+                    Lane::Pad | Lane::Texture => continue,
+                }
+                let render = |score| render_lane(score, lane, &mut NoiseStream::new(2));
+                let (once, twice) = (render(&score), render(&doubled));
+                let peak = |b: &[f32]| b.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+                let clear = n_samples(half * 0.9);
+                let off = (once[..clear].iter().zip(&twice))
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f32::max);
                 assert!(
-                    step.abs() < AUDIBLE_STEP_DB,
-                    "{style:?}'s comp on the {instrument:?} {step:+.2} LU re the {first:?}"
+                    off <= RING * peak(&once),
+                    "{style:?}'s {lane:?} moved by {off} of its peak {}",
+                    peak(&once)
+                );
+                assert!(
+                    peak(&twice[clear..]) > 1.2 * peak(&once[clear..]),
+                    "{style:?}'s {lane:?} plays its second half no louder struck twice"
                 );
             }
         }
     }
 
-    /// A lane's staged render is its core's, brightened, with the brighten's
-    /// gain folded into the second, then under the sidechain if it plays
-    /// under one: a chord lane, a hit lane and the crackle, tilted alone.
+    /// How loud each voice sounds one note through its lane's chain, and the
+    /// texture its crackle: what a mix is balanced on, so a voice retuned at its
+    /// lane's old gains moves the mix, and a part rewritten doesn't. A row holds
+    /// its own voice alone: over the 400 ms it is read, two voices rank otherwise
+    /// than a model of the ear ranks them (the PR that added this holds both
+    /// readings).
     #[test]
-    fn a_staged_lane_is_its_core_brightened() {
-        let score = crate::compose::compose(&HIPHOP, 0);
-        for lane in [Lane::Texture, Lane::Pad, Lane::Drums] {
-            let core = render_part(
-                &part(&score, lane, Chair::First),
-                score.loop_secs(),
-                &mut NoiseStream::new(2),
-            );
-            let mut bright = core.buf.clone();
-            let gain = if lane == Lane::Texture {
-                tilt(&mut bright);
-                1.0
-            } else {
-                brighten(&mut bright)
+    fn a_voice_sounds_its_note_at_its_level() {
+        use crate::audition::loudest_lufs;
+        use crate::compose::{Comp, DrumKind, Instrument, compose};
+        use crate::style::SLEEP;
+        use crate::synth::AUDIBLE_STEP_DB;
+        // each lane's note, amid those its songs play
+        let note = |midi, vel, dur| Note {
+            at: 0.0,
+            midi,
+            vel,
+            dur,
+        };
+        let comp = note(60, 0.5, 1.0);
+        let song = |style| Score {
+            // a tempo of its own: the pad's level moves with how long it
+            // holds a chord
+            bpm: 80.0,
+            bar_chords: [[60, 64, 67, 71]; 8],
+            sparkle: vec![note(72, 0.35, 2.0)],
+            bass: vec![note(33, 0.65, 0.5)],
+            // a kick's sidechain would dip the others' notes
+            drums: Vec::new(),
+            kit: Kit::UNIT,
+            ..compose(style, 0)
+        };
+        type Row = (Lane, Option<Instrument>, f64);
+        let hiphop: &[Row] = &[
+            (Lane::Pad, None, -8.0),
+            (Lane::Drums, None, -9.3),
+            (Lane::Texture, None, -33.2),
+            (Lane::Bass, None, -11.2),
+            (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
+            (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
+            (Lane::Sparkle, Some(Instrument::EpVel), -15.4),
+            (Lane::Comp, Some(Instrument::EpVel), -15.0),
+            (Lane::Comp, Some(Instrument::Guitar), -18.0),
+            (Lane::Comp, Some(Instrument::Piano), -18.1),
+        ];
+        let sleep: &[Row] = &[
+            (Lane::Pad, None, -6.7),
+            (Lane::Drums, None, -7.5),
+            (Lane::Texture, None, -33.2),
+            (Lane::Bass, None, -11.2),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -11.8),
+            (Lane::Sparkle, Some(Instrument::EpVel), -14.3),
+            (Lane::Comp, Some(Instrument::EpVel), -15.0),
+        ];
+        let mut off = Vec::new();
+        for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
+            let song = song(style);
+            let kick = Score {
+                drums: vec![Hit {
+                    at: 0.0,
+                    kind: DrumKind::Kick,
+                    gain: 1.0,
+                }],
+                ..song.clone()
             };
-            if sidechained(lane) {
-                sidechain(&mut bright, &kicks(&score.drums));
+            let mut strikes = vec![
+                (Lane::Pad, None, song.clone()),
+                (Lane::Bass, None, song.clone()),
+                (Lane::Drums, None, kick),
+                (Lane::Texture, None, song.clone()),
+            ];
+            for &(lead_instrument, _) in style.writing.lead.instruments {
+                let score = Score {
+                    lead_instrument,
+                    ..song.clone()
+                };
+                strikes.push((Lane::Sparkle, Some(lead_instrument), score));
             }
-            let staged = staged_lane(&score, lane, &mut NoiseStream::new(2));
-            assert!(staged.buf == bright, "{lane:?}'s render");
-            assert_eq!(
-                staged.gains,
-                [core.gains[0], core.gains[1] * gain],
-                "{lane:?}"
-            );
-            assert!(render_lane(&score, lane, &mut NoiseStream::new(2)) == staged.buf);
+            for (instrument, _) in style.writing.comp_instruments() {
+                let mut score = song.clone();
+                score.comps[Chair::First as usize] = Comp {
+                    instrument,
+                    notes: vec![comp],
+                };
+                strikes.push((Lane::Comp, Some(instrument), score));
+            }
+            for (lane, instrument, score) in strikes {
+                let got = loudest_lufs(&render_lane(&score, lane, &mut NoiseStream::new(0)));
+                let row = rows.iter().find(|&&(l, i, _)| (l, i) == (lane, instrument));
+                if row.is_none_or(|&(.., want)| (got - want).abs() > AUDIBLE_STEP_DB) {
+                    let instrument = instrument
+                        .map_or("None".to_owned(), |i| format!("Some(Instrument::{i:?})"));
+                    off.push(format!(
+                        "{style:?}: (Lane::{lane:?}, {instrument}, {got:.1}), for {row:?}"
+                    ));
+                }
+            }
         }
+        assert!(
+            off.is_empty(),
+            "voices off their level, or without a row: if you meant that, set the rows these lines give: {off:#?}"
+        );
     }
 
     #[test]
-    fn brighten_lifts_the_top_and_preserves_the_peak() {
+    fn brighten_lifts_the_top() {
         let mut rng = NoiseStream::new(17);
         let noise: Vec<f32> = (0..n_samples(2.0)).map(|_| rng.norm() * 0.3).collect();
         let mut posted = noise.clone();
@@ -606,11 +607,6 @@ mod tests {
         assert!(
             r_out > r_in * 2.0,
             "tilt must lift hi/lo by the shelf: {r_in:.3} -> {r_out:.3}"
-        );
-        let peak = |b: &[f32]| b.iter().fold(0.0f32, |a, &v| a.max(v.abs()));
-        assert!(
-            (peak(&posted) - peak(&noise)).abs() < 1e-3,
-            "brighten must re-normalize to the pre-tilt peak"
         );
     }
 
@@ -634,8 +630,8 @@ mod tests {
                     ("bass", bass),
                 ] {
                     assert!(
-                        bed.iter().all(|v| v.is_finite() && v.abs() <= 1.0),
-                        "{style:?} seed {seed} {name}: NaN/over-peak"
+                        bed.iter().all(|v| v.is_finite()),
+                        "{style:?} seed {seed} {name}: a sample isn't finite"
                     );
                     // every lane phase-locks
                     assert_eq!(bed.len(), n, "{style:?} seed {seed} {name} length");
