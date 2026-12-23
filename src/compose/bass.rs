@@ -60,8 +60,7 @@ const PICKUP_STEP: usize = SIXTEENTHS_PER_BAR - STEPS_PER_EIGHTH;
 
 /// How far over the next chord's root a pickup into it plays, in semitones:
 /// that root early, the semitone under it or the tone over it, each weighed
-/// as often as the hiphop tracks' lines play it: sleep's pick up too seldom to
-/// weigh theirs.
+/// as often as the hiphop tracks' lines play it.
 const PICKUPS: [(i8, u32); 3] = [(0, 10), (-1, 12), (2, 21)];
 
 /// How many figures a song draws, [`BASS_FIGURES`]' own.
@@ -186,11 +185,23 @@ mod tests {
     use super::*;
     use crate::style::{HIPHOP, SLEEP, STYLES};
 
-    /// Each of `s`'s bass notes' 16th from the loop's start, which it lags by
+    /// Each of a line's `notes`' 16th from the loop's start, which it lags by
     /// less than a 16th.
+    fn steps(notes: &[Note], beat_s: f32) -> Vec<usize> {
+        let step_s = beat_s * SIXTEENTH_BEATS;
+        notes.iter().map(|n| (n.at / step_s) as usize).collect()
+    }
+
     fn bass_steps(s: &Score) -> Vec<usize> {
-        let step_s = s.beat_s() * SIXTEENTH_BEATS;
-        s.bass.iter().map(|n| (n.at / step_s) as usize).collect()
+        steps(&s.bass, s.beat_s())
+    }
+
+    /// The variance of how many of `n` slots play at chance `p`, the bars of a
+    /// loop that share a figure sharing its draws.
+    fn figures_var(n: f64, p: f64) -> f64 {
+        let bars_of = |figure| BASS_FIGURES.iter().filter(|&&f| f == figure).count();
+        let shared = (0..FIGURE_COUNT).map(bars_of).max().unwrap();
+        shared as f64 * n * p * (1.0 - p)
     }
 
     /// A chance every song draws alike.
@@ -252,10 +263,10 @@ mod tests {
             for (p, slots, notes) in counts {
                 let (n, span) = (f64::from(slots), f64::from(p.span));
                 let p = f64::from(p.base) + span / 2.0;
-                // up to four bars of a loop play one figure's draws, and a song's
-                // notes are as many as the chance it drew, uniform over the span
+                // a song's notes are as many as the chance it drew, uniform over
+                // the span
                 let drawn = (n * span).powi(2) / (12.0 * SHARE_SEEDS as f64);
-                let sd = (4.0 * n * p * (1.0 - p) + drawn).sqrt();
+                let sd = (figures_var(n, p) + drawn).sqrt();
                 assert!(
                     (f64::from(notes) - n * p).abs() <= BAND_SIGMAS * sd,
                     "{}: {notes} notes on {slots} slots vs p={p:.2}",
@@ -295,8 +306,8 @@ mod tests {
                     new_chords += u32::from(next.root_pc != chord.root_pc);
                 }
                 picked_up += (written(&pickups).len() - GEN_LOOP_BARS) as u32;
-                for note in written(&tones) {
-                    let onset = (note.at / (s.beat_s() * SIXTEENTH_BEATS)) as usize;
+                let line = written(&tones);
+                for (note, onset) in line.iter().zip(steps(&line, s.beat_s())) {
                     let chord = &h.bars[onset / SIXTEENTHS_PER_BAR];
                     later += u32::from(!onset.is_multiple_of(SIXTEENTHS_PER_BAR));
                     off_root += u32::from(note.midi != bass_pitch(chord.root_pc));
@@ -307,8 +318,7 @@ mod tests {
                 ("notes off the root", bass.tone_p, later, off_root),
             ] {
                 let (n, p) = (f64::from(slots), f64::from(p));
-                // up to four bars of a loop play one figure's draws
-                let sd = (4.0 * n * p * (1.0 - p)).sqrt();
+                let sd = figures_var(n, p).sqrt();
                 assert!(
                     (f64::from(notes) - n * p).abs() <= BAND_SIGMAS * sd,
                     "{}: {notes} {what} in {slots} vs p={p:.2}",
@@ -318,9 +328,8 @@ mod tests {
         }
     }
 
-    /// A bass that kept its own time would drag against a swung kick, or lead
-    /// the kick it plays with; one that swung without a kick would swing where
-    /// the tracks' don't.
+    /// A bass that kept its own time would lead a swung kick; one that swung
+    /// without a kick would swing where the tracks' don't.
     #[test]
     fn a_bass_note_lands_behind_its_kick() {
         const ROUNDING_S: f32 = 1e-4;
@@ -343,7 +352,10 @@ mod tests {
                 }
             }
         }
-        assert!(told_apart, "no kick swings past its bass's lag");
+        assert!(
+            told_apart,
+            "no kick lands further off the grid than its bass's lag spans"
+        );
     }
 
     /// A bar that played nothing it had played before would never settle into a

@@ -1275,8 +1275,8 @@ mod tests {
         // misses it by 4.5 LU
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
-            (&HIPHOP, [-13.05, -18.28, -16.22, -19.31, -35.52, -14.56]),
-            (&SLEEP, [-11.93, -20.28, -17.45, -20.52, -37.04, -14.39]),
+            (&HIPHOP, [-13.05, -18.28, -16.22, -19.31, -35.52, -14.57]),
+            (&SLEEP, [-11.93, -20.28, -17.45, -20.52, -37.04, -14.40]),
         ];
         let sr = SAMPLE_RATE;
         let mut off = Vec::new();

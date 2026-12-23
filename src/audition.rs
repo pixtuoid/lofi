@@ -233,7 +233,7 @@ const PLATE_TIERS: [(Lane, f32); 3] = [
 /// would only loosen their bound.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
     (TIER_INTENSITIES[1], 1.0, 0.5158),
-    (TIER_INTENSITIES[1], 0.0, 0.2813),
+    (TIER_INTENSITIES[1], 0.0, 0.2768),
 ];
 
 /// The most `songs` songs' loudness may vary against `reference`, a row of

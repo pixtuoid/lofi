@@ -151,7 +151,7 @@ pub(crate) static HIPHOP: Style = Style {
             on_kick_p: Spread::between(0.0, 0.6),
             off_kick_p: Spread::between(0.0, 0.2),
             tone_p: 0.3,
-            pickup_p: 0.2,
+            pickup_p: 0.05,
             lag: Spread::between(0.035, 0.05),
             velocity: Spread::between(0.55, 0.75),
         },
@@ -224,7 +224,7 @@ pub(crate) static HIPHOP: Style = Style {
         [0.5689, 0.7984],
         [0.5398, 0.5610],
         [3.2154, 0.5857],
-        [1.1591, 0.7837],
+        [1.1600, 0.7798],
     ],
 };
 
@@ -286,7 +286,7 @@ pub(crate) static SLEEP: Style = Style {
             on_kick_p: Spread::between(0.0, 0.8),
             off_kick_p: Spread::between(0.0, 0.1),
             tone_p: 0.2,
-            pickup_p: 0.05,
+            pickup_p: 0.0,
             lag: Spread::between(0.05, 0.07),
             velocity: Spread::between(0.55, 0.75),
         },
@@ -344,7 +344,7 @@ pub(crate) static SLEEP: Style = Style {
         [1.0453, 0.6983],
         [0.9768, 0.5434],
         [3.0836, 0.6021],
-        [1.1587, 0.7780],
+        [1.1590, 0.7793],
     ],
 };
 
