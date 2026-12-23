@@ -370,8 +370,9 @@ mod tests {
         }
     }
 
-    /// Few songs draw a kick near either end of its spreads, where a reading
-    /// that left no room for rounding would take it for another 16th's.
+    /// Few songs draw a kick near either end of its spreads: at the early one a
+    /// rounding could put it under its own 16th's start, and at the late one it
+    /// lies nearer the next 16th.
     #[test]
     fn a_kick_is_read_on_its_own_16th_however_early_or_late() {
         for style in STYLES {
