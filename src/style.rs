@@ -7,12 +7,12 @@ use std::fmt;
 
 use crate::compose::{
     BassPart, CompPart, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle, HatFigure,
-    Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
+    Instrument, KeysPart, Kit, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
     Writing,
 };
-use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
+use crate::synth::{Bed, ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
-/// Every knob a style's songs are written, sounded and staged with. Its
+/// Every knob a style's songs are written and sounded with. Its
 /// records are `static`s, so a style is its record: "All references and raw
 /// pointers to the static refer to the same allocation"
 /// (<https://doc.rust-lang.org/reference/items/static-items.html>).
@@ -23,17 +23,6 @@ pub(crate) struct Style {
     pub(crate) name: &'static str,
     pub(crate) writing: Writing,
     pub(crate) sound: Sound,
-    /// Each lane's fixed gains `[in, out]` in the stream, in [`Lane::ALL`]
-    /// order, standing in for the whole-lane render's peak normalizations:
-    /// `in` for its first `normalize`, which sets the level into the drive
-    /// (the texture's, into the duck), and `out` for the product of the rest.
-    /// A gain sets its lane's level in the stream, so it moves as a sound
-    /// change the judge scores; `lofi_measure --pins` prints each beside the
-    /// median of its normalizations over `audition::STAGING_SEEDS`, and how
-    /// far apart they sit. That gap is judged too (#45): a change both engines
-    /// play scales each gain by its median's move, and one only the whole lane
-    /// plays leaves it, or a tool's fix would move the stream's level.
-    pub(crate) staging: [[f64; 2]; Lane::ALL.len()],
 }
 
 impl PartialEq for Style {
@@ -59,7 +48,24 @@ const BASS: Recipe = Recipe {
     // itself: the shared drive's tanh wrote a 3rd over them
     // (`the_bass_lanes_tape_adds_little_third`)
     drive: 0.3,
-    peak: 0.886,
+    gains: Gains {
+        into_tape: 1.1600,
+        // turned down (opinion) to hold the bass's share of the mix's loudness
+        // when its window rose to G1, by the measurement in that change (#37),
+        // and kept down as the window came down (`compose`'s `BASS_LOW`)
+        out: 0.6561,
+    },
+};
+
+/// The comp's lane by day, which the night's darkens: at one level in both, so
+/// sleep's keys, written softer and thinner than hiphop's, sound so.
+const COMP: Recipe = Recipe {
+    cutoff_hz: 2400.0,
+    drive: DRIVE,
+    gains: Gains {
+        into_tape: 0.5689,
+        out: 0.7984,
+    },
 };
 
 /// Hiphop's keys part, on the EP.
@@ -192,7 +198,10 @@ pub(crate) static HIPHOP: Style = Style {
             cutoff_hz: 2600.0,
             swell_hz: 0.22,
             swell_depth: 0.05,
-            peak: 0.7,
+            gains: Gains {
+                into_tape: 0.1376,
+                out: 0.7424,
+            },
         },
         chord: ChordTone {
             ring_s: 0.9,
@@ -201,34 +210,27 @@ pub(crate) static HIPHOP: Style = Style {
             release_s: 1.2,
             h2: 0.30,
             h3: 0.08,
-            gain: 1.0,
         },
         sparkle: Recipe {
             cutoff_hz: 3200.0,
             drive: DRIVE,
-            peak: 0.6,
+            gains: Gains {
+                into_tape: 1.0414,
+                out: 0.5369,
+            },
         },
-        comp: Recipe {
-            cutoff_hz: 2400.0,
-            drive: DRIVE,
-            peak: 0.8,
-        },
+        comp: COMP,
         bass: BASS,
         drums: Recipe {
             cutoff_hz: 6500.0,
             drive: 2.2,
-            peak: 0.861,
+            gains: Gains {
+                into_tape: 0.5398,
+                out: 0.9418,
+            },
         },
         bed: Bed::Free,
     },
-    staging: [
-        [0.1376, 0.7424],
-        [1.0414, 0.5369],
-        [0.5689, 0.7984],
-        [0.5398, 0.5610],
-        [3.2154, 0.5857],
-        [1.1600, 0.7798],
-    ],
 };
 
 pub(crate) static SLEEP: Style = Style {
@@ -310,7 +312,10 @@ pub(crate) static SLEEP: Style = Style {
             cutoff_hz: 2200.0,
             swell_hz: 0.15,
             swell_depth: 0.04,
-            peak: 0.75,
+            gains: Gains {
+                into_tape: 0.1639,
+                out: 0.7833,
+            },
         },
         chord: ChordTone {
             ring_s: 1.2,
@@ -319,17 +324,18 @@ pub(crate) static SLEEP: Style = Style {
             release_s: 1.8,
             h2: 0.22,
             h3: 0.05,
-            gain: 0.8,
         },
         sparkle: Recipe {
             cutoff_hz: 2800.0,
             drive: DRIVE,
-            peak: 0.5,
+            gains: Gains {
+                into_tape: 1.1510,
+                out: 0.5543,
+            },
         },
         comp: Recipe {
             cutoff_hz: 2000.0,
-            drive: DRIVE,
-            peak: 0.7,
+            ..COMP
         },
         bass: Recipe {
             cutoff_hz: 700.0,
@@ -338,18 +344,13 @@ pub(crate) static SLEEP: Style = Style {
         drums: Recipe {
             cutoff_hz: 6000.0,
             drive: 2.0,
-            peak: 0.781,
+            gains: Gains {
+                into_tape: 0.9768,
+                out: 0.9123,
+            },
         },
         bed: Bed::Breathing,
     },
-    staging: [
-        [0.2049, 0.7833],
-        [1.1510, 0.5543],
-        [1.0453, 0.6983],
-        [0.9768, 0.5434],
-        [3.0836, 0.6021],
-        [1.1590, 0.7793],
-    ],
 };
 
 #[cfg(test)]

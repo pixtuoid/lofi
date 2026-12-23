@@ -63,14 +63,14 @@ mod recipe;
 mod voices;
 mod whole;
 
-pub(crate) use recipe::{Bed, PadTone, Part, Recipe, Sound, part};
+pub(crate) use recipe::{Bed, Gains, PadTone, Part, Recipe, Sound, part};
 pub(crate) use voices::ChordTone;
+pub use whole::render_lane;
 pub(crate) use whole::{
     CRACKLE_POPS_PER_SEC, DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ,
-    HISS_LEVEL, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ,
-    TILT_LIFT, WARPS, crackle_pop, sidechain_gain, sidechained,
+    HISS_LEVEL, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TEXTURE_GAIN,
+    TILT_HZ, TILT_LIFT, WARPS, crackle_pop, sidechain_gain, sidechained,
 };
-pub use whole::{Staged, render_lane, staged_lane};
 
 #[cfg(test)]
 pub(crate) use whole::WOW;
@@ -112,10 +112,10 @@ mod tests {
     }
 
     #[test]
-    fn every_buffer_is_finite_and_peak_bounded() {
+    fn every_buffer_is_finite() {
         let mut rng = NoiseStream::new(9);
         for (name, buf) in [
-            ("texture", texture_bed(&mut rng).buf),
+            ("texture", texture_bed(&mut rng)),
             ("pad", stem_pad()),
             ("sparkle", stem_sparkle()),
             ("comp", stem_comp()),
@@ -131,8 +131,8 @@ mod tests {
         ] {
             assert!(!buf.is_empty(), "{name} empty");
             assert!(
-                buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0),
-                "{name} has NaN/over-peak samples"
+                buf.iter().all(|v| v.is_finite()),
+                "{name} has samples that aren't finite"
             );
         }
     }
