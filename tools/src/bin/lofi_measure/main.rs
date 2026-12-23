@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
-use anyhow::ensure;
+use anyhow::{Context as _, ensure};
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, Parser};
 use pixtuoid_lofi::Frame;
@@ -41,9 +41,9 @@ const SEAM_QUANTILE: f64 = 0.999;
 struct Args {
     #[command(flatten)]
     batch: Batch,
-    /// Read every track in DIR/audio as a take is read, through ffmpeg's
+    /// Read every track of a style's corpus as a take is read, through ffmpeg's
     /// decoder, and print the `CORPUS` and `MEASURED_ON` they give
-    #[arg(long, value_name = "DIR", exclusive = true)]
+    #[arg(long, value_name = "REFS/STYLE", exclusive = true)]
     corpus: Option<PathBuf>,
     /// Print every constant the source pins to a measurement, measured again
     #[arg(long, exclusive = true)]
@@ -200,32 +200,46 @@ fn frames_lufs(frames: &[Frame]) -> f64 {
     gated_lufs(&[&left, &right], SAMPLE_RATE)
 }
 
+/// The skill's reader of a corpus, which prints a pinned one's tracks and
+/// refuses any other: the pins are its own.
+const CORPUS_READER: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../.claude/skills/procedural-lofi/judge/corpus.py"
+);
+
 /// How many decimals a printed share keeps: the top band's percentiles are
 /// thousandths of a percent apart, and a spread must rise.
 const SHARE_DECIMALS: usize = 3;
 
-/// Reads every track in `dir`'s `audio/` as a take's mix is read, and prints
+/// Reads every track of the corpus `dir` as a take's mix is read, and prints
 /// the [`CORPUS`] and `MEASURED_ON` they give, for `corpus.rs`.
 fn read_corpus(dir: &Path) -> anyhow::Result<()> {
-    let mut files: Vec<PathBuf> = (std::fs::read_dir(dir.join("audio"))?)
-        .map(|entry| entry.map(|e| e.path()))
-        .collect::<Result<_, _>>()?;
-    files.sort();
+    let listed = Command::new("python3")
+        .args(["-I", CORPUS_READER])
+        .arg(dir)
+        .output()
+        .context("couldn't run python3, which lists a corpus's tracks")?;
     ensure!(
-        !files.is_empty(),
-        "{} holds no tracks",
-        dir.join("audio").display()
+        listed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&listed.stderr)
     );
+    let files: Vec<PathBuf> = String::from_utf8(listed.stdout)?
+        .lines()
+        .map(PathBuf::from)
+        .collect();
     let mut shares = vec![Vec::new(); bands().len()];
     let (mut centroids, mut slopes) = (Vec::new(), Vec::new());
-    for file in &files {
-        let spectrum = Spectrum::of(&fold(&decode(file)?));
+    for (i, file) in files.iter().enumerate() {
+        let frames = decode(file).with_context(|| format!("couldn't read reference {i}"))?;
+        let spectrum = Spectrum::of(&fold(&frames));
         for (share, (lo, hi)) in shares.iter_mut().zip(bands()) {
             share.push(100.0 * spectrum.share(lo, hi));
         }
         centroids.push(spectrum.centroid());
         slopes.push(spectrum.ltas_slope());
-        eprintln!("read {}", file.display());
+        // by index, as corpus.py's refusals are
+        eprintln!("read reference {i}");
     }
     let row = |values: Vec<f64>, digits: usize| {
         let cells: Vec<String> = spread(values)
@@ -262,12 +276,14 @@ fn decode(path: &Path) -> anyhow::Result<Vec<Frame>> {
             &SAMPLE_RATE.to_string(),
             "-",
         ])
-        .output()?;
+        .output()
+        .context("couldn't run ffmpeg, which decodes a corpus's tracks")?;
+    // a corpus's names are private, and ffmpeg's own message holds the file's
+    // (<https://github.com/FFmpeg/FFmpeg/blob/n8.0/fftools/ffmpeg_opt.c#L1370>)
     ensure!(
         out.status.success(),
-        "ffmpeg can't decode {}: {}",
-        path.display(),
-        String::from_utf8_lossy(&out.stderr)
+        "ffmpeg can't decode it: {}",
+        out.status
     );
     let samples: Vec<f32> = (out.stdout.as_chunks::<4>().0.iter())
         .map(|&bytes| f32::from_le_bytes(bytes))
@@ -566,13 +582,20 @@ mod tests {
     }
 
     #[test]
-    fn a_corpus_with_no_tracks_is_refused() {
-        let dir = std::env::temp_dir().join(format!("lofi-corpus-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("audio")).expect("the corpus dir");
-        let read = read_corpus(&dir);
-        std::fs::remove_dir_all(&dir).expect("the corpus dir goes");
-        let e = read.expect_err("an empty corpus is refused");
-        assert!(e.to_string().contains("holds no tracks"), "{e}");
+    fn a_corpus_of_no_style_is_refused() {
+        let e = read_corpus(Path::new("no-style")).expect_err("a corpus of no style is refused");
+        assert!(e.to_string().contains("refusing the corpus"), "{e:#}");
+    }
+
+    #[test]
+    fn the_corpus_read_is_the_one_its_readers_pin() {
+        let reader = include_str!("../../../../.claude/skills/procedural-lofi/judge/corpus.py");
+        let pin = format!("\"hiphop\": \"{}\"", corpus::MANIFEST_SHA256);
+        assert!(
+            reader.contains(&pin),
+            "corpus.py pins another hiphop corpus than CORPUS was read from: \
+             read it again with `lofi_measure --corpus REFS/hiphop`, then set MANIFEST_SHA256 to that pin"
+        );
     }
 
     #[test]
