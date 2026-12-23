@@ -505,6 +505,8 @@ mod tests {
         };
         let comp = note(60, 0.5, 1.0);
         let song = |style| Score {
+            // the crackle's pops are counted, and drawn, by the loop's length
+            bpm: 80.0,
             // the pad's level moves with how long it holds a chord
             chords: vec![HeldChord {
                 at: 0.0,

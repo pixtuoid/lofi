@@ -63,7 +63,7 @@ pub(super) struct Chord {
 
 impl Chord {
     /// The chord in root position from [`VOICING_FLOOR`], lowest first: its
-    /// root, third, fifth and 7th (LOFI-BIBLE R8).
+    /// root, third, fifth and, where it has one, 7th (LOFI-BIBLE R8).
     pub(super) fn notes(&self) -> Vec<u8> {
         let root = in_octave_from(VOICING_FLOOR, self.root_pc);
         ([0, self.third, FIFTH].into_iter())

@@ -324,11 +324,11 @@ mod tests {
                 }
             }
             for (p, slots, notes, squares) in counts {
-                let (n, span) = (slots as f64, f64::from(p.span));
-                let p = f64::from(p.base) + span / 2.0;
-                // each song draws its own chance, uniform over the span, which
+                let (n, width) = (slots as f64, f64::from(p.span));
+                let p = f64::from(p.base) + width / 2.0;
+                // each song draws its own chance, uniform over the width, which
                 // adds this to the variance
-                let drawn = span.powi(2) / 12.0 * squares as f64;
+                let drawn = width.powi(2) / 12.0 * squares as f64;
                 let sd = (figures_var(n, p, 1) + drawn).sqrt();
                 assert!(
                     (notes as f64 - n * p).abs() <= BAND_SIGMAS * sd,
