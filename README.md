@@ -93,7 +93,7 @@ The same seed, given the same `Controls` at the same moments, writes the same so
 
 ## Work on it
 
-[AGENTS.md](https://github.com/pixtuoid/lofi/blob/main/AGENTS.md) has the map of the code and how the sound gets better.
+[CONTRIBUTING.md](https://github.com/pixtuoid/lofi/blob/main/CONTRIBUTING.md) shows you how: tell us what you heard, change something and hear it, or add an instrument.
 
 ## License
 

@@ -34,9 +34,9 @@ class Verified(unittest.TestCase):
     def pinned(self, root):
         return mock.patch.dict(corpus.MANIFESTS, {root.name: digest(root / corpus.MANIFEST)})
 
-    def test_each_track_in_its_manifests_order_with_its_sha256(self):
+    def test_each_track_its_manifest_lists_in_that_order_with_its_sha256(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = self.corpus(tmp, {"b.flac": b"b", "a.flac": b"a"}, {"b.flac": b"b", "a.flac": b"a"})
+            root = self.corpus(tmp, {"b.flac": b"b", "a.flac": b"a", "stray.flac": b"s"}, {"b.flac": b"b", "a.flac": b"a"})
             with self.pinned(root):
                 found = verified(root)
             self.assertEqual(found, [(root / "audio" / "b.flac", sha(b"b")), (root / "audio" / "a.flac", sha(b"a"))])

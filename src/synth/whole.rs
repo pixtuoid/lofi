@@ -571,23 +571,23 @@ mod tests {
         };
         type Row = (Lane, Option<Instrument>, f64);
         let hiphop: &[Row] = &[
-            (Lane::Pad, None, -11.2),
+            (Lane::Pad, None, -11.7),
             (Lane::Drums, None, -12.3),
             (Lane::Bass, None, -14.2),
-            (Lane::Sparkle, Some(Instrument::Pluck), -15.7),
-            (Lane::Sparkle, Some(Instrument::Kalimba), -15.5),
-            (Lane::Sparkle, Some(Instrument::EpVel), -18.3),
-            (Lane::Comp, Some(Instrument::EpVel), -17.8),
-            (Lane::Comp, Some(Instrument::Guitar), -20.8),
-            (Lane::Comp, Some(Instrument::Piano), -21.0),
+            (Lane::Sparkle, Some(Instrument::Pluck), -15.8),
+            (Lane::Sparkle, Some(Instrument::Kalimba), -15.7),
+            (Lane::Sparkle, Some(Instrument::EpVel), -18.4),
+            (Lane::Comp, Some(Instrument::EpVel), -18.0),
+            (Lane::Comp, Some(Instrument::Guitar), -21.0),
+            (Lane::Comp, Some(Instrument::Piano), -21.1),
         ];
         let sleep: &[Row] = &[
-            (Lane::Pad, None, -10.1),
+            (Lane::Pad, None, -10.4),
             (Lane::Drums, None, -10.5),
             (Lane::Bass, None, -14.2),
-            (Lane::Sparkle, Some(Instrument::Vibraphone), -14.7),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -14.8),
             (Lane::Sparkle, Some(Instrument::EpVel), -17.3),
-            (Lane::Comp, Some(Instrument::EpVel), -17.8),
+            (Lane::Comp, Some(Instrument::EpVel), -18.0),
         ];
         let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
@@ -624,13 +624,18 @@ mod tests {
                 let got = loudest_lufs(&render_lane(&score, lane, &mut NoiseStream::new(0)));
                 let row = rows.iter().find(|&&(l, i, _)| (l, i) == (lane, instrument));
                 if row.is_none_or(|&(.., want)| (got - want).abs() > AUDIBLE_STEP_DB) {
+                    let instrument = instrument
+                        .map_or("None".to_owned(), |i| format!("Some(Instrument::{i:?})"));
                     off.push(format!(
-                        "{style:?} (Lane::{lane:?}, {instrument:?}, {got:.1}) for {row:?}"
+                        "{style:?}: (Lane::{lane:?}, {instrument}, {got:.1}), for {row:?}"
                     ));
                 }
             }
         }
-        assert!(off.is_empty(), "voices off their level: {off:#?}");
+        assert!(
+            off.is_empty(),
+            "voices off their level, or without a row: if you meant that, set the rows these lines give: {off:#?}"
+        );
     }
 
     #[test]

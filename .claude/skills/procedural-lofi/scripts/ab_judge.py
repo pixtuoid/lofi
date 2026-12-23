@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Judges an A/B batch of a sound change by measurement. Pairs the takes a
 baseline batch and a candidate batch share by name (rendered as SKILL.md's
-GENERATOR loop step 5 says, which also sets up the venv this runs in),
+"Judging a change" says, which also sets up the venv this runs in),
 scores both sides by their distance from real lofi, describes each pair,
 and writes the verdict.
 
@@ -324,7 +324,7 @@ def to_explain(pairs):
 
 
 def read_commit(side):
-    """The commit `side` rendered at, as SKILL.md's step 5 records it."""
+    """The commit `side` rendered at, as SKILL.md's "Judging a change" records it."""
     commit = side / "COMMIT"
     if not commit.exists():
         sys.exit(f"{commit} is missing, and a verdict names the commits it compared")
