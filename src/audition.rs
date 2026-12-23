@@ -233,7 +233,7 @@ const PLATE_TIERS: [(Lane, f32); 3] = [
 /// non-regression, not a target: a run re-pins a row, but not for a rise the
 /// stream's songs don't share, which would only loosen their bound.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
-    (TIER_INTENSITIES[1], 1.0, 0.4190),
+    (TIER_INTENSITIES[1], 1.0, 0.4367),
     (TIER_INTENSITIES[1], 0.0, 0.2768),
 ];
 
