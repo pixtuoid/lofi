@@ -2383,37 +2383,29 @@ mod tests {
     }
 
     #[test]
-    fn a_filtered_outro_shuts_every_lane_by_the_songs_end() {
+    fn a_filtered_outro_shuts_the_music_lanes_evenly_to_the_songs_end() {
         let c = Controls::default();
         let seed = seed_where(|f| f.exit() == Some(Edge::Filter));
-        let form = song_form(seed, 0, c);
         let mut song = Song::new(seed, 0, c, SAMPLE_RATE);
-        let (outro, end) = (
-            song.window.line(form.intro() + form.body()),
-            song.window.len,
-        );
-        let path = corners(&mut song, end + COEFF_BLOCK, c);
+        let [_, _, outro] = song.window.parts.clone();
+        let path = corners(&mut song, outro.end + COEFF_BLOCK, c);
         for (i, lane) in Lane::ALL
             .iter()
             .enumerate()
             .filter(|(_, l)| **l != Lane::Texture)
         {
-            let own = corner_at(&path, outro - 1, i);
-            assert!(own > FILTERED_HZ, "{lane:?} has nothing to shut");
-            let shutting: Vec<f32> = (outro..end)
-                .step_by(COEFF_BLOCK)
-                .map(|n| corner_at(&path, n, i))
-                .collect();
-            assert_eq!(shutting[0], own, "{lane:?} shuts on a step");
-            assert!(
-                shutting.is_sorted_by(|a, b| a >= b),
-                "{lane:?} opens somewhere in the outro"
-            );
-            assert_eq!(
-                corner_at(&path, end, i),
-                FILTERED_HZ,
-                "{lane:?} never shuts"
-            );
+            let octaves = |n: usize| f64::from(corner_at(&path, n, i) / FILTERED_HZ).log2();
+            // a step may run on into the outro, so one that ends before it
+            let own = octaves(outro.start - COEFF_BLOCK);
+            assert!(own > 0.0, "{lane:?} has nothing to shut");
+            for quarter in 0..=4 {
+                let got = octaves(outro.start + outro.len() * quarter / 4);
+                let want = own * (4 - quarter) as f64 / 4.0;
+                assert!(
+                    (got - want).abs() < 1e-3,
+                    "{lane:?} {quarter}/4 through: {got} octaves open, not {want}"
+                );
+            }
         }
     }
 

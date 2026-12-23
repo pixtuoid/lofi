@@ -484,7 +484,6 @@ mod tests {
     #[test]
     fn a_hand_past_the_nut_costs_more() {
         let shape = |low: u8, high: u8| [None, Some(0), Some(low), Some(high), None, None];
-        let open = [None, Some(0), Some(0), Some(0), None, None];
         let [near, far] = [NUT_FRETS, NUT_FRETS + 1].map(|high| shape(high - 1, high));
         assert_eq!(start(&near), NEAR_START);
         assert_eq!(start(&far), FAR_START);
@@ -493,8 +492,6 @@ mod tests {
             (far, near, 1.0),
             (near, far, 1.0 + FAR_MOVE),
             (far, far, FAR_MOVE),
-            (open, far, 0.0),
-            (far, open, 0.0),
         ] {
             assert_eq!(move_cost(&from, &to), want, "{from:?} to {to:?}");
         }

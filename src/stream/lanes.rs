@@ -1232,8 +1232,7 @@ mod tests {
         assert!(off.is_empty(), "the song clock slipped: {off:#?}");
     }
 
-    /// A sweep at frame `n` is on the line between the points either side of
-    /// `n`'s block, or of the segment's start if it starts within that block.
+    /// Each frame reads its coefficient block's start, as [`Sweep::at`] says.
     #[test]
     fn a_sweep_runs_straight_between_its_points() {
         let block = COEFF_BLOCK;
