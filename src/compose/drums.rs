@@ -345,8 +345,8 @@ mod tests {
         }
     }
 
-    /// A part that placed a kick on another 16th would play beside it, not with
-    /// it.
+    /// A bass that read a kick on another 16th than its figure strikes would play
+    /// beside the kick, not with it.
     #[test]
     fn a_kick_is_read_on_the_16th_its_figure_strikes() {
         for style in STYLES {
@@ -370,9 +370,9 @@ mod tests {
         }
     }
 
-    /// Few songs draw a kick near either end of its spreads: at the early one a
-    /// rounding could put it under its own 16th's start, and at the late one it
-    /// lies nearer the next 16th.
+    /// Few songs draw a kick near either end of its spreads: at the early one its
+    /// jitter puts it before its own 16th's start, and at the late one it lies
+    /// nearer the next 16th.
     #[test]
     fn a_kick_is_read_on_its_own_16th_however_early_or_late() {
         for style in STYLES {
