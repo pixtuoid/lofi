@@ -375,7 +375,7 @@ mod tests {
         let accents = accent * accent;
         for style in STYLES {
             let mut louder = [0; 2];
-            let mut wobbling = 0;
+            let (mut redrawn, mut wobbling) = ([0; 2], 0);
             for seed in 0..64 {
                 let score = compose(style, seed);
                 let (hats, kicks) = over_the_snare(&score);
@@ -397,6 +397,12 @@ mod tests {
                         );
                     }
                 }
+                // accents kept from bar to bar set a place's hits no further apart
+                // than one accent does
+                for (songs, places) in redrawn.iter_mut().zip([&hats[..], &kicks]) {
+                    let apart = |(lo, hi)| hi > lo * accent;
+                    *songs += u32::from(places.iter().any(|place| apart(range(place))));
+                }
                 let (beats, off_eighths) = (&hats[0], &hats[OFF_EIGHTH]);
                 if !beats.is_empty() && !off_eighths.is_empty() {
                     let (beats, off_eighths) = (range(beats), range(off_eighths));
@@ -410,6 +416,10 @@ mod tests {
             assert!(
                 louder.iter().all(|&songs| songs > 0),
                 "{style:?}: songs whose beats' hats are the louder, and whose off-eighths': {louder:?}"
+            );
+            assert!(
+                redrawn.iter().all(|&songs| songs > 0),
+                "{style:?}: songs whose hats' accents differ from bar to bar, and whose kicks': {redrawn:?}"
             );
             assert!(wobbling > 0, "{style:?}: no song's bars wobble");
         }
@@ -447,10 +457,10 @@ mod tests {
         }
     }
 
-    /// The snare strikes 2 and 4, or 3 alone, and on average lands within a
-    /// millisecond of the quartiles of the tracks', which are read behind their
-    /// hats (LOFI-BIBLE §2). A beat's hat never swings, so ours is read against
-    /// the grid.
+    /// The snare strikes 2 and 4, or 3 alone, each within the widest jitter of
+    /// its beat, and on average lands within a millisecond of the quartiles of
+    /// the tracks', which are read behind their hats (LOFI-BIBLE §2). A beat's
+    /// hat never swings, so ours is read against the grid.
     #[test]
     fn a_snare_lands_on_its_beat() {
         for (style, [early, late]) in [(&HIPHOP, [-0.0047, 0.0012]), (&SLEEP, [-0.0074, 0.0015])] {
