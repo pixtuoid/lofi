@@ -256,6 +256,51 @@ class BeatGrid(unittest.TestCase):
             self.assertAlmostEqual(in_a_worker(tempo_of_four_on_the_floor, style), bpm, delta=1, msg=style)
 
 
+HAT_FALL_MS = 60.0
+# no whole number of the hum's cycles, so that each hat meets it elsewhere
+HAT_EVERY_S = 0.47
+
+
+def hats(under):
+    """Sixteen hats, noise whose level falls `analyze.DECAY_DB` in `HAT_FALL_MS`,
+    over `under`, as `analyze.drum_sound` reads them."""
+    import numpy as np
+
+    times = HAT_EVERY_S * np.arange(1, 17)
+    fall = np.arange(int(0.2 * analyze.SR)) / analyze.SR / (HAT_FALL_MS / 1000)
+    rng = np.random.default_rng(0)
+    drums = under(np.arange(int(9 * analyze.SR)) / analyze.SR)
+    for at in (times * analyze.SR).astype(int):
+        # white noise's difference leans on its highs, as a hat does
+        drums[at : at + fall.size] += np.diff(rng.normal(0, 0.1, fall.size + 1)) * 10 ** (-analyze.DECAY_DB / 20 * fall)
+    return analyze.drum_sound(drums.astype(np.float32), times, np.full(times.size, analyze.HAT), np.zeros(times.size), analyze.HAT, analyze.HAT_LENGTH_S)
+
+
+def hum(t):
+    """What a separated stem keeps of a bass, on throughout."""
+    import numpy as np
+
+    return 0.1 * np.sin(2 * np.pi * 55 * t)
+
+
+def thumps(t):
+    """What it keeps of three kicks, each under a hat."""
+    import numpy as np
+
+    return sum(np.sin(2 * np.pi * 55 * t) * np.exp(-20 * np.maximum(t - at, 0)) * (t >= at) for at in HAT_EVERY_S * np.array([2, 7, 12]))
+
+
+class DrumSound(unittest.TestCase):
+    def test_a_hat_reads_as_it_does_alone_over_what_its_stem_keeps_of_other_parts(self):
+        import numpy as np
+
+        for under in (np.zeros_like, hum, thumps):
+            read = in_a_worker(hats, under)
+            # white noise's difference has its power's mean at 0.70 of the way up
+            self.assertAlmostEqual(read["centroid_hz"] / (0.70 * analyze.SR / 2), 1, delta=0.05, msg=under.__name__)
+            self.assertAlmostEqual(read["decay_ms"], HAT_FALL_MS, delta=10, msg=under.__name__)
+
+
 class DrumGrid(unittest.TestCase):
     def test_a_voices_hits_are_counted_over_whole_bars(self):
         import numpy as np

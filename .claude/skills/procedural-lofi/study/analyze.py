@@ -37,8 +37,12 @@ WAIT_FRAMES = 6
 STACK_S = 0.03
 NEAR_S = 0.05
 OFF_EIGHTH = (0.40, 0.70)
-HITS_AVERAGED = 32
-ENV_N = 220
+HITS_READ = 32
+# a drum's sound is read by frames short enough to time its decay
+SOUND_FFT, SOUND_HOP = 256, 32
+# what sounds before a hit is read over this long, up to a hop before it, as its
+# time is known to a hop
+BEFORE_S = 0.05
 DECAY_DB = 20.0
 PITCH = {
     "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6,
@@ -72,7 +76,6 @@ PEAK_MAX_FRAMES = 3
 PEAK_AVG_FRAMES = 10
 HIT_LEVEL_FRAMES = 4
 LEVEL_FLOOR = 1e-6
-LOG_FLOOR = 1e-12
 MIN_CLEAR_HITS = 4
 BEAT_TIGHTNESS = 400.0
 ON_BEAT_EARLY, ON_BEAT_LATE = 0.12, 0.88
@@ -219,31 +222,38 @@ def drum_grid(times, voices, levels, beats, downbeat):
 
 
 def drum_sound(drums, times, voices, levels, code, length_s):
-    """A voice's loudest clear hits, averaged: where its power sits, and how
-    long its level takes to fall `DECAY_DB`."""
+    """A voice's loudest clear hits, by the power each adds to what sounds just
+    before it, the median of them: where it sits, and how long it takes to fall
+    `DECAY_DB` in the voice's band. A separated stem keeps some of the other
+    parts, on throughout or under a few hits, which a mean over the hits
+    themselves reads as the drum's."""
     import librosa
     import numpy as np
 
-    length = int(length_s * SR)
+    power = np.abs(librosa.stft(drums, n_fft=SOUND_FFT, hop_length=SOUND_HOP)) ** 2
+    length, before = (int(s * SR / SOUND_HOP) for s in (length_s, BEFORE_S))
+    first = np.round(times * SR / SOUND_HOP).astype(int)
+    quiet = first - HOP // SOUND_HOP
+    inside = (quiet >= before) & (first + length <= power.shape[1])
     following = np.append(np.diff(times), np.inf)
     others = times[voices != code]
     alone = np.array([others.size == 0 or np.abs(others - t).min() > STACK_S for t in times], dtype=bool)
-    picks = np.flatnonzero((voices == code) & (following > length_s) & alone)
-    picks = picks[np.argsort(-levels[picks])][:HITS_AVERAGED]
+    picks = np.flatnonzero((voices == code) & (following > length_s) & alone & inside)
+    picks = picks[np.argsort(-levels[picks])][:HITS_READ]
     if picks.size < MIN_CLEAR_HITS:
         return None
-    takes = np.array([drums[int(times[i] * SR) :][:length] for i in picks if int(times[i] * SR) + length < drums.size])
-    if not takes.size:
+    added = np.median([power[:, first[i] : first[i] + length] - power[:, quiet[i] - before : quiet[i]].mean(axis=1, keepdims=True) for i in picks], axis=0)
+    spectrum = np.maximum(added.sum(axis=1), 0)
+    if not spectrum.any():
         return None
-    spectrum = (np.abs(np.fft.rfft(takes * np.hanning(length), axis=1)) ** 2).mean(axis=0)
-    freqs = np.fft.rfftfreq(length, 1 / SR)
-    env = librosa.power_to_db(np.convolve((takes**2).mean(axis=0), np.ones(ENV_N) / ENV_N, "same") + LOG_FLOOR)
-    top = int(env.argmax())
-    below = np.flatnonzero(env[top:] < env[top] - DECAY_DB)
+    freqs = librosa.fft_frequencies(sr=SR, n_fft=SOUND_FFT)
+    lo, hi = NMF_BANDS[code]
+    level = librosa.power_to_db(added[(freqs >= lo) & (freqs < hi)].sum(axis=0))
+    top = int(level.argmax())
+    below = np.flatnonzero(level[top:] < level[top] - DECAY_DB)
     return {
-        "centroid_hz": round(float((freqs * spectrum).sum() / spectrum.sum()), 1),
-        "peak_hz": round(float(freqs[spectrum.argmax()]), 1),
-        "decay_ms": round(float(below[0]) / SR * 1000, 1) if below.size else None,
+        "centroid_hz": round(float(np.average(freqs, weights=spectrum)), 1),
+        "decay_ms": round(float(below[0]) * SOUND_HOP / SR * 1000, 1) if below.size else None,
     }
 
 
