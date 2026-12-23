@@ -276,8 +276,9 @@ mod tests {
         }
     }
 
-    /// A bass that missed its kicks would play a rhythm of its own over the drums:
-    /// the tracks' line sounds on more of its kicks than of the eighths without.
+    /// A bass that read one chance for the other would sound on more of the
+    /// eighths no kick is near than of its kicks, where the tracks' sounds on
+    /// more of its kicks.
     #[test]
     fn a_bass_starts_its_notes_by_its_kicks() {
         for style in STYLES {
@@ -438,7 +439,8 @@ mod tests {
     }
 
     /// One draw for all of a bar's tones, or for all of a song's pickups, would
-    /// weigh each as often, and never move a bar's line or leave a chord out.
+    /// keep every weight's share, yet play a bar's later notes all on one tone,
+    /// and pick up into every new chord or into none.
     #[test]
     fn each_later_note_and_each_figures_pickup_is_drawn() {
         let tones = BassPart {
