@@ -315,7 +315,8 @@ mod tests {
                         let first = &bars[bar % every];
                         assert!(
                             alike(times, first),
-                            "{style:?} seed {seed}: bar {bar}'s {kinds:?} at {times:?}, its first at {first:?}"
+                            "{style:?} seed {seed}: bar {bar}'s {kinds:?} at {times:?}, bar {}'s at {first:?}",
+                            bar % every
                         );
                         for (a, b) in times.iter().zip(first) {
                             apart_s = apart_s.max((a - b).abs());
@@ -365,8 +366,8 @@ mod tests {
 
     /// A track's hats keep each place's level from bar to bar, and either the
     /// beats' or the off-eighths' may be the louder (LOFI-BIBLE §2). A song's
-    /// kicks keep one level on the downbeat and one off it, each hit an accent
-    /// of its own, and all of a bar's hits share its wobble.
+    /// kicks keep one level on the downbeat and one off it. Each hit has an
+    /// accent of its own, and all of a bar's share its wobble.
     #[test]
     fn a_songs_hats_and_kicks_keep_each_places_level() {
         // how far accents alone set two hits apart, and two read over a snare
@@ -374,7 +375,7 @@ mod tests {
         let accents = accent * accent;
         for style in STYLES {
             let mut louder = [0; 2];
-            let (mut accented, mut wobbling) = ([0; 2], 0);
+            let mut wobbling = 0;
             for seed in 0..64 {
                 let score = compose(style, seed);
                 let (hats, kicks) = over_the_snare(&score);
@@ -385,9 +386,16 @@ mod tests {
                         "{style:?} seed {seed}: one place's hits play from {lo} to {hi}"
                     );
                 }
-                for (songs, places) in accented.iter_mut().zip([&hats[..], &kicks]) {
-                    let apart = |(lo, hi)| hi > lo * accent;
-                    *songs += u32::from(places.iter().any(|place| apart(range(place))));
+                for kinds in [HATS, &[DrumKind::Snare], &[DrumKind::Kick]] {
+                    for (bar, struck) in hits(&score, kinds).into_iter().enumerate() {
+                        let mut gains: Vec<f32> =
+                            struck.into_iter().map(|(_, gain)| gain).collect();
+                        gains.sort_by(f32::total_cmp);
+                        assert!(
+                            gains.windows(2).all(|pair| pair[0] < pair[1]),
+                            "{style:?} seed {seed}: two of bar {bar}'s {kinds:?} share an accent: {gains:?}"
+                        );
+                    }
                 }
                 let (beats, off_eighths) = (&hats[0], &hats[OFF_EIGHTH]);
                 if !beats.is_empty() && !off_eighths.is_empty() {
@@ -403,16 +411,12 @@ mod tests {
                 louder.iter().all(|&songs| songs > 0),
                 "{style:?}: songs whose beats' hats are the louder, and whose off-eighths': {louder:?}"
             );
-            assert!(
-                accented.iter().all(|&songs| songs > 0),
-                "{style:?}: songs whose hats' own accents show, and whose kicks': {accented:?}"
-            );
             assert!(wobbling > 0, "{style:?}: no song's bars wobble");
         }
     }
 
     /// The snare is over every hat, an off-eighth's hat over the odd 16ths',
-    /// and the downbeat's kick over the others.
+    /// and the downbeat's kick over the others by more than an accent.
     #[test]
     fn the_snare_the_off_eighths_and_the_downbeat_play_louder() {
         for style in STYLES {
@@ -443,13 +447,14 @@ mod tests {
         }
     }
 
-    /// The snare strikes 2 and 4, or 3 alone, and on average lands as near its
-    /// beat as the tracks', within their quartiles to the millisecond
-    /// (LOFI-BIBLE §2).
+    /// The snare strikes 2 and 4, or 3 alone, and on average lands within a
+    /// millisecond of the quartiles of the tracks', which are read behind their
+    /// hats (LOFI-BIBLE §2). A beat's hat never swings, so ours is read against
+    /// the grid.
     #[test]
     fn a_snare_lands_on_its_beat() {
         for (style, [early, late]) in [(&HIPHOP, [-0.0047, 0.0012]), (&SLEEP, [-0.0074, 0.0015])] {
-            let mut lags = Vec::new();
+            let mut offs = Vec::new();
             for seed in 0..64 {
                 let score = compose(style, seed);
                 for snares in bars(&score, &[DrumKind::Snare]) {
@@ -460,18 +465,20 @@ mod tests {
                         matches!(beats[..], [1.0, 3.0] | [2.0]),
                         "{style:?} seed {seed}: a bar's snares fall {beats:?} beats in"
                     );
-                    lags.extend(
-                        snares
-                            .iter()
-                            .zip(beats)
-                            .map(|(at, beat)| at - beat * score.beat_s()),
-                    );
+                    for (at, beat) in snares.iter().zip(beats) {
+                        let off = at - beat * score.beat_s();
+                        assert!(
+                            off.abs() <= HAT_JITTER_S,
+                            "{style:?} seed {seed}: a snare lands {off} s off its beat"
+                        );
+                        offs.push(off);
+                    }
                 }
             }
-            let lag = lags.iter().sum::<f32>() / lags.len() as f32;
+            let mean = offs.iter().sum::<f32>() / offs.len() as f32;
             assert!(
-                (early - 0.001..=late + 0.001).contains(&lag),
-                "{style:?}: the songs' snares land {lag} s off their beats"
+                (early - 0.001..=late + 0.001).contains(&mean),
+                "{style:?}: the songs' snares land {mean} s off their beats on average"
             );
         }
     }
