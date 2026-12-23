@@ -27,16 +27,18 @@ use crate::dsp::onepole::OnePole;
 /// stem of their own, play as wide.
 const MELODIC_SIDE_DB: f64 = -6.85;
 
-/// How far the kit's side reads under its mid at the top, and the corner of
-/// the one-pole high-pass it plays through, fitted together to the medians,
-/// octave by octave, of the hiphop and sleep playlists' drum stems
-/// (LOFI-BIBLE.md §4, Stereo): their kicks play centred and their hats wide.
-/// One filter for the whole kit, since it plays through one tape.
+/// The kit's side is its mid through a one-pole high-pass at `KIT_SIDE_HZ`,
+/// at this gain, which leaves it 42 dB under its mid at 63 Hz and 7 at 12 kHz:
+/// fitted together to the medians, octave by octave, of the hiphop and sleep
+/// playlists' drum stems (LOFI-BIBLE.md §4, Stereo), narrow at the low end and
+/// wide at the top. One filter for the whole kit, since it plays through one
+/// tape.
 const KIT_SIDE_DB: f64 = -3.7;
 const KIT_SIDE_HZ: f32 = 4000.0;
 
-/// How far the bass's side reads under its mid: the same six references'
-/// bass stems' median.
+/// How far the bass's side reads under its mid: the median of six hiphop
+/// references' bass stems, as the PR that set it measured them on Logic Pro's
+/// stem split.
 const BASS_SIDE_DB: f64 = -39.72;
 
 /// `lane`'s side as a gain on its mid, the kit's on its mid high-passed, or
@@ -140,10 +142,8 @@ mod tests {
     }
 
     #[test]
-    fn the_side_keeps_its_mids_spectrum() {
-        // so each lane's side reads under what it spreads by the same in every
-        // band, and where that is its mid at one width, L and R's powers sum to
-        // the same in every band
+    fn the_decorrelator_keeps_its_inputs_spectrum() {
+        // so a lane at one width keeps L and R's summed power flat
         let n = 1 << 16;
         let (mut re, mut im) = (impulse_response(n), vec![0.0; n]);
         assert!(
@@ -154,11 +154,24 @@ mod tests {
         let off = (0..=n / 2)
             .map(|k| (re[k].hypot(im[k]) - 1.0).abs())
             .fold(0.0, f64::max);
-        assert!(off < 1e-9, "the side's gain strays {off} from its mid's");
+        assert!(off < 1e-9, "the decorrelator's gain strays {off} from 1");
+    }
+
+    /// Every lane but the kit spreads its mid whole, at its width, and the
+    /// crackle none of it.
+    #[test]
+    fn every_lane_but_the_kit_spreads_its_mid_at_its_width() {
+        let mid = [1.0, -0.5, 0.25];
+        for lane in Lane::ALL.into_iter().filter(|lane| *lane != Lane::Drums) {
+            let mut spread = [0.0; 3];
+            Widener::new(SAMPLE_RATE).spread(lane, &mid, &mut spread);
+            let width = width(lane).unwrap_or(0.0);
+            assert_eq!(spread, mid.map(|x| width * x), "{lane:?}");
+        }
     }
 
     /// The kit is as wide in every octave as the playlists' tracks' are, by
-    /// each octave's quartiles (LOFI-BIBLE.md §4, Stereo).
+    /// the quartiles the PR that set its side measured in each.
     #[test]
     fn the_kit_is_as_wide_as_the_tracks_kits_in_every_octave() {
         const QUARTILES_DB: [(f64, f64, f64); 9] = [
