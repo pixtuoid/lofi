@@ -8,7 +8,6 @@
 
 mod corpus;
 mod pins;
-mod staging;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -772,8 +771,8 @@ mod tests {
             .collect();
         let whole = mono_lufs(&whole);
         let stream = frames_lufs(&batch.perform(seed));
-        // half the staging in dB, which a mix staged once less or once more
-        // reads past
+        // half the master gain in dB, which a mix under it once less or once
+        // more reads past
         let bound = -10.0 * Performance::MASTER_GAIN.log10();
         assert!(
             (whole - stream).abs() < bound,

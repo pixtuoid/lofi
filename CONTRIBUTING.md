@@ -37,12 +37,12 @@ A song is made in [layers](README.md#how-a-song-is-made), and each has its place
 
 | Layer | Where |
 |---|---|
-| 1 · Instruments: how each one sounds | `src/synth/voices.rs` |
+| 1 · Instruments: how each one sounds, and how loud beside the others | `src/synth/voices.rs` |
 | 2 · Playing: the beat, the bass line, how the chords are played | `src/compose.rs`, and a file of its own in `src/compose/` for an instrument that has one |
 | 3 · Chords and melody | `src/compose.rs` |
 | 4 · The song: how it begins and ends, and who plays when | `src/compose/form.rs`, and what each style does its own way, under `form` in `src/style.rs` |
-| 5 · The style: tempo, which instruments, how much of each | `src/style.rs` |
-| The mix: balance, echo and stereo | `src/stream/` |
+| 5 · The style: tempo, which instruments, how much of each, and how loud the tune, the chords, the bass and the drums are | `src/style.rs` |
+| The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/` |
 
 When you know what you want to change but not what it is called, [this table](.claude/skills/procedural-lofi/SKILL.md#the-generator-loop-this-crates-composer--iterate-in-minutes-not-design-cycles) names the exact setting.
 
@@ -52,11 +52,10 @@ First [play it on your computer](README.md#play-it-on-your-computer), if you hav
 
 An instrument is a function that works out the sound of one note. Start with one that plays the tune, since one that plays the chords takes [a little more](#if-it-plays-the-chords).
 
-Before you change anything, save twelve songs, and how loud each part is now. You'll compare with both later:
+Before you change anything, save twelve songs. You'll compare with them later:
 
 ```sh
 cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 12 --out audio-demos/before
-cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins > audio-demos/before.txt
 ```
 
 If your instrument is for the sleepy style, put `--style sleep` at the end of every `lofi_audition` command in this section, the one above included.
@@ -78,8 +77,8 @@ If your instrument is for the sleepy style, put `--style sleep` at the end of ev
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 12 --engine whole --solo sparkle
    ```
 
-5. **[Run the tests](#send-it-to-us).** `every_seed_composes_the_score_it_did` will usually fail, because some songs now choose your instrument. Its message says what to do. If a test about loudness or level fails, your instrument plays much louder or softer than the others, so set that right in its sound first.
-6. **Check the balance.** A new instrument can make the tune louder or softer in the mix than it was, and the tests only catch a big change. So run the same `--pins` command again, this time into `audio-demos/after.txt`, and compare the `sparkle` line under your style's `staging`. The comment on `staging` in `src/style.rs` says how to follow a move. If you aren't sure, leave it as it is and tell us.
+5. **Set how loud it is.** Pick a song whose `lead` is your instrument, and play it from `before` beside the same one from `after`. The tune should sit as well in the mix as it did. If it's too loud or too soft, multiply every number your function returns by a constant of its own, as `PIANO_LEVEL` does for the piano, then save the songs again with step 4's first command and listen again. Nothing else evens it out. If you aren't sure, leave it as it is and tell us.
+6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do: `every_seed_composes_the_score_it_did`, because some songs now choose your instrument, and `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. If `songs_vary_in_loudness_no_more_than_the_whole_lane_mix` fails, your instrument plays much louder or softer than the others, so go back to step 5.
 
 ### If it plays the chords
 
@@ -87,10 +86,9 @@ The chords play under the tune for most of a song, and often pass from one instr
 
 - In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompPart`: the instrument, and how its part is written.
 - `CompPart::Keys` plays any instrument the way the electric piano is played. For a way of playing of its own, copy `src/compose/piano.rs`, add a `mod` line for your file beside the others in `src/compose.rs`, and add your part to `CompPart` there. The compiler then asks you for the rest.
-- Set how loud it is with a constant beside its sound, as `PIANO_LEVEL` does, so that it plays as loud as the first one in the style's list. `every_comp_part_plays_as_loud_as_its_pools_first` checks it.
 - In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays only the first.
-- In step 5, `a_plain_form_plays_every_cue_where_it_did` can fail too, for the same reason.
-- In step 6, compare the `comp` line.
+- In step 5, the chords should sound as loud as they do on the first instrument in the style's list.
+- In step 6, `a_plain_form_plays_every_cue_where_it_did` can fail too, because songs choose differently now.
 
 ## Send it to us
 

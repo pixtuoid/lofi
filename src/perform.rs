@@ -278,7 +278,7 @@ mod tests {
     use crate::audition;
     use crate::compose::Lane;
     use crate::compose::{Edge, Form};
-    use crate::dsp::{NoiseStream, gain_of_db};
+    use crate::dsp::NoiseStream;
     use crate::stream::schedule::{ANTICIPATION_S, bars_and_len};
 
     /// The bars' first frames of song `k` of `seed`'s run under `c` playing
@@ -368,14 +368,10 @@ mod tests {
     #[test]
     fn the_intensity_anchors_play_their_tiers_lane_for_lane() {
         // `tier_gains`, each tier's lanes in `Lane::ALL` order
-        let trim = gain_of_db(f64::from(crate::stream::master::BASS_TRIM_DB)) as f32;
-        let bass = |gain: f32| gain * trim;
-        let lift = gain_of_db(f64::from(crate::stream::master::DRUMS_LIFT_DB)) as f32;
-        let drums = |gain: f32| gain * lift;
         let tiers: [(f32, [f32; Lane::ALL.len()]); 3] = [
-            (0.0, [0.75, 0.70, 0.0, drums(0.0), 0.78, bass(0.60)]),
-            (0.5, [0.45, 0.50, 0.60, drums(0.65), 0.84, bass(0.70)]),
-            (1.0, [0.40, 0.55, 0.70, drums(0.80), 0.78, bass(0.75)]),
+            (0.0, [0.75, 0.70, 0.0, 0.0, 0.78, 0.60]),
+            (0.5, [0.45, 0.50, 0.60, 0.65, 0.84, 0.70]),
+            (1.0, [0.40, 0.55, 0.70, 0.80, 0.78, 0.75]),
         ];
         let seed = 2;
         // the first phrase, before any song but the first plays
