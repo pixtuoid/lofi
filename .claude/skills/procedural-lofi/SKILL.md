@@ -175,25 +175,22 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
-| a style's tempo, harmony lean (`major_share`), lead register and density, comping, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
+| a style's tempo, harmony lean (`major_share`), lead register and density, comping, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones and levels | `style.rs`: the `HIPHOP` / `SLEEP` records |
 | the guitar's part (hand shapes, strum, pick) | `compose::guitar`'s rules and consts; its strum share and chances: `style.rs` |
 | the piano's part (the left hand's shell, the right hand's reach) | `compose::piano`'s rules and consts; its fills: `style.rs` |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums' part (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; its shares, chances and gains: `style.rs`'s `DrumPart`s |
 | the bass's part (figures, tones, pickups, register, velocity) | `compose::bass`' consts; its chances and lag: `style.rs`'s `BassPart`s |
-| room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
-| lane gains, mix level      | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
+| the room tone's crackle density, its level | `synth`'s `CRACKLE_POPS_PER_SEC`; `TEXTURE_GAIN` (one knob each, both beds) |
+| each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB`; `stream::shifter::SHIFT_HZ` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | see the checklist below                                  |
 
-**Add-an-instrument checklist** (repeat verbatim), the timbre stage of AGENTS.md's order ("Changing the sound"). Two steps reach past it: step 2's part writer belongs to the part stage, which sets step 1's level again, and step 3's weight only lets the instrument be heard until the arrangement stage sets it:
+**Add-an-instrument checklist** (repeat verbatim), the timbre stage of AGENTS.md's order ("Changing the sound"). Two steps reach past it: step 2's part writer belongs to the part stage, and step 3's weight only lets the instrument be heard until the arrangement stage sets it:
 1. Write the voice as a pure note fn in `synth/voices.rs`, a `NoteVoice` rendered at the rate it
    is given, physics-first then tuned by ear/fingerprint (Phase 1-2 of this skill still apply).
-   A comp's voice sets its level so its part plays as loud as its pool's first, as
-   `GUITAR_LEVEL` does; the synth suite's `every_comp_part_plays_as_loud_as_its_pools_first`
-   holds it.
 2. Add a `compose::Instrument` variant + its arms in `Instrument::name` and `Instrument::voice`
    (the ONE dispatch). A comp part written its own way, as the guitar's is, also adds a
    `CompPart` variant, its arms in `CompPart::instrument` and `CompPart::write`, and its writer
@@ -205,10 +202,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
    part recomposes the comps of each seed whose draws it moves, and the every-seed golden moves
    with it.
 4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
-   reads the new weight off its pool. Then run
-   `cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins`:
-   a new instrument moves its lane's medians, no test fails on the `Style::staging` they leave
-   behind, and that field's doc says how it follows them.
+   reads the new weight off its pool. Then set the voice's own level by ear beside its pool's,
+   under its lane's `Gains`, and give it its row in `synth::whole`'s
+   `a_voice_sounds_its_note_at_its_level`, which fails without one.
 5. Render the instrument's lane alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --engine whole
    --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
    scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten

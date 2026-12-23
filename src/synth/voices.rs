@@ -395,8 +395,8 @@ const TUNING_MIN_FRAC: f32 = 0.1;
 /// added the guitar holds the fit).
 const GUITAR_CAB_HZ: f32 = 550.0;
 const GUITAR_CAB_ORDER: usize = 2;
-/// The guitar's level, which puts its part, over a style's songs, as loud as
-/// the keys part.
+/// The guitar's level: its part, as first written, sounded as loud as the
+/// keys' over a style's songs (the PR that added the guitar).
 const GUITAR_LEVEL: f32 = 2.25;
 /// The pick's [`note_noise`] seed, the guitar's own.
 const GUITAR_PICK_SEED: u64 = 0x4755_4954;
@@ -624,7 +624,8 @@ const PIANO_UNISON_CENTS: f32 = 2.0;
 /// How long before its note's end the damper falls on the strings, which it
 /// has stopped by then (opinion).
 const PIANO_DAMPER_S: f32 = 0.1;
-/// The piano's level, which puts its part as loud as the keys part on the EP.
+/// The piano's level: its part, as first written, sounded as loud as the keys'
+/// on the EP (the PR that added the piano).
 const PIANO_LEVEL: f32 = 0.84;
 
 /// A piano note, as the force its strings put on their bridge: their
@@ -734,8 +735,8 @@ const BASS_DECAY_PER_HZ: f32 = 0.005;
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
 /// Each partial starts at zero, not at its peak as a [`Partial`] does, since
 /// at their peaks the harmonics line up at the top of every period, raising
-/// the lane's crest so far that its whole-lane loudness would need a peak
-/// past full scale. Its soft attack lets the kick keep the transient.
+/// the lane's crest so far that it would peak past full scale as loud as it
+/// plays. Its soft attack lets the kick keep the transient.
 pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
@@ -897,8 +898,8 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
 }
 
 /// A pad's chord voice: how long a chord rings past its bar, its notes'
-/// attack, each note's later by a step, their release, the 2nd and 3rd
-/// harmonics' weights, and the voice's gain.
+/// attack, each note's later by a step, their release, and the 2nd and 3rd
+/// harmonics' weights.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ChordTone {
     pub(crate) ring_s: f32,
@@ -907,7 +908,6 @@ pub(crate) struct ChordTone {
     pub(crate) release_s: f32,
     pub(crate) h2: f32,
     pub(crate) h3: f32,
-    pub(crate) gain: f32,
 }
 
 /// One pad chord in `tone`, held through the bar and its ring.
@@ -928,7 +928,7 @@ pub(super) fn chord(tone: ChordTone, chord: &[u8; 4], bar_s: f32, sr: u32) -> Ve
             let partials = (tau * f * t).sin()
                 + tone.h2 * (tau * 2.0 * f * t).sin()
                 + tone.h3 * (tau * 3.0 * f * t).sin();
-            *slot += partials * env(j) * tone.gain;
+            *slot += partials * env(j);
         }
     }
     sig

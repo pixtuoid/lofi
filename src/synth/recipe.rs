@@ -13,6 +13,9 @@ pub(crate) struct Sound {
     pub(crate) sparkle: Recipe,
     pub(crate) comp: Recipe,
     pub(crate) bass: Recipe,
+    /// Its gains bring the kit toward LOFI-BIBLE.md §3's stem share, as far as
+    /// a take at [`TARGET_LUFS`](crate::audition::TARGET_LUFS) keeps from
+    /// clipping.
     pub(crate) drums: Recipe,
     pub(crate) bed: Bed,
 }
@@ -23,8 +26,7 @@ pub(crate) struct PadTone {
     pub(crate) cutoff_hz: f32,
     pub(crate) swell_hz: f32,
     pub(crate) swell_depth: f32,
-    /// Its whole-lane stem's peak.
-    pub(crate) peak: f32,
+    pub(crate) gains: Gains,
 }
 
 impl PadTone {
@@ -41,13 +43,27 @@ impl PadTone {
     }
 }
 
-/// A note or a hit lane's recipe: its stem's low-pass corner, the tape's
-/// drive and the stem's peak.
+/// A note or a hit lane's recipe: its low-pass corner, the tape's drive and
+/// its gains.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Recipe {
     pub(crate) cutoff_hz: f32,
     pub(crate) drive: f32,
-    pub(crate) peak: f32,
+    pub(crate) gains: Gains,
+}
+
+/// A lane's gains around its tape, which set how loud each of its notes
+/// sounds, as a sampler's volume does under its velocities
+/// (<https://sfzformat.com/opcodes/volume/>). They are given, never read off
+/// what the lane plays: a level that follows a part's peak or loudness turns
+/// one written softer, thinner or sparser back up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Gains {
+    /// Into the tape, where it and the drive both set the lane's tone and its
+    /// level.
+    pub(crate) into_tape: f64,
+    /// Out of it, which moves the level alone.
+    pub(crate) out: f64,
 }
 
 /// How a style's texture bed runs against its groove.
@@ -71,7 +87,7 @@ pub(crate) enum Part<'a> {
         sound: &'static Sound,
     },
     /// Notes, played through `voice` as `recipe` reads a style's sound,
-    /// which the stream grades between styles.
+    /// whose corner and drive the stream grades between styles.
     Notes {
         events: &'a [Note],
         voice: NoteVoice,

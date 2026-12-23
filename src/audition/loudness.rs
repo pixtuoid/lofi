@@ -111,6 +111,35 @@ pub fn channels(frames: &[Frame]) -> [Vec<f32>; 2] {
 ///
 /// If the channels differ in length, which no loop of them plays.
 pub fn gated_lufs(channels: &[&[f32]], sr: u32) -> f64 {
+    let z = block_powers(channels, sr);
+    // equation (5) over the blocks louder than `gate`
+    let gated = |gate: f64| {
+        let (sum, count) = z
+            .iter()
+            .filter(|&&zj| loudness(zj) > gate)
+            .fold((0.0, 0usize), |(s, c), &zj| (s + zj, c + 1));
+        loudness(sum / count.max(1) as f64)
+    };
+    let relative = gated(ABSOLUTE_GATE) + RELATIVE_GATE;
+    gated(relative.max(ABSOLUTE_GATE))
+}
+
+/// The loudest gating block of `mono`, played as a loop at [`SAMPLE_RATE`]:
+/// the maximum momentary loudness, whose window
+/// (<https://tech.ebu.ch/docs/tech/tech3341.pdf>, §2.2) the block is.
+#[cfg(test)]
+pub(crate) fn loudest_lufs(mono: &[f32]) -> f64 {
+    let z = block_powers(&[mono], SAMPLE_RATE);
+    loudness(z.into_iter().fold(0.0, f64::max))
+}
+
+/// Equation (2) of one block's power.
+fn loudness(z: f64) -> f64 {
+    OFFSET + 10.0 * z.log10()
+}
+
+/// The power of each gating block of `channels` at `sr`, summed over them.
+fn block_powers(channels: &[&[f32]], sr: u32) -> Vec<f64> {
     assert!(
         channels.windows(2).all(|w| w[0].len() == w[1].len()),
         "channels of different lengths"
@@ -132,17 +161,7 @@ pub fn gated_lufs(channels: &[&[f32]], sr: u32) -> f64 {
                 / block as f64;
         }
     }
-    let loudness = |z: f64| OFFSET + 10.0 * z.log10();
-    // equation (5) over the blocks louder than `gate`
-    let gated = |gate: f64| {
-        let (sum, count) = z
-            .iter()
-            .filter(|&&zj| loudness(zj) > gate)
-            .fold((0.0, 0usize), |(s, c), &zj| (s + zj, c + 1));
-        loudness(sum / count.max(1) as f64)
-    };
-    let relative = gated(ABSOLUTE_GATE) + RELATIVE_GATE;
-    gated(relative.max(ABSOLUTE_GATE))
+    z
 }
 
 #[cfg(test)]
