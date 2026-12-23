@@ -3,8 +3,8 @@
 
 use std::collections::VecDeque;
 
-use super::gain_of_db;
 use crate::compose::Lane;
+use crate::dsp::gain_of_db;
 
 /// The intensities at which the mix plays pixtuoid's Empty, Moderate and Busy
 /// offices.
@@ -159,7 +159,7 @@ impl Ceiling {
         let mut steps = VecDeque::with_capacity(lookahead + 2);
         steps.resize(lookahead + 1, unit);
         Self {
-            limit: 10f32.powf(CEILING_DBFS / 20.0),
+            limit: gain_of_db(f64::from(CEILING_DBFS)) as f32,
             window: window as u64,
             rise: 2f64.powf(1.0 / (RELEASE_S * rate)),
             late,

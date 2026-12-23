@@ -16,6 +16,7 @@
 use super::allpass::Allpass;
 use super::plate::INPUT_DIFFUSERS;
 use crate::compose::Lane;
+use crate::dsp::gain_of_db;
 
 /// How far a melodic lane's side reads under its mid: the references'
 /// piano and guitar stems' median, as the PR that set it measured them on
@@ -45,7 +46,7 @@ pub(crate) fn width(lane: Lane) -> Option<f64> {
         Lane::Bass => BASS_SIDE_DB,
         Lane::Texture => return None,
     };
-    Some(super::gain_of_db(db))
+    Some(gain_of_db(db))
 }
 
 /// How long the side trails its mid, on average over frequency: the median

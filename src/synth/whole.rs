@@ -5,7 +5,7 @@ use super::voices::{chord, drum_hit};
 use super::{NoteVoice, SR, n_samples, place, samples_at};
 use crate::compose::kicks;
 use crate::compose::{Chair, Hit, Kit, Lane, Note, Score};
-use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, lowpass, white_noise_gain};
+use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, gain_of_db, lowpass, white_noise_gain};
 
 /// Scales `buf` to peak at `peak`, and returns the gain it applied.
 fn normalize(buf: &mut [f32], peak: f32) -> f32 {
@@ -166,7 +166,7 @@ pub(crate) fn sidechain_gain(since: usize, floor: f64, attack: usize, release: u
 /// `buf`, a loop of a lane, down to `db` under each of `kicks`: a late kick's
 /// dip wraps, since the loop repeats into it.
 fn duck(buf: &mut [f32], kicks: &[f32], db: f32, attack_s: f32, release_s: f32) {
-    let floor = 10f64.powf(f64::from(db) / 20.0);
+    let floor = gain_of_db(f64::from(db));
     let (attack, release) = (n_samples(attack_s), n_samples(release_s));
     let len = buf.len();
     for &kick in kicks {
@@ -385,7 +385,7 @@ mod tests {
                 .find(|j| bright[at + j].abs() > 0.01)
                 .expect("the chord sounds");
         let elapsed = (i - at) as f64 / n_samples(SIDECHAIN_RELEASE_S) as f64;
-        let floor = 10f64.powf(f64::from(SIDECHAIN_DB) / 20.0);
+        let floor = gain_of_db(f64::from(SIDECHAIN_DB));
         let want = floor + (1.0 - floor) * elapsed;
         let got = f64::from(staged.buf[i] / bright[i]);
         assert!(

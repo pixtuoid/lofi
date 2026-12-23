@@ -8,7 +8,7 @@ use super::delay::DelayLine;
 use super::onepole::OnePole;
 use crate::compose::Lane;
 use crate::dsp::biquad::{Cascade, butter_highpass};
-use crate::dsp::flush;
+use crate::dsp::{flush, gain_of_db};
 use crate::synth::samples_at;
 
 /// How far under its dry lane each wet lane's return reads on the fold. The
@@ -43,7 +43,7 @@ pub fn wet(lane: Lane) -> Option<(f64, f64)> {
 /// `lane`'s send into the plate, as a gain on its mix level, or `None` for a
 /// lane [`wet`] keeps dry.
 pub(crate) fn send(lane: Lane) -> Option<f64> {
-    wet(lane).map(|(db, _)| super::gain_of_db(db))
+    wet(lane).map(|(db, _)| gain_of_db(db))
 }
 
 /// The rate Fig. 1's lengths and Table 2's taps are counted at, Table 1's
@@ -220,7 +220,7 @@ impl Plate {
             .map(|&len| scaled(len, sr))
             .sum::<usize>();
         let trip_s = trip as f64 / f64::from(sr);
-        let decay = 10f64.powf(-T60_DB / 20.0 * trip_s / (DECAYS_PER_TRIP * PLATE_T60_S));
+        let decay = gain_of_db(-T60_DB * trip_s / (DECAYS_PER_TRIP * PLATE_T60_S));
         let predelay_len = samples_at(PLATE_PREDELAY_S, sr);
         Self {
             predelay: DelayLine::new(predelay_len as f64),

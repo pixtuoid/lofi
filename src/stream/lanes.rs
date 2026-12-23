@@ -9,15 +9,14 @@ use std::ops::Range;
 
 use super::BLOCK;
 use super::delay::DelayLine;
-use super::gain_of_db;
 use super::hiss::Hiss;
 use super::onepole::Tilt;
 use super::rain;
 use super::ramp::{Ramp, Shape};
 use crate::Controls;
 use crate::compose::{Chair, Lane, Score};
-use crate::dsp::NoiseStream;
 use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
+use crate::dsp::{NoiseStream, gain_of_db};
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL, PadTone,
