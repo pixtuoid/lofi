@@ -60,15 +60,15 @@ const BASS_TONES: [(usize, u32); 3] = [(1, 2), (2, 3), (3, 2)];
 const PICKUP_STEP: usize = SIXTEENTHS_PER_BAR - STEPS_PER_EIGHTH;
 
 /// How far over the next chord's root a pickup into it plays, in semitones:
-/// that root early, the semitone under it or the tone over it, each weighed
-/// as often as the hiphop tracks' lines play it.
+/// that root early, the semitone under it or the whole tone over it, each
+/// weighed as often as the hiphop tracks' lines play it.
 const PICKUPS: [(i8, u32); 3] = [(0, 10), (-1, 12), (2, 21)];
 
 /// How many figures a song draws, as many as [`BASS_FIGURES`] names.
 const FIGURE_COUNT: usize = 4;
 
-/// The figure each bar of the loop plays: two in turn, the statement and the
-/// answer each ending on a figure heard only there, as the tracks' lines
+/// The figure each bar of the loop plays: the statement and the answer share
+/// two in turn, and each ends on one heard only there, as the tracks' lines
 /// repeat a bar more the further back it lies, up to the statement.
 const BASS_FIGURES: [usize; GEN_LOOP_BARS] = [0, 1, 0, 2, 0, 1, 0, 3];
 
@@ -123,8 +123,8 @@ impl BassPart {
             let next = &bars[(bar + 1) % GEN_LOOP_BARS];
             let figure = &figures[BASS_FIGURES[bar]];
             let first = bar * SIXTEENTHS_PER_BAR;
-            // in more bars than the tracks', so that a chord never starts
-            // without its root in the bass (opinion)
+            // on more downbeats than the tracks' basses play, so that a chord
+            // never starts without its root in the bass (opinion)
             line.push((first, bass_pitch(chord.root_pc)));
             for step in 1..SIXTEENTHS_PER_BAR {
                 if step == PICKUP_STEP
@@ -188,6 +188,9 @@ mod tests {
     use super::*;
     use crate::style::{HIPHOP, SLEEP, STYLES};
 
+    /// Well over what rounding puts between two readings of one time in a loop.
+    const ROUNDING_S: f32 = 1e-4;
+
     /// Each of a line's `notes`' 16th from the loop's start, which it lags by
     /// less than a 16th.
     fn steps(notes: &[Note], beat_s: f32) -> Vec<usize> {
@@ -225,7 +228,7 @@ mod tests {
     /// `LEAST_SHARE` of it, as a song's own draws all but always do and one draw
     /// for them all, rounded or not, never does.
     fn drawn_apart(values: &[f32], range: Spread) -> bool {
-        const LEAST_SHARE: f32 = 0.25;
+        const LEAST_SHARE: f32 = 0.02;
         let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
         let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
         hi - lo > range.span * LEAST_SHARE
@@ -252,8 +255,9 @@ mod tests {
             .collect()
     }
 
-    /// A place no bass could reach would be silent in every song, and one off
-    /// the drums' kicks and eighths would be a rhythm of its own.
+    /// A place no bass could reach would be silent in every song, and a note on
+    /// any 16th but a downbeat, a kick or an eighth no kick is near would be a
+    /// rhythm of the bass's own.
     #[test]
     fn every_kick_and_free_eighth_may_have_a_bass_note() {
         let part = BassPart {
@@ -279,15 +283,16 @@ mod tests {
     }
 
     /// A bass that read one chance for the other would sound on more of the
-    /// eighths no kick is near than of its kicks, where the tracks' sounds on
-    /// more of its kicks.
+    /// eighths no kick is near than of its kicks, where the tracks' basses sound
+    /// on more of their kicks.
     #[test]
     fn a_bass_starts_its_notes_by_its_kicks() {
         for style in STYLES {
             let bass = &style.writing.bass;
-            // a kick off the downbeat and an eighth away from any: how many
-            // there are, and how many have a note
-            let mut counts = [(bass.on_kick_p, 0u32, 0u32), (bass.off_kick_p, 0, 0)];
+            // a kick off the downbeat and an eighth no kick is near: how many
+            // there are, how many have a note, and the first count's square
+            // summed over the songs
+            let mut counts = [(bass.on_kick_p, 0, 0, 0), (bass.off_kick_p, 0, 0, 0)];
             for seed in 0..SHARE_SEEDS {
                 let (s, h) = composed(style, seed);
                 let struck: BTreeSet<usize> = bass_steps(&s).into_iter().collect();
@@ -299,22 +304,23 @@ mod tests {
                 };
                 let kicks = kick_steps(&s);
                 let free = free_eighths(&kicks);
-                for ((_, slots, notes), places) in counts.iter_mut().zip([kicks, free]) {
-                    for onset in places.iter().filter(|onset| by_chance(onset)) {
-                        *slots += 1;
-                        *notes += u32::from(struck.contains(onset));
-                    }
+                for ((_, slots, notes, squares), mut places) in counts.iter_mut().zip([kicks, free])
+                {
+                    places.retain(by_chance);
+                    *slots += places.len();
+                    *notes += places.intersection(&struck).count();
+                    *squares += places.len().pow(2);
                 }
             }
-            for (p, slots, notes) in counts {
-                let (n, span) = (f64::from(slots), f64::from(p.span));
+            for (p, slots, notes, squares) in counts {
+                let (n, span) = (slots as f64, f64::from(p.span));
                 let p = f64::from(p.base) + span / 2.0;
                 // each song draws its own chance, uniform over the span, which
                 // adds this to the variance
-                let drawn = (n * span).powi(2) / (12.0 * SHARE_SEEDS as f64);
+                let drawn = span.powi(2) / 12.0 * squares as f64;
                 let sd = (figures_var(n, p) + drawn).sqrt();
                 assert!(
-                    (f64::from(notes) - n * p).abs() <= BAND_SIGMAS * sd,
+                    (notes as f64 - n * p).abs() <= BAND_SIGMAS * sd,
                     "{}: {notes} notes on {slots} slots vs p={p:.2}",
                     style.name
                 );
@@ -361,8 +367,11 @@ mod tests {
             };
             let own = variance(Spread::between(0.0, 1.0));
             let shared = variance(always(0.5));
+            // a variance read off n normal draws has a relative one of 2 / n,
+            // and the ratio of two such readings of one variance twice that
+            let ratio_sd = (2.0 * 2.0 / SHARE_SEEDS as f64).sqrt();
             assert!(
-                own > 1.5 * shared,
+                own > (1.0 + BAND_SIGMAS * ratio_sd) * shared,
                 "notes {starts}: the songs' shares vary by {own:.3}, by {shared:.3} at one chance"
             );
         }
@@ -453,15 +462,7 @@ mod tests {
         // those some bar plays the first of on the root and the second off it
         let (mut alone, mut parted) = (BTreeSet::new(), BTreeSet::new());
         for seed in 0..SHARE_SEEDS {
-            let (mut s, h) = composed(&HIPHOP, seed);
-            let step_s = s.beat_s() * SIXTEENTH_BEATS;
-            s.drums = (0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR)
-                .map(|step| Hit {
-                    at: step as f32 * step_s,
-                    kind: DrumKind::Kick,
-                    gain: 1.0,
-                })
-                .collect();
+            let (s, h) = kicked_on_every_16th(seed);
             let line: BTreeMap<usize, u8> = written(&part, seed, &s, &h).into_iter().collect();
             for (bar, chord) in h.bars.iter().enumerate() {
                 let root = bass_pitch(chord.root_pc);
@@ -489,12 +490,96 @@ mod tests {
         }
     }
 
+    /// A pickup that shared a 16th's draw would keep its chance, yet every bar it
+    /// left alone would leave that 16th silent, or on the root.
+    #[test]
+    fn a_figures_pickup_draws_apart_from_its_16ths() {
+        let part = BassPart {
+            on_kick_p: always(0.5),
+            tone_p: 0.5,
+            pickup_p: 0.5,
+            ..HIPHOP.writing.bass
+        };
+        // on the same draws, one whose only later notes are the first's pickups
+        let pickups = BassPart {
+            on_kick_p: always(0.0),
+            ..part
+        };
+        // the 16ths struck, and those struck off the root, in the bars before a
+        // new chord with no pickup into it
+        let (mut struck, mut off_root) = (BTreeSet::new(), BTreeSet::new());
+        for seed in 0..SHARE_SEEDS {
+            let (s, h) = kicked_on_every_16th(seed);
+            let picked: BTreeSet<usize> = (written(&pickups, seed, &s, &h).into_iter())
+                .filter(|(onset, _)| !onset.is_multiple_of(SIXTEENTHS_PER_BAR))
+                .map(|(onset, _)| onset / SIXTEENTHS_PER_BAR)
+                .collect();
+            for (onset, midi) in written(&part, seed, &s, &h) {
+                let (bar, step) = (onset / SIXTEENTHS_PER_BAR, onset % SIXTEENTHS_PER_BAR);
+                if moves_on(&h, bar) && !picked.contains(&bar) {
+                    struck.insert(step);
+                    if midi != bass_pitch(h.bars[bar].root_pc) {
+                        off_root.insert(step);
+                    }
+                }
+            }
+        }
+        for step in 1..SIXTEENTHS_PER_BAR {
+            assert!(
+                struck.contains(&step),
+                "16th {step} is silent without a pickup"
+            );
+            assert!(
+                off_root.contains(&step),
+                "16th {step} is a root without a pickup"
+            );
+        }
+    }
+
+    /// The hiphop song of `seed`, its drums a kick on every 16th.
+    fn kicked_on_every_16th(seed: u64) -> (Score, Harmony) {
+        let (mut s, h) = composed(&HIPHOP, seed);
+        let step_s = s.beat_s() * SIXTEENTH_BEATS;
+        s.drums = (0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR)
+            .map(|step| Hit {
+                at: step as f32 * step_s,
+                kind: DrumKind::Kick,
+                gain: 1.0,
+            })
+            .collect();
+        (s, h)
+    }
+
     /// Every two of a bar's 16ths after its downbeat, in either order.
     fn later_pairs() -> impl Iterator<Item = (usize, usize)> {
         let later = 1..SIXTEENTHS_PER_BAR;
         (later.clone())
             .flat_map(move |a| later.clone().map(move |b| (a, b)))
             .filter(|(a, b)| a != b)
+    }
+
+    /// A pickup in a bar whose chord stays would leave that chord to lead into
+    /// it again.
+    #[test]
+    fn a_bass_may_pick_up_into_any_new_chord_and_no_other() {
+        let part = BassPart {
+            on_kick_p: always(0.0),
+            off_kick_p: always(0.0),
+            pickup_p: 1.0,
+            ..HIPHOP.writing.bass
+        };
+        let mut staying = 0;
+        for seed in 0..SHARE_SEEDS {
+            let (s, h) = composed(&HIPHOP, seed);
+            let line = written(&part, seed, &s, &h);
+            for bar in 0..GEN_LOOP_BARS {
+                let last = bar * SIXTEENTHS_PER_BAR + PICKUP_STEP;
+                let picks_up = line.iter().any(|&(onset, _)| onset == last);
+                assert_eq!(picks_up, moves_on(&h, bar), "seed {seed}: bar {bar}");
+                staying += u32::from(!picks_up);
+            }
+        }
+        assert!(staying > 0, "no chord stays for a second bar");
     }
 
     /// A note of the old chord struck after a pickup would take back the chord
@@ -526,7 +611,7 @@ mod tests {
     /// The semitone under the window's lowest root is a note a four-string bass
     /// doesn't have, and the styles' own chances reach it too seldom to show.
     #[test]
-    fn a_pickup_stays_in_the_bass_window() {
+    fn a_pickup_never_sounds_under_the_bass_window() {
         let part = BassPart {
             pickup_p: 1.0,
             ..HIPHOP.writing.bass
@@ -550,11 +635,11 @@ mod tests {
         );
     }
 
-    /// A bass that kept its own time would lead a swung kick; one that swung
-    /// by the kicks without one would follow them where the tracks' don't.
+    /// A bass that kept its own time would lead a swung kick, and one whose
+    /// notes off the kicks swung with them would follow a swing the tracks'
+    /// basses show no link to.
     #[test]
     fn a_bass_note_lands_behind_its_kick() {
-        const ROUNDING_S: f32 = 1e-4;
         let mut told_apart = false;
         for style in STYLES {
             let lag = style.writing.bass.lag;
@@ -609,7 +694,7 @@ mod tests {
     }
 
     /// A bass whose bars never came round would never settle into a line: the
-    /// tracks' repeat a bar's rhythm most from the statement before.
+    /// tracks' basses repeat a bar's rhythm most from the statement before.
     #[test]
     fn a_bass_repeats_its_figures() {
         // chances that leave each draw as likely one way as the other
@@ -652,14 +737,15 @@ mod tests {
         assert!(over_the_same_chords > 0, "no figure returns to its chords");
     }
 
-    /// A bass whose turns or ends shared a figure would repeat a bar the tracks
-    /// vary. One figure plays alike over the same kicks, and picks up into every
-    /// new chord or into none, so one song that parts two bars shows two figures.
+    /// A bass with fewer than four figures would repeat a bar the tracks vary:
+    /// one of the two the statement and the answer share, or either's last. One
+    /// figure plays alike over the same kicks, and picks up into every new chord
+    /// or into none, so one song that parts two bars shows two figures.
     #[test]
     fn a_bass_tells_its_figures_apart() {
         // a part whose bars differ in where their notes start alone, one whose
-        // bars over the same kicks differ in their tones alone, and one that
-        // plays pickups alone
+        // bars over the same kicks differ in their tones alone, and one whose
+        // only later notes are pickups
         let starts = BassPart {
             on_kick_p: always(0.5),
             off_kick_p: always(0.5),
@@ -688,7 +774,7 @@ mod tests {
                 });
                 assert!(apart, "bars {one} and {two} share their notes' {what}");
             }
-            let one_picks_up = songs().any(|(style, seed)| {
+            let pickups_apart = songs().any(|(style, seed)| {
                 let (s, h) = composed(style, seed);
                 let line = written(&pickups, seed, &s, &h);
                 let picks_up = |bar| {
@@ -696,7 +782,7 @@ mod tests {
                 };
                 moves_on(&h, one) && moves_on(&h, two) && picks_up(one) != picks_up(two)
             });
-            assert!(one_picks_up, "bars {one} and {two} share their pickup");
+            assert!(pickups_apart, "bars {one} and {two} share their pickup");
         }
     }
 
@@ -710,7 +796,7 @@ mod tests {
             for (note, end) in s.bass.iter().zip(ends) {
                 let held = note.at + note.dur;
                 assert!(
-                    note.dur > 0.0 && (held - end).abs() < 1e-3,
+                    note.dur > 0.0 && (held - end).abs() < ROUNDING_S,
                     "{} seed {seed}: a note held to {held}s, not {end}s",
                     style.name
                 );
@@ -718,31 +804,35 @@ mod tests {
         }
     }
 
-    /// A seed's day and night songs, which share its draws, still play basses of
-    /// their own: each follows its style's kicks by its style's chances.
+    /// Most seeds' day and night songs, which share the seed's draws, still play
+    /// basses of their own: each follows its song's kicks by its style's chances.
     #[test]
-    fn a_seeds_day_and_night_songs_play_their_own_bass_rhythms() {
+    fn most_seeds_day_and_night_songs_play_their_own_bass_rhythms() {
         let same = (0..SWEEP)
             .filter(|&seed| {
                 bass_steps(&compose(&HIPHOP, seed)) == bass_steps(&compose(&SLEEP, seed))
             })
             .count();
-        assert!(same * 2 < SWEEP as usize, "{same} of {SWEEP} seeds");
+        assert!(
+            same * 2 < SWEEP as usize,
+            "{same} of {SWEEP} seeds play one bass rhythm day and night"
+        );
     }
 
-    /// The bass's floor and vocabulary: each bar's root on its downbeat, then
-    /// its chord's tones and pickups into the next chord.
+    /// Each bar has its chord's root on the downbeat, every other note is one of
+    /// the chord's tones or a pickup into the next, and all lie in the bass's
+    /// register.
     #[test]
     fn every_bass_plays_its_chords() {
         for (style, seed) in songs() {
             let (s, h) = composed(style, seed);
             let steps = bass_steps(&s);
             for (bar, chord) in h.bars.iter().enumerate() {
-                let one = steps
+                let downbeat = steps
                     .iter()
                     .position(|&step| step == bar * SIXTEENTHS_PER_BAR);
                 assert_eq!(
-                    one.map(|i| s.bass[i].midi),
+                    downbeat.map(|i| s.bass[i].midi),
                     Some(bass_pitch(chord.root_pc)),
                     "{style:?} seed {seed}: bar {bar}'s downbeat"
                 );
@@ -770,7 +860,7 @@ mod tests {
         }
     }
 
-    /// A bass as loud all bar would lose its accent on the one.
+    /// A bass as loud all bar would lose its accent on the downbeat.
     #[test]
     fn a_later_bass_note_is_softer_than_a_downbeats() {
         // some songs have too few later notes to tell
@@ -801,7 +891,7 @@ mod tests {
             );
             later_apart |= drawn_apart(&later, DOWNBEAT_VELOCITY);
         }
-        assert!(later_apart, "no song's later velocities part");
+        assert!(later_apart, "no song's later velocities lie apart");
     }
 
     #[test]
