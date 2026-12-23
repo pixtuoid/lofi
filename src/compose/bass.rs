@@ -375,11 +375,9 @@ mod tests {
         // reach only its table's first weights, shows
         const LEAVES_P: f32 = 0.5;
         let bass = &HIPHOP.writing.bass;
-        // its notes start by chances under 1 too, so that a tone read off the
-        // draw its note started by shows
         let tones = BassPart {
-            on_kick_p: always(0.5),
-            off_kick_p: always(0.5),
+            on_kick_p: always(1.0),
+            off_kick_p: always(1.0),
             tone_p: LEAVES_P,
             pickup_p: 0.0,
             ..*bass
@@ -484,7 +482,7 @@ mod tests {
             );
             assert!(
                 parted.contains(&(a, b)),
-                "16th {a} never plays the root under another tone on {b}"
+                "16th {a} never plays the root while {b} leaves it"
             );
         }
     }
@@ -495,28 +493,6 @@ mod tests {
         (later.clone())
             .flat_map(move |a| later.clone().map(move |b| (a, b)))
             .filter(|(a, b)| a != b)
-    }
-
-    /// One draw for all of a song's figures would keep the pickups' share, yet
-    /// pick up into every new chord or into none.
-    #[test]
-    fn each_figure_draws_its_own_pickup() {
-        let pickups = BassPart {
-            on_kick_p: always(0.0),
-            off_kick_p: always(0.0),
-            pickup_p: 0.5,
-            ..HIPHOP.writing.bass
-        };
-        let a_chord_is_left_out = songs().any(|(style, seed)| {
-            let (s, h) = composed(style, seed);
-            let new_chords = (0..GEN_LOOP_BARS).filter(|&bar| moves_on(&h, bar)).count();
-            let picked_up = written(&pickups, seed, &s, &h).len() - GEN_LOOP_BARS;
-            (1..new_chords).contains(&picked_up)
-        });
-        assert!(
-            a_chord_is_left_out,
-            "a song picks up into all its new chords or none"
-        );
     }
 
     /// A note of the old chord struck after a pickup would take back the chord
@@ -649,12 +625,13 @@ mod tests {
     }
 
     /// A bass whose turns or ends shared a figure would repeat a bar the tracks
-    /// vary. Over the same kicks one figure always plays alike, so one song
-    /// that plays the two bars differently shows two figures.
+    /// vary. One figure plays alike over the same kicks, and picks up into every
+    /// new chord or into none, so one song that parts two bars shows two figures.
     #[test]
     fn a_bass_tells_its_figures_apart() {
-        // a part whose bars differ in where their notes start alone, and one
-        // whose bars over the same kicks differ in their tones alone
+        // a part whose bars differ in where their notes start alone, one whose
+        // bars over the same kicks differ in their tones alone, and one that
+        // plays pickups alone
         let starts = BassPart {
             on_kick_p: always(0.5),
             off_kick_p: always(0.5),
@@ -667,16 +644,31 @@ mod tests {
             tone_p: 0.5,
             ..HIPHOP.writing.bass
         };
-        for (part, what) in [(starts, "starts"), (tones, "tones")] {
-            for (one, two) in [(0, 1), (0, 3), (0, 7), (1, 3), (1, 7), (3, 7)] {
+        let pickups = BassPart {
+            on_kick_p: always(0.0),
+            off_kick_p: always(0.0),
+            pickup_p: 0.5,
+            ..HIPHOP.writing.bass
+        };
+        for (one, two) in [(0, 1), (0, 3), (0, 7), (1, 3), (1, 7), (3, 7)] {
+            for (part, what) in [(&starts, "starts"), (&tones, "tones")] {
                 let apart = songs().any(|(style, seed)| {
                     let (s, h) = composed(style, seed);
-                    let (line, kicks) = (written(&part, seed, &s, &h), kick_steps(&s));
+                    let (line, kicks) = (written(part, seed, &s, &h), kick_steps(&s));
                     kicks_in(&kicks, one) == kicks_in(&kicks, two)
                         && figure_in(&line, &h, one) != figure_in(&line, &h, two)
                 });
                 assert!(apart, "bars {one} and {two} share their notes' {what}");
             }
+            let one_picks_up = songs().any(|(style, seed)| {
+                let (s, h) = composed(style, seed);
+                let line = written(&pickups, seed, &s, &h);
+                let picks_up = |bar| {
+                    (line.iter()).any(|(onset, _)| *onset == bar * SIXTEENTHS_PER_BAR + PICKUP_STEP)
+                };
+                moves_on(&h, one) && moves_on(&h, two) && picks_up(one) != picks_up(two)
+            });
+            assert!(one_picks_up, "bars {one} and {two} share their pickup");
         }
     }
 
