@@ -1,5 +1,5 @@
 """The melody a track's lead sings, picked out of its melodic stems' notes: the
-one line that keeps to the upper register, moves by the least, and sounds like
+one line that keeps to the high register, moves by the least, and sounds like
 itself. The settings here and `analyze.LEAD_READ`'s were chosen on takes of our
 own, whose leads their scores give."""
 
@@ -90,20 +90,20 @@ def best_line(pitches, worth):
 
 def lead_among(notes, audio, rate):
     """The lead's among `notes`, (start s, end s, MIDI, amplitude) rows by
-    start: the line of the upper register, read again with each note weighed by
+    start: the line of the high register, read again with each note weighed by
     how much more it sounds like that line's notes than like the rest."""
     import numpy as np
     from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
-    upper = tops(notes)
-    pitches = np.array([pitch for _, _, pitch, _ in upper])
+    unhidden = tops(notes)
+    pitches = np.array([pitch for _, _, pitch, _ in unhidden])
     if np.unique(pitches).size < 2:
-        return upper
-    high, heard = height(pitches), sounds(upper, audio, rate)
+        return unhidden
+    high, heard = height(pitches), sounds(unhidden, audio, rate)
     sung = best_line(pitches, high)
     if min(sung.sum(), (~sung).sum()) >= MIN_CLASS:
         # as likely the lead's as not before it is heard, whatever share the
         # first line took
         fit = LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto", priors=(0.5, 0.5)).fit(heard, sung)
         sung = best_line(pitches, high + SOUND_WEIGHT * fit.decision_function(heard))
-    return [note for note, is_sung in zip(upper, sung) if is_sung]
+    return [note for note, is_sung in zip(unhidden, sung) if is_sung]

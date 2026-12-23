@@ -36,7 +36,7 @@ LINE = [
 RESIDUE = (4.00, 0.50, 45)
 LINE_GAIN = 0.2
 RESIDUE_GAIN = LINE_GAIN * 10 ** (-50 / 20)
-# each voice's harmonics, by their gains
+# each voice's gain at each of its harmonics
 BASS = {h: 1 / h for h in (1, 2, 3, 4)}
 KEYS = {1: 1.0, 2: 0.5, 3: 0.3}
 MALLET = {1: 1.0, 4: 0.2}
@@ -60,16 +60,16 @@ def passed(notes):
     return [(start + PASS_S * n, length, midi) for n in range(PASSES) for start, length, midi in notes]
 
 
-def played(notes, partials, seconds, rate=RATE):
+def played(notes, harmonics, seconds, rate=RATE):
     """`notes`, (note, gain) pairs, over `seconds`, each a decaying tone of
-    `partials`."""
+    `harmonics`."""
     import numpy as np
 
     out = np.zeros(int(seconds * rate))
     for (start, length, midi), gain in notes:
         t = np.arange(int(length * rate)) / rate
         hz = 440 * 2 ** ((midi - 69) / 12)
-        tone = sum(level * np.sin(2 * np.pi * h * hz * t) for h, level in partials.items()) * np.exp(-1.5 * t)
+        tone = sum(at_h * np.sin(2 * np.pi * h * hz * t) for h, at_h in harmonics.items()) * np.exp(-1.5 * t)
         edges = np.minimum(1, np.minimum(t / 0.01, (length - t) / 0.03))
         at = int(start * rate)
         out[at : at + t.size] += gain * tone * edges
@@ -185,10 +185,13 @@ class DrumGrid(unittest.TestCase):
         import numpy as np
 
         # two bars of 2 s and a cut-off one, a kick on each downbeat and one
-        # before the first
-        times = np.array([0.2, 0.5, 2.5, 4.5])
-        read = analyze.drum_grid(times, np.full(4, analyze.KICK), np.zeros(4), 0.5 + np.arange(2 * 4 + 3) / 2, 0)
+        # before the first, and as many off-eighth hats as place one, the last
+        # of them in the cut bar
+        kicks, hats = [0.2, 0.5, 2.5, 4.5], [0.75 + n / 2 for n in range(analyze.MIN_OFF_EIGHTHS - 1)] + [4.75]
+        voices = np.repeat([analyze.KICK, analyze.HAT], [len(kicks), len(hats)])
+        read = analyze.drum_grid(np.array(kicks + hats), voices, np.zeros(voices.size), 0.5 + np.arange(2 * 4 + 3) / 2, 0)
         self.assertEqual((read["kick"]["per_bar"], read["kick"]["steps"][0]), (1.0, 1.0))
+        self.assertIsNone(read["off_eighth"])
 
 
 class Polyphony(unittest.TestCase):

@@ -8,7 +8,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from grid import STEPS, has_kit, in_whole_bars, likeness, placed, placement, whole_bars, with_kick, without_grid
+from grid import STEPS, has_kit, in_whole_bars, likeness, placed, placement, with_kick, without_grid
 
 # beats a second apart from a downbeat at 0, two bars of them
 BEATS = [float(t) for t in range(9)]

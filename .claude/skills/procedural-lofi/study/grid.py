@@ -27,9 +27,9 @@ def whole_bars(beats):
 
 
 def in_whole_bars(notes, beats):
-    """Each of `notes`, rows led by their start, that starts in a whole bar of
-    the grid `beats` lays, with where: a bar the track cuts off holds notes but
-    counts as no bar."""
+    """Each of `notes`, rows led by their start, whose nearest 16th is in a
+    whole bar of the grid `beats` lays, paired with what `placed` gives it. A
+    bar the track cuts off holds notes but counts as no bar."""
     end = STEPS * whole_bars(beats)
     return [(note, where) for note in notes if (where := placed(note[0], beats)) and where[0] < end]
 
@@ -82,7 +82,7 @@ MIN_KIT_SHARE = 0.01
 # where its notes sit and how they move, a chord's quality and root; never a
 # count a bar, a place on the grid or a drum hit
 UNGRIDDED_BASS = ("register", "legato", "median_note_ms")
-UNGRIDDED_MELODY = ("register", "interval_hist", "pentatonic_share", "step_share")
+UNGRIDDED_MELODY = ("register", "pentatonic_share", "step_share")
 UNGRIDDED_HARMONY = ("qualities", "roots")
 
 

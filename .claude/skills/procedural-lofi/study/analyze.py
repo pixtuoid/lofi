@@ -82,8 +82,6 @@ CYCLE_MARGIN = 0.03
 REPEAT_LAGS = (1, 2, 4, 8, 16)
 REGISTER_PERCENTILES = [10, 50, 90]
 BASS_REGISTER_PERCENTILES = [5, 25, 50, 75, 95]
-INTERVAL_CAP = 13
-INTERVAL_BINS = 14
 STEP_SEMITONES = 2
 # notes struck further apart than this are no move from one to the next,
 # however long the first is held
@@ -183,9 +181,9 @@ def beat_grid(mix, drums, times, voices):
 
 
 def drum_grid(times, voices, levels, beats, downbeat):
-    """Each voice's share of bars with a hit on each 16th, its hits a bar and
-    the spread of its levels; where an off-eighth sits in its beat; how late
-    the snare sits behind the kick."""
+    """Each voice's hits a bar, on each 16th and in all, and the spread of its
+    levels; where an off-eighth sits in its beat; how late the snare sits behind
+    the kick."""
     import numpy as np
 
     bars = beats[downbeat:].tolist()
@@ -372,7 +370,6 @@ def melody(notes, tonic, mode, beats):
     return {
         "register": np.percentile(pitches, REGISTER_PERCENTILES).round(1).tolist(),
         "bars_sung_share": round(len({step // STEPS for step, _ in line}) / whole_bars(beats), 3),
-        "interval_hist": np.bincount(np.minimum(moves, INTERVAL_CAP), minlength=INTERVAL_BINS).tolist(),
         "pentatonic_share": round(float(pent), 3),
         "step_share": round(float(np.mean(moves <= STEP_SEMITONES)), 3) if moves.size else None,
         # None where no bar sung has another `lag` before it to be like
