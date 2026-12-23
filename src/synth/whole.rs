@@ -517,8 +517,9 @@ mod tests {
                     Lane::Comp => double(&mut doubled.comps[0].notes, |n| n.at >= half),
                     Lane::Bass => double(&mut doubled.bass, |n| n.at >= half),
                     Lane::Drums => double(&mut doubled.drums, |h| h.at >= half),
-                    // one chord a bar, of as many notes in every song, and a
-                    // bed of none: neither can be struck twice
+                    // `Score::bar_chords` is a chord a bar, of as many notes
+                    // in every song, and a bed plays none: neither can be
+                    // struck twice
                     Lane::Pad | Lane::Texture => continue,
                 }
                 let render = |score| render_lane(score, lane, &mut NoiseStream::new(2));
@@ -561,6 +562,9 @@ mod tests {
         };
         let comp = note(60, 0.5, 1.0);
         let song = |style| Score {
+            // a tempo of its own: the pad's level moves with how long it
+            // holds a chord
+            bpm: 80.0,
             bar_chords: [[60, 64, 67, 71]; 8],
             sparkle: vec![note(72, 0.35, 2.0)],
             bass: vec![note(33, 0.65, 0.5)],
@@ -571,7 +575,7 @@ mod tests {
         };
         type Row = (Lane, Option<Instrument>, f64);
         let hiphop: &[Row] = &[
-            (Lane::Pad, None, -11.7),
+            (Lane::Pad, None, -11.0),
             (Lane::Drums, None, -12.3),
             (Lane::Bass, None, -14.2),
             (Lane::Sparkle, Some(Instrument::Pluck), -15.8),
@@ -582,7 +586,7 @@ mod tests {
             (Lane::Comp, Some(Instrument::Piano), -21.1),
         ];
         let sleep: &[Row] = &[
-            (Lane::Pad, None, -10.4),
+            (Lane::Pad, None, -9.7),
             (Lane::Drums, None, -10.5),
             (Lane::Bass, None, -14.2),
             (Lane::Sparkle, Some(Instrument::Vibraphone), -14.8),
