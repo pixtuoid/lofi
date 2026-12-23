@@ -39,9 +39,11 @@ STACK_S = 0.03
 NEAR_S = 0.05
 OFF_EIGHTH = (0.40, 0.70)
 HITS_READ = 32
-# a drum's sound is read by frames as long as a period of a 50 Hz kick, under
-# which its level ripples with its wave, and no longer, which would smear a
-# hat's (<https://www.fon.hum.uva.nl/praat/manual/Sound__To_Intensity___.html>)
+# a drum's sound is read by frames long enough that a 50 Hz kick's level doesn't
+# ripple with its wave, and short enough not to smear a hat's: Praat names both
+# sides and takes 3.2 periods of the lowest pitch
+# (<https://www.fon.hum.uva.nl/praat/manual/Sound__To_Intensity___.html>); one
+# is enough in the kick's band, as the PR that set it measures
 SOUND_FFT, SOUND_HOP = 512, 32
 # what sounds before a hit is read over this long
 BEFORE_LENGTH_S = 0.05
@@ -236,7 +238,7 @@ def drum_sound(drums, times, voices, levels, code, length_s):
     import numpy as np
 
     power = np.abs(librosa.stft(drums, n_fft=SOUND_FFT, hop_length=SOUND_HOP)) ** 2
-    # the first frame ends before the hit does, timed to the nearest `HOP`
+    # the first frame ends before the hit starts, a time known to the nearest `HOP`
     early = (SOUND_FFT + HOP) // 2
     length, before = (int(n / SOUND_HOP) for n in (early + length_s * SR, BEFORE_LENGTH_S * SR))
     first = np.round((times * SR - early) / SOUND_HOP).astype(int)
@@ -249,12 +251,14 @@ def drum_sound(drums, times, voices, levels, code, length_s):
     if picks.size < MIN_CLEAR_HITS:
         return None
     added = np.median([power[:, first[i] : first[i] + length] - power[:, first[i] - before : first[i]].mean(axis=1, keepdims=True) for i in picks], axis=0)
-    spectrum = np.maximum(added.sum(axis=1), 0)
-    if not spectrum.any():
-        return None
     freqs = librosa.fft_frequencies(sr=SR, n_fft=SOUND_FFT)
     lo, hi = VOICE_BANDS[code]
-    level = librosa.power_to_db(added[(freqs >= lo) & (freqs < hi)].sum(axis=0))
+    heard = added[(freqs >= lo) & (freqs < hi)].sum(axis=0)
+    # hits the separation heard where the voice added nothing
+    if heard.max() <= 0:
+        return None
+    spectrum = np.maximum(added[:, heard > 0].sum(axis=1), 0)
+    level = librosa.power_to_db(heard)
     top = int(level.argmax())
     below = np.flatnonzero(level[top:] < level[top] - DECAY_DB)
     decay_s = min([*below[:1] * SOUND_HOP / SR, length_s])

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The bass's and the lead's readings against lines whose notes are known, each
 played here, the tempo a known pulse reads at under its style's prior, a hat of
-a known fall over what a stem keeps of other parts, and what is counted over a
-track's bars against notes and hits laid on known beats: `test_analyze.py`, in
+a known fall over what a stem keeps of other parts, a kick of one, and what is
+counted over a track's bars against notes and hits laid on known beats: `test_analyze.py`, in
 the venv `venv.sh` makes of `venvs/analyze`."""
 
 import sys
@@ -284,7 +284,7 @@ def drum_read_over(under, voice, length_s, fall_ms):
             hit = np.diff(rng.normal(0, 0.1, t.size + 1))
         else:
             # from 200 Hz down to 50, as the engine's kick sweeps
-            hit = np.sin(2 * np.pi * np.cumsum(50 + 150 * np.exp(-t / 0.012)) / analyze.SR)
+            hit = np.sin(2 * np.pi * np.cumsum(50 + 150 * np.exp(-50 * t)) / analyze.SR)
         drums[at : at + t.size] += hit * 10 ** (-analyze.DECAY_DB / 20 * t / (fall_ms / 1000))
     times = np.array([0.02, *HITS_AT_S, STEM_S - 0.02]) + analyze.HOP / 2 / analyze.SR
     return analyze.drum_sound(drums.astype(np.float32), times, np.full(times.size, voice), np.zeros(times.size), voice, length_s)
@@ -338,8 +338,8 @@ class DrumSound(unittest.TestCase):
     def test_hits_that_add_nothing_have_no_sound(self):
         import numpy as np
 
-        silent, times = np.zeros(int(STEM_S * analyze.SR), np.float32), np.array(HITS_AT_S)
-        self.assertIsNone(in_a_worker(analyze.drum_sound, silent, times, np.full(times.size, analyze.HAT), np.zeros(times.size), analyze.HAT, analyze.HAT_LENGTH_S))
+        steady, times = np.random.default_rng(0).normal(0, 0.1, int(STEM_S * analyze.SR)).astype(np.float32), np.array(HITS_AT_S)
+        self.assertIsNone(in_a_worker(analyze.drum_sound, steady, times, np.full(times.size, analyze.HAT), np.zeros(times.size), analyze.HAT, analyze.HAT_LENGTH_S))
 
 
 class DrumGrid(unittest.TestCase):

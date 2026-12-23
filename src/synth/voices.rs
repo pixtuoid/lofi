@@ -58,8 +58,9 @@ impl Mode {
 /// 1.2 kHz over its hits' first 300 ms, as modes `tune` times as high, at
 /// `level`, each with the rate its level fell at there, `pace` times as fast.
 /// The recording's modes keep their pitches' and their rates' ratios; the tune
-/// sets where the playlist's shells ring, and the pace the fall LOFI-BIBLE.md
-/// §3 measures on the playlist's.
+/// sets where the playlist's shells ring, and the pace the fall its snares
+/// read before the drums were read again on 2026-12-23 (LOFI-BIBLE.md's
+/// Drums).
 struct Body {
     modes: &'static [Mode],
     tune: f32,
@@ -261,10 +262,9 @@ const SNARE: Drum = Drum {
     },
 };
 
-/// A closed hat: noise centered where LOFI-BIBLE.md §3 measures the
-/// playlist's hats, its skirts and its fall fitted to six of its tracks' hats
-/// as Logic Pro's split reads them (the PR that set them holds the fit), at a
-/// level under the kick's and the snare's.
+/// A closed hat: noise whose band, skirts and fall are fitted to six of the
+/// hiphop playlist's tracks' hats as Logic Pro's split reads them (the PR that
+/// set them holds the fit), at a level under the kick's and the snare's.
 const HAT: Drum = Drum {
     len_s: 0.15,
     attack_s: 0.0005,
