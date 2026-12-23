@@ -523,6 +523,33 @@ mod tests {
         assert!(kicks_after > 0, "no kick falls after a pickup");
     }
 
+    /// The semitone under the window's lowest root is a note a four-string bass
+    /// doesn't have, and the styles' own chances reach it too seldom to show.
+    #[test]
+    fn a_pickup_stays_in_the_bass_window() {
+        let part = BassPart {
+            pickup_p: 1.0,
+            ..HIPHOP.writing.bass
+        };
+        let mut into_the_lowest_root = 0;
+        for seed in 0..SHARE_SEEDS {
+            let (s, h) = composed(&HIPHOP, seed);
+            into_the_lowest_root += (0..GEN_LOOP_BARS)
+                .filter(|&bar| {
+                    let next = &h.bars[(bar + 1) % GEN_LOOP_BARS];
+                    moves_on(&h, bar) && bass_pitch(next.root_pc) == BASS_LOW
+                })
+                .count();
+            for (onset, midi) in written(&part, seed, &s, &h) {
+                assert!(midi >= BASS_LOW, "seed {seed}: {midi} on 16th {onset}");
+            }
+        }
+        assert!(
+            into_the_lowest_root > 0,
+            "no pickup leads to the lowest root"
+        );
+    }
+
     /// A bass that kept its own time would lead a swung kick; one that swung
     /// by the kicks without one would follow them where the tracks' don't.
     #[test]
