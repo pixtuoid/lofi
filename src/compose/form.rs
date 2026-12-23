@@ -1,8 +1,8 @@
 //! A song's FORM: which layers strike in each bar of the window a song cuts
 //! from its tiled loop, which of its song's two comps plays there, and how its
 //! edges fade or filter. Its plan is one a listener can follow, the
-//! playlists' own (LOFI-BIBLE R11): the keys alone, the band, a rest once the
-//! loop has come round, the band back, the keys alone. The weights are their
+//! playlists' own (LOFI-BIBLE R11): the keys alone, the band, a rest two
+//! phrases in, the band back, the keys alone. The weights are their
 //! tracks' counts, but where a const or a style says otherwise; a layer only
 //! ever drops out over the loop, and a hand-off only picks which of its
 //! score's comps plays, so a form adds nothing to the music.
@@ -277,13 +277,13 @@ impl Form {
     }
 
     /// The form a band with no beat plays: its intro's lead in, its outro as
-    /// drawn, its body whole, and no edge or dip. A body's rest and
-    /// an edge move a groove; with no beat they thin a band already without its
-    /// kit, which the judge's Empty takes heard as worse and the corpus as no
-    /// closer (the figures are in the commit that made this rule). The
-    /// lead's entry and its rest thin it the same way, an extension no judge
-    /// run has scored apart (opinion). A hand-off thins nothing, so the comp
-    /// passes as drawn.
+    /// drawn, its body whole, and no edge or dip. A rest and an edge move a
+    /// groove; with no beat they thin a band already without its kit. The
+    /// judge's Empty takes heard an edge, and the drops an older body had, as
+    /// worse, and the archive.org corpus as no closer (the figures are in the
+    /// commit that made this rule); the rest and the lead's entry thin it the
+    /// same way, which no judge run has scored (opinion). A hand-off thins
+    /// nothing, so the comp passes as drawn.
     pub(crate) fn beatless(mut self) -> Self {
         let [intro, body, _] = self.parts();
         for bar in &mut self.plays[intro] {
@@ -460,10 +460,10 @@ const RING_OUT_BARS: usize = RING_OUT.len();
 /// A ring-out's bars: the pad's chord, then the room alone.
 const RING_OUT: [Plays; 2] = [Plays::BED, Plays::BED.with(Layer::Pad, false)];
 
-/// The phrase of a body of `phrases` whose first bar the rest starts on: once
-/// the band has played the loop round twice, or in a body too short to come
-/// back from that, once. Most of the playlists' long rests start there (R11),
-/// so a listener who has heard the loop round knows where one falls.
+/// The phrase of a body of `phrases` whose first bar the rest starts on: two
+/// phrases in, or one in a body too short to come back from that. Half the
+/// playlists' long rests start 16 bars after the kit (R11), and one place for
+/// every song's is one a listener comes to know (opinion).
 fn rest_phrase(phrases: usize) -> usize {
     (phrases / 2).min(2)
 }
@@ -685,11 +685,11 @@ mod tests {
             let kit = out(Layer::Drums, body.clone());
             let bass = out(Layer::Bass, enters.max(body.start)..body.end);
             let place = rest_bars(&form);
-            let rounds = if form.phrases > 3 { 2 } else { 1 };
+            let plays = if form.phrases > 3 { 16 } else { 8 };
             assert_eq!(
                 place.start - body.start,
-                rounds * GEN_LOOP_BARS,
-                "the band plays the loop round {rounds} before it rests: {name}"
+                plays,
+                "the band plays {plays} bars before it rests: {name}"
             );
             for &(first, len) in kit.iter().chain(&bass) {
                 assert_eq!(first, place.start, "a rest off its place: {name}");

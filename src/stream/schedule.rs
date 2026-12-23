@@ -2077,25 +2077,25 @@ mod tests {
     }
 
     #[test]
-    fn a_break_ducks_no_lane() {
+    fn a_rest_ducks_no_lane() {
         let (seed, night) = (4, Controls::default().with_daylight(0.0));
         let mut form = Form::plain();
         let (from, to) = (20, 24);
         for bar in from..to {
             form.plays_mut(bar).set(Layer::Drums, false);
         }
-        let mut broken = Song::with_form(seed, 0, night, form, SAMPLE_RATE).at_levels(UNITY);
+        let mut rested = Song::with_form(seed, 0, night, form, SAMPLE_RATE).at_levels(UNITY);
         let mut whole = plain_song(seed, 0, night, SAMPLE_RATE).at_levels(UNITY);
-        let end = broken.window.bars[to];
-        let [got, want] = [&mut broken, &mut whole].map(|song| play_to(song, end).clone());
-        let start = broken.window.bars[from];
+        let end = rested.window.bars[to];
+        let [got, want] = [&mut rested, &mut whole].map(|song| play_to(song, end).clone());
+        let start = rested.window.bars[from];
         for lane in [Lane::Texture, Lane::Pad] {
             let (got, want) = (&got[index(lane)], &want[index(lane)]);
-            // the lane before the break, past any kick's release, plays alike
+            // the lane before the rest, past any kick's release, plays alike
             assert_eq!(got[..start / 2], want[..start / 2], "{lane:?}");
             assert!(
                 energy(&got[start..end]) > energy(&want[start..end]),
-                "{lane:?} ducked under kicks the break never struck"
+                "{lane:?} ducked under kicks the rest never struck"
             );
         }
     }

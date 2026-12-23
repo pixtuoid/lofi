@@ -561,7 +561,7 @@ mod tests {
         for ((style, daylight), [lo, hi]) in STYLES.into_iter().zip(BPM_RAILS) {
             let controls = pixtuoid_lofi::Controls::default().with_daylight(daylight);
             // enough songs to draw each end's rounded tempo, a half of one of
-            // the 23 the widest style spans
+            // the BPM its style's `bpm` spans
             let songs = (0..512).map(|seed| audition::song_score(seed, 0, controls));
             let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);
             for score in songs {
@@ -579,6 +579,24 @@ mod tests {
                 bible.contains(&draws),
                 "{style}'s songs play at {slowest}–{fastest} BPM: if you meant that, make LOFI-BIBLE.md's BPM row read {draws:?}"
             );
+        }
+    }
+
+    #[test]
+    fn the_studys_tempo_prior_is_the_middle_of_lofi_bibles_sweet_spot() {
+        let bible =
+            include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
+        let study = include_str!("../../../../.claude/skills/procedural-lofi/study/analyze.py");
+        let (lo, hi) = (74.0, 80.0);
+        for (file, text, says) in [
+            ("LOFI-BIBLE.md", bible, format!("sweet spot, {lo}–{hi},")),
+            (
+                "analyze.py",
+                study,
+                format!("PRIOR_BPM = {:?}", f64::midpoint(lo, hi)),
+            ),
+        ] {
+            assert!(text.contains(&says), "{file} no longer reads {says:?}");
         }
     }
 
