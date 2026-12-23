@@ -24,7 +24,8 @@ stemfad.json alone.
 
 A row of two songs apart (`Apart`) reads every pair of a style's tracks, and
 every pair of our takes: a style whose songs vary as its playlist's do sits
-where the tracks' pairs do.
+where the tracks' pairs do. The chords they are compared by are read with the
+bass in them, so a bass off a chord's root reads as another chord.
 
 The melody rows read the other stem's top line, lead and comp together, not
 our lead alone: its register follows LOFI-BIBLE R7. The judge's FAD reads a
@@ -130,7 +131,7 @@ def chords(row):
     return shares(held)
 
 
-def kit_figure(row):
+def kicks_and_snares(row):
     """The kick's and the snare's hits on each step of a bar. The hat's are
     left out: too many of our own takes' are missed for two songs' to compare,
     as the commit that left them out records."""
@@ -148,7 +149,7 @@ def counts_apart(a, b):
 
 
 def figures_apart(a, b):
-    """How far apart two kits' figures are, `b`'s read from the beat that
+    """How far apart two of `kicks_and_snares` are, `b` read from the beat that
     brings them closest: `analyze.py` takes another beat for a bar's first on
     some tracks."""
     return min(
@@ -243,14 +244,15 @@ LAYERS = [
     ("10 two songs apart", [
         ("tempo apart %", STUDY, Apart(path("tempo"), ratio_apart)),
         ("chords apart %", STUDY, Apart(chords, counts_apart)),
-        ("kick and snare apart %", STUDY, Apart(kit_figure, figures_apart)),
+        ("kicks, snares apart %", STUDY, Apart(kicks_and_snares, figures_apart)),
     ]),
 ]
 
 
 def measures(read, rows):
-    """What `read` takes of each of `rows`, by its key, but of a row that holds
-    none, or no finite number, as a silent channel's correlation is."""
+    """What `read` takes of each of `rows`, by its key. A row that holds none is
+    left out, and so is one whose number isn't finite, as a silent channel's
+    correlation is."""
     reader = read.read if isinstance(read, Apart) else read
     taken = {key: reader(row) for key, row in rows.items()}
     return {key: v for key, v in taken.items() if v is not None and not (isinstance(v, float) and not math.isfinite(v))}

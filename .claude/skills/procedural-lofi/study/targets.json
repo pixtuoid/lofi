@@ -347,7 +347,7 @@
      70.036,
      85.366
     ],
-    "kick and snare apart %": [
+    "kicks, snares apart %": [
      31.621,
      40.686,
      49.992
@@ -703,7 +703,7 @@
      70.348,
      86.207
     ],
-    "kick and snare apart %": [
+    "kicks, snares apart %": [
      36.885,
      50.101,
      64.432
@@ -943,7 +943,7 @@
    "10 two songs apart": {
     "tempo apart %": null,
     "chords apart %": null,
-    "kick and snare apart %": null
+    "kicks, snares apart %": null
    }
   }
  },
@@ -1295,7 +1295,7 @@
      68.143,
      81.431
     ],
-    "kick and snare apart %": [
+    "kicks, snares apart %": [
      39.153,
      51.614,
      62.662

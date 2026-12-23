@@ -25,9 +25,10 @@ STEP_S = 0.5
 WINDOW_S = 4.0
 PLAYS_DB = -15
 # what a level is read against: a stem's loud tenth, and the mix's loud
-# twentieth for where the track starts and ends
+# twentieth for the level under which nothing sounds, which says where the
+# track starts and ends and that a stem has no part in it
 LOUD_TENTH, LOUD_TWENTIETH = 10, 20
-ENDS_DB = -40
+SOUNDS_DB = -40
 
 
 def under(levels, parts, db):
@@ -36,15 +37,15 @@ def under(levels, parts, db):
     return quantiles(levels, n=parts, method="inclusive")[-1] * 10 ** (db / 10)
 
 
-def plays(levels, residue):
+def plays(levels, silence):
     """Whether a stem plays at each step of its `levels`, each the power of
     `STEP_S` of it: its mean over the `WINDOW_S` around the step, or the first
-    or last of the track, is near its loud ones' and over `residue`, which a
-    stem with no part in the track still holds."""
+    or last of the track, is near its loud ones' and over `silence`, which a
+    stem with no part in the track stays under."""
     width = round(WINDOW_S / STEP_S)
     last = max(len(levels) - width, 0)
     around = [fmean(levels[(at := min(max(i - width // 2, 0), last)) : at + width]) for i in range(len(levels))]
-    floor = max(under(around, LOUD_TENTH, PLAYS_DB), residue)
+    floor = max(under(around, LOUD_TENTH, PLAYS_DB), silence)
     return [level > floor for level in around]
 
 
@@ -52,10 +53,10 @@ def laid_out(levels, kit):
     """A track's form from its stems' `levels`, each stem's as `plays` reads
     them; without a `kit`, none to place."""
     mix = [sum(step) for step in zip(*levels.values())]
-    floor = under(mix, LOUD_TWENTIETH, ENDS_DB)
-    sounding = [i for i, level in enumerate(mix) if level > floor]
+    silence = under(mix, LOUD_TWENTIETH, SOUNDS_DB)
+    sounding = [i for i, level in enumerate(mix) if level > silence]
     start, end = sounding[0], sounding[-1] + 1
-    drums, bass = (plays(levels[name][start:end], floor) for name in ("drums", "bass"))
+    drums, bass = (plays(levels[name][start:end], silence) for name in ("drums", "bass"))
     return {
         "length_s": (end - start) * STEP_S,
         "kit_pct": 100 * fmean(drums) if kit else None,
@@ -75,9 +76,9 @@ def levels_of(path):
 
 
 def one(root, split_id):
-    stems = powers(root)
-    levels = {name: levels_of(root / f"{name}.flac") for name in stems}
-    return {**laid_out(levels, has_kit(stems)), "split_id": split_id}
+    held = powers(root)
+    levels = {name: levels_of(root / f"{name}.flac") for name in held}
+    return {**laid_out(levels, has_kit(held)), "split_id": split_id}
 
 
 def main(directory, prefix):

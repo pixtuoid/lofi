@@ -9,7 +9,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from form import ENDS_DB, STEP_S, WINDOW_S, laid_out
+from form import SOUNDS_DB, STEP_S, WINDOW_S, laid_out
 
 BAR = round(WINDOW_S / STEP_S)
 SILENT = [0.0] * BAR
@@ -35,7 +35,7 @@ class Form(unittest.TestCase):
         self.assertEqual(row["kit_pct"], 100)
 
     def test_a_track_runs_from_its_first_sound_to_its_last(self):
-        hiss, tail = ([10 ** ((ENDS_DB + db) / 10)] * BAR for db in (-3, 3))
+        hiss, tail = ([10 ** ((SOUNDS_DB + db) / 10)] * BAR for db in (-3, 3))
         padded = [hiss] + [LOUD] * 9 + [tail] + [hiss] * 2
         row = laid_out(track([SILENT] * 13, [SILENT] * 13, padded), kit=False)
         self.assertEqual(row["length_s"], 10 * WINDOW_S)
@@ -52,7 +52,7 @@ class Form(unittest.TestCase):
         self.assertAlmostEqual(row["kit_pct"], 50, delta=100 / 20 / 2)
 
     def test_a_stem_of_residue_alone_plays_nowhere(self):
-        residue = [10 ** ((ENDS_DB - 3) / 10)] * BAR
+        residue = [10 ** ((SOUNDS_DB - 3) / 10)] * BAR
         row = laid_out(track([LOUD] * 20, [residue] * 20, [LOUD] * 20), kit=True)
         self.assertEqual(row["bass_pct"], 0)
 

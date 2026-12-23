@@ -173,7 +173,7 @@ class Scorecard(unittest.TestCase):
         a = song(70.0, "major", {"0:maj7": 2, "9:min7": 2, "N": 5}, [1, 1, 1, 1])
         b = song(77.0, "minor", {"3:maj7": 3, "0:min7": 1}, [1, 0, 1, 0])
         got = {label: population(read, {"a": a, "b": b}) for _, rows in LAYERS for label, source, read in rows if isinstance(read, Apart)}
-        want = {"tempo apart %": 10, "chords apart %": 25, "kick and snare apart %": 20}
+        want = {"tempo apart %": 10, "chords apart %": 25, "kicks, snares apart %": 20}
         self.assertEqual(set(got), set(want))
         for label, value in want.items():
             self.assertEqual(len(got[label]), 1, label)
@@ -460,7 +460,7 @@ class Scorecard(unittest.TestCase):
             "snare behind kick ms", "kick level sd dB", "hat level sd dB", "bass notes /bar", "bass on a beat",
             "bass on an off-eighth", "bass with a kick", "top-line onsets /bar", "on eighth grid", "repeat at 4 bars",
             "repeat at 8 bars", "repeat at 16 bars", "kick decay ms", "snare centroid Hz", "snare decay ms",
-            "hat centroid Hz", "hat decay ms", "tempo apart %", "chords apart %", "kick and snare apart %",
+            "hat centroid Hz", "hat decay ms", "tempo apart %", "chords apart %", "kicks, snares apart %",
         })
 
     def test_the_cli_runs_isolated_as_targets_and_score_run_it(self):
