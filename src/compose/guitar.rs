@@ -12,7 +12,8 @@ use std::ops::Range;
 
 use super::{
     BEATS_PER_BAR, Chord, EIGHTHS_PER_BAR, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STEPS_PER_BEAT, Span, Spread, VOICING_FLOOR, chance, comp_onset, hold_until_restruck,
+    STEPS_PER_BEAT, STEPS_PER_EIGHTH, Span, Spread, VOICING_FLOOR, chance, comp_onset,
+    hold_until_restruck,
 };
 use crate::dsp::NoiseStream;
 
@@ -295,9 +296,9 @@ impl Figure {
     /// figure's there, and a downstroke on the first, if the figure rests on
     /// it, so a hand that changes shape inside a bar is heard to.
     fn strokes_in(&self, steps: &Range<usize>) -> Vec<(usize, Stroke)> {
-        let bar = steps.start - steps.start % SIXTEENTHS_PER_BAR;
+        let first = steps.start - steps.start % SIXTEENTHS_PER_BAR;
         let mut strokes: Vec<_> = (self.strokes.iter())
-            .map(|&(slot, stroke)| (bar + slot, stroke))
+            .map(|&(slot, stroke)| (first + slot, stroke))
             .filter(|(step, _)| steps.contains(step))
             .collect();
         if strokes.first().is_none_or(|&(step, _)| step != steps.start) {
@@ -338,7 +339,7 @@ fn picked(rng: &mut NoiseStream, picks: Spread) -> Figure {
     }
     Figure {
         strokes,
-        pair: STEPS_PER_BEAT / 2,
+        pair: STEPS_PER_EIGHTH,
     }
 }
 

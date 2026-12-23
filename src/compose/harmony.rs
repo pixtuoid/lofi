@@ -235,7 +235,8 @@ pub(super) struct Span {
     pub(super) chord: Chord,
 }
 
-/// A song's harmony: its key, and the chords every lane reads.
+/// A song's harmony: its key's melody pool and tonic, and the chords every lane
+/// reads.
 #[derive(Debug)]
 pub(super) struct Harmony {
     /// The pitch classes the lead sings, as [`melody_pcs`] gives them.

@@ -480,13 +480,13 @@ mod tests {
             let (s, h) = kicked_on_every_16th(seed);
             let line: BTreeMap<usize, u8> = written(&part, seed, &s, &h).into_iter().collect();
             let starts: BTreeSet<usize> = chord_starts(&h).collect();
-            for bar in (0..GEN_LOOP_BARS).map(|bar| bar * SIXTEENTHS_PER_BAR) {
-                let on_root = |step: usize| {
-                    let root = bass_pitch(h.chord_at(bar + step).root_pc);
-                    line.get(&(bar + step)).map(|&midi| midi == root)
+            for first in (0..GEN_LOOP_BARS).map(|bar| bar * SIXTEENTHS_PER_BAR) {
+                let on_root = |slot: usize| {
+                    let root = bass_pitch(h.chord_at(first + slot).root_pc);
+                    line.get(&(first + slot)).map(|&midi| midi == root)
                 };
                 // a chord's first 16th plays its root whatever its draw
-                let drawn = |step: usize| !starts.contains(&(bar + step));
+                let drawn = |slot: usize| !starts.contains(&(first + slot));
                 for (a, b) in later_pairs().filter(|&(a, b)| drawn(a) && drawn(b)) {
                     match (on_root(a), on_root(b)) {
                         (Some(_), None) => _ = alone.insert((a, b)),
@@ -543,14 +543,14 @@ mod tests {
                 }
             }
         }
-        for step in 1..SIXTEENTHS_PER_BAR {
+        for slot in 1..SIXTEENTHS_PER_BAR {
             assert!(
-                struck.contains(&step),
-                "16th {step} is silent without a pickup"
+                struck.contains(&slot),
+                "16th {slot} is silent without a pickup"
             );
             assert!(
-                off_root.contains(&step),
-                "16th {step} is a root without a pickup"
+                off_root.contains(&slot),
+                "16th {slot} is a root without a pickup"
             );
         }
     }
