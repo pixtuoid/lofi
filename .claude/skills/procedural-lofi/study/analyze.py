@@ -49,9 +49,8 @@ SOUND_FFT, SOUND_HOP = 512, 32
 BEFORE_LENGTH_S = 0.05
 # a voice's hits add, at the median, at least this many times the power that
 # sounds before them in its band: `drum_hits` picks the moments a steady noise
-# rises, so the false kicks it finds in a rumble add up to 3.8 times that, where
-# the playlists' faintest voice adds 6.4
-CLEAR_RISE = 5.0
+# rises, so the false kicks it finds in a rumble add nearly as much
+CLEAR_RISE = 4.0
 DECAY_DB = 20.0
 PITCH = {
     "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6,
