@@ -289,7 +289,7 @@ mod tests {
     #[test]
     fn a_call_at_frame_0_picks_the_song_and_bounds_its_calls() {
         let (day, night) = (Controls::default(), Controls::default().with_daylight(0.0));
-        let seed = (0..)
+        let seed = (0..512)
             .find(|&seed| song_len(seed, 0, day) < song_len(seed, 0, night))
             .expect("a seed whose night song is the longer");
         let night_len = song_len(seed, 0, night);

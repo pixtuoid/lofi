@@ -170,9 +170,10 @@ pub(crate) static HIPHOP: Style = Style {
             hat_band: Spread::between(0.41, 1.32),
         }),
         form: FormStyle {
-            // its playlist's tracks, counted (LOFI-BIBLE R11)
+            // its playlist's tracks, counted (LOFI-BIBLE R11), but the 4 whose kit
+            // and bass rest apart
             phrases: &[(3, 17), (4, 28), (5, 34), (6, 29)],
-            entries: &[(None, 67), (Some(Edge::Fade), 27), (Some(Edge::Filter), 10)],
+            intro_edges: &[(None, 67), (Some(Edge::Fade), 27), (Some(Edge::Filter), 10)],
             rests: &[
                 (&[Layer::Drums, Layer::Bass], 38),
                 (&[Layer::Bass], 21),
@@ -304,9 +305,10 @@ pub(crate) static SLEEP: Style = Style {
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
         form: FormStyle {
-            // its playlist's tracks, counted (LOFI-BIBLE R11)
+            // its playlist's tracks, counted (LOFI-BIBLE R11), but the 2 whose kit
+            // and bass rest apart
             phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],
-            entries: &[(None, 17), (Some(Edge::Fade), 26), (Some(Edge::Filter), 3)],
+            intro_edges: &[(None, 17), (Some(Edge::Fade), 26), (Some(Edge::Filter), 3)],
             rests: &[
                 (&[Layer::Drums, Layer::Bass], 23),
                 (&[Layer::Drums], 5),

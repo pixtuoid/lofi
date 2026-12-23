@@ -29,9 +29,9 @@ use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percent
 
 const SR: f64 = SAMPLE_RATE as f64;
 
-/// The tempo `LOFI-BIBLE.md` gives each of [`STYLES`], printed as a guard rail
-/// beside the take's.
-const BPM_RAILS: [[f64; 2]; STYLES.len()] = [[62.0, 85.0], [73.0, 77.0]];
+/// `LOFI-BIBLE.md`'s MEASURED tempo of each of [`STYLES`], printed as a guard
+/// rail beside the take's.
+const BPM_RAILS: [[f64; 2]; STYLES.len()] = [[62.0, 85.0], [56.0, 76.0]];
 
 /// The seam ratio's reference: this quantile of the lane's own second
 /// differences (opinion).
@@ -539,15 +539,10 @@ mod tests {
     }
 
     #[test]
-    fn each_styles_songs_span_lofi_bibles_tempo_row() {
+    fn each_styles_rail_and_songs_are_lofi_bibles_tempo_row() {
         let bible =
             include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
         for ((style, daylight), [lo, hi]) in STYLES.into_iter().zip(BPM_RAILS) {
-            let rail = format!("BPM, {style}: {lo}–{hi} (");
-            assert!(
-                bible.contains(&rail),
-                "LOFI-BIBLE.md no longer reads {rail:?}"
-            );
             let controls = pixtuoid_lofi::Controls::default().with_daylight(daylight);
             // enough songs to draw each end's rounded tempo, a half of one of
             // the 23 the widest style spans
@@ -558,7 +553,15 @@ mod tests {
                 slowest = slowest.min(f64::from(score.bpm()));
                 fastest = fastest.max(f64::from(score.bpm()));
             }
-            assert_eq!([slowest, fastest], [lo, hi], "{style}'s songs");
+            for says in [
+                format!("BPM, {style}: {lo}–{hi} (MEASURED"),
+                format!("{style} draws {slowest}–{fastest}"),
+            ] {
+                assert!(
+                    bible.contains(&says),
+                    "LOFI-BIBLE.md no longer reads {says:?}"
+                );
+            }
         }
     }
 

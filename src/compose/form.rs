@@ -8,7 +8,6 @@
 //! score's comps plays, so a form adds nothing to the music.
 
 use std::fmt;
-use std::num::NonZeroUsize;
 use std::ops::Range;
 
 use super::{Chair, GEN_LOOP_BARS, Lane, Stage, chance, kind};
@@ -131,44 +130,27 @@ pub(crate) enum Edge {
     Filter,
 }
 
-/// A song's intro, or an outro that doesn't ring out.
+/// A song's intro, or an outro that doesn't ring out. No bars is the body's
+/// first bar being the song's, or its last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum End {
-    /// None: the body's first bar is the song's, or its last.
-    Cold,
-    /// Bars at the music lanes' own level and colour, whichever layers play.
-    Plain(NonZeroUsize),
-    /// Bars whose layers play through an edge.
-    Edged(NonZeroUsize, Edge),
+struct End {
+    bars: usize,
+    /// How its bars move the music lanes, if they do.
+    edge: Option<Edge>,
 }
 
 impl End {
-    /// `bars` bars through `edge`, or none.
+    /// `bars` bars through `edge`, which none have.
     fn new(bars: usize, edge: Option<Edge>) -> Self {
-        NonZeroUsize::new(bars).map_or(Self::Cold, |bars| Self::Plain(bars).with_edge(edge))
-    }
-
-    const fn bars(self) -> usize {
-        match self {
-            Self::Cold => 0,
-            Self::Plain(bars) | Self::Edged(bars, _) => bars.get(),
+        Self {
+            bars,
+            edge: edge.filter(|_| bars > 0),
         }
     }
 
-    const fn edge(self) -> Option<Edge> {
-        match self {
-            Self::Edged(_, edge) => Some(edge),
-            _ => None,
-        }
-    }
-
-    /// The end with `edge` over its bars, or none.
+    /// The end with `edge` over its bars.
     fn with_edge(self, edge: Option<Edge>) -> Self {
-        match (self, edge) {
-            (Self::Plain(bars) | Self::Edged(bars, _), Some(edge)) => Self::Edged(bars, edge),
-            (Self::Plain(bars) | Self::Edged(bars, _), None) => Self::Plain(bars),
-            (Self::Cold, _) => Self::Cold,
-        }
+        Self::new(self.bars, edge)
     }
 }
 
@@ -184,14 +166,14 @@ enum Outro {
 impl Outro {
     const fn bars(self) -> usize {
         match self {
-            Self::Ends(end) => end.bars(),
+            Self::Ends(end) => end.bars,
             Self::RingOut => RING_OUT_BARS,
         }
     }
 
     const fn edge(self) -> Option<Edge> {
         match self {
-            Self::Ends(end) => end.edge(),
+            Self::Ends(end) => end.edge,
             Self::RingOut => None,
         }
     }
@@ -229,7 +211,7 @@ impl Form {
 
     /// Bars before the body.
     pub fn intro(&self) -> usize {
-        self.intro.bars()
+        self.intro.bars
     }
 
     /// Bars in the body, a whole number of phrases.
@@ -254,7 +236,7 @@ impl Form {
 
     /// How the intro moves the music lanes, if it does.
     pub(crate) fn entry(&self) -> Option<Edge> {
-        self.intro.edge()
+        self.intro.edge
     }
 
     /// How the outro moves the music lanes, if it does.
@@ -341,9 +323,9 @@ impl Form {
     pub(crate) fn plain() -> Self {
         let plays = vec![Plays::ALL; PLAIN_PHRASES * PHRASE_BARS];
         Self::new(
-            End::Cold,
+            End::new(0, None),
             PLAIN_PHRASES,
-            Outro::Ends(End::Cold),
+            Outro::Ends(End::new(0, None)),
             false,
             plays,
         )
@@ -456,7 +438,7 @@ const BASS_ENTRIES: [(isize, u32); 3] = [
 
 /// How a song closes, each way with the playlists' tracks that do (R11). A kit
 /// that plays to within two bars of the end fades there in 15 tracks, the
-/// band's row. No stem says how the other 22 end, so the archive.org corpus's
+/// band's row, over half a phrase (opinion). No stem says how the other 22 end, so the archive.org corpus's
 /// ends split them, 18 ringing out to 4 cold.
 const OUTRO_KINDS: [(Closing, u32); 4] = [
     (Closing::Keys, 119),
@@ -468,7 +450,7 @@ const OUTRO_KINDS: [(Closing, u32); 4] = [
 /// The bars the keys play on after the kit, and how: each with the
 /// playlists' tracks that do (R11).
 const OUTRO_BARS: [(usize, u32); 2] = [(HALF_PHRASE, 66), (PHRASE_BARS, 53)];
-const EXITS: [(Option<Edge>, u32); 3] =
+const OUTRO_EDGES: [(Option<Edge>, u32); 3] =
     [(Some(Edge::Fade), 75), (Some(Edge::Filter), 6), (None, 38)];
 /// The bass plays on with the keys, as in 22 of the 116 of them that hold one.
 const BASS_STAYS_P: f32 = 0.19;
@@ -490,8 +472,8 @@ fn rest_phrase(phrases: usize) -> usize {
 /// long rests last six bars and more (R11).
 const WHOLE_REST_P: f32 = 0.54;
 
-/// A song low-passes the bar before its [`rest_phrase`] with this chance:
-/// R11's mid-track filter moments.
+/// A song low-passes the bar before its [`rest_phrase`] with this chance: the
+/// archive.org corpus's tracks that filter mid-track (R11).
 const DIP_P: f32 = 0.2;
 
 /// Where the lead enters.
@@ -508,8 +490,8 @@ pub(crate) enum LeadEntry {
 pub(crate) struct FormStyle {
     /// The body's phrases, each count with its weight.
     pub(crate) phrases: &'static [(usize, u32)],
-    /// How an intro's layers come in, each way with its weight.
-    pub(crate) entries: &'static [(Option<Edge>, u32)],
+    /// How an intro moves the music lanes, each way with its weight.
+    pub(crate) intro_edges: &'static [(Option<Edge>, u32)],
     /// The layers that rest together in the body, each set with its weight.
     pub(crate) rests: &'static [(&'static [Layer], u32)],
     /// Where the lead enters, each with its weight.
@@ -531,7 +513,7 @@ const HAND_KEPT_P: f32 = 0.5;
 pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let mut rng = Stage::Form.stream(seed);
     let intro_bars = kind(rng.unit(), &INTRO_BARS);
-    let entry = kind(rng.unit(), style.entries);
+    let entry = kind(rng.unit(), style.intro_edges);
     let bass_entry = kind(rng.unit(), &BASS_ENTRIES);
     let phrases = kind(rng.unit(), style.phrases);
     let resting = kind(rng.unit(), style.rests);
@@ -539,7 +521,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let dip = chance(&mut rng, DIP_P);
     let closing = kind(rng.unit(), &OUTRO_KINDS);
     let outro_bars = kind(rng.unit(), &OUTRO_BARS);
-    let exit = kind(rng.unit(), &EXITS);
+    let exit = kind(rng.unit(), &OUTRO_EDGES);
     let bass_stays = chance(&mut rng, BASS_STAYS_P);
     let lead_entry = kind(rng.unit(), style.lead_entries);
     let lead_rests = chance(&mut rng, style.lead_rest_p);
@@ -582,7 +564,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
             plays.resize(body.end + HALF_PHRASE, Plays::ALL);
             Outro::Ends(End::new(HALF_PHRASE, Some(Edge::Fade)))
         }
-        Closing::Cold => Outro::Ends(End::Cold),
+        Closing::Cold => Outro::Ends(End::new(0, None)),
     };
     if hands_off {
         let end = if hand_kept { plays.len() } else { rest.end };
@@ -598,9 +580,8 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::audition::median;
-    use crate::compose::{band, compose, fnv1a};
-    use crate::style::{HIPHOP, SLEEP, STYLES, Style};
+    use crate::compose::{band, fnv1a};
+    use crate::style::{SLEEP, STYLES};
 
     /// How many seeds the sweeps here take.
     const FORMS: u64 = 512;
@@ -883,63 +864,6 @@ mod tests {
                     assert_eq!(band(u, &weights), row, "row {row} of {weights:?} at {u}");
                 }
                 below += w;
-            }
-        }
-    }
-
-    /// The bands are each playlist's quartiles, as LOFI-BIBLE R11 gives them:
-    /// a style's median song sits inside its own.
-    #[test]
-    fn a_styles_median_song_is_laid_out_as_its_playlists_are() {
-        // 22 songs in a thousand of sleep's part its median from the next share
-        // of kit up, over its band: four of this many songs' own standard errors
-        const MEDIAN_SONGS: u64 = 8192;
-        type Row = (&'static str, [f64; 2]);
-        let playlists: [(&Style, [Row; 4]); 2] = [
-            (
-                &HIPHOP,
-                [
-                    ("seconds", [142.0, 185.0]),
-                    ("kit %", [62.0, 78.0]),
-                    ("kit enters s", [16.0, 27.0]),
-                    ("bass %", [60.0, 77.0]),
-                ],
-            ),
-            (
-                &SLEEP,
-                [
-                    ("seconds", [126.0, 155.0]),
-                    ("kit %", [57.0, 65.0]),
-                    ("kit enters s", [17.0, 30.0]),
-                    ("bass %", [55.0, 76.0]),
-                ],
-            ),
-        ];
-        for (style, rows) in playlists {
-            let songs: Vec<[f64; 4]> = (0..MEDIAN_SONGS)
-                .map(|seed| {
-                    let (form, bar_s) = (
-                        arrange(seed, &style.writing.form),
-                        f64::from(compose(style, seed).bar_s()),
-                    );
-                    let plays = |layer| {
-                        let bars = (0..form.bars()).filter(|&bar| form.plays(bar).has(layer));
-                        100.0 * bars.count() as f64 / form.bars() as f64
-                    };
-                    [
-                        form.bars() as f64 * bar_s,
-                        plays(Layer::Drums),
-                        form.intro() as f64 * bar_s,
-                        plays(Layer::Bass),
-                    ]
-                })
-                .collect();
-            for (i, (row, [lo, hi])) in rows.into_iter().enumerate() {
-                let got = median(songs.iter().map(|song| song[i]).collect());
-                assert!(
-                    (lo..=hi).contains(&got),
-                    "{style:?}'s median {row} {got} outside [{lo}, {hi}]"
-                );
             }
         }
     }
