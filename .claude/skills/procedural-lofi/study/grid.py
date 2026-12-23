@@ -21,9 +21,11 @@ def placed(t, beats):
     return at * STEPS_PER_BEAT + int(round(phase * STEPS_PER_BEAT)), phase, span
 
 
-def on_grid(starts, beats):
-    """Each of `starts` that falls on the grid `beats` lays, with where."""
-    return [(t, where) for t in starts if (where := placed(t, beats))]
+def on_grid(notes, beats, n_bars):
+    """Each of `notes`, rows led by their start, that starts in the `n_bars`
+    whole bars of the grid `beats` lays, with where: a bar the track cuts off
+    holds notes but counts as no bar."""
+    return [(note, where) for note in notes if (where := placed(note[0], beats)) and where[0] < STEPS * n_bars]
 
 
 def share(held):
@@ -32,22 +34,22 @@ def share(held):
     return round(sum(held) / len(held), 3) if held else None
 
 
-def placement(starts, beats, n_bars):
-    """Where `starts` fall on the grid `beats` lays: each 16th's onsets a bar
-    over `n_bars`, and the shares on a beat and on an off-eighth."""
-    steps = [step % STEPS for _, (step, _, _) in on_grid(starts, beats)]
+def placement(gridded, n_bars):
+    """Where `on_grid`'s notes fall over its `n_bars`: the notes a bar, each
+    16th's, and the shares on a beat and on an off-eighth."""
+    steps = [step % STEPS for _, (step, _, _) in gridded]
     return {
+        "notes_per_bar": round(len(steps) / max(n_bars, 1), 2),
         "steps": [round(steps.count(step) / max(n_bars, 1), 3) for step in range(STEPS)],
         "on_beat_share": share(step % STEPS_PER_BEAT == 0 for step in steps),
         "off_eighth_share": share(step % STEPS_PER_BEAT == STEPS_PER_BEAT // 2 for step in steps),
     }
 
 
-def with_kick(starts, beats, kicks):
-    """The share of `starts` on the grid `beats` lays with one of `kicks`,
-    nearer it than half a 16th: a bass speaks later than the kick it is struck
-    with."""
-    return share(any(abs(k - t) < span / STEPS_PER_BEAT / 2 for k in kicks) for t, (_, _, span) in on_grid(starts, beats))
+def with_kick(gridded, kicks):
+    """The share of `on_grid`'s notes with one of `kicks`, nearer it than half a
+    16th: a bass speaks later than the kick it is struck with."""
+    return share(any(abs(k - note[0]) < span / STEPS_PER_BEAT / 2 for k in kicks) for note, (_, _, span) in gridded)
 
 
 def likeness(line, lag):

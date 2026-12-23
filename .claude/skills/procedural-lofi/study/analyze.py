@@ -20,7 +20,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from grid import BEATS_PER_BAR, STEPS, STEPS_PER_BEAT, has_kit, likeness, placed, placement, with_kick, without_grid
+from grid import BEATS_PER_BAR, STEPS, STEPS_PER_BEAT, has_kit, likeness, on_grid, placed, placement, with_kick, without_grid
 from lead import lead_among
 from stemsplit import indexed, picked, powers
 from workers import pool
@@ -85,7 +85,8 @@ BASS_REGISTER_PERCENTILES = [5, 25, 50, 75, 95]
 INTERVAL_CAP = 13
 INTERVAL_BINS = 14
 STEP_SEMITONES = 2
-# a line's notes further apart than this end one phrase and begin another
+# notes struck further apart than this are no move from one to the next,
+# however long the first is held
 PHRASE_GAP_S = 2.0
 BASS_LOW_HZ, BASS_HIGH_HZ = 28.0, 400.0
 # whole samples to a `swift_f0.FRAME_PERIOD`
@@ -105,6 +106,7 @@ LEAD_READ = {
     "minimum_frequency": OTHER_LOW_HZ,
     "maximum_frequency": 1400.0,
     # off, since it adds notes that no onset starts
+    # (https://github.com/spotify/basic-pitch/blob/v0.4.0/basic_pitch/note_creation.py#L436)
     "melodia_trick": False,
 }
 KICK_LENGTH_S = 0.3
@@ -244,7 +246,7 @@ def drum_sound(drums, times, voices, levels, code, length_s):
 
 
 def bass_notes(path):
-    """The bass stem's one line, as `other_notes`' rows, each of amplitude 1.
+    """The bass stem's one line, as `transcribed`'s rows, each of amplitude 1.
     Its pitch is pYIN's (Mauch & Dixon, ICASSP 2014), since swift-f0's own
     starts over a bass's low notes (`swift_f0.FMIN`). It reads two notes of one
     pitch, the second struck with no dip in level before it, as one."""
@@ -363,19 +365,20 @@ def melody(notes, tonic, mode, beats, n_bars):
     if len(notes) < MIN_LINE_NOTES:
         return None
     starts, pitches = (np.array([note[i] for note in notes]) for i in (0, 2))
-    # in whole bars alone, which `n_bars` counts
-    line = [(where[0], pitch) for start, _, pitch, _ in notes if (where := placed(start, beats)) and where[0] < STEPS * n_bars]
+    gridded = on_grid(notes, beats.tolist(), n_bars)
+    line = [(step, pitch) for (_, _, pitch, _), (step, _, _) in gridded]
+    alike = {lag: likeness(line, lag) for lag in REPEAT_LAGS}
     moves = np.abs(np.diff(pitches))[np.diff(starts) < PHRASE_GAP_S]
     pent = np.mean([(p - tonic) % PITCH_CLASSES in PENTATONIC[mode] for p in pitches])
     return {
         "register": np.percentile(pitches, REGISTER_PERCENTILES).round(1).tolist(),
-        "notes_per_bar": round(len(line) / max(n_bars, 1), 2),
         "bars_sung_share": round(len({step // STEPS for step, _ in line}) / max(n_bars, 1), 3),
         "interval_hist": np.bincount(np.minimum(moves, INTERVAL_CAP), minlength=INTERVAL_BINS).tolist(),
         "pentatonic_share": round(float(pent), 3),
         "step_share": round(float(np.mean(moves <= STEP_SEMITONES)), 3) if moves.size else None,
-        "repeat_at_bars": {str(lag): round(float(np.mean(likeness(line, lag) or [0.0])), 3) for lag in REPEAT_LAGS},
-        **placement(starts.tolist(), beats.tolist(), n_bars),
+        # None where no bar sung has another `lag` before it to be like
+        "repeat_at_bars": {str(lag): round(float(np.mean(bars)), 3) if bars else None for lag, bars in alike.items()},
+        **placement(gridded, n_bars),
     }
 
 
@@ -391,13 +394,13 @@ def bass_line(line, n_bars, beats, kicks):
     lengths = np.array([e - s for s, e, _, _ in line])
     gaps = np.diff(starts)
     near = gaps < PHRASE_GAP_S
+    gridded = on_grid(line, beats.tolist(), n_bars)
     return {
         "register": np.percentile(pitches, BASS_REGISTER_PERCENTILES).round(1).tolist(),
-        "notes_per_bar": round(len(line) / max(n_bars, 1), 2),
         "legato": round(float(np.median(lengths[:-1][near] / gaps[near])), 3) if near.any() else None,
         "median_note_ms": round(float(np.median(lengths)) * 1000, 1),
-        **placement(starts.tolist(), beats.tolist(), n_bars),
-        "with_kick_share": with_kick(starts.tolist(), beats.tolist(), kicks.tolist()),
+        **placement(gridded, n_bars),
+        "with_kick_share": with_kick(gridded, kicks.tolist()),
     }
 
 

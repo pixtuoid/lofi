@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`bass_notes` and `lead_among` read against lines whose notes are known, each
+"""The bass's and the lead's readings against lines whose notes are known, each
 played here, and `melody` against a line laid on known beats:
 `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
 
@@ -7,10 +7,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import analyze
-from lead import lead_among, line, sounds, tops
+from lead import best_line, height, lead_among, sounds, tops
 from workers import pool
 
 RATE = 44100
@@ -77,6 +78,14 @@ def played(notes, partials, seconds, rate=RATE):
     return out
 
 
+def in_a_worker(read, *args):
+    """`read` of `args` in a worker, as `analyze.main` reads a track: its numba
+    cache is its own, never the venv's, which every worktree on the lock
+    shares."""
+    with pool(1) as workers:
+        return workers.submit(read, *args).result()
+
+
 class BassNotes(unittest.TestCase):
     def test_a_line_is_read_note_for_note_where_each_starts_and_ends(self):
         import soundfile as sf
@@ -84,10 +93,7 @@ class BassNotes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             stem = Path(tmp) / "bass.flac"
             sf.write(stem, played([(note, LINE_GAIN) for note in LINE] + [(RESIDUE, RESIDUE_GAIN)], BASS, 6.95), RATE)
-            # in a worker, as `analyze.main` reads it: its numba cache is its own,
-            # never the venv's, which every worktree on the lock shares
-            with pool(1) as workers:
-                read = workers.submit(analyze.bass_notes, stem).result()
+            read = in_a_worker(analyze.bass_notes, stem)
         self.assertEqual([midi for _, _, midi, _ in read], [midi for _, _, midi in LINE])
         for (start, end, _, _), (true, length, _) in zip(read, LINE):
             self.assertAlmostEqual(start, true, delta=WITHIN_S)
@@ -103,27 +109,54 @@ class Lead(unittest.TestCase):
         for notes, voice in ((comp, KEYS), (lead, MALLET)):
             audio += played([(note, LINE_GAIN) for note in notes], voice, PASSES * PASS_S, analyze.SR)
         sounding = sorted((start, start + length, midi, 1.0) for start, length, midi in comp + lead)
-        self.assertEqual([(start, midi) for start, _, midi, _ in lead_among(sounding, audio, analyze.SR)], [(start, midi) for start, _, midi in lead])
+        self.assertEqual([(start, midi) for start, _, midi, _ in in_a_worker(lead_among, sounding, audio, analyze.SR)], [(start, midi) for start, _, midi in lead])
 
-    def test_a_notes_sound_is_its_overtones_levels_and_its_strikes_noise(self):
+    def test_a_lead_on_one_pitch_is_read_whole(self):
         import numpy as np
 
-        plain, struck = (0.5, 0.5, 60), (1.5, 0.5, 60)
-        audio = played([(plain, LINE_GAIN), (struck, LINE_GAIN)], {1: 1.0, 3: 0.5}, 2.5, analyze.SR)
-        hit = np.random.default_rng(0).normal(0, LINE_GAIN, int(0.02 * analyze.SR))
-        at = int(struck[0] * analyze.SR)
-        audio[at : at + hit.size] += hit
-        (second, third, *_, still), (*_, strike) = sounds([(start, start + length, midi, 1.0) for start, length, midi in (plain, struck)], audio, analyze.SR)
+        notes = [(n, n + 0.5, 72, 1.0) for n in (0.0, 1.0, 2.0)]
+        self.assertEqual(lead_among(notes, np.zeros(3 * analyze.SR), analyze.SR), notes)
+
+    def test_a_lead_is_read_in_the_other_and_the_vocals_stems_together(self):
+        import numpy as np
+        import soundfile as sf
+
+        stems = {name: played([((start, 0.4, midi), LINE_GAIN)], MALLET, 3) for name, start, midi in (("other", 0.5, 72), ("vocals", 1.5, 76), ("bass", 0.5, 40))}
+        heard = []
+
+        def transcribed(path, **_):
+            heard.append(sf.read(path)[0])
+            return []
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(analyze, "transcribed", transcribed):
+            for name, audio in stems.items():
+                sf.write(Path(tmp) / f"{name}.flac", audio, RATE)
+            analyze.lead_notes(Path(tmp), Path(tmp) / "melodic.wav")
+        np.testing.assert_allclose(heard, [stems["other"] + stems["vocals"]], atol=1e-3)
+
+    def test_a_notes_sound_is_its_overtones_levels_under_what_already_sounds(self):
+        import numpy as np
+
+        # held an octave over the note, where the note itself has no harmonic
+        held, note = (0.0, 2.0, 72), (1.0, 0.5, 60)
+        audio = played([(held, LINE_GAIN), (note, LINE_GAIN)], {1: 1.0, 3: 0.5}, 2.5, analyze.SR)
+        ((second, third, *_),) = in_a_worker(sounds, [(1.0, 1.5, 60, 1.0)], audio, analyze.SR)
         self.assertAlmostEqual(third, 20 * np.log10(0.5), delta=1.5)
         self.assertLess(second, -40)
-        self.assertGreater(strike, still + 20)
+
+    def test_a_height_is_over_the_split_of_two_registers_and_at_most_their_distance(self):
+        import numpy as np
+
+        # means 47.3 and 74, split at 72
+        heights = height(np.array([40, 50, 52, 72, 74, 76]))
+        np.testing.assert_allclose(heights, [-1, -0.825, -0.75, 0, 0.075, 0.15], atol=1e-9)
 
     def test_a_line_leaps_only_to_a_note_worth_the_leap(self):
         import numpy as np
 
         worth = np.array([1.0, 0.5, 1.0])
-        self.assertEqual(line(np.array([72, 74, 72]), worth).tolist(), [True, True, True])
-        self.assertEqual(line(np.array([72, 84, 72]), worth).tolist(), [True, False, True])
+        self.assertEqual(best_line(np.array([72, 74, 72]), worth).tolist(), [True, True, True])
+        self.assertEqual(best_line(np.array([72, 84, 72]), worth).tolist(), [True, False, True])
 
     def test_a_note_is_no_top_note_soon_after_or_just_before_a_higher_one_it_sounds_with(self):
         low = (1.0, 2.0, 60, 1.0)
@@ -141,8 +174,10 @@ class Melody(unittest.TestCase):
         bars = {0: (72, 74, 79), 1: (72, 74, 79), 4: (72, 74, 77), 8: (72, 74, 79)}
         notes = [(2.0 * bar + 0.5 * beat, 2.0 * bar + 0.5 * beat + 0.4, midi, 1.0) for bar, sung in bars.items() for beat, midi in enumerate(sung)]
         read = analyze.melody(notes, 0, "major", beats, 8)
-        self.assertEqual((read["bars_sung_share"], read["notes_per_bar"]), (0.375, 1.12))
+        self.assertEqual((read["bars_sung_share"], read["notes_per_bar"], read["steps"][0]), (0.375, 1.12, 0.375))
         self.assertEqual((read["repeat_at_bars"]["1"], read["repeat_at_bars"]["4"]), (1.0, 0.5))
+        # no bar sung has one eight before it, so none is unlike it
+        self.assertIsNone(read["repeat_at_bars"]["8"])
         # C D G, C D G, C D F, C D G: 2 5 7 2 5, 2 3, 2 5
         self.assertEqual((read["step_share"], read["pentatonic_share"]), (0.444, 0.917))
 
