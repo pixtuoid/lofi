@@ -68,7 +68,13 @@ If your instrument is for the sleepy style, put `--style sleep` at the end of ev
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6 --out audio-demos/after
    ```
 
-   If none of the six has it, put a larger number after `--seeds`.
+   If none of the six has it, run that again with more songs, such as 12. You need the same songs from before your change too, so put the change aside, save them, and bring it back:
+
+   ```sh
+   git stash
+   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 12 --out audio-demos/before
+   git stash pop
+   ```
 
    To hear the tune, which this tool calls `sparkle`, with nothing else playing:
 
@@ -119,4 +125,4 @@ What happens next:
 - We start the checks on your first pull request, and an automated review on every one. You can disagree with the review: say why, and we'll read it.
 - If you changed the sound, we compare it with the playlists we learn from and post what we find. You can't run that part yourself, because those recordings aren't ours to share. A person's ear has the last word.
 
-[AGENTS.md](AGENTS.md) has the rules the code follows. It is written for coding agents, which read it by themselves. Its rules about the code are the same for all of us, and the ones about reviews, the merge queue and the Roadmap are ours to follow.
+[AGENTS.md](AGENTS.md) has the rules the code follows. It is written for coding agents, so if you use one, tell it to read that file first. Its rules about the code are the same for all of us, and the ones about reviews, the merge queue and the Roadmap are ours to follow.
