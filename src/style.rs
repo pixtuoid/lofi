@@ -286,6 +286,8 @@ pub(crate) static SLEEP: Style = Style {
             on_kick_p: Spread::between(0.0, 0.8),
             off_kick_p: Spread::between(0.0, 0.1),
             tone_p: 0.2,
+            // its tracks seldom pick up (LOFI-BIBLE §3), and its chord tones
+            // alone sometimes fall where a pickup would
             pickup_p: 0.0,
             lag: Spread::between(0.05, 0.07),
             velocity: Spread::between(0.55, 0.75),
