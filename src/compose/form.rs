@@ -299,13 +299,13 @@ impl Form {
         self
     }
 
-    /// The form with `intro` over its intro and `outro` over its outro, the
-    /// rest kept, for a test's twin.
+    /// The form with `intro_edge` over its intro and `outro_edge` over its
+    /// outro, the rest kept, for a test's twin.
     #[cfg(test)]
-    pub(crate) fn with_edges(mut self, intro: Option<Edge>, outro: Option<Edge>) -> Self {
-        self.intro = self.intro.with_edge(intro);
+    pub(crate) fn with_edges(mut self, intro_edge: Option<Edge>, outro_edge: Option<Edge>) -> Self {
+        self.intro = self.intro.with_edge(intro_edge);
         if let Outro::Ends(end) = self.outro {
-            self.outro = Outro::Ends(end.with_edge(outro));
+            self.outro = Outro::Ends(end.with_edge(outro_edge));
         }
         self
     }
@@ -436,9 +436,9 @@ const BASS_ENTRIES: [(isize, u32); 3] = [
 ];
 
 /// How a song closes, each way with the playlists' tracks that do (R11). A kit
-/// that plays to within two bars of the end fades there in 15 tracks, the
-/// band's row, over half a phrase (opinion). No stem says how the other 22
-/// end, so the archive.org corpus's ends split them, 18 ringing out to 4 cold.
+/// that plays to within two bars of the end fades there in the band's row,
+/// over half a phrase (opinion). No stem says how the rest of those tracks
+/// end, so the archive.org corpus's ends split them.
 const OUTRO_KINDS: [(Closing, u32); 4] = [
     (Closing::Keys, 119),
     (Closing::RingOut, 18),
@@ -451,8 +451,9 @@ const OUTRO_KINDS: [(Closing, u32); 4] = [
 const OUTRO_BARS: [(usize, u32); 2] = [(HALF_PHRASE, 66), (PHRASE_BARS, 53)];
 const OUTRO_EDGES: [(Option<Edge>, u32); 3] =
     [(Some(Edge::Fade), 75), (Some(Edge::Filter), 6), (None, 38)];
-/// The bass plays on with the keys, as in 22 of the 116 of them that hold one.
-const BASS_STAYS_P: f32 = 0.19;
+/// The bass plays on with the keys with this chance: the playlists' tracks
+/// whose bass outlasts the kit, of those that hold one (R11).
+const BASS_STAYS_P: f32 = 22.0 / 116.0;
 
 const RING_OUT_BARS: usize = RING_OUT.len();
 
@@ -467,9 +468,9 @@ fn rest_phrase(phrases: usize) -> usize {
     (phrases / 2).min(2)
 }
 
-/// A rest takes its whole phrase, or its first half: 57 of the playlists' 105
-/// long rests last six bars and more (R11).
-const WHOLE_REST_P: f32 = 0.54;
+/// A rest takes its whole phrase with this chance, or its first half: the
+/// playlists' long rests nearer a phrase than half of one, of them all (R11).
+const WHOLE_REST_P: f32 = 57.0 / 105.0;
 
 /// A song low-passes the bar before its [`rest_phrase`] with this chance: the
 /// archive.org corpus's tracks that filter mid-track (R11).
@@ -531,8 +532,8 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let mut plays = vec![Plays::KEYS; body.start];
     plays.resize(body.end, Plays::ALL);
     let bass_at = body.start.saturating_add_signed(bass_entry);
-    for (bar, plays) in plays.iter_mut().enumerate() {
-        plays.set(Layer::Bass, bar >= bass_at);
+    for (i, bar) in plays.iter_mut().enumerate() {
+        bar.set(Layer::Bass, i >= bass_at);
     }
 
     let rest = body.start + rest_phrase(phrases) * PHRASE_BARS;
@@ -684,11 +685,11 @@ mod tests {
             let kit = out(Layer::Drums, body.clone());
             let bass = out(Layer::Bass, enters.max(body.start)..body.end);
             let place = rest_bars(&form);
-            let plays = if form.phrases > 3 { 16 } else { 8 };
+            let before_rest = if form.phrases > 3 { 16 } else { 8 };
             assert_eq!(
                 place.start - body.start,
-                plays,
-                "the band plays {plays} bars before it rests: {name}"
+                before_rest,
+                "the band plays {before_rest} bars before it rests: {name}"
             );
             for &(first, len) in kit.iter().chain(&bass) {
                 assert_eq!(first, place.start, "a rest off its place: {name}");
@@ -718,17 +719,21 @@ mod tests {
     }
 
     /// Every way a song opens and closes: its keys at their own level or
-    /// through an edge, the band through a fade alone, and a chord that rings
-    /// out or a last bar that stops through none.
+    /// through an edge, the band at once where it has no intro, or out through a
+    /// fade alone, and a chord that rings out or a last bar that stops through
+    /// none.
     #[test]
-    fn a_song_opens_and_closes_each_way_r11_counts() {
+    fn a_song_opens_and_closes_each_way_the_tables_hold() {
         let (mut opens, mut closes) = (BTreeSet::new(), BTreeSet::new());
-        for (_, form) in forms() {
+        for (name, form) in forms() {
             let [intro, _, outro] = form.parts();
-            if !intro.is_empty() {
-                opens.insert(format!("{:?}", form.intro_edge()));
-            }
-            let plays = if form.rings_out() {
+            opens.insert(if intro.is_empty() {
+                assert!(form.plays(0).has(Layer::Drums), "no kit opens: {name}");
+                format!("the band, {:?}", form.intro_edge())
+            } else {
+                format!("the keys, {:?}", form.intro_edge())
+            });
+            let close = if form.rings_out() {
                 "a chord"
             } else if outro.is_empty() {
                 "nothing"
@@ -737,10 +742,15 @@ mod tests {
             } else {
                 "the keys"
             };
-            closes.insert(format!("{plays}, {:?}", form.outro_edge()));
+            closes.insert(format!("{close}, {:?}", form.outro_edge()));
         }
         assert!(
-            opens.iter().eq(["None", "Some(Fade)", "Some(Filter)"]),
+            opens.iter().eq([
+                "the band, None",
+                "the keys, None",
+                "the keys, Some(Fade)",
+                "the keys, Some(Filter)",
+            ]),
             "{opens:?}"
         );
         assert!(
