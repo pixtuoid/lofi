@@ -221,8 +221,8 @@ mod tests {
         Spread { base: p, span: 0.0 }
     }
 
-    /// Whether `values`, draws from a spread as wide as `range`, lie further
-    /// apart than one value and its rounding do.
+    /// Whether `values`, a song's draws from a spread as wide as `range`, lie
+    /// further apart than one value and its rounding do.
     fn drawn_apart(values: &[f32], range: Spread) -> bool {
         let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
         let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
@@ -710,10 +710,11 @@ mod tests {
     /// A bass as loud all bar would lose its accent on the one.
     #[test]
     fn a_later_bass_note_is_softer_than_a_downbeats() {
-        let mut later = Vec::new();
+        // some songs have too few later notes to tell
+        let mut later_apart = false;
         for (style, seed) in songs() {
             let s = compose(style, seed);
-            let mut downbeats = Vec::new();
+            let (mut downbeats, mut later) = (Vec::new(), Vec::new());
             for (note, step) in s.bass.iter().zip(bass_steps(&s)) {
                 let softer = if step.is_multiple_of(SIXTEENTHS_PER_BAR) {
                     downbeats.push(note.vel);
@@ -736,12 +737,9 @@ mod tests {
                 style.name,
                 downbeats[0]
             );
+            later_apart |= drawn_apart(&later, DOWNBEAT_VELOCITY);
         }
-        assert!(
-            drawn_apart(&later, DOWNBEAT_VELOCITY),
-            "every later note at velocity {}",
-            later[0]
-        );
+        assert!(later_apart, "a song's later notes all play at one velocity");
     }
 
     #[test]
