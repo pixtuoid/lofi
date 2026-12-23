@@ -139,7 +139,7 @@ pub(crate) static HIPHOP: Style = Style {
             ],
             hat_figures: &[
                 (HatFigure::Quarters, 11),
-                (HatFigure::OffBeats, 4),
+                (HatFigure::OffEighths, 4),
                 (HatFigure::Eighths, 64),
                 (HatFigure::Sixteenths, 21),
             ],
@@ -284,7 +284,7 @@ pub(crate) static SLEEP: Style = Style {
             ],
             hat_figures: &[
                 (HatFigure::Quarters, 24),
-                (HatFigure::OffBeats, 8),
+                (HatFigure::OffEighths, 8),
                 (HatFigure::Eighths, 62),
                 (HatFigure::Sixteenths, 6),
             ],
