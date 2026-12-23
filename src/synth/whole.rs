@@ -561,7 +561,7 @@ mod tests {
             (Lane::Comp, Some(Instrument::Piano), -18.1),
         ];
         let sleep: &[Row] = &[
-            (Lane::Pad, None, -6.7),
+            (Lane::Pad, None, -10.7),
             (Lane::Drums, None, -7.5),
             (Lane::Texture, None, -33.2),
             (Lane::Bass, None, -11.2),

@@ -313,7 +313,7 @@ pub(crate) static SLEEP: Style = Style {
             swell_depth: 0.04,
             gains: Gains {
                 into_tape: 0.1639,
-                out: 0.7833,
+                out: 0.4942,
             },
         },
         chord: ChordTone {
