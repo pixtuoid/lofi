@@ -389,6 +389,31 @@ mod tests {
         );
     }
 
+    /// As the stream's `a_tape_takes_each_gain_once`.
+    #[test]
+    fn master_takes_each_gain_once() {
+        let play = |gains, level: f32| {
+            let tone = (0..n_samples(0.1))
+                .map(|i| level * (std::f32::consts::TAU * 440.0 * i as f32 / SR).sin())
+                .collect();
+            master(tone, 1.0, gains)
+        };
+        let bare = Gains {
+            into_tape: 1.0,
+            out: 1.0,
+        };
+        let got = play(
+            Gains {
+                into_tape: 0.5,
+                out: 3.0,
+            },
+            1.0,
+        );
+        for (got, bare) in got.iter().zip(play(bare, 0.5)) {
+            assert!((got - bare * 3.0).abs() < 1e-5, "{got} for {}", bare * 3.0);
+        }
+    }
+
     #[test]
     fn lofi_post_saturates_bumps_and_rolls_off() {
         let tau = std::f32::consts::TAU;

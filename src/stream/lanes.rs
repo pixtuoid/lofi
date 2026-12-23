@@ -1101,6 +1101,32 @@ mod tests {
         }
     }
 
+    /// Within a rounding, where `every_lane_plays_at_its_whole_lane_level`
+    /// can't hear one of the small gains left out or taken twice.
+    #[test]
+    fn a_tape_takes_each_gain_once() {
+        let sr = SAMPLE_RATE;
+        let automation = Automation::new(Controls::default(), None);
+        let play = |gains, level: f64| {
+            let own = Tone::Fixed {
+                corner_hz: 2000.0,
+                drive: 1.0,
+            };
+            let mut tape = Tape::new(own, None, false, gains, None, &automation, sr);
+            // loud enough to saturate, so a gain on the wrong side shows
+            let mut buf: Vec<f64> = (0..samples_at(0.1, sr))
+                .map(|i| level * (2.0 * PI * 440.0 * i as f64 / f64::from(sr)).sin())
+                .collect();
+            tape.process(&mut buf, 0, &automation, false, &mut Vec::new());
+            buf
+        };
+        let (into_tape, out) = (0.5, 3.0);
+        let got = play(Gains { into_tape, out }, 1.0);
+        for (got, bare) in got.iter().zip(play(AS_IT_COMES, into_tape)) {
+            assert!((got - bare * out).abs() < 1e-9, "{got} for {}", bare * out);
+        }
+    }
+
     #[test]
     fn a_tape_saturates_bumps_rolls_off_and_tilts() {
         let sr = SAMPLE_RATE;
