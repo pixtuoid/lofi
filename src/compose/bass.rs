@@ -556,8 +556,8 @@ mod tests {
         );
     }
 
-    /// A bass that kept its own time would lead a swung kick; one that swung
-    /// by the kicks without one would follow them where the tracks' don't.
+    /// A bass that kept its own time would lead a swung kick, and one whose
+    /// notes off the kicks swung too would swing where the tracks' don't.
     #[test]
     fn a_bass_note_lands_behind_its_kick() {
         let mut told_apart = false;
@@ -657,9 +657,10 @@ mod tests {
         assert!(over_the_same_chords > 0, "no figure returns to its chords");
     }
 
-    /// A bass whose turns or ends shared a figure would repeat a bar the tracks
-    /// vary. One figure plays alike over the same kicks, and picks up into every
-    /// new chord or into none, so one song that parts two bars shows two figures.
+    /// A bass with fewer than four figures would repeat a bar the tracks vary:
+    /// one of the two the statement and the answer share, or either's last. One
+    /// figure plays alike over the same kicks, and picks up into every new chord
+    /// or into none, so one song that parts two bars shows two figures.
     #[test]
     fn a_bass_tells_its_figures_apart() {
         // a part whose bars differ in where their notes start alone, one whose
@@ -775,7 +776,7 @@ mod tests {
         }
     }
 
-    /// A bass as loud all bar would lose its accent on the one.
+    /// A bass as loud all bar would lose its accent on the downbeat.
     #[test]
     fn a_later_bass_note_is_softer_than_a_downbeats() {
         // some songs have too few later notes to tell
