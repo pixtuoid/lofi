@@ -23,7 +23,7 @@ pub(crate) struct Axes {
 
 /// The manifest of the tracks [`CORPUS`] was read from, by its sha256.
 #[cfg(test)]
-pub(crate) const MANIFEST: &str =
+pub(crate) const MANIFEST_SHA256: &str =
     "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0";
 
 /// What [`CORPUS`] was read on.

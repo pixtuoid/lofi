@@ -231,7 +231,7 @@ fn read_corpus(dir: &Path) -> anyhow::Result<()> {
     let mut shares = vec![Vec::new(); bands().len()];
     let (mut centroids, mut slopes) = (Vec::new(), Vec::new());
     for (i, file) in files.iter().enumerate() {
-        let frames = decode(file).with_context(|| format!("reference {i}"))?;
+        let frames = decode(file).with_context(|| format!("couldn't read reference {i}"))?;
         let spectrum = Spectrum::of(&fold(&frames));
         for (share, (lo, hi)) in shares.iter_mut().zip(bands()) {
             share.push(100.0 * spectrum.share(lo, hi));
@@ -278,7 +278,8 @@ fn decode(path: &Path) -> anyhow::Result<Vec<Frame>> {
         ])
         .output()
         .context("couldn't run ffmpeg, which decodes a corpus's tracks")?;
-    // ffmpeg's own message names the file, and a corpus's names are private
+    // a corpus's names are private, and ffmpeg's own message holds the file's
+    // (<https://github.com/FFmpeg/FFmpeg/blob/n8.0/fftools/ffmpeg_opt.c#L1370>)
     ensure!(
         out.status.success(),
         "ffmpeg can't decode it: {}",
@@ -589,11 +590,11 @@ mod tests {
     #[test]
     fn the_corpus_read_is_the_one_its_readers_pin() {
         let reader = include_str!("../../../../.claude/skills/procedural-lofi/judge/corpus.py");
-        let pin = format!("\"hiphop\": \"{}\"", corpus::MANIFEST);
+        let pin = format!("\"hiphop\": \"{}\"", corpus::MANIFEST_SHA256);
         assert!(
             reader.contains(&pin),
             "corpus.py pins another hiphop corpus than CORPUS was read from: \
-             read it again with `lofi_measure --corpus REFS/hiphop`"
+             read it again with `lofi_measure --corpus REFS/hiphop`, then set MANIFEST_SHA256 to that pin"
         );
     }
 
