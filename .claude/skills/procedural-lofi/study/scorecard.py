@@ -50,7 +50,7 @@ from typing import Any, NamedTuple
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
 # analyze.py, grid.py and stemsplit.py, and the judge's corpus.py, are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
-from analyze import PITCH_CLASSES
+from analyze import PITCH_CLASSES, REGISTER_PERCENTILES, REPEAT_LAGS
 from corpus import MANIFESTS
 from grid import STEPS, STEPS_PER_BEAT, has_kit
 from stemsplit import indexed_provenance, provenance
@@ -209,13 +209,11 @@ LAYERS = [
         ("lead on a downbeat /bar", STUDY, item(0, "melody", "steps")),
         ("lead on a beat", STUDY, path("melody", "on_beat_share")),
         ("lead on an off-eighth", STUDY, path("melody", "off_eighth_share")),
-        ("lead median MIDI", STUDY, item(1, "melody", "register")),
-        ("lead P10-P90 st", STUDY, spread("melody", "register")),
-        ("lead repeat at 4 bars", STUDY, path("melody", "repeat_at_bars", "4")),
-        ("lead repeat at 8 bars", STUDY, path("melody", "repeat_at_bars", "8")),
-        ("lead repeat at 16 bars", STUDY, path("melody", "repeat_at_bars", "16")),
+        ("lead median MIDI", STUDY, item(REGISTER_PERCENTILES.index(50), "melody", "register")),
+        (f"lead P{REGISTER_PERCENTILES[0]}-P{REGISTER_PERCENTILES[-1]} st", STUDY, spread("melody", "register")),
+        *((f"lead repeat at {lag} bars", STUDY, path("melody", "repeat_at_bars", str(lag))) for lag in REPEAT_LAGS),
         ("polyphony", STUDY, path("polyphony")),
-        ("other median MIDI", STUDY, item(1, "other_register")),
+        ("other median MIDI", STUDY, item(REGISTER_PERCENTILES.index(50), "other_register")),
     ]),
     ("4 source", [
         ("drums FAD", STEMFAD, path("drums")),

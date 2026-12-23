@@ -135,9 +135,9 @@ class Lead(unittest.TestCase):
         import numpy as np
 
         notes = [(float(n), n + 0.5, 72 if n % 2 else 48, 1.0) for n in range(2 * MIN_CLASS)]
-        silence = np.zeros(2 * MIN_CLASS * analyze.SR)
-        with mock.patch("lead.log_odds", lambda heard, _: np.zeros(len(heard))):
-            self.assertEqual(lead_among(notes, silence, analyze.SR), notes[1::2])
+        alike = np.zeros((len(notes), HARMONICS - 1))
+        with mock.patch("lead.sounds", lambda *_: alike), mock.patch("lead.log_odds", lambda heard, _: np.zeros(len(heard))):
+            self.assertEqual(lead_among(notes, None, analyze.SR), notes[1::2])
 
     def test_a_lead_is_read_in_the_other_and_the_vocals_stems_together(self):
         import numpy as np
