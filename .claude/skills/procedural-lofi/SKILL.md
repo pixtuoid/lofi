@@ -22,7 +22,7 @@ reach the step that needs it. This file is the map.
 
 A sampled lofi loop is: (a) a licensing liability, (b) heavy to bundle, and (c) audibly
 repetitive — the brain catches a loop seam on its 3rd or 4th pass (LOFI-BIBLE's
-anti-repetition row cites the measurements). Synthesizing it solves all three:
+anti-repetition row names the sources). Synthesizing it solves all three:
 
 - **Legal**: you measure a reference to get target numbers (this band has 55% of the power,
   the centroid sits at 150 Hz) and never keep or ship its bytes; what ships is your own
