@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A style's private corpus: its audio/ and its manifest, which lists each
-track's file and sha256, a manifest `MANIFESTS` pins by its own. The judge,
-the study's split and `targets.sh` read a corpus through it alike, in the standard library alone so `test_corpus.py`
-runs it with no venv. Run as a script, it prints each track's path:
+track's file and sha256, a manifest `MANIFESTS` pins by its own. Every reader
+of a corpus gets its tracks here, in the standard library alone, so that a
+script, a Rust tool and `test_corpus.py` run it with no venv. Run as a script,
+it prints each track's path:
 
   corpus.py REFS/STYLE
 """

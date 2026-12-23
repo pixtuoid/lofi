@@ -76,8 +76,8 @@ impl Lane {
     }
 }
 
-/// An instrument the lead or the comp sounds on. Adding one: the
-/// `procedural-lofi` skill's add-an-instrument checklist.
+/// An instrument the lead or the comp sounds on. Adding one:
+/// `CONTRIBUTING.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Instrument {
     /// The velocity-keyed EP (the ratified night/day-take Rhodes).
@@ -1383,12 +1383,22 @@ fn composed_with(
     (score, harmony)
 }
 
-/// FNV-1a over 64-bit words, the hash the goldens are recorded with.
+/// Asserts that `words`, a record of what the songs play, still hash to
+/// `golden`, by FNV-1a's step taken a 64-bit word at a time, not an octet.
 #[cfg(test)]
-pub(crate) fn fnv1a(words: impl IntoIterator<Item = u64>) -> u64 {
-    words.into_iter().fold(0xcbf2_9ce4_8422_2325, |h, w| {
-        (h ^ w).wrapping_mul(0x0000_0100_0000_01b3)
-    })
+#[track_caller]
+pub(crate) fn assert_golden(words: impl IntoIterator<Item = u64>, golden: u64) {
+    /// FNV-1a's 64-bit offset basis (<https://www.rfc-editor.org/rfc/rfc9923#section-5>).
+    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+    /// Its 64-bit prime, from the same section.
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+    let h = words
+        .into_iter()
+        .fold(OFFSET_BASIS, |h, w| (h ^ w).wrapping_mul(PRIME));
+    assert_eq!(
+        h, golden,
+        "the songs play something else now: if you meant that, set the golden this line names to {h:#018x}"
+    );
 }
 
 #[cfg(test)]

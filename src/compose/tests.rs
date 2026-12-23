@@ -837,8 +837,7 @@ fn every_seed_composes_the_score_it_did() {
             words.extend(notes(&second.notes));
         }
     }
-    let h = fnv1a(words);
-    assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
+    assert_golden(words, EVERY_SEED_GOLDEN);
 }
 
 const EVERY_SEED_GOLDEN: u64 = 0x4484_bbd2_5088_4a84;

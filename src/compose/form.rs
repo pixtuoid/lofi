@@ -580,7 +580,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::compose::{band, fnv1a};
+    use crate::compose::{assert_golden, band};
     use crate::style::{SLEEP, STYLES};
 
     /// How many seeds the sweeps here take.
@@ -885,8 +885,7 @@ mod tests {
             words.extend([edge(form.entry()), edge(form.exit())]);
             words.push(form.dip().map_or(u64::MAX, |d| d as u64));
         }
-        let h = fnv1a(words);
-        assert_eq!(h, FORM_GOLDEN, "{h:#018x}");
+        assert_golden(words, FORM_GOLDEN);
     }
 
     const FORM_GOLDEN: u64 = 0xf3aa_575b_3093_f362;
