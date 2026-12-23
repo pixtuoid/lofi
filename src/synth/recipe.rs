@@ -2,7 +2,7 @@
 
 use super::voices::{ChordTone, bass_note, chord, drum_hit};
 use super::{NoteVoice, SR, onset};
-use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score, kicks};
+use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score};
 use crate::dsp::NoiseStream;
 
 /// Every recipe a style's lanes sound with: the ONE authority
@@ -17,7 +17,6 @@ pub(crate) struct Sound {
     /// a take at [`TARGET_LUFS`](crate::audition::TARGET_LUFS) keeps from
     /// clipping.
     pub(crate) drums: Recipe,
-    pub(crate) bed: Bed,
 }
 
 /// A generated pad's tone before the tape: a low-pass, then a slow swell.
@@ -66,16 +65,6 @@ pub(crate) struct Gains {
     pub(crate) out: f64,
 }
 
-/// How a style's texture bed runs against its groove.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Bed {
-    /// On a length of its own, out of phase with the groove.
-    Free,
-    /// A loop long, ducking under every kick its groove lays, so the room
-    /// breathes with it.
-    Breathing,
-}
-
 /// What one lane of a score plays: the ONE mapping from a lane to its events
 /// and voice, read by [`render_lane`](super::render_lane) and by the stream
 /// alike, each lane in the `sound` of its song's style.
@@ -100,12 +89,8 @@ pub(crate) enum Part<'a> {
         recipe: fn(&Sound) -> Recipe,
         sound: &'static Sound,
     },
-    /// The texture: a bed with no notes, which [`Part::ducks`] under the
-    /// kicks of `hits`.
-    Bed {
-        sound: &'static Sound,
-        hits: &'a [Hit],
-    },
+    /// The texture's vinyl crackle: no notes, and one sound in every style.
+    Crackle,
 }
 
 /// What `lane` of `score` plays in a bar its form puts in `chair`.
@@ -140,10 +125,7 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
             recipe: |sound| sound.drums,
             sound,
         },
-        Lane::Texture => Part::Bed {
-            sound,
-            hits: &score.drums,
-        },
+        Lane::Texture => Part::Crackle,
     }
 }
 
@@ -156,17 +138,7 @@ impl Part<'_> {
             Part::Chords { chords, .. } => chords.iter().map(|c| onset(c.at, sr)).collect(),
             Part::Notes { events, .. } => events.iter().map(|n| onset(n.at, sr)).collect(),
             Part::Hits { hits, .. } => hits.iter().map(|h| onset(h.at, sr)).collect(),
-            Part::Bed { .. } => Vec::new(),
-        }
-    }
-
-    /// The times in the loop a bed ducks under, in order: a
-    /// [`Bed::Breathing`] bed's kicks. The other lanes' sidechain is
-    /// `whole::sidechained`'s.
-    pub(crate) fn ducks(&self) -> Vec<f32> {
-        match *self {
-            Part::Bed { sound, hits } if sound.bed == Bed::Breathing => kicks(hits),
-            _ => Vec::new(),
+            Part::Crackle => Vec::new(),
         }
     }
 
@@ -186,7 +158,7 @@ impl Part<'_> {
                 let h = hits[i];
                 (drum_hit(rng, h.kind, &kit, sr), h.gain)
             }
-            Part::Bed { .. } => (Vec::new(), 1.0),
+            Part::Crackle => (Vec::new(), 1.0),
         }
     }
 }
@@ -194,27 +166,6 @@ impl Part<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A free bed loops on its own length, out of phase with the groove, so
-    /// only a breathing bed, a loop long, ducks: under every kick it lays.
-    #[test]
-    fn only_a_breathing_bed_ducks_and_under_every_kick() {
-        for style in crate::style::STYLES {
-            for seed in 0..8 {
-                let score = crate::compose::compose(style, seed);
-                let ducks = part(&score, Lane::Texture, Chair::First).ducks();
-                match style.sound.bed {
-                    Bed::Free => assert!(ducks.is_empty(), "{style:?} seed {seed}"),
-                    Bed::Breathing => {
-                        let mut kicks: Vec<f32> = score.kicks().collect();
-                        kicks.sort_by(f32::total_cmp);
-                        assert!(!kicks.is_empty());
-                        assert_eq!(ducks, kicks, "{style:?} seed {seed}");
-                    }
-                }
-            }
-        }
-    }
 
     /// The lead plays each note on the instrument its song drew, whichever its
     /// pool holds and whichever chair the bar is in; the comp, in each chair,
@@ -304,10 +255,10 @@ mod tests {
                         std::ptr::eq(*sound, *its)
                             && STYLES.iter().all(|s| recipe(&s.sound) == other(&s.sound))
                     }
-                    (Part::Chords { sound, .. }, Part::Chords { sound: its, .. })
-                    | (Part::Bed { sound, .. }, Part::Bed { sound: its, .. }) => {
+                    (Part::Chords { sound, .. }, Part::Chords { sound: its, .. }) => {
                         std::ptr::eq(*sound, *its)
                     }
+                    (Part::Crackle, Part::Crackle) => true,
                     _ => false,
                 };
                 assert!(

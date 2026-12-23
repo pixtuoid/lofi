@@ -115,9 +115,10 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   low end turns to mud. Two ways to get there: the textbook one is to high-pass every
   non-bass stem ~140 Hz (LOFI-BIBLE §4); the cheaper one this project used is to *voice the
   other stems out of that register in the first place* (mid-register EP plucks; the sub
-  register belongs to the bass lane alone) so there's nothing to filter. Either way, keep ONE
-  texture stem carrying all the "medium" noise — per-stem hiss *stacks* (every musical stem
-  adding a little sums to real mud); texture sits 25–35 dB below the music.
+  register belongs to the bass lane alone) so there's nothing to filter. Either way, any
+  "medium" noise goes in ONE texture stem — per-stem hiss *stacks* (every musical stem
+  adding a little sums to real mud) — 25–35 dB below the music. This crate's holds its
+  crackle alone: its owner heard the hiss as a fault (LOFI-BIBLE §3).
 
 ---
 
@@ -133,11 +134,11 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   measure them *temporally* (level vs. bed, onset rate) or you'll "match" a reference and
   still be missing its soul.
 - **Head-only crossfade ≠ a seamless loop.** Fading the *start* of a loop back over its end
-  leaves the wrap audible. A noise bed is filtered between copies of itself, as `synth::whole`'s
-  `room_bed` is, so its ends meet: blending in a continuation past the loop point hides the step
+  leaves the wrap audible. A noise bed is filtered between copies of itself, so its ends
+  meet: blending in a continuation past the loop point hides the step
   but mixes two unrelated noises, whose level dips in a linear blend.
 - **Two frozen copies of one truth desync silently.** Derive the copy from its source, as the
-  night bed's duck list reads the drums' kicks, or a later edit to one drifts from the other
+  sidechain reads the drums' kicks, or a later edit to one drifts from the other
   with no error.
 - **Control plane off the data plane.** A mute/volume press must not ride the same queue as
   audio frames — a synthesis burst can saturate the queue and eat the keypress, so the beds
@@ -145,7 +146,7 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   thread reads, separate from the frame channel.
 - **Empty-room-uncanny.** A truly silent "idle" state feels broken, but a full bed under
   nothing feels wrong too. Keep the register (don't octave-drop), voice harmonically, sparse
-  EP notes, and let the *texture* bed carry the quiet — don't drop to pure silence.
+  EP notes, and let the pad carry the quiet — don't drop to pure silence.
 
 ---
 
@@ -182,9 +183,8 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums' part (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; its shares, chances and gains: `style.rs`'s `DrumPart`s |
 | the bass's part (figures, tones, pickups, register, velocity) | `compose::bass`' consts; its chances and lag: `style.rs`'s `BassPart`s |
-| the room tone's crackle density, its level | `synth`'s `CRACKLE_POPS_PER_SEC`; `TEXTURE_GAIN` (one knob each, both beds) |
+| the crackle                | `synth::whole`'s `CRACKLE_POPS_PER_SEC` and `POP_*` consts |
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
-| bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB`; `stream::shifter::SHIFT_HZ` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |

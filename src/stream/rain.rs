@@ -1,4 +1,4 @@
-//! How rain recolours the playing song: darker, its texture over its melody,
+//! How rain recolours the playing song: darker, its melody back and its pad up,
 //! its drums softer. Each map is exact at rain 0, so a dry room plays as it
 //! did before rain existed.
 

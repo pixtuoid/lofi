@@ -1,68 +1,46 @@
 //! The whole-lane chain behind `render_lane`.
 
-use super::recipe::{Bed, Gains, PadTone, Part, Recipe, part};
+use super::recipe::{Gains, PadTone, Part, Recipe, part};
 use super::voices::{chord, drum_hit};
-use super::{NoteVoice, SR, n_samples, place, samples_at};
+use super::{NoteVoice, n_samples, place, samples_at};
 use crate::compose::kicks;
-use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score};
+use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score, Spread};
+use crate::dsp::onepole::Tilt;
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, gain_of_db, lowpass, white_noise_gain};
 
 fn scale(buf: &mut [f32], gain: f64) {
     buf.iter_mut().for_each(|v| *v *= gain as f32);
 }
 
-/// How long the day texture bed loops.
-const BED_LOOP_SAMPLES: usize = 1 << 19;
-
-/// Vinyl-crackle pop density shared by every room-tone bed — one knob, so the
-/// day and night textures age identically.
+/// How often the vinyl's crackle pops a second, on average.
 pub(crate) const CRACKLE_POPS_PER_SEC: f32 = 0.18;
 
-/// The texture's tape hiss: noise under this low-pass, at this level.
-pub(crate) const HISS_HZ: f32 = 3800.0;
-pub(crate) const HISS_LEVEL: f32 = 0.010;
+/// What each pop draws its length and its level from, and how fast its noise
+/// falls, a second.
+const POP_S: Spread = Spread::between(0.003, 0.007);
+const POP_LEVEL: Spread = Spread::between(0.056, 0.168);
+const POP_DECAY: f32 = 800.0;
 
-/// One vinyl-crackle pop at `sr`, and the gain it mixes in at.
-pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> (Vec<f32>, f32) {
-    let pn = samples_at(0.003 + 0.004 * rng.unit(), sr);
+/// One vinyl-crackle pop at `sr`, at its level.
+pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
+    let len = samples_at(POP_S.draw(rng), sr);
     let white = white_noise_gain(sr);
-    let pop = (0..pn)
-        .map(|i| rng.norm() * white * (-(i as f32 / sr as f32) * 800.0).exp())
+    let mut pop: Vec<f32> = (0..len)
+        .map(|i| rng.norm() * white * (-(i as f32 / sr as f32) * POP_DECAY).exp())
         .collect();
-    (pop, 0.03 + 0.06 * rng.unit())
+    let level = POP_LEVEL.draw(rng);
+    pop.iter_mut().for_each(|v| *v *= level);
+    pop
 }
 
-/// The vinyl/room texture bed: tape hiss + sparse soft crackle. Its crackle
-/// draws from the caller's stream ON PURPOSE — unpitched, so variation is a
-/// feature; everything melodic comes from the [`Score`].
-pub(crate) fn texture_bed(rng: &mut NoiseStream) -> Vec<f32> {
-    let mut buf = room_bed(BED_LOOP_SAMPLES, rng);
-    scale(&mut buf, TEXTURE_GAIN);
-    buf
-}
-
-/// The texture bed's gain, day or night (opinion).
-pub(crate) const TEXTURE_GAIN: f64 = 1.8833;
-
-/// The latest a crackle pop starts, before the bed's end.
-const LAST_POP_BEFORE_END_S: f32 = 0.01;
-
-/// The room's bed, a loop of `n` samples: hiss, then the crackle's pops,
-/// drawn from `rng` in that order.
-fn room_bed(n: usize, rng: &mut NoiseStream) -> Vec<f32> {
-    let raw: Vec<f32> = (0..n).map(|_| rng.norm()).collect();
-    // between copies of itself, as the loop plays it: filtered alone, its ends
-    // would ring into the FFT's padding, not into each other, a click at the
-    // seam
-    let mut buf: Vec<f32> = lowpass(&raw.repeat(3), HISS_HZ)[n..2 * n]
-        .iter()
-        .map(|hiss| hiss * HISS_LEVEL)
-        .collect();
-    let n_pops = (n as f32 / SR * CRACKLE_POPS_PER_SEC) as usize;
-    for _ in 0..n_pops {
-        let at = rng.unit() * (n as f32 / SR - LAST_POP_BEFORE_END_S);
-        let (pop, gain) = crackle_pop(rng, SAMPLE_RATE);
-        place(&mut buf, &pop, at, gain);
+/// The vinyl's crackle, a loop of `secs`: pops at even odds anywhere, none cut
+/// by the loop's end, drawn from the caller's stream ON PURPOSE — unpitched,
+/// so variation is a feature; everything melodic comes from the [`Score`].
+pub(super) fn crackle(secs: f32, rng: &mut NoiseStream) -> Vec<f32> {
+    let mut buf = vec![0.0; n_samples(secs)];
+    for _ in 0..(secs * CRACKLE_POPS_PER_SEC).round() as usize {
+        let at = rng.unit() * (secs - POP_S.hi());
+        place(&mut buf, &crackle_pop(rng, SAMPLE_RATE), at, 1.0);
     }
     buf
 }
@@ -88,9 +66,8 @@ pub(crate) const HEAD_BUMP_MIX: f32 = 0.35;
 /// Where the tape's top rolls off.
 pub(crate) const ROLLOFF_HZ: f32 = 6500.0;
 
-/// The lofi master chain, applied per MUSICAL stem (texture skips it — it
-/// IS the medium). No hiss here: per-stem hiss STACKS across the musical
-/// stems, so the medium noise is `texture_bed`'s job, exactly once.
+/// The lofi master chain, applied per MUSICAL stem: the crackle skips it, the
+/// record's own noise and not the music on it.
 fn lofi_post(buf: &[f32], drive: f32) -> Vec<f32> {
     let warped = crate::dsp::warp_resample(buf, &WARPS);
     let t = drive.tanh();
@@ -113,12 +90,7 @@ fn master(mut buf: Vec<f32>, drive: f32, gains: Gains) -> Vec<f32> {
     out
 }
 
-/// The night texture's duck under each kick: down this far, then back up
-/// over this long.
-pub(crate) const DUCK_DB: f32 = -4.0;
-pub(crate) const DUCK_RELEASE_S: f32 = 0.15;
-
-/// The sidechain every lane but the drums and the room sits under: what
+/// The sidechain every lane but the drums and the crackle sits under: what
 /// Lofi Girl's stems do around a kick (LOFI-BIBLE.md §2, measured in the commit
 /// that set these). Its attack keeps a held chord from clicking.
 pub(crate) const SIDECHAIN_DB: f32 = -6.0;
@@ -141,11 +113,11 @@ pub(crate) fn sidechain_gain(since: usize, floor: f64, attack: usize, release: u
     }
 }
 
-/// `buf`, a loop of a lane, down to `db` under each of `kicks`: a late kick's
+/// `buf`, a loop of a generated lane, under `kicks`' sidechain: a late kick's
 /// dip wraps, since the loop repeats into it.
-fn duck(buf: &mut [f32], kicks: &[f32], db: f32, attack_s: f32, release_s: f32) {
-    let floor = gain_of_db(f64::from(db));
-    let (attack, release) = (n_samples(attack_s), n_samples(release_s));
+fn sidechain(buf: &mut [f32], kicks: &[f32]) {
+    let floor = gain_of_db(f64::from(SIDECHAIN_DB));
+    let [attack, release] = [SIDECHAIN_ATTACK_S, SIDECHAIN_RELEASE_S].map(n_samples);
     let len = buf.len();
     for &kick in kicks {
         let at = n_samples(kick);
@@ -153,24 +125,6 @@ fn duck(buf: &mut [f32], kicks: &[f32], db: f32, attack_s: f32, release_s: f32) 
             buf[(at + since) % len] *= sidechain_gain(since, floor, attack, release) as f32;
         }
     }
-}
-
-/// `buf`, a loop of a generated lane, under `kicks`' sidechain.
-fn sidechain(buf: &mut [f32], kicks: &[f32]) {
-    duck(
-        buf,
-        kicks,
-        SIDECHAIN_DB,
-        SIDECHAIN_ATTACK_S,
-        SIDECHAIN_RELEASE_S,
-    );
-}
-
-fn night_texture_core(loop_secs: f32, kick_times: &[f32], rng: &mut NoiseStream) -> Vec<f32> {
-    let mut buf = room_bed(n_samples(loop_secs), rng);
-    scale(&mut buf, TEXTURE_GAIN);
-    duck(&mut buf, kick_times, DUCK_DB, 0.0, DUCK_RELEASE_S);
-    buf
 }
 
 /// The bright master's one-pole tilt shelf: its corner, and how far above
@@ -182,11 +136,10 @@ pub(crate) const TILT_LIFT: f32 = 0.8;
 /// takes keep their darker chain — brightening them would invalidate their
 /// fingerprint pins.
 fn brighten(buf: &mut [f32]) {
-    let a = (-std::f32::consts::TAU * TILT_HZ / SR).exp();
-    let mut lp = 0.0f32;
-    for s in buf.iter_mut() {
-        lp = a * lp + (1.0 - a) * *s;
-        *s += TILT_LIFT * (*s - lp);
+    let mut wide: Vec<f64> = buf.iter().map(|&v| f64::from(v)).collect();
+    Tilt::new(TILT_HZ, f64::from(TILT_LIFT), SAMPLE_RATE).process(&mut wide);
+    for (v, w) in buf.iter_mut().zip(wide) {
+        *v = w as f32;
     }
 }
 
@@ -248,9 +201,7 @@ pub(super) fn drums_core(
 
 /// Render one lane of `score`'s loop to mono f32 at [`SAMPLE_RATE`], for
 /// lofi's tools to audition: unarranged, so the comp plays its song's first.
-/// Every lane but the day [`Lane::Texture`] is a whole number of the score's
-/// loops long, so a caller loops them in phase; the day texture runs free on
-/// its own length.
+/// Every lane is the score's loop long, so a caller loops them in phase.
 pub fn render_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Vec<f32> {
     let mut buf = render_part(&part(score, lane, Chair::First), score.loop_secs(), rng);
     brighten(&mut buf);
@@ -261,8 +212,8 @@ pub fn render_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Vec<f32>
 }
 
 /// `part` through its whole-lane core, over a loop `loop_s` long unless the
-/// part sets its own length (a pad its chords', a free bed its own):
-/// what [`render_lane`] brightens, and the frozen takes' parts.
+/// part sets its own length, as a pad does by its chords: what
+/// [`render_lane`] brightens, and the frozen takes' parts.
 pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -> Vec<f32> {
     match *part {
         // the generated night pad renders NO baked sub — the bass lane owns that register
@@ -281,10 +232,7 @@ pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -
             recipe,
             sound,
         } => drums_core(loop_s, hits, &kit, recipe(sound), rng),
-        Part::Bed { sound, .. } => match sound.bed {
-            Bed::Free => texture_bed(rng),
-            Bed::Breathing => night_texture_core(loop_s, &part.ducks(), rng),
-        },
+        Part::Crackle => crackle(loop_s, rng),
     }
 }
 
@@ -389,7 +337,7 @@ mod tests {
     fn lofi_post_saturates_bumps_and_rolls_off() {
         let tau = std::f32::consts::TAU;
         let tone: Vec<f32> = (0..n_samples(2.0))
-            .map(|i| (tau * 440.0 * i as f32 / SR).sin() * 0.8)
+            .map(|i| (tau * 440.0 * i as f32 / SAMPLE_RATE as f32).sin() * 0.8)
             .collect();
         let posted = lofi_post(&tone, 1.6);
         let third = band_energy_share(&posted, 1200.0, 1450.0);
@@ -442,25 +390,24 @@ mod tests {
         assert!(added < 3.0, "the tape adds {added:.1} dB of 3rd harmonic");
     }
 
-    /// A bed loops as one piece of noise: the hiss's low-pass keeps its second
-    /// differences small, so a step where the loop wraps stands out in them.
-    /// The loop is too short to draw a pop and no power of two, so the filter
-    /// pads it.
+    /// A loop holds a whole number of pops, which must average the rate over
+    /// loops of every length, not fall under it.
     #[test]
-    fn a_bed_loops_without_a_seam() {
-        // the wrap's rms second difference over the bed's own (opinion: a
-        // bound between what the bed reads with its copies and without them)
-        const STEP: f32 = 3.0;
-        let n = n_samples(1.0);
-        let (mut wrap, mut body) = (0.0, 0.0);
-        for seed in 0..8 {
-            let bed = room_bed(n, &mut NoiseStream::new(seed));
-            let bend = |i: usize| (bed[(i + n - 1) % n] - 2.0 * bed[i] + bed[(i + 1) % n]).powi(2);
-            wrap += f32::midpoint(bend(0), bend(n - 1));
-            body += (0..n).map(bend).sum::<f32>() / n as f32;
-        }
-        let step = (wrap / body).sqrt();
-        assert!(step <= STEP, "the bed steps where it loops: {step:.1}");
+    fn loops_of_crackle_average_its_rate() {
+        let mut rng = NoiseStream::new(7);
+        let wants = (30..60).map(|tenths| tenths as f32 / 10.0);
+        let over: f32 = (wants.clone())
+            .map(|want| {
+                let buf = crackle(want / CRACKLE_POPS_PER_SEC, &mut rng);
+                let pops = buf.windows(2).filter(|w| w[0] == 0.0 && w[1] != 0.0);
+                pops.count() as f32 - want
+            })
+            .sum();
+        let mean = over / wants.count() as f32;
+        assert!(
+            mean.abs() < 0.1,
+            "a loop plays {mean:+.2} pops off its rate"
+        );
     }
 
     /// The whole lane plays its song's kit, not the voices' own.
@@ -514,7 +461,7 @@ mod tests {
                     Lane::Bass => double(&mut doubled.bass, |n| n.at >= half),
                     Lane::Drums => double(&mut doubled.drums, |h| h.at >= half),
                     Lane::Pad => double(&mut doubled.chords, |c| c.at >= half),
-                    // a bed plays no note to strike twice
+                    // the crackle plays no note to strike twice
                     Lane::Texture => continue,
                 }
                 let render = |score| render_lane(score, lane, &mut NoiseStream::new(2));
@@ -538,10 +485,11 @@ mod tests {
     }
 
     /// How loud each voice sounds one note through its lane's chain, and the
-    /// texture its bed: what a mix is balanced on, so a voice retuned at its
-    /// lane's old gains moves the mix, and a part rewritten doesn't. A row holds its own voice alone: over
-    /// the 400 ms it is read, two voices rank otherwise than a model of the ear
-    /// ranks them (the PR that added this holds both readings).
+    /// texture its crackle: what a mix is balanced on, so a voice retuned at its
+    /// lane's old gains moves the mix, and a part rewritten doesn't. A row holds
+    /// its own voice alone: over the 400 ms it is read, two voices rank otherwise
+    /// than a model of the ear ranks them (the PR that added this holds both
+    /// readings).
     #[test]
     fn a_voice_sounds_its_note_at_its_level() {
         use crate::audition::loudest_lufs;
@@ -574,7 +522,7 @@ mod tests {
         let hiphop: &[Row] = &[
             (Lane::Pad, None, -8.0),
             (Lane::Drums, None, -9.3),
-            (Lane::Texture, None, -30.9),
+            (Lane::Texture, None, -33.2),
             (Lane::Bass, None, -11.2),
             (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
             (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
@@ -586,7 +534,7 @@ mod tests {
         let sleep: &[Row] = &[
             (Lane::Pad, None, -6.7),
             (Lane::Drums, None, -7.5),
-            (Lane::Texture, None, -30.5),
+            (Lane::Texture, None, -33.2),
             (Lane::Bass, None, -11.2),
             (Lane::Sparkle, Some(Instrument::Vibraphone), -11.8),
             (Lane::Sparkle, Some(Instrument::EpVel), -14.3),
@@ -682,24 +630,8 @@ mod tests {
                         bed.iter().all(|v| v.is_finite()),
                         "{style:?} seed {seed} {name}: a sample isn't finite"
                     );
-                }
-                // every musical lane phase-locks; only a free bed runs on its own
-                for (name, bed) in [
-                    ("pad", pad),
-                    ("sparkle", sparkle),
-                    ("comp", comp),
-                    ("drums", drums),
-                    ("bass", bass),
-                ] {
+                    // every lane phase-locks
                     assert_eq!(bed.len(), n, "{style:?} seed {seed} {name} length");
-                }
-                match style.sound.bed {
-                    Bed::Free => assert_eq!(
-                        texture.len(),
-                        1 << 19,
-                        "the ratified texture loop; a new length is a new sound"
-                    ),
-                    Bed::Breathing => assert_eq!(texture.len(), n),
                 }
                 let low = band_energy_share(drums, 62.5, 125.0);
                 let mid = band_energy_share(drums, 125.0, 250.0);

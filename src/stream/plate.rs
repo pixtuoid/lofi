@@ -5,9 +5,9 @@
 
 use super::allpass::Allpass;
 use super::delay::DelayLine;
-use super::onepole::OnePole;
 use crate::compose::Lane;
 use crate::dsp::biquad::{Cascade, butter_highpass};
+use crate::dsp::onepole::OnePole;
 use crate::dsp::{flush, gain_of_db};
 use crate::synth::samples_at;
 
@@ -29,8 +29,8 @@ const SPARKLE_SEND_DB: f64 = -7.0;
 
 /// `lane`'s send into the plate in dB on its mix level, and how far under
 /// its dry lane that puts its return on the fold, in LU; none for a lane lofi
-/// keeps dry: the drums and bass ground the centre, and the texture is a bed
-/// already.
+/// keeps dry: the drums and bass ground the centre, and the crackle is the
+/// record's own noise, not a sound in the room.
 pub fn wet(lane: Lane) -> Option<(f64, f64)> {
     match lane {
         Lane::Pad => Some((PAD_SEND_DB, PAD_RETURN_UNDER_LU)),
