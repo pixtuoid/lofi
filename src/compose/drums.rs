@@ -312,8 +312,8 @@ mod tests {
     }
 
     /// A track's hats keep each place's level from bar to bar, and either the
-    /// beats' or the off-beats' may be the louder; its kicks keep one
-    /// (LOFI-BIBLE §2).
+    /// beats' or the off-beats' may be the louder (LOFI-BIBLE §2). A song's
+    /// kicks keep one level on the downbeat and one off it.
     #[test]
     fn a_songs_hats_and_kicks_keep_each_places_level() {
         // a hit's own accent, over its bar's snare's
@@ -408,8 +408,8 @@ mod tests {
         );
     }
 
-    /// The hats' figure that sounds in most of a track's bars, counted over
-    /// each playlist's tracks.
+    /// The figure each track's hats keep most, counted over each playlist's
+    /// tracks.
     #[test]
     fn a_songs_hats_keep_each_figure_as_often_as_the_tracks() {
         for (style, tracks) in [(&HIPHOP, [12, 3, 52, 18]), (&SLEEP, [10, 5, 21, 1])] {
