@@ -1181,7 +1181,7 @@ mod tests {
                 let score = run.playing().expect("a song plays").clone();
                 let phrase = samples_at(score.phrase_secs(), sr);
                 for (lane, stream) in Lane::ALL.into_iter().zip(lanes(&mut run, phrase)) {
-                    // a few pops, which each engine draws for itself
+                    // pops each engine draws for itself
                     // (`the_crackle_plays_at_its_whole_lane_level`)
                     if lane == Lane::Texture {
                         continue;

@@ -2483,9 +2483,10 @@ mod tests {
         );
     }
 
-    /// The stream's crackle and the whole lane's draw pops of their own, a few a
-    /// phrase, so they are as loud only over many: an hour of each, the whole
-    /// lane's over songs whose loops differ in length.
+    /// The stream's crackle and the whole lane's draw pops of their own, whose
+    /// loudest few hold most of a phrase's power, so they are as loud only over
+    /// many: an hour of each, the whole lane's over songs whose loops differ in
+    /// length.
     #[test]
     fn the_crackle_plays_at_its_whole_lane_level() {
         let secs = 3600.0;
@@ -2609,8 +2610,8 @@ mod tests {
         // past what they stray by, the drums' noise being drawn apart and the
         // comp's guitar straying the most of the voices
         // (`a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate`) (opinion);
-        // none for the crackle, whose few pops are others at each rate, and
-        // which `crackle_pops_at_its_rate_at_poisson_times` holds
+        // none for the crackle, whose pops' noise is drawn apart at each rate,
+        // and which `crackle_pops_at_its_rate_at_poisson_times` holds
         const STRAY_DB: [Option<(f64, f64)>; LANES] = [
             Some((0.5, 0.08)),
             Some((1.0, 0.2)),

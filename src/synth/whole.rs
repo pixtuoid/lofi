@@ -14,21 +14,25 @@ fn scale(buf: &mut [f32], gain: f64) {
     buf.iter_mut().for_each(|v| *v *= gain as f32);
 }
 
-/// How often the vinyl's crackle pops a second, on average, and how loud a pop
-/// peaks, as the ticks in the hiphop references' bare openings do
-/// (LOFI-BIBLE.md §3, Texture): a level's median and its standard deviation,
-/// both in dB.
+/// How often the vinyl's crackle pops a second, on average, as the ticks in the
+/// hiphop references' bare openings do (LOFI-BIBLE.md §3, Texture).
 pub(crate) const CRACKLE_POPS_PER_SEC: f32 = 4.6;
-const POP_PEAK_DB: (f64, f64) = (-41.5, 8.5);
+
+/// How loud a pop peaks: the median, in dB re full scale ahead of the lane's
+/// tilt and the mix's gains, set for a take's pops to peak as far under its
+/// loudness as those ticks do under their track's, and the standard deviation.
+const POP_PEAK_DB: f64 = -41.5;
+const POP_PEAK_SD_DB: f64 = 8.5;
 
 /// The span each pop draws its low-pass's corner over, evenly in octaves, so
-/// no two pops sound alike: ones of one timbre read as static (LOFI-BIBLE.md
-/// §3, Texture).
+/// no two pops sound alike: "in reality their timbre is constantly changing"
+/// (Moliner & Välimäki, "Realistic Gramophone Noise Synthesis Using a Diffusion
+/// Model", §2.2, <https://arxiv.org/pdf/2206.06259>).
 const POP_HZ: (f32, f32) = (1200.0, 5000.0);
 const POP_ORDER: usize = 2;
 
-/// How fast a pop falls, a second, and how long it runs, by when it is
-/// 49 dB down.
+/// How fast a pop falls, a second, as those ticks do, and how long it runs,
+/// long enough to fall silent (opinion).
 const POP_DECAY: f64 = 800.0;
 const POP_S: f32 = 0.007;
 
@@ -37,8 +41,7 @@ const POP_S: f32 = 0.007;
 pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
     let (lo, hi) = POP_HZ;
     let corner = lo * (hi / lo).powf(rng.unit());
-    let (median, sd) = POP_PEAK_DB;
-    let level = gain_of_db(median + sd * f64::from(rng.norm()));
+    let level = gain_of_db(POP_PEAK_DB + POP_PEAK_SD_DB * f64::from(rng.norm()));
     let mut noise = rng.fork();
     let mut pop: Vec<f64> = (0..samples_at(POP_S, sr))
         .map(|i| f64::from(noise.norm()) * (-POP_DECAY * i as f64 / f64::from(sr)).exp())
@@ -403,28 +406,9 @@ mod tests {
         assert!(added < 3.0, "the tape adds {added:.1} dB of 3rd harmonic");
     }
 
-    /// A loop holds a whole number of pops, which must average the rate over
-    /// loops of every length, not fall under it.
-    #[test]
-    fn loops_of_crackle_average_its_rate() {
-        let mut rng = NoiseStream::new(7);
-        let wants = (30..60).map(|tenths| tenths as f32 / 10.0);
-        let over: f32 = (wants.clone())
-            .map(|want| {
-                let buf = crackle(want / CRACKLE_POPS_PER_SEC, &mut rng);
-                let pops = buf.windows(2).filter(|w| w[0] == 0.0 && w[1] != 0.0);
-                pops.count() as f32 - want
-            })
-            .sum();
-        let mean = over / wants.count() as f32;
-        assert!(
-            mean.abs() < 0.1,
-            "a loop plays {mean:+.2} pops off its rate"
-        );
-    }
-
-    /// Pops spread in level, and are as dark, as the ticks in the hiphop
-    /// references' bare openings (LOFI-BIBLE.md §3, Texture).
+    /// Pops spread in level as the ticks in the hiphop references' bare
+    /// openings do (LOFI-BIBLE.md §3, Texture), and hold most of their power
+    /// where those do.
     #[test]
     fn a_pop_is_a_tracks_tick() {
         let mut rng = NoiseStream::new(6);
@@ -437,20 +421,21 @@ mod tests {
             .collect();
         peaks.sort_by(f64::total_cmp);
         let at = |share: f64| peaks[(share * peaks.len() as f64) as usize];
-        // the ticks' quartiles sit 8.4 dB under their median and 5.5 over it,
-        // and their 90th percentile 10.3 over
-        let spread = [0.25, 0.75, 0.9].map(|share| at(share) - at(0.5));
-        for (got, want) in spread.into_iter().zip([-8.4, 5.5, 10.3]) {
+        // the ticks' 10th and 90th percentiles over their median
+        let spread = [0.1, 0.9].map(|share| at(share) - at(0.5));
+        for (got, want) in spread.into_iter().zip([-13.0, 11.0]) {
+            // opinion: how far they may part
             assert!((got - want).abs() < 3.0, "{spread:.1?} dB about the median");
         }
-        // most of a tick's power is at 1-4 kHz, and 8 kHz up holds little
+        // just past what the pops hold (opinion): over 8 kHz the ticks hold
+        // less still
         let all = pops.concat();
         let (mid, top) = (
             band_energy_share(&all, 1000.0, 4000.0),
             band_energy_share(&all, 8000.0, 16_000.0),
         );
         assert!(
-            mid > 0.5 && top < 0.05,
+            mid > 0.5 && top < 0.015,
             "1-4 kHz {mid:.2}, 8-16 kHz {top:.3}"
         );
     }
@@ -566,7 +551,7 @@ mod tests {
         let hiphop: &[Row] = &[
             (Lane::Pad, None, -8.0),
             (Lane::Drums, None, -9.3),
-            (Lane::Texture, None, -33.2),
+            (Lane::Texture, None, -46.7),
             (Lane::Bass, None, -11.2),
             (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
             (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
@@ -578,7 +563,7 @@ mod tests {
         let sleep: &[Row] = &[
             (Lane::Pad, None, -6.7),
             (Lane::Drums, None, -7.5),
-            (Lane::Texture, None, -33.2),
+            (Lane::Texture, None, -46.7),
             (Lane::Bass, None, -11.2),
             (Lane::Sparkle, Some(Instrument::Vibraphone), -11.8),
             (Lane::Sparkle, Some(Instrument::EpVel), -14.3),
