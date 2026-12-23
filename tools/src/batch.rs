@@ -671,8 +671,8 @@ mod tests {
     /// doesn't: its take renders the score with no drums, by day and by night.
     #[test]
     fn a_whole_take_with_no_beat_ducks_no_lane() {
-        let index = |lane| Lane::ALL.iter().position(|&l| l == lane).expect("a lane");
-        for (style, duck) in [(0, Lane::Pad), (1, Lane::Texture)] {
+        let pad = Lane::Pad as usize;
+        for style in 0..STYLES.len() {
             let batch = Batch {
                 style,
                 tier: Tier::Empty,
@@ -687,8 +687,8 @@ mod tests {
                 "style {style}: the take isn't the unbeaten score"
             );
             assert!(
-                song.beds[index(duck)] != render_take(&score)[index(duck)],
-                "style {style}: {duck:?} would duck no differently under the drums"
+                song.beds[pad] != render_take(&score)[pad],
+                "style {style}: the pad would duck no differently under the drums"
             );
         }
     }

@@ -24,8 +24,8 @@ TO_EXPLAIN_DB is listed TO-EXPLAIN: a PR names its cause, but it fails
 nothing.
 
 A score is a guard against regression from a base batch to a candidate,
-never an objective to maximize: lofi's character (crackle, roll-off) is
-held by the descriptors and LOFI-BIBLE.md. No learned judge of preference
+never an objective to maximize: lofi's character is held by LOFI-BIBLE.md,
+its roll-off by the descriptors too. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
 TuneJury, rated a held-out reference with another style's mixed under it no
 worse than the reference itself on more than 15 % of either style's. ITU-R

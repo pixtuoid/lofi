@@ -171,7 +171,7 @@ impl End {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Outro {
     Ends(End),
-    /// The pad's chord of the loop bar after the body, then a bar nothing
+    /// The pad's chord of the loop bar after the body, then a bar no layer
     /// strikes in, which outlasts the chord's tail.
     RingOut,
 }
@@ -543,7 +543,7 @@ const LONG_SPARSE_OUTRO_P: f32 = 0.4;
 const LONG_EDGED_OUTRO_P: f32 = 0.5;
 const RING_OUT_BARS: usize = RING_OUT.len();
 
-/// A ring-out's bars: the pad's chord, then nothing struck over its tail.
+/// A ring-out's bars: the pad's chord, then no layer over its tail.
 const RING_OUT: [Plays; 2] = [Plays::BED, Plays::BED.with(Layer::Pad, false)];
 
 /// The thinning's span: the phrase's last half, or with this chance all of it.

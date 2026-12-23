@@ -12,5 +12,5 @@ again from git: `scripts/synth_audition.py` of the `procedural-lofi` skill, last
   drums 0.35 / texture 0.30) + typing 0.5. Empty subtracts, busy adds, rain overlays.
 - **noise floor**: ONE texture stem carried the medium noise (per-stem hiss
   stacks ≈ +6dB); texture sat 25-35dB below the music (fixed from -17dB). The
-  owner took the noise out on 2026-12-22, "全删" (delete all of it), and the
-  stem kept its crackle (LOFI-BIBLE.md §3, Texture).
+  noise is gone since, and the stem kept its crackle (LOFI-BIBLE.md §3,
+  Texture).

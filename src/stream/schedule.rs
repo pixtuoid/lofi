@@ -1099,9 +1099,10 @@ mod tests {
     }
 
     #[test]
-    fn the_crackle_is_the_one_lane_no_layer_holds_and_no_tape_plays() {
-        // the form's layers, the voices' parts and the chains each name the
-        // crackle, and a sweep or an edge handed to it would be lost
+    fn the_crackle_is_the_one_lane_no_layer_tape_or_widener_plays() {
+        // the form's layers, the voices' parts, the chains and the widener
+        // each name the crackle, and a sweep or an edge handed to it would be
+        // lost
         for daylight in [0.0, 1.0] {
             let c = Controls::default().with_daylight(daylight);
             let song = Song::new(1, 0, c, SAMPLE_RATE);
@@ -1110,6 +1111,7 @@ mod tests {
                 assert_eq!(fades(*lane), !crackle, "{lane:?} at daylight {daylight}");
                 let chain = matches!(chain, Chain::Crackle { .. });
                 assert_eq!(chain, crackle, "{lane:?}'s chain");
+                assert_eq!(widener::width(*lane).is_none(), crackle, "{lane:?}'s side");
             }
         }
     }
@@ -2402,8 +2404,9 @@ mod tests {
     #[test]
     fn crackle_pops_at_its_rate_at_poisson_times() {
         let secs = 3600.0;
-        // a second rate, so a gap or a pop that counts `SAMPLE_RATE`'s frames
-        // misses it
+        let score = compose(&HIPHOP, 0);
+        // a second rate, so a gap, a pop or a chain that counts
+        // `SAMPLE_RATE`'s frames misses it
         let [ratified, at] = [SAMPLE_RATE, 96_000].map(|sr| {
             let mut crackle = Crackle::new(NoiseStream::new(5), sr);
             let (mut gaps, mut last, mut pops) = (Vec::new(), 0, Vec::new());
@@ -2414,8 +2417,12 @@ mod tests {
                 crackle.strike(last, last + 1, &mut ring, true, sr);
                 let mut pop = vec![0.0; ring.0.len()];
                 ring.take(&mut pop);
-                pops.extend(pop.iter().map(|&v| v as f32));
+                pops.append(&mut pop);
             }
+            let automation = Automation::new(Controls::default(), None);
+            let mut chain = Chain::new(&score, Lane::Texture, &[], &automation, sr);
+            chain.process(&mut pops, 0, &automation, false, &mut Vec::new());
+            let pops: Vec<f32> = pops.iter().map(|&v| v as f32).collect();
             // a Poisson count's standard deviation is the square root of its mean
             let want = f64::from(CRACKLE_POPS_PER_SEC * secs);
             let count = gaps.len() as f64;

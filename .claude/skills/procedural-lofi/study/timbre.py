@@ -1,4 +1,4 @@
-"""What a track's spectrum doesn't show: stereo, transients, drum weight, the
+"""What a track's spectrum doesn't show: stereo, transients, drum weight
 and swing, the same way for a reference and for a take.
 
 usage: timbre.py OUT.json FILE...   in the judge's venv

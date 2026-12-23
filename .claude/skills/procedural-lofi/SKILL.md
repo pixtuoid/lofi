@@ -146,7 +146,7 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   thread reads, separate from the frame channel.
 - **Empty-room-uncanny.** A truly silent "idle" state feels broken, but a full bed under
   nothing feels wrong too. Keep the register (don't octave-drop), voice harmonically, sparse
-  EP notes, and let the *texture* bed carry the quiet — don't drop to pure silence.
+  EP notes, and let the pad carry the quiet — don't drop to pure silence.
 
 ---
 
