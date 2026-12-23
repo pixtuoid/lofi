@@ -45,8 +45,9 @@ HITS_READ = 32
 # (<https://www.fon.hum.uva.nl/praat/manual/Sound__To_Intensity___.html>); one
 # is enough in the kick's band, as the PR that set it measures
 SOUND_FFT, SOUND_HOP = 512, 32
-# what sounds before a hit is read over this long
-BEFORE_LENGTH_S = 0.05
+# half as long before a hit is too rough a bed to time a hat's fall against, as
+# the PR that set it measures
+BED_LENGTH_S = 0.05
 # a voice's hits add, at the median, at least this many times the power that
 # sounds before them in its band: `drum_hits` picks the moments a steady noise
 # rises, so the false kicks it finds in a rumble add nearly as much, and the
@@ -245,7 +246,7 @@ def drum_sound(drums, times, voices, levels, code, length_s):
     power = np.abs(librosa.stft(drums, n_fft=SOUND_FFT, hop_length=SOUND_HOP)) ** 2
     # the first frame ends before the hit starts, a time known to the nearest `HOP`
     early = (SOUND_FFT + HOP) // 2
-    length, before = (int(n / SOUND_HOP) for n in (early + length_s * SR, BEFORE_LENGTH_S * SR))
+    length, before = (int(n / SOUND_HOP) for n in (early + length_s * SR, BED_LENGTH_S * SR))
     first = np.round((times * SR - early) / SOUND_HOP).astype(int)
     inside = (first >= before) & (first + length <= power.shape[1])
     following = np.append(np.diff(times), np.inf)
