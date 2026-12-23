@@ -168,7 +168,7 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 Once a project graduates from frozen takes to a theory-constrained generator
 (`compose`'s scores, which a `Performance` plays through `synth`'s voices and `stream`'s
 chains), the iteration loop changes shape: the gate becomes **statistical** (`ab_judge.py`
-judges a batch of seeds, step 5; PASS = the GENERATOR ships — REGRESSION = tighten a
+judges a batch of seeds, "Judging a change"; PASS = the GENERATOR ships — REGRESSION = tighten a
 constraint and re-batch), and every taste axis is a data table or named const with ONE home:
 
 | Want to change…            | Edit (all in `compose.rs` unless noted)                  |
@@ -186,57 +186,38 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB`; `stream::shifter::SHIFT_HZ` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
-| **a new instrument**       | see the checklist below                                  |
-
-**Add-an-instrument checklist** (repeat verbatim), the timbre stage of AGENTS.md's order ("Changing the sound"). Two steps reach past it: step 2's part writer belongs to the part stage, which sets step 1's level again, and step 3's weight only lets the instrument be heard until the arrangement stage sets it:
-1. Write the voice as a pure note fn in `synth/voices.rs`, a `NoteVoice` rendered at the rate it
-   is given, physics-first then tuned by ear/fingerprint (Phase 1-2 of this skill still apply).
-   A comp's voice sets its level so its part plays as loud as its pool's first, as
-   `GUITAR_LEVEL` does; the synth suite's `every_comp_part_plays_as_loud_as_its_pools_first`
-   holds it.
-2. Add a `compose::Instrument` variant + its arms in `Instrument::name` and `Instrument::voice`
-   (the ONE dispatch). A comp part written its own way, as the guitar's is, also adds a
-   `CompPart` variant, its arms in `CompPart::instrument` and `CompPart::write`, and its writer
-   (`compose::guitar`).
-3. Give it a weight in `style.rs`: in `LeadStyle::instruments` for the lead, and for the comp a
-   `CompPart` in `Writing::comp`, which names the instrument and how its part is written. The
-   lead draws from `Stage::LeadInstrument`'s stream, so a new lead instrument never recomposes a
-   seed's notes; the comp's two chairs draw their parts from `Stage::CompPart`'s, so a new comp
-   part recomposes the comps of each seed whose draws it moves, and the every-seed golden moves
-   with it.
-4. Run the compose suite (fast — no synthesis), whose `every_instrument_draws_its_pools_weight`
-   reads the new weight off its pool. Then run
-   `cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins`:
-   a new instrument moves its lane's medians, no test fails on the `Style::staging` they leave
-   behind, and that field's doc says how it follows them.
-5. Render the instrument's lane alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --engine whole
-   --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
-   scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
-   or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
-   the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo,
-   and `ab_judge.py` gates the pair (its header holds FAD's blind
-   spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
-   REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
-   `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
-   beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
-   what the last one did costs a render. A batch made by hand, DIR/base and DIR/cand each with the commit it rendered at in COMMIT, is judged
-   the same way:
-   ```bash
-   S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
-   $J -I $S/scripts/ab_judge.py DIR --refs REFS
-   ```
-   The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the
-   judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
-   beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
-   over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
-   judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
-   expected, and `agreement` reads each pair's gain alone:
-   ```bash
-   python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
-   $J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS
-   python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
-   ```
+| **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 
 Mix LANES stay instrument-blind (`stream::master::lane_gain` sees lanes, never voices; a
 consumer sets `Controls` and receives `Frame`s) — a lane is a busy-ness ROLE, whatever instrument
 a song draws for it.
+
+### Judging a change
+
+Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --engine whole
+--solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
+scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
+or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
+the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo,
+and `ab_judge.py` gates the pair (its header holds FAD's blind
+spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
+REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
+`venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
+beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
+what the last one did costs a render. A batch made by hand, DIR/base and DIR/cand each with the commit it rendered at in COMMIT, is judged
+the same way:
+```bash
+S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
+$J -I $S/scripts/ab_judge.py DIR --refs REFS
+```
+The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the
+judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
+beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
+over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
+judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
+expected, and `agreement` reads each pair's gain alone:
+```bash
+python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
+$J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS
+python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
+```

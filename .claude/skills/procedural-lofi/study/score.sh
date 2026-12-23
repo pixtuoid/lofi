@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints TREE's committed head's scorecards, one per style: renders the card
-# batch (`lofi_audition`'s `Named::Card`), splits its takes into stems,
+# batch (`lofi_audition --batch card`), splits its takes into stems,
 # measures them as the style's references were measured (`targets.sh`), and
 # reads them against the style's targets.json entry.
 #
