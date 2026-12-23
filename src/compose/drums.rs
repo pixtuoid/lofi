@@ -38,6 +38,9 @@ pub(crate) struct DrumPart {
     pub(crate) snare_gain: f32,
 }
 
+/// The off-eighth's 16th of a beat.
+const OFF_BEAT: usize = STEPS_PER_BEAT / 2;
+
 /// What a song's hats strike in every bar.
 #[derive(Clone, Copy)]
 pub(crate) enum HatFigure {
@@ -51,11 +54,11 @@ pub(crate) enum HatFigure {
 impl HatFigure {
     /// Whether it strikes a bar's 16th `step`.
     const fn strikes(self, step: usize) -> bool {
-        const OFF_BEAT: usize = STEPS_PER_BEAT / 2;
+        let step = step % STEPS_PER_BEAT;
         match self {
-            HatFigure::Quarters => step.is_multiple_of(STEPS_PER_BEAT),
-            HatFigure::OffBeats => step % STEPS_PER_BEAT == OFF_BEAT,
-            HatFigure::Eighths => step.is_multiple_of(OFF_BEAT),
+            HatFigure::Quarters => step == 0,
+            HatFigure::OffBeats => step == OFF_BEAT,
+            HatFigure::Eighths => matches!(step, 0 | OFF_BEAT),
             HatFigure::Sixteenths => true,
         }
     }
@@ -141,7 +144,7 @@ impl DrumPart {
         let (on_beat, off_beat) = (hat_gain(), hat_gain());
         let hat = |step: usize| match step % STEPS_PER_BEAT {
             0 => on_beat,
-            2 => off_beat,
+            OFF_BEAT => off_beat,
             _ => off_beat * SIXTEENTH_SOFTER,
         };
         let hat_swing = if chance(rng, self.swung_p) {
@@ -245,7 +248,8 @@ mod tests {
         DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, STATEMENT_BARS, Score, compose,
     };
     use super::{
-        HIT_ACCENT, KICK_JITTER, KICK_LAG, SIXTEENTHS_PER_BAR, SNARE_JITTER, STEPS_PER_BEAT,
+        HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_BEAT, SIXTEENTHS_PER_BAR, SNARE_JITTER,
+        STEPS_PER_BEAT,
     };
     use crate::style::{HIPHOP, SLEEP, STYLES};
 
@@ -349,7 +353,7 @@ mod tests {
                         "{style:?} seed {seed}: one place's hits play from {lo} to {hi}"
                     );
                 }
-                let (beats, off_beats) = (&hats[0], &hats[STEPS_PER_BEAT / 2]);
+                let (beats, off_beats) = (&hats[0], &hats[OFF_BEAT]);
                 if !off_beats.is_empty() {
                     let (beats, off_beats) = (range(beats), range(off_beats));
                     louder[0] += u32::from(beats.0 > off_beats.1);
@@ -409,7 +413,8 @@ mod tests {
     }
 
     /// The figure each track's hats keep most, counted over each playlist's
-    /// tracks.
+    /// tracks, and read from how many of a bar's hats fall on a beat and how
+    /// many on an off-eighth.
     #[test]
     fn a_songs_hats_keep_each_figure_as_often_as_the_tracks() {
         for (style, tracks) in [(&HIPHOP, [12, 3, 52, 18]), (&SLEEP, [10, 5, 21, 1])] {
@@ -417,12 +422,15 @@ mod tests {
             for seed in 0..SONGS {
                 let score = compose(style, seed);
                 let hats = bars(&score, &[DrumKind::Hat, DrumKind::OpenHat]).remove(0);
-                let on_the_one = hats[0] < score.beat_s() / 4.0;
-                songs[match (hats.len(), on_the_one) {
-                    (4, true) => 0,
-                    (4, false) => 1,
-                    (8, true) => 2,
-                    (16, true) => 3,
+                let places = hats.iter().map(|at| at / score.beat_s());
+                let on_a_beat = |place: &f32| (place - place.round()).abs() < 0.1;
+                let beats = places.clone().filter(on_a_beat).count();
+                let off_beats = places.filter(on_an_off_eighth).count();
+                songs[match (hats.len(), beats, off_beats) {
+                    (4, 4, 0) => 0,
+                    (4, 0, 4) => 1,
+                    (8, 4, 4) => 2,
+                    (16, 4, 4) => 3,
                     _ => panic!("{style:?} seed {seed}: no figure strikes {hats:?}"),
                 }] += 1;
             }
@@ -477,15 +485,21 @@ mod tests {
         }
     }
 
+    /// Whether a hit `place` beats in falls on an off-eighth, straight or
+    /// swung.
+    fn on_an_off_eighth(place: &f32) -> bool {
+        (0.45..0.7).contains(&place.fract())
+    }
+
     /// How far past the straight off-eighth each of `score`'s hits of `kinds`
     /// near one lands, in seconds.
     fn off_eighths(score: &Score, kinds: &[DrumKind]) -> Vec<f32> {
         let beat_s = score.beat_s();
         (score.drums.iter())
             .filter(|hit| kinds.contains(&hit.kind))
-            .map(|hit| (hit.at / beat_s).fract())
-            .filter(|place| (0.45..0.7).contains(place))
-            .map(|place| (place - 0.5) * beat_s)
+            .map(|hit| hit.at / beat_s)
+            .filter(on_an_off_eighth)
+            .map(|place| (place.fract() - 0.5) * beat_s)
             .collect()
     }
 
