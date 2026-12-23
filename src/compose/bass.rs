@@ -221,12 +221,14 @@ mod tests {
         Spread { base: p, span: 0.0 }
     }
 
-    /// Whether `values`, a song's draws from a spread as wide as `range`, lie
-    /// further apart than one value and its rounding do.
+    /// Whether `values`, from a spread as wide as `range`, span more than
+    /// `LEAST_SHARE` of it, as a song's own draws all but always do and one draw
+    /// for them all, rounded or not, never does.
     fn drawn_apart(values: &[f32], range: Spread) -> bool {
+        const LEAST_SHARE: f32 = 0.25;
         let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
         let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-        hi - lo > range.span / 4.0
+        hi - lo > range.span * LEAST_SHARE
     }
 
     /// Whether a new chord follows `bar`'s.
@@ -547,9 +549,8 @@ mod tests {
                 }
                 assert!(
                     drawn_apart(&lags, lag),
-                    "{} seed {seed}: every note {}s behind",
-                    style.name,
-                    lags[0]
+                    "{} seed {seed}: the lags barely part: {lags:?}",
+                    style.name
                 );
             }
         }
@@ -768,13 +769,12 @@ mod tests {
             }
             assert!(
                 drawn_apart(&downbeats, DOWNBEAT_VELOCITY),
-                "{} seed {seed}: every downbeat at velocity {}",
-                style.name,
-                downbeats[0]
+                "{} seed {seed}: the downbeats' velocities barely part: {downbeats:?}",
+                style.name
             );
             later_apart |= drawn_apart(&later, DOWNBEAT_VELOCITY);
         }
-        assert!(later_apart, "a song's later notes all play at one velocity");
+        assert!(later_apart, "no song's later velocities part");
     }
 
     #[test]
