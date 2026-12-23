@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A style's Lofi Girl playlist against a set of our takes, row by row, in the
-order the signal chain makes them.
+order the signal chain makes them, then how a song is laid out and how far
+apart two songs are.
 
   scorecard.py targets STYLE DIR
   scorecard.py score DIR PREFIX STYLE
@@ -21,6 +22,10 @@ the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
 split decides. `fad` prints only the stems' FAD rows, from DIR's
 stemfad.json alone.
 
+A row of two songs apart (`Apart`) reads every pair of a style's tracks, and
+every pair of our takes: a style whose songs vary as its playlist's do sits
+where the tracks' pairs do.
+
 The melody rows read the other stem's top line, lead and comp together, not
 our lead alone: its register follows LOFI-BIBLE R7. The judge's FAD reads a
 mono fold, so the side rows are the card's alone. That it reads harmony poorly is opinion, from #65's factor runs.
@@ -29,8 +34,12 @@ mono fold, so the side rows are the card's alone. That it reads harmony poorly i
 import json
 import math
 import sys
+from collections import Counter
+from collections.abc import Callable
+from itertools import combinations
 from pathlib import Path
 from statistics import median, quantiles
+from typing import Any, NamedTuple
 
 # `-I` keeps the script's own directory off the path
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
@@ -42,10 +51,13 @@ from stemsplit import indexed_provenance, provenance
 
 HERE = Path(__file__).resolve().parent
 TARGETS = HERE / "targets.json"
-STUDY, TIMBRE, BASS, STEMFAD = "study", "timbre", "bass", "stemfad"
+STUDY, TIMBRE, BASS, STEMFAD, FORM = "study", "timbre", "bass", "stemfad", "form"
 TRIADS = ("maj", "min")
 MAJOR_SCALE = (0, 2, 4, 5, 7, 9, 11)
 MINOR_SCALE = (0, 2, 3, 5, 7, 8, 10)
+# a minor key's tonic over its relative major's, down an octave
+RELATIVE_MINOR = -3
+PITCH_CLASSES = 12
 
 
 def path(*keys):
@@ -90,6 +102,64 @@ def stem_share(name):
         return percent_of(row.get("powers") or {}, lambda k: k == name)
 
     return read
+
+
+def finite(read):
+    """`read`, with a measure that isn't a finite number, as a silent channel's
+    correlation is, read as none."""
+    def checked(row):
+        value = read(row)
+        return value if value is not None and math.isfinite(value) else None
+
+    return checked
+
+
+class Apart(NamedTuple):
+    """A row's reading of two tracks: what `read` takes of each, None where a
+    track holds none, and how far apart two of those are."""
+
+    read: Callable[[dict], Any]
+    distance: Callable[[Any, Any], float]
+
+
+def shares(counts):
+    total = sum(counts.values())
+    return {key: n / total for key, n in counts.items()} if total else None
+
+
+def chords(row):
+    """The share of a track's bars each chord holds, its root over the key's
+    major tonic, so a major key and its relative minor name a chord alike."""
+    over = RELATIVE_MINOR if row.get("mode") == "minor" else 0
+    held = Counter()
+    for token, bars in ((row.get("harmony") or {}).get("bar_tokens") or {}).items():
+        root, _, quality = token.partition(":")
+        # `analyze.py` names a bar without a chord by no root
+        if quality:
+            held[(int(root) + over) % PITCH_CLASSES, quality] += bars
+    return shares(held)
+
+
+def kit_figure(row):
+    """Each voice's hits on each 16th of a bar."""
+    voices = [(row.get("drums") or {}).get(voice) or {} for voice in ("kick", "snare", "hat")]
+    hits = [n for voice in voices for n in voice.get("steps") or []]
+    return hits if any(hits) else None
+
+
+def ratio_apart(a, b):
+    return 100 * abs(a - b) / min(a, b)
+
+
+def shares_apart(a, b):
+    """The share of one that would have to change to make it the other: the
+    total variation distance."""
+    return 100 * sum(abs(a.get(key, 0) - b.get(key, 0)) for key in a.keys() | b.keys()) / 2
+
+
+def hits_apart(a, b):
+    """The share of both's hits that only one of them strikes."""
+    return 100 * sum(abs(x - y) for x, y in zip(a, b)) / (sum(a) + sum(b))
 
 
 # (layer, [(label, source, read)]), upstream first
@@ -168,24 +238,39 @@ LAYERS = [
         ("clicks /min", TIMBRE, path("clicks_per_min")),
         ("hiss floor dB", TIMBRE, path("hiss_floor_db_re_rms")),
     ]),
+    ("9 form", [
+        ("length s", FORM, path("length_s")),
+        ("kit plays %", FORM, path("kit_pct")),
+        ("kit enters s", FORM, path("kit_enters_s")),
+        ("bass plays %", FORM, path("bass_pct")),
+    ]),
+    ("10 two songs apart", [
+        ("tempo apart %", STUDY, Apart(finite(path("tempo")), ratio_apart)),
+        ("chords apart %", STUDY, Apart(chords, shares_apart)),
+        ("kit figure apart %", STUDY, Apart(kit_figure, hits_apart)),
+        ("drums % apart", STUDY, Apart(stem_share("drums"), lambda a, b: abs(a - b))),
+    ]),
 ]
 
 
-def finite(read):
-    """`read`, with a measure that isn't a finite number, as a silent channel's
-    correlation is, read as none."""
-    def checked(row):
-        value = read(row)
-        return value if value is not None and math.isfinite(value) else None
-
-    return checked
+def measures(read, rows):
+    """What `read` takes of each of `rows` that holds it, by the row's key."""
+    read = read.read if isinstance(read, Apart) else finite(read)
+    return {key: value for key, value in ((key, read(row)) for key, row in rows.items()) if value is not None}
 
 
-def quartiles(values):
+def values(read, rows):
+    """What a row's quartiles are over: each of `rows`' measure, or each pair's
+    distance."""
+    held = list(measures(read, rows).values())
+    return [read.distance(a, b) for a, b in combinations(held, 2)] if isinstance(read, Apart) else held
+
+
+def quartiles(held):
     """One value is its own quartiles, as `quantiles` returns it from Python
     3.13 (https://docs.python.org/3/library/statistics.html#statistics.quantiles);
     3.12 and earlier, such as a bare `python3` outside mise, raise."""
-    return quantiles(values, n=4, method="inclusive") if len(values) > 1 else values * 3
+    return quantiles(held, n=4, method="inclusive") if len(held) > 1 else held * 3
 
 
 def targets(sources):
@@ -199,19 +284,19 @@ def targets(sources):
     for layer, rows in LAYERS:
         out[layer] = {}
         for label, source, read in rows:
-            measured = {key: v for key, v in ((k, finite(read)(r)) for k, r in sources[source].items()) if v is not None}
+            tracks = set(measures(read, sources[source]))
             # `timbre.json` keys its rows by path, so they can't say which track has a kit
-            kits_only = few_kits and set(measured) <= set(study) and not set(measured) & kitless
-            values = list(measured.values())
-            out[layer][label] = [round(q, 3) for q in quartiles(values)] if values and not kits_only else None
+            kits_only = few_kits and tracks <= set(study) and not tracks & kitless
+            over = values(read, sources[source])
+            out[layer][label] = [round(q, 3) for q in quartiles(over)] if over and not kits_only else None
     return out
 
 
-def row(quartile, values):
+def row(quartile, held):
     """Our median, whether it holds, and its gap: None where the tracks' range
     is flat, which has no width to count in, or where they hold no such
     measure, which our takes then leave."""
-    ours = median(values)
+    ours = median(held)
     if quartile is None:
         return ours, False, None
     low, mid, high = quartile
@@ -225,9 +310,9 @@ def card(target, sources):
     for layer, rows in LAYERS:
         for label, source, read in rows:
             if label in target.get(layer, {}) and source in sources:
-                values = [v for v in map(finite(read), sources[source].values()) if v is not None]
+                over = values(read, sources[source])
                 quartile = target[layer][label]
-                yield layer, label, quartile, row(quartile, values) if values else None
+                yield layer, label, quartile, row(quartile, over) if over else None
 
 
 def show(lines):
@@ -270,6 +355,7 @@ def measured(folder, prefix):
         TIMBRE: load(folder / "timbre.json"),
         BASS: mine(load(folder / "basstone.json"), prefix),
         STEMFAD: mine(load(folder / "stemfad.json"), prefix),
+        FORM: mine(load(folder / "form.json"), prefix),
     }
 
 

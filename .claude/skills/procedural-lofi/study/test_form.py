@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""How a track's form is read off its stems' levels: `python3 -I test_form.py`,
+with no venv."""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from form import STEP_S, WINDOW_S, laid_out
+
+BAR = round(WINDOW_S / STEP_S)
+SILENT = [0.0] * BAR
+LOUD = [1.0] * BAR
+
+
+def track(drums, bass, other):
+    """A track's stems, each written as its bars' levels one after another."""
+    return {name: [level for bar in bars for level in bar] for name, bars in (("drums", drums), ("bass", bass), ("other", other))}
+
+
+class Form(unittest.TestCase):
+    def test_a_part_plays_the_share_of_the_track_its_bars_sound_in(self):
+        row = laid_out(track([SILENT] * 5 + [LOUD] * 15, [SILENT] * 10 + [LOUD] * 10, [LOUD] * 20), kit=True)
+        self.assertAlmostEqual(row["kit_pct"], 75, delta=100 / 20 / 2)
+        self.assertAlmostEqual(row["bass_pct"], 50, delta=100 / 20 / 2)
+        self.assertAlmostEqual(row["kit_enters_s"], 5 * WINDOW_S, delta=WINDOW_S / 2)
+        self.assertEqual(row["length_s"], 20 * WINDOW_S)
+
+    def test_a_hit_a_bar_sounds_through_its_bar(self):
+        hit = [1.0] + [0.0] * (BAR - 1)
+        row = laid_out(track([hit] * 20, [LOUD] * 20, [LOUD] * 20), kit=True)
+        self.assertEqual(row["kit_pct"], 100)
+
+    def test_a_silent_end_is_no_part_of_the_track(self):
+        padded = [SILENT] + [LOUD] * 10 + [SILENT] * 2
+        row = laid_out(track(padded, padded, padded), kit=True)
+        self.assertEqual(row["length_s"], 10 * WINDOW_S)
+        self.assertEqual(row["kit_enters_s"], 0)
+        self.assertEqual(row["kit_pct"], 100)
+
+    def test_a_residue_under_a_part_that_left_is_no_part(self):
+        leak = [0.01] * BAR
+        row = laid_out(track([LOUD] * 10 + [leak] * 10, [LOUD] * 20, [LOUD] * 20), kit=True)
+        self.assertAlmostEqual(row["kit_pct"], 50, delta=100 / 20 / 2)
+
+    def test_a_track_without_a_kit_has_no_kit_to_place(self):
+        row = laid_out(track([SILENT] * 20, [LOUD] * 20, [LOUD] * 20), kit=False)
+        self.assertEqual((row["kit_pct"], row["kit_enters_s"]), (None, None))
+        self.assertEqual(row["bass_pct"], 100)
+
+
+if __name__ == "__main__":
+    unittest.main()

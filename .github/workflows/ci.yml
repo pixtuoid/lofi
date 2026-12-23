@@ -61,6 +61,8 @@ jobs:
         run: python3 -I .claude/skills/procedural-lofi/judge/test_corpus.py
       - name: the scorecard holds its tests
         run: python3 -I .claude/skills/procedural-lofi/study/test_scorecard.py
+      - name: the study's form reading holds its tests
+        run: python3 -I .claude/skills/procedural-lofi/study/test_form.py
       - name: the study's beat grid holds its tests
         run: python3 -I .claude/skills/procedural-lofi/study/test_grid.py
       - name: the study's stem split holds its tests
