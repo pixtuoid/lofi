@@ -456,9 +456,11 @@ impl Batch {
         let mut asked = self.controls();
         let mut timeline = Timeline::default();
         let mut song_start = 0;
-        // each song's bars, which no control moves, so the take's are known
-        // before a call is made
-        let counts: Vec<usize> = (0..songs).map(|k| audition::song_bars(seed, k)).collect();
+        // each song's bars, known before a call is made: a sweep that reads
+        // the take's moves no daylight, so every song keeps the first's style
+        let counts: Vec<usize> = (0..songs)
+            .map(|k| audition::song_form(seed, k, asked).bars())
+            .collect();
         let take_bars = counts.iter().sum();
         let mut bar = 0;
         for k in 0..songs {
@@ -731,7 +733,9 @@ mod tests {
                 );
                 start += len;
             }
-            let counts: Vec<usize> = (0..3).map(|k| audition::song_bars(0, k)).collect();
+            let counts: Vec<usize> = (0..3)
+                .map(|k| audition::song_form(0, k, run.controls()).bars())
+                .collect();
             assert!(
                 counts.windows(2).any(|w| w[0] != w[1]),
                 "the songs share a length: {counts:?}"

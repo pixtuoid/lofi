@@ -185,7 +185,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | lane gains, mix level      | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB`; `stream::shifter::SHIFT_HZ` |
-| song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
+| song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, entries and rests, and its lead's: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | see the checklist below                                  |
 
 **Add-an-instrument checklist** (repeat verbatim), the timbre stage of AGENTS.md's order ("Changing the sound"). Two steps reach past it: step 2's part writer belongs to the part stage, which sets step 1's level again, and step 3's weight only lets the instrument be heard until the arrangement stage sets it:

@@ -13,7 +13,7 @@ pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
 pub use crate::stream::plate::wet as plate_wet;
-pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
+pub use crate::stream::schedule::{bar_frames, song_form, song_score};
 pub use crate::synth::{Staged, render_lane, samples_at, staged_lane};
 
 use crate::style::{HIPHOP, SLEEP};

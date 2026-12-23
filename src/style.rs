@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassPart, CompPart, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle, HatFigure,
-    Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
-    Writing,
+    BassPart, CompPart, Density, DrumPart, Edge, FormStyle, GuitarPart, HarmonyStyle, HatFigure,
+    Instrument, KeysPart, Kit, Lane, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread,
+    Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
 
@@ -78,7 +78,9 @@ pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     writing: Writing {
         harmony: HarmonyStyle { major_share: 0.8 },
-        bpm: Spread::between(70.0, 82.0),
+        // what LOFI-BIBLE's measured tempo leaves of the middle 80% of its
+        // playlist's, 61-86
+        bpm: Spread::between(68.0, 86.0),
         lead: LeadStyle {
             lo: 65,
             hi: 81,
@@ -170,6 +172,15 @@ pub(crate) static HIPHOP: Style = Style {
             hat_band: Spread::between(0.41, 1.32),
         }),
         form: FormStyle {
+            // its playlist's tracks, counted (LOFI-BIBLE R11)
+            phrases: &[(3, 17), (4, 28), (5, 34), (6, 29)],
+            entries: &[(None, 67), (Some(Edge::Fade), 27), (Some(Edge::Filter), 10)],
+            rests: &[
+                (&[Layer::Drums, Layer::Bass], 38),
+                (&[Layer::Bass], 21),
+                (&[Layer::Drums], 12),
+                (&[], 33),
+            ],
             // an intro may open on a "melodic fragment" (Fields-Meyer 2025,
             // p.140), practitioners bring in "one element at a time for four
             // or eight bar phrases"
@@ -235,9 +246,9 @@ pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     writing: Writing {
         harmony: HarmonyStyle { major_share: 0.42 },
-        // the slower half of the one card's `tempo bpm` quartiles before #93
-        // split it by style; #93's step 3 fits SLEEP to its own playlist
-        bpm: Spread::between(73.0, 77.0),
+        // what LOFI-BIBLE's measured tempo leaves of the middle 80% of its
+        // playlist's, 58-81
+        bpm: Spread::between(68.0, 81.0),
         lead: LeadStyle {
             lo: 60,
             hi: 79,
@@ -301,6 +312,14 @@ pub(crate) static SLEEP: Style = Style {
         // scores this lead ahead of hiphop's entries and rests (the PR that
         // set these holds the run)
         form: FormStyle {
+            // its playlist's tracks, counted (LOFI-BIBLE R11)
+            phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],
+            entries: &[(None, 17), (Some(Edge::Fade), 26), (Some(Edge::Filter), 3)],
+            rests: &[
+                (&[Layer::Drums, Layer::Bass], 23),
+                (&[Layer::Drums], 5),
+                (&[], 18),
+            ],
             lead_entries: &[(LeadEntry::Intro, 1)],
             lead_rest_p: 0.0,
         },
