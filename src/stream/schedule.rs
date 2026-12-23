@@ -1017,7 +1017,6 @@ mod tests {
     use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
-    use crate::stream::widener::width;
     use crate::synth::{AUDIBLE_STEP_DB, SIDECHAIN_ATTACK_S, render_lane};
 
     /// Song `k` of `seed`'s run under `c` at `sr`, playing [`Form::plain`].
@@ -1110,7 +1109,9 @@ mod tests {
                 assert_eq!(fades(*lane), !crackle, "{lane:?} at daylight {daylight}");
                 let chain = matches!(chain, Chain::Crackle { .. });
                 assert_eq!(chain, crackle, "{lane:?}'s chain");
-                assert_eq!(width(*lane).is_none(), crackle, "{lane:?}'s side");
+                let mut spread = [0.0];
+                Widener::new(SAMPLE_RATE).spread(*lane, &[1.0], &mut spread);
+                assert_eq!(spread == [0.0], crackle, "{lane:?}'s side");
             }
         }
     }

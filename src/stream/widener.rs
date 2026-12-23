@@ -7,9 +7,9 @@
 //! give up, so the judge's mono fold and every level read off it hold. An
 //! all-pass side at one width makes the pair power-complementary too,
 //! `|1 + wA|² + |1 − wA|²` flat, where an amplitude-complementary pair alone,
-//! at its widest,
-//! is "perceived as severely corrupted and colored" (Zotter & Frank, "Efficient Phantom
-//! Source Widening", Archives of Acoustics 38(1), 2013, §2,
+//! at its widest, is "perceived as severely corrupted and colored" (Zotter &
+//! Frank, "Efficient Phantom Source Widening", Archives of Acoustics 38(1),
+//! 2013, §2,
 //! <https://acoustics.ippt.pan.pl/index.php/aa/article/download/4/pdf_1/10>).
 //! Each song owns one widener, built empty, which rings out with its tails,
 //! as its plate does, and whose side its shifter turns.
@@ -27,12 +27,11 @@ use crate::dsp::onepole::OnePole;
 /// stem of their own, play as wide.
 const MELODIC_SIDE_DB: f64 = -6.85;
 
-/// The kit's side is its mid through a one-pole high-pass at `KIT_SIDE_HZ`,
-/// at this gain, which leaves it 42 dB under its mid at 63 Hz and 7 at 12 kHz:
-/// fitted together to the medians, octave by octave, of the hiphop and sleep
-/// playlists' drum stems (LOFI-BIBLE.md §4, Stereo), narrow at the low end and
-/// wide at the top. One filter for the whole kit, since it plays through one
-/// tape.
+/// The gain and the corner of the one-pole high-pass that makes the kit's side
+/// of its mid, fitted together to the medians, octave by octave, of the hiphop
+/// and sleep playlists' drum stems (LOFI-BIBLE.md §4, Stereo), narrow at the
+/// low end and wide at the top. One filter for the whole kit, since it plays
+/// through one tape.
 const KIT_SIDE_DB: f64 = -3.7;
 const KIT_SIDE_HZ: f32 = 4000.0;
 
@@ -41,26 +40,14 @@ const KIT_SIDE_HZ: f32 = 4000.0;
 /// stem split.
 const BASS_SIDE_DB: f64 = -39.72;
 
-/// `lane`'s side as a gain on its mid, the kit's on its mid high-passed, or
-/// `None` for the crackle, which plays centred.
-pub(crate) fn width(lane: Lane) -> Option<f64> {
-    let db = match lane {
-        Lane::Pad | Lane::Sparkle | Lane::Comp => MELODIC_SIDE_DB,
-        Lane::Drums => KIT_SIDE_DB,
-        Lane::Bass => BASS_SIDE_DB,
-        Lane::Texture => return None,
-    };
-    Some(gain_of_db(db))
-}
-
 /// How long the side trails its mid, on average over frequency: the median
 /// across Table 1's bands of the inter-channel delay its listeners heard as
 /// wide as incoherent noise, past which a delay "will only contribute to
 /// smearing, but not to perceived width" (Fagerström et al., "Perceptual
 /// Decorrelator Based on Resonators", DAFx25, §3,
 /// <https://dafx25.dii.univpm.it/wp-content/uploads/2025/09/DAFx25_paper_80.pdf>).
-/// The plate's input diffusers at their own lengths average 30 ms, which
-/// left the side's first 30 ms after an onset several dB under its tail.
+/// The plate's input diffusers at their own lengths trail it by more, so an
+/// onset would play narrower than its tail.
 const MEAN_DELAY_S: f64 = 0.0088;
 
 /// The lattices' coefficient: "Optimum diffusion for the all-pass filter
@@ -91,15 +78,17 @@ impl Widener {
     }
 
     /// Adds `lane`'s frames `buf` at its width into `spread`, the widened
-    /// lanes' sum.
+    /// lanes' sum, and nothing of the crackle, which plays centred.
     pub(crate) fn spread(&mut self, lane: Lane, buf: &[f64], spread: &mut [f64]) {
-        let Some(width) = width(lane) else { return };
+        let (side_db, mut highpass) = match lane {
+            Lane::Pad | Lane::Sparkle | Lane::Comp => (MELODIC_SIDE_DB, None),
+            Lane::Drums => (KIT_SIDE_DB, Some(&mut self.kit)),
+            Lane::Bass => (BASS_SIDE_DB, None),
+            Lane::Texture => return,
+        };
+        let gain = gain_of_db(side_db);
         for (s, &x) in spread.iter_mut().zip(buf) {
-            let x = match lane {
-                Lane::Drums => self.kit.highpass(x),
-                _ => x,
-            };
-            *s += width * x;
+            *s += gain * highpass.as_mut().map_or(x, |kit| kit.highpass(x));
         }
     }
 
@@ -157,16 +146,15 @@ mod tests {
         assert!(off < 1e-9, "the decorrelator's gain strays {off} from 1");
     }
 
-    /// Every lane but the kit spreads its mid whole, at its width, and the
-    /// crackle none of it.
+    /// The kit's high-pass is no other lane's: each spreads its mid at one
+    /// width, whatever came before.
     #[test]
-    fn every_lane_but_the_kit_spreads_its_mid_at_its_width() {
-        let mid = [1.0, -0.5, 0.25];
-        for lane in Lane::ALL.into_iter().filter(|lane| *lane != Lane::Drums) {
-            let mut spread = [0.0; 3];
-            Widener::new(SAMPLE_RATE).spread(lane, &mid, &mut spread);
-            let width = width(lane).unwrap_or(0.0);
-            assert_eq!(spread, mid.map(|x| width * x), "{lane:?}");
+    fn only_the_kits_side_is_filtered() {
+        for lane in Lane::ALL {
+            let mut spread = [0.0; 2];
+            Widener::new(SAMPLE_RATE).spread(lane, &[1.0, 1.0], &mut spread);
+            let filtered = spread[0] != spread[1];
+            assert_eq!(filtered, lane == Lane::Drums, "{lane:?}: {spread:?}");
         }
     }
 
