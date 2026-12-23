@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """The bass's and the lead's readings against lines whose notes are known, each
-played here, and what is counted over a track's bars against notes and hits laid
-on known beats: `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
+played here, the tempo a known pulse reads at under its style's prior, and what
+is counted over a track's bars against notes and hits laid on known beats:
+`test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 import analyze
+from corpus import MANIFESTS
 from lead import HARMONICS, MIN_CLASS, best_line, height, lead_among, log_odds, sounds, tops
 from workers import pool
 
@@ -234,6 +238,27 @@ class Lead(unittest.TestCase):
         low = (1.0, 2.0, 60, 1.0)
         for start, end, hidden in ((0.7, 3.0, True), (0.7, 0.9, False), (0.6, 3.0, False), (1.04, 3.0, True), (1.1, 3.0, False)):
             self.assertEqual(low not in tops([(start, end, 72, 1.0), low]), hidden, (start, end))
+
+
+def tempo_of_four_on_the_floor(style):
+    """The tempo `style`'s tracks would read at were they a kick every half
+    second, where Beat This! hears every other one."""
+    import numpy as np
+
+    kicks = np.arange(0.5, 40, 0.5)
+    drums = played([((at, 0.2, 36), 0.5) for at in kicks], {1: 1.0}, 41, analyze.SR).astype(np.float32)
+    halved = SimpleNamespace(File2Beats=lambda **_: lambda _: (kicks[::2], kicks[::8]))
+    with mock.patch.dict(sys.modules, {"beat_this": SimpleNamespace(), "beat_this.inference": halved}):
+        return analyze.beat_grid(None, drums, kicks, np.full(kicks.size, analyze.KICK), analyze.prior_bpm_of(style))[1]
+
+
+class BeatGrid(unittest.TestCase):
+    def test_a_pulse_reads_at_the_tempo_its_style_plays_near(self):
+        for style, bpm in (("house", 120), ("hiphop", 60)):
+            self.assertAlmostEqual(in_a_worker(tempo_of_four_on_the_floor, style), bpm, delta=1, msg=style)
+
+    def test_a_prior_of_its_own_is_a_pinned_styles(self):
+        self.assertLessEqual(analyze.STYLE_PRIOR_BPM.keys(), MANIFESTS.keys())
 
 
 class DrumGrid(unittest.TestCase):

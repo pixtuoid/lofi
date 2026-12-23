@@ -61,7 +61,7 @@ for style in "${styles[@]}"; do
     fi
     case $mode in
     card)
-        "$analyze_python" -I "$here/analyze.py" "$dir" take-
+        "$analyze_python" -I "$here/analyze.py" "$dir" "$style" take-
         "$judge_python" -I "$here/basstone.py" "$dir" take-
         "$judge_python" -I "$here/form.py" "$dir" take-
         ;;
