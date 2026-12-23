@@ -136,8 +136,9 @@ struct Groove {
 pub(super) fn kicks_by_step(hits: &[Hit], beat_s: f32) -> BTreeMap<usize, f32> {
     let step_s = SIXTEENTH_BEATS * beat_s;
     (kicks(hits).into_iter())
-        // no earlier than its jitter's start, late by less than a 16th
-        .map(|at| (((at - KICK_JITTER.base) / step_s) as usize, at))
+        // its jitter's width later, the earliest kick is past its 16th's start
+        // by more than a rounding, and the latest still short of the next's
+        .map(|at| (((at + KICK_JITTER.span) / step_s) as usize, at))
         .collect()
 }
 
@@ -272,8 +273,8 @@ mod tests {
         DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, STATEMENT_BARS, Score, compose,
     };
     use super::{
-        BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTHS_PER_BAR,
-        STEPS_PER_BEAT, kicks_by_step,
+        BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTH_BEATS,
+        SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, SWUNG, kicks_by_step, swing_delay,
     };
     use crate::dsp::NoiseStream;
     use crate::style::{HIPHOP, SLEEP, STYLES};
@@ -344,8 +345,8 @@ mod tests {
         }
     }
 
-    /// A part that placed a kick on another 16th would play beside it, not with
-    /// it.
+    /// A bass that read a kick on another 16th than its figure strikes would play
+    /// beside the kick, not with it.
     #[test]
     fn a_kick_is_read_on_the_16th_its_figure_strikes() {
         for style in STYLES {
@@ -364,6 +365,33 @@ mod tests {
                     let hits = groove.lay(&mut rng, part, beat_s);
                     let read: Vec<usize> = kicks_by_step(&hits, beat_s).into_keys().collect();
                     assert_eq!(read, struck, "{style:?} seed {seed} at {bpm} bpm");
+                }
+            }
+        }
+    }
+
+    /// Few songs draw a kick near either end of its spreads: at the early one its
+    /// jitter puts it before its own 16th's start, and at the late one it lies
+    /// nearer the next 16th.
+    #[test]
+    fn a_kick_is_read_on_its_own_16th_however_early_or_late() {
+        for style in STYLES {
+            for bpm in [style.writing.bpm.base, style.writing.bpm.hi()] {
+                let beat_s = 60.0 / bpm;
+                let latest =
+                    swing_delay(SWUNG.hi(), beat_s / 2.0) + KICK_LAG.hi() + KICK_JITTER.hi();
+                for late in [KICK_LAG.base + KICK_JITTER.base, latest] {
+                    let steps = 1..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR;
+                    let hits: Vec<Hit> = (steps.clone())
+                        .map(|step| Hit {
+                            at: step as f32 * SIXTEENTH_BEATS * beat_s + late,
+                            kind: DrumKind::Kick,
+                            gain: 1.0,
+                        })
+                        .collect();
+                    let read: Vec<usize> = kicks_by_step(&hits, beat_s).into_keys().collect();
+                    let struck: Vec<usize> = steps.collect();
+                    assert_eq!(read, struck, "{style:?} at {bpm} bpm, {late} s late");
                 }
             }
         }
