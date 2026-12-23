@@ -5,8 +5,9 @@ so its known score is this measure's control.
   analyze.py DIR STYLE PREFIX
 
 DIR holds `split.py`'s index; PREFIX picks the stems: STYLE's references,
-`STYLE-`, or a card's takes of it, `take-`; both go through the same code. It
-runs in the venv `venv.sh` makes of `venvs/analyze`.
+`STYLE-`, or a card's takes of it, `take-`; both go through the same code, and
+STYLE sets the tempo prior their beat grids are read under. It runs in the venv
+`venv.sh` makes of `venvs/analyze`.
 
 Each track's statistics, its drum grid and chord counts among them, land in
 DIR's study*.json, which stays private: only their quartiles are committed,
@@ -60,6 +61,8 @@ PRIOR_OCTAVES = 0.5
 # a style whose tracks that centre reads at a half or two thirds of their tempo,
 # centred on their median instead, as the commit that set it records
 STYLE_PRIOR_BPM = {"house": 121.0}
+# who a beat grid is from where the prior overruled Beat This!
+OVERRULED = "form"
 # Krumhansl & Kessler's key profiles
 MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
@@ -189,7 +192,7 @@ def beat_grid(mix, drums, times, voices, prior_bpm):
         return sum(float(np.min(np.abs(where - t))) < NEAR_S for t in hits_at) if where.size else 0
 
     score = [landed(kicks, beats[p::BEATS_PER_BAR]) + landed(snares, beats[(p + 1) % BEATS_PER_BAR :: 2]) for p in range(BEATS_PER_BAR)]
-    return beats, 60.0 / float(np.median(np.diff(beats))), int(np.argmax(score)), None, "form"
+    return beats, 60.0 / float(np.median(np.diff(beats))), int(np.argmax(score)), None, OVERRULED
 
 
 def drum_grid(times, voices, levels, beats, downbeat):
@@ -497,7 +500,7 @@ def main(directory, style, prefix):
                 rows.append(e)
     good = [r for r in rows if isinstance(r, dict)]
     # most of a playlist overruled is a prior centred off its style's tempo
-    print(f"{len(good)} of {len(keys)} analysed, Beat This! overruled on {sum(r['grid_from'] == 'form' for r in good)}")
+    print(f"{len(good)} of {len(keys)} analysed, Beat This! overruled on {sum(r['grid_from'] == OVERRULED for r in good)}")
     for key, row in zip(keys, rows):
         if not isinstance(row, dict):
             print("failed:", key, repr(row)[:ERROR_CHARS])
