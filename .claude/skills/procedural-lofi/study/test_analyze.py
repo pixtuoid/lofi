@@ -32,6 +32,8 @@ LINE = [
     (4.85, 0.97, 33),
     (5.85, 0.60, 33),
 ]
+# half a second past the last note, for its end to be heard in
+LINE_S = max(start + length for start, length, _ in LINE) + 0.5
 # a pitch in the line's rest, as a separation leaves one, under `BASS_FLOOR_DB`
 RESIDUE = (4.00, 0.50, 45)
 LINE_GAIN = 0.2
@@ -90,7 +92,7 @@ class BassNotes(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             stem = Path(tmp) / "bass.flac"
-            sf.write(stem, played([(note, LINE_GAIN) for note in LINE] + [(RESIDUE, RESIDUE_GAIN)], BASS, 6.95), RATE)
+            sf.write(stem, played([(note, LINE_GAIN) for note in LINE] + [(RESIDUE, RESIDUE_GAIN)], BASS, LINE_S), RATE)
             read = in_a_worker(analyze.bass_notes, stem)
         self.assertEqual([midi for _, _, midi, _ in read], [midi for _, _, midi in LINE])
         for (start, end, _, _), (true, length, _) in zip(read, LINE):
