@@ -438,11 +438,38 @@ mod tests {
         }
     }
 
-    /// One draw for all of a bar's tones, or for all of a song's pickups, would
-    /// keep every weight's share, yet play a bar's later notes all on one tone,
-    /// and pick up into every new chord or into none.
+    /// One draw for all of a beat's starts, a bar's tones or a song's pickups
+    /// would keep every chance and weight, yet strike all of a beat's places or
+    /// none, play a bar's later notes all on one tone, and pick up into every
+    /// new chord or into none.
     #[test]
-    fn each_later_note_and_each_figures_pickup_is_drawn() {
+    fn each_start_each_tone_and_each_figures_pickup_is_drawn() {
+        let starts = BassPart {
+            on_kick_p: always(0.5),
+            off_kick_p: always(0.5),
+            pickup_p: 0.0,
+            ..HIPHOP.writing.bass
+        };
+        let a_beat_is_struck_in_part = songs().any(|(style, seed)| {
+            let (s, h) = composed(style, seed);
+            let kicks = kick_steps(&s);
+            let struck: BTreeSet<usize> = (written(&starts, seed, &s, &h).into_iter())
+                .map(|(onset, _)| onset)
+                .collect();
+            // the downbeat has no draw
+            let (played, silent): (Vec<usize>, Vec<usize>) = (free_eighths(&kicks).into_iter())
+                .chain(kicks)
+                .filter(|onset| !onset.is_multiple_of(SIXTEENTHS_PER_BAR))
+                .partition(|onset| struck.contains(onset));
+            let beats = |places: Vec<usize>| -> BTreeSet<usize> {
+                places.iter().map(|onset| onset / STEPS_PER_BEAT).collect()
+            };
+            !beats(played).is_disjoint(&beats(silent))
+        });
+        assert!(
+            a_beat_is_struck_in_part,
+            "a beat's places are all struck or all silent"
+        );
         let tones = BassPart {
             on_kick_p: always(1.0),
             off_kick_p: always(1.0),

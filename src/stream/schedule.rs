@@ -2210,7 +2210,7 @@ mod tests {
         }
     }
 
-    /// A kick off the bar line, where no chord or root lands to mask the dip.
+    /// A kick off the bar line, where no chord lands to mask the dip.
     #[test]
     fn a_sidechained_lane_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
