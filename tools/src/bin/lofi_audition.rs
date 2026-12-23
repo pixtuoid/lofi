@@ -2,8 +2,8 @@
 //! `ab_judge.py` judges the COMPOSER, not one take. A take is the first
 //! `--songs` songs of a seed's run at one of pixtuoid's tiers, or under a named
 //! `--sweep` of control calls, through either engine (`batch::Engine`): a
-//! stream take carries its songs' side, the lanes', room's and plate's, on
-//! its two channels, a whole-lane one is dry and centred.
+//! stream take carries its songs' side, the lanes' and the plate's, on its
+//! two channels, a whole-lane one is dry and centred.
 
 use std::ffi::OsString;
 use std::fs::{self, File};

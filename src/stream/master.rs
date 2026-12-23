@@ -16,20 +16,20 @@ pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 /// but the lead's at the working tiers, and the pad's and drums' there to
 /// LOFI-BIBLE.md §3's stem shares. They say how a lane's level moves with the
 /// intensity. How loud a style sounds the lane is its recipe's
-/// [`Gains`](crate::synth::Gains), or the texture's
-/// [`TEXTURE_GAIN`](crate::synth::TEXTURE_GAIN).
+/// [`Gains`](crate::synth::Gains), or the level each of the crackle's pops
+/// ([`crackle_pop`](crate::synth::crackle_pop)) draws.
 fn tier_gains(lane: Lane) -> [f32; 3] {
     match lane {
         // the bed of an empty room, and under the beat at the working tiers
         Lane::Pad => [0.75, 0.45, 0.40],
-        // a melodic layer at every tier, as lofi tracks carry one (Fields-Meyer
-        // 2025, pp.117-118): under the comp, and a little more where "busy
-        // adds" (docs/phase0-ratification.md); the levels are opinion
+        // melody is one of a lofi track's layers (Fields-Meyer 2025, p.115);
+        // that it plays at every tier, and how loud, is opinion, but for more
+        // at Busy than at Moderate: "busy adds" (docs/phase0-ratification.md)
         Lane::Sparkle => [0.70, 0.50, 0.55],
         Lane::Comp => [0.0, 0.60, 0.70],
         Lane::Drums => [0.0, 0.65, 0.80],
-        // far past the Phase-0 ratification: at its ratified level the hiss
-        // and crackle were inaudible
+        // far past the Phase-0 ratification: at its ratified level the crackle
+        // was inaudible
         Lane::Texture => [0.78, 0.84, 0.78],
         // never 0, and rising where the pad's falls: the lane must hold up
         // once the drums, the comp and pixtuoid's typing enter
