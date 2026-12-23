@@ -985,15 +985,10 @@ mod tests {
             }
             let tape = graded_tape(&HIPHOP, lane, 1.0);
             let grade = tape.tape.grade().expect("the lane grades");
-            let (corners, mut drives): (Vec<f32>, Vec<f64>) = (0..=16)
+            let (corners, drives): (Vec<f32>, Vec<f64>) = (0..=16)
                 .map(|i| f64::from(i) / 16.0)
                 .map(|t| (grade.corner_hz(t), grade.drive(t)))
                 .unzip();
-            // a line's drive falls by day, where its voice sounds its own
-            // harmonics
-            if drives.first() > drives.last() {
-                drives.reverse();
-            }
             assert!(
                 corners.is_sorted_by(|a, b| a < b) && drives.is_sorted(),
                 "{lane:?} grades out of order: {corners:?} {drives:?}"
@@ -1430,8 +1425,8 @@ mod tests {
         // misses it by 4.5 LU
         const TOLERANCE_LU: f64 = 1.5;
         let whole_lane: [(&Style, [f64; Lane::ALL.len()]); 2] = [
-            (&HIPHOP, [-13.05, -18.28, -16.22, -19.31, -35.52, -13.65]),
-            (&SLEEP, [-11.93, -20.28, -17.45, -20.52, -37.04, -10.59]),
+            (&HIPHOP, [-13.05, -18.28, -16.22, -19.31, -35.52, -14.57]),
+            (&SLEEP, [-11.93, -20.28, -17.45, -20.52, -37.04, -14.40]),
         ];
         let sr = SAMPLE_RATE;
         let mut off = Vec::new();

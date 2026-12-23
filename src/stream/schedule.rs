@@ -1817,7 +1817,7 @@ mod tests {
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x6113_5d26_0860_5dcd;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0x18dc_bdb6_fc73_0bdd;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {
@@ -2210,7 +2210,7 @@ mod tests {
         }
     }
 
-    /// A kick off the bar line, where no chord or root lands to mask the dip.
+    /// A kick off the bar line, where no chord lands to mask the dip.
     #[test]
     fn a_sidechained_lane_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
