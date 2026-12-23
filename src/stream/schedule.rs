@@ -11,7 +11,7 @@ use super::plate::{self, Plate};
 use super::rain::{self, RAIN_RAMP_BARS};
 use super::ramp::{Ramp, Shape};
 use super::shifter::Shifter;
-use super::widener::{self, Widener};
+use super::widener::Widener;
 use super::{BLOCK, LANES};
 use crate::Controls;
 use crate::compose::{
@@ -807,11 +807,7 @@ impl Song {
                     *s += send * x;
                 }
             }
-            if let Some(width) = widener::width(lane) {
-                for (s, x) in spread.iter_mut().zip(buf.iter()) {
-                    *s += width * x;
-                }
-            }
+            self.widener.spread(lane, buf, spread);
         }
         // the side dips with its lanes: its widener rings far shorter than
         // the duck's release, so unlike the plate's tail it fills no dip in
@@ -1027,20 +1023,22 @@ mod tests {
         samples_at(run.playing().expect("a song plays").phrase_secs(), sr)
     }
 
-    /// The lanes' sum on frame `k` of `sums`, each at its `gain`, summed in
+    /// The lanes' sum on frame `k` of `sums`, each at its plate send, summed in
     /// `Lane::ALL` order, as a song sums them.
-    fn summed(gain: fn(Lane) -> Option<f64>, sums: &[Vec<f64>; LANES], k: usize) -> f64 {
+    fn sent(sums: &[Vec<f64>; LANES], k: usize) -> f64 {
         (Lane::ALL.iter().zip(sums))
-            .filter_map(|(&lane, sum)| gain(lane).map(|g| g * sum[k]))
+            .filter_map(|(&lane, sum)| plate::send(lane).map(|g| g * sum[k]))
             .fold(0.0, |s, x| s + x)
     }
 
-    /// The side a song's widener and shifter, built with it, play of `spread`.
-    fn turned(spread: &[f64], sr: u32) -> Vec<f64> {
-        let mut side = vec![0.0; spread.len()];
-        Widener::new(sr).process(spread, &mut side);
-        Shifter::new(sr).process(&mut side);
-        side
+    /// The widened lanes' sum over a block of `sums`, as `widener` spreads
+    /// each.
+    fn widened(widener: &mut Widener, sums: &[Vec<f64>; LANES]) -> Vec<f64> {
+        let mut spread = vec![0.0; sums[0].len()];
+        for (lane, sum) in Lane::ALL.into_iter().zip(sums) {
+            widener.spread(lane, sum, &mut spread);
+        }
+        spread
     }
 
     #[test]
@@ -1102,7 +1100,9 @@ mod tests {
                 assert_eq!(fades(*lane), !crackle, "{lane:?} at daylight {daylight}");
                 let chain = matches!(chain, Chain::Crackle { .. });
                 assert_eq!(chain, crackle, "{lane:?}'s chain");
-                assert_eq!(widener::width(*lane).is_none(), crackle, "{lane:?}'s side");
+                let mut spread = [0.0];
+                Widener::new(SAMPLE_RATE).spread(*lane, &[1.0], &mut spread);
+                assert_eq!(spread == [0.0], crackle, "{lane:?}'s side");
             }
         }
     }
@@ -1592,19 +1592,18 @@ mod tests {
         let mut run = Schedule::plain(seed, 0, sr);
         run.start_song_at(c, UNITY);
         let phrase = phrase_len(&run, sr);
-        let (mut spread, mut sent, mut side) = (Vec::new(), Vec::new(), Vec::new());
-        while side.len() < phrase {
-            run.play(BLOCK.min(phrase - side.len()));
-            let frames = 0..run.side().len();
-            spread.extend((frames.clone()).map(|k| summed(widener::width, run.sums(), k)));
-            sent.extend(frames.map(|k| summed(plate::send, run.sums(), k)));
-            side.extend_from_slice(run.side());
-        }
         // the same song's parts, unplayed
         let mut parts = plain_song(seed, 0, c, sr);
+        let (mut spread, mut send, mut side) = (Vec::new(), Vec::new(), Vec::new());
+        while side.len() < phrase {
+            run.play(BLOCK.min(phrase - side.len()));
+            spread.extend(widened(&mut parts.widener, run.sums()));
+            send.extend((0..run.side().len()).map(|k| sent(run.sums(), k)));
+            side.extend_from_slice(run.side());
+        }
         let (mut want, mut wet) = (vec![0.0; phrase], [Vec::new(), Vec::new()]);
         parts.widener.process(&spread, &mut want);
-        parts.plate_return.process(&sent, 0, true, &mut wet);
+        parts.plate_return.process(&send, 0, true, &mut wet);
         let mut plate_peak = 0.0f64;
         for (s, (l, r)) in want.iter_mut().zip(wet[0].iter().zip(&wet[1])) {
             let plate = (l - r) / 2.0;
@@ -2001,15 +2000,19 @@ mod tests {
             let end = kick + samples_at(0.05, sr);
             let (mut mid, mut side, mut spread) = (Vec::new(), Vec::new(), Vec::new());
             let (mut buses, mut buf) = (Buses::new(), Scratch::new());
+            let mut widener = Widener::new(sr);
             while mid.len() < end {
                 let n = BLOCK.min(end - mid.len());
                 buses.reset(n);
                 song.play(&mut buses, &mut buf, n);
                 mid.extend_from_slice(&buses.plates);
                 side.extend_from_slice(&buses.side);
-                spread.extend((0..n).map(|k| summed(widener::width, &buses.sums, k)));
+                spread.extend(widened(&mut widener, &buses.sums));
             }
-            for (s, lanes) in side.iter_mut().zip(turned(&spread, sr)) {
+            let mut lanes = vec![0.0; spread.len()];
+            widener.process(&spread, &mut lanes);
+            Shifter::new(sr).process(&mut lanes);
+            for (s, lanes) in side.iter_mut().zip(lanes) {
                 *s -= lanes;
             }
             ([mid, side], kick)
