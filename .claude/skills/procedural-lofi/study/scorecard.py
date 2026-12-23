@@ -27,7 +27,7 @@ the comp's, most where the two share a sound and a register, so a small gap on
 these rows is no evidence; and it picks a line whether or not a track has a
 lead. A drum's fall reads no longer than the window `analyze.py` reads it in, so
 where a quartile is that window, a take that reads it too is no evidence
-either, and no gap is.
+either, and a gap there gives its side and not its size.
 
 A row of two songs apart (`Apart`) reads every pair of a style's tracks, and
 every pair of our takes: a style whose songs vary as its playlist's do sits

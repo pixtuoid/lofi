@@ -47,9 +47,11 @@ HITS_READ = 32
 SOUND_FFT, SOUND_HOP = 512, 32
 # what sounds before a hit is read over this long
 BEFORE_LENGTH_S = 0.05
-# a hit adds at least this many times the power that sounds before it in its
-# voice's band, more than the hits `drum_hits` finds in steady noise do
-CLEAR_RISE = 2.0
+# a voice's hits add, at the median, at least this many times the power that
+# sounds before them in its band: `drum_hits` picks the moments a steady noise
+# rises, so the false kicks it finds in a rumble add up to 3.8 times that, where
+# the playlists' faintest voice adds 6.4
+CLEAR_RISE = 5.0
 DECAY_DB = 20.0
 PITCH = {
     "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6,
@@ -253,14 +255,15 @@ def drum_sound(drums, times, voices, levels, code, length_s):
     picks = picks[np.argsort(-levels[picks])][:HITS_READ]
     if picks.size < MIN_CLEAR_HITS:
         return None
-    rests = [power[:, first[i] - before : first[i]].mean(axis=1, keepdims=True) for i in picks]
-    added = np.median([power[:, first[i] : first[i] + length] - rest for i, rest in zip(picks, rests)], axis=0)
+    beds = [power[:, first[i] - before : first[i]].mean(axis=1, keepdims=True) for i in picks]
+    added = np.median([power[:, first[i] : first[i] + length] - bed for i, bed in zip(picks, beds)], axis=0)
     freqs = librosa.fft_frequencies(sr=SR, n_fft=SOUND_FFT)
     lo, hi = VOICE_BANDS[code]
     band = (freqs >= lo) & (freqs < hi)
-    in_band, rest = added[band].sum(axis=0), np.median([rest[band].sum() for rest in rests])
+    in_band = added[band].sum(axis=0)
     spectrum = np.maximum(added.sum(axis=1), 0)
-    if in_band.max() < CLEAR_RISE * rest or not spectrum.any():
+    # no spectrum is left where what sounds beside the hits ducks by more than they add
+    if in_band.max() < CLEAR_RISE * np.median([bed[band].sum() for bed in beds]) or not spectrum.any():
         return None
     level = librosa.power_to_db(in_band)
     top = int(level.argmax())

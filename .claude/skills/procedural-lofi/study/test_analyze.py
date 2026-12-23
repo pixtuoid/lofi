@@ -336,6 +336,18 @@ def false_hits_read_over(under, voice, length_s):
     return analyze.drum_sound(stem, times, np.full(times.size, voice), np.zeros(times.size), voice, length_s)
 
 
+def kicks_found_in_a_rumble():
+    """The hits `analyze.drum_hits` finds in steady brown noise, and what
+    `analyze.drum_sound` reads of its kicks."""
+    import numpy as np
+
+    white = np.random.default_rng(2).normal(0, 1, 60 * analyze.SR)
+    rumble = np.fft.irfft(np.fft.rfft(white) / np.maximum(np.fft.rfftfreq(white.size, 1 / analyze.SR), 20), white.size)
+    rumble = (0.1 * rumble / rumble.std()).astype(np.float32)
+    times, voices, levels = analyze.drum_hits(rumble)
+    return times, voices, analyze.drum_sound(rumble, times, voices, levels, analyze.KICK, analyze.KICK_LENGTH_S)
+
+
 class DrumSound(unittest.TestCase):
     def test_a_hat_reads_as_it_does_alone_over_what_its_stem_keeps_of_other_parts(self):
         import numpy as np
@@ -360,7 +372,12 @@ class DrumSound(unittest.TestCase):
         read = in_a_worker(drum_read_over, np.zeros_like, analyze.HAT, analyze.HAT_LENGTH_S, 1000)
         self.assertEqual(read["decay_ms"], analyze.HAT_LENGTH_S * 1000)
 
-    def test_a_hit_the_stem_does_not_rise_under_has_no_sound(self):
+    def test_the_kicks_found_in_a_rumble_have_no_sound(self):
+        times, voices, read = in_a_worker(kicks_found_in_a_rumble)
+        self.assertGreaterEqual((voices == analyze.KICK).sum(), analyze.MIN_CLEAR_HITS)
+        self.assertIsNone(read)
+
+    def test_a_time_where_nothing_strikes_has_no_sound(self):
         voices = {analyze.KICK: analyze.KICK_LENGTH_S, analyze.SNARE: analyze.SNARE_LENGTH_S, analyze.HAT: analyze.HAT_LENGTH_S}
         with pool(1) as workers:
             reads = [(under.__name__, voice, workers.submit(false_hits_read_over, under, voice, length_s)) for under in (noise, hum, pumped) for voice, length_s in voices.items()]
