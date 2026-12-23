@@ -273,8 +273,8 @@ fn a_song_draws_its_kit_inside_its_styles_spread() {
 }
 
 /// The seeds a drawn share is counted over, and the band its count keeps to
-/// about its mean, in binomial standard deviations: a biased or misplaced draw
-/// fails, an unlucky sample does not.
+/// about its mean, in standard deviations: a biased or misplaced draw fails, an
+/// unlucky sample does not.
 pub(super) const SHARE_SEEDS: u64 = 400;
 pub(super) const BAND_SIGMAS: f64 = 3.5;
 
