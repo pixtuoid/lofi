@@ -246,6 +246,7 @@ mod tests {
     use crate::dsp::{band_energy_share, centroid_hz};
     use crate::score;
     use crate::style::HIPHOP;
+    use crate::synth::SR;
     use crate::synth::voices::bass_note;
 
     #[test]
