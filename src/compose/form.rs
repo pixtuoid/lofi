@@ -435,10 +435,10 @@ const BASS_ENTRIES: [(isize, u32); 3] = [
     (HALF_PHRASE as isize, 20),
 ];
 
-/// How a song closes, each way with the playlists' tracks that do (R11). A kit
-/// that plays to within two bars of the end fades there in the band's row,
-/// over half a phrase (opinion). No stem says how the rest of those tracks
-/// end, so the archive.org corpus's ends split them.
+/// How a song closes, each way with the playlists' tracks that do (R11). Of the
+/// kits that play to within two bars of the end, those that fade there are the
+/// band's row, over half a phrase (opinion). No stem says how the others end,
+/// so the archive.org corpus's ends split them.
 const OUTRO_KINDS: [(Closing, u32); 4] = [
     (Closing::Keys, 119),
     (Closing::RingOut, 18),
@@ -451,8 +451,9 @@ const OUTRO_KINDS: [(Closing, u32); 4] = [
 const OUTRO_BARS: [(usize, u32); 2] = [(HALF_PHRASE, 66), (PHRASE_BARS, 53)];
 const OUTRO_EDGES: [(Option<Edge>, u32); 3] =
     [(Some(Edge::Fade), 75), (Some(Edge::Filter), 6), (None, 38)];
-/// The bass plays on with the keys with this chance: the playlists' tracks
-/// whose bass outlasts the kit, of those that hold one (R11).
+/// The bass plays on with the keys with this chance: of the playlists' tracks
+/// that end on their keys and hold a bass, those whose bass outlasts the kit
+/// (R11).
 const BASS_STAYS_P: f32 = 22.0 / 116.0;
 
 const RING_OUT_BARS: usize = RING_OUT.len();
@@ -468,8 +469,8 @@ fn rest_phrase(phrases: usize) -> usize {
     (phrases / 2).min(2)
 }
 
-/// A rest takes its whole phrase with this chance, or its first half: the
-/// playlists' long rests nearer a phrase than half of one, of them all (R11).
+/// A rest takes its whole phrase with this chance, or its first half: of the
+/// playlists' long rests, those that last six bars or more (R11).
 const WHOLE_REST_P: f32 = 57.0 / 105.0;
 
 /// A song low-passes the bar before its [`rest_phrase`] with this chance: the
@@ -718,10 +719,9 @@ mod tests {
         );
     }
 
-    /// Every way a song opens and closes: its keys at their own level or
-    /// through an edge, the band at once where it has no intro, or out through a
-    /// fade alone, and a chord that rings out or a last bar that stops through
-    /// none.
+    /// A song opens on its keys, at their own level or through an edge, or on
+    /// the band at once. It closes on its keys the same ways, on the band
+    /// through a fade, on a chord that rings out, or on a last bar that stops.
     #[test]
     fn a_song_opens_and_closes_each_way_the_tables_hold() {
         let (mut opens, mut closes) = (BTreeSet::new(), BTreeSet::new());
