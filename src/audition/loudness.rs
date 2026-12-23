@@ -5,7 +5,7 @@
 use std::f64::consts::PI;
 
 use crate::Frame;
-use crate::dsp::SAMPLE_RATE;
+use crate::dsp::{SAMPLE_RATE, gain_of_db};
 
 /// A second-order section, `[b0, b1, b2, a1, a2]` over `a0 = 1`.
 type Biquad = [f64; 5];
@@ -35,7 +35,7 @@ fn k_filter(sr: f64) -> [Biquad; 2] {
     const HIGHPASS_Q: f64 = 0.5003270373238773;
 
     let k = (PI * SHELF_HZ / sr).tan();
-    let vh = 10f64.powf(SHELF_GAIN_DB / 20.0);
+    let vh = gain_of_db(SHELF_GAIN_DB);
     let vb = vh.powf(SHELF_VB_EXPONENT);
     let a0 = 1.0 + k / SHELF_Q + k * k;
     let shelf = [
@@ -168,7 +168,7 @@ mod tests {
     const FULL_SCALE_LKFS: f64 = -3.01;
 
     fn amplitude_for(lkfs: f64) -> f64 {
-        10f64.powf((lkfs - FULL_SCALE_LKFS) / 20.0)
+        gain_of_db(lkfs - FULL_SCALE_LKFS)
     }
 
     fn sine_997_hz(n: usize, amplitude: impl Fn(usize) -> f64) -> Vec<f32> {

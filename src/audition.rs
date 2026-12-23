@@ -30,6 +30,11 @@ pub fn lane_noise(seed: u64) -> [crate::dsp::NoiseStream; Lane::ALL.len()] {
     Lane::ALL.map(|_| noise.fork())
 }
 
+/// `db` decibels as an amplitude gain, as the engine converts them.
+pub fn gain_of_db(db: f64) -> f64 {
+    crate::dsp::gain_of_db(db)
+}
+
 /// `score` as a room whose drums don't sound plays it.
 pub fn unbeaten(score: &Score) -> Score {
     score.unbeaten()

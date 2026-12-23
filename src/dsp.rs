@@ -35,6 +35,11 @@ pub(crate) fn flush(v: f64) -> f64 {
     if v.abs() < FLUSH_FLOOR { 0.0 } else { v }
 }
 
+/// `db` decibels as an amplitude gain.
+pub(crate) fn gain_of_db(db: f64) -> f64 {
+    10f64.powf(db / 20.0)
+}
+
 /// A noise burst, then `silence_secs` of zeros for a feedback state to decay
 /// over.
 #[cfg(test)]
