@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """How a track's form is read off its stems: `$J -I test_form.py`, $J the
-venv's Python as SKILL.md's GENERATOR loop step 5 gets it."""
+venv's Python as SKILL.md's "Judging a change" gets it."""
 
 import json
 import sys
