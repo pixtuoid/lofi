@@ -1,10 +1,10 @@
 //! A song's FORM: which layers strike in each bar of the window a song cuts
 //! from its tiled loop, which of its song's two comps plays there, and how its
-//! edges fade or filter. Its plan is one a listener can follow, the
-//! playlists' own (LOFI-BIBLE R11): the keys alone, the band, a rest two
-//! phrases in, the band back, the keys alone. The weights are their
-//! tracks' counts, but where a const or a style says otherwise; a layer only
-//! ever drops out over the loop, and a hand-off only picks which of its
+//! edges fade or filter. Its plan is one a listener can follow, the playlists'
+//! own (LOFI-BIBLE R11): the keys alone, the band, a rest two phrases in, or
+//! one in a three-phrase body, the band back, the keys alone. The weights are
+//! their tracks' counts, but where a const or a style says otherwise; a layer
+//! only ever drops out over the loop, and a hand-off only picks which of its
 //! score's comps plays, so a form adds nothing to the music.
 
 use std::fmt;
@@ -276,8 +276,8 @@ impl Form {
         self.intro_edge().is_some() || self.outro_edge().is_some() || self.dip
     }
 
-    /// The form a band with no beat plays: its intro's lead in, its outro as
-    /// drawn, its body whole, and no edge or dip. A rest and an edge move a
+    /// The form a band with no beat plays: the lead through its intro, its outro
+    /// as drawn, its body whole, and no edge or dip. A rest and an edge move a
     /// groove; with no beat they thin a band already without its kit. The
     /// judge's Empty takes heard an edge, and the drops an older body had, as
     /// worse, and the archive.org corpus as no closer (the figures are in the
@@ -660,9 +660,9 @@ mod tests {
         }
     }
 
-    /// The plan a listener follows: the kit enters with the body, once the
-    /// loop has come round it and the bass may rest, whichever do leaving and
-    /// returning together, and it plays the body out.
+    /// The plan a listener follows: the kit enters with the body, it and the
+    /// bass may rest two phrases in, or one in a three-phrase body, whichever
+    /// do leaving and returning together, and it plays the body out.
     #[test]
     fn the_kit_and_the_bass_enter_rest_and_return_on_the_songs_plan() {
         let mut rested = BTreeSet::new();
@@ -722,7 +722,7 @@ mod tests {
     /// through an edge, the band through a fade alone, and a chord that rings
     /// out or a last bar that stops through none.
     #[test]
-    fn a_song_opens_and_closes_each_way_the_playlists_do() {
+    fn a_song_opens_and_closes_each_way_r11_counts() {
         let (mut opens, mut closes) = (BTreeSet::new(), BTreeSet::new());
         for (_, form) in forms() {
             let [intro, _, outro] = form.parts();
@@ -758,9 +758,10 @@ mod tests {
     }
 
     /// The lead enters on a line: with the intro, with the body, or half a
-    /// phrase or a phrase into it, and after that it leaves only for the
-    /// rest's span. The comp plays the whole intro and body, handed to its
-    /// song's second comp for that span, or from it to the song's end.
+    /// phrase or a phrase into it, or where a rest it sits out from its entry
+    /// ends, and after that it leaves only for the rest's span. The comp plays
+    /// the whole intro and body, handed to its song's second comp for that
+    /// span, or from it to the song's end.
     #[test]
     fn the_lead_and_the_comp_move_on_the_bodys_lines() {
         let (mut with_intro, mut late, mut rests, mut handed, mut kept) = (0, 0, 0, 0, 0);
