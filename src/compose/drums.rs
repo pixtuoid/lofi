@@ -82,8 +82,8 @@ const KICK_ANEW_P: f32 = 0.5;
 /// was fitted at.
 const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 
-/// A 16th hat's gain under its off-eighths': LOFI-BIBLE §2's fill-16ths over
-/// its off-8ths, each range at its middle.
+/// An odd 16th's hat's gain under its off-eighths': LOFI-BIBLE §2's fill-16ths
+/// over its off-8ths, each range at its middle.
 const SIXTEENTH_SOFTER: f32 = 50.0 / 80.0;
 
 /// A straight song's swing, and a swung one's, as [`swing_delay`] reads them:
@@ -251,6 +251,7 @@ mod tests {
         HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_BEAT, SIXTEENTHS_PER_BAR, SNARE_JITTER,
         STEPS_PER_BEAT,
     };
+    use crate::dsp::NoiseStream;
     use crate::style::{HIPHOP, SLEEP, STYLES};
 
     /// The songs each share is read over.
@@ -327,8 +328,13 @@ mod tests {
         let hat_bars = hits(score, HATS);
         for ((snares, kick_bar), hat_bar) in (snare_bars.iter().zip(&kick_bars)).zip(&hat_bars) {
             let snare = snares[0].1;
+            let first = if on_an_off_eighth(&(hat_bar[0].0 / score.beat_s())) {
+                OFF_BEAT
+            } else {
+                0
+            };
             for (i, (_, gain)) in hat_bar.iter().enumerate() {
-                let step = i * SIXTEENTHS_PER_BAR / hat_bar.len();
+                let step = first + i * SIXTEENTHS_PER_BAR / hat_bar.len();
                 hats[step % STEPS_PER_BEAT].push(gain / snare);
             }
             for (i, (_, gain)) in kick_bar.iter().enumerate() {
@@ -365,7 +371,7 @@ mod tests {
                     );
                 }
                 let (beats, off_beats) = (&hats[0], &hats[OFF_BEAT]);
-                if !off_beats.is_empty() {
+                if !beats.is_empty() && !off_beats.is_empty() {
                     let (beats, off_beats) = (range(beats), range(off_beats));
                     louder[0] += u32::from(beats.0 > off_beats.1);
                     louder[1] += u32::from(off_beats.0 > beats.1);
@@ -502,6 +508,38 @@ mod tests {
             ]) {
                 let ours = f64::from(songs) / SONGS as f64;
                 assert_as_often_as_the_tracks(&format!("{style:?} {name}"), ours, [n, of]);
+            }
+        }
+    }
+
+    /// The tracks' kick figures that strike each 16th, of 244 and of 84, a
+    /// figure for each bar of four. A song's first bar is read at the 16ths its
+    /// snare leaves free, but for the downbeat, which it always strikes.
+    #[test]
+    fn a_songs_kick_strikes_each_16th_as_often_as_the_tracks() {
+        for (style, of, tracks) in [
+            (
+                &HIPHOP,
+                244,
+                [229, 4, 25, 20, 5, 2, 37, 20, 39, 22, 150, 11, 4, 7, 9, 26],
+            ),
+            (
+                &SLEEP,
+                84,
+                [80, 0, 6, 6, 1, 0, 13, 1, 5, 0, 44, 2, 1, 5, 8, 8],
+            ),
+        ] {
+            let grooves: Vec<_> = (0..SONGS)
+                .map(|seed| style.writing.drums.groove(&mut NoiseStream::new(seed)))
+                .collect();
+            for (step, n) in tracks.into_iter().enumerate().skip(1) {
+                let free: Vec<bool> = (grooves.iter())
+                    .filter(|groove| !groove.snares.contains(&step))
+                    .map(|groove| groove.kicks[0][step])
+                    .collect();
+                let struck = free.iter().filter(|&&kick| kick).count();
+                let ours = struck as f64 / free.len() as f64;
+                assert_as_often_as_the_tracks(&format!("{style:?} 16th {step}"), ours, [n, of]);
             }
         }
     }
