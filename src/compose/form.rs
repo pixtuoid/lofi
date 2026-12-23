@@ -611,6 +611,8 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use crate::compose::{band, compose, fnv1a};
     use crate::style::{HIPHOP, SLEEP, STYLES, Style};
@@ -635,11 +637,7 @@ mod tests {
     }
 
     /// Runs `(first, len)` of `bars` where `out` holds, within `range`.
-    fn runs(
-        form: &Form,
-        range: std::ops::Range<usize>,
-        out: impl Fn(&Plays) -> bool,
-    ) -> Vec<(usize, usize)> {
+    fn runs(form: &Form, range: Range<usize>, out: impl Fn(&Plays) -> bool) -> Vec<(usize, usize)> {
         let mut runs: Vec<(usize, usize)> = Vec::new();
         for bar in range {
             if out(form.plays(bar)) {
@@ -701,8 +699,8 @@ mod tests {
     /// returning together, and it plays the body out.
     #[test]
     fn the_kit_and_the_bass_enter_rest_and_return_on_the_songs_plan() {
-        let mut rested = std::collections::BTreeSet::new();
-        let mut bass_enters = std::collections::BTreeSet::new();
+        let mut rested = BTreeSet::new();
+        let mut bass_enters = BTreeSet::new();
         for (name, form) in forms() {
             let [intro, body, outro] = form.parts();
             let out = |layer: Layer, bars: Range<usize>| runs(&form, bars, |p| !p.has(layer));
@@ -720,8 +718,14 @@ mod tests {
             bass_enters.insert(enters.cmp(&body.start));
             let kit = out(Layer::Drums, body.clone());
             let bass = out(Layer::Bass, enters.max(body.start)..body.end);
+            let place = rest_bars(&form);
+            let rounds = if form.phrases > 3 { 2 } else { 1 };
+            assert_eq!(
+                place.start - body.start,
+                rounds * GEN_LOOP_BARS,
+                "the band plays the loop round {rounds} before it rests: {name}"
+            );
             for &(first, len) in kit.iter().chain(&bass) {
-                let place = rest_bars(&form);
                 assert_eq!(first, place.start, "a rest off its place: {name}");
                 assert!(
                     [HALF_PHRASE, PHRASE_BARS].contains(&len),
@@ -745,6 +749,45 @@ mod tests {
             bass_enters.len(),
             3,
             "an entry no bass makes: {bass_enters:?}"
+        );
+    }
+
+    /// Every way a song opens and closes: its keys at their own level or
+    /// through an edge, the band through a fade alone, and a chord that rings
+    /// out or a last bar that stops through none.
+    #[test]
+    fn a_song_opens_and_closes_each_way_the_playlists_do() {
+        let (mut opens, mut closes) = (BTreeSet::new(), BTreeSet::new());
+        for (_, form) in forms() {
+            let [intro, _, outro] = form.parts();
+            if !intro.is_empty() {
+                opens.insert(format!("{:?}", form.entry()));
+            }
+            let plays = if form.rings_out() {
+                "a chord"
+            } else if outro.is_empty() {
+                "nothing"
+            } else if form.plays(outro.start).has(Layer::Drums) {
+                "the band"
+            } else {
+                "the keys"
+            };
+            closes.insert(format!("{plays}, {:?}", form.exit()));
+        }
+        assert!(
+            opens.iter().eq(["None", "Some(Fade)", "Some(Filter)"]),
+            "{opens:?}"
+        );
+        assert!(
+            closes.iter().eq([
+                "a chord, None",
+                "nothing, None",
+                "the band, Some(Fade)",
+                "the keys, None",
+                "the keys, Some(Fade)",
+                "the keys, Some(Filter)",
+            ]),
+            "{closes:?}"
         );
     }
 

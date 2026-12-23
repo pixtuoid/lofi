@@ -19,7 +19,9 @@ use anyhow::ensure;
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, Parser};
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{self, Lane, Stems, channels, fold, gated_lufs, mono_lufs};
+use pixtuoid_lofi::audition::{
+    self, Lane, STYLES, Score, Stems, channels, fold, gated_lufs, mono_lufs,
+};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Engine, WholeSong, lane_gains, spelled};
 
@@ -27,8 +29,9 @@ use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percent
 
 const SR: f64 = SAMPLE_RATE as f64;
 
-/// `LOFI-BIBLE.md`'s MEASURED tempo, printed as a guard rail beside the take's.
-const BPM_RAIL: [f64; 2] = [68.0, 90.0];
+/// `LOFI-BIBLE.md`'s MEASURED tempo of each of [`STYLES`], printed as a guard
+/// rail beside the take's.
+const BPM_RAILS: [[f64; 2]; STYLES.len()] = [[62.0, 85.0], [56.0, 76.0]];
 
 /// The seam ratio's reference: this quantile of the lane's own second
 /// differences (opinion).
@@ -123,7 +126,7 @@ fn measure(batch: &Batch) {
             println!(
                 "{} seed {seed}: {}; lead {}, comp {}, loop {:.2} s; song {:.1} s: {}",
                 batch.group_name(),
-                rail(f64::from(score.bpm()), BPM_RAIL, " bpm"),
+                rail(f64::from(score.bpm()), bpm_rail(&score), " bpm"),
                 score.lead_instrument_name(),
                 batch::comp_names(&score),
                 loop_len as f64 / SR,
@@ -352,6 +355,12 @@ fn band_label((lo, hi): (f64, f64)) -> String {
     }
 }
 
+/// The [`BPM_RAILS`] of the style `score` is written in.
+fn bpm_rail(score: &Score) -> [f64; 2] {
+    let style = (STYLES.iter()).position(|&(name, _)| name == score.style_name());
+    BPM_RAILS[style.expect("a score's style is one of STYLES")]
+}
+
 /// `value` beside its guard rail and which side of it the value sits on.
 fn rail(value: f64, [lo, hi]: [f64; 2], unit: &str) -> String {
     let side = if value < lo {
@@ -530,15 +539,19 @@ mod tests {
     }
 
     #[test]
-    fn the_tempo_rail_is_lofi_bibles_row() {
+    fn each_styles_tempo_rail_is_lofi_bibles_row() {
         let bible =
             include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
-        let [lo, hi] = BPM_RAIL;
-        let rail = format!("BPM: {lo}–{hi} (MEASURED");
-        assert!(
-            bible.contains(&rail),
-            "LOFI-BIBLE.md no longer reads {rail:?}"
-        );
+        for ((style, daylight), [lo, hi]) in STYLES.into_iter().zip(BPM_RAILS) {
+            let rail = format!("BPM, {style}: {lo}–{hi} (MEASURED");
+            assert!(
+                bible.contains(&rail),
+                "LOFI-BIBLE.md no longer reads {rail:?}"
+            );
+            let controls = pixtuoid_lofi::Controls::default().with_daylight(daylight);
+            let score = audition::song_score(0, 0, controls);
+            assert_eq!(bpm_rail(&score), [lo, hi], "{style}");
+        }
     }
 
     #[test]

@@ -78,9 +78,7 @@ pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     writing: Writing {
         harmony: HarmonyStyle { major_share: 0.8 },
-        // what LOFI-BIBLE's measured tempo leaves of the middle 80% of its
-        // playlist's, 61-86
-        bpm: Spread::between(68.0, 86.0),
+        bpm: Spread::between(62.0, 85.0),
         lead: LeadStyle {
             lo: 65,
             hi: 81,
@@ -246,9 +244,7 @@ pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     writing: Writing {
         harmony: HarmonyStyle { major_share: 0.42 },
-        // what LOFI-BIBLE's measured tempo leaves of the middle 80% of its
-        // playlist's, 58-81
-        bpm: Spread::between(68.0, 81.0),
+        bpm: Spread::between(56.0, 76.0),
         lead: LeadStyle {
             lo: 60,
             hi: 79,
