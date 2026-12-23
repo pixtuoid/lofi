@@ -1232,6 +1232,94 @@ mod tests {
         assert!(off.is_empty(), "the song clock slipped: {off:#?}");
     }
 
+    /// A sweep at frame `n` is on the line between the points either side of
+    /// `n`'s block, or of the segment's start if it starts within that block.
+    #[test]
+    fn a_sweep_runs_straight_between_its_points() {
+        let block = COEFF_BLOCK;
+        // shutting, held, then opening from halfway through a block
+        let sweep = Sweep::new(vec![
+            (4 * block, 1.0),
+            (12 * block, 0.25),
+            (20 * block + block / 2, 0.25),
+            (36 * block + block / 2, 0.75),
+        ]);
+        for (n, want) in [
+            (0, 1.0),
+            (4 * block, 1.0),
+            (8 * block, 0.625),
+            (9 * block - 1, 0.625),
+            (12 * block, 0.25),
+            (16 * block, 0.25),
+            (21 * block - 1, 0.25),
+            (28 * block, 0.25 + 0.5 * 7.5 / 16.0),
+            (36 * block + block / 2, 0.75),
+            (40 * block, 0.75),
+        ] {
+            assert_eq!(sweep.at(n), want, "at frame {n}");
+        }
+    }
+
+    /// The drums' presence holds from a latch to the next, so each kick takes
+    /// its own step's, and one on a step's end the next step's.
+    #[test]
+    fn a_duck_dips_under_the_kicks_that_sounded() {
+        // the last two overlap
+        let kicks = [0, 1000, 2000, 2050];
+        let mut duck = Duck::new(&kicks, -6.0, 0.01, 0.1, 1000);
+        for (end, drums_present) in [(1000, true), (2000, false), (3000, true)] {
+            duck.reach(end, drums_present);
+        }
+        let floor = gain_of_db(-6.0);
+        for n in 0..3000 {
+            let want: f64 = ([0, 2000, 2050].into_iter())
+                .filter(|&kick| kick <= n)
+                .map(|kick| sidechain_gain(n - kick, floor, 10, 100))
+                .product();
+            assert_eq!(duck.gain(n), want, "at frame {n}");
+        }
+    }
+
+    /// Two songs' beds cross at one power, the next rising from silence as the
+    /// last falls past its song's end, and a bed holds in between.
+    #[test]
+    fn two_songs_beds_cross_at_one_power() {
+        let len = samples_at(60.0, SAMPLE_RATE);
+        let room = Room::new(len, &[], [1.0, 1.0], NoiseStream::new(1), SAMPLE_RATE);
+        assert_eq!(room.crossfade_gain(0), 0.0, "the bed enters on a step");
+        for n in 0..room.crossfade {
+            let (enters, leaves) = (room.crossfade_gain(n), room.crossfade_gain(len + n));
+            let power = enters.powi(2) + leaves.powi(2);
+            assert!((power - 1.0).abs() < 1e-12, "frame {n}: {power}");
+        }
+        for n in [room.crossfade, len / 2, len] {
+            assert_eq!(room.crossfade_gain(n), 1.0, "at frame {n}");
+        }
+    }
+
+    /// A kick the drums left before ducks neither the bed nor its side.
+    #[test]
+    fn a_bed_dips_under_no_kick_after_the_drums_leave() {
+        let sr = SAMPLE_RATE;
+        let [kick, leave, late, len] = [1.0, 2.0, 3.0, 4.0].map(|s| samples_at(s, sr));
+        let play = |kicks: &[usize]| -> Vec<f64> {
+            let mut room = Room::new(len, kicks, [1.0, 1.0], NoiseStream::new(1), sr);
+            let (mut noise, mut work) = (NoiseStream::new(2), Vec::new());
+            let (mut out, mut buf) = (Vec::new(), Vec::new());
+            for from in (0..len).step_by(BLOCK) {
+                buf.clear();
+                buf.resize(BLOCK.min(len - from), 0.0);
+                room.process(&mut buf, from, &mut noise, from < leave, &mut work);
+                out.extend(buf.iter().chain(&room.side.out));
+            }
+            out
+        };
+        assert!(
+            play(&[kick, late]) == play(&[kick]),
+            "the bed ducked under a kick no drum sounded"
+        );
+    }
+
     #[test]
     fn the_rooms_side_hisses_apart_from_its_bed() {
         let sr = SAMPLE_RATE;
