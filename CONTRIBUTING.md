@@ -78,7 +78,7 @@ If your instrument is for the sleepy style, put `--style sleep` at the end of ev
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 12 --engine whole --solo sparkle
    ```
 
-5. **[Run the tests](#send-it-to-us).** `every_seed_composes_the_score_it_did` will usually fail, because some songs now choose your instrument. Its message says what to do. If a test about loudness or level fails, your instrument plays much louder or softer than the others, so set that right in its sound first, and save the `after` songs again.
+5. **[Run the tests](#send-it-to-us).** `every_seed_composes_the_score_it_did` will usually fail, because some songs now choose your instrument. Its message says what to do. If a test about loudness or level fails, your instrument plays much louder or softer than the others, so set that right in its sound first.
 6. **Check the balance.** A new instrument can make the tune louder or softer in the mix than it was, and the tests only catch a big change. So run the same `--pins` command again, this time into `audio-demos/after.txt`, and compare the `sparkle` line under your style's `staging`. The comment on `staging` in `src/style.rs` says how to follow a move. If you aren't sure, leave it as it is and tell us.
 
 ### If it plays the chords
@@ -110,7 +110,7 @@ Then open a pull request, with one change in it. [GitHub's guide](https://docs.g
 git remote set-url origin https://github.com/YOUR-NAME/lofi
 ```
 
-In the pull request, tell us what it changes and why, and which seeds show it best. If it changes the sound, attach a song from before and the same one from after. GitHub takes audio files [up to 25 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files), and the wav of a whole song is usually bigger, so make an mp3 of each. [ffmpeg](https://ffmpeg.org/) does it, with the name of your song in place of `SONG`:
+In the pull request, tell us what it changes and why, and which seeds show it best. If it changes the sound, attach a song from before and the same one from after, saved again if you have changed anything since. GitHub takes audio files [up to 25 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files), and the wav of a whole song is usually bigger, so make an mp3 of each. [ffmpeg](https://ffmpeg.org/) does it, with the name of your song in place of `SONG`:
 
 ```sh
 ffmpeg -i audio-demos/before/SONG.wav audio-demos/before.mp3
