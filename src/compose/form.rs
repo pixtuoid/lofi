@@ -437,8 +437,8 @@ const BASS_ENTRIES: [(isize, u32); 3] = [
 
 /// How a song closes, each way with the playlists' tracks that do (R11). A kit
 /// that plays to within two bars of the end fades there in 15 tracks, the
-/// band's row, over half a phrase (opinion). No stem says how the other 22 end, so the archive.org corpus's
-/// ends split them, 18 ringing out to 4 cold.
+/// band's row, over half a phrase (opinion). No stem says how the other 22
+/// end, so the archive.org corpus's ends split them, 18 ringing out to 4 cold.
 const OUTRO_KINDS: [(Closing, u32); 4] = [
     (Closing::Keys, 119),
     (Closing::RingOut, 18),
