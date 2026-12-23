@@ -181,10 +181,10 @@ impl BassPart {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
 
     use super::super::tests::{BAND_SIGMAS, SHARE_SEEDS, SWEEP, pcs, songs};
-    use super::super::{Harmony, Score, compose, composed};
+    use super::super::{DrumKind, Harmony, Score, compose, composed};
     use super::*;
     use crate::style::{HIPHOP, SLEEP, STYLES};
 
@@ -438,53 +438,69 @@ mod tests {
         }
     }
 
-    /// One draw for all of a beat's starts, a bar's tones or a song's pickups
-    /// would keep every chance and weight, yet strike all of a beat's places or
-    /// none, play a bar's later notes all on one tone, and pick up into every
-    /// new chord or into none.
+    /// Two of a bar's 16ths that shared a draw would keep every chance and
+    /// weight, yet strike together or not at all, or both play the root or both
+    /// leave it.
     #[test]
-    fn each_start_each_tone_and_each_figures_pickup_is_drawn() {
-        let starts = BassPart {
+    fn each_16th_draws_its_own_start_and_its_own_tone() {
+        let part = BassPart {
             on_kick_p: always(0.5),
-            off_kick_p: always(0.5),
+            tone_p: 0.5,
             pickup_p: 0.0,
             ..HIPHOP.writing.bass
         };
-        let a_beat_is_struck_in_part = songs().any(|(style, seed)| {
-            let (s, h) = composed(style, seed);
-            let kicks = kick_steps(&s);
-            let struck: BTreeSet<usize> = (written(&starts, seed, &s, &h).into_iter())
-                .map(|(onset, _)| onset)
+        // the pairs of a bar's 16ths some bar strikes the first of alone, and
+        // those some bar plays the first of on the root and the second off it
+        let (mut alone, mut parted) = (BTreeSet::new(), BTreeSet::new());
+        for seed in 0..SHARE_SEEDS {
+            let (mut s, h) = composed(&HIPHOP, seed);
+            let step_s = s.beat_s() * SIXTEENTH_BEATS;
+            s.drums = (0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR)
+                .map(|step| Hit {
+                    at: step as f32 * step_s,
+                    kind: DrumKind::Kick,
+                    gain: 1.0,
+                })
                 .collect();
-            // the downbeat has no draw
-            let (played, silent): (Vec<usize>, Vec<usize>) = (free_eighths(&kicks).into_iter())
-                .chain(kicks)
-                .filter(|onset| !onset.is_multiple_of(SIXTEENTHS_PER_BAR))
-                .partition(|onset| struck.contains(onset));
-            let beats = |places: Vec<usize>| -> BTreeSet<usize> {
-                places.iter().map(|onset| onset / STEPS_PER_BEAT).collect()
-            };
-            !beats(played).is_disjoint(&beats(silent))
-        });
-        assert!(
-            a_beat_is_struck_in_part,
-            "a beat's places are all struck or all silent"
-        );
-        let tones = BassPart {
-            on_kick_p: always(1.0),
-            off_kick_p: always(1.0),
-            tone_p: 0.5,
-            ..HIPHOP.writing.bass
-        };
-        let a_bar_moves = songs().any(|(style, seed)| {
-            let (s, h) = composed(style, seed);
-            let line = written(&tones, seed, &s, &h);
-            (0..GEN_LOOP_BARS).any(|bar| {
-                let later = figure_in(&line, &h, bar).into_iter().skip(1);
-                later.map(|(_, tone)| tone).collect::<BTreeSet<_>>().len() > 1
-            })
-        });
-        assert!(a_bar_moves, "a bar's later notes all play one tone");
+            let line: BTreeMap<usize, u8> = written(&part, seed, &s, &h).into_iter().collect();
+            for (bar, chord) in h.bars.iter().enumerate() {
+                let root = bass_pitch(chord.root_pc);
+                let on_root = |step: usize| {
+                    (line.get(&(bar * SIXTEENTHS_PER_BAR + step))).map(|&midi| midi == root)
+                };
+                for (a, b) in later_pairs() {
+                    match (on_root(a), on_root(b)) {
+                        (Some(_), None) => _ = alone.insert((a, b)),
+                        (Some(true), Some(false)) => _ = parted.insert((a, b)),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        for (a, b) in later_pairs() {
+            assert!(
+                alone.contains(&(a, b)),
+                "16th {a} never strikes without {b}"
+            );
+            assert!(
+                parted.contains(&(a, b)),
+                "16th {a} never plays the root under another tone on {b}"
+            );
+        }
+    }
+
+    /// Every two of a bar's 16ths after its downbeat, in either order.
+    fn later_pairs() -> impl Iterator<Item = (usize, usize)> {
+        let later = 1..SIXTEENTHS_PER_BAR;
+        (later.clone())
+            .flat_map(move |a| later.clone().map(move |b| (a, b)))
+            .filter(|(a, b)| a != b)
+    }
+
+    /// One draw for all of a song's figures would keep the pickups' share, yet
+    /// pick up into every new chord or into none.
+    #[test]
+    fn each_figure_draws_its_own_pickup() {
         let pickups = BassPart {
             on_kick_p: always(0.0),
             off_kick_p: always(0.0),
