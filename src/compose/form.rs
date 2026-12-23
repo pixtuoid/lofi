@@ -739,7 +739,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::compose::{assert_songs_hold, band, compose};
+    use crate::compose::{assert_golden, band, compose};
     use crate::style::{HIPHOP, SLEEP, STYLES};
 
     /// How many seeds the sweeps here take.
@@ -1172,7 +1172,7 @@ mod tests {
             words.extend([edge(form.entry()), edge(form.exit())]);
             words.push(form.dip().map_or(u64::MAX, |d| d as u64));
         }
-        assert_songs_hold(words, FORM_GOLDEN, "FORM_GOLDEN");
+        assert_golden(words, FORM_GOLDEN);
     }
 
     const FORM_GOLDEN: u64 = 0x8af4_3995_11d9_be82;

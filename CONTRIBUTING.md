@@ -23,8 +23,14 @@ First [play it on your computer](README.md#play-it-on-your-computer). Then:
    cargo run --release -p pixtuoid-lofi-play -- --seed 7
    ```
 
-2. Change something. An easy first one is the tempo: in `src/style.rs`, find `bpm` under `HIPHOP` and make both numbers larger.
-3. Run the same command again, and listen for the difference.
+2. Before you change anything, save two songs, so that you can put the old and the new side by side:
+
+   ```sh
+   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 2 --start 7 --out audio-demos/before
+   ```
+
+3. Change something. An easy first one is the tempo: in `src/style.rs`, find `bpm` under `HIPHOP` and make both numbers larger.
+4. Run the first command again, and listen for the difference.
 
 A song is made in [layers](README.md#how-a-song-is-made), and each has its place in the code:
 
@@ -43,10 +49,10 @@ When you know what you want to change but not what it is called, [this table](.c
 
 An instrument is a function that works out the sound of one note. Start with one that plays the tune, since one that plays the chords takes [a little more](#if-it-plays-the-chords).
 
-Before you change anything, write down how loud each part is now. You'll compare with it in step 6:
+Before you change anything, save how loud each part is now. You'll compare with it in step 6:
 
 ```sh
-cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins > before.txt
+cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins > target/before.txt
 ```
 
 1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played, and how many numbers make a second of sound, and it returns those numbers. Start from how the real thing makes its sound, then tune it by ear. Beside each number you choose, say where it comes from: a measurement, a paper, or your own ear.
@@ -58,16 +64,18 @@ cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins > before
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6
    ```
 
-   If you added it to the sleepy style, put `--style sleep` at the end. If none of the six has it, ask for more songs.
+   If none of the six has it, ask for more songs.
 
-   To hear the tune with nothing else playing, which this tool calls `sparkle`:
+   To hear the tune, which this tool calls `sparkle`, with nothing else playing:
 
    ```sh
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6 --engine whole --solo sparkle
    ```
 
-5. **[Run the tests](#send-it-to-us).** `every_seed_composes_the_score_it_did` will usually fail, because some songs now choose your instrument. Its message says what to do.
-6. **Check the balance.** A new instrument can make the tune louder or softer in the mix than it was. No test fails when it does, so run the command from before you started again, into `after.txt`, and compare the `sparkle` line under your style's `staging`. The comment on `staging` in `src/style.rs` says how to follow a move. If you aren't sure, leave it as it is and tell us.
+   If you added it to the sleepy style, put `--style sleep` at the end of both.
+
+5. **[Run the tests](#send-it-to-us).** `every_seed_composes_the_score_it_did` will usually fail, because some songs now choose your instrument. Its message says what to do. If a test about loudness or level fails, your instrument plays much louder or softer than the others, so set that right in its sound first.
+6. **Check the balance.** A new instrument can make the tune louder or softer in the mix than it was, and the tests only catch a big change. So run the same `--pins` command again, this time into `target/after.txt`, and compare the `sparkle` line under your style's `staging`. The comment on `staging` in `src/style.rs` says how to follow a move. If you aren't sure, leave it as it is and tell us.
 
 ### If it plays the chords
 
@@ -76,7 +84,7 @@ The chords play under the tune for most of a song, and often pass from one instr
 - In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompPart`: the instrument, and how its part is written.
 - `CompPart::Keys` plays any instrument the way the electric piano is played. For a way of playing of its own, copy `src/compose/piano.rs`, add a `mod` line for your file beside the others in `src/compose.rs`, and add your part to `CompPart` there. The compiler then asks you for the rest.
 - Set how loud it is with a constant beside its sound, as `PIANO_LEVEL` does, so that it plays as loud as the first one in the style's list. `every_comp_part_plays_as_loud_as_its_pools_first` checks it.
-- In step 4, look for it under `comp`, which lists a song's two chord instruments in the order they play. `--solo comp` plays only the first of them alone.
+- In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays only the first.
 - In step 5, `a_plain_form_plays_every_cue_where_it_did` can fail too, for the same reason.
 - In step 6, compare the `comp` line.
 
@@ -86,11 +94,11 @@ First let Rust's tools tidy the code and point out mistakes, then run the tests.
 
 ```sh
 cargo fmt --all
-cargo clippy --workspace --all-targets
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 ```
 
-Some tests hold what the songs play, so they fail when you change it. If that is what you meant, their message says what to do.
+Some tests hold what the songs play, so they fail when you change it. If that is what you meant, their message says what to do. If another test fails and you can't tell why, send your change anyway and tell us.
 
 Then open a pull request [from your own fork](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork), with one change in it. Tell us what it changes and why, and which seeds show it best. If it changes the sound, attach a song from before and the same one from after. GitHub takes wav and mp3 files [up to 25 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files), so save a longer wav as an mp3.
 

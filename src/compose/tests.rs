@@ -1003,7 +1003,7 @@ fn a_seeded_groove_lays_every_hit_where_it_did() {
         let kicks = hits.iter().filter(|hit| hit.kind == DrumKind::Kick);
         words.extend(kicks.map(|hit| hit.at.to_bits()));
     }
-    assert_songs_hold(words.into_iter().map(u64::from), GOLDEN, "GOLDEN");
+    assert_golden(words.into_iter().map(u64::from), GOLDEN);
 }
 
 const GOLDEN: u64 = 0xf07e_5f74_f00f_fbfc;
@@ -1054,7 +1054,7 @@ fn every_seed_composes_the_score_it_did() {
             words.extend(notes(&second.notes));
         }
     }
-    assert_songs_hold(words, EVERY_SEED_GOLDEN, "EVERY_SEED_GOLDEN");
+    assert_golden(words, EVERY_SEED_GOLDEN);
 }
 
 const EVERY_SEED_GOLDEN: u64 = 0x968e_3182_0c11_3cc2;

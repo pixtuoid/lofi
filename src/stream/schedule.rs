@@ -1043,7 +1043,7 @@ pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::compose::{PHRASE_BARS, assert_songs_hold, spans_a_form};
+    use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
 
@@ -1840,7 +1840,7 @@ mod tests {
                 }
             }
         }
-        assert_songs_hold(words, PLAIN_FRAMES_GOLDEN, "PLAIN_FRAMES_GOLDEN");
+        assert_golden(words, PLAIN_FRAMES_GOLDEN);
     }
 
     /// The index of `lane` in [`Lane::ALL`].
