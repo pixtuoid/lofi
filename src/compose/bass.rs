@@ -282,13 +282,13 @@ mod tests {
     }
 
     /// A bass that read one chance for the other would sound on more of the
-    /// eighths no kick is near than of its kicks, where the tracks' sounds on
-    /// more of its kicks.
+    /// eighths no kick is near than of its kicks, where the tracks' basses sound
+    /// on more of their kicks.
     #[test]
     fn a_bass_starts_its_notes_by_its_kicks() {
         for style in STYLES {
             let bass = &style.writing.bass;
-            // a kick off the downbeat and an eighth away from any: how many
+            // a kick off the downbeat and an eighth no kick is near: how many
             // there are, and how many have a note
             let mut counts = [(bass.on_kick_p, 0u32, 0u32), (bass.off_kick_p, 0, 0)];
             for seed in 0..SHARE_SEEDS {
@@ -501,6 +501,30 @@ mod tests {
         (later.clone())
             .flat_map(move |a| later.clone().map(move |b| (a, b)))
             .filter(|(a, b)| a != b)
+    }
+
+    /// A pickup in a bar whose chord stays would leave that chord to lead into
+    /// it again.
+    #[test]
+    fn a_bass_picks_up_into_every_new_chord_and_no_other() {
+        let part = BassPart {
+            on_kick_p: always(0.0),
+            off_kick_p: always(0.0),
+            pickup_p: 1.0,
+            ..HIPHOP.writing.bass
+        };
+        let mut staying = 0;
+        for seed in 0..SHARE_SEEDS {
+            let (s, h) = composed(&HIPHOP, seed);
+            let line = written(&part, seed, &s, &h);
+            for bar in 0..GEN_LOOP_BARS {
+                let last = bar * SIXTEENTHS_PER_BAR + PICKUP_STEP;
+                let picks_up = line.iter().any(|&(onset, _)| onset == last);
+                assert_eq!(picks_up, moves_on(&h, bar), "seed {seed}: bar {bar}");
+                staying += u32::from(!picks_up);
+            }
+        }
+        assert!(staying > 0, "no chord stays for a second bar");
     }
 
     /// A note of the old chord struck after a pickup would take back the chord
