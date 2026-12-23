@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The bass's and the lead's readings against lines whose notes are known, each
-played here, and what is counted over a track's bars against notes and hits laid
-on known beats: `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
+played here, the tempo a known pulse reads at under its style's prior, and what
+is counted over a track's bars against notes and hits laid on known beats:
+`test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
@@ -246,7 +247,7 @@ def tempo_of_four_on_the_floor(style):
     drums = played([((at, 0.2, 36), 0.5) for at in kicks], {1: 1.0}, 41, analyze.SR).astype(np.float32)
     halved = SimpleNamespace(File2Beats=lambda **_: lambda _: (kicks[::2], kicks[::8]))
     with mock.patch.dict(sys.modules, {"beat_this": SimpleNamespace(), "beat_this.inference": halved}):
-        return analyze.beat_grid(None, drums, kicks, np.full(kicks.size, analyze.KICK), analyze.prior_of(style))[1]
+        return analyze.beat_grid(None, drums, kicks, np.full(kicks.size, analyze.KICK), analyze.prior_bpm_of(style))[1]
 
 
 class BeatGrid(unittest.TestCase):

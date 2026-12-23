@@ -52,10 +52,10 @@ TEMPO_AGREES = 0.08
 # is the one that agreed most with the hand hints it replaced, as the commit
 # that set it records
 PRIOR_BPM = 77.0
-# a style whose tracks that centre reads at a half or two thirds of their tempo,
-# centred on their median instead, timed apart from this study
-STYLE_PRIOR_BPM = {"house": 121.0}
 PRIOR_OCTAVES = 0.5
+# a style whose tracks that centre reads at a half or two thirds of their tempo,
+# centred on their median instead, as the commit that set it records
+STYLE_PRIOR_BPM = {"house": 121.0}
 # Krumhansl & Kessler's key profiles
 MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
@@ -153,7 +153,7 @@ def drum_hits(drums):
     return rows[:, 0], rows[:, 1].astype(int), rows[:, 2]
 
 
-def prior_of(style):
+def prior_bpm_of(style):
     """The BPM the tempo prior of `style`'s beat grids is centred on."""
     return STYLE_PRIOR_BPM.get(style, PRIOR_BPM)
 
@@ -477,7 +477,7 @@ def main(directory, style, prefix):
     split_id, stems = indexed(directory)
     keys = picked(stems, prefix)
     with pool(WORKERS) as workers:
-        futures = [workers.submit(one, key, stems[key], split_id, prior_of(style)) for key in keys]
+        futures = [workers.submit(one, key, stems[key], split_id, prior_bpm_of(style)) for key in keys]
         rows = []
         for f in futures:
             try:
@@ -486,7 +486,8 @@ def main(directory, style, prefix):
             except Exception as e:
                 rows.append(e)
     good = [r for r in rows if isinstance(r, dict)]
-    print(f"{len(good)} of {len(keys)} analysed")
+    # most of a playlist overruled is a prior centred off its style's tempo
+    print(f"{len(good)} of {len(keys)} analysed, Beat This! overruled on {sum(r['grid_from'] == 'form' for r in good)}")
     for key, row in zip(keys, rows):
         if not isinstance(row, dict):
             print("failed:", key, repr(row)[:ERROR_CHARS])
