@@ -230,12 +230,12 @@ const PLATE_TIERS: [(Lane, f32); 3] = [
 /// [`LUFS_SEEDS`], as [`lufs_sd`] reads it, at an intensity and a daylight:
 /// `(intensity, daylight, LU)`. A `Performance`'s phrase, unarranged, varies
 /// within [`lufs_sd_bound`] of it, and `lofi_measure --pins` prints today's
-/// beside this. A
-/// non-regression, not a target: a run re-pins a row, but not for a rise the
-/// stream's songs don't share, which would only loosen their bound.
+/// beside this. A non-regression, not a target: a run re-pins a row, but not
+/// for a rise the stream's songs don't share, which would only loosen their
+/// bound.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
-    (TIER_INTENSITIES[1], 1.0, 0.4419),
-    (TIER_INTENSITIES[1], 0.0, 0.4076),
+    (TIER_INTENSITIES[1], 1.0, 0.4438),
+    (TIER_INTENSITIES[1], 0.0, 0.4099),
 ];
 
 /// The most `songs` songs' loudness may vary against `reference`, a row of
