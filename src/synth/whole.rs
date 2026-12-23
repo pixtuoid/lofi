@@ -4,7 +4,7 @@ use super::recipe::{PadTone, Part, Recipe, part};
 use super::voices::{chord, drum_hit};
 use super::{NoteVoice, SR, n_samples, place, samples_at};
 use crate::compose::kicks;
-use crate::compose::{Chair, Hit, Kit, Lane, Note, Score};
+use crate::compose::{Chair, Hit, Kit, Lane, Note, Score, Spread};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, gain_of_db, lowpass, white_noise_gain};
 
 /// Scales `buf` to peak at `peak`, and returns the gain it applied.
@@ -29,21 +29,20 @@ pub struct Staged {
 /// How often the vinyl's crackle pops a second, on average.
 pub(crate) const CRACKLE_POPS_PER_SEC: f32 = 0.18;
 
-/// The span each pop draws its length and its level from, evenly, and how fast
-/// its noise falls, a second.
-const POP_S: (f32, f32) = (0.003, 0.007);
-const POP_LEVEL: (f32, f32) = (0.056, 0.168);
+/// What each pop draws its length and its level from, and how fast its noise
+/// falls, a second.
+const POP_S: Spread = Spread::between(0.003, 0.007);
+const POP_LEVEL: Spread = Spread::between(0.056, 0.168);
 const POP_DECAY: f32 = 800.0;
 
 /// One vinyl-crackle pop at `sr`, at its level.
 pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
-    let within = |(lo, hi): (f32, f32), share: f32| lo + (hi - lo) * share;
-    let len = samples_at(within(POP_S, rng.unit()), sr);
+    let len = samples_at(POP_S.draw(rng), sr);
     let white = white_noise_gain(sr);
     let mut pop: Vec<f32> = (0..len)
         .map(|i| rng.norm() * white * (-(i as f32 / sr as f32) * POP_DECAY).exp())
         .collect();
-    let level = within(POP_LEVEL, rng.unit());
+    let level = POP_LEVEL.draw(rng);
     pop.iter_mut().for_each(|v| *v *= level);
     pop
 }
@@ -54,7 +53,7 @@ pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
 pub(super) fn crackle(secs: f32, rng: &mut NoiseStream) -> Vec<f32> {
     let mut buf = vec![0.0; n_samples(secs)];
     for _ in 0..(secs * CRACKLE_POPS_PER_SEC) as usize {
-        let at = rng.unit() * (secs - POP_S.1);
+        let at = rng.unit() * (secs - POP_S.hi());
         place(&mut buf, &crackle_pop(rng, SAMPLE_RATE), at, 1.0);
     }
     buf
