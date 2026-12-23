@@ -22,7 +22,7 @@ reach the step that needs it. This file is the map.
 
 A sampled lofi loop is: (a) a licensing liability, (b) heavy to bundle, and (c) audibly
 repetitive — the brain catches a loop seam on its 3rd or 4th pass (LOFI-BIBLE's
-anti-repetition row cites the measurements). Synthesizing it solves all three:
+anti-repetition row names the sources). Synthesizing it solves all three:
 
 - **Legal**: you measure a reference to get target numbers (this band has 55% of the power,
   the centroid sits at 150 Hz) and never keep or ship its bytes; what ships is your own
@@ -175,14 +175,15 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | harmony vocabulary         | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
-| a style's tempo, harmony (`HarmonyStyle`: major, split bars, triads), lead register and density, comping, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones, staging | `style.rs`: the `HIPHOP` / `SLEEP` records |
+| a style's tempo, harmony (`HarmonyStyle`: major, split bars, triads), lead register and density, comping, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones and levels | `style.rs`: the `HIPHOP` / `SLEEP` records |
+| one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
 | the guitar's part (hand shapes, strum, pick) | `compose::guitar`'s rules and consts; its strum share and chances: `style.rs` |
 | the piano's part (the left hand's shell, the right hand's reach) | `compose::piano`'s rules and consts; its fills: `style.rs` |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums' part (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; its shares, chances and gains: `style.rs`'s `DrumPart`s |
 | the bass's part (figures, tones, pickups, register, velocity) | `compose::bass`' consts; its chances and lag: `style.rs`'s `BassPart`s |
-| room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
-| lane gains, mix level      | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
+| the room tone's crackle density, its level | `synth`'s `CRACKLE_POPS_PER_SEC`; `TEXTURE_GAIN` (one knob each, both beds) |
+| each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB`; `stream::shifter::SHIFT_HZ` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |

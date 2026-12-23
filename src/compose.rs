@@ -305,12 +305,6 @@ impl Score {
         self.style.name
     }
 
-    /// `lane`'s fixed gains `[in, out]` in the stream, which stand in for the
-    /// whole-lane render's peak normalizations.
-    pub fn staging(&self, lane: Lane) -> [f64; 2] {
-        self.style.staging[lane as usize]
-    }
-
     /// The key's tonic pitch class: the major tonic, or over a minor loop
     /// its relative minor's.
     pub fn tonic_pc(&self) -> u8 {
@@ -1113,42 +1107,7 @@ pub(crate) fn compose(style: &'static Style, seed: u64) -> Score {
 /// The score `seed` composes in `style`, and the harmony it is written over,
 /// whose roots and key the score's voices don't read.
 fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
-    composed_with(style, seed, comp_parts(style, seed))
-}
-
-/// The parts `seed`'s comps draw in `style`, by weight: the first's, then
-/// another instrument's of the rest, or the first's again where the pool
-/// holds one instrument.
-fn comp_parts(style: &Style, seed: u64) -> [CompPart; Chair::ALL.len()] {
-    let (mut rng, pool) = (Stage::CompPart.stream(seed), style.writing.comp);
-    let (first, u) = (kind(rng.unit(), pool), rng.unit());
-    let rest: Vec<(CompPart, u32)> = (pool.iter().copied())
-        .filter(|&(part, _)| part.instrument() != first.instrument())
-        .collect();
-    [
-        first,
-        if rest.is_empty() {
-            first
-        } else {
-            kind(u, &rest)
-        },
-    ]
-}
-
-/// The score `seed` composes in `style`, its first comp playing `part`
-/// whichever its style would draw.
-#[cfg(test)]
-pub(crate) fn compose_with(style: &'static Style, seed: u64, part: CompPart) -> Score {
-    let [_, second] = comp_parts(style, seed);
-    composed_with(style, seed, [part, second]).0
-}
-
-/// [`composed`], its comps playing `parts` whichever its style would draw.
-fn composed_with(
-    style: &'static Style,
-    seed: u64,
-    parts: [CompPart; Chair::ALL.len()],
-) -> (Score, Harmony) {
+    let parts = comp_parts(style, seed);
     let writing = &style.writing;
     let stream = |stage: Stage| stage.stream(seed);
     let harmony = Harmony::draw(&mut stream(Stage::Harmony), &writing.harmony);
@@ -1192,6 +1151,25 @@ fn composed_with(
         tonic_pc: harmony.tonic_pc,
     };
     (score, harmony)
+}
+
+/// The parts `seed`'s comps draw in `style`, by weight: the first's, then
+/// another instrument's of the rest, or the first's again where the pool
+/// holds one instrument.
+fn comp_parts(style: &Style, seed: u64) -> [CompPart; Chair::ALL.len()] {
+    let (mut rng, pool) = (Stage::CompPart.stream(seed), style.writing.comp);
+    let (first, u) = (kind(rng.unit(), pool), rng.unit());
+    let rest: Vec<(CompPart, u32)> = (pool.iter().copied())
+        .filter(|&(part, _)| part.instrument() != first.instrument())
+        .collect();
+    [
+        first,
+        if rest.is_empty() {
+            first
+        } else {
+            kind(u, &rest)
+        },
+    ]
 }
 
 /// Asserts that `words`, a record of what the songs play, still hash to

@@ -395,8 +395,8 @@ const TUNING_MIN_FRAC: f32 = 0.1;
 /// added the guitar holds the fit).
 const GUITAR_CAB_HZ: f32 = 550.0;
 const GUITAR_CAB_ORDER: usize = 2;
-/// The guitar's level, which puts its part, over a style's songs, as loud as
-/// the keys part.
+/// The guitar's level: its part, as first written, sounded as loud as the
+/// keys' over a style's songs (the PR that added the guitar).
 const GUITAR_LEVEL: f32 = 2.25;
 /// The pick's [`note_noise`] seed, the guitar's own.
 const GUITAR_PICK_SEED: u64 = 0x4755_4954;
@@ -624,7 +624,8 @@ const PIANO_UNISON_CENTS: f32 = 2.0;
 /// How long before its note's end the damper falls on the strings, which it
 /// has stopped by then (opinion).
 const PIANO_DAMPER_S: f32 = 0.1;
-/// The piano's level, which puts its part as loud as the keys part on the EP.
+/// The piano's level: its part, as first written, sounded as loud as the keys'
+/// on the EP (the PR that added the piano).
 const PIANO_LEVEL: f32 = 0.84;
 
 /// A piano note, as the force its strings put on their bridge: their
@@ -734,8 +735,8 @@ const BASS_DECAY_PER_HZ: f32 = 0.005;
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
 /// Each partial starts at zero, not at its peak as a [`Partial`] does, since
 /// at their peaks the harmonics line up at the top of every period, raising
-/// the lane's crest so far that its whole-lane loudness would need a peak
-/// past full scale. Its soft attack lets the kick keep the transient.
+/// the lane's crest so far that it would peak past full scale as loud as it
+/// plays. Its soft attack lets the kick keep the transient.
 pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
@@ -897,8 +898,8 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
 }
 
 /// A pad's chord voice: how long a chord rings past its hold, its notes'
-/// attack, each note's later by a step, their release, the 2nd and 3rd
-/// harmonics' weights, and the voice's gain at [`GAIN_NOTES`] notes.
+/// attack, each note's later by a step, their release, and the 2nd and 3rd
+/// harmonics' weights.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ChordTone {
     pub(crate) ring_s: f32,
@@ -907,20 +908,12 @@ pub(crate) struct ChordTone {
     pub(crate) release_s: f32,
     pub(crate) h2: f32,
     pub(crate) h3: f32,
-    pub(crate) gain: f32,
 }
 
-/// How many notes a [`ChordTone`]'s gain is set at: a chord's with its 7th.
-const GAIN_NOTES: f32 = 4.0;
-
-/// One pad chord in `tone`, its `notes` held `dur_s` and their ring, as loud
-/// however many they are: at equal power, as SuperCollider's `Splay` levels its
-/// channels by default ("maintain equal power, keeping overall loudness the
-/// same", <https://doc.sccode.org/Classes/Splay.html>).
+/// One pad chord in `tone`, its `notes` held `dur_s` and their ring.
 pub(super) fn chord(tone: ChordTone, notes: &[u8], dur_s: f32, sr: u32) -> Vec<f32> {
     let tau = std::f32::consts::TAU;
     let nd = samples_at(dur_s + tone.ring_s, sr);
-    let gain = tone.gain * (GAIN_NOTES / notes.len() as f32).sqrt();
     let mut sig = vec![0.0f32; nd];
     for (i, &m) in notes.iter().enumerate() {
         let f = midi_freq(f32::from(m));
@@ -935,7 +928,7 @@ pub(super) fn chord(tone: ChordTone, notes: &[u8], dur_s: f32, sr: u32) -> Vec<f
             let partials = (tau * f * t).sin()
                 + tone.h2 * (tau * 2.0 * f * t).sin()
                 + tone.h3 * (tau * 3.0 * f * t).sin();
-            *slot += partials * env(j) * gain;
+            *slot += partials * env(j);
         }
     }
     sig
@@ -1501,17 +1494,18 @@ mod tests {
         );
     }
 
-    /// A triad whose notes each sounded as loud as a 7th chord's would play a
-    /// quieter pad: songs would part in loudness by their triads, and a song of
-    /// both kinds would step at each change.
+    /// A chord's notes each sound as loud whatever others it holds
+    /// ([`Gains`](super::super::recipe::Gains)), so a triad plays under a
+    /// chord with its 7th: evened, it read farther from hiphop's playlist
+    /// (#83).
     #[test]
-    fn a_triad_sounds_as_loud_as_a_chord_with_its_7th() {
+    fn a_triad_sounds_under_a_chord_with_its_7th() {
         let notes = [48, 52, 55, 59];
         for style in crate::style::STYLES {
             let [triad, seventh] = [&notes[..3], &notes[..]]
                 .map(|notes| mean_square_db(&chord(style.sound.chord, notes, 2.0, SAMPLE_RATE)));
-            let step = triad - seventh;
-            assert!(step.abs() < AUDIBLE_STEP_DB, "{style:?}: {step:.2} dB");
+            let under = seventh - triad;
+            assert!(under > AUDIBLE_STEP_DB, "{style:?}: {under:.2} dB");
         }
     }
 

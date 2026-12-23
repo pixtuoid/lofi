@@ -7,6 +7,8 @@ use std::ops::Range;
 
 mod loudness;
 
+#[cfg(test)]
+pub(crate) use loudness::loudest_lufs;
 pub use loudness::{channels, fold, gated_lufs, mono_lufs};
 
 pub use crate::compose::Lane;
@@ -14,7 +16,7 @@ pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
 pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
-pub use crate::synth::{Staged, render_lane, samples_at, staged_lane};
+pub use crate::synth::{render_lane, samples_at};
 
 use crate::style::{HIPHOP, SLEEP};
 
@@ -212,11 +214,6 @@ pub const TARGET_LUFS: f64 = -16.0;
 /// song.
 pub const LUFS_SEEDS: Range<u64> = 0..24;
 
-/// The seeds `lofi_measure --pins` takes the stream's staging over, each
-/// seed's first song: a texture bed's peak, which its gain follows, is its
-/// loudest few pops, so fewer seeds' median wanders with them.
-pub const STAGING_SEEDS: Range<u64> = 0..256;
-
 /// The seeds the plate's sends were measured over, each seed's first song.
 const PLATE_SEEDS: Range<u64> = 0..6;
 
@@ -231,14 +228,14 @@ const PLATE_TIERS: [(Lane, f32); 3] = [
 
 /// How much the whole-lane mix's gated loudness varied across
 /// [`LUFS_SEEDS`], as [`lufs_sd`] reads it, at an intensity and a daylight:
-/// `(intensity, daylight, LU)`. What lofi played before it streamed, which a
-/// `Performance`'s phrase, unarranged, varies no more than: `lofi_measure
-/// --pins` prints it beside this. A non-regression, not a target: a run
-/// re-pins a row, but not for a rise the stream's songs don't share, which
-/// would only loosen their bound.
+/// `(intensity, daylight, LU)`. A `Performance`'s phrase, unarranged, varies
+/// within [`lufs_sd_bound`] of it, and `lofi_measure --pins` prints today's
+/// beside this. A
+/// non-regression, not a target: a run re-pins a row, but not for a rise the
+/// stream's songs don't share, which would only loosen their bound.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
-    (TIER_INTENSITIES[1], 1.0, 0.5158),
-    (TIER_INTENSITIES[1], 0.0, 0.2768),
+    (TIER_INTENSITIES[1], 1.0, 0.4419),
+    (TIER_INTENSITIES[1], 0.0, 0.4076),
 ];
 
 /// The most `songs` songs' loudness may vary against `reference`, a row of
