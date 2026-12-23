@@ -40,7 +40,7 @@ A song is made in [layers](README.md#how-a-song-is-made), and each has its place
 | 1 · Instruments: how each one sounds | `src/synth/voices.rs` |
 | 2 · Playing: the beat, the bass line, how the chords are played | `src/compose.rs`, and a file of its own in `src/compose/` for an instrument that has one |
 | 3 · Chords and melody | `src/compose.rs` |
-| 4 · The song: how it begins and ends, and who plays when | `src/compose/form.rs` |
+| 4 · The song: how it begins and ends, and who plays when | `src/compose/form.rs`, and how long each style's songs are and who rests in them under `form` in `src/style.rs` |
 | 5 · The style: tempo, which instruments, how much of each | `src/style.rs` |
 | The mix: balance, echo and stereo | `src/stream/` |
 

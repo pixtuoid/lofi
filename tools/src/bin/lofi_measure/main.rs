@@ -569,15 +569,16 @@ mod tests {
                 slowest = slowest.min(f64::from(score.bpm()));
                 fastest = fastest.max(f64::from(score.bpm()));
             }
-            for says in [
-                format!("BPM, {style}: {lo}–{hi} (MEASURED"),
-                format!("{style} draws {slowest}–{fastest}"),
-            ] {
-                assert!(
-                    bible.contains(&says),
-                    "LOFI-BIBLE.md no longer reads {says:?}"
-                );
-            }
+            let rail = format!("BPM, {style}: {lo}–{hi} (MEASURED");
+            assert!(
+                bible.contains(&rail),
+                "LOFI-BIBLE.md no longer reads {rail:?}"
+            );
+            let draws = format!("{style} draws {slowest}–{fastest}");
+            assert!(
+                bible.contains(&draws),
+                "{style}'s songs play at other tempos now: if you meant that, make LOFI-BIBLE.md's BPM row read {draws:?}"
+            );
         }
     }
 

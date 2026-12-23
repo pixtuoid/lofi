@@ -140,7 +140,7 @@ struct End {
 }
 
 impl End {
-    /// `bars` bars through `edge`, which none have.
+    /// `bars` bars through `edge`, or no bars and no edge.
     fn new(bars: usize, edge: Option<Edge>) -> Self {
         Self {
             bars,
@@ -513,7 +513,7 @@ const HAND_KEPT_P: f32 = 0.5;
 pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let mut rng = Stage::Form.stream(seed);
     let intro_bars = kind(rng.unit(), &INTRO_BARS);
-    let entry = kind(rng.unit(), style.intro_edges);
+    let intro_edge = kind(rng.unit(), style.intro_edges);
     let bass_entry = kind(rng.unit(), &BASS_ENTRIES);
     let phrases = kind(rng.unit(), style.phrases);
     let resting = kind(rng.unit(), style.rests);
@@ -521,7 +521,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let dip = chance(&mut rng, DIP_P);
     let closing = kind(rng.unit(), &OUTRO_KINDS);
     let outro_bars = kind(rng.unit(), &OUTRO_BARS);
-    let exit = kind(rng.unit(), &OUTRO_EDGES);
+    let outro_edge = kind(rng.unit(), &OUTRO_EDGES);
     let bass_stays = chance(&mut rng, BASS_STAYS_P);
     let lead_entry = kind(rng.unit(), style.lead_entries);
     let lead_rests = chance(&mut rng, style.lead_rest_p);
@@ -554,7 +554,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
         Closing::Keys => {
             let keys = Plays::KEYS.with(Layer::Bass, bass_stays);
             plays.resize(body.end + outro_bars, keys);
-            Outro::Ends(End::new(outro_bars, exit))
+            Outro::Ends(End::new(outro_bars, outro_edge))
         }
         Closing::RingOut => {
             plays.extend(RING_OUT);
@@ -572,7 +572,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
             bar.chair = Chair::Second;
         }
     }
-    Form::new(End::new(intro_bars, entry), phrases, outro, dip, plays)
+    Form::new(End::new(intro_bars, intro_edge), phrases, outro, dip, plays)
 }
 
 #[cfg(test)]
