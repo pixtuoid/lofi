@@ -2379,7 +2379,7 @@ mod tests {
     #[test]
     fn a_filtered_outro_shuts_the_music_lanes_evenly_to_the_songs_end() {
         let c = Controls::default();
-        let seed = seed_where(|f| f.exit() == Some(Edge::Filter));
+        let seed = seed_where(c, |f| f.exit() == Some(Edge::Filter));
         let mut song = Song::new(seed, 0, c, SAMPLE_RATE);
         let [_, _, outro] = song.window.parts.clone();
         let path = corners(&mut song, outro.end + COEFF_BLOCK, c);
