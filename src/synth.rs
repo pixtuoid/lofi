@@ -63,13 +63,13 @@ mod recipe;
 mod voices;
 mod whole;
 
-pub(crate) use recipe::{Bed, Gains, PadTone, Part, Recipe, Sound, part};
+pub(crate) use recipe::{Gains, PadTone, Part, Recipe, Sound, part};
 pub(crate) use voices::ChordTone;
 pub use whole::render_lane;
 pub(crate) use whole::{
-    CRACKLE_POPS_PER_SEC, DRIVE, DUCK_DB, DUCK_RELEASE_S, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ,
-    HISS_LEVEL, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TEXTURE_GAIN,
-    TILT_HZ, TILT_LIFT, WARPS, crackle_pop, sidechain_gain, sidechained,
+    CRACKLE_POPS_PER_SEC, DRIVE, HEAD_BUMP_HZ, HEAD_BUMP_MIX, ROLLOFF_HZ, SIDECHAIN_ATTACK_S,
+    SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT, WARPS, crackle_pop, sidechain_gain,
+    sidechained,
 };
 
 #[cfg(test)]
@@ -82,10 +82,10 @@ pub(crate) const AUDIBLE_STEP_DB: f64 = 1.0;
 #[cfg(test)]
 mod tests {
     use super::frozen::{
-        night_comp, night_drums, night_pad, night_sparkle, night_texture, stem_comp, stem_drums,
-        stem_pad, stem_sparkle,
+        night_comp, night_drums, night_pad, night_sparkle, stem_comp, stem_drums, stem_pad,
+        stem_sparkle,
     };
-    use super::whole::texture_bed;
+    use super::whole::crackle;
     use super::{env_ar, place, samples_at};
     use crate::dsp::NoiseStream;
 
@@ -115,7 +115,7 @@ mod tests {
     fn every_buffer_is_finite() {
         let mut rng = NoiseStream::new(9);
         for (name, buf) in [
-            ("texture", texture_bed(&mut rng)),
+            ("texture", crackle(60.0, &mut rng)),
             ("pad", stem_pad()),
             ("sparkle", stem_sparkle()),
             ("comp", stem_comp()),
@@ -124,7 +124,6 @@ mod tests {
             ("night_sparkle", night_sparkle()),
             ("night_comp", night_comp()),
             ("night_drums", night_drums(&mut rng)),
-            ("night_texture", night_texture(&mut rng)),
             // The 8 day2/day3 take-stems are checked in
             // `day_take_stems_match_the_ratified_fingerprints`; rebuilding them
             // here would be a duplicate synthesis pass.

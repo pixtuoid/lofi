@@ -3,24 +3,22 @@
 //! song's chains start at rest on its first frame, so how it sounds never
 //! depends on the songs before it.
 
-use std::f64::consts::{FRAC_PI_2, TAU};
+use std::f64::consts::TAU;
 use std::ops::Range;
 
-use super::BLOCK;
 use super::delay::DelayLine;
-use super::hiss::Hiss;
-use super::onepole::Tilt;
 use super::rain;
 use super::ramp::{Ramp, Shape};
 use crate::Controls;
 use crate::compose::{Chair, Lane, Score};
 use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
-use crate::dsp::{NoiseStream, gain_of_db};
+use crate::dsp::gain_of_db;
+use crate::dsp::onepole::Tilt;
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
-    DRIVE, DUCK_DB, DUCK_RELEASE_S, Gains, HEAD_BUMP_HZ, HEAD_BUMP_MIX, HISS_HZ, HISS_LEVEL,
-    PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TEXTURE_GAIN,
-    TILT_HZ, TILT_LIFT, WARPS, part, samples_at, sidechain_gain, sidechained,
+    DRIVE, Gains, HEAD_BUMP_HZ, HEAD_BUMP_MIX, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S,
+    SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT, WARPS, part, samples_at, sidechain_gain,
+    sidechained,
 };
 
 /// The order of each slope that stands in for a whole-lane brickwall.
@@ -47,48 +45,35 @@ fn next_block(n: usize, end: usize) -> usize {
 /// roll-off around 800 Hz" (Organised Sound 27(1), 2022, §3.1).
 pub(crate) const FILTERED_HZ: f32 = 800.0;
 
-/// How long a song's texture bed crossfades into the next song's, so its
-/// hiss doesn't cut off mid-wave, a click at every seam. The length is
-/// opinion: no measurement or LISTEN set it.
-const BED_CROSSFADE_S: f32 = 0.03;
-
 /// One lane's chain for one song, from the song's first frame.
 #[derive(Debug)]
 pub(crate) enum Chain {
-    Tape(Tape),
-    Room(Room),
+    Tape(Box<Tape>),
+    /// The tilt alone: the crackle is the record's own noise, not the music on
+    /// it, so no tape plays it and no kick ducks it, and a pop holds its level.
+    Crackle(Tilt),
 }
 
 impl Chain {
-    /// `lane`'s chain in a song of `score`'s `len` frames long at `sr`,
-    /// picked by its [`part`] as `render_lane` picks its whole-lane core, at
-    /// the gains its part names, the texture's room at [`TEXTURE_GAIN`],
-    /// playing under `automation` from its first frame; the sidechained lanes
-    /// and a breathing texture duck under each onset in `kicks`, and the
-    /// texture's room forks its side's noise from `noise`.
+    /// `lane`'s chain in a song of `score`'s at `sr`, picked by its [`part`]
+    /// as `render_lane` picks its whole-lane core, at the gains its part
+    /// names, playing under `automation` from its first frame; the sidechained
+    /// lanes duck under each onset in `kicks`.
     pub(crate) fn new(
         score: &Score,
         lane: Lane,
-        len: usize,
         kicks: &[usize],
         automation: &Automation,
-        noise: &mut NoiseStream,
         sr: u32,
     ) -> Self {
         // a chain reads its lane's recipe, which no chair moves
         let part = part(score, lane, Chair::First);
         let darkens = rain::darkens(lane);
-        let duck = sidechained(lane).then(|| {
-            Duck::new(
-                kicks,
-                SIDECHAIN_DB,
-                SIDECHAIN_ATTACK_S,
-                SIDECHAIN_RELEASE_S,
-                sr,
-            )
-        });
+        let duck = sidechained(lane).then(|| Duck::new(kicks, sr));
         let tape = |own, pad, gains, duck| {
-            Self::Tape(Tape::new(own, pad, darkens, gains, duck, automation, sr))
+            Self::Tape(Box::new(Tape::new(
+                own, pad, darkens, gains, duck, automation, sr,
+            )))
         };
         match part {
             Part::Chords { sound, .. } => {
@@ -111,29 +96,20 @@ impl Chain {
                     duck,
                 )
             }
-            Part::Bed { .. } => {
-                let kicks = if part.ducks().is_empty() { &[] } else { kicks };
-                Self::Room(Room::new(len, kicks, noise.fork(), sr))
-            }
+            Part::Crackle => Self::Crackle(Tilt::new(TILT_HZ, f64::from(TILT_LIFT), sr)),
         }
     }
 
     /// Whether the lane's colour grades with the daylight.
     #[cfg(test)]
     pub(crate) fn grades(&self) -> bool {
-        matches!(
-            self,
-            Self::Tape(Tape {
-                own: Tone::Graded(_),
-                ..
-            })
-        )
+        matches!(self, Self::Tape(tape) if matches!(tape.own, Tone::Graded(_)))
     }
 
     /// Whether rain darkens the lane's tilt.
     #[cfg(test)]
     pub(crate) fn darkens(&self) -> bool {
-        matches!(self, Self::Tape(Tape { darkens: true, .. }))
+        matches!(self, Self::Tape(tape) if tape.darkens)
     }
 
     /// The corner the lane's tone is tuned to, if it has one.
@@ -141,44 +117,32 @@ impl Chain {
     pub(crate) fn tuned_hz(&self) -> Option<f32> {
         match self {
             Self::Tape(tape) => Some(tape.tuned),
-            Self::Room(_) => None,
+            Self::Crackle(_) => None,
         }
     }
 
     /// Plays the lane's frames from song frame `from` in place, under
-    /// `automation`, working in `work`; the texture draws its hiss from
-    /// `noise`; a lane that ducks does so under the kicks in them if
-    /// `drums_present`.
+    /// `automation`, working in `work`; a lane that ducks does so under the
+    /// kicks in them if `drums_present`.
     pub(crate) fn process(
         &mut self,
         buf: &mut [f64],
         from: usize,
         automation: &Automation,
-        noise: &mut NoiseStream,
         drums_present: bool,
         work: &mut Vec<f64>,
     ) {
         match self {
             Self::Tape(tape) => tape.process(buf, from, automation, drums_present, work),
-            Self::Room(room) => room.process(buf, from, noise, drums_present, work),
+            Self::Crackle(tilt) => tilt.process(buf),
         }
     }
 
-    /// The lane's own side over the frames it last played: the room's, a
-    /// tape's none, its sources mono.
-    pub(crate) fn side(&self) -> &[f64] {
-        match self {
-            Self::Tape(_) => &[],
-            Self::Room(room) => &room.side.out,
-        }
-    }
-
-    /// Whether silence in from song frame `at` on plays exact silence out,
-    /// for good.
-    pub(crate) fn at_rest(&self, at: usize) -> bool {
+    /// Whether silence in plays exact silence out, for good.
+    pub(crate) fn at_rest(&self) -> bool {
         match self {
             Self::Tape(tape) => tape.at_rest(),
-            Self::Room(room) => room.at_rest(at),
+            Self::Crackle(tilt) => tilt.at_rest(),
         }
     }
 }
@@ -602,14 +566,15 @@ pub(crate) struct Duck {
 }
 
 impl Duck {
-    pub(crate) fn new(kicks: &[usize], db: f32, attack_s: f32, release_s: f32, sr: u32) -> Self {
+    /// The sidechain's dip under each onset in `kicks`.
+    pub(crate) fn new(kicks: &[usize], sr: u32) -> Self {
         Self {
             kicks: kicks.iter().map(|&kick| (kick, false)).collect(),
             reached: 0,
             ducking: 0,
-            floor: gain_of_db(f64::from(db)),
-            attack: samples_at(attack_s, sr),
-            release: samples_at(release_s, sr),
+            floor: gain_of_db(f64::from(SIDECHAIN_DB)),
+            attack: samples_at(SIDECHAIN_ATTACK_S, sr),
+            release: samples_at(SIDECHAIN_RELEASE_S, sr),
         }
     }
 
@@ -645,113 +610,6 @@ impl Duck {
     }
 }
 
-/// The texture's chain: its bed of hiss and the lane's crackle,
-/// crossfaded at the song's ends and ducked under the night kicks, then the
-/// tilt; and its side.
-#[derive(Debug)]
-pub(crate) struct Room {
-    hiss: Hiss,
-    side: Box<Side>,
-    duck: Duck,
-    tilt: Tilt,
-    /// The song's length, and the bed's crossfade past each end, in frames.
-    len: usize,
-    crossfade: usize,
-}
-
-/// The room's side: a hiss as loud as the bed's, drawn from a stream of its
-/// own, so the two channels hiss apart, `L = M + S` and `R = M − S`
-/// uncorrelated, as two tracks of tape do (opinion; the references' "other"
-/// stems, their beds among them, read nearly uncorrelated, as the PR that
-/// added it measured). The crackle stays in the bed, centred.
-#[derive(Debug)]
-struct Side {
-    hiss: Hiss,
-    noise: NoiseStream,
-    tilt: Tilt,
-    /// The frames last played.
-    out: Vec<f64>,
-}
-
-impl Room {
-    fn new(len: usize, kicks: &[usize], noise: NoiseStream, sr: u32) -> Self {
-        let tilt = || Tilt::new(TILT_HZ, f64::from(TILT_LIFT), sr);
-        Self {
-            hiss: Hiss::new(HISS_HZ, sr),
-            side: Box::new(Side {
-                hiss: Hiss::new(HISS_HZ, sr),
-                noise,
-                tilt: tilt(),
-                out: Vec::with_capacity(BLOCK),
-            }),
-            duck: Duck::new(kicks, DUCK_DB, 0.0, DUCK_RELEASE_S, sr),
-            tilt: tilt(),
-            len,
-            crossfade: samples_at(BED_CROSSFADE_S, sr),
-        }
-    }
-
-    /// The bed's frames end here, a crossfade into the next song.
-    fn end(&self) -> usize {
-        self.len + self.crossfade
-    }
-
-    /// Plays the bed over `buf`, song frames from `from` on, which holds the
-    /// lane's crackle, its hiss drawn from `noise` into `hissed`, and the
-    /// side under the same gains: ducked under the kicks in them if
-    /// `drums_present`, which a step holds from one latch to the next.
-    fn process(
-        &mut self,
-        buf: &mut [f64],
-        from: usize,
-        noise: &mut NoiseStream,
-        drums_present: bool,
-        hissed: &mut Vec<f64>,
-    ) {
-        self.duck.reach(from + buf.len(), drums_present);
-        let end = self.end();
-        let bed = end.saturating_sub(from).min(buf.len());
-        for hiss in [&mut *hissed, &mut self.side.out] {
-            hiss.clear();
-            hiss.resize(buf.len(), 0.0);
-        }
-        self.hiss.fill(&mut hissed[..bed], noise);
-        let side = &mut self.side;
-        side.hiss.fill(&mut side.out[..bed], &mut side.noise);
-        for (i, n) in (from..from + bed).enumerate() {
-            let gain = self.crossfade_gain(n) * TEXTURE_GAIN * self.duck.gain(n);
-            let sum = hissed[i] * f64::from(HISS_LEVEL) + buf[i];
-            buf[i] = sum * gain;
-            let hiss = &mut self.side.out[i];
-            *hiss *= f64::from(HISS_LEVEL) * gain;
-        }
-        buf[bed..].fill(0.0);
-        self.tilt.process(buf);
-        self.side.tilt.process(&mut self.side.out);
-    }
-
-    /// The bed's gain on frame `n`: an equal-power fade in from the song's
-    /// start and out past its end, since two songs' hiss is uncorrelated and
-    /// its powers add.
-    fn crossfade_gain(&self, n: usize) -> f64 {
-        let (fade, len) = (self.crossfade as f64, self.len);
-        let x = if n < self.crossfade {
-            n as f64 / fade
-        } else if n >= len {
-            1.0 - (n - len) as f64 / fade
-        } else {
-            return 1.0;
-        };
-        (x * FRAC_PI_2).sin()
-    }
-
-    /// Whether the bed is past its end at song frame `at` with its tilts at
-    /// rest.
-    fn at_rest(&self, at: usize) -> bool {
-        at >= self.end() && self.tilt.at_rest() && self.side.tilt.at_rest()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::f64::consts::PI;
@@ -759,7 +617,7 @@ mod tests {
     use super::*;
     use crate::Controls;
     use crate::compose::{DrumKind, Hit, Kit, spans_a_form};
-    use crate::dsp::{SAMPLE_RATE, band_energy_share};
+    use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share};
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
     use crate::synth::WOW;
@@ -819,17 +677,8 @@ mod tests {
             }
             let automation = Automation::new(controls(style), None);
             let score = crate::compose::compose(style, 0);
-            let (mut noise, mut work) = (NoiseStream::new(0), Vec::new());
-            let mut chain = Chain::new(
-                &score,
-                Lane::Drums,
-                drums.len(),
-                &[],
-                &automation,
-                &mut noise,
-                sr,
-            );
-            chain.process(&mut drums, 0, &automation, &mut noise, true, &mut work);
+            let mut chain = Chain::new(&score, Lane::Drums, &[], &automation, sr);
+            chain.process(&mut drums, 0, &automation, true, &mut Vec::new());
             // from rest, a causal chain is exactly silent until its input
             let first = drums.iter().position(|&v| v != 0.0);
             if first.is_none_or(|f| f < onset) {
@@ -861,25 +710,23 @@ mod tests {
         }
     }
 
-    /// `lane`'s tape in a `style` song at `daylight`, a minute long.
+    /// `lane`'s tape in a `style` song at `daylight`.
     fn graded_tape(style: &'static Style, lane: Lane, daylight: f32) -> Playing {
         tape(style, lane, Controls::default().with_daylight(daylight))
     }
 
-    /// `lane`'s tape in a `style` song under `controls`, a minute long.
+    /// `lane`'s tape in a `style` song under `controls`.
     fn tape(style: &'static Style, lane: Lane, controls: Controls) -> Playing {
         let score = crate::compose::compose(style, 0);
-        let len = samples_at(60.0, SAMPLE_RATE);
         let automation = Automation::new(controls, None);
-        let mut noise = NoiseStream::new(0);
-        match Chain::new(&score, lane, len, &[], &automation, &mut noise, SAMPLE_RATE) {
+        match Chain::new(&score, lane, &[], &automation, SAMPLE_RATE) {
             Chain::Tape(tape) => Playing {
-                tape,
+                tape: *tape,
                 automation,
                 at: 0,
                 work: Vec::new(),
             },
-            Chain::Room(_) => panic!("{lane:?} plays through a room"),
+            Chain::Crackle { .. } => panic!("{lane:?} plays through no tape"),
         }
     }
 
@@ -1003,8 +850,7 @@ mod tests {
         for lane in [Lane::Pad, Lane::Texture] {
             let score = crate::compose::compose(&HIPHOP, 0);
             let automation = Automation::new(Controls::default().with_daylight(0.5), None);
-            let mut noise = NoiseStream::new(0);
-            let chain = Chain::new(&score, lane, 1, &[], &automation, &mut noise, SAMPLE_RATE);
+            let chain = Chain::new(&score, lane, &[], &automation, SAMPLE_RATE);
             assert!(!chain.grades(), "{lane:?} grades");
         }
     }
@@ -1266,124 +1112,23 @@ mod tests {
     /// its own step's, and one on a step's end the next step's.
     #[test]
     fn a_duck_dips_under_the_kicks_that_sounded() {
+        let sr = 1000;
         // the last two overlap
         let kicks = [0, 1000, 2000, 2050];
-        let mut duck = Duck::new(&kicks, -6.0, 0.01, 0.1, 1000);
+        let mut duck = Duck::new(&kicks, sr);
         for (end, drums_present) in [(1000, true), (2000, false), (3000, true)] {
             duck.reach(end, drums_present);
         }
-        let floor = gain_of_db(-6.0);
+        let floor = gain_of_db(f64::from(SIDECHAIN_DB));
+        let [attack, release] =
+            [SIDECHAIN_ATTACK_S, SIDECHAIN_RELEASE_S].map(|s| samples_at(s, sr));
         for n in 0..3000 {
             let want: f64 = ([0, 2000, 2050].into_iter())
                 .filter(|&kick| kick <= n)
-                .map(|kick| sidechain_gain(n - kick, floor, 10, 100))
+                .map(|kick| sidechain_gain(n - kick, floor, attack, release))
                 .product();
             assert_eq!(duck.gain(n), want, "at frame {n}");
         }
-    }
-
-    /// The bed and the side a room `len` frames long plays from its first frame
-    /// to `to`, no crackle in it, the drums present in each step
-    /// `drums_present` holds for the first frame of.
-    fn bed_and_side(
-        len: usize,
-        kicks: &[usize],
-        to: usize,
-        drums_present: impl Fn(usize) -> bool,
-    ) -> [Vec<f64>; 2] {
-        let mut room = Room::new(len, kicks, NoiseStream::new(1), SAMPLE_RATE);
-        let (mut noise, mut work) = (NoiseStream::new(2), Vec::new());
-        let (mut bed, mut side, mut buf) = (Vec::new(), Vec::new(), Vec::new());
-        for from in (0..to).step_by(BLOCK) {
-            buf.clear();
-            buf.resize(BLOCK.min(to - from), 0.0);
-            room.process(&mut buf, from, &mut noise, drums_present(from), &mut work);
-            bed.extend_from_slice(&buf);
-            side.extend_from_slice(&room.side.out);
-        }
-        [bed, side]
-    }
-
-    /// Two songs' beds cross at one power, the next rising from silence as the
-    /// last falls past its song's end, and a bed holds in between.
-    #[test]
-    fn two_songs_beds_cross_at_one_power() {
-        let len = samples_at(60.0, SAMPLE_RATE);
-        let room = Room::new(len, &[], NoiseStream::new(1), SAMPLE_RATE);
-        assert_eq!(room.crossfade_gain(0), 0.0, "the bed enters on a step");
-        for n in 0..room.crossfade {
-            let (enters, leaves) = (room.crossfade_gain(n), room.crossfade_gain(len + n));
-            let power = enters.powi(2) + leaves.powi(2);
-            assert!((power - 1.0).abs() < 1e-12, "frame {n}: {power}");
-        }
-        for n in [room.crossfade, len / 2, len] {
-            assert_eq!(room.crossfade_gain(n), 1.0, "at frame {n}");
-        }
-    }
-
-    /// A bed holds to its song's last frame, then fades past it, half its
-    /// power over the crossfade.
-    #[test]
-    fn a_bed_plays_on_past_its_songs_end() {
-        let (len, fade) = (
-            samples_at(4.0, SAMPLE_RATE),
-            samples_at(BED_CROSSFADE_S, SAMPLE_RATE),
-        );
-        let power = |x: &[f64]| x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64;
-        for (name, x) in ["bed", "side"]
-            .iter()
-            .zip(bed_and_side(len, &[], len + fade, |_| false))
-        {
-            let held = power(&x[fade..len - fade]);
-            for (from, want) in [(len - fade, 1.0), (len, 0.5)] {
-                let off = 10.0 * (power(&x[from..from + fade]) / (want * held)).log10();
-                assert!(off.abs() < 1.5, "the {name} from {from}: {off:.2} dB off");
-            }
-        }
-    }
-
-    /// A kick the drums left before ducks neither the bed nor its side.
-    #[test]
-    fn a_bed_dips_under_no_kick_after_the_drums_leave() {
-        let [kick, leave, late, len] = [1.0, 2.0, 3.0, 4.0].map(|s| samples_at(s, SAMPLE_RATE));
-        let play = |kicks: &[usize]| bed_and_side(len, kicks, len, |from| from < leave);
-        assert!(
-            play(&[kick, late]) == play(&[kick]),
-            "the bed ducked under a kick no drum sounded"
-        );
-    }
-
-    #[test]
-    fn the_rooms_side_hisses_apart_from_its_bed() {
-        let len = samples_at(60.0, SAMPLE_RATE);
-        let [bed, side] = bed_and_side(len, &[], len, |_| false);
-        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
-        let level = 10.0 * (dot(&side, &side) / dot(&bed, &bed)).log10();
-        assert!(
-            level.abs() < 0.5,
-            "the side hisses {level:.2} dB off the bed"
-        );
-        let r = dot(&bed, &side) / (dot(&bed, &bed) * dot(&side, &side)).sqrt();
-        assert!(r.abs() < 0.01, "the side follows the bed: r = {r:.4}");
-    }
-
-    /// The room's side ducks as its bed does, or it holds while the bed dips
-    /// under each kick and the room swings wide on every beat: the dip each
-    /// plays after a kick, against the same frames with the drums absent.
-    #[test]
-    fn the_rooms_side_ducks_as_its_bed_does() {
-        let sr = SAMPLE_RATE;
-        let (len, kick) = (samples_at(4.0, sr), samples_at(2.0, sr));
-        let play = |drums_present| bed_and_side(len, &[kick], len, |_| drums_present);
-        let (ducked, free) = (play(true), play(false));
-        let after = kick..kick + samples_at(DUCK_RELEASE_S, sr);
-        let energy = |x: &[f64]| x[after.clone()].iter().map(|v| v * v).sum::<f64>();
-        let [bed, side] = [0, 1].map(|k| (energy(&ducked[k]) / energy(&free[k])).sqrt());
-        assert!(bed < 1.0, "the bed never ducks, so nothing proves its side");
-        assert!(
-            (side - bed).abs() < 0.02,
-            "the side dips to {side:.3}, its bed to {bed:.3}"
-        );
     }
 
     #[test]
@@ -1434,6 +1179,11 @@ mod tests {
                 let score = run.playing().expect("a song plays").clone();
                 let phrase = samples_at(score.phrase_secs(), sr);
                 for (lane, stream) in Lane::ALL.into_iter().zip(lanes(&mut run, phrase)) {
+                    // a few pops, which each engine draws for itself
+                    // (`the_crackle_plays_at_its_whole_lane_level`)
+                    if lane == Lane::Texture {
+                        continue;
+                    }
                     let mut noise = NoiseStream::new(seed);
                     let whole = crate::synth::render_lane(&score, lane, &mut noise);
                     let [stream, whole] =
@@ -1452,57 +1202,34 @@ mod tests {
         assert!(off.is_empty(), "lanes off their whole-lane level: {off:#?}");
     }
 
-    /// The strongest line in `buf`'s mean spectrum: a bin's power, summed
-    /// over `buf`'s whole `WINDOW`s, in dB over the median of the bins within
-    /// `REACH_HZ` of it.
-    fn line_db(buf: &[f32], sr: u32) -> f64 {
-        const WINDOW: usize = 1 << 16;
-        // wide enough that a line near `LINE_DB` leaves the median alone (an
-        // untapered window's leakage lifts it under a louder line), narrow
-        // enough that the bed's own slope does (opinion)
-        const REACH_HZ: f64 = 10.0;
-        let mut power = vec![0.0f64; WINDOW / 2];
-        for window in buf.as_chunks::<WINDOW>().0 {
-            let (re, im) = crate::audition::transform(window);
-            for (p, (r, i)) in power.iter_mut().zip(re.iter().zip(&im)) {
-                *p += r * r + i * i;
-            }
-        }
-        let reach = (REACH_HZ * WINDOW as f64 / f64::from(sr)).round() as usize;
-        (reach..WINDOW / 2 - reach)
-            .map(|k| {
-                let median = crate::audition::median(power[k - reach..=k + reach].to_vec());
-                10.0 * (power[k] / median).log10()
-            })
-            .fold(f64::NEG_INFINITY, f64::max)
-    }
-
+    /// The texture holds the crackle alone, so between two pops it plays
+    /// nothing: the owner had a hum, then a hiss, taken out from under the
+    /// music (LOFI-BIBLE.md §3, Texture).
     #[test]
-    fn the_texture_sounds_no_pitch_in_either_chain() {
-        // everything pitched is the score's, in its song's key, so a fixed
-        // line in the bed sits off every key but its own; a bed of noise
-        // reads its bins' scatter, which the bound sits over (opinion)
-        const LINE_DB: f64 = 12.0;
+    fn the_texture_is_silent_between_its_pops() {
         let sr = SAMPLE_RATE;
-        let texture = Lane::Texture as usize;
-        let mut lines = Vec::new();
+        let mut heard = Vec::new();
         for style in crate::style::STYLES {
-            for seed in [0, 7] {
-                let score = crate::compose::compose(style, seed);
-                let whole =
-                    crate::synth::render_lane(&score, Lane::Texture, &mut NoiseStream::new(seed));
-                let mut run = Schedule::plain(seed, 0, sr);
-                run.start_song_at(controls(style), UNITY);
-                let stream = lanes(&mut run, whole.len()).swap_remove(texture);
-                for (chain, buf) in [("whole-lane", whole), ("stream", stream)] {
-                    lines.push((format!("{style:?} seed {seed} {chain}"), line_db(&buf, sr)));
+            let score = crate::compose::compose(style, 0);
+            let whole = crate::synth::render_lane(&score, Lane::Texture, &mut NoiseStream::new(0));
+            let mut run = Schedule::plain(0, 0, sr);
+            run.start_song_at(controls(style), UNITY);
+            let stream = lanes(&mut run, whole.len()).swap_remove(Lane::Texture as usize);
+            for (chain, buf) in [("whole lane", whole), ("stream", stream)] {
+                assert!(buf.iter().any(|&v| v != 0.0), "{style:?} {chain}: no pop");
+                // pops fill a small share of a lane, so the median window
+                // holds none
+                let windows = buf.chunks_exact(samples_at(0.01, sr));
+                let peak = |w: &[f32]| f64::from(w.iter().fold(0.0f32, |m, v| m.max(v.abs())));
+                let peak = crate::audition::median(windows.map(peak).collect());
+                if peak > 0.0 {
+                    heard.push(format!("{style:?} {chain}: {peak:.1e}"));
                 }
             }
         }
-        // a bed too short for a window, or silent, reads no line at all
-        let off: Vec<_> = (lines.iter())
-            .filter(|(_, db)| !(db.is_finite() && *db <= LINE_DB))
-            .collect();
-        assert!(off.is_empty(), "the texture sounds a line: {lines:#?}");
+        assert!(
+            heard.is_empty(),
+            "between its pops the texture plays {heard:?}"
+        );
     }
 }

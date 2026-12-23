@@ -1,5 +1,5 @@
-"""What a track's spectrum doesn't show: stereo, transients, drum weight, the
-noise floor, crackle and swing, the same way for a reference and for a take.
+"""What a track's spectrum doesn't show: stereo, transients, drum weight
+and swing, the same way for a reference and for a take.
 
 usage: timbre.py OUT.json FILE...   in the judge's venv
 """
@@ -12,8 +12,7 @@ import librosa
 import numpy as np
 from scipy import signal
 
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "scripts")]
-from ab_judge import clicks_per_min
+sys.path[:0] = [str(Path(__file__).resolve().parent)]
 from workers import pool
 
 SR = 44100
@@ -35,9 +34,6 @@ SWING_HI_PCT, SWING_LO_PCT = 90, 10
 N_FFT = 2048
 FFT_HOP = 512
 PERC_BANDS = {"<200": (0, 200), ">2k": (2000, 22050)}
-HISS_LO_HZ, HISS_HI_HZ = 4000, 12000
-HISS_WIN_S = 0.05
-HISS_FLOOR_PCT = 10
 
 
 def band(x, lo, hi):
@@ -87,9 +83,6 @@ def features(path):
         keep = (freqs >= lo) & (freqs < hi)
         out[f"perc_share_pct {name}"] = 100 * float(p_perc[keep].sum() / (p_all[keep].sum() + POWER_FLOOR))
 
-    hiss = env_db(band(mid, HISS_LO_HZ, HISS_HI_HZ), HISS_WIN_S)
-    out["hiss_floor_db_re_rms"] = float(np.percentile(hiss, HISS_FLOOR_PCT) - 20 * np.log10(rms))
-    out["clicks_per_min"] = float(clicks_per_min(mid, SR))
     out["onsets_per_s"] = float(
         librosa.onset.onset_detect(y=mid.astype(np.float32), sr=SR, hop_length=FFT_HOP, units="time").size / (mid.size / SR)
     )

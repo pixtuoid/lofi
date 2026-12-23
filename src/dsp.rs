@@ -11,6 +11,7 @@
 // crate is a download every visitor pays
 
 pub(crate) mod biquad;
+pub(crate) mod onepole;
 
 /// Samples a second on each channel, in every buffer this crate makes or
 /// measures.
