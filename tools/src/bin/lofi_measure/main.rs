@@ -577,7 +577,7 @@ mod tests {
             let draws = format!("{style} draws {slowest}–{fastest}");
             assert!(
                 bible.contains(&draws),
-                "{style}'s songs play at other tempos now: if you meant that, make LOFI-BIBLE.md's BPM row read {draws:?}"
+                "{style}'s songs play at {slowest}–{fastest} BPM: if you meant that, make LOFI-BIBLE.md's BPM row read {draws:?}"
             );
         }
     }

@@ -543,12 +543,12 @@ fn fades(lane: Lane) -> bool {
 fn edges(form: &Form, window: &Window) -> [Ramp; 2] {
     let [intro, _, outro] = window.parts.clone();
     let mut entry = Ramp::held(1.0, Shape::Linear);
-    if form.entry() == Some(Edge::Fade) {
+    if form.intro_edge() == Some(Edge::Fade) {
         entry = Ramp::held(0.0, Shape::Linear);
         entry.toward(intro.start, 1.0, intro.len());
     }
     let mut exit = Ramp::held(1.0, Shape::Linear);
-    if form.exit() == Some(Edge::Fade) {
+    if form.outro_edge() == Some(Edge::Fade) {
         exit.toward(outro.start, 0.0, outro.len());
     }
     [entry, exit]
@@ -561,7 +561,7 @@ fn edges(form: &Form, window: &Window) -> [Ramp; 2] {
 fn sweep(form: &Form, window: &Window, ramp: usize) -> Option<Sweep> {
     let [intro, _, outro] = window.parts.clone();
     let mut points = Vec::new();
-    if form.entry() == Some(Edge::Filter) {
+    if form.intro_edge() == Some(Edge::Filter) {
         points.extend([(intro.start, 0.0), (intro.end, 1.0)]);
     }
     if let Some(Range {
@@ -576,7 +576,7 @@ fn sweep(form: &Form, window: &Window, ramp: usize) -> Option<Sweep> {
             (next + ramp, 1.0),
         ]);
     }
-    if form.exit() == Some(Edge::Filter) {
+    if form.outro_edge() == Some(Edge::Filter) {
         points.extend([(outro.start, 1.0), (outro.end, 0.0)]);
     }
     (!points.is_empty()).then(|| Sweep::new(points))
@@ -1071,20 +1071,20 @@ mod tests {
     fn a_song_that_starts_with_no_beat_plays_its_body_whole_and_moves_no_edge() {
         let empty = Controls::default().with_intensity(TIER_INTENSITIES[0]);
         assert_eq!(lane_gain(Lane::Drums, empty.intensity), 0.0);
-        let (mut entries, mut exits, mut dips, mut thinned) = (0, 0, 0, 0);
+        let (mut intro_edges, mut outro_edges, mut dips, mut thinned) = (0, 0, 0, 0);
         for seed in 0..512 {
             let (drawn, beatless) = (
                 song_form(seed, 0, Controls::default()),
                 song_form(seed, 0, empty),
             );
             let at = |what: &str| format!("seed {seed}: {what}: {drawn} / {beatless}");
-            entries += usize::from(drawn.entry().is_some());
-            exits += usize::from(drawn.exit().is_some());
+            intro_edges += usize::from(drawn.intro_edge().is_some());
+            outro_edges += usize::from(drawn.outro_edge().is_some());
             dips += usize::from(drawn.dip().is_some());
             let [_, body, outro] = drawn.parts();
             assert_eq!(beatless.parts(), drawn.parts(), "{}", at("parts"));
             assert_eq!(
-                (beatless.entry(), beatless.exit(), beatless.dip()),
+                (beatless.intro_edge(), beatless.outro_edge(), beatless.dip()),
                 (None, None, None),
                 "{}",
                 at("an edge")
@@ -1106,8 +1106,10 @@ mod tests {
         }
         // the seeds draw every edge and a thinned body, so each clear is proven
         assert!(
-            [entries, exits, dips, thinned].iter().all(|&n| n > 0),
-            "{entries} entries, {exits} exits, {dips} dips, {thinned} thinned bodies"
+            [intro_edges, outro_edges, dips, thinned]
+                .iter()
+                .all(|&n| n > 0),
+            "{intro_edges} edged intros, {outro_edges} edged outros, {dips} dips, {thinned} thinned bodies"
         );
     }
 
@@ -2263,7 +2265,7 @@ mod tests {
     fn an_edge_fades_between_silence_and_the_body_in_even_steps_of_level() {
         let c = Controls::default();
         let seed = seed_where(c, |f| {
-            f.entry() == Some(Edge::Fade) && f.exit() == Some(Edge::Fade)
+            f.intro_edge() == Some(Edge::Fade) && f.outro_edge() == Some(Edge::Fade)
         });
         let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
         let (body, outro) = (
@@ -2333,9 +2335,9 @@ mod tests {
     /// its twin with a plain one, both latching as a `Performance` does, and
     /// the frame the body starts on.
     fn filtered_and_open(c: Controls) -> (Song, Song, usize) {
-        let seed = seed_where(c, |f| f.entry() == Some(Edge::Filter));
+        let seed = seed_where(c, |f| f.intro_edge() == Some(Edge::Filter));
         let form = song_form(seed, 0, c);
-        let open = form.clone().with_edges(None, form.exit());
+        let open = form.clone().with_edges(None, form.outro_edge());
         let filtered = Song::new(seed, 0, c, SAMPLE_RATE);
         let body = filtered.window.line(form.intro());
         (
@@ -2378,7 +2380,7 @@ mod tests {
     #[test]
     fn a_filtered_outro_shuts_the_music_lanes_evenly_to_the_songs_end() {
         let c = Controls::default();
-        let seed = seed_where(c, |f| f.exit() == Some(Edge::Filter));
+        let seed = seed_where(c, |f| f.outro_edge() == Some(Edge::Filter));
         let mut song = Song::new(seed, 0, c, SAMPLE_RATE);
         let [_, _, outro] = song.window.parts.clone();
         let path = corners(&mut song, outro.end + COEFF_BLOCK, c);
@@ -2463,7 +2465,7 @@ mod tests {
     fn every_lane_plays_through_the_edges_but_the_room() {
         let c = Controls::default();
         let seed = seed_where(c, |f| {
-            f.entry() == Some(Edge::Fade) && f.exit() == Some(Edge::Fade)
+            f.intro_edge() == Some(Edge::Fade) && f.outro_edge() == Some(Edge::Fade)
         });
         let form = song_form(seed, 0, c);
         let mut faded = Song::new(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
@@ -2490,10 +2492,10 @@ mod tests {
     #[test]
     fn a_fade_out_leaves_its_tails_silent() {
         let c = Controls::default();
-        let seed = seed_where(c, |f| f.exit() == Some(Edge::Fade));
+        let seed = seed_where(c, |f| f.outro_edge() == Some(Edge::Fade));
         let form = song_form(seed, 0, c);
         let mut faded = Song::new(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
-        let plain_exit = form.clone().with_edges(form.entry(), None);
+        let plain_exit = form.clone().with_edges(form.intro_edge(), None);
         let mut twin = Song::with_form(seed, 0, c, plain_exit, SAMPLE_RATE).at_levels(UNITY);
         let (len, tail) = (faded.window.len, SAMPLE_RATE as usize);
         let [got, want] = [&mut faded, &mut twin].map(|song| play_to(song, len + tail));

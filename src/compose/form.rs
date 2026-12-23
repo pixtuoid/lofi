@@ -235,12 +235,12 @@ impl Form {
     }
 
     /// How the intro moves the music lanes, if it does.
-    pub(crate) fn entry(&self) -> Option<Edge> {
+    pub(crate) fn intro_edge(&self) -> Option<Edge> {
         self.intro.edge
     }
 
     /// How the outro moves the music lanes, if it does.
-    pub(crate) fn exit(&self) -> Option<Edge> {
+    pub(crate) fn outro_edge(&self) -> Option<Edge> {
         self.outro.edge()
     }
 
@@ -273,7 +273,7 @@ impl Form {
 
     /// Whether the form fades or filters somewhere: an edge or a dip.
     pub(crate) fn edged(&self) -> bool {
-        self.entry().is_some() || self.exit().is_some() || self.dip
+        self.intro_edge().is_some() || self.outro_edge().is_some() || self.dip
     }
 
     /// The form a band with no beat plays: its intro's lead in, its outro as
@@ -300,13 +300,13 @@ impl Form {
         self
     }
 
-    /// The form with its intro's edge `entry` and its outro's `exit`, the
+    /// The form with `intro` over its intro and `outro` over its outro, the
     /// rest kept, for a test's twin.
     #[cfg(test)]
-    pub(crate) fn with_edges(mut self, entry: Option<Edge>, exit: Option<Edge>) -> Self {
-        self.intro = self.intro.with_edge(entry);
+    pub(crate) fn with_edges(mut self, intro: Option<Edge>, outro: Option<Edge>) -> Self {
+        self.intro = self.intro.with_edge(intro);
         if let Outro::Ends(end) = self.outro {
-            self.outro = Outro::Ends(end.with_edge(exit));
+            self.outro = Outro::Ends(end.with_edge(outro));
         }
         self
     }
@@ -363,9 +363,9 @@ impl fmt::Display for Form {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let [intro, body, outro] = self.parts();
         let parts = [
-            ("intro", intro, self.entry()),
+            ("intro", intro, self.intro_edge()),
             ("body", body, None),
-            ("outro", outro, self.exit()),
+            ("outro", outro, self.outro_edge()),
         ];
         for (i, (name, bars, edge)) in parts.into_iter().enumerate() {
             if i > 0 {
@@ -727,7 +727,7 @@ mod tests {
         for (_, form) in forms() {
             let [intro, _, outro] = form.parts();
             if !intro.is_empty() {
-                opens.insert(format!("{:?}", form.entry()));
+                opens.insert(format!("{:?}", form.intro_edge()));
             }
             let plays = if form.rings_out() {
                 "a chord"
@@ -738,7 +738,7 @@ mod tests {
             } else {
                 "the keys"
             };
-            closes.insert(format!("{plays}, {:?}", form.exit()));
+            closes.insert(format!("{plays}, {:?}", form.outro_edge()));
         }
         assert!(
             opens.iter().eq(["None", "Some(Fade)", "Some(Filter)"]),
@@ -882,7 +882,7 @@ mod tests {
                 words.push(p.chair() as u64);
             }
             let edge = |edge: Option<Edge>| edge.map_or(0, |edge| edge as u64 + 1);
-            words.extend([edge(form.entry()), edge(form.exit())]);
+            words.extend([edge(form.intro_edge()), edge(form.outro_edge())]);
             words.push(form.dip().map_or(u64::MAX, |d| d as u64));
         }
         assert_golden(words, FORM_GOLDEN);
