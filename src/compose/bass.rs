@@ -22,7 +22,8 @@ pub(crate) struct BassPart {
     /// The chance a note after the downbeat's, a pickup aside, is one of
     /// [`BASS_TONES`], not the root again.
     pub(crate) tone_p: f32,
-    /// The chance a bar before a new chord ends in one of the [`PICKUPS`].
+    /// The chance a bar before a new chord ends in one of the [`PICKUPS`]: 0
+    /// for sleep, whose tracks seldom do and whose tones land there anyway.
     pub(crate) pickup_p: f32,
     /// How far behind its kick, or its place on the grid, each note lands, in
     /// seconds.
@@ -196,8 +197,9 @@ mod tests {
         steps(&s.bass, s.beat_s())
     }
 
-    /// The variance of how many of `n` slots play at chance `p`, the bars of a
-    /// loop that share a figure sharing its draws.
+    /// At most the variance of how many of `n` slots play at chance `p`: the
+    /// bars that share a figure share its draws, and here every bar shares its
+    /// figure with as many as the commonest one's.
     fn figures_var(n: f64, p: f64) -> f64 {
         let bars_of = |figure| BASS_FIGURES.iter().filter(|&&f| f == figure).count();
         let shared = (0..FIGURE_COUNT).map(bars_of).max().unwrap();
