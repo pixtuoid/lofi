@@ -146,15 +146,19 @@ mod tests {
         assert!(off < 1e-9, "the decorrelator's gain strays {off} from 1");
     }
 
-    /// The kit's high-pass is no other lane's: each spreads its mid at one
-    /// width, whatever came before.
+    /// Each lane but the kit spreads its mid whole at its width. The judge
+    /// hears the mono fold, so a wrong one shows nowhere else.
     #[test]
-    fn only_the_kits_side_is_filtered() {
-        for lane in Lane::ALL {
+    fn a_lane_spreads_its_mid_at_its_width() {
+        for (lane, side_db) in [
+            (Lane::Pad, MELODIC_SIDE_DB),
+            (Lane::Sparkle, MELODIC_SIDE_DB),
+            (Lane::Comp, MELODIC_SIDE_DB),
+            (Lane::Bass, BASS_SIDE_DB),
+        ] {
             let mut spread = [0.0; 2];
-            Widener::new(SAMPLE_RATE).spread(lane, &[1.0, 1.0], &mut spread);
-            let filtered = spread[0] != spread[1];
-            assert_eq!(filtered, lane == Lane::Drums, "{lane:?}: {spread:?}");
+            Widener::new(SAMPLE_RATE).spread(lane, &[1.0; 2], &mut spread);
+            assert_eq!(spread, [gain_of_db(side_db); 2], "{lane:?}");
         }
     }
 
