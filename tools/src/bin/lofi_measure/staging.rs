@@ -1,10 +1,10 @@
 //! The stream's staging beside what it stands in for: each lane's whole-lane
-//! render over [`STAGING_SEEDS`], read for the gains its peak normalizations
+//! render over [`LUFS_SEEDS`], read for the gains its peak normalizations
 //! applied and for its gated loudness. `lanes.rs`'s whole-lane level test holds
 //! the loudness's medians.
 
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, Lane, STAGING_SEEDS, STYLES, Staged, gated_lufs, median};
+use pixtuoid_lofi::audition::{self, LUFS_SEEDS, Lane, STYLES, Staged, gated_lufs, median};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 
 /// Prints each style's staging, each lane's beside the medians of its
@@ -14,19 +14,17 @@ use pixtuoid_lofi::dsp::SAMPLE_RATE;
 /// as a whole-lane take does.
 pub(crate) fn print() {
     let mut rows = Vec::new();
-    println!(
-        "// staging, then medians over STAGING_SEEDS of each lane's whole-lane normalizations"
-    );
+    println!("// staging, then medians over LUFS_SEEDS of each lane's whole-lane normalizations");
     for (name, daylight) in STYLES {
         // the style's record, its static
         let record = name.to_uppercase();
         println!("// {record}.staging");
         let controls = Controls::default().with_daylight(daylight);
         let mut lufs_row = Vec::new();
-        let first = audition::song_score(STAGING_SEEDS.start, 0, controls);
+        let first = audition::song_score(LUFS_SEEDS.start, 0, controls);
         for lane in Lane::ALL {
             let (mut ins, mut outs, mut lufs) = (Vec::new(), Vec::new(), Vec::new());
-            for seed in STAGING_SEEDS {
+            for seed in LUFS_SEEDS {
                 let score = audition::song_score(seed, 0, controls);
                 let mut noise = audition::lane_noise(seed);
                 let Staged {
@@ -50,7 +48,7 @@ pub(crate) fn print() {
         }
         rows.push(format!("(&{record}, [{}]),", lufs_row.join(", ")));
     }
-    println!("// whole-lane rows: medians over STAGING_SEEDS of each lane's gated loudness");
+    println!("// whole-lane rows: medians over LUFS_SEEDS of each lane's gated loudness");
     for row in rows {
         println!("{row}");
     }

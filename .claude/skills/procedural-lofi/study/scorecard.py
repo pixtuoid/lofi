@@ -233,17 +233,13 @@ LAYERS = [
         ("side 2-8k dB", TIMBRE, path("side_mid_db 2k-8k")),
         ("LR correlation", TIMBRE, path("lr_correlation")),
     ]),
-    ("8 texture", [
-        ("clicks /min", TIMBRE, path("clicks_per_min")),
-        ("hiss floor dB", TIMBRE, path("hiss_floor_db_re_rms")),
-    ]),
-    ("9 form", [
+    ("8 form", [
         ("length s", FORM, path("length_s")),
         ("kit plays %", FORM, path("kit_pct")),
         ("kit enters s", FORM, path("kit_enters_s")),
         ("bass plays %", FORM, path("bass_pct")),
     ]),
-    ("10 two songs apart", [
+    ("9 two songs apart", [
         ("tempo apart %", STUDY, Apart(path("tempo"), ratio_apart)),
         ("chords apart %", STUDY, Apart(chords, counts_apart)),
         ("kicks, snares apart %", STUDY, Apart(kicks_and_snares, figures_apart)),

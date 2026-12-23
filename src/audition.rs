@@ -208,14 +208,10 @@ pub fn median(mut values: Vec<f64>) -> f64 {
 /// target.
 pub const TARGET_LUFS: f64 = -16.0;
 
-/// The seeds [`WHOLE_LANE_LUFS_SD`] was measured over, each seed's first
-/// song.
+/// The seeds [`WHOLE_LANE_LUFS_SD`] was measured over, and the staging's
+/// medians and the whole lanes' loudness by `lofi_measure --pins`, each seed's
+/// first song.
 pub const LUFS_SEEDS: Range<u64> = 0..24;
-
-/// The seeds `lofi_measure --pins` takes the stream's staging over, each
-/// seed's first song: a texture bed's peak, which its gain follows, is its
-/// loudest few pops, so fewer seeds' median wanders with them.
-pub const STAGING_SEEDS: Range<u64> = 0..256;
 
 /// The seeds the plate's sends were measured over, each seed's first song.
 const PLATE_SEEDS: Range<u64> = 0..6;

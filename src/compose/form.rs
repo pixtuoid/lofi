@@ -13,8 +13,8 @@ use super::{Chair, GEN_LOOP_BARS, Lane, Stage, chance, kind, pick};
 
 /// What a form arranges: R11's measured layers, its "keys" band split into
 /// the lead and the comp, which enter and leave apart. The texture is in
-/// none: the room plays every bar of every song and through every edge, which
-/// links one song to the next.
+/// none: the crackle plays through every bar and every edge, one song into the
+/// next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Layer {
     Pad,
@@ -37,7 +37,7 @@ impl Layer {
     /// Each layer's name in [`Layer::ALL`] order, as a form prints it.
     const NAMES: [&'static str; Layer::ALL.len()] = ["pad", "lead", "comp", "drums", "bass"];
 
-    /// The layer `lane` plays in, or none for the room.
+    /// The layer `lane` plays in, or none for the crackle.
     pub(crate) const fn of(lane: Lane) -> Option<Layer> {
         match lane {
             Lane::Pad => Some(Layer::Pad),
@@ -68,7 +68,7 @@ impl Plays {
         chair: Chair::First,
     };
 
-    /// The bed alone: the pad's chords over the room.
+    /// The bed alone: the pad's chords.
     const BED: Self = Self {
         layers: [false; Layer::ALL.len()],
         chair: Chair::First,
@@ -101,7 +101,7 @@ impl Plays {
         self.chair
     }
 
-    /// Whether `lane` strikes: its layer's say, and the room always.
+    /// Whether `lane` strikes: its layer's say, and the crackle always.
     pub(crate) const fn strikes(self, lane: Lane) -> bool {
         match Layer::of(lane) {
             Some(layer) => self.has(layer),
@@ -171,8 +171,8 @@ impl End {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Outro {
     Ends(End),
-    /// The pad's chord of the loop bar after the body, then a bar of the room
-    /// alone, which outlasts the chord's tail.
+    /// The pad's chord of the loop bar after the body, then a bar nothing
+    /// strikes in, which outlasts the chord's tail.
     RingOut,
 }
 
@@ -543,7 +543,7 @@ const LONG_SPARSE_OUTRO_P: f32 = 0.4;
 const LONG_EDGED_OUTRO_P: f32 = 0.5;
 const RING_OUT_BARS: usize = RING_OUT.len();
 
-/// A ring-out's bars: the pad's chord, then the room alone.
+/// A ring-out's bars: the pad's chord, then nothing struck over its tail.
 const RING_OUT: [Plays; 2] = [Plays::BED, Plays::BED.with(Layer::Pad, false)];
 
 /// The thinning's span: the phrase's last half, or with this chance all of it.

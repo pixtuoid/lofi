@@ -203,7 +203,7 @@ const LANE_SEED: u64 = 9;
 /// The loudest gated level at which every lane's solo take, both styles and
 /// [`audition::LUFS_SEEDS`], keeps its peak under full scale, rounded down:
 /// `lofi_measure --pins` prints it beside this.
-pub const SOLO_SAFE_LUFS: f64 = -28.4;
+pub const SOLO_SAFE_LUFS: f64 = -27.7;
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a stream or a loop, it starts and ends mid-waveform, and the click
@@ -570,7 +570,7 @@ pub struct WholeSong {
 }
 
 impl WholeSong {
-    /// Each bed looping on its own length over the song, at its gain and
+    /// Each lane's loop, repeated over the song, at its gain and
     /// [`Performance::MASTER_GAIN`]: the stage where the engine's own mix
     /// meets its ceiling, and the stems the mix sums.
     pub fn stems(&self) -> [Vec<f32>; Lane::ALL.len()] {

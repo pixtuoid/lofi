@@ -20,10 +20,7 @@ use crate::compose::{
 use crate::compose::{Lane, kicks};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, gain_of_db, splitmix_draw};
 use crate::style::{HIPHOP, SLEEP, Style};
-use crate::synth::{
-    CRACKLE_POPS_PER_SEC, Part, SIDECHAIN_ATTACK_S, SIDECHAIN_DB, SIDECHAIN_RELEASE_S, bar_onset,
-    crackle_pop, part, samples_at,
-};
+use crate::synth::{CRACKLE_POPS_PER_SEC, Part, bar_onset, crackle_pop, part, samples_at};
 
 /// How long before its bar line a bar latches the controls asked for: the
 /// composer's earliest anticipation, a downbeat hat's half of
@@ -541,8 +538,8 @@ impl PlateReturn {
     }
 }
 
-/// Whether a form's edges move `lane`: the lanes it arranges do, and the room
-/// plays through.
+/// Whether a form's edges move `lane`: the lanes it arranges do, and the
+/// crackle plays through.
 fn fades(lane: Lane) -> bool {
     Layer::of(lane).is_some()
 }
@@ -609,7 +606,6 @@ impl Song {
     /// seeds its noise, its first bar latching `controls`.
     fn of(score: Score, form: Form, seed: u64, controls: Controls, sr: u32) -> Self {
         let window = Window::new(&score, &form, sr);
-        let len = window.len;
         let mut noise = NoiseStream::new(seed);
         let cues = Lane::ALL.map(|lane| Cues::new(&score, &form, lane, &window, noise.fork(), sr));
         // forked after every lane's, so it moves none of their draws
@@ -625,10 +621,7 @@ impl Song {
             .collect();
         let level_ramp = samples_at(LEVEL_RAMP_BEATS * score.beat_s(), sr);
         let automation = Automation::new(controls, sweep(&form, &window, level_ramp));
-        // the room's chain forks its side's noise after the cues' and the
-        // crackle's, so it moves none of their draws
-        let chains = Lane::ALL
-            .map(|lane| Chain::new(&score, lane, len, &kicks, &automation, &mut noise, sr));
+        let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, &kicks, &automation, sr));
         let present = Lane::ALL.map(|lane| lane_gain(lane, controls.intensity) > 0.0);
         let levels = Lane::ALL
             .map(|lane| Ramp::held(f64::from(resting_gain(lane, controls.intensity)), Shape::Db));
@@ -643,13 +636,7 @@ impl Song {
             shifter: Shifter::new(sr),
             plate_return: PlateReturn {
                 plate: Plate::new(sr),
-                duck: Duck::new(
-                    &kicks,
-                    SIDECHAIN_DB,
-                    SIDECHAIN_ATTACK_S,
-                    SIDECHAIN_RELEASE_S,
-                    sr,
-                ),
+                duck: Duck::new(&kicks, sr),
             },
             score,
             window,
@@ -765,9 +752,8 @@ impl Song {
 
     /// Strikes each note whose onset falls in the next `n` frames, then adds
     /// those frames of each lane, through its chain and at its gain, into
-    /// `sums`, its plate's mid into `plates` and its side, the room's, the
-    /// widened lanes' and the plate's, turned, into `side`, working in
-    /// `scratch`.
+    /// `sums`, its plate's mid into `plates` and its side, the widened lanes'
+    /// and the plate's, turned, into `side`, working in `scratch`.
     fn play(&mut self, buses: &mut Buses, scratch: &mut Scratch, n: usize) {
         let Buses { sums, plates, side } = buses;
         let Scratch {
@@ -805,7 +791,7 @@ impl Song {
                 present.then_some(voice),
                 self.sr,
             );
-            if matches!(parts[Chair::First as usize], Part::Bed { .. }) {
+            if matches!(parts[Chair::First as usize], Part::Crackle) {
                 (self.crackle).strike(
                     self.played,
                     end.min(self.window.len),
@@ -817,14 +803,7 @@ impl Song {
             buf.resize(n, 0.0);
             ring.take(buf);
             let drums_present = self.present[Lane::Drums as usize];
-            (self.chains[i]).process(
-                buf,
-                self.played,
-                &self.automation,
-                &mut cues.noise,
-                drums_present,
-                work,
-            );
+            (self.chains[i]).process(buf, self.played, &self.automation, drums_present, work);
             // the lane at its gain, once: what both its sum and its send hear
             gains.resize(n, 0.0);
             self.gain_over(i, self.played, (edge, edged), gains);
@@ -843,10 +822,6 @@ impl Song {
                 for (s, x) in spread.iter_mut().zip(buf.iter()) {
                     *s += width * x;
                 }
-            }
-            let room = self.chains[i].side().iter().zip(gains.iter());
-            for (s, (x, gain)) in unturned.iter_mut().zip(room) {
-                *s += x * gain;
             }
         }
         // the side dips with its lanes: its widener rings far shorter than
@@ -873,7 +848,7 @@ impl Song {
     fn at_rest(&self) -> bool {
         self.played >= self.window.len
             && self.rings.iter().all(|ring| ring.0.is_empty())
-            && self.chains.iter().all(|chain| chain.at_rest(self.played))
+            && self.chains.iter().all(Chain::at_rest)
             && self.plate_return.plate.at_rest()
             && self.widener.at_rest()
             && self.shifter.at_rest()
@@ -999,9 +974,9 @@ impl Crackle {
     /// `to`, silent unless its lane is `present`, which draws the same.
     fn strike(&mut self, from: usize, to: usize, ring: &mut Ring, present: bool, sr: u32) {
         while self.next < to {
-            let (pop, gain) = crackle_pop(&mut self.rng, sr);
+            let pop = crackle_pop(&mut self.rng, sr);
             if present {
-                ring.add(self.next - from, &pop, gain);
+                ring.add(self.next - from, &pop, 1.0);
             }
             self.next += Self::gap(&mut self.rng, sr);
         }
@@ -1046,6 +1021,7 @@ mod tests {
     use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
+    use crate::synth::SIDECHAIN_ATTACK_S;
 
     /// Song `k` of `seed`'s run under `c` at `sr`, playing [`Form::plain`].
     fn plain_song(seed: u64, k: u64, c: Controls, sr: u32) -> Song {
@@ -1123,16 +1099,17 @@ mod tests {
     }
 
     #[test]
-    fn the_room_is_the_one_lane_no_layer_holds_and_no_tape_plays() {
+    fn the_crackle_is_the_one_lane_no_layer_holds_and_no_tape_plays() {
         // the form's layers, the voices' parts and the chains each name the
-        // room, and a sweep or an edge handed to it would be lost
+        // crackle, and a sweep or an edge handed to it would be lost
         for daylight in [0.0, 1.0] {
             let c = Controls::default().with_daylight(daylight);
             let song = Song::new(1, 0, c, SAMPLE_RATE);
             for (lane, chain) in Lane::ALL.iter().zip(&song.chains) {
-                let room = matches!(part(&song.score, *lane, Chair::First), Part::Bed { .. });
-                assert_eq!(fades(*lane), !room, "{lane:?} at daylight {daylight}");
-                assert_eq!(matches!(chain, Chain::Room(_)), room, "{lane:?}'s chain");
+                let crackle = matches!(part(&song.score, *lane, Chair::First), Part::Crackle);
+                assert_eq!(fades(*lane), !crackle, "{lane:?} at daylight {daylight}");
+                let chain = matches!(chain, Chain::Crackle { .. });
+                assert_eq!(chain, crackle, "{lane:?}'s chain");
             }
         }
     }
@@ -1620,10 +1597,7 @@ mod tests {
     fn the_side_is_the_widened_lanes_and_the_plates_side_turned() {
         let (seed, c, sr) = (2, Controls::default(), SAMPLE_RATE);
         let mut run = Schedule::plain(seed, 0, sr);
-        // the room's own side muted, so the rest is the whole side
-        let mut levels = UNITY;
-        levels[index(Lane::Texture)] = 0.0;
-        run.start_song_at(c, levels);
+        run.start_song_at(c, UNITY);
         let phrase = phrase_len(&run, sr);
         let (mut spread, mut sent, mut side) = (Vec::new(), Vec::new(), Vec::new());
         while side.len() < phrase {
@@ -1651,71 +1625,6 @@ mod tests {
         parts.shifter.process(&mut want);
         let diff = (side.iter().zip(&want)).position(|(g, w)| g.to_bits() != w.to_bits());
         assert_eq!(diff, None, "the first frame of the side that differs");
-    }
-
-    #[test]
-    fn the_rooms_side_plays_at_the_textures_gain() {
-        let (seed, c, sr) = (2, Controls::default(), SAMPLE_RATE);
-        let sides = [1.0, 0.5].map(|gain| {
-            let mut levels = [0.0; LANES];
-            levels[Lane::Texture as usize] = gain;
-            let mut run = Schedule::plain(seed, 0, sr);
-            run.start_song_at(c, levels);
-            let phrase = phrase_len(&run, sr);
-            let mut side = Vec::new();
-            while side.len() < phrase {
-                run.play(BLOCK.min(phrase - side.len()));
-                side.extend_from_slice(run.side());
-            }
-            side
-        });
-        assert!(
-            sides[0].iter().any(|&x| x != 0.0),
-            "the room plays no side, so nothing proves its gain"
-        );
-        let diff = (sides[0].iter().zip(&sides[1]))
-            .position(|(full, half)| (full * 0.5).to_bits() != half.to_bits());
-        assert_eq!(diff, None, "the first frame the half-level side isn't half");
-    }
-
-    /// The room plays a side of its own, so nothing its bed sounds reaches
-    /// the side: a pop on the bed, against the same song without it.
-    #[test]
-    fn the_beds_sound_never_reaches_the_side() {
-        let (sr, texture) = (SAMPLE_RATE, index(Lane::Texture));
-        let mut levels = [0.0; LANES];
-        levels[texture] = 1.0;
-        let len = samples_at(2.0, sr);
-        let play = |pop: bool| {
-            let mut song = plain_song(2, 0, Controls::default(), sr).at_levels(levels);
-            if pop {
-                song.rings[texture].add(len / 2, &[1.0], 1.0);
-            }
-            let (mut bed, mut side) = (Vec::new(), Vec::new());
-            let (mut buses, mut buf) = (Buses::new(), Scratch::new());
-            while side.len() < len {
-                let n = BLOCK.min(len - side.len());
-                buses.reset(n);
-                song.play(&mut buses, &mut buf, n);
-                bed.extend_from_slice(&buses.sums[texture]);
-                side.extend_from_slice(&buses.side);
-            }
-            (bed, side)
-        };
-        let ((bed, side), (popped, popped_side)) = (play(false), play(true));
-        assert_ne!(
-            bed, popped,
-            "the pop never sounds, so nothing proves the side"
-        );
-        assert!(
-            side.iter().any(|&x| x != 0.0),
-            "the room plays no side, so nothing proves it its own"
-        );
-        let diff = (side.iter().zip(&popped_side)).position(|(a, b)| a.to_bits() != b.to_bits());
-        assert_eq!(
-            diff, None,
-            "the first frame of the side the bed's pop reaches"
-        );
     }
 
     #[test]
@@ -1781,34 +1690,6 @@ mod tests {
             run.fading.is_empty(),
             "song 0 never rested, so the run keeps playing its chains"
         );
-    }
-
-    #[test]
-    fn a_night_bed_ducks_after_each_kick() {
-        let sr = SAMPLE_RATE;
-        let night = Controls::default().with_daylight(0.0);
-        let mut song = plain_song(4, 0, night, sr).at_levels(UNITY);
-        let phrase = samples_at(song.score.phrase_secs(), sr);
-        let texture = Lane::ALL.iter().position(|&l| l == Lane::Texture).unwrap();
-        let (mut bed, mut buses, mut buf) =
-            (Vec::with_capacity(phrase), Buses::new(), Scratch::new());
-        while bed.len() < phrase {
-            let n = BLOCK.min(phrase - bed.len());
-            buses.reset(n);
-            song.play(&mut buses, &mut buf, n);
-            bed.extend_from_slice(&buses.sums[texture]);
-        }
-        let window = samples_at(0.05, sr);
-        let energy = |from: usize| bed[from..from + window].iter().map(|v| v * v).sum::<f64>();
-        let kicks: Vec<usize> = (song.score.kicks())
-            .map(|at| samples_at(at, sr))
-            .filter(|&k| k >= window && k + window <= phrase)
-            .collect();
-        assert!(!kicks.is_empty());
-        let before: f64 = kicks.iter().map(|&k| energy(k - window)).sum();
-        let after: f64 = kicks.iter().map(|&k| energy(k)).sum();
-        let ratio = (after / before).sqrt();
-        assert!(ratio < 0.85, "the bed must dip after the kicks: {ratio:.3}");
     }
 
     /// Every bar frame and every cue of seeds 0..4's first two songs by day
@@ -2098,7 +1979,7 @@ mod tests {
         let end = broken.window.bars[to];
         let [got, want] = [&mut broken, &mut whole].map(|song| play_to(song, end).clone());
         let start = broken.window.bars[from];
-        for lane in [Lane::Texture, Lane::Pad] {
+        for lane in [Lane::Pad, Lane::Bass] {
             let (got, want) = (&got[index(lane)], &want[index(lane)]);
             // the lane before the break, past any kick's release, plays alike
             assert_eq!(got[..start / 2], want[..start / 2], "{lane:?}");
@@ -2111,8 +1992,8 @@ mod tests {
 
     /// The plate's return dips with its lanes, its mid and its side, or its
     /// tail fills their dip back in: a kick off the bar line, against the
-    /// plate at the same frames with the drums absent, the room's side muted
-    /// and the widened lanes' taken out, so the plate's is the side left.
+    /// plate at the same frames with the drums absent, the widened lanes' side
+    /// taken out, so the plate's is the side left.
     #[test]
     fn the_plate_return_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
@@ -2140,10 +2021,8 @@ mod tests {
             }
             ([mid, side], kick)
         };
-        let mut roomless = UNITY;
-        roomless[index(Lane::Texture)] = 0.0;
-        let (ducked, kick) = play(roomless);
-        let mut unbeaten = roomless;
+        let (ducked, kick) = play(UNITY);
+        let mut unbeaten = UNITY;
         unbeaten[index(Lane::Drums)] = 0.0;
         let (free, _) = play(unbeaten);
         let at = kick + samples_at(SIDECHAIN_ATTACK_S, sr);
@@ -2255,7 +2134,7 @@ mod tests {
             .map(|form| Song::with_form(seed, 0, empty, form, SAMPLE_RATE));
         let end = songs[0].window.bars[PHRASE_BARS];
         let [got, want] = songs.each_mut().map(|song| play_to(song, end).clone());
-        for lane in [Lane::Texture, Lane::Pad, Lane::Bass] {
+        for lane in [Lane::Pad, Lane::Bass] {
             assert!(
                 got[index(lane)] == want[index(lane)],
                 "{lane:?} ducked under kicks no drum sounded"
@@ -2289,7 +2168,7 @@ mod tests {
                     [0, body, outro, song.window.len]
                         .iter()
                         .all(|&n| at(n) == 1.0),
-                    "the room faded"
+                    "the crackle faded"
                 );
                 continue;
             }
@@ -2466,7 +2345,7 @@ mod tests {
     }
 
     #[test]
-    fn every_lane_plays_through_the_edges_but_the_room() {
+    fn every_lane_plays_through_the_edges_but_the_crackle() {
         let c = Controls::default();
         let seed = seed_where(|f| f.entry() == Some(Edge::Fade) && f.exit() == Some(Edge::Fade));
         let form = song_form(seed, 0, c);
@@ -2477,7 +2356,7 @@ mod tests {
         let len = faded.window.len;
         let [got, want] = [&mut faded, &mut twin].map(|song| play_to(song, len));
         for (i, lane) in Lane::ALL.iter().enumerate() {
-            // the room by name, not by `fades`, so a room that fades shows
+            // the crackle by name, not by `fades`, so one that fades shows
             let edge = |n: usize| {
                 if *lane == Lane::Texture {
                     1.0
@@ -2660,16 +2539,18 @@ mod tests {
         const RATE: u32 = 96_000;
         // per lane in `Lane::ALL` order, how far a third octave, and the
         // envelope at its 90th percentile, may stray between the rates: just
-        // past what they stray by, the noise lanes' draws being apart and the
+        // past what they stray by, the drums' noise being drawn apart and the
         // comp's guitar straying the most of the voices
-        // (`a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate`) (opinion)
-        const STRAY_DB: [(f64, f64); LANES] = [
-            (0.5, 0.08),
-            (1.0, 0.2),
-            (0.5, 0.25),
-            (2.0, 1.6),
-            (1.2, 0.9),
-            (0.5, 0.05),
+        // (`a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate`) (opinion);
+        // none for the crackle, whose few pops are others at each rate, and
+        // which `crackle_pops_at_its_rate_at_poisson_times` holds
+        const STRAY_DB: [Option<(f64, f64)>; LANES] = [
+            Some((0.5, 0.08)),
+            Some((1.0, 0.2)),
+            Some((0.5, 0.25)),
+            Some((2.0, 1.6)),
+            None,
+            Some((0.5, 0.05)),
         ];
         // a band or a window this far under the lane's loudest is left out,
         // too quiet to compare (opinion)
@@ -2686,7 +2567,10 @@ mod tests {
         {
             let [ratified, at] = [SAMPLE_RATE, RATE].map(|sr| lanes_at(c, seed, sr));
             let lanes = Lane::ALL.iter().zip(ratified.iter().zip(&at)).zip(STRAY_DB);
-            for ((lane, (ratified, at)), (band_db, envelope_db)) in lanes {
+            for ((lane, (ratified, at)), stray_db) in lanes {
+                let Some((band_db, envelope_db)) = stray_db else {
+                    continue;
+                };
                 let (want, got) = (
                     third_octaves(ratified, SAMPLE_RATE),
                     third_octaves(at, RATE),

@@ -27,8 +27,8 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
         Lane::Drums => {
             [0.0, 0.65, 0.80].map(|gain| gain * gain_of_db(f64::from(DRUMS_LIFT_DB)) as f32)
         }
-        // far past the Phase-0 ratification: at its ratified level the hiss
-        // and crackle were inaudible
+        // far past the Phase-0 ratification: at its ratified level the crackle
+        // was inaudible
         Lane::Texture => [0.78, 0.84, 0.78],
         // never 0, and rising where the pad's falls: the lane must hold up
         // once the drums, the comp and pixtuoid's typing enter

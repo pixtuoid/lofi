@@ -302,19 +302,7 @@
      0.833
     ]
    },
-   "8 texture": {
-    "clicks /min": [
-     288.323,
-     356.202,
-     397.617
-    ],
-    "hiss floor dB": [
-     -50.82,
-     -45.68,
-     -41.876
-    ]
-   },
-   "9 form": {
+   "8 form": {
     "length s": [
      126.875,
      144.25,
@@ -336,7 +324,7 @@
      71.823
     ]
    },
-   "10 two songs apart": {
+   "9 two songs apart": {
     "tempo apart %": [
      4.648,
      9.971,
@@ -658,19 +646,7 @@
      0.897
     ]
    },
-   "8 texture": {
-    "clicks /min": [
-     294.9,
-     390.57,
-     479.882
-    ],
-    "hiss floor dB": [
-     -56.632,
-     -51.964,
-     -46.514
-    ]
-   },
-   "9 form": {
+   "8 form": {
     "length s": [
      141.875,
      169.0,
@@ -692,7 +668,7 @@
      76.794
     ]
    },
-   "10 two songs apart": {
+   "9 two songs apart": {
     "tempo apart %": [
      5.462,
      13.585,
@@ -914,19 +890,7 @@
      0.778
     ]
    },
-   "8 texture": {
-    "clicks /min": [
-     125.028,
-     206.133,
-     275.904
-    ],
-    "hiss floor dB": [
-     -50.551,
-     -45.533,
-     -41.518
-    ]
-   },
-   "9 form": {
+   "8 form": {
     "length s": [
      121.375,
      134.5,
@@ -940,7 +904,7 @@
      100.0
     ]
    },
-   "10 two songs apart": {
+   "9 two songs apart": {
     "tempo apart %": null,
     "chords apart %": null,
     "kicks, snares apart %": null
@@ -1250,19 +1214,7 @@
      0.901
     ]
    },
-   "8 texture": {
-    "clicks /min": [
-     243.606,
-     338.233,
-     423.768
-    ],
-    "hiss floor dB": [
-     -53.11,
-     -48.754,
-     -44.84
-    ]
-   },
-   "9 form": {
+   "8 form": {
     "length s": [
      125.75,
      140.0,
@@ -1284,7 +1236,7 @@
      76.274
     ]
    },
-   "10 two songs apart": {
+   "9 two songs apart": {
     "tempo apart %": [
      6.536,
      14.052,

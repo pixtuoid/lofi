@@ -10,7 +10,7 @@ use crate::compose::{
     Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
     Writing,
 };
-use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
+use crate::synth::{ChordTone, DRIVE, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written, sounded and staged with. Its
 /// records are `static`s, so a style is its record: "All references and raw
@@ -25,11 +25,12 @@ pub(crate) struct Style {
     pub(crate) sound: Sound,
     /// Each lane's fixed gains `[in, out]` in the stream, in [`Lane::ALL`]
     /// order, standing in for the whole-lane render's peak normalizations:
-    /// `in` for its first `normalize`, which sets the level into the drive
-    /// (the texture's, into the duck), and `out` for the product of the rest.
+    /// `in` for its first `normalize`, which sets the level into the drive,
+    /// and `out` for the product of the rest. The texture's are 1: a pop sets
+    /// its own level.
     /// A gain sets its lane's level in the stream, so it moves as a sound
     /// change the judge scores; `lofi_measure --pins` prints each beside the
-    /// median of its normalizations over `audition::STAGING_SEEDS`, and how
+    /// median of its normalizations over `audition::LUFS_SEEDS`, and how
     /// far apart they sit. That gap is judged too (#45): a change both engines
     /// play scales each gain by its median's move, and one only the whole lane
     /// plays leaves it, or a tool's fix would move the stream's level.
@@ -219,14 +220,13 @@ pub(crate) static HIPHOP: Style = Style {
             drive: 2.2,
             peak: 0.861,
         },
-        bed: Bed::Free,
     },
     staging: [
         [0.1376, 0.7424],
         [1.0414, 0.5369],
         [0.5689, 0.7984],
         [0.5398, 0.5610],
-        [3.2154, 0.5857],
+        [1.0, 1.0],
         [1.1600, 0.7798],
     ],
 };
@@ -340,14 +340,13 @@ pub(crate) static SLEEP: Style = Style {
             drive: 2.0,
             peak: 0.781,
         },
-        bed: Bed::Breathing,
     },
     staging: [
         [0.2049, 0.7833],
         [1.1510, 0.5543],
         [1.0453, 0.6983],
         [0.9768, 0.5434],
-        [3.0836, 0.6021],
+        [1.0, 1.0],
         [1.1590, 0.7793],
     ],
 };

@@ -48,7 +48,7 @@ pub enum Lane {
     Comp,
     /// The drum kit.
     Drums,
-    /// The ambient texture bed.
+    /// The vinyl's crackle.
     Texture,
     /// The bass line.
     Bass,

@@ -176,19 +176,6 @@ pub(crate) fn night_drums(rng: &mut NoiseStream) -> Vec<f32> {
     night_part(&drums, rng)
 }
 
-/// The night texture: the day room-tone recipe at the NIGHT loop length with
-/// the kick-duck BAKED IN, so the whole lane ducks in phase with its drums by
-/// construction.
-pub(crate) fn night_texture(rng: &mut NoiseStream) -> Vec<f32> {
-    night_part(&NIGHT_BED, rng)
-}
-
-/// The frozen night take's bed, ducking under its drums.
-const NIGHT_BED: Part<'static> = Part::Bed {
-    sound: &SLEEP.sound,
-    hits: &score::NIGHT_DRUMS,
-};
-
 /// A frozen day take's `part` through the shipped whole-lane core.
 fn day_take_part(take: &score::DayTake, part: &Part<'_>, rng: &mut NoiseStream) -> Vec<f32> {
     render_part(part, take.loop_secs(), rng).buf
@@ -479,30 +466,12 @@ mod tests {
     }
 
     #[test]
-    fn night_stems_share_one_loop_length_including_texture() {
-        // night phase-lock covers TEXTURE too: its kick-duck is baked at frozen
-        // kick times, so it must tile in lockstep with the drums
+    fn night_stems_share_one_loop_length() {
         let n = night_pad().len();
         assert_eq!(n, n_samples(score::night_loop_secs()));
         assert_eq!(night_sparkle().len(), n);
         assert_eq!(night_comp().len(), n);
         assert_eq!(night_drums(&mut NoiseStream::new(4)).len(), n);
-        assert_eq!(night_texture(&mut NoiseStream::new(4)).len(), n);
         assert_ne!(n, n_samples(score::loop_secs()));
-    }
-
-    #[test]
-    fn night_texture_ducks_after_kicks() {
-        let tex = night_texture(&mut NoiseStream::new(4));
-        let kt = NIGHT_BED.ducks()[2];
-        let i = n_samples(kt);
-        let w = n_samples(0.05);
-        let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
-        let before = rms(&tex[i - w..i]);
-        let after = rms(&tex[i..i + w]);
-        assert!(
-            after < before * 0.85,
-            "texture must duck after the kick: {before:.5} -> {after:.5}"
-        );
     }
 }
