@@ -1897,8 +1897,8 @@ fn composed_with(
     (score, harmony)
 }
 
-/// Asserts that `words`, a record of what the songs play, still hash (FNV-1a)
-/// to `golden`.
+/// Asserts that `words`, a record of what the songs play, still hash to
+/// `golden`, by FNV-1a's step taken a 64-bit word at a time, not an octet.
 #[cfg(test)]
 #[track_caller]
 pub(crate) fn assert_golden(words: impl IntoIterator<Item = u64>, golden: u64) {

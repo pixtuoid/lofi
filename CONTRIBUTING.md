@@ -57,24 +57,24 @@ cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6 --ou
 cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins > audio-demos/before.txt
 ```
 
+If your instrument is for the sleepy style, put `--style sleep` at the end of every `lofi_audition` command in this section, the one above included.
+
 1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played, and how many numbers make a second of sound, and it returns those numbers. Start from how the real thing makes its sound, then tune it by ear. Beside each number you choose, say where it comes from: a measurement, a paper, or your own ear.
 2. **Give it a name.** Add it to `Instrument` in `src/compose.rs`, and to the two lists the compiler then asks you for: its name, and the function you wrote.
 3. **Let songs choose it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, with a number for how often it comes up beside the others.
-4. **Hear it.** This writes the same six songs to wav files in `audio-demos`, and prints which instrument has the `lead` in each:
+4. **Hear it.** This saves the same six songs as they are now, and prints which instrument has the `lead` in each:
 
    ```sh
-   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6
+   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6 --out audio-demos/after
    ```
 
-   If none of the six has it, ask for more songs.
+   If none of the six has it, put a larger number after `--seeds`.
 
    To hear the tune, which this tool calls `sparkle`, with nothing else playing:
 
    ```sh
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6 --engine whole --solo sparkle
    ```
-
-   If you added it to the sleepy style, put `--style sleep` at the end of both.
 
 5. **[Run the tests](#send-it-to-us).** `every_seed_composes_the_score_it_did` will usually fail, because some songs now choose your instrument. Its message says what to do. If a test about loudness or level fails, your instrument plays much louder or softer than the others, so set that right in its sound first.
 6. **Check the balance.** A new instrument can make the tune louder or softer in the mix than it was, and the tests only catch a big change. So run the same `--pins` command again, this time into `audio-demos/after.txt`, and compare the `sparkle` line under your style's `staging`. The comment on `staging` in `src/style.rs` says how to follow a move. If you aren't sure, leave it as it is and tell us.
@@ -102,7 +102,12 @@ cargo test --workspace --no-fail-fast
 
 Some tests hold what the songs play, so they fail when you change it. If that is what you meant, their message says what to do. If another test fails and you can't tell why, send your change anyway and tell us.
 
-Then open a pull request [from your own fork](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork), with one change in it. Tell us what it changes and why, and which seeds show it best. If it changes the sound, attach a song from before and the same one from after. GitHub takes wav and mp3 files [up to 25 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files), so save a longer wav as an mp3.
+Then open a pull request [from your own fork](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork), with one change in it. Tell us what it changes and why, and which seeds show it best. If it changes the sound, attach a song from before and the same one from after. GitHub takes audio files [up to 25 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files), and the wav of a whole song is usually bigger, so make an mp3 of each. [ffmpeg](https://ffmpeg.org/) does it, with the name of your song in place of `SONG`:
+
+```sh
+ffmpeg -i audio-demos/before/SONG.wav audio-demos/before.mp3
+ffmpeg -i audio-demos/after/SONG.wav audio-demos/after.mp3
+```
 
 Two things we keep to:
 
