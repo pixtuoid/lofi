@@ -81,8 +81,6 @@ FIXTURE = {
         "side_mid_db 500-2k": 208.0,
         "side_mid_db 2k-8k": 209.0,
         "lr_correlation": 210.0,
-        "clicks_per_min": 211.0,
-        "hiss_floor_db_re_rms": 212.0,
     },
     BASS: {
         "centroid_hz": 301.0,
@@ -154,8 +152,6 @@ WANT = {
     "side 500-2k dB": 208.0,
     "side 2-8k dB": 209.0,
     "LR correlation": 210.0,
-    "clicks /min": 211.0,
-    "hiss floor dB": 212.0,
     "length s": 501.0,
     "kit plays %": 502.0,
     "kit enters s": 503.0,
@@ -192,12 +188,12 @@ class Scorecard(unittest.TestCase):
         def held(chord):
             return {"mode": "major", "harmony": analyze.harmony([chord], 0)}
 
-        read = dict(LAYERS)["10 two songs apart"][1][2]
+        read = dict(LAYERS)["9 two songs apart"][1][2]
         for other, apart in (((0, "maj7"), 0), ((0, "min7"), 100), ((5, "maj7"), 100)):
             self.assertEqual(population(read, {"a": held((0, "maj7")), "b": held(other)}), [apart], other)
 
     def test_two_tempos_are_as_far_apart_from_either(self):
-        read = dict(LAYERS)["10 two songs apart"][0][2]
+        read = dict(LAYERS)["9 two songs apart"][0][2]
         for tempos in ((70.0, 77.0), (77.0, 70.0)):
             self.assertEqual(population(read, dict(enumerate({"tempo": t} for t in tempos))), [10], tempos)
 
@@ -209,22 +205,22 @@ class Scorecard(unittest.TestCase):
                 "hat": [1, 0, 1, 0] * 4,
             }.items()}}
 
-        read = dict(LAYERS)["10 two songs apart"][2][2]
+        read = dict(LAYERS)["9 two songs apart"][2][2]
         for beat in range(4):
             self.assertEqual(population(read, {"a": turned(0), "b": turned(4 * beat)}), [0], beat)
         self.assertGreater(population(read, {"a": turned(0), "b": turned(1)})[0], 0)
 
     def test_a_kit_of_hats_alone_strikes_no_figure_to_compare(self):
         hats = {"drums": {voice: {"steps": [hit] * 16} for voice, hit in (("kick", 0), ("snare", 0), ("hat", 1))}}
-        read = dict(LAYERS)["10 two songs apart"][2][2]
+        read = dict(LAYERS)["9 two songs apart"][2][2]
         self.assertEqual(population(read, {"a": hats, "b": hats}), [])
 
     def test_two_songs_apart_are_read_over_every_pair_that_measures_them(self):
         rows = {f"s-{i}": {"powers": KIT, "tempo": t} for i, t in enumerate((50, 100, 200, None))}
         made = targets({STUDY: rows, TIMBRE: {}, BASS: {}, STEMFAD: {}, FORM: {}})
-        self.assertEqual(made["10 two songs apart"]["tempo apart %"], [100, 100, 200])
-        lines = card({"10 two songs apart": {"tempo apart %": [1, 2, 3]}}, {STUDY: {"a": {"tempo": 50}}})
-        self.assertEqual(list(lines), [("10 two songs apart", "tempo apart %", [1, 2, 3], None)])
+        self.assertEqual(made["9 two songs apart"]["tempo apart %"], [100, 100, 200])
+        lines = card({"9 two songs apart": {"tempo apart %": [1, 2, 3]}}, {STUDY: {"a": {"tempo": 50}}})
+        self.assertEqual(list(lines), [("9 two songs apart", "tempo apart %", [1, 2, 3], None)])
 
     def test_a_median_on_either_edge_of_the_range_holds(self):
         self.assertTrue(row([1, 2, 3], [1])[1])
@@ -277,7 +273,7 @@ class Scorecard(unittest.TestCase):
         rows = {f"s-{i}": {"powers": KIT, "tempo": t} for i, t in enumerate((70.0, 80.0, float("nan")))}
         made = targets({STUDY: rows, TIMBRE: {"a.wav": {"lr_correlation": float("nan")}}, BASS: {}, STEMFAD: {}, FORM: {}})
         self.assertEqual(made["2 rhythm"]["tempo bpm"], [72.5, 75.0, 77.5])
-        self.assertEqual(made["10 two songs apart"]["tempo apart %"], [14.286, 14.286, 14.286])
+        self.assertEqual(made["9 two songs apart"]["tempo apart %"], [14.286, 14.286, 14.286])
         self.assertIsNone(made["7 space"]["LR correlation"])
         lines = list(card({"2 rhythm": {"tempo bpm": [70, 75, 80]}}, {STUDY: {"a": {"tempo": float("inf")}}}))
         self.assertEqual(lines, [("2 rhythm", "tempo bpm", [70, 75, 80], None)])
@@ -450,7 +446,7 @@ class Scorecard(unittest.TestCase):
                 main(["mix", tmp, "hiphop"])
         shown = {line.split("  ")[0] for line in printed.getvalue().splitlines() if line[:1].isalpha()}
         self.assertEqual(shown, {label for _, rows in LAYERS for label, source, _ in rows if source == TIMBRE})
-        self.assertRegex(printed.getvalue(), r"hiss floor dB\s.*\s212\.00\s")
+        self.assertRegex(printed.getvalue(), r"LR correlation\s.*\s210\.00\s")
 
     def test_the_fad_card_reads_the_takes_stem_distances_and_prints_only_their_rows(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -48,7 +48,7 @@ pub enum Lane {
     Comp,
     /// The drum kit.
     Drums,
-    /// The ambient texture bed.
+    /// The vinyl's crackle.
     Texture,
     /// The bass line.
     Bass,
@@ -459,12 +459,11 @@ impl Spread {
     }
 
     /// The draw's top end.
-    #[cfg(test)]
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
     }
 
-    fn draw(self, rng: &mut NoiseStream) -> f32 {
+    pub(crate) fn draw(self, rng: &mut NoiseStream) -> f32 {
         self.base + self.span * rng.unit()
     }
 

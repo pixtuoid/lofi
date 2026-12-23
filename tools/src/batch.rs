@@ -201,7 +201,7 @@ const LANE_SEED: u64 = 9;
 /// The loudest gated level at which every lane's solo take, both styles and
 /// [`audition::LUFS_SEEDS`], keeps its peak under full scale, rounded down:
 /// `lofi_measure --pins` prints it beside this.
-pub const SOLO_SAFE_LUFS: f64 = -28.4;
+pub const SOLO_SAFE_LUFS: f64 = -28.3;
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a stream or a loop, it starts and ends mid-waveform, and the click
@@ -571,7 +571,7 @@ pub struct WholeSong {
 }
 
 impl WholeSong {
-    /// Each bed looping on its own length over the song, at its gain and
+    /// Each lane's loop, repeated over the song, at its gain and
     /// [`Performance::MASTER_GAIN`]: the stage where the engine's own mix
     /// meets its ceiling, and the stems the mix sums.
     pub fn stems(&self) -> [Vec<f32>; Lane::ALL.len()] {
@@ -672,8 +672,8 @@ mod tests {
     /// doesn't: its take renders the score with no drums, by day and by night.
     #[test]
     fn a_whole_take_with_no_beat_ducks_no_lane() {
-        let index = |lane| Lane::ALL.iter().position(|&l| l == lane).expect("a lane");
-        for (style, duck) in [(0, Lane::Pad), (1, Lane::Texture)] {
+        let pad = Lane::Pad as usize;
+        for style in 0..STYLES.len() {
             let batch = Batch {
                 style,
                 tier: Tier::Empty,
@@ -688,8 +688,8 @@ mod tests {
                 "style {style}: the take isn't the unbeaten score"
             );
             assert!(
-                song.beds[index(duck)] != render_take(&score)[index(duck)],
-                "style {style}: {duck:?} would duck no differently under the drums"
+                song.beds[pad] != render_take(&score)[pad],
+                "style {style}: the pad would duck no differently under the drums"
             );
         }
     }
