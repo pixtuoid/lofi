@@ -1302,12 +1302,12 @@ mod tests {
         let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let (run, _) = latched(seed, moderate, &[(bars[2], busy)], latch + 1);
         let song = run.song.as_ref().expect("a song plays");
-        let level = &song.levels[drums()];
+        let gain = |n: usize| song.gain(drums(), n);
         let beat = samples_at(song.score.beat_s(), SAMPLE_RATE);
         let [from, to] = [moderate, busy].map(|c| f64::from(lane_gain(Lane::Drums, c.intensity)));
-        assert_eq!(level.at(latch), from);
-        assert!(level.at(latch + beat - 1) < to, "the ramp ends early");
-        assert_eq!(level.at(latch + beat), to);
+        assert_eq!(gain(latch), from);
+        assert!(gain(latch + beat - 1) < to, "the ramp ends early");
+        assert_eq!(gain(latch + beat), to);
     }
 
     #[test]
@@ -2378,6 +2378,41 @@ mod tests {
                 path[path.len() - 1],
                 own,
                 "{lane:?} never reaches its own corner"
+            );
+        }
+    }
+
+    #[test]
+    fn a_filtered_outro_shuts_every_lane_by_the_songs_end() {
+        let c = Controls::default();
+        let seed = seed_where(|f| f.exit() == Some(Edge::Filter));
+        let form = song_form(seed, 0, c);
+        let mut song = Song::new(seed, 0, c, SAMPLE_RATE);
+        let (outro, end) = (
+            song.window.line(form.intro() + form.body()),
+            song.window.len,
+        );
+        let path = corners(&mut song, end + COEFF_BLOCK, c);
+        for (i, lane) in Lane::ALL
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| **l != Lane::Texture)
+        {
+            let own = corner_at(&path, outro - 1, i);
+            assert!(own > FILTERED_HZ, "{lane:?} has nothing to shut");
+            let shutting: Vec<f32> = (outro..end)
+                .step_by(COEFF_BLOCK)
+                .map(|n| corner_at(&path, n, i))
+                .collect();
+            assert_eq!(shutting[0], own, "{lane:?} shuts on a step");
+            assert!(
+                shutting.is_sorted_by(|a, b| a >= b),
+                "{lane:?} opens somewhere in the outro"
+            );
+            assert_eq!(
+                corner_at(&path, end, i),
+                FILTERED_HZ,
+                "{lane:?} never shuts"
             );
         }
     }

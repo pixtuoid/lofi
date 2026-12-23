@@ -1260,6 +1260,16 @@ mod tests {
         }
     }
 
+    /// Opening by equal steps moves a corner by equal intervals.
+    #[test]
+    fn a_swept_corner_moves_evenly_in_octaves() {
+        let own = 4.0 * FILTERED_HZ;
+        for x in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            let octaves = f64::from(swept(own, x) / FILTERED_HZ).log2();
+            assert!((octaves - 2.0 * x).abs() < 1e-6, "{x} open: {octaves}");
+        }
+    }
+
     /// The drums' presence holds from a latch to the next, so each kick takes
     /// its own step's, and one on a step's end the next step's.
     #[test]
@@ -1280,6 +1290,28 @@ mod tests {
         }
     }
 
+    /// The bed and the side a room `len` frames long plays from its first frame
+    /// to `to`, no crackle in it, the drums present in each step
+    /// `drums_present` holds for the first frame of.
+    fn bed_and_side(
+        len: usize,
+        kicks: &[usize],
+        to: usize,
+        drums_present: impl Fn(usize) -> bool,
+    ) -> [Vec<f64>; 2] {
+        let mut room = Room::new(len, kicks, [1.0, 1.0], NoiseStream::new(1), SAMPLE_RATE);
+        let (mut noise, mut work) = (NoiseStream::new(2), Vec::new());
+        let (mut bed, mut side, mut buf) = (Vec::new(), Vec::new(), Vec::new());
+        for from in (0..to).step_by(BLOCK) {
+            buf.clear();
+            buf.resize(BLOCK.min(to - from), 0.0);
+            room.process(&mut buf, from, &mut noise, drums_present(from), &mut work);
+            bed.extend_from_slice(&buf);
+            side.extend_from_slice(&room.side.out);
+        }
+        [bed, side]
+    }
+
     /// Two songs' beds cross at one power, the next rising from silence as the
     /// last falls past its song's end, and a bed holds in between.
     #[test]
@@ -1297,23 +1329,32 @@ mod tests {
         }
     }
 
+    /// A bed holds to its song's last frame, then fades past it, half its
+    /// power over the crossfade.
+    #[test]
+    fn a_bed_plays_on_past_its_songs_end() {
+        let (len, fade) = (
+            samples_at(4.0, SAMPLE_RATE),
+            samples_at(BED_CROSSFADE_S, SAMPLE_RATE),
+        );
+        let power = |x: &[f64]| x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64;
+        for (name, x) in ["bed", "side"]
+            .iter()
+            .zip(bed_and_side(len, &[], len + fade, |_| false))
+        {
+            let held = power(&x[fade..len - fade]);
+            for (from, want) in [(len - fade, 1.0), (len, 0.5)] {
+                let off = 10.0 * (power(&x[from..from + fade]) / (want * held)).log10();
+                assert!(off.abs() < 1.5, "the {name} from {from}: {off:.2} dB off");
+            }
+        }
+    }
+
     /// A kick the drums left before ducks neither the bed nor its side.
     #[test]
     fn a_bed_dips_under_no_kick_after_the_drums_leave() {
-        let sr = SAMPLE_RATE;
-        let [kick, leave, late, len] = [1.0, 2.0, 3.0, 4.0].map(|s| samples_at(s, sr));
-        let play = |kicks: &[usize]| -> Vec<f64> {
-            let mut room = Room::new(len, kicks, [1.0, 1.0], NoiseStream::new(1), sr);
-            let (mut noise, mut work) = (NoiseStream::new(2), Vec::new());
-            let (mut out, mut buf) = (Vec::new(), Vec::new());
-            for from in (0..len).step_by(BLOCK) {
-                buf.clear();
-                buf.resize(BLOCK.min(len - from), 0.0);
-                room.process(&mut buf, from, &mut noise, from < leave, &mut work);
-                out.extend(buf.iter().chain(&room.side.out));
-            }
-            out
-        };
+        let [kick, leave, late, len] = [1.0, 2.0, 3.0, 4.0].map(|s| samples_at(s, SAMPLE_RATE));
+        let play = |kicks: &[usize]| bed_and_side(len, kicks, len, |from| from < leave);
         assert!(
             play(&[kick, late]) == play(&[kick]),
             "the bed ducked under a kick no drum sounded"
@@ -1322,18 +1363,8 @@ mod tests {
 
     #[test]
     fn the_rooms_side_hisses_apart_from_its_bed() {
-        let sr = SAMPLE_RATE;
-        let len = samples_at(60.0, sr);
-        let mut room = Room::new(len, &[], [1.0, 1.0], NoiseStream::new(1), sr);
-        let (mut noise, mut work) = (NoiseStream::new(2), Vec::new());
-        let (mut bed, mut side, mut buf) = (Vec::new(), Vec::new(), Vec::new());
-        while bed.len() < len {
-            buf.clear();
-            buf.resize(BLOCK.min(len - bed.len()), 0.0);
-            room.process(&mut buf, bed.len(), &mut noise, false, &mut work);
-            bed.extend_from_slice(&buf);
-            side.extend_from_slice(&room.side.out);
-        }
+        let len = samples_at(60.0, SAMPLE_RATE);
+        let [bed, side] = bed_and_side(len, &[], len, |_| false);
         let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
         let level = 10.0 * (dot(&side, &side) / dot(&bed, &bed)).log10();
         assert!(
@@ -1351,19 +1382,7 @@ mod tests {
     fn the_rooms_side_ducks_as_its_bed_does() {
         let sr = SAMPLE_RATE;
         let (len, kick) = (samples_at(4.0, sr), samples_at(2.0, sr));
-        let play = |drums_present: bool| {
-            let mut room = Room::new(len, &[kick], [1.0, 1.0], NoiseStream::new(1), sr);
-            let (mut noise, mut work) = (NoiseStream::new(2), Vec::new());
-            let (mut bed, mut side, mut buf) = (Vec::new(), Vec::new(), Vec::new());
-            while bed.len() < len {
-                buf.clear();
-                buf.resize(BLOCK.min(len - bed.len()), 0.0);
-                room.process(&mut buf, bed.len(), &mut noise, drums_present, &mut work);
-                bed.extend_from_slice(&buf);
-                side.extend_from_slice(&room.side.out);
-            }
-            [bed, side]
-        };
+        let play = |drums_present| bed_and_side(len, &[kick], len, |_| drums_present);
         let (ducked, free) = (play(true), play(false));
         let after = kick..kick + samples_at(DUCK_RELEASE_S, sr);
         let energy = |x: &[f64]| x[after.clone()].iter().map(|v| v * v).sum::<f64>();
