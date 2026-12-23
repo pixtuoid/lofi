@@ -15,9 +15,10 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import analyze
 import scorecard
 from grid import without_grid
-from scorecard import BASS, LAYERS, STEMFAD, STUDY, TARGETS, TIMBRE, card, main, outside_key, path, pinned, row, targets
+from scorecard import BASS, FORM, LAYERS, STEMFAD, STUDY, TARGETS, TIMBRE, Apart, card, main, outside_key, path, pinned, population, row, targets
 from stemsplit import ID, locks, written_index
 
 # stems' powers with a kit and with only a separation's residue
@@ -34,13 +35,14 @@ FIXTURE = {
         "harmony": {
             "qualities": {"maj": 2, "min": 1, "maj7": 3, "min7": 4, "7": 10},
             "roots": {"0": 3, "3": 1},
+            "bar_tokens": {"0:maj7": 3, "9:min7": 1},
             "beats_per_chord": 102.0,
             "cycle_bars": 103.0,
         },
         "drums": {
-            "kick": {"per_bar": 104.0, "level_sd_db": 105.0},
-            "snare": {"per_bar": 106.0},
-            "hat": {"per_bar": 107.0, "level_sd_db": 108.0},
+            "kick": {"steps": [1.0, 0.0, 1.0, 0.0], "per_bar": 104.0, "level_sd_db": 105.0},
+            "snare": {"steps": [0.0, 1.0, 0.0, 1.0], "per_bar": 106.0},
+            "hat": {"steps": [1.0, 1.0, 1.0, 1.0], "per_bar": 107.0, "level_sd_db": 108.0},
             "off_eighth": 109.0,
             "snare_behind_kick_ms": 110.0,
         },
@@ -86,6 +88,7 @@ FIXTURE = {
         "shares": {"20-45": 304.0, "62-90": 305.0},
     },
     STEMFAD: {"drums": 401.0, "bass": 402.0, "other": 403.0},
+    FORM: {"length_s": 501.0, "kit_pct": 502.0, "kit_enters_s": 503.0, "bass_pct": 504.0},
 }
 WANT = {
     "triads %": 15.0,
@@ -146,13 +149,75 @@ WANT = {
     "LR correlation": 210.0,
     "clicks /min": 211.0,
     "hiss floor dB": 212.0,
+    "length s": 501.0,
+    "kit plays %": 502.0,
+    "kit enters s": 503.0,
+    "bass plays %": 504.0,
 }
 
 
 class Scorecard(unittest.TestCase):
     def test_every_row_reads_its_own_field(self):
-        got = {label: read(FIXTURE[source]) for _, rows in LAYERS for label, source, read in rows}
+        got = {label: read(FIXTURE[source]) for _, rows in LAYERS for label, source, read in rows if not isinstance(read, Apart)}
         self.assertEqual(got, WANT)
+
+    def test_every_row_of_two_songs_reads_how_far_apart_they_are(self):
+        def song(tempo, tonic, mode, bars, kick):
+            steps = {"kick": kick, "snare": [0, 1, 0, 1], "hat": kick}
+            return {
+                "tempo": tempo, "mode": mode, "harmony": analyze.harmony(bars, tonic, per_bar=1),
+                "drums": {voice: {"steps": hits} for voice, hits in steps.items()},
+            }
+
+        # the same bars over C major and over A minor, but for one of the four,
+        # and the same kicks and snares but for two of the kicks
+        c, a_minor = (0, "maj7"), (9, "min7")
+        a = song(70.0, 0, "major", [c, c, a_minor, a_minor] + [None] * 5, [1, 1, 1, 1])
+        b = song(77.0, 9, "minor", [c, c, c, a_minor], [1, 0, 1, 0])
+        got = {label: population(read, {"a": a, "b": b}) for _, rows in LAYERS for label, source, read in rows if isinstance(read, Apart)}
+        want = {"tempo apart %": 10, "chords apart %": 25, "kicks, snares apart %": 20}
+        self.assertEqual(set(got), set(want))
+        for label, value in want.items():
+            self.assertEqual(len(got[label]), 1, label)
+            self.assertAlmostEqual(got[label][0], value, msg=label)
+
+    def test_two_chords_are_one_only_with_both_a_root_and_a_quality_in_common(self):
+        def held(chord):
+            return {"mode": "major", "harmony": analyze.harmony([chord], 0)}
+
+        read = dict(LAYERS)["10 two songs apart"][1][2]
+        for other, apart in (((0, "maj7"), 0), ((0, "min7"), 100), ((5, "maj7"), 100)):
+            self.assertEqual(population(read, {"a": held((0, "maj7")), "b": held(other)}), [apart], other)
+
+    def test_two_tempos_are_as_far_apart_from_either(self):
+        read = dict(LAYERS)["10 two songs apart"][0][2]
+        for tempos in ((70.0, 77.0), (77.0, 70.0)):
+            self.assertEqual(population(read, dict(enumerate({"tempo": t} for t in tempos))), [10], tempos)
+
+    def test_a_kit_read_from_another_beat_strikes_the_same_figure(self):
+        def turned(steps):
+            return {"drums": {voice: {"steps": hits[steps:] + hits[:steps]} for voice, hits in {
+                "kick": [1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0],
+                "snare": [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+                "hat": [1, 0, 1, 0] * 4,
+            }.items()}}
+
+        read = dict(LAYERS)["10 two songs apart"][2][2]
+        for beat in range(4):
+            self.assertEqual(population(read, {"a": turned(0), "b": turned(4 * beat)}), [0], beat)
+        self.assertGreater(population(read, {"a": turned(0), "b": turned(1)})[0], 0)
+
+    def test_a_kit_of_hats_alone_strikes_no_figure_to_compare(self):
+        hats = {"drums": {voice: {"steps": [hit] * 16} for voice, hit in (("kick", 0), ("snare", 0), ("hat", 1))}}
+        read = dict(LAYERS)["10 two songs apart"][2][2]
+        self.assertEqual(population(read, {"a": hats, "b": hats}), [])
+
+    def test_two_songs_apart_are_read_over_every_pair_that_measures_them(self):
+        rows = {f"s-{i}": {"powers": KIT, "tempo": t} for i, t in enumerate((50, 100, 200, None))}
+        made = targets({STUDY: rows, TIMBRE: {}, BASS: {}, STEMFAD: {}, FORM: {}})
+        self.assertEqual(made["10 two songs apart"]["tempo apart %"], [100, 100, 200])
+        lines = card({"10 two songs apart": {"tempo apart %": [1, 2, 3]}}, {STUDY: {"a": {"tempo": 50}}})
+        self.assertEqual(list(lines), [("10 two songs apart", "tempo apart %", [1, 2, 3], None)])
 
     def test_a_median_on_either_edge_of_the_range_holds(self):
         self.assertTrue(row([1, 2, 3], [1])[1])
@@ -181,7 +246,7 @@ class Scorecard(unittest.TestCase):
 
     def test_targets_are_true_quartiles_and_a_row_no_track_measures_is_null(self):
         rows = {f"s-{i}": {"powers": KIT, "tempo": t} for i, t in enumerate((70, 75, 80, 85))}
-        made = targets({STUDY: rows, TIMBRE: {}, BASS: {}, STEMFAD: {}})
+        made = targets({STUDY: rows, TIMBRE: {}, BASS: {}, STEMFAD: {}, FORM: {}})
         self.assertEqual(made["2 rhythm"]["tempo bpm"], [73.75, 77.5, 81.25])
         self.assertIsNone(made["2 rhythm"]["kicks /bar"])
 
@@ -193,6 +258,7 @@ class Scorecard(unittest.TestCase):
             TIMBRE: {"a.wav": {"onsets_per_s": 2.0}},
             BASS: {},
             STEMFAD: {"s-0": {"bass": 0.2}, "s-9": {"drums": 0.5, "bass": 0.3}},
+            FORM: {},
         })
         self.assertIsNone(made["2 rhythm"]["tempo bpm"])
         self.assertIsNone(made["4 source"]["drums FAD"])
@@ -202,8 +268,9 @@ class Scorecard(unittest.TestCase):
 
     def test_a_measure_that_isnt_finite_is_no_measure(self):
         rows = {f"s-{i}": {"powers": KIT, "tempo": t} for i, t in enumerate((70.0, 80.0, float("nan")))}
-        made = targets({STUDY: rows, TIMBRE: {"a.wav": {"lr_correlation": float("nan")}}, BASS: {}, STEMFAD: {}})
+        made = targets({STUDY: rows, TIMBRE: {"a.wav": {"lr_correlation": float("nan")}}, BASS: {}, STEMFAD: {}, FORM: {}})
         self.assertEqual(made["2 rhythm"]["tempo bpm"], [72.5, 75.0, 77.5])
+        self.assertEqual(made["10 two songs apart"]["tempo apart %"], [14.286, 14.286, 14.286])
         self.assertIsNone(made["7 space"]["LR correlation"])
         lines = list(card({"2 rhythm": {"tempo bpm": [70, 75, 80]}}, {STUDY: {"a": {"tempo": float("inf")}}}))
         self.assertEqual(lines, [("2 rhythm", "tempo bpm", [70, 75, 80], None)])
@@ -211,7 +278,7 @@ class Scorecard(unittest.TestCase):
     def test_a_style_mostly_with_a_kit_keeps_a_row_few_tracks_measure(self):
         kits = {f"s-{i}": {"powers": KIT, "snare": {"centroid_hz": None}} for i in range(3)}
         kits["s-9"] = {"powers": KIT, "snare": {"centroid_hz": 900.0}}
-        made = targets({STUDY: kits, TIMBRE: {}, BASS: {}, STEMFAD: {}})
+        made = targets({STUDY: kits, TIMBRE: {}, BASS: {}, STEMFAD: {}, FORM: {}})
         self.assertEqual(made["4 source"]["snare centroid Hz"], [900.0, 900.0, 900.0])
 
     def test_every_styles_committed_targets_were_measured_from_stems_split_as_a_take_is(self):
@@ -250,6 +317,7 @@ class Scorecard(unittest.TestCase):
                 | {"jazz-000": {"powers": KIT, "tempo": 500, "split_id": "j"}},
                 "timbre.json": {},
                 "basstone.json": {},
+                "form.json": {},
                 "stemfad.json": {},
             }
             for name, rows in files.items():
@@ -275,6 +343,7 @@ class Scorecard(unittest.TestCase):
                     "study-sleep.json": {"sleep-000": {"powers": KIT, "split_id": "s"}},
                     "timbre.json": {},
                     "basstone.json": {"sleep-000": bass},
+                    "form.json": {},
                     "stemfad.json": {},
                 }
                 for name, held in files.items():
@@ -297,6 +366,7 @@ class Scorecard(unittest.TestCase):
                     "study-take.json": {"take-0": study},
                     "timbre.json": {},
                     "basstone.json": {},
+                    "form.json": {},
                     "stemfad.json": {"take-0": fad},
                 }
                 for name, held in files.items():
@@ -309,6 +379,7 @@ class Scorecard(unittest.TestCase):
             "study-take.json": {"take-0": {"split_id": "s"}},
             "timbre.json": {},
             "basstone.json": {},
+            "form.json": {},
             "stemfad.json": {"take-0": {"split_id": "s"}},
         }
         held = {"split_id": "s", **pinned("sleep")}
@@ -345,6 +416,7 @@ class Scorecard(unittest.TestCase):
                 "study-take-a_.json": {"take-a_0": mine[0]},
                 "timbre.json": {"in/a_0.wav": FIXTURE[TIMBRE]},
                 "basstone.json": {"take-a_0": {**FIXTURE[BASS], "split_id": ID}, "take-b_0": {"centroid_hz": 9e9}},
+                "form.json": {"take-a_0": {**FIXTURE[FORM], "split_id": ID}, "take-b_0": {"length_s": 9e9}},
                 "stemfad.json": {"take-a_0": mine[1], "take-b_0": other[1]},
             }
             for name, rows in files.items():
@@ -355,6 +427,7 @@ class Scorecard(unittest.TestCase):
         card_text = printed.getvalue()
         self.assertRegex(card_text, r"drums FAD\s.*\s0\.40\s")
         self.assertRegex(card_text, r"bass centroid Hz\s.*\s301\.00\s")
+        self.assertRegex(card_text, r"length s\s.*\s501\.00\s")
         self.assertRegex(card_text, r"tempo bpm\s.*\s77\.00\s")
         self.assertNotIn("9000000000", card_text)
 
@@ -398,14 +471,16 @@ class Scorecard(unittest.TestCase):
             self.assertIn("targets.sh", str(refused.exception))
 
     def test_a_track_without_a_kit_loses_exactly_the_rows_read_off_a_grid_or_a_hit(self):
-        row = without_grid({**FIXTURE[STUDY], "powers": NO_KIT})
-        lost = {label for _, rows in LAYERS for label, source, read in rows if source == STUDY and read(row) is None}
-        self.assertEqual(lost, {
+        def unread(row):
+            return {label for _, rows in LAYERS for label, source, read in rows if source == STUDY and not population(read, {"a": row, "b": row})}
+
+        self.assertEqual(unread(FIXTURE[STUDY]), set())
+        self.assertEqual(unread(without_grid({**FIXTURE[STUDY], "powers": NO_KIT})), {
             "beats a chord", "loop bars", "tempo bpm", "kicks /bar", "snares /bar", "hats /bar", "off-eighth",
             "snare behind kick ms", "kick level sd dB", "hat level sd dB", "bass notes /bar", "bass on a beat",
             "bass on an off-eighth", "bass with a kick", "top-line onsets /bar", "on eighth grid", "repeat at 4 bars",
             "repeat at 8 bars", "repeat at 16 bars", "kick decay ms", "snare centroid Hz", "snare decay ms",
-            "hat centroid Hz", "hat decay ms",
+            "hat centroid Hz", "hat decay ms", "tempo apart %", "chords apart %", "kicks, snares apart %",
         })
 
     def test_the_cli_runs_isolated_as_targets_and_score_run_it(self):
