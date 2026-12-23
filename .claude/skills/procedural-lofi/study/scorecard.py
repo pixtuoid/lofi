@@ -46,7 +46,7 @@ from typing import Any, NamedTuple
 # grid.py and stemsplit.py, and the judge's corpus.py, are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
 from corpus import MANIFESTS
-from grid import has_kit
+from grid import STEPS, STEPS_PER_BEAT, has_kit
 from stemsplit import indexed_provenance, provenance
 
 HERE = Path(__file__).resolve().parent
@@ -104,16 +104,6 @@ def stem_share(name):
     return read
 
 
-def finite(read):
-    """`read`, with a measure that isn't a finite number, as a silent channel's
-    correlation is, read as none."""
-    def checked(row):
-        value = read(row)
-        return value if value is not None and math.isfinite(value) else None
-
-    return checked
-
-
 class Apart(NamedTuple):
     """A row's reading of two tracks: what `read` takes of each, None where a
     track holds none, and how far apart two of those are."""
@@ -130,39 +120,45 @@ def shares(counts):
 def chords(row):
     """The share of a track's bars each chord holds, its root over the key's
     major tonic, so a major key and its relative minor name a chord alike."""
-    over = RELATIVE_MINOR if row.get("mode") == "minor" else 0
+    shift = RELATIVE_MINOR if row.get("mode") == "minor" else 0
     held = Counter()
     for token, bars in ((row.get("harmony") or {}).get("bar_tokens") or {}).items():
         root, _, quality = token.partition(":")
-        # `analyze.py` names a bar without a chord by no root
+        # `analyze.py`'s `N`, a bar without a chord, has none
         if quality:
-            held[(int(root) + over) % PITCH_CLASSES, quality] += bars
+            held[(int(root) + shift) % PITCH_CLASSES, quality] += bars
     return shares(held)
 
 
 def kit_figure(row):
-    """Each voice's hits on each 16th of a bar."""
-    voices = [(row.get("drums") or {}).get(voice) or {} for voice in ("kick", "snare", "hat")]
-    hits = [n for voice in voices for n in voice.get("steps") or []]
-    return hits if any(hits) else None
+    """The kick's and the snare's hits on each step of a bar. The hat's are
+    left out: too many of our own takes' are missed for two songs' to compare,
+    as the commit that left them out records."""
+    drums = row.get("drums")
+    return drums and {(voice, step): hits for voice in ("kick", "snare") for step, hits in enumerate(drums[voice]["steps"])}
 
 
 def ratio_apart(a, b):
     return 100 * abs(a - b) / min(a, b)
 
 
-def shares_apart(a, b):
-    """The share of one that would have to change to make it the other: the
-    total variation distance."""
-    return 100 * sum(abs(a.get(key, 0) - b.get(key, 0)) for key in a.keys() | b.keys()) / 2
+def counts_apart(a, b):
+    """The share of two sets of counts that only one of them holds."""
+    return 100 * sum(abs(a.get(key, 0) - b.get(key, 0)) for key in a.keys() | b.keys()) / sum([*a.values(), *b.values()])
 
 
-def hits_apart(a, b):
-    """The share of both's hits that only one of them strikes."""
-    return 100 * sum(abs(x - y) for x, y in zip(a, b)) / (sum(a) + sum(b))
+def figures_apart(a, b):
+    """How far apart two kits' figures are, `b`'s read from the beat that
+    brings them closest: `analyze.py` takes another beat for a bar's first on
+    some tracks."""
+    return min(
+        counts_apart(a, {(voice, (step + turn) % STEPS): hits for (voice, step), hits in b.items()})
+        for turn in range(0, STEPS, STEPS_PER_BEAT)
+    )
 
 
-# (layer, [(label, source, read)]), upstream first
+# (layer, [(label, source, read)]): the signal chain's upstream first, then a
+# whole song's, then two songs', whose `read` is an `Apart`
 LAYERS = [
     ("1 harmony", [
         ("triads %", STUDY, quality_share(*TRIADS)),
@@ -245,32 +241,33 @@ LAYERS = [
         ("bass plays %", FORM, path("bass_pct")),
     ]),
     ("10 two songs apart", [
-        ("tempo apart %", STUDY, Apart(finite(path("tempo")), ratio_apart)),
-        ("chords apart %", STUDY, Apart(chords, shares_apart)),
-        ("kit figure apart %", STUDY, Apart(kit_figure, hits_apart)),
-        ("drums % apart", STUDY, Apart(stem_share("drums"), lambda a, b: abs(a - b))),
+        ("tempo apart %", STUDY, Apart(path("tempo"), ratio_apart)),
+        ("chords apart %", STUDY, Apart(chords, counts_apart)),
+        ("kick and snare apart %", STUDY, Apart(kit_figure, figures_apart)),
     ]),
 ]
 
 
 def measures(read, rows):
-    """What `read` takes of each of `rows` that holds it, by the row's key."""
-    read = read.read if isinstance(read, Apart) else finite(read)
-    return {key: value for key, value in ((key, read(row)) for key, row in rows.items()) if value is not None}
+    """What `read` takes of each of `rows`, by its key, but of a row that holds
+    none, or no finite number, as a silent channel's correlation is."""
+    reader = read.read if isinstance(read, Apart) else read
+    taken = {key: reader(row) for key, row in rows.items()}
+    return {key: v for key, v in taken.items() if v is not None and not (isinstance(v, float) and not math.isfinite(v))}
 
 
-def values(read, rows):
+def population(read, rows):
     """What a row's quartiles are over: each of `rows`' measure, or each pair's
     distance."""
-    held = list(measures(read, rows).values())
-    return [read.distance(a, b) for a, b in combinations(held, 2)] if isinstance(read, Apart) else held
+    taken = list(measures(read, rows).values())
+    return [read.distance(a, b) for a, b in combinations(taken, 2)] if isinstance(read, Apart) else taken
 
 
-def quartiles(held):
+def quartiles(values):
     """One value is its own quartiles, as `quantiles` returns it from Python
     3.13 (https://docs.python.org/3/library/statistics.html#statistics.quantiles);
     3.12 and earlier, such as a bare `python3` outside mise, raise."""
-    return quantiles(held, n=4, method="inclusive") if len(held) > 1 else held * 3
+    return quantiles(values, n=4, method="inclusive") if len(values) > 1 else values * 3
 
 
 def targets(sources):
@@ -287,16 +284,16 @@ def targets(sources):
             tracks = set(measures(read, sources[source]))
             # `timbre.json` keys its rows by path, so they can't say which track has a kit
             kits_only = few_kits and tracks <= set(study) and not tracks & kitless
-            over = values(read, sources[source])
-            out[layer][label] = [round(q, 3) for q in quartiles(over)] if over and not kits_only else None
+            values = population(read, sources[source])
+            out[layer][label] = [round(q, 3) for q in quartiles(values)] if values and not kits_only else None
     return out
 
 
-def row(quartile, held):
+def row(quartile, values):
     """Our median, whether it holds, and its gap: None where the tracks' range
     is flat, which has no width to count in, or where they hold no such
     measure, which our takes then leave."""
-    ours = median(held)
+    ours = median(values)
     if quartile is None:
         return ours, False, None
     low, mid, high = quartile
@@ -310,9 +307,9 @@ def card(target, sources):
     for layer, rows in LAYERS:
         for label, source, read in rows:
             if label in target.get(layer, {}) and source in sources:
-                over = values(read, sources[source])
+                values = population(read, sources[source])
                 quartile = target[layer][label]
-                yield layer, label, quartile, row(quartile, over) if over else None
+                yield layer, label, quartile, row(quartile, values) if values else None
 
 
 def show(lines):

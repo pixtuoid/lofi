@@ -18,11 +18,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grid import has_kit
 from stemsplit import indexed, picked, powers
 
-STEMS = ("drums", "bass", "other", "vocals")
 STEP_S = 0.5
-# a bar of the slowest tracks, so a kit that strikes once a bar plays through
-# it. This width and depth read what our own takes' forms wrote with no bias
-# and at worst 8 points off, as the commit that set them records
+# a bar at 60 BPM, so at any faster tempo a kit that strikes once a bar plays
+# through it. The width and the depth were set against the forms our own takes
+# were written with, as the commit that set them records
 WINDOW_S = 4.0
 PLAYS_DB = -15
 # what a level is read against: a stem's loud tenth, and the mix's loud
@@ -37,14 +36,15 @@ def under(levels, parts, db):
     return quantiles(levels, n=parts, method="inclusive")[-1] * 10 ** (db / 10)
 
 
-def plays(levels):
+def plays(levels, residue):
     """Whether a stem plays at each step of its `levels`, each the power of
     `STEP_S` of it: its mean over the `WINDOW_S` around the step, or the first
-    or last of the track, is near its loud ones'."""
+    or last of the track, is near its loud ones' and over `residue`, which a
+    stem with no part in the track still holds."""
     width = round(WINDOW_S / STEP_S)
     last = max(len(levels) - width, 0)
     around = [fmean(levels[(at := min(max(i - width // 2, 0), last)) : at + width]) for i in range(len(levels))]
-    floor = under(around, LOUD_TENTH, PLAYS_DB)
+    floor = max(under(around, LOUD_TENTH, PLAYS_DB), residue)
     return [level > floor for level in around]
 
 
@@ -55,7 +55,7 @@ def laid_out(levels, kit):
     floor = under(mix, LOUD_TWENTIETH, ENDS_DB)
     sounding = [i for i, level in enumerate(mix) if level > floor]
     start, end = sounding[0], sounding[-1] + 1
-    drums, bass = (plays(levels[name][start:end]) for name in ("drums", "bass"))
+    drums, bass = (plays(levels[name][start:end], floor) for name in ("drums", "bass"))
     return {
         "length_s": (end - start) * STEP_S,
         "kit_pct": 100 * fmean(drums) if kit else None,
@@ -75,8 +75,9 @@ def levels_of(path):
 
 
 def one(root, split_id):
-    levels = {name: levels_of(root / f"{name}.flac") for name in STEMS}
-    return {**laid_out(levels, has_kit(powers(root))), "split_id": split_id}
+    stems = powers(root)
+    levels = {name: levels_of(root / f"{name}.flac") for name in stems}
+    return {**laid_out(levels, has_kit(stems)), "split_id": split_id}
 
 
 def main(directory, prefix):

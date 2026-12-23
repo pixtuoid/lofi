@@ -9,7 +9,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from form import STEP_S, WINDOW_S, laid_out
+from form import ENDS_DB, STEP_S, WINDOW_S, laid_out
 
 BAR = round(WINDOW_S / STEP_S)
 SILENT = [0.0] * BAR
@@ -34,10 +34,15 @@ class Form(unittest.TestCase):
         row = laid_out(track([hit] * 20, [LOUD] * 20, [LOUD] * 20), kit=True)
         self.assertEqual(row["kit_pct"], 100)
 
-    def test_a_silent_end_is_no_part_of_the_track(self):
+    def test_a_track_runs_from_its_first_sound_to_its_last(self):
+        hiss, tail = ([10 ** ((ENDS_DB + db) / 10)] * BAR for db in (-3, 3))
+        padded = [hiss] + [LOUD] * 9 + [tail] + [hiss] * 2
+        row = laid_out(track([SILENT] * 13, [SILENT] * 13, padded), kit=False)
+        self.assertEqual(row["length_s"], 10 * WINDOW_S)
+
+    def test_a_part_is_placed_from_the_tracks_first_sound(self):
         padded = [SILENT] + [LOUD] * 10 + [SILENT] * 2
         row = laid_out(track(padded, padded, padded), kit=True)
-        self.assertEqual(row["length_s"], 10 * WINDOW_S)
         self.assertEqual(row["kit_enters_s"], 0)
         self.assertEqual(row["kit_pct"], 100)
 
@@ -45,6 +50,11 @@ class Form(unittest.TestCase):
         leak = [0.01] * BAR
         row = laid_out(track([LOUD] * 10 + [leak] * 10, [LOUD] * 20, [LOUD] * 20), kit=True)
         self.assertAlmostEqual(row["kit_pct"], 50, delta=100 / 20 / 2)
+
+    def test_a_stem_of_residue_alone_plays_nowhere(self):
+        residue = [10 ** ((ENDS_DB - 3) / 10)] * BAR
+        row = laid_out(track([LOUD] * 20, [residue] * 20, [LOUD] * 20), kit=True)
+        self.assertEqual(row["bass_pct"], 0)
 
     def test_a_track_without_a_kit_has_no_kit_to_place(self):
         row = laid_out(track([SILENT] * 20, [LOUD] * 20, [LOUD] * 20), kit=False)
