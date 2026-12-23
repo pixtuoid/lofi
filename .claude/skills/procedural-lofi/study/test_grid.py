@@ -8,15 +8,15 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from grid import STEPS, has_kit, likeness, on_grid, placed, placement, with_kick, without_grid
+from grid import STEPS, has_kit, likeness, on_grid, placed, placement, whole_bars, with_kick, without_grid
 
 # beats a second apart from a downbeat at 0, two bars of them
 BEATS = [float(t) for t in range(9)]
 
 
-def struck(starts, beats=BEATS, n_bars=2):
+def struck(starts, beats=BEATS):
     """Notes that start at `starts`, on the grid."""
-    return on_grid([(start,) for start in starts], beats, n_bars)
+    return on_grid([(start,) for start in starts], beats)
 
 
 class Placed(unittest.TestCase):
@@ -41,7 +41,7 @@ class Placed(unittest.TestCase):
 class Placement(unittest.TestCase):
     def test_a_note_in_a_bar_the_track_cuts_off_is_in_no_bar(self):
         # a downbeat after the last whole bar, and a note before the first
-        gridded = struck([-0.5, 0.0, 4.0], n_bars=1)
+        gridded = struck([-0.5, 0.0, 4.0], BEATS[:-1])
         self.assertEqual([note for note, _ in gridded], [(0.0,)])
         made = placement(gridded, 1)
         self.assertEqual((made["notes_per_bar"], made["steps"][0]), (1.0, 1.0))

@@ -104,35 +104,40 @@ class Lead(unittest.TestCase):
     def test_a_lead_is_picked_from_its_comp_and_its_rests_are_kept(self):
         import numpy as np
 
-        comp, lead = passed(COMP), passed(LEAD)
-        audio = np.random.default_rng(0).normal(0, HISS_GAIN, PASSES * PASS_S * analyze.SR)
-        for notes, voice in ((comp, KEYS), (lead, MALLET)):
-            audio += played([(note, LINE_GAIN) for note in notes], voice, PASSES * PASS_S, analyze.SR)
-        sounding = sorted((start, start + length, midi, 1.0) for start, length, midi in comp + lead)
-        self.assertEqual([(start, midi) for start, _, midi, _ in in_a_worker(lead_among, sounding, audio, analyze.SR)], [(start, midi) for start, _, midi in lead])
+        comp = passed(COMP)
+        for name, line in (("a tune", LEAD), ("one pitch", [(start, length, 76) for start, length, _ in LEAD])):
+            lead = passed(line)
+            audio = np.random.default_rng(0).normal(0, HISS_GAIN, PASSES * PASS_S * analyze.SR)
+            for notes, voice in ((comp, KEYS), (lead, MALLET)):
+                audio += played([(note, LINE_GAIN) for note in notes], voice, PASSES * PASS_S, analyze.SR)
+            sounding = sorted((start, start + length, midi, 1.0) for start, length, midi in comp + lead)
+            with self.subTest(name):
+                self.assertEqual([(start, midi) for start, _, midi, _ in in_a_worker(lead_among, sounding, audio, analyze.SR)], [(start, midi) for start, _, midi in lead])
 
-    def test_a_lead_on_one_pitch_is_read_whole(self):
+    def test_notes_too_few_to_learn_a_sound_from_are_read_by_their_register(self):
         import numpy as np
 
-        notes = [(n, n + 0.5, 72, 1.0) for n in (0.0, 1.0, 2.0)]
-        self.assertEqual(lead_among(notes, np.zeros(3 * analyze.SR), analyze.SR), notes)
+        silence, high, low = np.zeros(3 * analyze.SR), (0.0, 0.5, 72, 1.0), (1.0, 1.5, 60, 1.0)
+        self.assertEqual(in_a_worker(lead_among, [high, low], silence, analyze.SR), [high])
+        self.assertEqual(lead_among([high, (1.0, 1.5, 72, 1.0)], silence, analyze.SR), [high, (1.0, 1.5, 72, 1.0)])
 
     def test_a_lead_is_read_in_the_other_and_the_vocals_stems_together(self):
         import numpy as np
         import soundfile as sf
 
         stems = {name: played([((start, 0.4, midi), LINE_GAIN)], MALLET, 3) for name, start, midi in (("other", 0.5, 72), ("vocals", 1.5, 76), ("bass", 0.5, 40))}
-        heard = []
+        first, second = (0.5, 0.9, 72, 0.5), (1.5, 1.9, 72, 0.5)
 
-        def transcribed(path, **_):
-            heard.append(sf.read(path)[0])
-            return []
+        def predict(path, _, **settings):
+            np.testing.assert_allclose(sf.read(path)[0], stems["other"] + stems["vocals"], atol=1e-3)
+            self.assertEqual(settings, analyze.LEAD_READ)
+            # the last first, as basic-pitch gives them, each with its bends
+            return None, None, [(*second, []), (*first, [])]
 
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(analyze, "transcribed", transcribed):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("basic_pitch.inference.predict", predict):
             for name, audio in stems.items():
                 sf.write(Path(tmp) / f"{name}.flac", audio, RATE)
-            analyze.lead_notes(Path(tmp), Path(tmp) / "melodic.wav")
-        np.testing.assert_allclose(heard, [stems["other"] + stems["vocals"]], atol=1e-3)
+            self.assertEqual(analyze.lead_notes(Path(tmp), Path(tmp) / "melodic.wav"), [first, second])
 
     def test_a_notes_sound_is_its_overtones_levels_under_what_already_sounds(self):
         import numpy as np
@@ -147,9 +152,9 @@ class Lead(unittest.TestCase):
     def test_a_height_is_over_the_split_of_two_registers_and_at_most_their_distance(self):
         import numpy as np
 
-        # means 47.3 and 74, split at 72
-        heights = height(np.array([40, 50, 52, 72, 74, 76]))
-        np.testing.assert_allclose(heights, [-1, -0.825, -0.75, 0, 0.075, 0.15], atol=1e-9)
+        # means 46.5 and 74, split at 62
+        heights = height(np.array([30, 52, 52, 52, 72, 74, 76]))
+        np.testing.assert_allclose(heights * 27.5, [-27.5, -10, -10, -10, 10, 12, 14])
 
     def test_a_line_steps_through_a_pentatonic_for_free_and_leaps_only_to_a_note_worth_it(self):
         import numpy as np
@@ -164,6 +169,17 @@ class Lead(unittest.TestCase):
             self.assertEqual(low not in tops([(start, end, 72, 1.0), low]), hidden, (start, end))
 
 
+class DrumGrid(unittest.TestCase):
+    def test_a_voices_hits_are_counted_over_whole_bars(self):
+        import numpy as np
+
+        # two bars of 2 s and a cut-off one, a kick on each downbeat and one
+        # before the first
+        times = np.array([0.2, 0.5, 2.5, 4.5])
+        read = analyze.drum_grid(times, np.full(4, analyze.KICK), np.zeros(4), 0.5 + np.arange(2 * 4 + 3) / 2, 0)
+        self.assertEqual((read["kick"]["per_bar"], read["kick"]["steps"][0]), (1.0, 1.0))
+
+
 class Melody(unittest.TestCase):
     def test_a_line_is_counted_over_whole_bars_and_moves_within_a_phrase(self):
         import numpy as np
@@ -173,10 +189,10 @@ class Melody(unittest.TestCase):
         beats = np.arange(8 * 4 + 3) / 2
         bars = {0: (72, 74, 79), 1: (72, 74, 79), 4: (72, 74, 77), 8: (72, 74, 79)}
         notes = [(2.0 * bar + 0.5 * beat, 2.0 * bar + 0.5 * beat + 0.4, midi, 1.0) for bar, sung in bars.items() for beat, midi in enumerate(sung)]
-        read = analyze.melody(notes, 0, "major", beats, 8)
+        read = analyze.melody(notes, 0, "major", beats)
         self.assertEqual((read["bars_sung_share"], read["notes_per_bar"], read["steps"][0]), (0.375, 1.12, 0.375))
         self.assertEqual((read["repeat_at_bars"]["1"], read["repeat_at_bars"]["4"]), (1.0, 0.5))
-        # no bar sung has one eight before it, so none is unlike it
+        # the one bar with another eight before it is cut off, so counts as none
         self.assertIsNone(read["repeat_at_bars"]["8"])
         # C D G, C D G, C D F, C D G: 2 5 7 2 5, 2 3, 2 5
         self.assertEqual((read["step_share"], read["pentatonic_share"]), (0.444, 0.917))
@@ -185,7 +201,7 @@ class Melody(unittest.TestCase):
         import numpy as np
 
         apart = [(3.0 * n, 3.0 * n + 1.0, 72, 1.0) for n in range(8)]
-        self.assertIsNone(analyze.melody(apart, 0, "major", np.arange(48) / 2, 11)["step_share"])
+        self.assertIsNone(analyze.melody(apart, 0, "major", np.arange(48) / 2)["step_share"])
 
 
 if __name__ == "__main__":

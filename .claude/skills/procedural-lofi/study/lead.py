@@ -21,7 +21,8 @@ WITH_S = 0.05
 MOVE_COST = 0.2
 FREE_SEMITONES = 3
 SOUND_WEIGHT = 0.8
-# each class the discriminant is fitted on holds at least this many notes
+# fewer notes than this in the line, or left out of it, are no sound to learn,
+# and scikit-learn raises on too few
 MIN_CLASS = 6
 
 
@@ -68,7 +69,9 @@ def height(pitches):
         low, high = parted(cut)
         return low.size * high.size * (low.mean() - high.mean()) ** 2
 
-    cut = max(np.unique(pitches)[1:], key=between)
+    distinct = np.unique(pitches)
+    # midway, or the high register's lowest pitch would be worth nothing
+    cut = max((distinct[:-1] + distinct[1:]) / 2, key=between)
     low, high = parted(cut)
     return np.clip((pitches - cut) / (high.mean() - low.mean()), -1, 1)
 

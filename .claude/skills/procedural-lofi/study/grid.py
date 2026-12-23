@@ -21,11 +21,17 @@ def placed(t, beats):
     return at * STEPS_PER_BEAT + int(round(phase * STEPS_PER_BEAT)), phase, span
 
 
-def on_grid(notes, beats, n_bars):
-    """Each of `notes`, rows led by their start, that starts in the `n_bars`
-    whole bars of the grid `beats` lays, with where: a bar the track cuts off
-    holds notes but counts as no bar."""
-    return [(note, where) for note in notes if (where := placed(note[0], beats)) and where[0] < STEPS * n_bars]
+def whole_bars(beats):
+    """How many whole bars the grid `beats` lays, one at least."""
+    return max(1, (len(beats) - 1) // BEATS_PER_BAR)
+
+
+def on_grid(notes, beats):
+    """Each of `notes`, rows led by their start, that starts in a whole bar of
+    the grid `beats` lays, with where: a bar the track cuts off holds notes but
+    counts as no bar."""
+    end = STEPS * whole_bars(beats)
+    return [(note, where) for note in notes if (where := placed(note[0], beats)) and where[0] < end]
 
 
 def share(held):
@@ -35,12 +41,12 @@ def share(held):
 
 
 def placement(gridded, n_bars):
-    """Where `on_grid`'s notes fall over its `n_bars`: the notes a bar, each
-    16th's, and the shares on a beat and on an off-eighth."""
+    """Where `on_grid`'s notes fall over its grid's `n_bars` whole bars: the
+    notes a bar, each 16th's, and the shares on a beat and on an off-eighth."""
     steps = [step % STEPS for _, (step, _, _) in gridded]
     return {
-        "notes_per_bar": round(len(steps) / max(n_bars, 1), 2),
-        "steps": [round(steps.count(step) / max(n_bars, 1), 3) for step in range(STEPS)],
+        "notes_per_bar": round(len(steps) / n_bars, 2),
+        "steps": [round(steps.count(step) / n_bars, 3) for step in range(STEPS)],
         "on_beat_share": share(step % STEPS_PER_BEAT == 0 for step in steps),
         "off_eighth_share": share(step % STEPS_PER_BEAT == STEPS_PER_BEAT // 2 for step in steps),
     }
