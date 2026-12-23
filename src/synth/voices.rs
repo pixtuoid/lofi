@@ -1,7 +1,7 @@
 //! The note and hit voices.
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
-use crate::compose::{BassStyle, DrumKind, Instrument, Kit};
+use crate::compose::{DrumKind, Instrument, Kit};
 use crate::dsp::biquad::butter_lowpass;
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass_at, soft_bandpass_at, white_noise_gain};
 
@@ -714,17 +714,11 @@ fn ring(buf: &mut [f64], hz: f32, db_s: f32, level: f32, sr: u32) {
     }
 }
 
-/// The levels of a fundamental and of its harmonics, the 2nd on, each
-/// `harmonics_db` under it: a bass voice's partials.
-fn harmonic_levels(harmonics_db: &[f32]) -> impl Iterator<Item = f32> + '_ {
-    std::iter::once(1.0).chain(harmonics_db.iter().map(|db| 10f32.powf(db / 20.0)))
-}
-
-/// A line's attack length, and the share of the note its release takes: a
-/// sub held at full level up to the next root reads as mud.
+/// The bass's attack length, and the share of the note its release takes: a
+/// sub held at full level up to the next note reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
-/// A line's 2nd to 5th harmonics in dB under its fundamental, set so its
+/// The bass's 2nd to 5th harmonics in dB under its fundamental, set so its
 /// lane's long-term spectrum sounds them where six hiphop tracks' lines do,
 /// as Logic Pro's split reads them (LOFI-BIBLE §3). Its partials' fall per
 /// second: a floor, and what each hertz a partial sounds at adds.
@@ -732,7 +726,7 @@ const BASS_HARMONICS_DB: [f32; 4] = [-12.7, -27.6, -38.8, -50.9];
 const BASS_DECAY: f32 = 0.2;
 const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// A line's voice: a fundamental and [`BASS_HARMONICS_DB`], each falling
+/// The bass's voice: a fundamental and [`BASS_HARMONICS_DB`], each falling
 /// faster the higher it sounds, since a string's "damping typically increases
 /// with frequency"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
@@ -744,7 +738,8 @@ pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let env = env_ar(n, BASS_ATTACK_S, dur_s * BASS_RELEASE_SHARE, sr);
-    let partials: Vec<(f32, f32, f32)> = harmonic_levels(&BASS_HARMONICS_DB)
+    let harmonics = BASS_HARMONICS_DB.iter().map(|db| 10f32.powf(db / 20.0));
+    let partials: Vec<(f32, f32, f32)> = (std::iter::once(1.0).chain(harmonics))
         .enumerate()
         .map(|(i, level)| {
             let hz = (i + 1) as f32 * f;
@@ -763,30 +758,6 @@ pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
                 .map(|&(w, level, decay)| level * (w * t).sin() * (-t * decay).exp())
                 .sum();
             sig * env(i) * vel
-        })
-        .collect()
-}
-
-/// The pedal's 2nd to 5th harmonics in dB under its fundamental: the medians
-/// of the sleep ambient playlist's pedals, measured as LOFI-BIBLE §3 records.
-const PEDAL_HARMONICS_DB: [f32; 4] = [-14.3, -13.7, -27.6, -33.1];
-
-/// The pedal voice: a fundamental and [`PEDAL_HARMONICS_DB`], at one level
-/// from its first sample to its last. Its pitch is rounded to whole cycles
-/// over the note, so a note ends on the phase the next starts on and a pedal
-/// struck every bar sounds as one tone: at most half a cycle a bar off its
-/// note, which over a sleep bar is under 0.2 Hz.
-pub(super) fn pedal_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
-    let n = samples_at(dur_s, sr);
-    let cycles = (midi_freq(f32::from(midi)) * n as f32 / sr as f32).round();
-    let w = std::f32::consts::TAU * cycles / n as f32;
-    let levels: Vec<f32> = harmonic_levels(&PEDAL_HARMONICS_DB).collect();
-    (0..n)
-        .map(|i| {
-            let sig: f32 = (levels.iter().enumerate())
-                .map(|(k, level)| level * (w * (k + 1) as f32 * i as f32).sin())
-                .sum();
-            sig * vel
         })
         .collect()
 }
@@ -970,16 +941,6 @@ pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, kit: &Kit, sr: u32
     }
 }
 
-impl BassStyle {
-    /// The voice that plays the bass.
-    pub(super) fn voice(&self) -> NoteVoice {
-        match self {
-            Self::Line(_) => bass_note,
-            Self::Pedal => pedal_note,
-        }
-    }
-}
-
 impl Instrument {
     /// The voice fn that sounds the instrument's notes.
     pub(super) fn voice(self) -> NoteVoice {
@@ -1056,43 +1017,13 @@ mod tests {
     /// <https://www.aalto.fi/en/department-of-signal-processing-and-acoustics/perception-of-musical-instrument-sounds>).
     const FALL_HEARD: f64 = 0.25;
 
-    /// The pedal holds its level over each bar and into the next, as the sleep
-    /// ambient playlist's pedals do (LOFI-BIBLE §3): a fade at either end of its note
-    /// would dip at every bar line, a phase left mid-cycle would click there.
-    #[test]
-    fn the_pedal_holds_its_level_through_a_bar_line() {
-        const D1: u8 = 26;
-        const BAR_S: f32 = 3.2;
-        const TENTHS: usize = 10;
-        let bar = pedal_note(D1, BAR_S, 1.0, SAMPLE_RATE);
-        let two: Vec<f32> = bar.iter().chain(&bar).copied().collect();
-        let step = |w: &[f32]| (w[1] - w[0]).abs();
-        let inside = bar.windows(2).map(step).fold(0.0, f32::max);
-        let seam = step(&two[bar.len() - 1..=bar.len()]);
-        assert!(
-            seam <= inside,
-            "a step of {seam} at the bar line, {inside} inside"
-        );
-        let rms = |w: &[f32]| (w.iter().map(|x| x * x).sum::<f32>() / w.len() as f32).sqrt();
-        let levels: Vec<f32> = bar
-            .chunks(bar.len() / TENTHS)
-            .take(TENTHS)
-            .map(rms)
-            .collect();
-        let (lo, hi) = levels
-            .iter()
-            .fold((f32::MAX, 0.0f32), |(lo, hi), &l| (lo.min(l), hi.max(l)));
-        // a tenth of a dB is no audible dip (opinion)
-        assert!(20.0 * (hi / lo).log10() < 0.1, "tenths' levels {levels:?}");
-    }
-
-    /// A line's upper partials fall faster than its fundamental, as a
+    /// The bass's upper partials fall faster than its fundamental, as a
     /// string's damping rises with frequency: its 2nd harmonic's share of the
     /// fundamental shrinks as the note rings, the envelope both share
     /// cancelling in the ratio. Flat damping leaves the share where it was, so
     /// the test asks it to fall by a fifth, far past rounding.
     #[test]
-    fn a_line_darkens_as_it_rings() {
+    fn a_bass_note_darkens_as_it_rings() {
         const A1: u8 = 33;
         const DUR_S: f32 = 4.0;
         const EARLY: (f32, f32) = (0.1, 0.35);
@@ -1113,12 +1044,12 @@ mod tests {
         );
     }
 
-    /// A line rings its 2nd and 3rd harmonics near where the playlist's
-    /// lines sound them (LOFI-BIBLE §3), on either side, well clear of where
-    /// the string plucked at a fifth of its length that it replaced rang them
-    /// (the PR that set the line holds both).
+    /// The bass rings its 2nd and 3rd harmonics near where the hiphop
+    /// playlist's basses sound them (LOFI-BIBLE §3), on either side, well clear
+    /// of where the string plucked at a fifth of its length that it replaced
+    /// rang them (the PR that set the voice holds both).
     #[test]
-    fn a_lines_2nd_and_3rd_sit_near_the_playlists() {
+    fn a_bass_notes_2nd_and_3rd_sit_near_the_playlists() {
         const A1: u8 = 33;
         const RINGING: (f32, f32) = (0.1, 0.35);
         // the 2nd's and the 3rd's dB under the fundamental
@@ -1560,7 +1491,7 @@ mod tests {
     }
 
     /// Every voice that sounds a pitch, each pooled instrument, each style's
-    /// chord and bass, the kick and the snare, peaks at a rate above the
+    /// chord, the bass, the kick and the snare, peaks at a rate above the
     /// ratified one where it does at the ratified one, finite at both: one
     /// that kept counting `SAMPLE_RATE` would sound off its pitch.
     #[test]
@@ -1586,12 +1517,8 @@ mod tests {
             let tone = style.sound.chord;
             let render = move |sr| chord(tone, &[69; 4], 1.0, sr);
             voices.push((format!("{style:?} chord"), Box::new(render), a4));
-            voices.push((
-                format!("{style:?} bass"),
-                note(style.writing.bass.voice()),
-                a4,
-            ));
         }
+        voices.push(("bass".into(), note(bass_note), a4));
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
             ("snare", DrumKind::Snare, (280.0, 340.0)),

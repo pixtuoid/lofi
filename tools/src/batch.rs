@@ -60,9 +60,9 @@ enum Named {
     /// What `ab_judge.py` scores a sound change on.
     Judge,
     /// What `study/score.sh`'s scorecard reads: each style's rooms where every
-    /// lane plays, a take on each tonic. A bass held on one pitch reads all
-    /// or nothing on a band row a take, so a sample short of a tonic reads its
-    /// draw, not where the style's register sits (LOFI-BIBLE §3).
+    /// lane plays, a take on each tonic. A song's key sets where its bass's
+    /// few roots fall among the band rows, so a sample short of a tonic reads
+    /// its draw, not where the style's register sits.
     Card,
 }
 

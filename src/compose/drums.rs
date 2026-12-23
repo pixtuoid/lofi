@@ -5,9 +5,11 @@
 //! (<https://www.sweetwater.com/sweetcare/articles/roland-tr-808-technical-specifications/>).
 //! LOFI-BIBLE §2 holds what the tracks' drum stems measured.
 
+use std::collections::BTreeMap;
+
 use super::{
     BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STATEMENT_BARS, STEPS_PER_BEAT, Spread, chance, kind, swing_delay,
+    STATEMENT_BARS, STEPS_PER_BEAT, Spread, chance, kicks, kind, swing_delay,
 };
 use crate::dsp::NoiseStream;
 
@@ -126,6 +128,18 @@ struct Groove {
     hat_swing: f32,
     kick_swing: f32,
     kick_lag: f32,
+}
+
+/// `hits`' kicks, each by the 16th of the loop it strikes. A swung kick can
+/// land nearer the next 16th than its own, so what plays with the kicks reads
+/// their 16ths here.
+pub(super) fn kicks_by_step(hits: &[Hit], beat_s: f32) -> BTreeMap<usize, f32> {
+    let step_s = SIXTEENTH_BEATS * beat_s;
+    (kicks(hits).into_iter())
+        // its jitter's width later, the earliest kick is past its 16th's start
+        // by more than a rounding, and the latest still short of the next's
+        .map(|at| (((at + KICK_JITTER.span) / step_s) as usize, at))
+        .collect()
 }
 
 impl DrumPart {
@@ -259,8 +273,8 @@ mod tests {
         DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, STATEMENT_BARS, Score, compose,
     };
     use super::{
-        BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTHS_PER_BAR,
-        STEPS_PER_BEAT,
+        BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTH_BEATS,
+        SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, SWUNG, kicks_by_step, swing_delay,
     };
     use crate::dsp::NoiseStream;
     use crate::style::{HIPHOP, SLEEP, STYLES};
@@ -326,6 +340,58 @@ mod tests {
                         apart_s > HAT_JITTER_S / 10.0,
                         "{style:?} seed {seed}: the {kinds:?} repeat to within {apart_s} s"
                     );
+                }
+            }
+        }
+    }
+
+    /// A bass that read a kick on another 16th than its figure strikes would play
+    /// beside the kick, not with it.
+    #[test]
+    fn a_kick_is_read_on_the_16th_its_figure_strikes() {
+        for style in STYLES {
+            let (part, bpm) = (&style.writing.drums, style.writing.bpm);
+            for seed in 0..SONGS {
+                let mut rng = NoiseStream::new(seed);
+                let groove = part.groove(&mut rng);
+                let struck: Vec<usize> = (0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR)
+                    .filter(|step| {
+                        let bar = step / SIXTEENTHS_PER_BAR;
+                        groove.kicks[bar % STATEMENT_BARS][step % SIXTEENTHS_PER_BAR]
+                    })
+                    .collect();
+                for bpm in [bpm.base, bpm.hi()] {
+                    let beat_s = 60.0 / bpm;
+                    let hits = groove.lay(&mut rng, part, beat_s);
+                    let read: Vec<usize> = kicks_by_step(&hits, beat_s).into_keys().collect();
+                    assert_eq!(read, struck, "{style:?} seed {seed} at {bpm} bpm");
+                }
+            }
+        }
+    }
+
+    /// Few songs draw a kick near either end of its spreads: at the early one its
+    /// jitter puts it before its own 16th's start, and at the late one it lies
+    /// nearer the next 16th.
+    #[test]
+    fn a_kick_is_read_on_its_own_16th_however_early_or_late() {
+        for style in STYLES {
+            for bpm in [style.writing.bpm.base, style.writing.bpm.hi()] {
+                let beat_s = 60.0 / bpm;
+                let latest =
+                    swing_delay(SWUNG.hi(), beat_s / 2.0) + KICK_LAG.hi() + KICK_JITTER.hi();
+                for late in [KICK_LAG.base + KICK_JITTER.base, latest] {
+                    let steps = 1..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR;
+                    let hits: Vec<Hit> = (steps.clone())
+                        .map(|step| Hit {
+                            at: step as f32 * SIXTEENTH_BEATS * beat_s + late,
+                            kind: DrumKind::Kick,
+                            gain: 1.0,
+                        })
+                        .collect();
+                    let read: Vec<usize> = kicks_by_step(&hits, beat_s).into_keys().collect();
+                    let struck: Vec<usize> = steps.collect();
+                    assert_eq!(read, struck, "{style:?} at {bpm} bpm, {late} s late");
                 }
             }
         }

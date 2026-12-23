@@ -1302,12 +1302,12 @@ mod tests {
         let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let (run, _) = latched(seed, moderate, &[(bars[2], busy)], latch + 1);
         let song = run.song.as_ref().expect("a song plays");
-        let level = &song.levels[drums()];
+        let gain = |n: usize| song.gain(drums(), n);
         let beat = samples_at(song.score.beat_s(), SAMPLE_RATE);
         let [from, to] = [moderate, busy].map(|c| f64::from(lane_gain(Lane::Drums, c.intensity)));
-        assert_eq!(level.at(latch), from);
-        assert!(level.at(latch + beat - 1) < to, "the ramp ends early");
-        assert_eq!(level.at(latch + beat), to);
+        assert_eq!(gain(latch), from);
+        assert!(gain(latch + beat - 1) < to, "the ramp ends early");
+        assert_eq!(gain(latch + beat), to);
     }
 
     #[test]
@@ -1817,7 +1817,7 @@ mod tests {
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x6113_5d26_0860_5dcd;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0x18dc_bdb6_fc73_0bdd;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {
@@ -2210,7 +2210,7 @@ mod tests {
         }
     }
 
-    /// A kick off the bar line, where no chord or root lands to mask the dip.
+    /// A kick off the bar line, where no chord lands to mask the dip.
     #[test]
     fn a_sidechained_lane_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
@@ -2379,6 +2379,33 @@ mod tests {
                 own,
                 "{lane:?} never reaches its own corner"
             );
+        }
+    }
+
+    #[test]
+    fn a_filtered_outro_shuts_the_music_lanes_evenly_to_the_songs_end() {
+        let c = Controls::default();
+        let seed = seed_where(|f| f.exit() == Some(Edge::Filter));
+        let mut song = Song::new(seed, 0, c, SAMPLE_RATE);
+        let [_, _, outro] = song.window.parts.clone();
+        let path = corners(&mut song, outro.end + COEFF_BLOCK, c);
+        for (i, lane) in Lane::ALL
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| **l != Lane::Texture)
+        {
+            let octaves = |n: usize| f64::from(corner_at(&path, n, i) / FILTERED_HZ).log2();
+            // a step may run on into the outro, so one that ends before it
+            let own = octaves(outro.start - COEFF_BLOCK);
+            assert!(own > 0.0, "{lane:?} has nothing to shut");
+            for quarter in 0..=4 {
+                let got = octaves(outro.start + outro.len() * quarter / 4);
+                let want = own * (4 - quarter) as f64 / 4.0;
+                assert!(
+                    (got - want).abs() < 1e-3,
+                    "{lane:?} {quarter}/4 through: {got} octaves open, not {want}"
+                );
+            }
         }
     }
 
