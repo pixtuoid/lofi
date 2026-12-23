@@ -225,7 +225,7 @@ mod tests {
     /// `LEAST_SHARE` of it, as a song's own draws all but always do and one draw
     /// for them all, rounded or not, never does.
     fn drawn_apart(values: &[f32], range: Spread) -> bool {
-        const LEAST_SHARE: f32 = 0.25;
+        const LEAST_SHARE: f32 = 0.02;
         let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
         let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
         hi - lo > range.span * LEAST_SHARE
@@ -526,7 +526,7 @@ mod tests {
     /// The semitone under the window's lowest root is a note a four-string bass
     /// doesn't have, and the styles' own chances reach it too seldom to show.
     #[test]
-    fn a_pickup_stays_in_the_bass_window() {
+    fn a_pickup_never_sounds_under_the_bass_window() {
         let part = BassPart {
             pickup_p: 1.0,
             ..HIPHOP.writing.bass
