@@ -23,10 +23,14 @@ const KNOT_S: f64 = 0.5;
 /// 3/2, so no swing bends the pitch past 3.2 times [`WOW_RMS`].
 const WOW_S: f64 = WOW_RMS * KNOT_S * 3.0 / SQRT_2;
 
-/// The flutter's rate and its peak pitch deviation: a sine, since a capstan
-/// turns at one rate (opinion).
+/// The flutter's rate: a sine, since a capstan turns at one rate (opinion).
 const FLUTTER_HZ: f64 = 8.0;
+
+/// The flutter's peak pitch deviation, a fraction of the pitch.
 pub(crate) const FLUTTER_PEAK: f64 = 0.0006;
+
+/// The flutter's furthest excursion, in seconds: the sine whose slope peaks at
+/// [`FLUTTER_PEAK`].
 const FLUTTER_S: f64 = FLUTTER_PEAK / (TAU * FLUTTER_HZ);
 
 /// One tape's wow and flutter: a pure function of the time, so neither how the
