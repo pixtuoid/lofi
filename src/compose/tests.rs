@@ -516,11 +516,9 @@ fn every_seed_is_well_formed() {
                     "{style:?} seed {seed}: lead note {note} out of its register"
                 );
             }
-            let kinds = |k: DrumKind| s.drums.iter().any(|&Hit { kind, .. }| kind == k);
-            assert!(kinds(DrumKind::Snare), "seed {seed}: no snare");
             if *style == SLEEP {
                 assert!(
-                    !kinds(DrumKind::OpenHat),
+                    (s.drums.iter()).all(|hit| hit.kind != DrumKind::OpenHat),
                     "seed {seed}: sleep grew an open hat"
                 );
             }

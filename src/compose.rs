@@ -1202,8 +1202,8 @@ fn pedal_pitch(pc: u8) -> u8 {
     in_octave_from(PEDAL_LOW, pc)
 }
 
-/// How far behind the beat each note of a line lands, in seconds, so the kick keeps
-/// the transient.
+/// How far behind its 16th each note of a line lands, in seconds, so a kick on
+/// the beat keeps the transient.
 const BASS_LAG: Spread = Spread {
     base: 0.014,
     span: 0.010,
