@@ -145,8 +145,9 @@ class Lead(unittest.TestCase):
         import numpy as np
         import soundfile as sf
 
-        stems = {name: played([((start, 0.4, midi), LINE_GAIN)], MALLET, 3) for name, start, midi in (("other", 0.5, 72), ("vocals", 1.5, 76), ("bass", 0.5, 40))}
-        first, second = (0.5, 0.9, 72, 0.5), (1.5, 1.9, 72, 0.5)
+        sung = {"other": ((0.5, 0.4, 72), LINE_GAIN), "vocals": ((1.5, 0.4, 76), LINE_GAIN)}
+        stems = {name: played([note], MALLET, 3) for name, note in {**sung, "bass": ((0.5, 0.4, 40), LINE_GAIN)}.items()}
+        first, second = (0.5, 0.9, 72, 0.5), (1.5, 1.9, 76, 0.5)
 
         def predict(path, _, **settings):
             np.testing.assert_allclose(sf.read(path)[0], stems["other"] + stems["vocals"], atol=1e-3)
@@ -155,10 +156,13 @@ class Lead(unittest.TestCase):
             # (https://github.com/spotify/basic-pitch/blob/v0.4.0/basic_pitch/note_creation.py#L390-L391)
             return None, None, [(*second, []), (*first, [])]
 
-        with tempfile.TemporaryDirectory() as tmp, mock.patch("basic_pitch.inference.predict", predict):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("basic_pitch.inference.predict", predict), mock.patch("analyze.lead_among") as picked:
             for name, audio in stems.items():
                 sf.write(Path(tmp) / f"{name}.flac", audio, RATE)
-            self.assertEqual(analyze.lead_notes(Path(tmp), Path(tmp) / "melodic.wav"), [first, second])
+            self.assertIs(analyze.lead_notes(Path(tmp), Path(tmp) / "melodic.wav"), picked.return_value)
+        notes, audio, rate = picked.call_args.args
+        self.assertEqual((notes, rate), ([first, second], analyze.SR))
+        np.testing.assert_allclose(audio, played(sung.values(), MALLET, 3, analyze.SR), atol=1e-3)
 
     def test_a_notes_sound_is_its_overtones_rise_over_what_already_sounds(self):
         import numpy as np
@@ -232,6 +236,17 @@ class DrumGrid(unittest.TestCase):
         read = analyze.drum_grid(np.array(kicks + hats), voices, np.zeros(voices.size), 0.5 + np.arange(2 * 4 + 3) / 2, 0)
         self.assertEqual((read["kick"]["per_bar"], read["kick"]["steps"][0]), (1.0, 1.0))
         self.assertIsNone(read["off_eighth"])
+
+    def test_an_off_eighth_and_a_snare_are_read_where_they_sit_in_their_beat(self):
+        import numpy as np
+
+        # a bar of 2 s each: a kick on the first beat, a snare 20 ms behind the
+        # second, and a hat 60% through each of the four
+        bars = 2.0 * np.arange(max(analyze.MIN_ON_BEATS, analyze.MIN_OFF_EIGHTHS))
+        hats = np.add.outer(bars, 0.5 * (np.arange(4) + 0.6)).ravel()
+        voices = np.repeat([analyze.KICK, analyze.SNARE, analyze.HAT], [bars.size, bars.size, hats.size])
+        read = analyze.drum_grid(np.concatenate([bars, bars + 0.52, hats]), voices, np.zeros(voices.size), np.arange(4 * bars.size + 1) / 2, 0)
+        self.assertEqual((read["off_eighth"], read["snare_behind_kick_ms"]), (0.6, 20.0))
 
 
 class Polyphony(unittest.TestCase):
