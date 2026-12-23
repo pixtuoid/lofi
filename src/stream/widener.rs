@@ -27,12 +27,14 @@ use crate::dsp::onepole::OnePole;
 /// stem of their own, play as wide.
 const MELODIC_SIDE_DB: f64 = -6.85;
 
-/// The kit's side is what a one-pole low-pass at this corner leaves of its mid,
-/// at this gain, fitted together to the medians, octave by octave, of the
-/// hiphop and sleep playlists' drum stems (LOFI-BIBLE.md §4, Stereo), narrow at
-/// the low end and wide at the top. One filter for the whole kit, since it
-/// plays through one tape.
+/// The gain of the kit's side, what a one-pole low-pass at [`KIT_SIDE_HZ`]
+/// leaves of its mid: fitted with that corner to the medians, octave by octave,
+/// of the hiphop and sleep playlists' drum stems (LOFI-BIBLE.md §4, Stereo),
+/// narrow at the low end and wide at the top.
 const KIT_SIDE_DB: f64 = -3.7;
+
+/// The corner of the low-pass whose remainder is the kit's side, fitted with
+/// [`KIT_SIDE_DB`]. One for the whole kit, since it plays through one tape.
 const KIT_SIDE_HZ: f32 = 4000.0;
 
 /// How far the bass's side reads under its mid: the median of six hiphop
