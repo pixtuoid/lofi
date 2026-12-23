@@ -692,7 +692,7 @@ fn sings_over_the_root(h: &Harmony, lead: &LeadStyle, bar: usize) -> bool {
 }
 
 /// Whether note `j` follows a move past [`LEAP`], which it resolves; the
-/// lead's first leap starts from a note it never sings, so note 1's is unknown.
+/// lead's first move starts from a note it never sings, so note 1's is unknown.
 fn resolves(line: &[Sung], j: usize) -> Option<bool> {
     (j >= 2).then(|| (i16::from(line[j - 1].note) - i16::from(line[j - 2].note)).abs() > LEAP)
 }

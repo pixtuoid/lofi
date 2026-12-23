@@ -1169,8 +1169,10 @@ mod tests {
         // the phase it reads
         const PERIOD: usize = 20;
         const WINDOW: usize = 20 * PERIOD;
-        // opinion: a sixth of the flutter's deviation, the shallower pair's
-        const WITHIN: f64 = 1e-4;
+        // opinion: a sixth of the shallowest pair's deviation, so a tape
+        // without that pair strays past it
+        let shallowest = WARPS.iter().map(|&(_, dev)| dev).fold(f32::MAX, f32::min);
+        let within = f64::from(shallowest) / 6.0;
         let per_frame = TAU / PERIOD as f64;
         let mut buf: Vec<f64> = (0..samples_at(2.0 / WOW.0, SAMPLE_RATE))
             .map(|n| 0.1 * (per_frame * n as f64).sin())
@@ -1195,7 +1197,7 @@ mod tests {
                 let want: f64 = (WARPS.iter())
                     .map(|&(hz, dev)| f64::from(dev) * (TAU * f64::from(hz) * t).cos())
                     .sum();
-                ((bend - want).abs() >= WITHIN)
+                ((bend - want).abs() >= within)
                     .then(|| format!("{t:.3} s: bent {bend:.5}, not {want:.5}"))
             })
             .collect();
