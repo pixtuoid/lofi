@@ -277,6 +277,11 @@ def other_notes(path):
     return transcribed(path, minimum_frequency=OTHER_LOW_HZ, maximum_frequency=OTHER_HIGH_HZ)
 
 
+def polyphony(notes, first, last):
+    """How many of `notes` sound at once, on average from `first` to `last`."""
+    return round(sum(max(min(end, last) - max(start, first), 0) for start, end, _, _ in notes) / max(last - first, 1.0), 2)
+
+
 def lead_notes(root, melodic):
     """The lead's notes, as `transcribed`'s rows, read in the other and vocals
     stems summed into `melodic`, since a split leaves a lead in either."""
@@ -456,7 +461,7 @@ def analysed(key, root, split_id, tmp):
         "key_r": confidence,
         "harmony": harmony(chords, tonic),
         "other_register": np.percentile([p for _, _, p, _ in other] or [0], REGISTER_PERCENTILES).round(1).tolist(),
-        "polyphony": round(sum(e - s for s, e, _, _ in other) / max(float(bar_times[-1] - bar_times[0]), 1.0), 2),
+        "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),
         "melody": melody(lead_notes(root, tmp / "melodic.wav"), tonic, mode, bar_times),
     }
     return row if has_kit(held) else without_grid(row)

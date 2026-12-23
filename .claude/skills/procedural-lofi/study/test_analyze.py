@@ -191,6 +191,13 @@ class DrumGrid(unittest.TestCase):
         self.assertEqual((read["kick"]["per_bar"], read["kick"]["steps"][0]), (1.0, 1.0))
 
 
+class Polyphony(unittest.TestCase):
+    def test_only_what_sounds_within_the_span_counts(self):
+        # before it, into it, throughout it and after it
+        notes = [(0.0, 1.0, 60, 1.0), (1.0, 3.0, 64, 1.0), (2.0, 6.0, 67, 1.0), (7.0, 9.0, 60, 1.0)]
+        self.assertEqual(analyze.polyphony(notes, 2.0, 6.0), 1.25)
+
+
 class Melody(unittest.TestCase):
     def test_a_line_is_counted_over_whole_bars_and_moves_within_a_phrase(self):
         import numpy as np
