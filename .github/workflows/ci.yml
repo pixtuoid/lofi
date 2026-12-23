@@ -129,7 +129,7 @@ jobs:
           fi
           echo "touched=$touched" >>"$GITHUB_OUTPUT"
       - if: steps.scope.outputs.touched == 'true'
-        name: The bass transcription's test, in a venv of the analysis's lock
+        name: The transcriptions' tests, in a venv of the analysis's lock
         run: |
           set -euo pipefail
           skill=.claude/skills/procedural-lofi

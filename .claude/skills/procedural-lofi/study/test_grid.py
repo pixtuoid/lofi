@@ -8,21 +8,21 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from grid import STEPS, has_kit, likeness, placed, placement, without_grid
+from grid import STEPS, has_kit, likeness, placed, placement, with_kick, without_grid
 
 # beats a second apart from a downbeat at 0, two bars of them
 BEATS = [float(t) for t in range(9)]
 
 
 class Placed(unittest.TestCase):
-    def test_a_time_takes_its_nearest_16th_in_its_bar(self):
+    def test_a_time_takes_its_nearest_16th_counted_from_the_first_downbeat(self):
         self.assertEqual(placed(1.5, BEATS)[0], 6)
         self.assertEqual(placed(2.0, BEATS)[0], 8)
-        self.assertEqual(placed(4.0, BEATS)[0], 0)
+        self.assertEqual(placed(4.0, BEATS)[0], STEPS)
         self.assertEqual(placed(0.3, BEATS)[0], 1)
 
     def test_a_time_just_before_a_downbeat_wraps_onto_it(self):
-        self.assertEqual(placed(3.9, BEATS)[0], 0)
+        self.assertEqual(placed(3.9, BEATS)[0], STEPS)
 
     def test_its_phase_and_beat_length_come_back_with_it(self):
         step, phase, span = placed(5.25, [0.0, 2.0, 4.0, 6.0, 8.0])
@@ -35,28 +35,28 @@ class Placed(unittest.TestCase):
 
 class Placement(unittest.TestCase):
     def test_each_start_counts_on_a_beat_an_off_eighth_or_neither(self):
-        made = placement([0.0, 1.5, 2.25, 3.0], BEATS, [], 1)
+        made = placement([0.0, 1.5, 2.25, 3.0], BEATS, 1)
         self.assertEqual((made["on_beat_share"], made["off_eighth_share"]), (0.5, 0.25))
 
     def test_the_steps_are_onsets_a_bar_on_each_16th(self):
-        made = placement([0.0, 4.0, 1.5], BEATS, [], 2)
+        made = placement([0.0, 4.0, 1.5], BEATS, 2)
         self.assertEqual(len(made["steps"]), STEPS)
         self.assertEqual((made["steps"][0], made["steps"][6], sum(made["steps"])), (1.0, 0.5, 1.5))
 
     def test_a_start_is_with_a_kick_nearer_than_half_a_16th(self):
         starts, kicks = [0.0, 1.0, 2.0, 3.0], [0.01, 1.2, 2.12]
-        self.assertEqual(placement(starts, BEATS, kicks, 1)["with_kick_share"], 0.5)
+        self.assertEqual(with_kick(starts, BEATS, kicks), 0.5)
         slower = [2 * beat for beat in BEATS]
-        self.assertEqual(placement(starts, slower, kicks, 1)["with_kick_share"], 0.75)
+        self.assertEqual(with_kick(starts, slower, kicks), 0.75)
 
     def test_no_kick_puts_no_start_with_one(self):
-        self.assertEqual(placement([0.0, 1.0], BEATS, [], 1)["with_kick_share"], 0.0)
+        self.assertEqual(with_kick([0.0, 1.0], BEATS, []), 0.0)
 
     def test_starts_all_off_the_grid_have_no_shares(self):
-        made = placement([-1.0, 9.0], BEATS, [], 1)
+        made = placement([-1.0, 9.0], BEATS, 1)
         self.assertIsNone(made["on_beat_share"])
         self.assertIsNone(made["off_eighth_share"])
-        self.assertIsNone(made["with_kick_share"])
+        self.assertIsNone(with_kick([-1.0, 9.0], BEATS, [0.0]))
 
 
 class Likeness(unittest.TestCase):
@@ -92,7 +92,7 @@ class WithoutGrid(unittest.TestCase):
         "hat": {"centroid_hz": 187.0},
         "harmony": {"qualities": {"maj": 3}, "roots": {"0": 3}, "beats_per_chord": 30.2, "cycle_bars": 1, "bar_tokens": {"0:maj": 3}},
         "bass": {"register": [40.0], "legato": 0.8, "notes_per_bar": 0.7, "on_beat_share": 0.3},
-        "melody": {"register": [50.0, 54.5, 59.0], "pentatonic_share": 0.96, "onsets_per_bar": 6.9, "repeat_at_bars": {"4": 0.05}},
+        "melody": {"register": [50.0, 54.5, 59.0], "pentatonic_share": 0.96, "notes_per_bar": 6.9, "repeat_at_bars": {"4": 0.05}},
         "polyphony": 3.2,
     }
 
@@ -109,7 +109,7 @@ class WithoutGrid(unittest.TestCase):
         self.assertIsNone(row["harmony"]["bar_tokens"])
         self.assertIsNone(row["bass"]["notes_per_bar"])
         self.assertIsNone(row["bass"]["on_beat_share"])
-        self.assertIsNone(row["melody"]["onsets_per_bar"])
+        self.assertIsNone(row["melody"]["notes_per_bar"])
         self.assertIsNone(row["melody"]["repeat_at_bars"])
 
     def test_what_needs_no_grid_stays(self):

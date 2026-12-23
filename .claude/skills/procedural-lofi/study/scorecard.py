@@ -21,8 +21,8 @@ the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
 split decides. `fad` prints only the stems' FAD rows, from DIR's
 stemfad.json alone.
 
-The melody rows read the other stem's top line, lead and comp together, not
-our lead alone: its register follows LOFI-BIBLE R7. The judge's FAD reads a
+The tune's rows read the lead `tune.py` finds, which on our own takes misses a
+lead whose sound and register its comp shares. The judge's FAD reads a
 mono fold, so the side rows are the card's alone. That it reads harmony poorly is opinion, from #65's factor runs.
 """
 
@@ -64,6 +64,15 @@ def item(index, *keys):
         for key in keys:
             row = row.get(key) if isinstance(row, dict) else None
         return row[index] if isinstance(row, list) and len(row) > index else None
+
+    return read
+
+
+def spread(*keys):
+    low, high = item(0, *keys), item(-1, *keys)
+
+    def read(row):
+        return None if low(row) is None else high(row) - low(row)
 
     return read
 
@@ -122,9 +131,13 @@ LAYERS = [
     ("3 melody", [
         ("pentatonic share", STUDY, path("melody", "pentatonic_share")),
         ("step share", STUDY, path("melody", "step_share")),
-        ("top-line onsets /bar", STUDY, path("melody", "onsets_per_bar")),
-        ("on eighth grid", STUDY, path("melody", "eighth_grid_share")),
-        ("top-line median MIDI", STUDY, item(1, "melody", "register")),
+        ("tune notes /bar", STUDY, path("melody", "notes_per_bar")),
+        ("tune's bars sung", STUDY, path("melody", "bars_sung_share")),
+        ("tune on a downbeat /bar", STUDY, item(0, "melody", "steps")),
+        ("tune on a beat", STUDY, path("melody", "on_beat_share")),
+        ("tune on an off-eighth", STUDY, path("melody", "off_eighth_share")),
+        ("tune median MIDI", STUDY, item(1, "melody", "register")),
+        ("tune span st", STUDY, spread("melody", "register")),
         ("repeat at 4 bars", STUDY, path("melody", "repeat_at_bars", "4")),
         ("repeat at 8 bars", STUDY, path("melody", "repeat_at_bars", "8")),
         ("repeat at 16 bars", STUDY, path("melody", "repeat_at_bars", "16")),
