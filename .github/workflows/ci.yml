@@ -61,8 +61,6 @@ jobs:
         run: python3 -I .claude/skills/procedural-lofi/judge/test_corpus.py
       - name: the scorecard holds its tests
         run: python3 -I .claude/skills/procedural-lofi/study/test_scorecard.py
-      - name: the study's form reading holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/study/test_form.py
       - name: the study's beat grid holds its tests
         run: python3 -I .claude/skills/procedural-lofi/study/test_grid.py
       - name: the study's stem split holds its tests
@@ -138,13 +136,14 @@ jobs:
           python=$("$skill/study/venv.sh" "$skill/venvs/analyze")
           "$python" -I "$skill/study/test_analyze.py"
       - if: steps.scope.outputs.touched == 'true'
-        name: The judge's tests, the stems' and the render's, then its model on a noise take, in a venv of the judge's lock
+        name: The judge's tests, the stems', the form's and the render's, then its model on a noise take, in a venv of the judge's lock
         run: |
           set -euo pipefail
           skill=.claude/skills/procedural-lofi
           python=$("$skill/study/venv.sh" "$skill/venvs/judge")
           "$python" -I "$skill/scripts/test_ab_judge.py"
           "$python" -I "$skill/study/test_stemfad.py"
+          "$python" -I "$skill/study/test_form.py"
           "$python" -I "$skill/study/test_render.py"
           # on the CPU: what Metal computes on a hosted runner changes with
           # its macOS image (github.com/actions/runner-images/issues/14380)

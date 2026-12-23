@@ -5,8 +5,7 @@ and its bass play in, and when the kit enters.
 
 DIR holds `split.py`'s index, and PREFIX picks the stems, as `analyze.py`'s
 do. It runs in the judge's venv, and writes DIR's form.json: numbers, each
-beside the ID of the split its stems came from. The reading itself is in the
-standard library, so `test_form.py` runs it without the venv.
+beside the ID of the split its stems came from.
 """
 
 import json

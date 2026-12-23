@@ -44,8 +44,9 @@ from typing import Any, NamedTuple
 
 # `-I` keeps the script's own directory off the path
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
-# grid.py and stemsplit.py, and the judge's corpus.py, are put on it
+# analyze.py, grid.py and stemsplit.py, and the judge's corpus.py, are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
+from analyze import PITCH_CLASSES
 from corpus import MANIFESTS
 from grid import STEPS, STEPS_PER_BEAT, has_kit
 from stemsplit import indexed_provenance, provenance
@@ -58,7 +59,6 @@ MAJOR_SCALE = (0, 2, 4, 5, 7, 9, 11)
 MINOR_SCALE = (0, 2, 3, 5, 7, 8, 10)
 # a minor key's tonic over its relative major's, down an octave
 RELATIVE_MINOR = -3
-PITCH_CLASSES = 12
 
 
 def path(*keys):
