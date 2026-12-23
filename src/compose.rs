@@ -1345,7 +1345,7 @@ fn composed_with(
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
     let first_notes = parts[0].write(&mut stream(Stage::Comp), &harmony.bars, beat_s);
     let drums = (writing.drums).write(&mut stream(Stage::Drums), beat_s);
-    let bass = (writing.bass).write(&mut stream(Stage::Bass), &harmony, &drums, beat_s);
+    let bass = (writing.bass).write(&mut stream(Stage::Bass), &harmony.bars, &drums, beat_s);
     let lead_instrument = kind(
         stream(Stage::LeadInstrument).unit(),
         writing.lead.instruments,

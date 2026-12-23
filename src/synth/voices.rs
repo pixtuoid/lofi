@@ -714,17 +714,11 @@ fn ring(buf: &mut [f64], hz: f32, db_s: f32, level: f32, sr: u32) {
     }
 }
 
-/// The levels of a fundamental and of its harmonics, the 2nd on, each
-/// `harmonics_db` under it: a bass voice's partials.
-fn harmonic_levels(harmonics_db: &[f32]) -> impl Iterator<Item = f32> + '_ {
-    std::iter::once(1.0).chain(harmonics_db.iter().map(|db| 10f32.powf(db / 20.0)))
-}
-
-/// A line's attack length, and the share of the note its release takes: a
+/// The bass's attack length, and the share of the note its release takes: a
 /// sub held at full level up to the next root reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
-/// A line's 2nd to 5th harmonics in dB under its fundamental, set so its
+/// The bass's 2nd to 5th harmonics in dB under its fundamental, set so its
 /// lane's long-term spectrum sounds them where six hiphop tracks' lines do,
 /// as Logic Pro's split reads them (LOFI-BIBLE §3). Its partials' fall per
 /// second: a floor, and what each hertz a partial sounds at adds.
@@ -732,7 +726,7 @@ const BASS_HARMONICS_DB: [f32; 4] = [-12.7, -27.6, -38.8, -50.9];
 const BASS_DECAY: f32 = 0.2;
 const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// A line's voice: a fundamental and [`BASS_HARMONICS_DB`], each falling
+/// The bass's voice: a fundamental and [`BASS_HARMONICS_DB`], each falling
 /// faster the higher it sounds, since a string's "damping typically increases
 /// with frequency"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
@@ -744,7 +738,8 @@ pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let env = env_ar(n, BASS_ATTACK_S, dur_s * BASS_RELEASE_SHARE, sr);
-    let partials: Vec<(f32, f32, f32)> = harmonic_levels(&BASS_HARMONICS_DB)
+    let harmonics = BASS_HARMONICS_DB.iter().map(|db| 10f32.powf(db / 20.0));
+    let partials: Vec<(f32, f32, f32)> = (std::iter::once(1.0).chain(harmonics))
         .enumerate()
         .map(|(i, level)| {
             let hz = (i + 1) as f32 * f;
@@ -1022,13 +1017,13 @@ mod tests {
     /// <https://www.aalto.fi/en/department-of-signal-processing-and-acoustics/perception-of-musical-instrument-sounds>).
     const FALL_HEARD: f64 = 0.25;
 
-    /// A line's upper partials fall faster than its fundamental, as a
+    /// The bass's upper partials fall faster than its fundamental, as a
     /// string's damping rises with frequency: its 2nd harmonic's share of the
     /// fundamental shrinks as the note rings, the envelope both share
     /// cancelling in the ratio. Flat damping leaves the share where it was, so
     /// the test asks it to fall by a fifth, far past rounding.
     #[test]
-    fn a_line_darkens_as_it_rings() {
+    fn a_bass_note_darkens_as_it_rings() {
         const A1: u8 = 33;
         const DUR_S: f32 = 4.0;
         const EARLY: (f32, f32) = (0.1, 0.35);
@@ -1049,12 +1044,12 @@ mod tests {
         );
     }
 
-    /// A line rings its 2nd and 3rd harmonics near where the playlist's
-    /// lines sound them (LOFI-BIBLE §3), on either side, well clear of where
-    /// the string plucked at a fifth of its length that it replaced rang them
-    /// (the PR that set the line holds both).
+    /// The bass rings its 2nd and 3rd harmonics near where the hiphop
+    /// playlist's basses sound them (LOFI-BIBLE §3), on either side, well clear
+    /// of where the string plucked at a fifth of its length that it replaced
+    /// rang them (the PR that set the voice holds both).
     #[test]
-    fn a_lines_2nd_and_3rd_sit_near_the_playlists() {
+    fn a_bass_notes_2nd_and_3rd_sit_near_the_playlists() {
         const A1: u8 = 33;
         const RINGING: (f32, f32) = (0.1, 0.35);
         // the 2nd's and the 3rd's dB under the fundamental

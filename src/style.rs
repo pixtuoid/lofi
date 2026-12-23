@@ -52,11 +52,12 @@ impl fmt::Debug for Style {
 #[cfg(test)]
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
-/// The bass's lane by day, which the night's darkens. The tape barely drives
-/// it, since the voice sounds the playlist's lines' harmonics itself: the
-/// shared drive's tanh wrote a 3rd over them (`a_lines_tape_adds_little_third`).
+/// The bass's lane by day, which the night's darkens.
 const BASS: Recipe = Recipe {
     cutoff_hz: 900.0,
+    // barely, since the voice sounds the hiphop playlist's basses' harmonics
+    // itself: the shared drive's tanh wrote a 3rd over them
+    // (`the_bass_lanes_tape_adds_little_third`)
     drive: 0.3,
     peak: 0.886,
 };
