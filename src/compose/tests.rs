@@ -1056,7 +1056,10 @@ fn every_seed_composes_the_score_it_did() {
         }
     }
     let h = fnv1a(words);
-    assert_eq!(h, EVERY_SEED_GOLDEN, "{h:#018x}");
+    assert_eq!(
+        h, EVERY_SEED_GOLDEN,
+        "these seeds' songs changed: if you meant that, EVERY_SEED_GOLDEN is now {h:#018x}"
+    );
 }
 
 const EVERY_SEED_GOLDEN: u64 = 0x968e_3182_0c11_3cc2;

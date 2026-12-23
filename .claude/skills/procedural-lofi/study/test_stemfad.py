@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """stemfad.py's tests that need the judge's venv: `$J -I test_stemfad.py`, $J
-the venv's Python as SKILL.md's GENERATOR loop step 5 gets it."""
+the venv's Python as SKILL.md's "Judging a change" gets it."""
 
 import sys
 import tempfile

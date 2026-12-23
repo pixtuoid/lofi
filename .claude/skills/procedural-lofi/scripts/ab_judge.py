@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Judges an A/B batch of a sound change by measurement. Pairs the takes a
 baseline batch and a candidate batch share by name (rendered as SKILL.md's
-GENERATOR loop step 5 says, which also sets up the venv this runs in),
+"Judging a change" says, which also sets up the venv this runs in),
 scores both sides by their distance from real lofi, describes each pair,
 and writes the verdict.
 
@@ -95,7 +95,7 @@ from verdict import exit_message, judged
 # the floor every take gets before anything scores it: white noise over both
 # engines' numerical floors, which the embedding hears (6fee79e's gain proof)
 # and a listener can't (inaudible is opinion). It was calibrated at this RMS in dBFS
-# under takes at this integrated loudness, lofi_audition's `TARGET_LUFS` then,
+# under takes at this integrated loudness, `audition::TARGET_LUFS` then,
 # and keeps that distance under each take's own loudness: the engines'
 # numerical floors scale with the music, and a pure gain change must move a
 # take and its floor together, or FAD's loudness normalization hears the
@@ -324,7 +324,7 @@ def to_explain(pairs):
 
 
 def read_commit(side):
-    """The commit `side` rendered at, as SKILL.md's step 5 records it."""
+    """The commit `side` rendered at, as SKILL.md's "Judging a change" records it."""
     commit = side / "COMMIT"
     if not commit.exists():
         sys.exit(f"{commit} is missing, and a verdict names the commits it compared")

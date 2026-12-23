@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The judge's tests that need its venv: `$J -I test_ab_judge.py`, $J the
-venv's Python as SKILL.md's GENERATOR loop step 5 gets it."""
+venv's Python as SKILL.md's "Judging a change" gets it."""
 
 import contextlib
 import fcntl

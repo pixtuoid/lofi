@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Blind A/B of a sound change, a sitting at a time. `listen` draws `--pairs`
 of the pairs a batch's base/ and cand/ share by name and differ in (rendered
-as SKILL.md's GENERATOR loop step 5 says), each group the batch holds in
+as SKILL.md's "Judging a change" says), each group the batch holds in
 turn, cuts both of a pair's takes at one offset into a `CLIP_S` clip each,
 plays the two in a random order with the candidate in a random slot, and
 records every verdict with its unblinding. A pair whose clips are
@@ -12,8 +12,8 @@ sittings of a batch hold.
 The clips land in OUT as a batch of their own, base/ and cand/ beside any
 COMMIT the source's sides hold, so the judge scores what was heard rather
 than whole takes no one sat through; `agreement` then reads, over any
-sittings, how often its FAD sides with the listener (SKILL.md's GENERATOR
-loop step 5 runs both). Verdicts save after each pair, and a rerun with the
+sittings, how often its FAD sides with the listener (SKILL.md's "Judging
+a change" runs both). Verdicts save after each pair, and a rerun with the
 same OUT resumes.
 
 Usage: python3 ab_listen.py listen DIR --out OUT [--pairs N]

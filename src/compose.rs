@@ -71,8 +71,8 @@ impl Lane {
     }
 }
 
-/// An instrument the lead or the comp sounds on. Adding one: the
-/// `procedural-lofi` skill's add-an-instrument checklist.
+/// An instrument the lead or the comp sounds on. Adding one:
+/// `CONTRIBUTING.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Instrument {
     /// The velocity-keyed EP (the ratified night/day-take Rhodes).
