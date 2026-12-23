@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The bass's and the lead's readings against lines whose notes are known, each
-played here, the tempo a known pulse reads at under its style's prior, and what
-is counted over a track's bars against notes and hits laid on known beats:
-`test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
+played here, the tempo a known pulse reads at under its style's prior, a hat of
+a known fall over what a stem keeps of other parts, and what is counted over a
+track's bars against notes and hits laid on known beats: `test_analyze.py`, in
+the venv `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
