@@ -52,7 +52,7 @@ pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
 /// so variation is a feature; everything melodic comes from the [`Score`].
 pub(super) fn crackle(secs: f32, rng: &mut NoiseStream) -> Vec<f32> {
     let mut buf = vec![0.0; n_samples(secs)];
-    for _ in 0..(secs * CRACKLE_POPS_PER_SEC) as usize {
+    for _ in 0..(secs * CRACKLE_POPS_PER_SEC).round() as usize {
         let at = rng.unit() * (secs - POP_S.hi());
         place(&mut buf, &crackle_pop(rng, SAMPLE_RATE), at, 1.0);
     }
@@ -458,6 +458,26 @@ mod tests {
         assert_eq!(staged.gains[0], PEAK / peak(&dry));
         let into_drive: Vec<f32> = dry.iter().map(|v| v * staged.gains[0]).collect();
         assert_eq!(staged.gains[1], PEAK / peak(&lofi_post(&into_drive, DRIVE)));
+    }
+
+    /// A loop holds a whole number of pops, which must average the rate over
+    /// loops of every length, not fall under it.
+    #[test]
+    fn loops_of_crackle_average_its_rate() {
+        let mut rng = NoiseStream::new(7);
+        let wants = (30..60).map(|tenths| tenths as f32 / 10.0);
+        let over: f32 = (wants.clone())
+            .map(|want| {
+                let buf = crackle(want / CRACKLE_POPS_PER_SEC, &mut rng);
+                let pops = buf.windows(2).filter(|w| w[0] == 0.0 && w[1] != 0.0);
+                pops.count() as f32 - want
+            })
+            .sum();
+        let mean = over / wants.count() as f32;
+        assert!(
+            mean.abs() < 0.1,
+            "a loop plays {mean:+.2} pops off its rate"
+        );
     }
 
     /// The whole lane plays its song's kit, not the voices' own.
