@@ -24,8 +24,8 @@ TO_EXPLAIN_DB is listed TO-EXPLAIN: a PR names its cause, but it fails
 nothing.
 
 A score is a guard against regression from a base batch to a candidate,
-never an objective to maximize: lofi's character (hiss, crackle, roll-off) is
-held by the descriptors and LOFI-BIBLE.md. No learned judge of preference
+never an objective to maximize: lofi's character is held by LOFI-BIBLE.md,
+its roll-off by the descriptors too. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
 TuneJury, rated a held-out reference with another style's mixed under it no
 worse than the reference itself on more than 15 % of either style's. ITU-R
@@ -131,14 +131,6 @@ FLUX_HOP = 1024
 HAT_FLUX_PERCENTILE = 95
 HAT_FLUX_KEY = f"hat_flux_p{HAT_FLUX_PERCENTILE}_over_median"
 
-# a click: the CLICK_HZ high band standing CLICK_MADS median absolute
-# deviations out of its own floor, events closer than CLICK_GAP_S one click
-# (the controller's analysis, opinion)
-CLICK_HZ = 4000
-CLICK_ORDER = 4
-CLICK_MADS = 12
-CLICK_GAP_S = 0.005
-
 
 def floored(x, name, lufs):
     """`x`, whose integrated loudness is `lufs`, over white noise
@@ -169,18 +161,8 @@ def describe(x, sr):
         "centroid_hz": float((f * psd).sum() / psd.sum()),
         "crest_db": float(20 * np.log10(np.abs(mid).max() / rms)),
         "lr_corr": float(np.corrcoef(left, right)[0, 1]),
-        "clicks_per_min": clicks_per_min(mid, sr),
         HAT_FLUX_KEY: float(np.percentile(flux, HAT_FLUX_PERCENTILE) / np.median(flux)),
     }
-
-
-def clicks_per_min(mid, sr):
-    sos = signal.butter(CLICK_ORDER, CLICK_HZ, "highpass", fs=sr, output="sos")
-    high = signal.sosfilt(sos, mid)
-    mad = np.median(np.abs(high - np.median(high)))
-    over = np.flatnonzero(np.abs(high) > CLICK_MADS * mad)
-    starts = over[np.insert(np.diff(over) > CLICK_GAP_S * sr, 0, True)] if over.size else over
-    return starts.size / (mid.size / sr / 60)
 
 
 def key(*built):
@@ -414,7 +396,7 @@ def record_of(args, takes, changed, sides):
     table = []
     width = max([len("take"), *(len(p["take"].removeprefix("gen_")) for p in pairs)])
     table.append(f"\n{'take':<{width}} {'dFAD':>6} {'max|dB|':>8} {'@Hz':>6}"
-          f" {'centroid b/c':>13} {'crest b/c':>11} {'LR b/c':>11} {'clk/min b/c':>11} {'hat b/c':>11}")
+          f" {'centroid b/c':>13} {'crest b/c':>11} {'LR b/c':>11} {'hat b/c':>11}")
     for p in pairs:
         if p["identical"]:
             table.append(f"{p['take'].removeprefix('gen_'):<{width}} identical")
@@ -427,7 +409,6 @@ def record_of(args, takes, changed, sides):
             f" {b['centroid_hz']:6.0f}/{c['centroid_hz']:<6.0f}"
             f" {b['crest_db']:5.1f}/{c['crest_db']:<5.1f}"
             f" {b['lr_corr']:5.2f}/{c['lr_corr']:<5.2f}"
-            f" {b['clicks_per_min']:5.0f}/{c['clicks_per_min']:<5.0f}"
             f" {b[HAT_FLUX_KEY]:5.2f}/{c[HAT_FLUX_KEY]:<5.2f}"
         )
     table.append(f"\n{'group':<8} {'pairs':>5} {'same':>4}  {'FAD w/l':>7} {'mean dFAD':>9}  {'guard w/l':>9} {'p':>7}  verdict")

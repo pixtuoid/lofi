@@ -38,11 +38,11 @@ A PR that changes the render records in its body the judge's verdict at its head
 ## Map
 
 - `perform`: the public engine, `Performance`, its `Controls` and lofi's output level.
-- `stream`: the engine's chunk-invariant parts: the song schedule, the lane chains and their filters, the plate and the side's widener and shifter, and the master: each lane's gain for the intensity, and the ceiling.
+- `stream`: the engine's chunk-invariant parts: the song schedule, the lane chains, the plate and the side's widener and shifter, and the master: each lane's gain for the intensity, and the ceiling.
 - `compose`: seed → a `Score` and a `Form`, each `Stage` drawn from a stream of its own. Each stream's draw order is the sound.
 - `style`: one record per style, holding every knob its songs are written and sounded with.
 - `synth`: voices, the lane recipe both chains read, and the whole-lane chain behind `render_lane`.
-- `dsp`: the public primitives, and the causal filter sections the lane chains and the voices share, dependency-free on purpose.
+- `dsp`: the public primitives, and the causal filters `stream` and `synth` share, dependency-free on purpose.
 - `score`: test-only frozen takes that the fingerprint pins guard.
 - `audition`: lofi's own tools' access to the parts; no contract.
 

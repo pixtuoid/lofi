@@ -10,7 +10,7 @@ use crate::compose::{
     Instrument, KeysPart, Kit, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
     Writing,
 };
-use crate::synth::{Bed, ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
+use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
 /// records are `static`s, so a style is its record: "All references and raw
@@ -229,7 +229,6 @@ pub(crate) static HIPHOP: Style = Style {
                 out: 0.9418,
             },
         },
-        bed: Bed::Free,
     },
 };
 
@@ -349,7 +348,6 @@ pub(crate) static SLEEP: Style = Style {
                 out: 0.9123,
             },
         },
-        bed: Bed::Breathing,
     },
 };
 

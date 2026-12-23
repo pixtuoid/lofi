@@ -37,8 +37,8 @@ const KIT_SIDE_DB: f64 = -29.45;
 /// bass stems' median.
 const BASS_SIDE_DB: f64 = -39.72;
 
-/// `lane`'s side as a gain on its mid, or `None` for the texture, whose room
-/// plays a side of its own.
+/// `lane`'s side as a gain on its mid, or `None` for the crackle, which
+/// plays centred.
 pub(crate) fn width(lane: Lane) -> Option<f64> {
     let db = match lane {
         Lane::Pad | Lane::Sparkle | Lane::Comp => MELODIC_SIDE_DB,
