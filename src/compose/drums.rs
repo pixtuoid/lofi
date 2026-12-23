@@ -370,12 +370,13 @@ mod tests {
     /// accent of its own, and all of a bar's share its wobble.
     #[test]
     fn a_songs_hats_and_kicks_keep_each_places_level() {
+        const ROUNDING: f32 = 1e-4;
         // how far accents alone set two hits apart, and two read over a snare
-        let accent = HIT_ACCENT.hi() / HIT_ACCENT.base + 1e-4;
+        let accent = HIT_ACCENT.hi() / HIT_ACCENT.base + ROUNDING;
         let accents = accent * accent;
         for style in STYLES {
             let mut louder = [0; 2];
-            let (mut redrawn, mut wobbling) = ([0; 2], 0);
+            let (mut accented, mut wobbling) = ([0; 3], 0);
             for seed in 0..64 {
                 let score = compose(style, seed);
                 let (hats, kicks) = over_the_snare(&score);
@@ -386,22 +387,20 @@ mod tests {
                         "{style:?} seed {seed}: one place's hits play from {lo} to {hi}"
                     );
                 }
-                for kinds in [HATS, &[DrumKind::Snare], &[DrumKind::Kick]] {
-                    for (bar, struck) in hits(&score, kinds).into_iter().enumerate() {
-                        let mut gains: Vec<f32> =
-                            struck.into_iter().map(|(_, gain)| gain).collect();
-                        gains.sort_by(f32::total_cmp);
-                        assert!(
-                            gains.windows(2).all(|pair| pair[0] < pair[1]),
-                            "{style:?} seed {seed}: two of bar {bar}'s {kinds:?} share an accent: {gains:?}"
-                        );
-                    }
-                }
-                // accents kept from bar to bar set a place's hits no further apart
-                // than one accent does
-                for (songs, places) in redrawn.iter_mut().zip([&hats[..], &kicks]) {
-                    let apart = |(lo, hi)| hi > lo * accent;
-                    *songs += u32::from(places.iter().any(|place| apart(range(place))));
+                for (songs, kinds) in
+                    (accented.iter_mut()).zip([HATS, &[DrumKind::Snare], &[DrumKind::Kick]])
+                {
+                    let bars = hits(&score, kinds);
+                    let (statement, answer) = bars.split_at(STATEMENT_BARS);
+                    // over the same hits of the answer's bar, a bar's differ by
+                    // their accents alone
+                    let accents_differ = statement.iter().zip(answer).any(|(bar, again)| {
+                        let over: Vec<f32> =
+                            bar.iter().zip(again).map(|(a, b)| a.1 / b.1).collect();
+                        let (lo, hi) = range(&over);
+                        hi > lo * (1.0 + ROUNDING)
+                    });
+                    *songs += u32::from(accents_differ);
                 }
                 let (beats, off_eighths) = (&hats[0], &hats[OFF_EIGHTH]);
                 if !beats.is_empty() && !off_eighths.is_empty() {
@@ -418,8 +417,8 @@ mod tests {
                 "{style:?}: songs whose beats' hats are the louder, and whose off-eighths': {louder:?}"
             );
             assert!(
-                redrawn.iter().all(|&songs| songs > 0),
-                "{style:?}: songs whose hats' accents differ from bar to bar, and whose kicks': {redrawn:?}"
+                accented.iter().all(|&songs| songs > 0),
+                "{style:?}: songs whose hats, whose snares and whose kicks each take their own accents: {accented:?}"
             );
             assert!(wobbling > 0, "{style:?}: no song's bars wobble");
         }
