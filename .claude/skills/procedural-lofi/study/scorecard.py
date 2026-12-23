@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A style's Lofi Girl playlist against a set of our takes, row by row, in the
-order the signal chain makes them.
+order the signal chain makes them, then how a song is laid out and how far
+apart two songs are.
 
   scorecard.py targets STYLE DIR
   scorecard.py score DIR PREFIX STYLE
@@ -21,6 +22,11 @@ the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
 split decides. `fad` prints only the stems' FAD rows, from DIR's
 stemfad.json alone.
 
+A row of two songs apart (`Apart`) reads every pair of a style's tracks, and
+every pair of our takes: a style whose songs vary as its playlist's do sits
+where the tracks' pairs do. The chords they are compared by are read with the
+bass in them, so a bass off a chord's root reads as another chord.
+
 The melody rows read the other stem's top line, lead and comp together, not
 our lead alone: its register follows LOFI-BIBLE R7. The judge's FAD reads a
 mono fold, so the side rows are the card's alone. That it reads harmony poorly is opinion, from #65's factor runs.
@@ -29,23 +35,30 @@ mono fold, so the side rows are the card's alone. That it reads harmony poorly i
 import json
 import math
 import sys
+from collections import Counter
+from collections.abc import Callable
+from itertools import combinations
 from pathlib import Path
 from statistics import median, quantiles
+from typing import Any, NamedTuple
 
 # `-I` keeps the script's own directory off the path
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
-# grid.py and stemsplit.py, and the judge's corpus.py, are put on it
+# analyze.py, grid.py and stemsplit.py, and the judge's corpus.py, are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
+from analyze import PITCH_CLASSES
 from corpus import MANIFESTS
-from grid import has_kit
+from grid import STEPS, STEPS_PER_BEAT, has_kit
 from stemsplit import indexed_provenance, provenance
 
 HERE = Path(__file__).resolve().parent
 TARGETS = HERE / "targets.json"
-STUDY, TIMBRE, BASS, STEMFAD = "study", "timbre", "bass", "stemfad"
+STUDY, TIMBRE, BASS, STEMFAD, FORM = "study", "timbre", "bass", "stemfad", "form"
 TRIADS = ("maj", "min")
 MAJOR_SCALE = (0, 2, 4, 5, 7, 9, 11)
 MINOR_SCALE = (0, 2, 3, 5, 7, 8, 10)
+# a minor key's tonic over its relative major's, down an octave
+RELATIVE_MINOR = -3
 
 
 def path(*keys):
@@ -92,7 +105,63 @@ def stem_share(name):
     return read
 
 
-# (layer, [(label, source, read)]), upstream first
+class Apart(NamedTuple):
+    """A row's reading of two tracks: what `each` takes of one, None where it
+    holds none, and how far apart two of those are."""
+
+    each: Callable[[dict], Any]
+    distance: Callable[[Any, Any], float]
+
+
+def shares(counts):
+    total = sum(counts.values())
+    return {key: n / total for key, n in counts.items()} if total else None
+
+
+def chords(row):
+    """The share of a track's chorded bars each chord holds, its root over the
+    key's major tonic, so a major key and its relative minor name a chord
+    alike."""
+    shift = RELATIVE_MINOR if row.get("mode") == "minor" else 0
+    held = Counter()
+    for token, bars in ((row.get("harmony") or {}).get("bar_tokens") or {}).items():
+        root, _, quality = token.partition(":")
+        # `analyze.py`'s `N`, a bar without a chord, has none
+        if quality:
+            held[(int(root) + shift) % PITCH_CLASSES, quality] += bars
+    return shares(held)
+
+
+def kicks_and_snares(row):
+    """The kick's and the snare's hits on each step of a bar. The hat's are
+    left out: too many of our own takes' are missed for two songs' to compare,
+    as the commit that left them out records."""
+    drums = row.get("drums")
+    hits = drums and {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(drums[voice]["steps"])}
+    return hits if hits and any(hits.values()) else None
+
+
+def ratio_apart(a, b):
+    return 100 * abs(a - b) / min(a, b)
+
+
+def counts_apart(a, b):
+    """The share of two sets of counts that only one of them holds."""
+    return 100 * sum(abs(a.get(key, 0) - b.get(key, 0)) for key in a.keys() | b.keys()) / sum([*a.values(), *b.values()])
+
+
+def figures_apart(a, b):
+    """How far apart two of `kicks_and_snares` are, `b` read from the beat that
+    brings them closest: `analyze.py` takes another beat for a bar's first on
+    some tracks."""
+    return min(
+        counts_apart(a, {(voice, (step + turn) % STEPS): hits for (voice, step), hits in b.items()})
+        for turn in range(0, STEPS, STEPS_PER_BEAT)
+    )
+
+
+# (layer, [(label, source, read)]): the signal chain's upstream first, then a
+# whole song's, then two songs', whose `read` is an `Apart`
 LAYERS = [
     ("1 harmony", [
         ("triads %", STUDY, quality_share(*TRIADS)),
@@ -168,17 +237,34 @@ LAYERS = [
         ("clicks /min", TIMBRE, path("clicks_per_min")),
         ("hiss floor dB", TIMBRE, path("hiss_floor_db_re_rms")),
     ]),
+    ("9 form", [
+        ("length s", FORM, path("length_s")),
+        ("kit plays %", FORM, path("kit_pct")),
+        ("kit enters s", FORM, path("kit_enters_s")),
+        ("bass plays %", FORM, path("bass_pct")),
+    ]),
+    ("10 two songs apart", [
+        ("tempo apart %", STUDY, Apart(path("tempo"), ratio_apart)),
+        ("chords apart %", STUDY, Apart(chords, counts_apart)),
+        ("kicks, snares apart %", STUDY, Apart(kicks_and_snares, figures_apart)),
+    ]),
 ]
 
 
-def finite(read):
-    """`read`, with a measure that isn't a finite number, as a silent channel's
-    correlation is, read as none."""
-    def checked(row):
-        value = read(row)
-        return value if value is not None and math.isfinite(value) else None
+def measures(read, rows):
+    """What `read` takes of each of `rows`, by its key. A row that holds none is
+    left out, and so is one whose number isn't finite, as a silent channel's
+    correlation is."""
+    reader = read.each if isinstance(read, Apart) else read
+    taken = {key: reader(row) for key, row in rows.items()}
+    return {key: v for key, v in taken.items() if v is not None and not (isinstance(v, float) and not math.isfinite(v))}
 
-    return checked
+
+def population(read, rows):
+    """What a row's quartiles are over: each of `rows`' measure, or each pair's
+    distance."""
+    taken = list(measures(read, rows).values())
+    return [read.distance(a, b) for a, b in combinations(taken, 2)] if isinstance(read, Apart) else taken
 
 
 def quartiles(values):
@@ -199,10 +285,10 @@ def targets(sources):
     for layer, rows in LAYERS:
         out[layer] = {}
         for label, source, read in rows:
-            measured = {key: v for key, v in ((k, finite(read)(r)) for k, r in sources[source].items()) if v is not None}
+            tracks = set(measures(read, sources[source]))
             # `timbre.json` keys its rows by path, so they can't say which track has a kit
-            kits_only = few_kits and set(measured) <= set(study) and not set(measured) & kitless
-            values = list(measured.values())
+            kits_only = few_kits and tracks <= set(study) and not tracks & kitless
+            values = population(read, sources[source])
             out[layer][label] = [round(q, 3) for q in quartiles(values)] if values and not kits_only else None
     return out
 
@@ -225,7 +311,7 @@ def card(target, sources):
     for layer, rows in LAYERS:
         for label, source, read in rows:
             if label in target.get(layer, {}) and source in sources:
-                values = [v for v in map(finite(read), sources[source].values()) if v is not None]
+                values = population(read, sources[source])
                 quartile = target[layer][label]
                 yield layer, label, quartile, row(quartile, values) if values else None
 
@@ -270,6 +356,7 @@ def measured(folder, prefix):
         TIMBRE: load(folder / "timbre.json"),
         BASS: mine(load(folder / "basstone.json"), prefix),
         STEMFAD: mine(load(folder / "stemfad.json"), prefix),
+        FORM: mine(load(folder / "form.json"), prefix),
     }
 
 

@@ -21,6 +21,7 @@ judge_python=$("$here/venv.sh" "$here/../venvs/judge")
 "$split_python" -I "$here/split.py" "$out" --corpus "$corpus"
 "$analyze_python" -I "$here/analyze.py" "$out" "$style-"
 "$judge_python" -I "$here/basstone.py" "$out" "$style-"
+"$judge_python" -I "$here/form.py" "$out" "$style-"
 "$judge_python" -I "$here/stemfad.py" "$out" "$style" ""
 # the manifest's tracks, not whatever else sits in audio/; listed apart, so
 # a refused corpus fails the run

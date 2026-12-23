@@ -479,6 +479,24 @@ mod tests {
         }
     }
 
+    /// The paper's costs of a hand at the nut and of one past it, an open
+    /// string stopping no fret of either.
+    #[test]
+    fn a_hand_past_the_nut_costs_more() {
+        let shape = |low: u8, high: u8| [None, Some(0), Some(low), Some(high), None, None];
+        let [near, far] = [NUT_FRETS, NUT_FRETS + 1].map(|high| shape(high - 1, high));
+        assert_eq!(start(&near), NEAR_START);
+        assert_eq!(start(&far), FAR_START);
+        for (from, to, want) in [
+            (shape(1, 2), near, 2.0),
+            (far, near, 1.0),
+            (near, far, 1.0 + FAR_MOVE),
+            (far, far, FAR_MOVE),
+        ] {
+            assert_eq!(move_cost(&from, &to), want, "{from:?} to {to:?}");
+        }
+    }
+
     /// The total cost of playing `hand` over its chords.
     fn cost(hand: &[Shape]) -> f32 {
         let moves: f32 = hand.windows(2).map(|w| move_cost(&w[0], &w[1])).sum();
