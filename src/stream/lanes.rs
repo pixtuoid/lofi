@@ -761,6 +761,8 @@ impl Room {
 
 #[cfg(test)]
 mod tests {
+    use std::f64::consts::PI;
+
     use super::*;
     use crate::Controls;
     use crate::compose::{DrumKind, Hit, Kit, spans_a_form};
@@ -1152,6 +1154,49 @@ mod tests {
         );
         let tilt = lift((2000.0, 4000.0), (300.0, 500.0));
         assert!(tilt > 1.5, "the tilt must lift the top: {tilt:.2} dB");
+    }
+
+    /// Each of [`WARPS`] bends a held tone's pitch by its deviation, at its
+    /// rate.
+    #[test]
+    fn a_held_tone_wows_and_flutters() {
+        // whole periods to a window, so the drive's harmonics cancel out of
+        // the phase it reads
+        const PERIOD: usize = 20;
+        const WINDOW: usize = 20 * PERIOD;
+        // opinion: a sixth of the shallowest pair's deviation, so a tape
+        // without that pair strays past it
+        let shallowest = WARPS.iter().map(|&(_, dev)| dev).fold(f32::MAX, f32::min);
+        let within = f64::from(shallowest) / 6.0;
+        let per_frame = TAU / PERIOD as f64;
+        let mut buf: Vec<f64> = (0..samples_at(2.0 / WOW.0, SAMPLE_RATE))
+            .map(|n| 0.1 * (per_frame * n as f64).sin())
+            .collect();
+        tape(&HIPHOP, Lane::Drums, Controls::default()).process(&mut buf);
+        // how far the tone's phase leads the input's over each window
+        let phases: Vec<f64> = (buf.as_chunks::<WINDOW>().0.iter())
+            .map(|window| {
+                let (sin, cos) = (window.iter().enumerate()).fold((0.0, 0.0), |(s, c), (n, x)| {
+                    let (sin, cos) = (per_frame * n as f64).sin_cos();
+                    (s + x * sin, c + x * cos)
+                });
+                f64::atan2(cos, sin)
+            })
+            .collect();
+        // past the first window, where the filters are still filling
+        let off: Vec<String> = (phases.windows(2).enumerate().skip(1))
+            .filter_map(|(k, pair)| {
+                let step = (pair[1] - pair[0] + PI).rem_euclid(TAU) - PI;
+                let bend = step / (per_frame * WINDOW as f64);
+                let t = ((k + 1) * WINDOW) as f64 / f64::from(SAMPLE_RATE);
+                let want: f64 = (WARPS.iter())
+                    .map(|&(hz, dev)| f64::from(dev) * (TAU * f64::from(hz) * t).cos())
+                    .sum();
+                ((bend - want).abs() >= within)
+                    .then(|| format!("{t:.3} s: bent {bend:.5}, not {want:.5}"))
+            })
+            .collect();
+        assert!(off.is_empty(), "the tape's pitch strays: {off:#?}");
     }
 
     #[test]

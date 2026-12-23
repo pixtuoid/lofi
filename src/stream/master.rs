@@ -80,6 +80,8 @@ pub(crate) fn resting_gain(lane: Lane, intensity: f32) -> f32 {
 /// sample peaks: a true peak needs oversampling, so a peak between two samples
 /// can still pass it.
 const CEILING_DBFS: f32 = -1.0;
+// a sample past full scale is past what `Frame` promises
+const _: () = assert!(CEILING_DBFS <= 0.0);
 
 /// How far ahead the limiter looks: how late the mix plays, and how long the
 /// gain takes to fall to a peak's need. Opinion: [Luff]'s example.
