@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompPart, Density, FormStyle, Grooves, GuitarPart, HIPHOP_GROOVES,
-    HarmonyStyle, Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart,
-    SLEEP_GROOVE, Spread, Voicing, Writing,
+    BassLine, BassStyle, CompPart, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle,
+    HatFigure, Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart,
+    Spread, Voicing, Writing,
 };
 use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
 
@@ -119,7 +119,25 @@ pub(crate) static HIPHOP: Style = Style {
                 32,
             ),
         ],
-        drums: Grooves::Drawn(&HIPHOP_GROOVES),
+        drums: DrumPart {
+            half_time_p: 0.1,
+            kick_p: [
+                1.0, 0.02, 0.10, 0.08, 0.01, 0.01, 0.15, 0.08, 0.16, 0.09, 0.61, 0.04, 0.02, 0.03,
+                0.03, 0.11,
+            ],
+            hat_figures: &[
+                (HatFigure::Quarters, 11),
+                (HatFigure::OffBeats, 4),
+                (HatFigure::Eighths, 64),
+                (HatFigure::Sixteenths, 21),
+            ],
+            swung_p: 0.49,
+            kick_swings: true,
+            open_hat_p: 0.17,
+            downbeat_gain: 0.82,
+            kick_gain: 0.70,
+            snare_gain: 0.85,
+        },
         bass: BassStyle::Line(BassLine {
             fifth_p: 0.4,
             pickup_p: 0.25,
@@ -202,7 +220,7 @@ pub(crate) static HIPHOP: Style = Style {
         [0.1376, 0.7424],
         [1.0414, 0.5369],
         [0.5689, 0.7984],
-        [0.5469, 0.5642],
+        [0.5398, 0.5610],
         [3.2154, 0.5857],
         [1.2290, 0.7642],
     ],
@@ -242,7 +260,26 @@ pub(crate) static SLEEP: Style = Style {
             }),
             1,
         )],
-        drums: Grooves::Fixed(&SLEEP_GROOVE),
+        drums: DrumPart {
+            half_time_p: 0.15,
+            kick_p: [
+                1.0, 0.0, 0.06, 0.08, 0.0, 0.0, 0.15, 0.01, 0.06, 0.0, 0.53, 0.02, 0.0, 0.06, 0.10,
+                0.10,
+            ],
+            hat_figures: &[
+                (HatFigure::Quarters, 24),
+                (HatFigure::OffBeats, 8),
+                (HatFigure::Eighths, 62),
+                (HatFigure::Sixteenths, 6),
+            ],
+            swung_p: 0.78,
+            kick_swings: false,
+            open_hat_p: 0.0,
+            // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
+            downbeat_gain: 0.5,
+            kick_gain: 0.38,
+            snare_gain: 0.43,
+        },
         bass: BassStyle::Pedal,
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
@@ -300,7 +337,7 @@ pub(crate) static SLEEP: Style = Style {
         [0.2049, 0.7833],
         [1.1510, 0.5543],
         [1.0453, 0.6983],
-        [0.9623, 0.5451],
+        [0.9768, 0.5434],
         [3.0836, 0.6021],
         [0.6594, 0.7179],
     ],

@@ -1498,7 +1498,7 @@ mod tests {
 
     #[test]
     fn a_dropped_lane_holds_its_level_and_rings_out_what_it_struck() {
-        let (seed, busy) = (5, Controls::default().with_intensity(1.0));
+        let (seed, busy) = (0, Controls::default().with_intensity(1.0));
         let empty = busy.with_intensity(0.0);
         let anticipation = samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let bars = plain_bars(seed, 0, busy);
@@ -1539,8 +1539,7 @@ mod tests {
         for seed in 0..64 {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
                 let song = Song::new(seed, 0, c, SAMPLE_RATE);
-                // nearer a bar line than any onset the bar before plays late,
-                // whose latest sits a sixteenth or more before it
+                // nearer a bar line than any onset the bar before plays late
                 let window = samples_at(song.score.beat_s() / 8.0, SAMPLE_RATE);
                 for (lane, cues) in Lane::ALL.iter().zip(&song.cues) {
                     for &Cue { at, .. } in &cues.order {
@@ -1818,7 +1817,7 @@ mod tests {
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x4395_594f_b8c4_10d9;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0x6113_5d26_0860_5dcd;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {
@@ -2118,7 +2117,7 @@ mod tests {
     #[test]
     fn the_plate_return_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
-        let seed = 2;
+        let seed = 0;
         let play = |levels: [f64; LANES]| {
             let mut song = plain_song(seed, 0, Controls::default(), sr).at_levels(levels);
             let bar = samples_at(song.score.bar_s(), sr);
@@ -2215,7 +2214,7 @@ mod tests {
     #[test]
     fn a_sidechained_lane_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
-        let mut song = plain_song(2, 0, Controls::default(), sr).at_levels(UNITY);
+        let mut song = plain_song(0, 0, Controls::default(), sr).at_levels(UNITY);
         let pad = index(Lane::Pad);
         let bar = samples_at(song.score.bar_s(), sr);
         let (window, phrase) = (
