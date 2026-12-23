@@ -60,9 +60,9 @@ enum Named {
     /// What `ab_judge.py` scores a sound change on.
     Judge,
     /// What `study/score.sh`'s scorecard reads: each style's rooms where every
-    /// lane plays, a take on each tonic. A bass held on one pitch reads all
-    /// or nothing on a band row a take, so a sample short of a tonic reads its
-    /// draw, not where the style's register sits (LOFI-BIBLE §3).
+    /// lane plays, a take on each tonic. A song's key sets where its bass's
+    /// few roots fall among the band rows, so a sample short of a tonic reads
+    /// its draw, not where the style's register sits.
     Card,
 }
 
@@ -203,7 +203,7 @@ const LANE_SEED: u64 = 9;
 /// The loudest gated level at which every lane's solo take, both styles and
 /// [`audition::LUFS_SEEDS`], keeps its peak under full scale, rounded down:
 /// `lofi_measure --pins` prints it beside this.
-pub const SOLO_SAFE_LUFS: f64 = -28.3;
+pub const SOLO_SAFE_LUFS: f64 = -28.4;
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a stream or a loop, it starts and ends mid-waveform, and the click

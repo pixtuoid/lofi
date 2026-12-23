@@ -63,6 +63,7 @@ for style in "${styles[@]}"; do
     card)
         "$analyze_python" -I "$here/analyze.py" "$dir" take-
         "$judge_python" -I "$here/basstone.py" "$dir" take-
+        "$judge_python" -I "$here/form.py" "$dir" take-
         ;;
     esac
     [ "$mode" = mix ] || "$judge_python" -I "$here/stemfad.py" "$dir" "$style" take-

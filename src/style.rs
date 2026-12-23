@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassLine, BassStyle, CompPart, Density, FormStyle, Grooves, GuitarPart, HIPHOP_GROOVES,
-    HarmonyStyle, Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart,
-    SLEEP_GROOVE, Spread, Voicing, Writing,
+    BassPart, CompPart, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle, HatFigure,
+    Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
+    Writing,
 };
 use crate::synth::{Bed, ChordTone, DRIVE, PadTone, Recipe, Sound};
 
@@ -51,6 +51,16 @@ impl fmt::Debug for Style {
 /// Every style, which the tests sweep.
 #[cfg(test)]
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
+
+/// The bass's lane by day, which the night's darkens.
+const BASS: Recipe = Recipe {
+    cutoff_hz: 900.0,
+    // barely, since the voice sounds the hiphop playlist's basses' harmonics
+    // itself: the shared drive's tanh wrote a 3rd over them
+    // (`the_bass_lanes_tape_adds_little_third`)
+    drive: 0.3,
+    peak: 0.886,
+};
 
 /// Hiphop's keys part, on the EP.
 const HIPHOP_KEYS: KeysPart = KeysPart {
@@ -119,15 +129,35 @@ pub(crate) static HIPHOP: Style = Style {
                 32,
             ),
         ],
-        drums: Grooves::Drawn(&HIPHOP_GROOVES),
-        bass: BassStyle::Line(BassLine {
-            fifth_p: 0.4,
-            pickup_p: 0.25,
-            velocity: Spread {
-                base: 0.62,
-                span: 0.08,
-            },
-        }),
+        drums: DrumPart {
+            half_time_p: 0.1,
+            kick_p: [
+                1.0, 0.02, 0.10, 0.08, 0.01, 0.01, 0.15, 0.08, 0.16, 0.09, 0.61, 0.04, 0.02, 0.03,
+                0.03, 0.11,
+            ],
+            hat_figures: &[
+                (HatFigure::Quarters, 11),
+                (HatFigure::OffEighths, 4),
+                (HatFigure::Eighths, 64),
+                (HatFigure::Sixteenths, 21),
+            ],
+            swung_p: 0.49,
+            kick_swings: true,
+            open_hat_p: 0.17,
+            downbeat_gain: 0.82,
+            kick_gain: 0.70,
+            snare_gain: 0.85,
+        },
+        bass: BassPart {
+            on_kick_p: Spread::between(0.0, 0.6),
+            off_kick_p: Spread::between(0.0, 0.2),
+            tone_p: 0.3,
+            // brings its lines to its tracks' share (LOFI-BIBLE §3), which counts
+            // only the chords of two notes or more, and any chord tone that
+            // falls where a pickup would
+            pickup_p: 0.05,
+            lag: Spread::between(0.035, 0.05),
+        },
         // each factor's span is as wide, assuming its scorecard row scales
         // with it, as the row's P25 to P75, and the voices are fitted so the
         // songs' median piece sits at the tracks' (the PRs that set the spans
@@ -183,14 +213,7 @@ pub(crate) static HIPHOP: Style = Style {
             drive: DRIVE,
             peak: 0.8,
         },
-        // the tape barely drives a line, whose voice sounds the playlist's
-        // lines' harmonics itself: the shared drive's tanh wrote a 3rd over
-        // them (`a_lines_tape_adds_little_third`)
-        bass: Recipe {
-            cutoff_hz: 900.0,
-            drive: 0.3,
-            peak: 0.886,
-        },
+        bass: BASS,
         drums: Recipe {
             cutoff_hz: 6500.0,
             drive: 2.2,
@@ -202,9 +225,9 @@ pub(crate) static HIPHOP: Style = Style {
         [0.1376, 0.7424],
         [1.0414, 0.5369],
         [0.5689, 0.7984],
-        [0.5469, 0.5642],
+        [0.5398, 0.5610],
         [3.2154, 0.5857],
-        [1.2290, 0.7642],
+        [1.1600, 0.7798],
     ],
 };
 
@@ -242,8 +265,35 @@ pub(crate) static SLEEP: Style = Style {
             }),
             1,
         )],
-        drums: Grooves::Fixed(&SLEEP_GROOVE),
-        bass: BassStyle::Pedal,
+        drums: DrumPart {
+            half_time_p: 0.15,
+            kick_p: [
+                1.0, 0.0, 0.06, 0.08, 0.0, 0.0, 0.15, 0.01, 0.06, 0.0, 0.53, 0.02, 0.0, 0.06, 0.10,
+                0.10,
+            ],
+            hat_figures: &[
+                (HatFigure::Quarters, 24),
+                (HatFigure::OffEighths, 8),
+                (HatFigure::Eighths, 62),
+                (HatFigure::Sixteenths, 6),
+            ],
+            swung_p: 0.78,
+            kick_swings: false,
+            open_hat_p: 0.0,
+            // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
+            downbeat_gain: 0.5,
+            kick_gain: 0.38,
+            snare_gain: 0.43,
+        },
+        bass: BassPart {
+            on_kick_p: Spread::between(0.0, 0.8),
+            off_kick_p: Spread::between(0.0, 0.1),
+            tone_p: 0.2,
+            // its tracks seldom pick up (LOFI-BIBLE §3), and its chord tones
+            // alone sometimes fall where a pickup would
+            pickup_p: 0.0,
+            lag: Spread::between(0.05, 0.07),
+        },
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
         // the lead plays wherever its keys play: the lead-stem read behind
@@ -281,13 +331,9 @@ pub(crate) static SLEEP: Style = Style {
             drive: DRIVE,
             peak: 0.7,
         },
-        // a held tone holds more loudness to its peak than a pluck, so this
-        // peak puts the lane at its whole-lane level
-        // (`every_lane_plays_at_its_whole_lane_level`)
         bass: Recipe {
             cutoff_hz: 700.0,
-            drive: DRIVE,
-            peak: 0.68,
+            ..BASS
         },
         drums: Recipe {
             cutoff_hz: 6000.0,
@@ -300,9 +346,9 @@ pub(crate) static SLEEP: Style = Style {
         [0.2049, 0.7833],
         [1.1510, 0.5543],
         [1.0453, 0.6983],
-        [0.9623, 0.5451],
+        [0.9768, 0.5434],
         [3.0836, 0.6021],
-        [0.6594, 0.7179],
+        [1.1590, 0.7793],
     ],
 };
 
