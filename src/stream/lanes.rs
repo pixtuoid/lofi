@@ -1232,7 +1232,6 @@ mod tests {
         assert!(off.is_empty(), "the song clock slipped: {off:#?}");
     }
 
-    /// Each frame reads its coefficient block's start, as [`Sweep::at`] says.
     #[test]
     fn a_sweep_runs_straight_between_its_points() {
         let block = COEFF_BLOCK;
