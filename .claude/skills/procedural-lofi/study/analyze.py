@@ -431,7 +431,7 @@ def analysed(key, root, split_id, tmp):
         beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices)
     else:
         # no kit, no beat to track: a fixed grid at the prior's tempo segments
-        # what `without_grid` keeps, so no tracker's choice moves it
+        # the chords, so no tracker's choice moves them
         beats, tempo, downbeat, four_four, grid_from = np.arange(0.0, drums.size / SR, 60.0 / PRIOR_BPM), PRIOR_BPM, 0, None, "fixed"
     bar_times = beats[downbeat:]
     bass = bass_notes(root / "bass.flac")

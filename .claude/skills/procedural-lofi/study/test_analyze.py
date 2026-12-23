@@ -131,6 +131,14 @@ class Lead(unittest.TestCase):
         self.assertEqual(in_a_worker(lead_among, [high, low], silence, analyze.SR), [high])
         self.assertEqual(lead_among([high, (1.0, 1.5, 72, 1.0)], silence, analyze.SR), [high, (1.0, 1.5, 72, 1.0)])
 
+    def test_notes_that_all_sound_alike_are_read_by_their_register(self):
+        import numpy as np
+
+        notes = [(float(n), n + 0.5, 72 if n % 2 else 48, 1.0) for n in range(2 * MIN_CLASS)]
+        silence = np.zeros(2 * MIN_CLASS * analyze.SR)
+        with mock.patch("lead.log_odds", lambda heard, _: np.zeros(len(heard))):
+            self.assertEqual(lead_among(notes, silence, analyze.SR), notes[1::2])
+
     def test_a_lead_is_read_in_the_other_and_the_vocals_stems_together(self):
         import numpy as np
         import soundfile as sf
@@ -167,8 +175,8 @@ class Lead(unittest.TestCase):
         # has spoken, whose own sound the first mustn't be read against
         first, last = (0.0, 0.5, 60), (2.95, 0.05, 60)
         audio = played([(first, LINE_GAIN), (last, 4 * LINE_GAIN)], {1: 1.0, 3: 0.5}, 3, analyze.SR)
-        (_, third, *_), _ = in_a_worker(sounds, [(start, start + length, midi, 1.0) for start, length, midi in (first, last)], audio, analyze.SR)
-        self.assertAlmostEqual(third, 20 * np.log10(0.5), delta=1.5)
+        thirds = in_a_worker(sounds, [(start, start + length, midi, 1.0) for start, length, midi in (first, last)], audio, analyze.SR)[:, 1]
+        np.testing.assert_allclose(thirds, 20 * np.log10(0.5), atol=1.5)
 
     def test_a_sound_halfway_between_two_is_as_likely_either_however_many_notes_each_has(self):
         import numpy as np
@@ -181,7 +189,7 @@ class Lead(unittest.TestCase):
         self.assertAlmostEqual(weights[sung].mean(), -weights[~sung].mean())
         self.assertGreater(weights[sung].mean(), 0)
 
-    def test_a_few_notes_chance_differences_weigh_little(self):
+    def test_shrinkage_lessens_what_a_few_notes_chance_differences_weigh(self):
         import numpy as np
 
         # notes of one sound, split at random, which a fit without shrinkage

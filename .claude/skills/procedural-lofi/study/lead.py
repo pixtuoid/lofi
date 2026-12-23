@@ -1,6 +1,6 @@
 """The melody a track's lead sings, picked out of its melodic stems' notes: the
 one line that keeps to the high register, moves by the least, and sounds like
-itself. Every setting here and in `analyze.LEAD_READ` but the STFT's and the
+itself. Every number here and in `analyze.LEAD_READ` but the STFT's and the
 lowest pitch was chosen on takes of our own, whose leads their scores give."""
 
 # a note's sound is its harmonics from the fundamental up
