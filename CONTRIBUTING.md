@@ -23,14 +23,15 @@ First [play it on your computer](README.md#play-it-on-your-computer). Then:
    cargo run --release -p pixtuoid-lofi-play -- --seed 7
    ```
 
-2. Before you change anything, save two songs, so that you can put the old and the new side by side:
+2. Before you change anything, save the first song it plays, so that you can put the old and the new side by side:
 
    ```sh
-   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 2 --start 7 --out audio-demos/before
+   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 1 --start 7 --out audio-demos/before
    ```
 
 3. Change something. An easy first one is the tempo: in `src/style.rs`, find `bpm` under `HIPHOP` and make both numbers larger.
 4. Run the first command again, and listen for the difference.
+5. When you like what you hear, save the same song again, with the command from step 2 and `audio-demos/after` at the end.
 
 A song is made in [layers](README.md#how-a-song-is-made), and each has its place in the code:
 
@@ -49,16 +50,17 @@ When you know what you want to change but not what it is called, [this table](.c
 
 An instrument is a function that works out the sound of one note. Start with one that plays the tune, since one that plays the chords takes [a little more](#if-it-plays-the-chords).
 
-Before you change anything, save how loud each part is now. You'll compare with it in step 6:
+Before you change anything, save six songs, and how loud each part is now. You'll compare with both later:
 
 ```sh
-cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins > target/before.txt
+cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6 --out audio-demos/before
+cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins > audio-demos/before.txt
 ```
 
 1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played, and how many numbers make a second of sound, and it returns those numbers. Start from how the real thing makes its sound, then tune it by ear. Beside each number you choose, say where it comes from: a measurement, a paper, or your own ear.
 2. **Give it a name.** Add it to `Instrument` in `src/compose.rs`, and to the two lists the compiler then asks you for: its name, and the function you wrote.
 3. **Let songs choose it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, with a number for how often it comes up beside the others.
-4. **Hear it.** This writes six songs to wav files in `audio-demos`, and prints which instrument has the `lead` in each:
+4. **Hear it.** This writes the same six songs to wav files in `audio-demos`, and prints which instrument has the `lead` in each:
 
    ```sh
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6
@@ -75,7 +77,7 @@ cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins > target
    If you added it to the sleepy style, put `--style sleep` at the end of both.
 
 5. **[Run the tests](#send-it-to-us).** `every_seed_composes_the_score_it_did` will usually fail, because some songs now choose your instrument. Its message says what to do. If a test about loudness or level fails, your instrument plays much louder or softer than the others, so set that right in its sound first.
-6. **Check the balance.** A new instrument can make the tune louder or softer in the mix than it was, and the tests only catch a big change. So run the same `--pins` command again, this time into `target/after.txt`, and compare the `sparkle` line under your style's `staging`. The comment on `staging` in `src/style.rs` says how to follow a move. If you aren't sure, leave it as it is and tell us.
+6. **Check the balance.** A new instrument can make the tune louder or softer in the mix than it was, and the tests only catch a big change. So run the same `--pins` command again, this time into `audio-demos/after.txt`, and compare the `sparkle` line under your style's `staging`. The comment on `staging` in `src/style.rs` says how to follow a move. If you aren't sure, leave it as it is and tell us.
 
 ### If it plays the chords
 

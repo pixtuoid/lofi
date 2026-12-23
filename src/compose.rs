@@ -1902,9 +1902,13 @@ fn composed_with(
 #[cfg(test)]
 #[track_caller]
 pub(crate) fn assert_golden(words: impl IntoIterator<Item = u64>, golden: u64) {
-    let h = words.into_iter().fold(0xcbf2_9ce4_8422_2325, |h: u64, w| {
-        (h ^ w).wrapping_mul(0x0000_0100_0000_01b3)
-    });
+    /// FNV-1a's 64-bit offset basis (<https://www.rfc-editor.org/rfc/rfc9923#section-5>).
+    const OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+    /// Its 64-bit prime, from the same section.
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+    let h = words
+        .into_iter()
+        .fold(OFFSET_BASIS, |h, w| (h ^ w).wrapping_mul(PRIME));
     assert_eq!(
         h, golden,
         "the songs play something else now: if you meant that, set the golden this line names to {h:#018x}"
