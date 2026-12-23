@@ -192,6 +192,11 @@ class Scorecard(unittest.TestCase):
             self.assertEqual(population(read, {"a": turned(0), "b": turned(4 * beat)}), [0], beat)
         self.assertGreater(population(read, {"a": turned(0), "b": turned(1)})[0], 0)
 
+    def test_a_kit_of_hats_alone_strikes_no_figure_to_compare(self):
+        hats = {"drums": {voice: {"steps": [hit] * 16} for voice, hit in (("kick", 0), ("snare", 0), ("hat", 1))}}
+        read = dict(LAYERS)["10 two songs apart"][2][2]
+        self.assertEqual(population(read, {"a": hats, "b": hats}), [])
+
     def test_two_songs_apart_are_read_over_every_pair_that_measures_them(self):
         rows = {f"s-{i}": {"powers": KIT, "tempo": t} for i, t in enumerate((50, 100, 200, None))}
         made = targets({STUDY: rows, TIMBRE: {}, BASS: {}, STEMFAD: {}, FORM: {}})

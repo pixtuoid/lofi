@@ -136,7 +136,8 @@ def kicks_and_snares(row):
     left out: too many of our own takes' are missed for two songs' to compare,
     as the commit that left them out records."""
     drums = row.get("drums")
-    return drums and {(voice, step): hits for voice in ("kick", "snare") for step, hits in enumerate(drums[voice]["steps"])}
+    hits = drums and {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(drums[voice]["steps"])}
+    return hits if hits and any(hits.values()) else None
 
 
 def ratio_apart(a, b):

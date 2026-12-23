@@ -67,6 +67,10 @@ class Form(unittest.TestCase):
         self.assertEqual((row["kit_pct"], row["kit_enters_s"]), (None, None))
         self.assertEqual(row["bass_pct"], 100)
 
+    def test_a_kit_that_cancels_in_the_mono_never_enters(self):
+        row = laid_out(track([SILENT] * 20, [LOUD] * 20, [LOUD] * 20), kit=True)
+        self.assertEqual((row["kit_pct"], row["kit_enters_s"]), (0, None))
+
 
 def sounded(path, *steps):
     """A stereo stem at `path` whose steps each hold their (left, right)."""

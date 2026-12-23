@@ -59,7 +59,7 @@ def laid_out(levels, kit):
     return {
         "length_s": (end - start) * STEP_S,
         "kit_pct": 100 * fmean(drums) if kit else None,
-        "kit_enters_s": drums.index(True) * STEP_S if kit else None,
+        "kit_enters_s": drums.index(True) * STEP_S if kit and any(drums) else None,
         "bass_pct": 100 * fmean(bass),
     }
 
