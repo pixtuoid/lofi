@@ -40,15 +40,16 @@ class Placed(unittest.TestCase):
 
 class Placement(unittest.TestCase):
     def test_a_note_in_a_bar_the_track_cuts_off_is_in_no_bar(self):
-        # a downbeat after the last whole bar, and a note before the first
-        notes, beats = struck([-0.5, 0.0, 4.0]), BEATS[:-1]
+        # a downbeat after the last whole bar, a note early enough to be it, and
+        # a note before the first
+        notes, beats = struck([-0.5, 0.0, 3.9, 4.0]), BEATS[:-1]
         self.assertEqual([note for note, _ in in_whole_bars(notes, beats)], [(0.0,)])
         made = placement(notes, beats)
         self.assertEqual((made["notes_per_bar"], made["steps"][0]), (1.0, 1.0))
 
     def test_each_start_counts_on_a_beat_an_off_eighth_or_neither(self):
-        made = placement(struck([0.0, 1.5, 2.25, 3.0]), BEATS)
-        self.assertEqual((made["on_beat_share"], made["off_eighth_share"]), (0.5, 0.25))
+        made = placement(struck([0.0, 1.0, 1.5, 2.25, 2.5, 3.0]), BEATS)
+        self.assertEqual((made["on_beat_share"], made["off_eighth_share"]), (0.5, 0.333))
 
     def test_the_steps_are_onsets_a_bar_on_each_16th(self):
         made = placement(struck([0.0, 4.0, 1.5]), BEATS)

@@ -42,10 +42,10 @@ RESIDUE_GAIN = LINE_GAIN * 10 ** (-50 / 20)
 BASS = {h: 1 / h for h in (1, 2, 3, 4)}
 KEYS = {1: 1.0, 2: 0.5, 3: 0.3}
 MALLET = {1: 1.0, 4: 0.2}
-# a comp's chords, a bar of 1 s each, struck twice a bar, and a lead over them,
-# passed often enough for a voice to be learned. The lead rests in bars 4, 5
-# and 10, where the chord's top is the highest note sounding, and in bars 7 and
-# 8 it steps down as low as other bars' chords reach
+REED = {1: 1.0, 3: 0.5}
+# a comp's chords, a bar of 1 s each, struck twice a bar, and a lead over them
+# that rests in bars 4, 5 and 10, where the chord's top is the highest note
+# sounding, and in bars 7 and 8 steps down as low as other bars' chords reach
 CHORDS = [(48, 52, 55, 59), (45, 52, 55, 60), (50, 53, 57, 60), (43, 55, 59, 65)] * 3
 COMP = [(bar + half, 0.45, midi) for bar, chord in enumerate(CHORDS) for half in (0, 0.5) for midi in chord]
 LEAD = [
@@ -53,13 +53,6 @@ LEAD = [
     (6.25, 0.2, 72), (6.75, 0.2, 69), (7.25, 0.2, 67), (7.75, 0.2, 66), (8.25, 0.2, 65), (8.75, 0.2, 69), (9.25, 0.2, 72),
     (11.25, 0.2, 74), (11.75, 0.2, 72),
 ]
-PASSES = 4
-PASS_S = len(CHORDS)
-
-
-def passed(notes):
-    """`notes` over every pass of the chords."""
-    return [(start + PASS_S * n, length, midi) for n in range(PASSES) for start, length, midi in notes]
 
 
 def played(notes, harmonics, seconds, rate=RATE):
@@ -76,6 +69,11 @@ def played(notes, harmonics, seconds, rate=RATE):
         at = int(start * rate)
         out[at : at + t.size] += gain * tone * edges
     return out
+
+
+def as_read(notes):
+    """`notes`, (start s, length s, MIDI), as `analyze.transcribed`'s rows."""
+    return [(start, start + length, midi, 1.0) for start, length, midi in notes]
 
 
 def in_a_worker(read, *args):
@@ -104,8 +102,9 @@ class BassLine(unittest.TestCase):
     def test_a_line_is_counted_over_whole_bars(self):
         import numpy as np
 
-        # two bars of 2 s and a cut-off one: a pickup, a note on every beat and
-        # one in the cut bar, over a kick on each downbeat and under that note
+        # two bars of 2 s and a cut-off one: a pickup, a note on every beat of
+        # the two and one in the cut bar, over a kick on each of their downbeats
+        # and under that note
         starts = [0.2, *np.arange(0.5, 4.5, 0.5), 4.75]
         line = [(start, start + 0.4, 40, 1.0) for start in starts]
         read = analyze.bass_line(line, 0.5 + np.arange(2 * 4 + 3) / 2, np.array([0.5, 2.5, 4.75]))
@@ -114,24 +113,21 @@ class BassLine(unittest.TestCase):
 
 class Lead(unittest.TestCase):
     def test_a_lead_is_picked_from_its_comp_and_its_rests_are_kept(self):
-        import numpy as np
-
-        comp = passed(COMP)
-        for name, line in (("a tune", LEAD), ("one pitch", [(start, length, 76) for start, length, _ in LEAD])):
-            lead = passed(line)
-            audio = np.zeros(PASSES * PASS_S * analyze.SR)
-            for notes, voice in ((comp, KEYS), (lead, MALLET)):
-                audio += played([(note, LINE_GAIN) for note in notes], voice, PASSES * PASS_S, analyze.SR)
-            sounding = sorted((start, start + length, midi, 1.0) for start, length, midi in comp + lead)
+        for name, lead in (("a tune", LEAD), ("one pitch", [(start, length, 76) for start, length, _ in LEAD])):
+            audio = sum(played([(note, LINE_GAIN) for note in notes], voice, len(CHORDS), analyze.SR) for notes, voice in ((COMP, KEYS), (lead, MALLET)))
             with self.subTest(name):
-                self.assertEqual([(start, midi) for start, _, midi, _ in in_a_worker(lead_among, sounding, audio, analyze.SR)], [(start, midi) for start, _, midi in lead])
+                self.assertEqual(in_a_worker(lead_among, sorted(as_read(COMP + lead)), audio, analyze.SR), as_read(lead))
 
     def test_notes_too_few_to_learn_a_sound_from_are_read_by_their_register(self):
         import numpy as np
 
-        silence, high, low = np.zeros(3 * analyze.SR), (0.0, 0.5, 72, 1.0), (1.0, 1.5, 60, 1.0)
-        self.assertEqual(in_a_worker(lead_among, [high, low], silence, analyze.SR), [high])
-        self.assertEqual(lead_among([high, (1.0, 1.5, 72, 1.0)], silence, analyze.SR), [high, (1.0, 1.5, 72, 1.0)])
+        # the second hidden by the first, and near enough it to join its line
+        silence, high, hidden, low = np.zeros(3 * analyze.SR), (0.0, 0.5, 72, 1.0), (0.1, 0.5, 71, 1.0), (1.0, 1.5, 60, 1.0)
+        self.assertEqual(in_a_worker(lead_among, [high, hidden, low], silence, analyze.SR), [high])
+
+    def test_notes_on_one_pitch_are_all_the_leads(self):
+        notes = [(0.0, 0.5, 72, 1.0), (1.0, 1.5, 72, 1.0)]
+        self.assertEqual(lead_among(notes, None, analyze.SR), notes)
 
     def test_notes_that_all_sound_alike_are_read_by_their_register(self):
         import numpy as np
@@ -140,6 +136,18 @@ class Lead(unittest.TestCase):
         alike = np.zeros((len(notes), HARMONICS - 1))
         with mock.patch("lead.sounds", lambda *_: alike):
             self.assertEqual(lead_among(notes, None, analyze.SR), notes[1::2])
+
+    def test_no_sound_is_learned_from_one_note_in_the_line_or_out_of_it(self):
+        import numpy as np
+
+        # the one shares its sound with a single other note, which would change
+        # sides if that sound were learned
+        heard = np.zeros((2 * MIN_CLASS, HARMONICS - 1))
+        heard[:2] = 1.0
+        for one, others in ((72, 48), (48, 72)):
+            notes = [(float(n), n + 0.5, others if n else one, 1.0) for n in range(len(heard))]
+            with self.subTest(one), mock.patch("lead.sounds", lambda *_: heard):
+                self.assertEqual(lead_among(notes, None, analyze.SR), [note for note in notes if note[2] == 72])
 
     def test_a_lead_is_read_in_the_other_and_the_vocals_stems_together(self):
         import numpy as np
@@ -156,7 +164,11 @@ class Lead(unittest.TestCase):
             # (https://github.com/spotify/basic-pitch/blob/v0.4.0/basic_pitch/note_creation.py#L390-L391)
             return None, None, [(*second, []), (*first, [])]
 
-        with tempfile.TemporaryDirectory() as tmp, mock.patch("basic_pitch.inference.predict", predict), mock.patch("analyze.lead_among") as picked:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch("basic_pitch.inference.predict", autospec=True, side_effect=predict),
+            mock.patch("analyze.lead_among", autospec=True) as picked,
+        ):
             for name, audio in stems.items():
                 sf.write(Path(tmp) / f"{name}.flac", audio, RATE)
             self.assertIs(analyze.lead_notes(Path(tmp), Path(tmp) / "melodic.wav"), picked.return_value)
@@ -169,9 +181,9 @@ class Lead(unittest.TestCase):
 
         # held an octave over the note, where the note itself has no harmonic
         held, note = (0.0, 2.0, 72), (1.0, 0.5, 60)
-        audio = played([(held, LINE_GAIN), (note, LINE_GAIN)], {1: 1.0, 3: 0.5}, 2.5, analyze.SR)
-        ((second, third, *_),) = in_a_worker(sounds, [(1.0, 1.5, 60, 1.0)], audio, analyze.SR)
-        self.assertAlmostEqual(third, 20 * np.log10(0.5), delta=1.5)
+        audio = played([(held, LINE_GAIN), (note, LINE_GAIN)], REED, 2.5, analyze.SR)
+        ((second, third, *_),) = in_a_worker(sounds, as_read([note]), audio, analyze.SR)
+        self.assertAlmostEqual(third, 20 * np.log10(REED[3]), delta=1.5)
         self.assertLess(second, -40)
 
     def test_a_note_at_either_end_of_the_audio_is_heard_as_any_other(self):
@@ -180,9 +192,9 @@ class Lead(unittest.TestCase):
         # one with nothing before it, and one that ends the audio before it
         # has spoken, whose own sound the first mustn't be read against
         first, last = (0.0, 0.5, 60), (2.95, 0.05, 60)
-        audio = played([(first, LINE_GAIN), (last, 4 * LINE_GAIN)], {1: 1.0, 3: 0.5}, 3, analyze.SR)
-        thirds = in_a_worker(sounds, [(start, start + length, midi, 1.0) for start, length, midi in (first, last)], audio, analyze.SR)[:, 1]
-        np.testing.assert_allclose(thirds, 20 * np.log10(0.5), atol=1.5)
+        audio = played([(first, LINE_GAIN), (last, 4 * LINE_GAIN)], REED, 3, analyze.SR)
+        thirds = in_a_worker(sounds, as_read([first, last]), audio, analyze.SR)[:, 1]
+        np.testing.assert_allclose(thirds, 20 * np.log10(REED[3]), atol=1.5)
 
     def test_a_sound_halfway_between_two_is_as_likely_either_however_many_notes_each_has(self):
         import numpy as np
@@ -198,18 +210,18 @@ class Lead(unittest.TestCase):
     def test_shrinkage_lessens_what_a_few_notes_chance_differences_weigh(self):
         import numpy as np
 
-        # notes of one sound, split at random, which a fit without shrinkage
-        # weighs past this
+        # notes of one sound, split at random
         draw, sung = np.random.default_rng(0), np.arange(2 * MIN_CLASS) < MIN_CLASS
         weights = [np.abs(log_odds(draw.normal(size=(sung.size, HARMONICS - 1)), sung)).mean() for _ in range(100)]
+        # a fit without shrinkage weighs past this
         self.assertLess(np.median(weights), 2.5)
 
     def test_a_height_is_over_the_middle_of_two_registers_and_at_most_their_distance(self):
         import numpy as np
 
-        # centered on 46.5 and 74, so over 60.25
-        heights = height(np.array([30, 52, 52, 52, 72, 74, 76]))
-        np.testing.assert_allclose(heights * 27.5, [-27.5, -8.25, -8.25, -8.25, 11.75, 13.75, 15.75])
+        # centered on 46.5 and 77, so over 61.75
+        heights = height(np.array([30, 52, 52, 52, 72, 72, 72, 72, 97]))
+        np.testing.assert_allclose(heights * 30.5, [-30.5, -9.75, -9.75, -9.75, 10.25, 10.25, 10.25, 10.25, 30.5])
 
     def test_a_line_steps_through_a_pentatonic_for_free_and_leaps_only_to_a_note_worth_it(self):
         import numpy as np
@@ -228,25 +240,26 @@ class DrumGrid(unittest.TestCase):
     def test_a_voices_hits_are_counted_over_whole_bars(self):
         import numpy as np
 
-        # two bars of 2 s and a cut-off one, a kick on each downbeat and one
-        # before the first, and the fewest hats that give an `off_eighth`, were
+        # a beat, two bars of 2 s and a cut-off one, a kick on each downbeat and
+        # one before the first, and the fewest hats that give an `off_eighth`, were
         # the last of them, in the cut bar, counted
         kicks, hats = [0.2, 0.5, 2.5, 4.5], [0.75 + n / 2 for n in range(analyze.MIN_OFF_EIGHTHS - 1)] + [4.75]
         voices = np.repeat([analyze.KICK, analyze.HAT], [len(kicks), len(hats)])
-        read = analyze.drum_grid(np.array(kicks + hats), voices, np.zeros(voices.size), 0.5 + np.arange(2 * 4 + 3) / 2, 0)
+        read = analyze.drum_grid(np.array(kicks + hats), voices, np.zeros(voices.size), np.arange(1 + 2 * 4 + 3) / 2, 1)
         self.assertEqual((read["kick"]["per_bar"], read["kick"]["steps"][0]), (1.0, 1.0))
         self.assertIsNone(read["off_eighth"])
 
     def test_an_off_eighth_and_a_snare_are_read_where_they_sit_in_their_beat(self):
         import numpy as np
 
-        # a bar of 2 s each: a kick on the first beat, a snare 20 ms behind the
-        # second, and a hat 60% through each of the four
-        bars = 2.0 * np.arange(max(analyze.MIN_ON_BEATS, analyze.MIN_OFF_EIGHTHS))
-        hats = np.add.outer(bars, 0.5 * (np.arange(4) + 0.6)).ravel()
-        voices = np.repeat([analyze.KICK, analyze.SNARE, analyze.HAT], [bars.size, bars.size, hats.size])
-        read = analyze.drum_grid(np.concatenate([bars, bars + 0.52, hats]), voices, np.zeros(voices.size), np.arange(4 * bars.size + 1) / 2, 0)
-        self.assertEqual((read["off_eighth"], read["snare_behind_kick_ms"]), (0.6, 20.0))
+        # bars of 2 s, the first empty, then in each a kick 10 ms ahead of its
+        # downbeat, a snare 20 ms behind its second beat and a hat 60% through
+        # each of the four
+        beats = np.arange(4 * (1 + max(analyze.MIN_ON_BEATS, analyze.MIN_OFF_EIGHTHS)) + 1) / 2
+        kicks, snares, hats = beats[4:-1:4] - 0.01, beats[5::4] + 0.02, beats[4:-1] + 0.3
+        voices = np.repeat([analyze.KICK, analyze.SNARE, analyze.HAT], [kicks.size, snares.size, hats.size])
+        read = analyze.drum_grid(np.concatenate([kicks, snares, hats]), voices, np.zeros(voices.size), beats, 0)
+        self.assertEqual((read["off_eighth"], read["snare_behind_kick_ms"]), (0.6, 30.0))
 
 
 class Polyphony(unittest.TestCase):
@@ -265,18 +278,25 @@ class Melody(unittest.TestCase):
         beats = np.arange(8 * 4 + 3) / 2
         bars = {0: (72, 74, 79), 1: (72, 74, 79), 4: (72, 74, 77), 8: (72, 74, 79)}
         notes = [(2.0 * bar + 0.5 * beat, 2.0 * bar + 0.5 * beat + 0.4, midi, 1.0) for bar, sung in bars.items() for beat, midi in enumerate(sung)]
-        read = analyze.melody(notes, 0, "major", beats)
+        read = analyze.melody(notes, 9, "minor", beats)
         self.assertEqual((read["bars_sung_share"], read["notes_per_bar"], read["steps"][0]), (0.375, 1.12, 0.375))
         self.assertEqual(read["repeat_at_bars"]["4"], 0.5)
         # the one bar with another eight before it is cut off, so counts as none
         self.assertIsNone(read["repeat_at_bars"]["8"])
-        # C D G, C D G, C D F, C D G: 2 5 7 2 5, 2 3, 2 5
+        # C D G, C D G, C D F, C D G in A minor: 2 5 7 2 5, 2 3, 2 5
         self.assertEqual((read["step_share"], read["pentatonic_share"]), (0.444, 0.917))
+        self.assertEqual(read["register"], [72.0, 74.0, 79.0])
+
+    def test_a_line_of_too_few_notes_is_no_melody(self):
+        import numpy as np
+
+        self.assertIsNone(analyze.melody([(float(n), n + 0.5, 72, 1.0) for n in range(analyze.MIN_LINE_NOTES - 1)], 0, "major", np.arange(16) / 2))
 
     def test_notes_all_a_phrase_apart_make_no_step(self):
         import numpy as np
 
-        apart = [(3.0 * n, 3.0 * n + 1.0, 72, 1.0) for n in range(8)]
+        # each held nearly to the next
+        apart = [(3.0 * n, 3.0 * n + 2.5, 72, 1.0) for n in range(analyze.MIN_LINE_NOTES)]
         self.assertIsNone(analyze.melody(apart, 0, "major", np.arange(48) / 2)["step_share"])
 
 
