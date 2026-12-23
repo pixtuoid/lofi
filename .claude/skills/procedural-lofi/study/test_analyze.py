@@ -11,8 +11,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 import analyze
+from corpus import MANIFESTS
 from lead import HARMONICS, MIN_CLASS, best_line, height, lead_among, log_odds, sounds, tops
 from workers import pool
 
@@ -254,6 +256,9 @@ class BeatGrid(unittest.TestCase):
     def test_a_pulse_reads_at_the_tempo_its_style_plays_near(self):
         for style, bpm in (("house", 120), ("hiphop", 60)):
             self.assertAlmostEqual(in_a_worker(tempo_of_four_on_the_floor, style), bpm, delta=1, msg=style)
+
+    def test_a_prior_of_its_own_is_a_pinned_styles(self):
+        self.assertLessEqual(analyze.STYLE_PRIOR_BPM.keys(), MANIFESTS.keys())
 
 
 class DrumGrid(unittest.TestCase):
