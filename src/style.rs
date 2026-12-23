@@ -50,10 +50,9 @@ const BASS: Recipe = Recipe {
     drive: 0.3,
     gains: Gains {
         into_tape: 1.1600,
-        // 1.5 dB of it opinion, taken off to hold the bass's share of the
-        // mix's loudness when its window rose to G1, by the measurement in
-        // that change (#37), and kept off as the window came down
-        // (`compose`'s `BASS_LOW`)
+        // turned down (opinion) to hold the bass's share of the mix's loudness
+        // when its window rose to G1, by the measurement in that change (#37),
+        // and kept down as the window came down (`compose`'s `BASS_LOW`)
         out: 0.6561,
     },
 };

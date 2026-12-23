@@ -62,10 +62,10 @@ pub(crate) enum Chain {
 impl Chain {
     /// `lane`'s chain in a song of `score`'s `len` frames long at `sr`,
     /// picked by its [`part`] as `render_lane` picks its whole-lane core, at
-    /// the gains it names, playing under `automation` from its first
-    /// frame; the sidechained lanes and a breathing texture duck under each
-    /// onset in `kicks`, and the texture's room forks its side's noise from
-    /// `noise`.
+    /// the gains its part names, the texture's room at [`TEXTURE_GAIN`],
+    /// playing under `automation` from its first frame; the sidechained lanes
+    /// and a breathing texture duck under each onset in `kicks`, and the
+    /// texture's room forks its side's noise from `noise`.
     pub(crate) fn new(
         score: &Score,
         lane: Lane,
@@ -1428,7 +1428,7 @@ mod tests {
         let sr = SAMPLE_RATE;
         let mut off = Vec::new();
         for style in crate::style::STYLES {
-            for seed in 0..2 {
+            for seed in 0..6 {
                 let mut run = Schedule::plain(seed, 0, sr);
                 run.start_song_at(controls(style), UNITY);
                 let score = run.playing().expect("a song plays").clone();

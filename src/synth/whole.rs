@@ -542,9 +542,9 @@ mod tests {
         }
     }
 
-    /// How loud each voice sounds one note through its lane's chain: what a
-    /// mix is balanced on, so a voice retuned at its lane's old gains moves the
-    /// mix, and a part rewritten doesn't. A row holds its own voice alone: over
+    /// How loud each voice sounds one note through its lane's chain, and the
+    /// texture its bed: what a mix is balanced on, so a voice retuned at its
+    /// lane's old gains moves the mix, and a part rewritten doesn't. A row holds its own voice alone: over
     /// the 400 ms it is read, two voices rank otherwise than a model of the ear
     /// ranks them (the PR that added this holds both readings).
     #[test]
@@ -575,23 +575,25 @@ mod tests {
         };
         type Row = (Lane, Option<Instrument>, f64);
         let hiphop: &[Row] = &[
-            (Lane::Pad, None, -11.0),
-            (Lane::Drums, None, -12.3),
-            (Lane::Bass, None, -14.2),
-            (Lane::Sparkle, Some(Instrument::Pluck), -15.8),
-            (Lane::Sparkle, Some(Instrument::Kalimba), -15.7),
-            (Lane::Sparkle, Some(Instrument::EpVel), -18.4),
-            (Lane::Comp, Some(Instrument::EpVel), -18.0),
-            (Lane::Comp, Some(Instrument::Guitar), -21.0),
-            (Lane::Comp, Some(Instrument::Piano), -21.1),
+            (Lane::Pad, None, -8.0),
+            (Lane::Drums, None, -9.3),
+            (Lane::Texture, None, -30.9),
+            (Lane::Bass, None, -11.2),
+            (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
+            (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
+            (Lane::Sparkle, Some(Instrument::EpVel), -15.4),
+            (Lane::Comp, Some(Instrument::EpVel), -15.0),
+            (Lane::Comp, Some(Instrument::Guitar), -18.0),
+            (Lane::Comp, Some(Instrument::Piano), -18.1),
         ];
         let sleep: &[Row] = &[
-            (Lane::Pad, None, -9.7),
-            (Lane::Drums, None, -10.5),
-            (Lane::Bass, None, -14.2),
-            (Lane::Sparkle, Some(Instrument::Vibraphone), -14.8),
-            (Lane::Sparkle, Some(Instrument::EpVel), -17.3),
-            (Lane::Comp, Some(Instrument::EpVel), -18.0),
+            (Lane::Pad, None, -6.7),
+            (Lane::Drums, None, -7.5),
+            (Lane::Texture, None, -30.5),
+            (Lane::Bass, None, -11.2),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -11.8),
+            (Lane::Sparkle, Some(Instrument::EpVel), -14.3),
+            (Lane::Comp, Some(Instrument::EpVel), -15.0),
         ];
         let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
@@ -608,6 +610,7 @@ mod tests {
                 (Lane::Pad, None, song.clone()),
                 (Lane::Bass, None, song.clone()),
                 (Lane::Drums, None, kick),
+                (Lane::Texture, None, song.clone()),
             ];
             for &(lead_instrument, _) in style.writing.lead.instruments {
                 let score = Score {
