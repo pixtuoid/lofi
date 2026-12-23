@@ -2,9 +2,10 @@
 
 use super::recipe::{Gains, PadTone, Part, Recipe, part};
 use super::voices::{chord, drum_hit};
-use super::{NoteVoice, SR, n_samples, place, samples_at};
+use super::{NoteVoice, n_samples, place, samples_at};
 use crate::compose::kicks;
 use crate::compose::{Chair, Hit, Kit, Lane, Note, Score, Spread};
+use crate::dsp::onepole::Tilt;
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, gain_of_db, lowpass, white_noise_gain};
 
 fn scale(buf: &mut [f32], gain: f64) {
@@ -135,11 +136,10 @@ pub(crate) const TILT_LIFT: f32 = 0.8;
 /// takes keep their darker chain — brightening them would invalidate their
 /// fingerprint pins.
 fn brighten(buf: &mut [f32]) {
-    let a = (-std::f32::consts::TAU * TILT_HZ / SR).exp();
-    let mut lp = 0.0f32;
-    for s in buf.iter_mut() {
-        lp = a * lp + (1.0 - a) * *s;
-        *s += TILT_LIFT * (*s - lp);
+    let mut wide: Vec<f64> = buf.iter().map(|&v| f64::from(v)).collect();
+    Tilt::new(TILT_HZ, f64::from(TILT_LIFT), SAMPLE_RATE).process(&mut wide);
+    for (v, w) in buf.iter_mut().zip(wide) {
+        *v = w as f32;
     }
 }
 
@@ -341,7 +341,7 @@ mod tests {
     fn lofi_post_saturates_bumps_and_rolls_off() {
         let tau = std::f32::consts::TAU;
         let tone: Vec<f32> = (0..n_samples(2.0))
-            .map(|i| (tau * 440.0 * i as f32 / SR).sin() * 0.8)
+            .map(|i| (tau * 440.0 * i as f32 / SAMPLE_RATE as f32).sin() * 0.8)
             .collect();
         let posted = lofi_post(&tone, 1.6);
         let third = band_energy_share(&posted, 1200.0, 1450.0);

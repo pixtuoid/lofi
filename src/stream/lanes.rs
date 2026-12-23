@@ -7,13 +7,13 @@ use std::f64::consts::TAU;
 use std::ops::Range;
 
 use super::delay::DelayLine;
-use super::onepole::Tilt;
 use super::rain;
 use super::ramp::{Ramp, Shape};
 use crate::Controls;
 use crate::compose::{Chair, Lane, Score};
 use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use crate::dsp::gain_of_db;
+use crate::dsp::onepole::Tilt;
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     DRIVE, Gains, HEAD_BUMP_HZ, HEAD_BUMP_MIX, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S,
@@ -1222,8 +1222,7 @@ mod tests {
                 let windows = buf.chunks_exact(samples_at(0.01, sr));
                 let peak = |w: &[f32]| f64::from(w.iter().fold(0.0f32, |m, v| m.max(v.abs())));
                 let peak = crate::audition::median(windows.map(peak).collect());
-                // under a normal f32 is what the whole lane's tilt rounds to
-                if peak >= f64::from(f32::MIN_POSITIVE) {
+                if peak > 0.0 {
                     heard.push(format!("{style:?} {chain}: {peak:.1e}"));
                 }
             }

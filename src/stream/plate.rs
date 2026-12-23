@@ -5,9 +5,9 @@
 
 use super::allpass::Allpass;
 use super::delay::DelayLine;
-use super::onepole::OnePole;
 use crate::compose::Lane;
 use crate::dsp::biquad::{Cascade, butter_highpass};
+use crate::dsp::onepole::OnePole;
 use crate::dsp::{flush, gain_of_db};
 use crate::synth::samples_at;
 
