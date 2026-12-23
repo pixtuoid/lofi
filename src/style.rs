@@ -244,7 +244,7 @@ pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     writing: Writing {
         harmony: HarmonyStyle { major_share: 0.42 },
-        bpm: Spread::between(56.0, 76.0),
+        bpm: Spread::between(73.0, 77.0),
         lead: LeadStyle {
             lo: 60,
             hi: 79,
@@ -358,12 +358,12 @@ pub(crate) static SLEEP: Style = Style {
         bed: Bed::Breathing,
     },
     staging: [
-        [0.2016, 0.7874],
-        [1.1648, 0.5548],
-        [1.0480, 0.6978],
-        [0.9773, 0.5436],
-        [3.0822, 0.6026],
-        [1.1590, 0.7798],
+        [0.2049, 0.7833],
+        [1.1510, 0.5543],
+        [1.0453, 0.6983],
+        [0.9768, 0.5434],
+        [3.0836, 0.6021],
+        [1.1590, 0.7793],
     ],
 };
 

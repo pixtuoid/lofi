@@ -29,9 +29,9 @@ use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percent
 
 const SR: f64 = SAMPLE_RATE as f64;
 
-/// `LOFI-BIBLE.md`'s MEASURED tempo of each of [`STYLES`], printed as a guard
-/// rail beside the take's.
-const BPM_RAILS: [[f64; 2]; STYLES.len()] = [[62.0, 85.0], [56.0, 76.0]];
+/// The tempo `LOFI-BIBLE.md` gives each of [`STYLES`], printed as a guard rail
+/// beside the take's.
+const BPM_RAILS: [[f64; 2]; STYLES.len()] = [[62.0, 85.0], [73.0, 77.0]];
 
 /// The seam ratio's reference: this quantile of the lane's own second
 /// differences (opinion).
@@ -543,14 +543,14 @@ mod tests {
         let bible =
             include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
         for ((style, daylight), [lo, hi]) in STYLES.into_iter().zip(BPM_RAILS) {
-            let rail = format!("BPM, {style}: {lo}–{hi} (MEASURED");
+            let rail = format!("BPM, {style}: {lo}–{hi} (");
             assert!(
                 bible.contains(&rail),
                 "LOFI-BIBLE.md no longer reads {rail:?}"
             );
             let controls = pixtuoid_lofi::Controls::default().with_daylight(daylight);
             // enough songs to draw each end's rounded tempo, a half of one of
-            // the 20 and more a style spans
+            // the 23 the widest style spans
             let songs = (0..512).map(|seed| audition::song_score(seed, 0, controls));
             let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);
             for score in songs {
