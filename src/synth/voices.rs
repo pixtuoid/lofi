@@ -715,7 +715,7 @@ fn ring(buf: &mut [f64], hz: f32, db_s: f32, level: f32, sr: u32) {
 }
 
 /// The bass's attack length, and the share of the note its release takes: a
-/// sub held at full level up to the next root reads as mud.
+/// sub held at full level up to the next note reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
 /// The bass's 2nd to 5th harmonics in dB under its fundamental, set so its
