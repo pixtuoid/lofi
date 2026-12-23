@@ -151,11 +151,11 @@ class Lead(unittest.TestCase):
         heights = height(np.array([40, 50, 52, 72, 74, 76]))
         np.testing.assert_allclose(heights, [-1, -0.825, -0.75, 0, 0.075, 0.15], atol=1e-9)
 
-    def test_a_line_leaps_only_to_a_note_worth_the_leap(self):
+    def test_a_line_steps_through_a_pentatonic_for_free_and_leaps_only_to_a_note_worth_it(self):
         import numpy as np
 
-        worth = np.array([1.0, 0.5, 1.0])
-        self.assertEqual(best_line(np.array([72, 74, 72]), worth).tolist(), [True, True, True])
+        worth = np.array([1.0, 0.1, 1.0])
+        self.assertEqual(best_line(np.array([72, 75, 72]), worth).tolist(), [True, True, True])
         self.assertEqual(best_line(np.array([72, 84, 72]), worth).tolist(), [True, False, True])
 
     def test_a_note_is_no_top_note_soon_after_or_just_before_a_higher_one_it_sounds_with(self):

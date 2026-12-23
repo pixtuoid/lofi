@@ -4,7 +4,7 @@ itself. The settings here and `analyze.LEAD_READ`'s were chosen on takes of our
 own, whose leads their scores give."""
 
 # a note's sound is its harmonics from the fundamental up
-HARMONICS = 6
+HARMONICS = 8
 FFT = 2048
 HOP = 128
 # each read over this many frames, once from just before the note's onset, for
@@ -16,10 +16,10 @@ BEFORE_S, SPOKEN_S = -0.06, 0.06
 # is struck under it, since a lead may sing on under a long chord
 UNDER_S = 0.35
 WITH_S = 0.05
-# what the line pays a semitone for a move wider than a tone, and what a note's
-# sound weighs, each against `height`
-MOVE_COST = 0.15
-FREE_SEMITONES = 2
+# what the line pays a semitone for a move wider than a pentatonic scale's
+# steps, and what a note's sound weighs, each against `height`
+MOVE_COST = 0.2
+FREE_SEMITONES = 3
 SOUND_WEIGHT = 0.8
 # each class the discriminant is fitted on holds at least this many notes
 MIN_CLASS = 6
