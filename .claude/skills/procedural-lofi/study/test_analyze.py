@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The bass's and the lead's readings against lines whose notes are known, each
-played here, the tempo a known pulse reads at under its style's prior, a hat of
-a known fall over what a stem keeps of other parts, a kick of one, and what is
-counted over a track's bars against notes and hits laid on known beats: `test_analyze.py`, in
-the venv `venv.sh` makes of `venvs/analyze`."""
+played here, the tempo a known pulse reads at under its style's prior, a hat's
+and a kick's known falls, the hat's over what a stem keeps of other parts too,
+and what is counted over a track's bars against notes and hits laid on known
+beats: `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
@@ -311,6 +311,31 @@ def thumps(t):
     return sum(np.sin(2 * np.pi * 55 * t) * np.exp(-20 * np.maximum(t - at, 0)) * (t >= at) for at in HITS_AT_S[1::5])
 
 
+def noise(t):
+    """A bed as loud throughout, in every voice's band."""
+    import numpy as np
+
+    return np.random.default_rng(0).normal(0, 0.1, t.size)
+
+
+def pumped(t):
+    """The same, that a mix's compressor turns up for an instant at each hit and
+    down after it."""
+    import numpy as np
+
+    since = np.min([np.where(t < at, np.inf, t - at) for at in HITS_AT_S], axis=0)
+    return noise(t) * np.where(since < 0.005, 3, np.where(since < 0.3, 0, 1))
+
+
+def false_hits_read_over(under, voice, length_s):
+    """`analyze.drum_sound`'s reading of hits timed where nothing strikes."""
+    import numpy as np
+
+    times = np.array(HITS_AT_S)
+    stem = under(np.arange(int(STEM_S * analyze.SR)) / analyze.SR).astype(np.float32)
+    return analyze.drum_sound(stem, times, np.full(times.size, voice), np.zeros(times.size), voice, length_s)
+
+
 class DrumSound(unittest.TestCase):
     def test_a_hat_reads_as_it_does_alone_over_what_its_stem_keeps_of_other_parts(self):
         import numpy as np
@@ -335,11 +360,12 @@ class DrumSound(unittest.TestCase):
         read = in_a_worker(drum_read_over, np.zeros_like, analyze.HAT, analyze.HAT_LENGTH_S, 1000)
         self.assertEqual(read["decay_ms"], analyze.HAT_LENGTH_S * 1000)
 
-    def test_hits_that_add_nothing_have_no_sound(self):
-        import numpy as np
-
-        steady, times = np.random.default_rng(0).normal(0, 0.1, int(STEM_S * analyze.SR)).astype(np.float32), np.array(HITS_AT_S)
-        self.assertIsNone(in_a_worker(analyze.drum_sound, steady, times, np.full(times.size, analyze.HAT), np.zeros(times.size), analyze.HAT, analyze.HAT_LENGTH_S))
+    def test_a_hit_the_stem_does_not_rise_under_has_no_sound(self):
+        voices = {analyze.KICK: analyze.KICK_LENGTH_S, analyze.SNARE: analyze.SNARE_LENGTH_S, analyze.HAT: analyze.HAT_LENGTH_S}
+        with pool(1) as workers:
+            reads = [(under.__name__, voice, workers.submit(false_hits_read_over, under, voice, length_s)) for under in (noise, hum, pumped) for voice, length_s in voices.items()]
+        for under, voice, read in reads:
+            self.assertIsNone(read.result(), msg=f"{under} {voice}")
 
 
 class DrumGrid(unittest.TestCase):
