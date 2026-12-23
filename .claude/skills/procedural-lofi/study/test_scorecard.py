@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import analyze
 import scorecard
 from grid import without_grid
 from scorecard import BASS, FORM, LAYERS, STEMFAD, STUDY, TARGETS, TIMBRE, Apart, card, main, outside_key, path, pinned, population, row, targets
@@ -161,23 +162,37 @@ class Scorecard(unittest.TestCase):
         self.assertEqual(got, WANT)
 
     def test_every_row_of_two_songs_reads_how_far_apart_they_are(self):
-        def song(tempo, mode, chords, kick):
+        def song(tempo, tonic, mode, bars, kick):
             steps = {"kick": kick, "snare": [0, 1, 0, 1], "hat": kick}
             return {
-                "tempo": tempo, "mode": mode, "harmony": {"bar_tokens": chords},
+                "tempo": tempo, "mode": mode, "harmony": analyze.harmony(bars, tonic, per_bar=1),
                 "drums": {voice: {"steps": hits} for voice, hits in steps.items()},
             }
 
         # the same bars over C major and over A minor, but for one of the four,
         # and the same kicks and snares but for two of the kicks
-        a = song(70.0, "major", {"0:maj7": 2, "9:min7": 2, "N": 5}, [1, 1, 1, 1])
-        b = song(77.0, "minor", {"3:maj7": 3, "0:min7": 1}, [1, 0, 1, 0])
+        c, a_minor = (0, "maj7"), (9, "min7")
+        a = song(70.0, 0, "major", [c, c, a_minor, a_minor] + [None] * 5, [1, 1, 1, 1])
+        b = song(77.0, 9, "minor", [c, c, c, a_minor], [1, 0, 1, 0])
         got = {label: population(read, {"a": a, "b": b}) for _, rows in LAYERS for label, source, read in rows if isinstance(read, Apart)}
         want = {"tempo apart %": 10, "chords apart %": 25, "kicks, snares apart %": 20}
         self.assertEqual(set(got), set(want))
         for label, value in want.items():
             self.assertEqual(len(got[label]), 1, label)
             self.assertAlmostEqual(got[label][0], value, msg=label)
+
+    def test_two_chords_are_one_only_with_both_a_root_and_a_quality_in_common(self):
+        def held(chord):
+            return {"mode": "major", "harmony": analyze.harmony([chord], 0)}
+
+        read = dict(LAYERS)["10 two songs apart"][1][2]
+        for other, apart in (((0, "maj7"), 0), ((0, "min7"), 100), ((5, "maj7"), 100)):
+            self.assertEqual(population(read, {"a": held((0, "maj7")), "b": held(other)}), [apart], other)
+
+    def test_two_tempos_are_as_far_apart_from_either(self):
+        read = dict(LAYERS)["10 two songs apart"][0][2]
+        for tempos in ((70.0, 77.0), (77.0, 70.0)):
+            self.assertEqual(population(read, dict(enumerate({"tempo": t} for t in tempos))), [10], tempos)
 
     def test_a_kit_read_from_another_beat_strikes_the_same_figure(self):
         def turned(steps):

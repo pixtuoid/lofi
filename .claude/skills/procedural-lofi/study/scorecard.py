@@ -106,10 +106,10 @@ def stem_share(name):
 
 
 class Apart(NamedTuple):
-    """A row's reading of two tracks: what `read` takes of each, None where a
-    track holds none, and how far apart two of those are."""
+    """A row's reading of two tracks: what `each` takes of one, None where it
+    holds none, and how far apart two of those are."""
 
-    read: Callable[[dict], Any]
+    each: Callable[[dict], Any]
     distance: Callable[[Any, Any], float]
 
 
@@ -255,7 +255,7 @@ def measures(read, rows):
     """What `read` takes of each of `rows`, by its key. A row that holds none is
     left out, and so is one whose number isn't finite, as a silent channel's
     correlation is."""
-    reader = read.read if isinstance(read, Apart) else read
+    reader = read.each if isinstance(read, Apart) else read
     taken = {key: reader(row) for key, row in rows.items()}
     return {key: v for key, v in taken.items() if v is not None and not (isinstance(v, float) and not math.isfinite(v))}
 
