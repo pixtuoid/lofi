@@ -22,14 +22,18 @@ the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
 split decides. `fad` prints only the stems' FAD rows, from DIR's
 stemfad.json alone.
 
+The lead's rows read the notes `lead.py` picks. It misses some and picks some of
+the comp's, most where the two share a sound and a register, so a small gap on
+these rows is no evidence; and it picks a line whether or not a track has a
+lead.
+
 A row of two songs apart (`Apart`) reads every pair of a style's tracks, and
 every pair of our takes: a style whose songs vary as its playlist's do sits
 where the tracks' pairs do. The chords they are compared by are read with the
 bass in them, so a bass off a chord's root reads as another chord.
 
-The melody rows read the other stem's top line, lead and comp together, not
-our lead alone: its register follows LOFI-BIBLE R7. The judge's FAD reads a
-mono fold, so the side rows are the card's alone. That it reads harmony poorly is opinion, from #65's factor runs.
+The judge's FAD reads a mono fold, so the side rows are the card's alone. That
+it reads harmony poorly is opinion, from #65's factor runs.
 """
 
 import json
@@ -46,7 +50,7 @@ from typing import Any, NamedTuple
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
 # analyze.py, grid.py and stemsplit.py, and the judge's corpus.py, are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
-from analyze import PITCH_CLASSES
+from analyze import PITCH_CLASSES, REGISTER_PERCENTILES, REPEAT_LAGS
 from corpus import MANIFESTS
 from grid import STEPS, STEPS_PER_BEAT, has_kit
 from stemsplit import indexed_provenance, provenance
@@ -77,6 +81,15 @@ def item(index, *keys):
         for key in keys:
             row = row.get(key) if isinstance(row, dict) else None
         return row[index] if isinstance(row, list) and len(row) > index else None
+
+    return read
+
+
+def spread(*keys):
+    low, high = item(0, *keys), item(-1, *keys)
+
+    def read(row):
+        return None if low(row) is None else high(row) - low(row)
 
     return read
 
@@ -189,16 +202,18 @@ LAYERS = [
         ("bass with a kick", STUDY, path("bass", "with_kick_share")),
     ]),
     ("3 melody", [
-        ("pentatonic share", STUDY, path("melody", "pentatonic_share")),
-        ("step share", STUDY, path("melody", "step_share")),
-        ("top-line onsets /bar", STUDY, path("melody", "onsets_per_bar")),
-        ("on eighth grid", STUDY, path("melody", "eighth_grid_share")),
-        ("top-line median MIDI", STUDY, item(1, "melody", "register")),
-        ("repeat at 4 bars", STUDY, path("melody", "repeat_at_bars", "4")),
-        ("repeat at 8 bars", STUDY, path("melody", "repeat_at_bars", "8")),
-        ("repeat at 16 bars", STUDY, path("melody", "repeat_at_bars", "16")),
+        ("lead pentatonic share", STUDY, path("melody", "pentatonic_share")),
+        ("lead step share", STUDY, path("melody", "step_share")),
+        ("lead notes /bar", STUDY, path("melody", "notes_per_bar")),
+        ("lead bars sung share", STUDY, path("melody", "bars_sung_share")),
+        ("lead on a downbeat /bar", STUDY, item(0, "melody", "steps")),
+        ("lead on a beat", STUDY, path("melody", "on_beat_share")),
+        ("lead on an off-eighth", STUDY, path("melody", "off_eighth_share")),
+        ("lead median MIDI", STUDY, item(REGISTER_PERCENTILES.index(50), "melody", "register")),
+        (f"lead P{REGISTER_PERCENTILES[0]}-P{REGISTER_PERCENTILES[-1]} st", STUDY, spread("melody", "register")),
+        *((f"lead repeat at {lag} bars", STUDY, path("melody", "repeat_at_bars", str(lag))) for lag in REPEAT_LAGS),
         ("polyphony", STUDY, path("polyphony")),
-        ("other median MIDI", STUDY, item(1, "other_register")),
+        ("other median MIDI", STUDY, item(REGISTER_PERCENTILES.index(50), "other_register")),
     ]),
     ("4 source", [
         ("drums FAD", STEMFAD, path("drums")),
