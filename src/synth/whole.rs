@@ -18,10 +18,13 @@ fn scale(buf: &mut [f32], gain: f64) {
 /// hiphop references' bare openings do (LOFI-BIBLE.md §3, Texture).
 pub(crate) const CRACKLE_POPS_PER_SEC: f32 = 4.6;
 
-/// How loud a pop peaks: the median, in dB re full scale ahead of the lane's
-/// tilt and the mix's gains, set for a take's pops to peak as far under its
-/// loudness as those ticks do under their track's, and the standard deviation.
+/// The median pop's peak, in dB re full scale ahead of the lane's tilt and the
+/// mix's gains, set for a take's pops to peak as far under its loudness as the
+/// references' ticks do under their track's (LOFI-BIBLE.md §3, Texture).
 const POP_PEAK_DB: f64 = -41.5;
+
+/// The standard deviation of the pops' peaks, in dB, as the references' ticks
+/// spread (LOFI-BIBLE.md §3, Texture).
 const POP_PEAK_SD_DB: f64 = 8.5;
 
 /// The span each pop draws its low-pass's corner over, evenly in octaves, so
@@ -29,11 +32,15 @@ const POP_PEAK_SD_DB: f64 = 8.5;
 /// (Moliner & Välimäki, "Realistic Gramophone Noise Synthesis Using a Diffusion
 /// Model", §2.2, <https://arxiv.org/pdf/2206.06259>).
 const POP_HZ: (f32, f32) = (1200.0, 5000.0);
+
+/// The order of a pop's low-pass, a Butterworth (opinion).
 const POP_ORDER: usize = 2;
 
-/// How fast a pop falls, a second, as those ticks do, and how long it runs,
-/// long enough to fall silent (opinion).
+/// How fast a pop falls, a second, as the references' ticks do (LOFI-BIBLE.md
+/// §3, Texture).
 const POP_DECAY: f64 = 800.0;
+
+/// How long a pop runs, long enough to fall silent (opinion).
 const POP_S: f32 = 0.007;
 
 /// One vinyl-crackle pop at `sr`, at its level. Its noise is a stream of its
@@ -407,8 +414,8 @@ mod tests {
     }
 
     /// Pops spread in level as the ticks in the hiphop references' bare
-    /// openings do (LOFI-BIBLE.md §3, Texture), and hold most of their power
-    /// where those do.
+    /// openings do (LOFI-BIBLE.md §3, Texture), hold most of their power about
+    /// the octave those are loudest in, and part in timbre.
     #[test]
     fn a_pop_is_a_tracks_tick() {
         let mut rng = NoiseStream::new(6);
@@ -427,6 +434,12 @@ mod tests {
             // opinion: how far they may part
             assert!((got - want).abs() < 3.0, "{spread:.1?} dB about the median");
         }
+        // opinion: pops of one corner part by less than twice, by their noise
+        let mut centroids: Vec<f32> = pops.iter().map(|pop| centroid_hz(pop)).collect();
+        centroids.sort_by(f32::total_cmp);
+        let [dark, bright] =
+            [0.1, 0.9].map(|share| centroids[(share * centroids.len() as f64) as usize]);
+        assert!(bright > 2.5 * dark, "{dark:.0} to {bright:.0} Hz");
         // just past what the pops hold (opinion): over 8 kHz the ticks hold
         // less still
         let all = pops.concat();
@@ -438,6 +451,18 @@ mod tests {
             mid > 0.5 && top < 0.015,
             "1-4 kHz {mid:.2}, 8-16 kHz {top:.3}"
         );
+    }
+
+    /// A pop draws as much at every rate, so the pops after it fall at the same
+    /// times.
+    #[test]
+    fn a_pop_draws_as_much_at_every_rate() {
+        let [ratified, at_96_khz] = [SAMPLE_RATE, 96_000].map(|sr| {
+            let mut rng = NoiseStream::new(6);
+            crackle_pop(&mut rng, sr);
+            rng.unit()
+        });
+        assert_eq!(ratified, at_96_khz);
     }
 
     /// The whole lane plays its song's kit, not the voices' own.

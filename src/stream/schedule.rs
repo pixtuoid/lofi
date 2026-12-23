@@ -2610,8 +2610,9 @@ mod tests {
         // past what they stray by, the drums' noise being drawn apart and the
         // comp's guitar straying the most of the voices
         // (`a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate`) (opinion);
-        // none for the crackle, whose pops' noise is drawn apart at each rate,
-        // and which `crackle_pops_at_its_rate_at_poisson_times` holds
+        // none for the crackle, whose loudest few pops hold most of a phrase's
+        // power, too few to average the noise each rate draws apart, and which
+        // `crackle_pops_at_its_rate_at_poisson_times` holds over an hour
         const STRAY_DB: [Option<(f64, f64)>; LANES] = [
             Some((0.5, 0.08)),
             Some((1.0, 0.2)),

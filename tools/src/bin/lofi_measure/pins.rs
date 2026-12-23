@@ -76,10 +76,12 @@ fn solo() {
     );
 }
 
-/// The gated level at which `take` peaks at full scale.
+/// The gated level at which `take` peaks at full scale, read there: a gain
+/// moves which blocks the gate counts.
 fn safe_lufs(take: &[Frame]) -> f64 {
     let peak = take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
-    frames_lufs(take) - 20.0 * f64::from(peak).log10()
+    let full: Vec<Frame> = take.iter().map(|frame| frame.map(|v| v / peak)).collect();
+    frames_lufs(&full)
 }
 
 /// The plate's sends: the send that puts each wet lane's return as far
