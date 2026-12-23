@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""`bass_notes` and `tune` read against lines whose notes are known, each played
-here: `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
+"""`bass_notes` and `lead_among` read against lines whose notes are known, each
+played here, and `melody` against a line laid on known beats:
+`test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
@@ -9,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import analyze
-from tune import tune
+from lead import lead_among, line, sounds, tops
 from workers import pool
 
 RATE = 44100
@@ -51,6 +52,8 @@ LEAD = [
 ]
 PASSES = 4
 PASS_S = len(CHORDS)
+# a split's hiss, by its standard deviation, under what the voices lack
+HISS_GAIN = LINE_GAIN * 10 ** (-60 / 20)
 
 
 def passed(notes):
@@ -91,12 +94,63 @@ class BassNotes(unittest.TestCase):
             self.assertAlmostEqual(end, true + length, delta=WITHIN_S)
 
 
-class Tune(unittest.TestCase):
-    def test_a_lead_is_picked_from_its_comp_and_a_comp_alone_is_no_lead(self):
+class Lead(unittest.TestCase):
+    def test_a_lead_is_picked_from_its_comp_and_its_rests_are_kept(self):
+        import numpy as np
+
         comp, lead = passed(COMP), passed(LEAD)
-        audio = sum(played([(note, LINE_GAIN) for note in notes], voice, PASSES * PASS_S, analyze.SR) for notes, voice in ((comp, KEYS), (lead, MALLET)))
+        audio = np.random.default_rng(0).normal(0, HISS_GAIN, PASSES * PASS_S * analyze.SR)
+        for notes, voice in ((comp, KEYS), (lead, MALLET)):
+            audio += played([(note, LINE_GAIN) for note in notes], voice, PASSES * PASS_S, analyze.SR)
         sounding = sorted((start, start + length, midi, 1.0) for start, length, midi in comp + lead)
-        self.assertEqual([(start, midi) for start, _, midi, _ in tune(sounding, audio, analyze.SR)], [(start, midi) for start, _, midi in lead])
+        self.assertEqual([(start, midi) for start, _, midi, _ in lead_among(sounding, audio, analyze.SR)], [(start, midi) for start, _, midi in lead])
+
+    def test_a_notes_sound_is_its_overtones_levels_and_its_strikes_noise(self):
+        import numpy as np
+
+        plain, struck = (0.5, 0.5, 60), (1.5, 0.5, 60)
+        audio = played([(plain, LINE_GAIN), (struck, LINE_GAIN)], {1: 1.0, 3: 0.5}, 2.5, analyze.SR)
+        hit = np.random.default_rng(0).normal(0, LINE_GAIN, int(0.02 * analyze.SR))
+        at = int(struck[0] * analyze.SR)
+        audio[at : at + hit.size] += hit
+        (second, third, *_, still), (*_, strike) = sounds([(start, start + length, midi, 1.0) for start, length, midi in (plain, struck)], audio, analyze.SR)
+        self.assertAlmostEqual(third, 20 * np.log10(0.5), delta=1.5)
+        self.assertLess(second, -40)
+        self.assertGreater(strike, still + 20)
+
+    def test_a_line_leaps_only_to_a_note_worth_the_leap(self):
+        import numpy as np
+
+        worth = np.array([1.0, 0.5, 1.0])
+        self.assertEqual(line(np.array([72, 74, 72]), worth).tolist(), [True, True, True])
+        self.assertEqual(line(np.array([72, 84, 72]), worth).tolist(), [True, False, True])
+
+    def test_a_note_is_no_top_note_soon_after_or_just_before_a_higher_one_it_sounds_with(self):
+        low = (1.0, 2.0, 60, 1.0)
+        for start, end, hidden in ((0.7, 3.0, True), (0.7, 0.9, False), (0.6, 3.0, False), (1.04, 3.0, True), (1.1, 3.0, False)):
+            self.assertEqual(low not in tops([(start, end, 72, 1.0), low]), hidden, (start, end))
+
+
+class Melody(unittest.TestCase):
+    def test_a_line_is_counted_over_whole_bars_and_moves_within_a_phrase(self):
+        import numpy as np
+
+        # eight bars of 2 s, then a cut-off one: sung in the first two alike,
+        # after a rest in the fifth with one pitch another, and in the cut one
+        beats = np.arange(8 * 4 + 3) / 2
+        bars = {0: (72, 74, 79), 1: (72, 74, 79), 4: (72, 74, 77), 8: (72, 74, 79)}
+        notes = [(2.0 * bar + 0.5 * beat, 2.0 * bar + 0.5 * beat + 0.4, midi, 1.0) for bar, sung in bars.items() for beat, midi in enumerate(sung)]
+        read = analyze.melody(notes, 0, "major", beats, 8)
+        self.assertEqual((read["bars_sung_share"], read["notes_per_bar"]), (0.375, 1.12))
+        self.assertEqual((read["repeat_at_bars"]["1"], read["repeat_at_bars"]["4"]), (1.0, 0.5))
+        # C D G, C D G, C D F, C D G: 2 5 7 2 5, 2 3, 2 5
+        self.assertEqual((read["step_share"], read["pentatonic_share"]), (0.444, 0.917))
+
+    def test_notes_all_a_phrase_apart_make_no_step(self):
+        import numpy as np
+
+        apart = [(3.0 * n, 3.0 * n + 1.0, 72, 1.0) for n in range(8)]
+        self.assertIsNone(analyze.melody(apart, 0, "major", np.arange(48) / 2, 11)["step_share"])
 
 
 if __name__ == "__main__":

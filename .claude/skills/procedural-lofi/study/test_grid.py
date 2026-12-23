@@ -21,7 +21,7 @@ class Placed(unittest.TestCase):
         self.assertEqual(placed(4.0, BEATS)[0], STEPS)
         self.assertEqual(placed(0.3, BEATS)[0], 1)
 
-    def test_a_time_just_before_a_downbeat_wraps_onto_it(self):
+    def test_a_time_just_before_a_downbeat_rounds_onto_it(self):
         self.assertEqual(placed(3.9, BEATS)[0], STEPS)
 
     def test_its_phase_and_beat_length_come_back_with_it(self):

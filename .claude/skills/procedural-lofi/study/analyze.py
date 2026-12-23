@@ -1,5 +1,5 @@
 """What a Lofi Girl track does, from its stems: the drums' grid and sound, the
-bass, the harmony, the lead's tune. A take of our own goes through the same code,
+bass, the harmony, the lead. A take of our own goes through the same code,
 so its known score is this measure's control.
 
   analyze.py DIR PREFIX
@@ -21,8 +21,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grid import BEATS_PER_BAR, STEPS, STEPS_PER_BEAT, has_kit, likeness, placed, placement, with_kick, without_grid
+from lead import lead_among
 from stemsplit import indexed, picked, powers
-from tune import tune
 from workers import pool
 
 SR = 22050
@@ -96,15 +96,15 @@ BASS_FRAME = 512
 # loudest by this, it is no note
 BASS_FLOOR_DB = 40.0
 OTHER_LOW_HZ, OTHER_HIGH_HZ = 80.0, 2400.0
-# the notes a tune is picked from: struck clearly, held long and faintly, and
+# the notes a lead is picked from: struck clearly, however short or faint, and
 # no higher than a lead's, where a split's hiss reads as notes
-TUNE_READ = {
+LEAD_READ = {
     "onset_threshold": 0.6,
     "frame_threshold": 0.2,
     "minimum_note_length": 70.0,
     "minimum_frequency": OTHER_LOW_HZ,
     "maximum_frequency": 1400.0,
-    # finds the notes no onset starts
+    # off, since it adds notes that no onset starts
     "melodia_trick": False,
 }
 KICK_LENGTH_S = 0.3
@@ -280,14 +280,14 @@ def other_notes(path):
     return transcribed(path, minimum_frequency=OTHER_LOW_HZ, maximum_frequency=OTHER_HIGH_HZ)
 
 
-def tune_notes(root, melodic):
+def lead_notes(root, melodic):
     """The lead's notes, as `transcribed`'s rows, read in the other and vocals
     stems summed into `melodic`, since a split leaves a lead in either."""
     import librosa
 
-    notes = transcribed(bounce(root, ("other", "vocals"), melodic), **TUNE_READ)
+    notes = transcribed(bounce(root, ("other", "vocals"), melodic), **LEAD_READ)
     y, _ = librosa.load(melodic, sr=SR, mono=True)
-    return tune(notes, y, SR)
+    return lead_among(notes, y, SR)
 
 
 def chroma_of(notes, start, end):
@@ -363,7 +363,8 @@ def melody(notes, tonic, mode, beats, n_bars):
     if len(notes) < MIN_LINE_NOTES:
         return None
     starts, pitches = (np.array([note[i] for note in notes]) for i in (0, 2))
-    line = [(where[0], pitch) for start, _, pitch, _ in notes if (where := placed(start, beats))]
+    # in whole bars alone, which `n_bars` counts
+    line = [(where[0], pitch) for start, _, pitch, _ in notes if (where := placed(start, beats)) and where[0] < STEPS * n_bars]
     moves = np.abs(np.diff(pitches))[np.diff(starts) < PHRASE_GAP_S]
     pent = np.mean([(p - tonic) % PITCH_CLASSES in PENTATONIC[mode] for p in pitches])
     return {
@@ -461,7 +462,7 @@ def analysed(key, root, split_id, tmp):
         "harmony": harmony(chords, tonic),
         "other_register": np.percentile([p for _, _, p, _ in other] or [0], REGISTER_PERCENTILES).round(1).tolist(),
         "polyphony": round(sum(e - s for s, e, _, _ in other) / max(float(bar_times[-1] - bar_times[0]), 1.0), 2),
-        "melody": melody(tune_notes(root, tmp / "melodic.wav"), tonic, mode, bar_times, n_bars),
+        "melody": melody(lead_notes(root, tmp / "melodic.wav"), tonic, mode, bar_times, n_bars),
     }
     return row if has_kit(held) else without_grid(row)
 
