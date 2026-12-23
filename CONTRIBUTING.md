@@ -4,18 +4,20 @@ You don't have to write code to help, or know music theory. Telling us what you 
 
 ## Tell us what you heard
 
-Leave it playing while you work. When something sounds wrong, or starts to get on your nerves, [open an issue](https://github.com/pixtuoid/lofi/issues/new) with:
+[Leave it playing](README.md#play-it-on-your-computer) while you work. When something sounds wrong, or starts to get on your nerves, [open an issue](https://github.com/pixtuoid/lofi/issues/new) with:
 
 - the command the player printed when it started, which plays the same songs again
 - the version you have, which `git rev-parse --short HEAD` prints
 - about how long it had been playing
 - what bothered you, in your own words
 
+If you heard it on [pixtuoid.dev](https://pixtuoid.dev/), say so instead of the first two.
+
 ## Change something and hear it
 
 First [play it on your computer](README.md#play-it-on-your-computer). Then:
 
-1. Play a song you can come back to. The same number always plays the same songs:
+1. Play a song you can come back to. The number after `--seed` picks the songs, and the same number always plays the same ones:
 
    ```sh
    cargo run --release -p pixtuoid-lofi-play -- --seed 7
@@ -41,57 +43,65 @@ When you know what you want to change but not what it is called, [this table](.c
 
 An instrument is a function that works out the sound of one note. Start with one that plays the tune, since one that plays the chords takes [a little more](#if-it-plays-the-chords).
 
-1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played and how many samples make a second, and returns the samples. Start from how the real thing makes its sound, then tune it by ear. Beside each number, say where it comes from: a measurement, a paper, or your own ear.
+Before you change anything, write down how loud each part is now. You'll compare with it in step 6:
+
+```sh
+cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins > before.txt
+```
+
+1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played, and how many numbers make a second of sound, and it returns those numbers. Start from how the real thing makes its sound, then tune it by ear. Beside each number you choose, say where it comes from: a measurement, a paper, or your own ear.
 2. **Give it a name.** Add it to `Instrument` in `src/compose.rs`, and to the two lists the compiler then asks you for: its name, and the function you wrote.
-3. **Let songs choose it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, with a number for how often it comes up beside the others.
-4. **Hear it.** This writes six songs to wav files in `audio-demos` and prints which instrument plays the tune, the `lead`, in each:
+3. **Let songs choose it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, with a number for how often it comes up beside the others.
+4. **Hear it.** This writes six songs to wav files in `audio-demos`, and prints which instrument has the `lead` in each:
 
    ```sh
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6
    ```
 
-   To hear the tune alone, with nothing over it:
+   If you added it to the sleepy style, put `--style sleep` at the end. If none of the six has it, ask for more songs.
+
+   To hear the tune with nothing else playing, which this tool calls `sparkle`:
 
    ```sh
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 6 --engine whole --solo sparkle
    ```
 
-5. **Run the tests**, which take a few minutes:
-
-   ```sh
-   cargo test --workspace --no-fail-fast
-   ```
-
-   `every_seed_composes_the_score_it_did` fails, because some songs now choose your instrument. Its message says what to change.
-6. **Check the balance.** A new instrument can make the tune louder or softer in the mix than it was. This prints the level each layer is set to, beside the one it measures now:
-
-   ```sh
-   cargo run --release -p pixtuoid-lofi-tools --bin lofi_measure -- --pins
-   ```
-
-   The comment on `staging` in `src/style.rs` says how to follow a difference. If you aren't sure, leave it as it is and tell us.
+5. **[Run the tests](#send-it-to-us).** `every_seed_composes_the_score_it_did` will usually fail, because some songs now choose your instrument. Its message says what to do.
+6. **Check the balance.** A new instrument can make the tune louder or softer in the mix than it was. No test fails when it does, so run the command from before you started again, into `after.txt`, and compare the `sparkle` line under your style's `staging`. The comment on `staging` in `src/style.rs` says how to follow a move. If you aren't sure, leave it as it is and tell us.
 
 ### If it plays the chords
 
-These play under the tune all the way through, so how they are played matters as much as how they sound.
+The chords play under the tune for most of a song, and often pass from one instrument to another partway. So how they are played matters as much as how they sound.
 
-- In step 3, add it to the style's `comp` instead, as a `CompPart`: the instrument, and how its part is written.
-- To give it a way of playing of its own, as the guitar and the piano have, copy `src/compose/guitar.rs`.
-- Set how loud it is so that it plays as loud as the first one in the list. `every_comp_part_plays_as_loud_as_its_pools_first` checks it.
-- `--solo comp` plays the chords alone.
+- In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompPart`: the instrument, and how its part is written.
+- `CompPart::Keys` plays any instrument the way the electric piano is played. For a way of playing of its own, copy `src/compose/piano.rs`, add a `mod` line for your file beside the others in `src/compose.rs`, and add your part to `CompPart` there. The compiler then asks you for the rest.
+- Set how loud it is with a constant beside its sound, as `PIANO_LEVEL` does, so that it plays as loud as the first one in the style's list. `every_comp_part_plays_as_loud_as_its_pools_first` checks it.
+- In step 4, look for it under `comp`, which lists a song's two chord instruments in the order they play. `--solo comp` plays only the first of them alone.
+- In step 5, `a_plain_form_plays_every_cue_where_it_did` can fail too, for the same reason.
+- In step 6, compare the `comp` line.
 
 ## Send it to us
 
-Open a pull request with one change in it. Tell us what it changes and why, and which seeds show it best. If it changes the sound, attach a short clip from before and one from after: GitHub takes a wav file up to 25 MB, which is less than one whole song.
+First let Rust's tools tidy the code and point out mistakes, then run the tests. It takes a few minutes:
+
+```sh
+cargo fmt --all
+cargo clippy --workspace --all-targets
+cargo test --workspace --no-fail-fast
+```
+
+Some tests hold what the songs play, so they fail when you change it. If that is what you meant, their message says what to do.
+
+Then open a pull request [from your own fork](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork), with one change in it. Tell us what it changes and why, and which seeds show it best. If it changes the sound, attach a song from before and the same one from after. GitHub takes wav and mp3 files [up to 25 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files), so save a longer wav as an mp3.
 
 Two things we keep to:
 
-- **Every sound is made by code.** No samples and no recordings, and no audio files in the repository.
+- **Every sound is made by code.** No recordings, not even of a single note, and no audio files in the repository.
 - **The library needs no other crates.** The tools and the player may use them.
 
-Then:
+What happens next:
 
 - We start the checks on your first pull request, and an automated review on every one. You can disagree with the review: say why, and we'll read it.
-- If you changed the sound, we compare it with the playlists we learn from and post what we find. You can't run that part yourself, because those recordings aren't ours to share. Then a person listens, and has the last word.
+- If you changed the sound, we compare it with the playlists we learn from and post what we find. You can't run that part yourself, because those recordings aren't ours to share. A person's ear has the last word.
 
-[AGENTS.md](AGENTS.md) has the rules the code follows. It is written for coding agents, which read it by themselves, and its rules are the same for all of us.
+[AGENTS.md](AGENTS.md) has the rules the code follows. It is written for coding agents, which read it by themselves. Its rules about the code are the same for all of us, and the ones about reviews, the merge queue and the Roadmap are ours to follow.

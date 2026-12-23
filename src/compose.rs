@@ -1897,12 +1897,18 @@ fn composed_with(
     (score, harmony)
 }
 
-/// FNV-1a over 64-bit words, the hash the goldens are recorded with.
+/// Holds what the songs play, recorded in `words`, to the FNV-1a hash of its
+/// 64-bit words that the constant named `name` keeps.
 #[cfg(test)]
-pub(crate) fn fnv1a(words: impl IntoIterator<Item = u64>) -> u64 {
-    words.into_iter().fold(0xcbf2_9ce4_8422_2325, |h, w| {
+#[track_caller]
+pub(crate) fn assert_songs_hold(words: impl IntoIterator<Item = u64>, golden: u64, name: &str) {
+    let h = words.into_iter().fold(0xcbf2_9ce4_8422_2325, |h: u64, w| {
         (h ^ w).wrapping_mul(0x0000_0100_0000_01b3)
-    })
+    });
+    assert_eq!(
+        h, golden,
+        "the songs play something else now: if you meant that, set {name} to {h:#018x}"
+    );
 }
 
 #[cfg(test)]

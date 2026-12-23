@@ -187,9 +187,13 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; the lead's entry and rests: `style.rs`'s `form`; edges' depth and corner: `stream::schedule::FADE_FLOOR_DB`, `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 
+Mix LANES stay instrument-blind (`stream::master::lane_gain` sees lanes, never voices; a
+consumer sets `Controls` and receives `Frame`s) — a lane is a busy-ness ROLE, whatever instrument
+a song draws for it.
+
 ### Judging a change
 
-Render the instrument's lane alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --engine whole
+Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --engine whole
 --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
 scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
 or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
@@ -216,7 +220,3 @@ python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
 $J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS
 python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
 ```
-
-Mix LANES stay instrument-blind (`stream::master::lane_gain` sees lanes, never voices; a
-consumer sets `Controls` and receives `Frame`s) — a lane is a busy-ness ROLE, whatever instrument
-a song draws for it.
