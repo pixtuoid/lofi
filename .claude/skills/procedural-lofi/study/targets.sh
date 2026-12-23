@@ -19,7 +19,7 @@ analyze_python=$("$here/venv.sh" "$here/../venvs/analyze")
 judge_python=$("$here/venv.sh" "$here/../venvs/judge")
 
 "$split_python" -I "$here/split.py" "$out" --corpus "$corpus"
-"$analyze_python" -I "$here/analyze.py" "$out" "$style-"
+"$analyze_python" -I "$here/analyze.py" "$out" "$style" "$style-"
 "$judge_python" -I "$here/basstone.py" "$out" "$style-"
 "$judge_python" -I "$here/form.py" "$out" "$style-"
 "$judge_python" -I "$here/stemfad.py" "$out" "$style" ""

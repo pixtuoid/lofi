@@ -2,11 +2,12 @@
 bass, the harmony, the lead. A take of our own goes through the same code,
 so its known score is this measure's control.
 
-  analyze.py DIR PREFIX
+  analyze.py DIR STYLE PREFIX
 
-DIR holds `split.py`'s index; PREFIX picks the stems: a style's references,
-`STYLE-`, or a card's takes, `take-`; both go through the same code. It runs
-in the venv `venv.sh` makes of `venvs/analyze`.
+DIR holds `split.py`'s index; PREFIX picks the stems: STYLE's references,
+`STYLE-`, or a card's takes of it, `take-`; both go through the same code, and
+STYLE sets the tempo prior their beat grids are read under. It runs in the venv
+`venv.sh` makes of `venvs/analyze`.
 
 Each track's statistics, its drum grid and chord counts among them, land in
 DIR's study*.json, which stays private: only their quartiles are committed,
@@ -48,11 +49,16 @@ TEMPO_AGREES = 0.08
 # the tempo prior a beat grid is checked against: `librosa.feature.tempo`'s
 # default, log-normal over log2 of the tempo
 # (https://github.com/librosa/librosa/blob/1.1.0/librosa/feature/rhythm.py#L527),
-# so its width is in octaves; centred for every style on the literature's sweet
-# spot in LOFI-BIBLE.md's BPM row; the width is the one that agreed most with the
-# hand hints it replaced, as the commit that set it records
+# so its width is in octaves, centred on the literature's sweet spot in
+# LOFI-BIBLE.md's BPM row; the width is the one that agreed most with the hand
+# hints it replaced, as the commit that set it records
 PRIOR_BPM = 77.0
 PRIOR_OCTAVES = 0.5
+# a style whose tracks that centre reads at a half or two thirds of their tempo,
+# centred on their median instead, as the commit that set it records
+STYLE_PRIOR_BPM = {"house": 121.0}
+# who a beat grid is from where the prior overruled Beat This!
+OVERRULED = "form"
 # Krumhansl & Kessler's key profiles
 MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
@@ -150,12 +156,18 @@ def drum_hits(drums):
     return rows[:, 0], rows[:, 1].astype(int), rows[:, 2]
 
 
-def beat_grid(mix, drums, times, voices):
+def prior_bpm_of(style):
+    """The BPM the tempo prior of `style`'s beat grids is centred on."""
+    return STYLE_PRIOR_BPM.get(style, PRIOR_BPM)
+
+
+def beat_grid(mix, drums, times, voices, prior_bpm):
     """Beats, tempo, the first downbeat's index, the share of 4-beat bars and
     who said so. Beat This! (Foscarin et al., ISMIR 2024) unless it disagrees
-    with the drums' tempo under the prior: on swung beats Beat This! reads 2/3
-    or 3/2 of it. Then librosa's tracker follows the prior's tempo, and the
-    downbeat puts the kicks on 1 and the snares on 2 and 4."""
+    with the drums' tempo under the prior centred on `prior_bpm`: on swung beats
+    Beat This! reads 2/3 or 3/2 of it. Then librosa's tracker follows the
+    prior's tempo, and the downbeat puts the kicks on 1 and the snares on 2 and
+    4."""
     import librosa
     import numpy as np
     from beat_this.inference import File2Beats
@@ -164,7 +176,7 @@ def beat_grid(mix, drums, times, voices):
     beats, downbeats = np.asarray(beats), np.asarray(downbeats)
     ibi = float(np.median(np.diff(beats)))
     onset = librosa.onset.onset_strength(y=drums, sr=SR, hop_length=HOP)
-    prior = float(librosa.feature.tempo(onset_envelope=onset, sr=SR, hop_length=HOP, start_bpm=PRIOR_BPM, std_bpm=PRIOR_OCTAVES)[0])
+    prior = float(librosa.feature.tempo(onset_envelope=onset, sr=SR, hop_length=HOP, start_bpm=prior_bpm, std_bpm=PRIOR_OCTAVES)[0])
     if abs(60.0 / ibi / prior - 1.0) <= TEMPO_AGREES:
         first = int(np.argmin(np.abs(beats - downbeats[0])))
         lengths = np.round(np.diff(downbeats) / ibi)
@@ -177,7 +189,7 @@ def beat_grid(mix, drums, times, voices):
         return sum(float(np.min(np.abs(where - t))) < NEAR_S for t in hits_at) if where.size else 0
 
     score = [landed(kicks, beats[p::BEATS_PER_BAR]) + landed(snares, beats[(p + 1) % BEATS_PER_BAR :: 2]) for p in range(BEATS_PER_BAR)]
-    return beats, 60.0 / float(np.median(np.diff(beats))), int(np.argmax(score)), None, "form"
+    return beats, 60.0 / float(np.median(np.diff(beats))), int(np.argmax(score)), None, OVERRULED
 
 
 def drum_grid(times, voices, levels, beats, downbeat):
@@ -412,12 +424,12 @@ def bounce(root, names, out):
     return out
 
 
-def one(key, root, split_id):
+def one(key, root, split_id, prior_bpm):
     with tempfile.TemporaryDirectory() as tmp:
-        return analysed(key, root, split_id, Path(tmp))
+        return analysed(key, root, split_id, prior_bpm, Path(tmp))
 
 
-def analysed(key, root, split_id, tmp):
+def analysed(key, root, split_id, prior_bpm, tmp):
     """Track `key`'s row, from its stems in `root`, split under `split_id`,
     its bounces written into `tmp`."""
     import numpy as np
@@ -428,11 +440,11 @@ def analysed(key, root, split_id, tmp):
     drums = stem(root, "drums")
     times, voices, levels = drum_hits(drums)
     if has_kit(held):
-        beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices)
+        beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
     else:
         # no kit, no beat to track: a fixed grid at the prior's tempo segments
         # the chords, so no tracker's choice moves them
-        beats, tempo, downbeat, four_four, grid_from = np.arange(0.0, drums.size / SR, 60.0 / PRIOR_BPM), PRIOR_BPM, 0, None, "fixed"
+        beats, tempo, downbeat, four_four, grid_from = np.arange(0.0, drums.size / SR, 60.0 / prior_bpm), prior_bpm, 0, None, "fixed"
     bar_times = beats[downbeat:]
     bass = bass_notes(root / "bass.flac")
     other = other_notes(root / "other.flac")
@@ -464,11 +476,11 @@ def analysed(key, root, split_id, tmp):
     return row if has_kit(held) else without_grid(row)
 
 
-def main(directory, prefix):
+def main(directory, style, prefix):
     split_id, stems = indexed(directory)
     keys = picked(stems, prefix)
     with pool(WORKERS) as workers:
-        futures = [workers.submit(one, key, stems[key], split_id) for key in keys]
+        futures = [workers.submit(one, key, stems[key], split_id, prior_bpm_of(style)) for key in keys]
         rows = []
         for f in futures:
             try:
@@ -477,7 +489,8 @@ def main(directory, prefix):
             except Exception as e:
                 rows.append(e)
     good = [r for r in rows if isinstance(r, dict)]
-    print(f"{len(good)} of {len(keys)} analysed")
+    # most of a playlist overruled is a prior centred off its style's tempo
+    print(f"{len(good)} of {len(keys)} analysed, Beat This! overruled on {sum(r['grid_from'] == OVERRULED for r in good)}")
     for key, row in zip(keys, rows):
         if not isinstance(row, dict):
             print("failed:", key, repr(row)[:ERROR_CHARS])
@@ -492,6 +505,6 @@ def main(directory, prefix):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         sys.exit(__doc__)
-    main(Path(sys.argv[1]), sys.argv[2])
+    main(Path(sys.argv[1]), sys.argv[2], sys.argv[3])

@@ -22,9 +22,9 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
     match lane {
         // the bed of an empty room, and under the beat at the working tiers
         Lane::Pad => [0.75, 0.45, 0.40],
-        // a melodic layer at every tier, as lofi tracks carry one (Fields-Meyer
-        // 2025, pp.117-118): under the comp, and a little more where "busy
-        // adds" (docs/phase0-ratification.md); the levels are opinion
+        // melody is one of a lofi track's layers (Fields-Meyer 2025, p.115);
+        // that it plays at every tier, and how loud, is opinion, but for more
+        // at Busy than at Moderate: "busy adds" (docs/phase0-ratification.md)
         Lane::Sparkle => [0.70, 0.50, 0.55],
         Lane::Comp => [0.0, 0.60, 0.70],
         Lane::Drums => [0.0, 0.65, 0.80],
