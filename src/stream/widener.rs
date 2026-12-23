@@ -1,12 +1,13 @@
 //! The lanes' stereo width. A widened lane's mono sum is its mid, and its
-//! side that sum through a decorrelator at the lane's width, `L = M + S`,
-//! `R = M − S`: mid/side pseudo-stereo, as Orban's and Gerzon's networks
-//! are ("Pseudo-stereo Techniques", Csound Journal 14,
-//! <https://csoundjournal.com/issue14/PseudoStereo.html>). The fold
-//! `(L + R) / 2` is the centred lane exactly, which their all-pass pairs
+//! side that sum through a decorrelator at the lane's width, the kit's wider
+//! the higher it sounds, `L = M + S`, `R = M − S`: mid/side pseudo-stereo, as
+//! Orban's and Gerzon's networks are ("Pseudo-stereo Techniques", Csound
+//! Journal 14, <https://csoundjournal.com/issue14/PseudoStereo.html>). The
+//! fold `(L + R) / 2` is the centred lane exactly, which their all-pass pairs
 //! give up, so the judge's mono fold and every level read off it hold. An
-//! all-pass side makes the pair power-complementary too, `|1 + wA|² + |1 −
-//! wA|²` flat, where an amplitude-complementary pair alone, at its widest,
+//! all-pass side at one width makes the pair power-complementary too,
+//! `|1 + wA|² + |1 − wA|²` flat, where an amplitude-complementary pair alone,
+//! at its widest,
 //! is "perceived as severely corrupted and colored" (Zotter & Frank, "Efficient Phantom
 //! Source Widening", Archives of Acoustics 38(1), 2013, §2,
 //! <https://acoustics.ippt.pan.pl/index.php/aa/article/download/4/pdf_1/10>).
@@ -17,6 +18,7 @@ use super::allpass::Allpass;
 use super::plate::INPUT_DIFFUSERS;
 use crate::compose::Lane;
 use crate::dsp::gain_of_db;
+use crate::dsp::onepole::OnePole;
 
 /// How far a melodic lane's side reads under its mid: the references'
 /// piano and guitar stems' median, as the PR that set it measured them on
@@ -25,20 +27,20 @@ use crate::dsp::gain_of_db;
 /// stem of their own, play as wide.
 const MELODIC_SIDE_DB: f64 = -6.85;
 
-/// How far the drums' side reads under their mid: the median of six hiphop
-/// references' whole kits, kick, snare, hats, cymbals, toms and the rest
-/// summed, as the PR that set it measured them on Logic Pro's drum split.
-/// Their kick alone reads narrower than their kit and their snare wider, so
-/// one width for the lane plays our kick a little wide and our snare a
-/// little narrow.
-const KIT_SIDE_DB: f64 = -29.45;
+/// How far the kit's side reads under its mid at the top, and the corner of
+/// the one-pole high-pass it plays through, fitted together to the medians,
+/// octave by octave, of the hiphop and sleep playlists' drum stems
+/// (LOFI-BIBLE.md §4, Stereo): their kicks play centred and their hats wide.
+/// One filter for the whole kit, since it plays through one tape.
+const KIT_SIDE_DB: f64 = -3.7;
+const KIT_SIDE_HZ: f32 = 4000.0;
 
 /// How far the bass's side reads under its mid: the same six references'
 /// bass stems' median.
 const BASS_SIDE_DB: f64 = -39.72;
 
-/// `lane`'s side as a gain on its mid, or `None` for the crackle, which
-/// plays centred.
+/// `lane`'s side as a gain on its mid, the kit's on its mid high-passed, or
+/// `None` for the crackle, which plays centred.
 pub(crate) fn width(lane: Lane) -> Option<f64> {
     let db = match lane {
         Lane::Pad | Lane::Sparkle | Lane::Comp => MELODIC_SIDE_DB,
@@ -65,12 +67,14 @@ const MEAN_DELAY_S: f64 = 0.0088;
 /// of the mid the side plays at once, which leans the image toward one side.
 const DIFFUSION: f64 = 0.5;
 
-/// A song's decorrelator: the plate's four input diffusers, whose purpose
+/// A song's widener: the high-pass its kit's side plays through, and its
+/// decorrelator, the plate's four input diffusers, whose purpose
 /// "is to decorrelate the incoming signal quickly" (Dattorro, §1.3.1),
 /// shortened in proportion to [`MEAN_DELAY_S`], an all-pass's mean group
 /// delay being its length.
 #[derive(Debug)]
 pub(crate) struct Widener {
+    kit: OnePole,
     lattices: [Allpass; 4],
 }
 
@@ -79,7 +83,21 @@ impl Widener {
         let total: f64 = INPUT_DIFFUSERS.iter().sum();
         let frames = |len: f64| (len / total * MEAN_DELAY_S * f64::from(sr)).round() as usize;
         Self {
+            kit: OnePole::new(KIT_SIDE_HZ, sr),
             lattices: INPUT_DIFFUSERS.map(|len| Allpass::new(frames(len), 0.0)),
+        }
+    }
+
+    /// Adds `lane`'s frames `buf` at its width into `spread`, the widened
+    /// lanes' sum.
+    pub(crate) fn spread(&mut self, lane: Lane, buf: &[f64], spread: &mut [f64]) {
+        let Some(width) = width(lane) else { return };
+        for (s, &x) in spread.iter_mut().zip(buf) {
+            let x = match lane {
+                Lane::Drums => self.kit.highpass(x),
+                _ => x,
+            };
+            *s += width * x;
         }
     }
 
@@ -91,17 +109,17 @@ impl Widener {
         }
     }
 
-    /// Whether every lattice holds only zeros, so silence in plays silence
-    /// out.
+    /// Whether its filter and every lattice hold only zeros, so silence in
+    /// plays silence out.
     pub(crate) fn at_rest(&self) -> bool {
-        self.lattices.iter().all(|lattice| lattice.line.at_rest())
+        self.kit.at_rest() && self.lattices.iter().all(|lattice| lattice.line.at_rest())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dsp::{SAMPLE_RATE, fft, twiddles};
+    use crate::dsp::{SAMPLE_RATE, fft, power, twiddles};
     use crate::dsp::{assert_chunk_invariant, burst_then_silence};
 
     /// The widener's side to a unit impulse, over `frames`.
@@ -113,10 +131,19 @@ mod tests {
         side
     }
 
+    /// `widener`'s side of the kit's next frames, `kit`.
+    fn kit_side(widener: &mut Widener, kit: &[f64]) -> Vec<f64> {
+        let (mut spread, mut side) = (vec![0.0; kit.len()], vec![0.0; kit.len()]);
+        widener.spread(Lane::Drums, kit, &mut spread);
+        widener.process(&spread, &mut side);
+        side
+    }
+
     #[test]
     fn the_side_keeps_its_mids_spectrum() {
-        // so each widened lane's side reads under its mid by its width in
-        // every band, and L and R's powers sum to the same in every band
+        // so each lane's side reads under what it spreads by the same in every
+        // band, and where that is its mid at one width, L and R's powers sum to
+        // the same in every band
         let n = 1 << 16;
         let (mut re, mut im) = (impulse_response(n), vec![0.0; n]);
         assert!(
@@ -130,14 +157,44 @@ mod tests {
         assert!(off < 1e-9, "the side's gain strays {off} from its mid's");
     }
 
+    /// The kit is as wide in every octave as the playlists' tracks' are, by
+    /// each octave's quartiles (LOFI-BIBLE.md §4, Stereo).
+    #[test]
+    fn the_kit_is_as_wide_as_the_tracks_kits_in_every_octave() {
+        const QUARTILES_DB: [(f64, f64, f64); 9] = [
+            (63.0, -44.2, -34.8),
+            (125.0, -43.5, -33.1),
+            (250.0, -34.8, -24.0),
+            (500.0, -26.6, -16.0),
+            (1000.0, -23.2, -11.8),
+            (2000.0, -19.7, -9.5),
+            (4000.0, -14.6, -6.2),
+            (8000.0, -11.4, -3.9),
+            (12_000.0, -9.8, -2.7),
+        ];
+        // a second rate, so a side that reads `SAMPLE_RATE` misses it
+        for sr in [SAMPLE_RATE, 96_000] {
+            let mut click = vec![0.0; sr as usize];
+            click[0] = 1.0;
+            let side = kit_side(&mut Widener::new(sr), &click);
+            for (octave, lo, hi) in QUARTILES_DB {
+                // over the click's, which is 1 at every frequency
+                let db = 10.0 * power(&side, sr, octave).log10();
+                assert!(
+                    (lo..=hi).contains(&db),
+                    "at {sr} Hz the kit's side reads {db:.1} dB re its mid at {octave} Hz"
+                );
+            }
+        }
+    }
+
     #[test]
     fn the_widener_plays_the_same_however_it_is_chunked() {
         assert_chunk_invariant(
             1,
             || Widener::new(SAMPLE_RATE),
             |widener, buf| {
-                let mut side = vec![0.0; buf.len()];
-                widener.process(buf, &mut side);
+                let side = kit_side(widener, buf);
                 buf.copy_from_slice(&side);
             },
         );
@@ -146,15 +203,12 @@ mod tests {
     #[test]
     fn the_widener_rests_once_its_lanes_fall_silent() {
         let mut widener = Widener::new(SAMPLE_RATE);
-        let burst = burst_then_silence(0);
-        let mut side = vec![0.0; burst.len()];
-        widener.process(&burst, &mut side);
+        kit_side(&mut widener, &burst_then_silence(0));
         assert!(
             !widener.at_rest(),
             "a widener that rests at once proves nothing"
         );
-        let silence = vec![0.0; SAMPLE_RATE as usize];
-        widener.process(&silence, &mut vec![0.0; silence.len()]);
+        kit_side(&mut widener, &vec![0.0; SAMPLE_RATE as usize]);
         assert!(widener.at_rest(), "a second of silence left it ringing");
     }
 }
