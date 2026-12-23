@@ -119,8 +119,9 @@ def shares(counts):
 
 
 def chords(row):
-    """The share of a track's bars each chord holds, its root over the key's
-    major tonic, so a major key and its relative minor name a chord alike."""
+    """The share of a track's chorded bars each chord holds, its root over the
+    key's major tonic, so a major key and its relative minor name a chord
+    alike."""
     shift = RELATIVE_MINOR if row.get("mode") == "minor" else 0
     held = Counter()
     for token, bars in ((row.get("harmony") or {}).get("bar_tokens") or {}).items():
