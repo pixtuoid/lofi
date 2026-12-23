@@ -22,7 +22,8 @@ MOVE_COST = 0.2
 FREE_SEMITONES = 3
 SOUND_WEIGHT = 0.8
 # fewer notes than this in the line, or left out of it, are no sound to learn,
-# and scikit-learn raises on too few
+# and scikit-learn raises on as few as one of each
+# (https://github.com/scikit-learn/scikit-learn/blob/1.10.0/sklearn/discriminant_analysis.py#L684-L687)
 MIN_CLASS = 6
 
 
@@ -57,23 +58,16 @@ def tops(notes):
 
 
 def height(pitches):
-    """How far each of `pitches` sits above the split between their low and
-    their high register (Otsu's threshold, IEEE Trans. SMC 9(1), 1979), in units
-    of the distance between the two registers' means, at most one either way."""
+    """How far each of `pitches` sits above the middle between the centers of
+    their low and their high register, in units of the distance between the
+    two, at most one either way."""
     import numpy as np
+    from sklearn.cluster import KMeans
 
-    def parted(cut):
-        return pitches[pitches < cut], pitches[pitches >= cut]
-
-    def between(cut):
-        low, high = parted(cut)
-        return low.size * high.size * (low.mean() - high.mean()) ** 2
-
-    distinct = np.unique(pitches)
-    # midway, or the high register's lowest pitch would be worth nothing
-    cut = max((distinct[:-1] + distinct[1:]) / 2, key=between)
-    low, high = parted(cut)
-    return np.clip((pitches - cut) / (high.mean() - low.mean()), -1, 1)
+    # from the extremes, so nothing is drawn
+    registers = KMeans(2, init=[[pitches.min()], [pitches.max()]]).fit(pitches[:, None])
+    low, high = sorted(registers.cluster_centers_.ravel())
+    return np.clip((pitches - (low + high) / 2) / (high - low), -1, 1)
 
 
 def best_line(pitches, worth):

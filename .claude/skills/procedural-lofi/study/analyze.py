@@ -20,7 +20,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from grid import BEATS_PER_BAR, STEPS, has_kit, likeness, on_grid, placement, whole_bars, with_kick, without_grid
+from grid import BEATS_PER_BAR, STEPS, has_kit, in_whole_bars, likeness, placement, whole_bars, with_kick, without_grid
 from lead import lead_among
 from stemsplit import indexed, picked, powers
 from workers import pool
@@ -188,17 +188,17 @@ def drum_grid(times, voices, levels, beats, downbeat):
     the snare sits behind the kick."""
     import numpy as np
 
-    bars = beats[downbeat:]
+    bars = beats[downbeat:].tolist()
     out, offs, on_beat = {}, [], {KICK: [], SNARE: []}
     for code, name in ((KICK, "kick"), (SNARE, "snare"), (HAT, "hat")):
         mine = levels[voices == code]
-        gridded = on_grid([(t,) for t in times[voices == code].tolist()], bars.tolist())
-        for _, (_, phase, span) in gridded:
+        hits = [(t,) for t in times[voices == code].tolist()]
+        for _, (_, phase, span) in in_whole_bars(hits, bars):
             if OFF_EIGHTH[0] <= phase <= OFF_EIGHTH[1]:
                 offs.append(float(phase))
             if code in on_beat and (phase < ON_BEAT_EARLY or phase > ON_BEAT_LATE):
                 on_beat[code].append(float((phase if phase < 0.5 else phase - 1) * span * 1000))
-        made = placement(gridded, whole_bars(bars))
+        made = placement(hits, bars)
         out[name] = {
             "steps": made["steps"],
             "per_bar": made["notes_per_bar"],
@@ -360,8 +360,7 @@ def melody(notes, tonic, mode, beats):
     if len(notes) < MIN_LINE_NOTES:
         return None
     starts, pitches = (np.array([note[i] for note in notes]) for i in (0, 2))
-    gridded = on_grid(notes, beats.tolist())
-    line = [(step, pitch) for (_, _, pitch, _), (step, _, _) in gridded]
+    line = [(step, pitch) for (_, _, pitch, _), (step, _, _) in in_whole_bars(notes, beats.tolist())]
     alike = {lag: likeness(line, lag) for lag in REPEAT_LAGS}
     moves = np.abs(np.diff(pitches))[np.diff(starts) < PHRASE_GAP_S]
     pent = np.mean([(p - tonic) % PITCH_CLASSES in PENTATONIC[mode] for p in pitches])
@@ -373,7 +372,7 @@ def melody(notes, tonic, mode, beats):
         "step_share": round(float(np.mean(moves <= STEP_SEMITONES)), 3) if moves.size else None,
         # None where no bar sung has another `lag` before it to be like
         "repeat_at_bars": {str(lag): round(float(np.mean(bars)), 3) if bars else None for lag, bars in alike.items()},
-        **placement(gridded, whole_bars(beats)),
+        **placement(notes, beats.tolist()),
     }
 
 
@@ -389,13 +388,12 @@ def bass_line(line, beats, kicks):
     lengths = np.array([e - s for s, e, _, _ in line])
     gaps = np.diff(starts)
     near = gaps < PHRASE_GAP_S
-    gridded = on_grid(line, beats.tolist())
     return {
         "register": np.percentile(pitches, BASS_REGISTER_PERCENTILES).round(1).tolist(),
         "legato": round(float(np.median(lengths[:-1][near] / gaps[near])), 3) if near.any() else None,
         "median_note_ms": round(float(np.median(lengths)) * 1000, 1),
-        **placement(gridded, whole_bars(beats)),
-        "with_kick_share": with_kick(gridded, kicks.tolist()),
+        **placement(line, beats.tolist()),
+        "with_kick_share": with_kick(line, beats.tolist(), kicks.tolist()),
     }
 
 

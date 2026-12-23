@@ -26,7 +26,7 @@ def whole_bars(beats):
     return max(1, (len(beats) - 1) // BEATS_PER_BAR)
 
 
-def on_grid(notes, beats):
+def in_whole_bars(notes, beats):
     """Each of `notes`, rows led by their start, that starts in a whole bar of
     the grid `beats` lays, with where: a bar the track cuts off holds notes but
     counts as no bar."""
@@ -40,10 +40,11 @@ def share(held):
     return round(sum(held) / len(held), 3) if held else None
 
 
-def placement(gridded, n_bars):
-    """Where `on_grid`'s notes fall over its grid's `n_bars` whole bars: the
+def placement(notes, beats):
+    """Where `notes` fall over the whole bars of the grid `beats` lays: the
     notes a bar, each 16th's, and the shares on a beat and on an off-eighth."""
-    steps = [step % STEPS for _, (step, _, _) in gridded]
+    n_bars = whole_bars(beats)
+    steps = [step % STEPS for _, (step, _, _) in in_whole_bars(notes, beats)]
     return {
         "notes_per_bar": round(len(steps) / n_bars, 2),
         "steps": [round(steps.count(step) / n_bars, 3) for step in range(STEPS)],
@@ -52,10 +53,11 @@ def placement(gridded, n_bars):
     }
 
 
-def with_kick(gridded, kicks):
-    """The share of `on_grid`'s notes with one of `kicks`, nearer it than half a
-    16th: a bass speaks later than the kick it is struck with."""
-    return share(any(abs(k - note[0]) < span / STEPS_PER_BEAT / 2 for k in kicks) for note, (_, _, span) in gridded)
+def with_kick(notes, beats, kicks):
+    """The share of `notes` in the whole bars of the grid `beats` lays with one
+    of `kicks`, nearer it than half a 16th: a bass speaks later than the kick it
+    is struck with."""
+    return share(any(abs(k - note[0]) < span / STEPS_PER_BEAT / 2 for k in kicks) for note, (_, _, span) in in_whole_bars(notes, beats))
 
 
 def likeness(line, lag):

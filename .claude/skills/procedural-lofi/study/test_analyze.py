@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The bass's and the lead's readings against lines whose notes are known, each
-played here, and `melody` against a line laid on known beats:
-`test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
+played here, and what is counted over a track's bars against notes and hits laid
+on known beats: `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
@@ -53,8 +53,6 @@ LEAD = [
 ]
 PASSES = 4
 PASS_S = len(CHORDS)
-# a split's hiss, by its standard deviation, under what the voices lack
-HISS_GAIN = LINE_GAIN * 10 ** (-60 / 20)
 
 
 def passed(notes):
@@ -100,6 +98,18 @@ class BassNotes(unittest.TestCase):
             self.assertAlmostEqual(end, true + length, delta=WITHIN_S)
 
 
+class BassLine(unittest.TestCase):
+    def test_a_line_is_counted_over_whole_bars(self):
+        import numpy as np
+
+        # two bars of 2 s and a cut-off one: a pickup, a note on every beat and
+        # one in the cut bar, over a kick on each downbeat and under that note
+        starts = [0.2, *np.arange(0.5, 4.5, 0.5), 4.75]
+        line = [(start, start + 0.4, 40, 1.0) for start in starts]
+        read = analyze.bass_line(line, 0.5 + np.arange(2 * 4 + 3) / 2, np.array([0.5, 2.5, 4.75]))
+        self.assertEqual((read["notes_per_bar"], read["on_beat_share"], read["off_eighth_share"], read["with_kick_share"]), (4.0, 1.0, 0.0, 0.25))
+
+
 class Lead(unittest.TestCase):
     def test_a_lead_is_picked_from_its_comp_and_its_rests_are_kept(self):
         import numpy as np
@@ -107,7 +117,7 @@ class Lead(unittest.TestCase):
         comp = passed(COMP)
         for name, line in (("a tune", LEAD), ("one pitch", [(start, length, 76) for start, length, _ in LEAD])):
             lead = passed(line)
-            audio = np.random.default_rng(0).normal(0, HISS_GAIN, PASSES * PASS_S * analyze.SR)
+            audio = np.zeros(PASSES * PASS_S * analyze.SR)
             for notes, voice in ((comp, KEYS), (lead, MALLET)):
                 audio += played([(note, LINE_GAIN) for note in notes], voice, PASSES * PASS_S, analyze.SR)
             sounding = sorted((start, start + length, midi, 1.0) for start, length, midi in comp + lead)
@@ -132,6 +142,7 @@ class Lead(unittest.TestCase):
             np.testing.assert_allclose(sf.read(path)[0], stems["other"] + stems["vocals"], atol=1e-3)
             self.assertEqual(settings, analyze.LEAD_READ)
             # the last first, as basic-pitch gives them, each with its bends
+            # (https://github.com/spotify/basic-pitch/blob/v0.4.0/basic_pitch/note_creation.py#L390-L391)
             return None, None, [(*second, []), (*first, [])]
 
         with tempfile.TemporaryDirectory() as tmp, mock.patch("basic_pitch.inference.predict", predict):
@@ -139,7 +150,7 @@ class Lead(unittest.TestCase):
                 sf.write(Path(tmp) / f"{name}.flac", audio, RATE)
             self.assertEqual(analyze.lead_notes(Path(tmp), Path(tmp) / "melodic.wav"), [first, second])
 
-    def test_a_notes_sound_is_its_overtones_levels_under_what_already_sounds(self):
+    def test_a_notes_sound_is_its_overtones_rise_over_what_already_sounds(self):
         import numpy as np
 
         # held an octave over the note, where the note itself has no harmonic
@@ -149,12 +160,12 @@ class Lead(unittest.TestCase):
         self.assertAlmostEqual(third, 20 * np.log10(0.5), delta=1.5)
         self.assertLess(second, -40)
 
-    def test_a_height_is_over_the_split_of_two_registers_and_at_most_their_distance(self):
+    def test_a_height_is_over_the_middle_of_two_registers_and_at_most_their_distance(self):
         import numpy as np
 
-        # means 46.5 and 74, split at 62
+        # centered on 46.5 and 74, so over 60.25
         heights = height(np.array([30, 52, 52, 52, 72, 74, 76]))
-        np.testing.assert_allclose(heights * 27.5, [-27.5, -10, -10, -10, 10, 12, 14])
+        np.testing.assert_allclose(heights * 27.5, [-27.5, -8.25, -8.25, -8.25, 11.75, 13.75, 15.75])
 
     def test_a_line_steps_through_a_pentatonic_for_free_and_leaps_only_to_a_note_worth_it(self):
         import numpy as np
