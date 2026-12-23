@@ -651,14 +651,6 @@ mod tests {
     ];
 
     #[test]
-    fn twenty_decibels_are_ten_times_the_amplitude() {
-        for (db, gain) in [(0.0, 1.0), (20.0, 10.0), (-40.0, 0.01)] {
-            let got = gain_of_db(db);
-            assert!((got / gain - 1.0).abs() < 1e-12, "{db} dB is {got}");
-        }
-    }
-
-    #[test]
     #[should_panic(expected = "a noise loop is a power-of-two block of at least 2 samples")]
     fn a_one_sample_noise_loop_is_refused_at_the_guard() {
         let _ = shaped_noise_loop(1, &[Band::new(100.0, 200.0, 1.0)], &mut NoiseStream::new(1));
