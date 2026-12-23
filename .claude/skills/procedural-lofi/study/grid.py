@@ -27,9 +27,9 @@ def whole_bars(beats):
 
 
 def in_whole_bars(notes, beats):
-    """Each of `notes`, rows led by their start, whose nearest 16th is in a
-    whole bar of the grid `beats` lays, paired with what `placed` gives it. A
-    bar the track cuts off holds notes but counts as no bar."""
+    """Each of `notes`, rows led by their start, that `placed` puts in a whole
+    bar of the grid `beats` lays, paired with what it gives. A bar the track
+    cuts off holds notes but counts as no bar."""
     end = STEPS * whole_bars(beats)
     return [(note, where) for note in notes if (where := placed(note[0], beats)) and where[0] < end]
 
@@ -78,8 +78,8 @@ def likeness(line, lag):
 # residue, no kit: it sits between the kitless playlists' highest share and the
 # kit ones' lowest, as the commit that set it records
 MIN_KIT_SHARE = 0.01
-# what each part keeps without a grid, which its tracker's grid only segments:
-# where its notes sit and how they move, a chord's quality and root; never a
+# what each part keeps without a grid: where its notes sit and how they move,
+# and a chord's quality and root, which the fixed grid only segments; never a
 # count a bar, a place on the grid or a drum hit
 UNGRIDDED_BASS = ("register", "legato", "median_note_ms")
 UNGRIDDED_MELODY = ("register", "pentatonic_share", "step_share")
@@ -94,7 +94,7 @@ def has_kit(powers):
 def without_grid(row):
     """`row` with every count a bar, every place on the grid and every drum hit
     unset: a track without a kit has no beat grid, only the fixed one
-    `analyze.py` segments what it keeps on."""
+    `analyze.py` segments its chords on."""
     def keep(part, fields):
         return part and {k: (v if k in fields else None) for k, v in part.items()}
 

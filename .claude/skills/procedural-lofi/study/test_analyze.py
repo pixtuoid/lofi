@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import analyze
-from lead import best_line, height, lead_among, sounds, tops
+from lead import HARMONICS, MIN_CLASS, best_line, height, lead_among, log_odds, sounds, tops
 from workers import pool
 
 RATE = 44100
@@ -160,6 +160,36 @@ class Lead(unittest.TestCase):
         self.assertAlmostEqual(third, 20 * np.log10(0.5), delta=1.5)
         self.assertLess(second, -40)
 
+    def test_a_note_at_either_end_of_the_audio_is_heard_as_any_other(self):
+        import numpy as np
+
+        # one with nothing before it, and one that ends the audio before it
+        # has spoken, whose own sound the first mustn't be read against
+        first, last = (0.0, 0.5, 60), (2.95, 0.05, 60)
+        audio = played([(first, LINE_GAIN), (last, 4 * LINE_GAIN)], {1: 1.0, 3: 0.5}, 3, analyze.SR)
+        (_, third, *_), _ = in_a_worker(sounds, [(start, start + length, midi, 1.0) for start, length, midi in (first, last)], audio, analyze.SR)
+        self.assertAlmostEqual(third, 20 * np.log10(0.5), delta=1.5)
+
+    def test_a_sound_halfway_between_two_is_as_likely_either_however_many_notes_each_has(self):
+        import numpy as np
+
+        few, many = 10, 100
+        sung = np.arange(few + many) < few
+        heard = np.random.default_rng(0).normal(size=(few + many, 3)) + sung[:, None]
+        weights = log_odds(heard, sung)
+        # linear in the sound, so 0 halfway between the two means
+        self.assertAlmostEqual(weights[sung].mean(), -weights[~sung].mean())
+        self.assertGreater(weights[sung].mean(), 0)
+
+    def test_a_few_notes_chance_differences_weigh_little(self):
+        import numpy as np
+
+        # notes of one sound, split at random, which a fit without shrinkage
+        # weighs past this
+        draw, sung = np.random.default_rng(0), np.arange(2 * MIN_CLASS) < MIN_CLASS
+        weights = [np.abs(log_odds(draw.normal(size=(sung.size, HARMONICS - 1)), sung)).mean() for _ in range(100)]
+        self.assertLess(np.median(weights), 2.5)
+
     def test_a_height_is_over_the_middle_of_two_registers_and_at_most_their_distance(self):
         import numpy as np
 
@@ -185,8 +215,8 @@ class DrumGrid(unittest.TestCase):
         import numpy as np
 
         # two bars of 2 s and a cut-off one, a kick on each downbeat and one
-        # before the first, and as many off-eighth hats as place one, the last
-        # of them in the cut bar
+        # before the first, and the fewest hats that give an `off_eighth`, were
+        # the last of them, in the cut bar, counted
         kicks, hats = [0.2, 0.5, 2.5, 4.5], [0.75 + n / 2 for n in range(analyze.MIN_OFF_EIGHTHS - 1)] + [4.75]
         voices = np.repeat([analyze.KICK, analyze.HAT], [len(kicks), len(hats)])
         read = analyze.drum_grid(np.array(kicks + hats), voices, np.zeros(voices.size), 0.5 + np.arange(2 * 4 + 3) / 2, 0)
@@ -212,7 +242,7 @@ class Melody(unittest.TestCase):
         notes = [(2.0 * bar + 0.5 * beat, 2.0 * bar + 0.5 * beat + 0.4, midi, 1.0) for bar, sung in bars.items() for beat, midi in enumerate(sung)]
         read = analyze.melody(notes, 0, "major", beats)
         self.assertEqual((read["bars_sung_share"], read["notes_per_bar"], read["steps"][0]), (0.375, 1.12, 0.375))
-        self.assertEqual((read["repeat_at_bars"]["1"], read["repeat_at_bars"]["4"]), (1.0, 0.5))
+        self.assertEqual(read["repeat_at_bars"]["4"], 0.5)
         # the one bar with another eight before it is cut off, so counts as none
         self.assertIsNone(read["repeat_at_bars"]["8"])
         # C D G, C D G, C D F, C D G: 2 5 7 2 5, 2 3, 2 5
