@@ -67,8 +67,8 @@ const PICKUPS: [(i8, u32); 3] = [(0, 10), (-1, 12), (2, 21)];
 /// How many figures a song draws, as many as [`BASS_FIGURES`] names.
 const FIGURE_COUNT: usize = 4;
 
-/// The figure each bar of the loop plays: two in turn, the statement and the
-/// answer each ending on a figure heard only there, as the tracks' lines
+/// The figure each bar of the loop plays: the statement and the answer share
+/// two in turn, and each ends on one heard only there, as the tracks' lines
 /// repeat a bar more the further back it lies, up to the statement.
 const BASS_FIGURES: [usize; GEN_LOOP_BARS] = [0, 1, 0, 2, 0, 1, 0, 3];
 
@@ -187,6 +187,9 @@ mod tests {
     use super::super::{DrumKind, Harmony, Score, compose, composed};
     use super::*;
     use crate::style::{HIPHOP, SLEEP, STYLES};
+
+    /// Well over what rounding puts between two readings of one time in a loop.
+    const ROUNDING_S: f32 = 1e-4;
 
     /// Each of a line's `notes`' 16th from the loop's start, which it lags by
     /// less than a 16th.
@@ -361,8 +364,11 @@ mod tests {
             };
             let own = variance(Spread::between(0.0, 1.0));
             let shared = variance(always(0.5));
+            // a variance read off n normal draws has a relative one of 2 / n,
+            // and the ratio of two such readings of one variance twice that
+            let ratio_sd = (2.0 * 2.0 / SHARE_SEEDS as f64).sqrt();
             assert!(
-                own > 1.5 * shared,
+                own > (1.0 + BAND_SIGMAS * ratio_sd) * shared,
                 "notes {starts}: the songs' shares vary by {own:.3}, by {shared:.3} at one chance"
             );
         }
@@ -554,7 +560,6 @@ mod tests {
     /// by the kicks without one would follow them where the tracks' don't.
     #[test]
     fn a_bass_note_lands_behind_its_kick() {
-        const ROUNDING_S: f32 = 1e-4;
         let mut told_apart = false;
         for style in STYLES {
             let lag = style.writing.bass.lag;
@@ -710,7 +715,7 @@ mod tests {
             for (note, end) in s.bass.iter().zip(ends) {
                 let held = note.at + note.dur;
                 assert!(
-                    note.dur > 0.0 && (held - end).abs() < 1e-3,
+                    note.dur > 0.0 && (held - end).abs() < ROUNDING_S,
                     "{} seed {seed}: a note held to {held}s, not {end}s",
                     style.name
                 );
