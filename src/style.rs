@@ -152,9 +152,11 @@ pub(crate) static HIPHOP: Style = Style {
             on_kick_p: Spread::between(0.0, 0.6),
             off_kick_p: Spread::between(0.0, 0.2),
             tone_p: 0.3,
+            // brings its lines to its tracks' share (LOFI-BIBLE §3), which counts
+            // only the chords of two notes or more, and any chord tone that
+            // falls where a pickup would
             pickup_p: 0.05,
             lag: Spread::between(0.035, 0.05),
-            velocity: Spread::between(0.55, 0.75),
         },
         // each factor's span is as wide, assuming its scorecard row scales
         // with it, as the row's P25 to P75, and the voices are fitted so the
@@ -291,7 +293,6 @@ pub(crate) static SLEEP: Style = Style {
             // alone sometimes fall where a pickup would
             pickup_p: 0.0,
             lag: Spread::between(0.05, 0.07),
-            velocity: Spread::between(0.55, 0.75),
         },
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,

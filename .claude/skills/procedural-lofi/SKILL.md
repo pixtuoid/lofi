@@ -180,7 +180,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the piano's part (the left hand's shell, the right hand's reach) | `compose::piano`'s rules and consts; its fills: `style.rs` |
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums' part (kick figures, backbeat, hats, swing, lag) | `compose::drums`' consts; its shares and chances: `style.rs`'s `DrumPart`s |
-| the bass's part (figures, tones, pickups, register) | `compose::bass`' consts; its chances, lag and velocity: `style.rs`'s `BassPart`s |
+| the bass's part (figures, tones, pickups, register, velocity) | `compose::bass`' consts; its chances and lag: `style.rs`'s `BassPart`s |
 | room-tone crackle          | `synth::CRACKLE_POPS_PER_SEC` (one knob, both beds)      |
 | lane gains, mix level      | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | bed crossfade              | `stream::lanes::BED_CROSSFADE_S`                         |
