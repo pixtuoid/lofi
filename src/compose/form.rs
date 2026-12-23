@@ -294,8 +294,8 @@ impl Form {
         self.entry().is_some() || self.exit().is_some() || self.dip
     }
 
-    /// The form a band with no beat plays: its intro's lead with its comp, its
-    /// outro as drawn, its body whole, and no edge or dip. A body's rest and
+    /// The form a band with no beat plays: its intro's lead in, its outro as
+    /// drawn, its body whole, and no edge or dip. A body's rest and
     /// an edge move a groove; with no beat they thin a band already without its
     /// kit, which the judge's Empty takes heard as worse and the corpus as no
     /// closer (the figures are in the commit that made this rule). The
@@ -305,7 +305,7 @@ impl Form {
     pub(crate) fn beatless(mut self) -> Self {
         let [intro, body, _] = self.parts();
         for bar in &mut self.plays[intro] {
-            bar.set(Layer::Lead, bar.has(Layer::Comp));
+            bar.set(Layer::Lead, true);
         }
         for bar in &mut self.plays[body] {
             bar.layers = Plays::ALL.layers;
@@ -446,10 +446,6 @@ const HALF_PHRASE: usize = PHRASE_BARS / 2;
 /// it back so long (R11): none, half a phrase, or a phrase and more.
 const INTRO_BARS: [(usize, u32); 3] = [(0, 6), (HALF_PHRASE, 42), (PHRASE_BARS, 108)];
 
-/// Who plays an intro: the keys, or the pad alone. No stem holds the pad apart
-/// from the keys, so the counts are the archive.org corpus's (R11).
-const INTRO_KINDS: [(Plays, u32); 2] = [(Plays::KEYS, 27), (Plays::BED, 7)];
-
 /// How many bars after the kit the bass enters, each with the playlists'
 /// tracks whose bass does (R11).
 const BASS_ENTRIES: [(isize, u32); 3] = [
@@ -501,7 +497,7 @@ const DIP_P: f32 = 0.2;
 /// Where the lead enters.
 #[derive(Clone, Copy)]
 pub(crate) enum LeadEntry {
-    /// With the intro, where its keys play.
+    /// With the intro.
     Intro,
     /// This many bars into the body.
     Body(usize),
@@ -535,7 +531,6 @@ const HAND_KEPT_P: f32 = 0.5;
 pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let mut rng = Stage::Form.stream(seed);
     let intro_bars = kind(rng.unit(), &INTRO_BARS);
-    let intro_plays = kind(rng.unit(), &INTRO_KINDS);
     let entry = kind(rng.unit(), style.entries);
     let bass_entry = kind(rng.unit(), &BASS_ENTRIES);
     let phrases = kind(rng.unit(), style.phrases);
@@ -552,7 +547,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let hand_kept = chance(&mut rng, HAND_KEPT_P);
 
     let body = intro_bars..intro_bars + phrases * PHRASE_BARS;
-    let mut plays = vec![intro_plays; body.start];
+    let mut plays = vec![Plays::KEYS; body.start];
     plays.resize(body.end, Plays::ALL);
     let bass_at = body.start.saturating_add_signed(bass_entry);
     for (bar, plays) in plays.iter_mut().enumerate() {
@@ -783,8 +778,8 @@ mod tests {
 
     /// The lead enters on a line: with the intro, with the body, or half a
     /// phrase or a phrase into it, and after that it leaves only for the
-    /// rest's span. The comp plays the whole body, handed to its song's
-    /// second comp for that span, or from it to the song's end.
+    /// rest's span. The comp plays the whole intro and body, handed to its
+    /// song's second comp for that span, or from it to the song's end.
     #[test]
     fn the_lead_and_the_comp_move_on_the_bodys_lines() {
         let (mut with_intro, mut late, mut rests, mut handed, mut kept) = (0, 0, 0, 0, 0);
@@ -793,8 +788,8 @@ mod tests {
             let place = rest_bars(&form);
             let ends = [place.start + HALF_PHRASE, place.end];
             assert!(
-                body.clone().all(|bar| form.plays(bar).has(Layer::Comp)),
-                "the comp out of the body: {name}"
+                (0..body.end).all(|bar| form.plays(bar).has(Layer::Comp)),
+                "the comp out before the outro: {name}"
             );
             let sung = runs(&form, 0..form.bars(), |p| p.has(Layer::Lead));
             let enters = sung.first().expect("a lead sings").0;
@@ -853,20 +848,19 @@ mod tests {
         }
     }
 
-    /// A beatless intro's lead plays with its comp, whatever its entry held
-    /// out of it.
+    /// A beatless intro's lead plays, whatever its entry held out of it.
     #[test]
-    fn a_beatless_intros_lead_plays_with_its_comp() {
+    fn a_beatless_intros_lead_plays() {
         let mut held = 0;
         for (name, form) in forms() {
             let [intro, ..] = form.parts();
             let beatless = form.clone().beatless();
             for bar in intro {
                 let (drawn, beatless) = (form.plays(bar), beatless.plays(bar));
-                held += usize::from(drawn.has(Layer::Lead) != drawn.has(Layer::Comp));
+                held += usize::from(!drawn.has(Layer::Lead));
                 assert_eq!(
                     beatless.layers,
-                    drawn.with(Layer::Lead, drawn.has(Layer::Comp)).layers,
+                    drawn.with(Layer::Lead, true).layers,
                     "bar {bar}: {name}"
                 );
             }
@@ -897,6 +891,9 @@ mod tests {
     /// a style's median song sits inside its own.
     #[test]
     fn a_styles_median_song_is_laid_out_as_its_playlists_are() {
+        // 22 songs in a thousand of sleep's part its median from the next share
+        // of kit up, over its band: four of this many songs' own standard errors
+        const MEDIAN_SONGS: u64 = 8192;
         type Row = (&'static str, [f64; 2]);
         let playlists: [(&Style, [Row; 4]); 2] = [
             (
@@ -919,7 +916,7 @@ mod tests {
             ),
         ];
         for (style, rows) in playlists {
-            let songs: Vec<[f64; 4]> = (0..FORMS)
+            let songs: Vec<[f64; 4]> = (0..MEDIAN_SONGS)
                 .map(|seed| {
                     let (form, bar_s) = (
                         arrange(seed, &style.writing.form),
@@ -968,7 +965,7 @@ mod tests {
         assert_eq!(h, FORM_GOLDEN, "{h:#018x}");
     }
 
-    const FORM_GOLDEN: u64 = 0xee5f_d4de_fcb9_cc52;
+    const FORM_GOLDEN: u64 = 0xf3aa_575b_3093_f362;
 
     #[test]
     fn a_form_prints_its_parts() {

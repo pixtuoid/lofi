@@ -289,11 +289,10 @@ mod tests {
     #[test]
     fn a_call_at_frame_0_picks_the_song_and_bounds_its_calls() {
         let (day, night) = (Controls::default(), Controls::default().with_daylight(0.0));
-        let (seed, night_len) = (5, song_len(5, 0, night));
-        assert!(
-            song_len(seed, 0, day) < night_len,
-            "seed 5's night song is no longer"
-        );
+        let seed = (0..)
+            .find(|&seed| song_len(seed, 0, day) < song_len(seed, 0, night))
+            .expect("a seed whose night song is the longer");
+        let night_len = song_len(seed, 0, night);
         // the last of the frame-0 calls wins, as before any latch
         let late = [(0, day), (0, night), (night_len - 1, night)];
         assert_eq!(song(seed, 0, day, &late), song(seed, 0, night, &late[2..]));
