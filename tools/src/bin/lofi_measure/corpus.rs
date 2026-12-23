@@ -1,6 +1,6 @@
 //! The reference corpus a take's spectrum is read against, and the axes it
 //! was read on: moving one means reading [`CORPUS`] again, with
-//! `lofi_measure --corpus DIR`.
+//! `lofi_measure --corpus REFS/hiphop`.
 
 /// The share bands' inner edges in Hz; the first is the sub band's.
 pub(crate) const BAND_EDGES_HZ: [f64; 8] =
@@ -20,6 +20,11 @@ pub(crate) struct Axes {
     pub(crate) ltas_bands_per_octave: f64,
     pub(crate) sample_rate: u32,
 }
+
+/// The manifest of the tracks [`CORPUS`] was read from, by its sha256.
+#[cfg(test)]
+pub(crate) const MANIFEST: &str =
+    "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0";
 
 /// What [`CORPUS`] was read on.
 #[cfg(test)]

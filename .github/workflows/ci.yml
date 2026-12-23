@@ -98,7 +98,7 @@ jobs:
       - *alsa
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          tools: just uv aqua:nextest-rs/nextest/cargo-nextest
+          tools: just python uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
       # On a Mac alone: the skill's locks hold no other platform's packages,
       # and render.sh locks by macOS's lockf(1). A lock bump is measured before
