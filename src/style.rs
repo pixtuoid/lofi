@@ -6,7 +6,7 @@
 use std::fmt;
 
 use crate::compose::{
-    BassPart, CompPart, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle, HatFigure,
+    BassPart, CompPart, Degree, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle, HatFigure,
     Instrument, KeysPart, Kit, Lane, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
     Writing,
 };
@@ -77,7 +77,18 @@ const HIPHOP_KEYS: KeysPart = KeysPart {
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     writing: Writing {
-        harmony: HarmonyStyle { major_share: 0.8 },
+        harmony: HarmonyStyle {
+            major_share: 0.8,
+            split_share: 0.4,
+            triad_p: |degree| match degree {
+                Degree::C => 0.78,
+                Degree::Dm => 0.37,
+                Degree::Em => 0.62,
+                Degree::F => 0.44,
+                Degree::G => 0.80,
+                Degree::Am => 0.57,
+            },
+        },
         bpm: Spread::between(70.0, 82.0),
         lead: LeadStyle {
             lo: 65,
@@ -222,19 +233,30 @@ pub(crate) static HIPHOP: Style = Style {
         bed: Bed::Free,
     },
     staging: [
-        [0.1376, 0.7424],
-        [1.0414, 0.5369],
-        [0.5689, 0.7984],
+        [0.1396, 0.7527],
+        [1.0464, 0.5359],
+        [0.5765, 0.7990],
         [0.5398, 0.5610],
         [3.2154, 0.5857],
-        [1.1600, 0.7798],
+        [1.1616, 0.7776],
     ],
 };
 
 pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     writing: Writing {
-        harmony: HarmonyStyle { major_share: 0.42 },
+        harmony: HarmonyStyle {
+            major_share: 0.42,
+            split_share: 0.2,
+            triad_p: |degree| match degree {
+                Degree::C => 0.67,
+                Degree::Dm => 0.27,
+                Degree::Em => 0.46,
+                Degree::F => 0.33,
+                Degree::G => 0.77,
+                Degree::Am => 0.39,
+            },
+        },
         // the slower half of the one card's `tempo bpm` quartiles before #93
         // split it by style; #93's step 3 fits SLEEP to its own playlist
         bpm: Spread::between(73.0, 77.0),
@@ -343,12 +365,12 @@ pub(crate) static SLEEP: Style = Style {
         bed: Bed::Breathing,
     },
     staging: [
-        [0.2049, 0.7833],
-        [1.1510, 0.5543],
-        [1.0453, 0.6983],
+        [0.2077, 0.7949],
+        [1.1598, 0.5507],
+        [1.047, 0.7063],
         [0.9768, 0.5434],
         [3.0836, 0.6021],
-        [1.1590, 0.7793],
+        [1.1587, 0.7786],
     ],
 };
 

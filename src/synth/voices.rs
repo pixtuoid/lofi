@@ -896,9 +896,9 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     buf
 }
 
-/// A pad's chord voice: how long a chord rings past its bar, its notes'
+/// A pad's chord voice: how long a chord rings past its hold, its notes'
 /// attack, each note's later by a step, their release, the 2nd and 3rd
-/// harmonics' weights, and the voice's gain.
+/// harmonics' weights, and the voice's gain at [`GAIN_NOTES`] notes.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ChordTone {
     pub(crate) ring_s: f32,
@@ -910,12 +910,19 @@ pub(crate) struct ChordTone {
     pub(crate) gain: f32,
 }
 
-/// One pad chord in `tone`, held through the bar and its ring.
-pub(super) fn chord(tone: ChordTone, chord: &[u8; 4], bar_s: f32, sr: u32) -> Vec<f32> {
+/// How many notes a [`ChordTone`]'s gain is set at: a chord's with its 7th.
+const GAIN_NOTES: f32 = 4.0;
+
+/// One pad chord in `tone`, its `notes` held `dur_s` and their ring, as loud
+/// however many they are: at equal power, as SuperCollider's `Splay` levels its
+/// channels by default ("maintain equal power, keeping overall loudness the
+/// same", <https://doc.sccode.org/Classes/Splay.html>).
+pub(super) fn chord(tone: ChordTone, notes: &[u8], dur_s: f32, sr: u32) -> Vec<f32> {
     let tau = std::f32::consts::TAU;
-    let nd = samples_at(bar_s + tone.ring_s, sr);
+    let nd = samples_at(dur_s + tone.ring_s, sr);
+    let gain = tone.gain * (GAIN_NOTES / notes.len() as f32).sqrt();
     let mut sig = vec![0.0f32; nd];
-    for (i, &m) in chord.iter().enumerate() {
+    for (i, &m) in notes.iter().enumerate() {
         let f = midi_freq(f32::from(m));
         let env = env_ar(
             nd,
@@ -928,7 +935,7 @@ pub(super) fn chord(tone: ChordTone, chord: &[u8; 4], bar_s: f32, sr: u32) -> Ve
             let partials = (tau * f * t).sin()
                 + tone.h2 * (tau * 2.0 * f * t).sin()
                 + tone.h3 * (tau * 3.0 * f * t).sin();
-            *slot += partials * env(j) * tone.gain;
+            *slot += partials * env(j) * gain;
         }
     }
     sig
@@ -1492,6 +1499,20 @@ mod tests {
             tail_ratio(&vib),
             tail_ratio(&kal)
         );
+    }
+
+    /// A triad whose notes each sounded as loud as a 7th chord's would play a
+    /// quieter pad: songs would part in loudness by their triads, and a song of
+    /// both kinds would step at each change.
+    #[test]
+    fn a_triad_sounds_as_loud_as_a_chord_with_its_7th() {
+        let notes = [48, 52, 55, 59];
+        for style in crate::style::STYLES {
+            let [triad, seventh] = [&notes[..3], &notes[..]]
+                .map(|notes| mean_square_db(&chord(style.sound.chord, notes, 2.0, SAMPLE_RATE)));
+            let step = triad - seventh;
+            assert!(step.abs() < AUDIBLE_STEP_DB, "{style:?}: {step:.2} dB");
+        }
     }
 
     /// Every voice that sounds a pitch, each pooled instrument, each style's

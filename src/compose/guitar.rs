@@ -1,5 +1,5 @@
-//! A guitar's comp part, written for its six strings: each bar's chord in a
-//! hand shape, the shapes chosen so the fretting hand moves least, and one
+//! A guitar's comp part, written for its six strings: each chord in a hand
+//! shape, the shapes chosen so the fretting hand moves least, and one
 //! figure a song keeps, strummed or picked, over every bar.
 //!
 //! The shapes' search and costs are Sakai, Segawa and Kitahara's, "Tablature
@@ -8,9 +8,11 @@
 //! paper" below), less its melody: a comp sounds none. [`shapes`] names the
 //! rules for a shape that are this crate's own.
 
+use std::ops::Range;
+
 use super::{
-    BEATS_PER_BAR, Chord, EIGHTHS_PER_BAR, GEN_LOOP_BARS, Note, OCTAVE, SIXTEENTH_BEATS,
-    STEPS_PER_BEAT, Spread, VOICING_FLOOR, chance, comp_onset, hold_until_restruck, shell_of,
+    BEATS_PER_BAR, Chord, EIGHTHS_PER_BAR, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
+    STEPS_PER_BEAT, Span, Spread, VOICING_FLOOR, chance, comp_onset, hold_until_restruck,
 };
 use crate::dsp::NoiseStream;
 
@@ -47,8 +49,8 @@ pub(super) const TOP_FRET: u8 = 14;
 /// three frets".
 const HAND_SPAN: u8 = 3;
 
-/// The fewest strings a shape sounds: the root, and the chord's third and
-/// seventh, which say which chord it is.
+/// The fewest strings a shape sounds: the root, the third, and the 7th or, in
+/// a triad, one tone more.
 const FEWEST_STRINGS: usize = 3;
 
 /// The most strings a shape sounds: the paper's emission cost rules out all
@@ -115,16 +117,17 @@ fn fingered(shape: &Shape) -> bool {
 /// §2.2, §2.3): the chord's root lowest, every other note one of its tones
 /// over it, and its stopped frets within [`HAND_SPAN`] of each other. By this
 /// crate's own (opinion): no pitch on two strings, which the paper asks of a
-/// shape of two notes (its §2.2.1); its third and seventh sounding, the keys'
-/// [`shell_of`], so the chord's quality is heard; its frets [`fingered`]; the
-/// strings it sounds adjacent, so a strum crosses none it leaves silent; and
-/// its root at or over [`VOICING_FLOOR`], where the keys' chords start, since
-/// LOFI-BIBLE R7 keeps the bass line's register for the bass alone. The floor
-/// also keeps every two of its notes over R7's low interval limits.
+/// shape of two notes (its §2.2.1); its third sounding, and its 7th where the
+/// chord has one, so the chord's quality is heard; its frets [`fingered`];
+/// the strings it sounds adjacent, so a strum crosses none it leaves silent;
+/// and its root at or over [`VOICING_FLOOR`], where the keys' chords start,
+/// since LOFI-BIBLE R7 keeps the bass line's register for the bass alone. The
+/// floor also keeps every two of its notes over R7's low interval limits.
 fn shapes(chord: &Chord) -> Vec<Shape> {
-    let tones = chord.notes.map(|n| n % OCTAVE);
-    let (third, seventh) = shell_of(chord);
-    let quality = [third % OCTAVE, seventh % OCTAVE];
+    let tones = chord.pcs();
+    let quality: Vec<u8> = ([Some(chord.third), chord.seventh].into_iter().flatten())
+        .map(|interval| (chord.root_pc + interval) % OCTAVE)
+        .collect();
     let mut out = Vec::new();
     for low in 0..STRINGS {
         let at_floor = |&fret: &u8| pitch(low, fret) >= VOICING_FLOOR;
@@ -149,8 +152,8 @@ fn grow(
     shape: &mut Shape,
     held: &mut Vec<u8>,
     string: usize,
-    tones: &[u8; 4],
-    quality: &[u8; 2],
+    tones: &[u8],
+    quality: &[u8],
     out: &mut Vec<Shape>,
 ) {
     if held.len() >= FEWEST_STRINGS
@@ -207,8 +210,8 @@ fn move_cost(from: &Shape, to: &Shape) -> f32 {
 /// Each chord's shape, the sequence of least cost: the paper's Viterbi
 /// search over its initial, transition and emission costs. A tie keeps the
 /// shape [`shapes`] lists first.
-fn hand(chords: &[Chord]) -> Vec<Shape> {
-    let states: Vec<Vec<Shape>> = chords.iter().map(shapes).collect();
+fn hand<'a>(chords: impl IntoIterator<Item = &'a Chord>) -> Vec<Shape> {
+    let states: Vec<Vec<Shape>> = chords.into_iter().map(shapes).collect();
     let (first, rest) = states.split_first().expect("a loop has bars");
     let mut cost: Vec<f32> = first.iter().map(|s| start(s) + emission(s)).collect();
     let mut back: Vec<Vec<usize>> = Vec::new();
@@ -283,9 +286,24 @@ struct Figure {
 }
 
 impl Figure {
-    /// Whether the stroke on `slot` is a pair's second, which swing delays.
-    fn swung(&self, slot: usize) -> bool {
-        slot % self.pair == self.pair / 2
+    /// Whether the stroke on `step` is a pair's second, which swing delays.
+    fn swung(&self, step: usize) -> bool {
+        step % self.pair == self.pair / 2
+    }
+
+    /// The strokes in a chord's `steps`, each with its sixteenth: the
+    /// figure's there, and a downstroke on the first, if the figure rests on
+    /// it, so a hand that changes shape inside a bar is heard to.
+    fn strokes_in(&self, steps: &Range<usize>) -> Vec<(usize, Stroke)> {
+        let bar = steps.start - steps.start % SIXTEENTHS_PER_BAR;
+        let mut strokes: Vec<_> = (self.strokes.iter())
+            .map(|&(slot, stroke)| (bar + slot, stroke))
+            .filter(|(step, _)| steps.contains(step))
+            .collect();
+        if strokes.first().is_none_or(|&(step, _)| step != steps.start) {
+            strokes.insert(0, (steps.start, Stroke::Down));
+        }
+        strokes
     }
 }
 
@@ -325,34 +343,22 @@ fn picked(rng: &mut NoiseStream, picks: Spread) -> Figure {
 }
 
 impl GuitarPart {
-    /// The part over each bar's chord.
-    pub(super) fn write(
-        self,
-        rng: &mut NoiseStream,
-        bars: &[Chord; GEN_LOOP_BARS],
-        beat_s: f32,
-    ) -> Vec<Note> {
-        let hand = hand(bars);
+    /// The part over each of the loop's chords.
+    pub(super) fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
+        let hand = hand(spans.iter().map(|span| &span.chord));
         let figure = if chance(rng, self.strum_share) {
             strummed(rng, self.strums)
         } else {
             picked(rng, self.picks)
         };
-        let bar_s = beat_s * BEATS_PER_BAR;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let eighth = 2.0 * sixteenth;
         let mut out = Vec::new();
-        for (bar, shape) in hand.iter().enumerate() {
-            let start = bar as f32 * bar_s;
+        for (Span { steps, .. }, shape) in spans.iter().zip(&hand) {
             let strings = sounding(shape);
             let mut notes: Vec<Note> = Vec::new();
-            for &(slot, stroke) in &figure.strokes {
-                let at = comp_onset(
-                    rng,
-                    start + slot as f32 * sixteenth,
-                    figure.swung(slot),
-                    eighth,
-                );
+            for (step, stroke) in figure.strokes_in(steps) {
+                let at = comp_onset(rng, step as f32 * sixteenth, figure.swung(step), eighth);
                 let vel = self.velocity.draw(rng);
                 let mut strike = |at, (_, midi): (usize, u8), vel| {
                     notes.push(Note {
@@ -385,10 +391,9 @@ impl GuitarPart {
                 }
             }
             // a string rings until it is struck again or the hand leaves the
-            // shape for the next bar's; a shape sounds no pitch twice, so a
+            // shape for the next chord's; a shape sounds no pitch twice, so a
             // pitch is its string
-            let end = start + bar_s;
-            hold_until_restruck(&mut notes, end);
+            hold_until_restruck(&mut notes, steps.end as f32 * sixteenth);
             out.extend(notes);
         }
         out
@@ -397,17 +402,9 @@ impl GuitarPart {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{
-        COMP_LAG, GEN_LOOP_BARS, MAJOR_LOOPS, MINOR_LOOPS, held_until_restruck, in_bar, muddy,
-    };
+    use super::super::harmony::{Degree, chords, loops, muddy};
+    use super::super::{COMP_LAG, Harmony, held_until_restruck, struck_in, struck_on};
     use super::*;
-
-    /// Every chord the grammars voice, in every key.
-    fn chords() -> impl Iterator<Item = Chord> {
-        (MAJOR_LOOPS.iter().chain(&MINOR_LOOPS))
-            .flat_map(|l| l.iter())
-            .flat_map(|degree| (0..OCTAVE).map(|key| degree.voiced(key)))
-    }
 
     /// A guitar finds a shape for every chord a song plays, each one the
     /// rules of [`shapes`] allow and a strum crosses whole.
@@ -416,8 +413,7 @@ mod tests {
         for chord in chords() {
             let found = shapes(&chord);
             assert!(!found.is_empty(), "{chord:?} has no shape");
-            let tones = chord.notes.map(|n| n % OCTAVE);
-            let (third, seventh) = shell_of(&chord);
+            let tones = chord.pcs();
             for shape in &found {
                 let notes: Vec<u8> = sounding(shape).iter().map(|s| s.1).collect();
                 let strings: Vec<usize> = sounding(shape).iter().map(|s| s.0).collect();
@@ -436,8 +432,9 @@ mod tests {
                     pcs.iter().all(|pc| tones.contains(pc)),
                     "{shape:?} off {chord:?}"
                 );
-                for tone in [third, seventh] {
-                    assert!(pcs.contains(&(tone % OCTAVE)), "{shape:?} lacks {tone}");
+                for tone in [Some(chord.third), chord.seventh].into_iter().flatten() {
+                    let pc = (chord.root_pc + tone) % OCTAVE;
+                    assert!(pcs.contains(&pc), "{shape:?} lacks {tone} of {chord:?}");
                 }
                 let stopped: Vec<u8> = shape.iter().flatten().copied().filter(|&f| f > 0).collect();
                 if let (Some(hi), Some(lo)) = (stopped.iter().max(), stopped.iter().min()) {
@@ -463,17 +460,33 @@ mod tests {
         }
     }
 
-    /// The shapes a guitarist reaches for first are among a chord's: the
-    /// open Cmaj7 (x32000), Fmaj7 (xx3210) and Dm7 (xx0211).
+    /// The shapes a guitarist reaches for first are among a chord's: the open
+    /// Cmaj7 (x32000), Fmaj7 (xx3210), Dm7 (xx0211), C (x32010) and Dm
+    /// (xx0231).
     #[test]
     fn a_chords_shapes_hold_its_open_shape() {
-        let c = super::super::C.voiced(0);
-        let f = super::super::F.voiced(0);
-        let d_min = super::super::D_MIN.voiced(0);
+        let (c, d_min) = (Degree::C, Degree::Dm);
         for (chord, shape) in [
-            (c, [None, Some(3), Some(2), Some(0), Some(0), Some(0)]),
-            (f, [None, None, Some(3), Some(2), Some(1), Some(0)]),
-            (d_min, [None, None, Some(0), Some(2), Some(1), Some(1)]),
+            (
+                c.chord(0, false),
+                [None, Some(3), Some(2), Some(0), Some(0), Some(0)],
+            ),
+            (
+                Degree::F.chord(0, false),
+                [None, None, Some(3), Some(2), Some(1), Some(0)],
+            ),
+            (
+                d_min.chord(0, false),
+                [None, None, Some(0), Some(2), Some(1), Some(1)],
+            ),
+            (
+                c.chord(0, true),
+                [None, Some(3), Some(2), Some(0), Some(1), Some(0)],
+            ),
+            (
+                d_min.chord(0, true),
+                [None, None, Some(0), Some(2), Some(3), Some(1)],
+            ),
         ] {
             assert!(shapes(&chord).contains(&shape), "{chord:?} lacks {shape:?}");
         }
@@ -503,28 +516,29 @@ mod tests {
         start(&hand[0]) + hand.iter().map(emission).sum::<f32>() + moves
     }
 
-    /// The hand is the least costly over a loop's first three chords, the
+    /// The hand is the least costly over every loop's first three chords, the
     /// fewest whose path is traced back more than one step: no three shapes
     /// for them cost less.
     #[test]
     fn the_hand_costs_least() {
-        for degrees in MAJOR_LOOPS.iter().chain(&MINOR_LOOPS) {
-            for key in [0, 5, 7] {
-                let chords = [0, 1, 2].map(|bar| degrees[bar % degrees.len()].voiced(key));
+        for degrees in loops().map(<[_]>::concat) {
+            for (key, triad) in [0, 5, 7].map(|key| [(key, true), (key, false)]).concat() {
+                let chords = [0, 1, 2].map(|i| degrees[i % degrees.len()].chord(key, triad));
                 let got = cost(&hand(&chords));
                 let [a, b, c] = chords.each_ref().map(shapes);
                 let least = (a.iter())
                     .flat_map(|x| b.iter().map(move |y| (x, y)))
                     .flat_map(|(x, y)| c.iter().map(move |z| cost(&[*x, *y, *z])))
                     .fold(f32::INFINITY, f32::min);
-                assert_eq!(got, least, "{degrees:?} in {key}");
+                assert_eq!(got, least, "{degrees:?} in {key}, triads {triad}");
             }
         }
     }
 
-    /// A strumming song's part, and a picking one's, over a loop.
-    fn part(strum: bool, seed: u64) -> (Vec<Note>, Vec<Shape>, f32) {
-        let harmony = super::super::harmony(
+    /// A strumming song's part, and a picking one's, over a loop: its notes,
+    /// its chords, the shape each is held in and its beat.
+    fn part(strum: bool, seed: u64) -> (Vec<Note>, Vec<Span>, Vec<Shape>, f32) {
+        let harmony = Harmony::draw(
             &mut NoiseStream::new(seed),
             &crate::style::HIPHOP.writing.harmony,
         );
@@ -535,32 +549,38 @@ mod tests {
             velocity: Spread::between(0.4, 0.7),
         };
         let beat_s = 60.0 / 75.0;
-        let bars = harmony.bars;
-        let notes = guitar.write(&mut NoiseStream::new(seed), &bars, beat_s);
-        (notes, hand(&bars), beat_s)
+        let spans = harmony.spans;
+        let notes = guitar.write(&mut NoiseStream::new(seed), &spans, beat_s);
+        let hand = hand(spans.iter().map(|span| &span.chord));
+        (notes, spans, hand, beat_s)
     }
 
-    /// A strum sounds its bar's whole shape, down low to high or up high to
-    /// low, a string every [`STRING_GAP`] of a beat, and each bar opens on a
-    /// downstroke.
+    /// A strum sounds its chord's whole shape, down low to high or up high to
+    /// low, a string every [`STRING_GAP`] of a beat, and each chord opens on a
+    /// downstroke on its first sixteenth.
     #[test]
     fn a_strum_crosses_its_shape_a_string_at_a_time() {
         for seed in 0..16 {
-            let (notes, hand, beat_s) = part(true, seed);
+            let (notes, spans, hand, beat_s) = part(true, seed);
             let gap = STRING_GAP * beat_s;
-            for (bar, shape) in hand.iter().enumerate() {
+            for (Span { steps, .. }, shape) in spans.iter().zip(&hand) {
                 let pitches: Vec<u8> = sounding(shape).iter().map(|s| s.1).collect();
-                let played = in_bar(&notes, bar, beat_s);
-                assert_eq!(played.len() % pitches.len(), 0, "seed {seed} bar {bar}");
+                let played = struck_in(&notes, steps, beat_s);
+                assert_eq!(played.len() % pitches.len(), 0, "seed {seed} {steps:?}");
+                let late = played[0].at - steps.start as f32 * beat_s * SIXTEENTH_BEATS;
+                assert!(
+                    late <= COMP_LAG.hi() + 1e-4,
+                    "seed {seed} {steps:?}: its first stroke {late}s late"
+                );
                 for (k, strum) in played.chunks(pitches.len()).enumerate() {
                     let got: Vec<u8> = strum.iter().map(|n| n.midi).collect();
                     let down = got == pitches;
                     let up = got.iter().rev().eq(pitches.iter());
                     assert!(
                         down || up,
-                        "seed {seed} bar {bar}: {got:?} over {pitches:?}"
+                        "seed {seed} {steps:?}: {got:?} over {pitches:?}"
                     );
-                    assert!(k > 0 || down, "seed {seed} bar {bar} opens on an upstroke");
+                    assert!(k > 0 || down, "seed {seed} {steps:?} opens on an upstroke");
                     for w in strum.windows(2) {
                         assert!(((w[1].at - w[0].at) - gap).abs() < 1e-4, "seed {seed}");
                     }
@@ -575,76 +595,81 @@ mod tests {
     #[test]
     fn a_picking_thumb_keeps_the_beat_on_the_bass_strings() {
         for seed in 0..16 {
-            let (notes, hand, beat_s) = part(false, seed);
-            for (bar, shape) in hand.iter().enumerate() {
+            let (notes, spans, hand, beat_s) = part(false, seed);
+            for (Span { steps, .. }, shape) in spans.iter().zip(&hand) {
                 let strings: Vec<u8> = sounding(shape).iter().map(|s| s.1).collect();
-                let played = in_bar(&notes, bar, beat_s);
-                let bar_start = bar as f32 * beat_s * BEATS_PER_BAR;
-                for beat in 0..BEATS_PER_BAR as usize {
-                    let on = bar_start + beat as f32 * beat_s;
-                    let thumb = played
-                        .iter()
-                        .find(|n| {
-                            (n.at - on - COMP_LAG.base) >= -1e-4 && n.at - on <= COMP_LAG.hi()
-                        })
-                        .unwrap_or_else(|| {
-                            panic!("seed {seed} bar {bar}: no thumb on beat {beat}")
-                        });
-                    assert_eq!(
-                        thumb.midi,
-                        strings[beat % THUMB_STRINGS],
-                        "seed {seed} bar {bar}"
-                    );
-                }
                 let bass = &strings[..THUMB_STRINGS];
-                let off_beat = played.iter().filter(|n| {
-                    let beats = (n.at - bar_start) / beat_s;
-                    beats - beats.floor() > SIXTEENTH_BEATS / 2.0
-                });
-                for n in off_beat {
-                    assert!(
-                        !bass.contains(&n.midi),
-                        "seed {seed} bar {bar}: a finger on the bass"
-                    );
+                for n in struck_in(&notes, steps, beat_s) {
+                    let step = struck_on(&n, beat_s);
+                    let beat = step / STEPS_PER_BEAT;
+                    if step.is_multiple_of(STEPS_PER_BEAT) {
+                        assert_eq!(n.midi, bass[beat % THUMB_STRINGS], "seed {seed} {step}");
+                    } else {
+                        assert!(!bass.contains(&n.midi), "seed {seed} {step}: on the bass");
+                    }
                 }
+                let thumbs = (struck_in(&notes, steps, beat_s).iter())
+                    .filter(|n| bass.contains(&n.midi))
+                    .count();
+                assert_eq!(
+                    thumbs,
+                    steps.len() / STEPS_PER_BEAT,
+                    "seed {seed} {steps:?}"
+                );
             }
         }
     }
 
-    /// A string rings until it is struck again or its bar ends, where the
-    /// hand moves to the next bar's shape.
+    /// A string rings until it is struck again or its chord ends, where the
+    /// hand moves to the next one's shape.
     #[test]
-    fn a_string_rings_until_struck_again_or_its_bar_ends() {
+    fn a_string_rings_until_struck_again_or_its_chord_ends() {
         for strum in [true, false] {
             for seed in 0..16 {
-                let (notes, _, beat_s) = part(strum, seed);
-                for bar in 0..GEN_LOOP_BARS {
-                    let played = in_bar(&notes, bar, beat_s);
-                    let end = (bar + 1) as f32 * beat_s * BEATS_PER_BAR;
-                    assert!(held_until_restruck(&played, end), "seed {seed} bar {bar}");
+                let (notes, spans, _, beat_s) = part(strum, seed);
+                for Span { steps, .. } in &spans {
+                    let played = struck_in(&notes, steps, beat_s);
+                    let end = steps.end as f32 * beat_s * SIXTEENTH_BEATS;
+                    assert!(held_until_restruck(&played, end), "seed {seed} {steps:?}");
                 }
             }
         }
     }
 
-    /// A song keeps its figure: every bar strikes on the same sixteenths.
+    /// A song keeps its figure: every bar strikes on the same sixteenths, but
+    /// for a chord's first, where it changes inside a bar.
     #[test]
     fn a_song_keeps_its_figure_every_bar() {
+        let mut added = 0;
         for strum in [true, false] {
-            for seed in 0..16 {
-                let (notes, hand, beat_s) = part(strum, seed);
-                let sixteenth = beat_s * SIXTEENTH_BEATS;
-                let slots = |bar: usize| -> Vec<usize> {
-                    let start = bar as f32 * beat_s * BEATS_PER_BAR;
-                    let size = if strum { sounding(&hand[bar]).len() } else { 1 };
-                    (in_bar(&notes, bar, beat_s).chunks(size))
-                        .map(|stroke| ((stroke[0].at - start) / sixteenth) as usize)
-                        .collect()
-                };
-                for bar in 1..GEN_LOOP_BARS {
-                    assert_eq!(slots(bar), slots(0), "seed {seed} bar {bar}");
+            for seed in 0..64 {
+                let (notes, spans, _, beat_s) = part(strum, seed);
+                // the first bar's strokes, and where its chords change
+                let mut figure: Option<(Vec<usize>, Vec<usize>)> = None;
+                for bar in spans.chunk_by(|a, b| {
+                    a.steps.start / SIXTEENTHS_PER_BAR == b.steps.start / SIXTEENTHS_PER_BAR
+                }) {
+                    let first = bar[0].steps.start;
+                    let at = first..first + SIXTEENTHS_PER_BAR;
+                    let struck: Vec<usize> = at
+                        .filter(|&step| !struck_in(&notes, &(step..step + 1), beat_s).is_empty())
+                        .map(|step| step - first)
+                        .collect();
+                    let changes: Vec<usize> = bar.iter().map(|s| s.steps.start - first).collect();
+                    let (figure, its_changes) =
+                        figure.get_or_insert_with(|| (struck.clone(), changes.clone()));
+                    let apart: Vec<usize> = (0..SIXTEENTHS_PER_BAR)
+                        .filter(|slot| struck.contains(slot) != figure.contains(slot))
+                        .collect();
+                    added += apart.len();
+                    assert!(
+                        (apart.iter()).all(|s| changes.contains(s) || its_changes.contains(s))
+                            && changes.iter().all(|change| struck.contains(change)),
+                        "seed {seed} bar at {first}: {struck:?}, not {figure:?}"
+                    );
                 }
             }
         }
+        assert!(added > 0, "no figure rested where a chord changed");
     }
 }

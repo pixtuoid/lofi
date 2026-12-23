@@ -4,7 +4,7 @@ use super::recipe::{Bed, PadTone, Part, Recipe, part};
 use super::voices::{chord, drum_hit};
 use super::{NoteVoice, SR, n_samples, place, samples_at};
 use crate::compose::kicks;
-use crate::compose::{Chair, Hit, Kit, Lane, Note, Score};
+use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, gain_of_db, lowpass, white_noise_gain};
 
 /// Scales `buf` to peak at `peak`, and returns the gain it applied.
@@ -220,17 +220,17 @@ fn brighten(buf: &mut [f32]) -> f32 {
     normalize(buf, pre_peak.max(1e-6))
 }
 
-/// A pad in `tone` over `loop_bars` bars `bar_s` long, `bar` giving each
-/// bar's sound.
+/// A pad in `tone` over the loop its `chords` fill, `voice` giving the sound
+/// of each by its index.
 pub(super) fn pad_core(
     tone: PadTone,
-    bar_s: f32,
-    loop_bars: usize,
-    bar: impl Fn(usize) -> Vec<f32>,
+    chords: &[HeldChord],
+    voice: impl Fn(usize) -> Vec<f32>,
 ) -> Staged {
-    let mut buf = vec![0.0f32; n_samples(bar_s * loop_bars as f32)];
-    for b in 0..loop_bars {
-        place(&mut buf, &bar(b), b as f32 * bar_s, 1.0);
+    let loop_s = chords.last().map_or(0.0, |last| last.at + last.dur);
+    let mut buf = vec![0.0f32; n_samples(loop_s)];
+    for (i, chord) in chords.iter().enumerate() {
+        place(&mut buf, &voice(i), chord.at, 1.0);
     }
     let mut buf = lowpass(&buf, tone.cutoff_hz);
     for (i, v) in buf.iter_mut().enumerate() {
@@ -306,17 +306,13 @@ pub fn staged_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Staged {
 }
 
 /// `part` through its whole-lane core, over a loop `loop_s` long unless the
-/// part sets its own length (a pad its chords' bars, a free bed its own):
+/// part sets its own length (a pad its chords', a free bed its own):
 /// what [`render_lane`] brightens, and the frozen takes' parts.
 pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -> Staged {
     match *part {
         // the generated night pad renders NO baked sub — the bass lane owns that register
-        Part::Chords {
-            chords,
-            bar_s,
-            sound,
-        } => pad_core(sound.pad, bar_s, chords.len(), |bar| {
-            chord(sound.chord, &chords[bar], bar_s, SAMPLE_RATE)
+        Part::Chords { chords, sound } => pad_core(sound.pad, chords, |i| {
+            chord(sound.chord, &chords[i].notes, chords[i].dur, SAMPLE_RATE)
         }),
         Part::Notes {
             events,
@@ -398,10 +394,10 @@ mod tests {
     /// loop grows.
     #[test]
     fn a_pad_renders_the_bars_its_chords_hold() {
-        let (chords, bar_s) = ([score::chord_at_bar(0); 2], 2.0);
+        let bar_s = 2.0;
+        let chords = super::super::frozen::a_bar_each([score::chord_at_bar(0); 2], bar_s);
         let pad = Part::Chords {
             chords: &chords,
-            bar_s,
             sound: &HIPHOP.sound,
         };
         let staged = render_part(&pad, 8.0 * bar_s, &mut NoiseStream::new(0));

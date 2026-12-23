@@ -1042,6 +1042,8 @@ pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
@@ -1571,17 +1573,20 @@ mod tests {
     }
 
     #[test]
-    fn a_songs_bars_start_where_its_pad_strikes_each_chord() {
+    fn a_songs_pad_strikes_a_chord_on_every_bar() {
         let pad = Lane::ALL.iter().position(|&lane| lane == Lane::Pad);
         for (seed, controls) in [
             (1, Controls::default()),
             (2, Controls::default().with_daylight(0.0)),
         ] {
             let song = Song::new(seed, 0, controls, SAMPLE_RATE).at_levels(UNITY);
-            let strikes: Vec<usize> = pad
+            // a bar split between chords strikes one inside it too
+            let strikes: BTreeSet<usize> = pad
                 .map(|i| song.cues[i].order.iter().map(|cue| cue.at).collect())
                 .unwrap_or_default();
-            assert_eq!(bar_frames(seed, 0, controls), strikes, "seed {seed}");
+            for (bar, at) in bar_frames(seed, 0, controls).into_iter().enumerate() {
+                assert!(strikes.contains(&at), "seed {seed}: no chord on bar {bar}");
+            }
         }
     }
 
@@ -1817,7 +1822,7 @@ mod tests {
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x18dc_bdb6_fc73_0bdd;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0xdaee_6f6d_13b0_6245;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {
@@ -2209,20 +2214,24 @@ mod tests {
         }
     }
 
-    /// A kick off the bar line, where no chord lands to mask the dip.
+    /// A kick more than a beat from every chord's start, where the pad's
+    /// attack would mask the dip.
     #[test]
     fn a_sidechained_lane_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
         let mut song = plain_song(0, 0, Controls::default(), sr).at_levels(UNITY);
         let pad = index(Lane::Pad);
-        let bar = samples_at(song.score.bar_s(), sr);
+        let beat = samples_at(song.score.beat_s(), sr);
+        let chords: Vec<usize> = (song.score.chords.iter())
+            .map(|chord| samples_at(chord.at, sr))
+            .collect();
         let (window, phrase) = (
             samples_at(0.03, sr),
             samples_at(song.score.phrase_secs(), sr),
         );
         let kicks: Vec<usize> = (song.score.kicks())
             .map(|at| samples_at(at, sr))
-            .filter(|&kick| kick < phrase && kick % bar > bar / 4 && bar - kick % bar > bar / 4)
+            .filter(|&kick| kick < phrase && chords.iter().all(|&at| kick.abs_diff(at) > beat))
             .collect();
         assert!(!kicks.is_empty());
         let end = kicks[kicks.len() - 1] + 2 * window;
@@ -2617,7 +2626,7 @@ mod tests {
     fn seeds_sounding_every_instrument(c: Controls) -> Vec<u64> {
         let first = |seed| song_score(seed, 0, c);
         let pools = first(0);
-        let mut unheard: std::collections::BTreeSet<(&str, &str)> = (pools
+        let mut unheard: BTreeSet<(&str, &str)> = (pools
             .lead_pool_names()
             .into_iter()
             .map(|name| ("lead", name)))
