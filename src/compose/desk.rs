@@ -258,11 +258,13 @@ impl WrittenSong {
     /// Lead notes held into a chord they rub on.
     fn lead_rubbed(&self, found: &mut Found) {
         let line = self.line();
-        for chord in &self.chords {
-            let (start, pcs) = (chord.steps.start, chord.name.pcs());
+        for struck in self.chords.chunk_by(|chord, next| chord.name == next.name) {
+            let (chord, start) = (&struck[0], struck[0].steps.start);
+            let end = struck[struck.len() - 1].steps.end;
+            let pcs = chord.name.pcs();
             let rubs = |midi: u8| pcs.iter().any(|pc| (midi + OCTAVE - pc) % OCTAVE == 1);
             for note in &line {
-                let into = note.steps.end.min(chord.steps.end).saturating_sub(start);
+                let into = note.steps.end.min(end).saturating_sub(start);
                 if note.steps.start < start && into > MOST_RUBBED && rubs(note.midi) {
                     let (name, chord) = (
                         note.name(self.key.flats),
@@ -782,6 +784,14 @@ mod tests {
         // one struck on the chord is meant
         let on = song(&[("2--:4 A4", "0:6 F5"), ("lead 7-8 = 3", "")]);
         assert_eq!(on.faults(), [""; 0]);
+        // nor is a chord new where the pad strikes it again
+        let again = song(&[
+            ("pad 2: 0 E E3 G#3 B3", "pad 2: 0 Dmaj7 C#4 D3 F#3 A3"),
+            ("13 Cb5", "13:6 D5"),
+            ("2--:4 A4", "4--:4 A4"),
+            ("lead 7-8 = 3", ""),
+        ]);
+        assert_eq!(again.faults(), [""; 0]);
         // the next note ends it
         let cut = song(&[
             ("13 Cb5", "13:6 F5"),
