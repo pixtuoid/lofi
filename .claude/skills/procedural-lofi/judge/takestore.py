@@ -50,13 +50,14 @@ def run():
     # run's is told from a live one's, as Nix's garbage collector has it
     # (https://github.com/NixOS/nix/blob/81cffc5dd1b55151731b6733de8f933012ed7ace/src/libstore/gc.cc#L179-L230)
     with locked(ROOT / "lock"):
-        file = tempfile.NamedTemporaryFile(dir=ROOT, suffix=".run")
+        file = tempfile.NamedTemporaryFile(dir=ROOT, suffix=".run", delete=False)
         fcntl.flock(file, fcntl.LOCK_EX)
     os.environ[RUN_FILE] = file.name
     try:
         yield
     finally:
         del os.environ[RUN_FILE]
+        # unlocked now, so the next drop removes it, this run's or another's
         file.close()
         # a warning, as cargo's is
         # (https://github.com/rust-lang/cargo/blob/75508e48b607/src/workspace/gc.rs#L63-L73),
@@ -86,7 +87,8 @@ def use(entry):
 
 
 def _in_use():
-    """The names of the entries each run still going uses."""
+    """The names of the entries each run still going uses, once the files of
+    those that have ended are gone."""
     for path in ROOT.glob("*.run"):
         with path.open() as file:
             try:
@@ -125,7 +127,9 @@ if __name__ == "__main__":
     if command == "run":
         with run():
             status = subprocess.call(args)
-        sys.exit(status)
+        # a signal's number is negative here, and 128 more in a shell
+        # (https://docs.python.org/3/library/subprocess.html#subprocess.Popen.returncode)
+        sys.exit(status if status >= 0 else 128 - status)
     elif command == "directory":
         directory = ROOT / args[0]
         if not use(directory):

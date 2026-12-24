@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import takestore
-from record import written
+from record import locked, written
 
 LIMIT = 100_000
 
@@ -92,6 +92,22 @@ class Store(unittest.TestCase):
         command = [sys.executable, "-I", takestore.__file__, "run", "sh", "-c", f'[ -n "${takestore.RUN_FILE}" ] && exit 7']
         env = {**os.environ, "HOME": str(self.root)}
         self.assertEqual(subprocess.run(command, env=env).returncode, 7)
+
+    def test_a_command_killed_by_a_signal_exits_as_a_shell_says_it(self):
+        command = [sys.executable, "-I", takestore.__file__, "run", "sh", "-c", "kill -TERM $$"]
+        self.assertEqual(subprocess.run(command, env={**os.environ, "HOME": str(self.root)}).returncode, 143)
+
+    def test_a_runs_file_goes_only_under_the_lock_others_read_it_under(self):
+        there = []
+
+        def locking(path):
+            there.append(len(list(self.root.glob("*.run"))))
+            return locked(path)
+
+        with mock.patch("takestore.locked", locking):
+            self.ran()
+        self.assertEqual(there, [0, 1])
+        self.assertEqual(list(self.root.glob("*.run")), [])
 
     def test_the_scripts_that_start_themselves_in_a_run_tell_one_by_its_own_name(self):
         study = Path(takestore.__file__).parent.parent / "study"
