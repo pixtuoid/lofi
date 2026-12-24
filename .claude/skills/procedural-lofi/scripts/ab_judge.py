@@ -105,8 +105,9 @@ FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
 # a full scale of `lofi_audition`'s 16-bit takes, as `read` reads them
 FULL_SCALE_STEPS = 1 << 15
-# the cut to 16 bits takes under a step off a side's mono, so two cuts of one
-# sound part by under two
+# the cut to 16 bits takes under a step off a side's mono, so at the true gain
+# two cuts of one sound part by under two; `moved` fits its gain to the cuts,
+# which adds a little at the peaks (the commit that set this measures it)
 ROUNDING_STEPS = 2
 
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one

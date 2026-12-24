@@ -454,7 +454,7 @@ class Judging(unittest.TestCase):
         self.assertEqual(self.scored(), [False, False, True])
 
     def test_a_take_turned_down_is_unheard_though_its_loudness_leaves_out_what_it_counted(self):
-        noise = np.random.default_rng(0).standard_normal(SR) / 8
+        noise = np.random.default_rng(0).uniform(-0.25, 0.25, SR)
         tone = np.sin(2 * np.pi * BANDS_HZ[20] * np.arange(SR) / SR)
 
         def take(quiet):
