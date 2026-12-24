@@ -14,9 +14,7 @@ use super::shifter::Shifter;
 use super::widener::Widener;
 use super::{BLOCK, LANES};
 use crate::Controls;
-use crate::compose::{
-    Chair, Edge, Form, GEN_LOOP_BARS, HAT_JITTER_S, Layer, Score, arrange, compose,
-};
+use crate::compose::{Chair, Edge, Form, HAT_JITTER_S, Layer, Score, arrange, compose};
 use crate::compose::{Lane, kicks};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
 use crate::style::{HIPHOP, SLEEP, Style};
@@ -148,14 +146,8 @@ pub(crate) fn wet_lanes(seed: u64, k: u64, controls: Controls, frames: usize) ->
     lanes.into_iter().map(|(_, wet_lane)| wet_lane).collect()
 }
 
-/// The frame bar `k` of the endless tiling of a loop `loop_len` long starts
-/// on: each loop's bars, loop after loop.
-fn tiled(k: usize, bar_s: f32, loop_len: usize, sr: u32) -> usize {
-    (k / GEN_LOOP_BARS) * loop_len + bar_onset(k % GEN_LOOP_BARS, bar_s, sr)
-}
-
-/// The stretch of its loop's endless tiling a song plays: from its form's
-/// lead-in bar, as many bars as its form has.
+/// The stretch of its loop's endless tiling a song plays: from the bar its form
+/// starts on, as many bars as its form has.
 struct Window {
     /// Where the song starts in the tiling, and the tiling's loop length.
     start: usize,
@@ -174,7 +166,10 @@ impl Window {
     fn new(score: &Score, form: &Form, sr: u32) -> Self {
         let bar_s = score.bar_s();
         let loop_len = samples_at(score.loop_secs(), sr);
-        let tile = |bar: usize| tiled(form.lead_in() + bar, bar_s, loop_len, sr);
+        let tile = |bar: usize| {
+            let bar = form.starts_on() + bar;
+            (bar / score.loop_bars) * loop_len + bar_onset(bar % score.loop_bars, bar_s, sr)
+        };
         let start = tile(0);
         // a bar's line in the song, the end of the song past its last bar
         let at = |bar: usize| tile(bar) - start;
@@ -1312,7 +1307,7 @@ mod tests {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
                 let score = song_score(seed, 0, c);
                 let kicks: Vec<f32> = score.kicks().collect();
-                for bar in 0..GEN_LOOP_BARS {
+                for bar in 0..score.loop_bars {
                     let line = bar as f32 * score.bar_s();
                     // within a thirty-second of the line, or anticipating it
                     let first = (line - ANTICIPATION_S)..(line + score.beat_s() / 8.0);
@@ -2051,14 +2046,55 @@ mod tests {
     }
 
     #[test]
+    fn a_score_as_long_as_its_song_plays_each_note_once() {
+        let form = Form::plain();
+        for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
+            let score = Score {
+                loop_bars: form.bars(),
+                ..song_score(0, 0, c)
+            };
+            let song = Song::of(score.clone(), form.clone(), 0, c, SAMPLE_RATE);
+            let bar_s = score.bar_s();
+            let lines: Vec<usize> = (0..form.bars())
+                .map(|bar| bar_onset(bar, bar_s, SAMPLE_RATE))
+                .collect();
+            assert_eq!(song.window.bars, lines);
+            let len = samples_at(form.bars() as f32 * bar_s, SAMPLE_RATE);
+            assert_eq!(song.window.len, len);
+            for (lane, cues) in Lane::ALL.into_iter().zip(&song.cues) {
+                let mut written = part(&score, lane, Chair::First).onsets(SAMPLE_RATE);
+                written.sort_unstable();
+                let played: Vec<usize> = cues.order.iter().map(|cue| cue.at).collect();
+                assert_eq!(played, written, "{lane:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_song_starts_on_the_bar_its_form_names() {
+        let mut inside = 0;
+        for seed in 0..32 {
+            for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
+                let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
+                let first = song.cues[index(Lane::Pad)].order[0];
+                let chord_at = song.score.chords[first.event].at;
+                let bar = (chord_at / song.score.bar_s()).round() as usize;
+                assert_eq!((first.at, bar), (0, form.starts_on()), "seed {seed}");
+                inside += usize::from(form.starts_on() > 0);
+            }
+        }
+        assert!(inside > 0, "no song starts inside its loop");
+    }
+
+    #[test]
     fn a_note_past_the_last_line_never_plays() {
         let anticipation = samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let mut ending_mid_loop = 0;
         for seed in 0..32 {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
                 let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
-                ending_mid_loop +=
-                    usize::from(!(form.lead_in() + form.bars()).is_multiple_of(GEN_LOOP_BARS));
+                let ends = form.starts_on() + form.bars();
+                ending_mid_loop += usize::from(!ends.is_multiple_of(song.score.loop_bars));
                 for (lane, cues) in Lane::ALL.iter().zip(&song.cues) {
                     let late =
                         (cues.order.iter()).find(|cue| cue.at + anticipation >= song.window.len);

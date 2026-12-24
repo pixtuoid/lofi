@@ -178,10 +178,11 @@ impl Outro {
     }
 }
 
-/// One song's form: an intro, a body of whole phrases starting on loop bar 0,
-/// and an outro, each bar naming the layers and the comp that play in it.
+/// One song's form: an intro, a body of whole phrases and an outro, each bar
+/// naming the layers and the comp that play in it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Form {
+    starts_on: usize,
     intro: End,
     phrases: usize,
     outro: Outro,
@@ -191,8 +192,16 @@ pub struct Form {
 }
 
 impl Form {
-    fn new(intro: End, phrases: usize, outro: Outro, dip: bool, plays: Vec<Plays>) -> Self {
+    fn new(
+        starts_on: usize,
+        intro: End,
+        phrases: usize,
+        outro: Outro,
+        dip: bool,
+        plays: Vec<Plays>,
+    ) -> Self {
         let form = Self {
+            starts_on,
             intro,
             phrases,
             outro,
@@ -254,10 +263,9 @@ impl Form {
         self.outro == Outro::RingOut
     }
 
-    /// The loop bar the song starts on: the intro ends where the loop does, so
-    /// the body's first beat is the loop's.
-    pub(crate) fn lead_in(&self) -> usize {
-        (GEN_LOOP_BARS - self.intro() % GEN_LOOP_BARS) % GEN_LOOP_BARS
+    /// The bar of its score the song starts on.
+    pub(crate) fn starts_on(&self) -> usize {
+        self.starts_on
     }
 
     /// What song bar `bar` plays.
@@ -322,6 +330,7 @@ impl Form {
     pub(crate) fn plain() -> Self {
         let plays = vec![Plays::ALL; PLAIN_PHRASES * PHRASE_BARS];
         Self::new(
+            0,
             End::new(0, None),
             PLAIN_PHRASES,
             Outro::Ends(End::new(0, None)),
@@ -573,7 +582,10 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
             bar.chair = Chair::Second;
         }
     }
-    Form::new(End::new(intro_bars, intro_edge), phrases, outro, dip, plays)
+    // the intro ends where the loop does, so the body's first beat is the loop's
+    let starts_on = (GEN_LOOP_BARS - intro_bars % GEN_LOOP_BARS) % GEN_LOOP_BARS;
+    let intro = End::new(intro_bars, intro_edge);
+    Form::new(starts_on, intro, phrases, outro, dip, plays)
 }
 
 #[cfg(test)]
@@ -637,7 +649,7 @@ mod tests {
     fn every_form_is_well_formed() {
         for (name, form) in forms() {
             assert_eq!(
-                (form.lead_in() + form.intro()) % GEN_LOOP_BARS,
+                (form.starts_on() + form.intro()) % GEN_LOOP_BARS,
                 0,
                 "body off loop bar 0: {name}"
             );
