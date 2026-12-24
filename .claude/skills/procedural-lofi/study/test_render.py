@@ -158,9 +158,9 @@ class Judged(Tree):
         self.judges = self.root / "judges"
         self.env |= {"JUDGES": str(self.judges), "JUDGE_LET": str(self.let), "JUDGE_SAYS": "verdict: PASS"}
 
-    def judging(self, out, **env):
-        """`ab.sh` over the tree's head, into the OUT `out`."""
-        args = ["bash", AB, self.tree, self.root / "refs", self.root / out]
+    def judging(self, out, *commits, **env):
+        """`ab.sh` over the tree's head, or over `commits`, into the OUT `out`."""
+        args = ["bash", AB, self.tree, self.root / "refs", self.root / out, *commits]
         process = subprocess.Popen(args, env={**self.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
         self.addCleanup(self.killed, process)
         return process
@@ -177,6 +177,15 @@ class Judged(Tree):
         self.committed()
         said, _ = self.judging("out", JUDGE_SAYS="\n".join(before + left_out + after)).communicate(timeout=SOON_S)
         self.assertEqual(said.splitlines()[1:], before + after)
+
+    def test_two_commits_named_are_judged_in_place_of_the_head_and_its_base(self):
+        for _ in range(3):
+            self.committed()
+        self.passes(self.judging("out", "HEAD~2", "HEAD~1"))
+        (work,) = (self.root / "out").iterdir()
+        for side, commit in (("base", "HEAD~2"), ("cand", "HEAD~1")):
+            sha = subprocess.run(["git", "-C", self.tree, "rev-parse", commit], check=True, env=self.env, capture_output=True, text=True).stdout
+            self.assertEqual((work / side / "COMMIT").read_text(), sha)
 
     def held_bytes(self):
         """What the takes under the root hold, each file once however many

@@ -89,7 +89,7 @@ impl Lane {
 /// `CONTRIBUTING.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Instrument {
-    /// The velocity-keyed EP (the ratified night/day-take Rhodes).
+    /// An electric piano, its 2nd harmonic keyed to the velocity.
     EpVel,
     /// Plucked-string lead ("nylon" family).
     Pluck,
