@@ -862,6 +862,14 @@ bass 4-10 = 3
     }
 
     #[test]
+    fn a_dip_takes_any_bar_of_the_body_but_its_last() {
+        for bar in [3, 9] {
+            let song = read(&SONG.replace("dip 4", &format!("dip {bar}")));
+            assert_eq!(song.form().dip(), Some(bar - 1));
+        }
+    }
+
+    #[test]
     fn a_bar_reads_as_written() {
         let song = read(SONG);
         let chord = |steps, notes: &[u8]| WrittenChord {
