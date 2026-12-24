@@ -1,5 +1,5 @@
-"""What a track's spectrum doesn't show: stereo, transients, drum weight
-and swing, the same way for a reference and for a take.
+"""What a track's spectrum doesn't show: stereo, transients, drum weight,
+swing and loudness range, the same way for a reference and for a take.
 
 usage: timbre.py OUT.json FILE...   in the judge's venv
 """
@@ -55,8 +55,7 @@ def features(path):
     y, _ = librosa.load(path, sr=SR, mono=False)
     if y.ndim == 1:
         y = np.stack([y, y])
-    # how far a song's level moves, its soft opening and ending with it, which
-    # the cut below would take off
+    # before the cut below, which would take off a song's soft opening and ending
     out = {"loudness_range_lu": pyloudnorm.Meter(SR).loudness_range(y.T)}
     # the fades aren't the track's sound
     edge = int(EDGE_S * SR)
