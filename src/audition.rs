@@ -42,7 +42,8 @@ use crate::{Controls, Frame, Performance};
 ///
 /// # Errors
 ///
-/// If a line of it doesn't read or doesn't fit the rest, or it lacks one.
+/// If a line of it doesn't read or doesn't fit the rest, a stroke may start too
+/// late to sound, or it lacks a line.
 pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Fault>> {
     WrittenSong::read(song_style(controls), text)
 }
