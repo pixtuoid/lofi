@@ -9,10 +9,9 @@ from collections import namedtuple
 sys.dont_write_bytecode = True
 
 # lofi_audition's unshuffled names, gen_<group>_<tier, sweep start or solo
-# lane>_<style>_<seed, or song>.wav: a song's name starts with a letter, or one
-# called 002 would pair with seed 2's take. A --shuffle run draws its own
-# take_XX order, so equal names there would pair two takes
-NAME = re.compile(r"gen_(?P<group>[a-z]+)_(?P<mix>[a-z]+)_(?P<style>[a-z]+)_(\d+|[a-z][a-z0-9-]*)\.wav")
+# lane>_<style>_<seed>.wav: a --shuffle run draws its own take_XX order, so
+# equal names there would pair two takes
+NAME = re.compile(r"gen_(?P<group>[a-z]+)_(?P<mix>[a-z]+)_(?P<style>[a-z]+)_\d+\.wav")
 
 
 def take_of(name):

@@ -339,7 +339,7 @@ class Judging(unittest.TestCase):
         self.run_judge()
         self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], "UNCHANGED")
         # the pairs stay the same, so a verdict kept under them alone answers
-        shutil.copyfile(self.batch / "base" / self.NAMES[0], gone.with_name("gen_hiphop_busy_hiphop_slow-rain.wav"))
+        shutil.copyfile(self.batch / "base" / self.NAMES[0], gone.with_name("gen_hiphop_busy_hiphop_999.wav"))
         self.run_judge()
         self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], "UNPAIRED")
 

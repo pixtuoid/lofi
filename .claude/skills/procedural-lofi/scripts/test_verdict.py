@@ -107,8 +107,8 @@ class Verdicts(unittest.TestCase):
         self.assertIsNone(exit_message(result))
 
     def test_a_batch_whose_sides_each_lack_the_others_takes_never_passes(self):
-        # songs in place of seeds leave no pair of theirs, so the pairs left
-        # read as nothing changed
+        # takes in place of others leave no pair of theirs, so the pairs left
+        # can read as nothing changed
         for left in ([pair("sleep")], pairs("sleep", [1.0] * MIN_UNTIED), pairs("sleep", [1.0])):
             result = judged(left, HELD, True)
             self.assertEqual(result["overall"], "UNPAIRED")
