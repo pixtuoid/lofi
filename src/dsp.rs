@@ -440,8 +440,8 @@ pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
 /// of the power, weighed against the other bands'.
 ///
 /// In a [`shaped_noise_loop`], 0.2 and 0.1 play two thirds and one third of the
-/// power. Shares that sum to 1 play as [`band_energy_share`] measures them,
-/// less what that loop says a band loses.
+/// power. Shares that sum to 1 play about as [`band_energy_share`] measures
+/// them, and that loop says how nearly.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {
     lo_hz: f32,
@@ -504,9 +504,11 @@ const EDGE_SMOOTHING_HZ: f32 = 201.0 * SAMPLE_RATE as f32 / (1 << 19) as f32;
 ///
 /// It repeats without a click, and its loudest sample is at 1.0. The loop's
 /// frequencies lie `SAMPLE_RATE / n_pow2` Hz apart, up to half of
-/// `SAMPLE_RATE`. A band that none of them falls in plays nothing, and a loop
-/// left with no band to play is all zeros. Where two bands overlap, the later
-/// one holds, and the earlier loses the share it had there.
+/// `SAMPLE_RATE`, and a band plays its share to within what one of them
+/// carries. So a band one or two of them wide can play well over its share or
+/// well under it, and one that none falls in plays nothing. A loop left with no
+/// band to play is all zeros. Where two bands overlap, the later one holds, and
+/// the earlier loses the share it had there.
 ///
 /// In a loop of 4096 samples or more the steps between bands are smoothed, so a
 /// band that no other touches needs to be about 100 Hz wide to play nearly its
@@ -981,8 +983,11 @@ mod tests {
         for scale in [0.25, 0.5f32.powi(80)] {
             assert_eq!(play(&of(scale, scale / 2.0)), play(&of(1.0, 0.5)));
         }
+        let low_share = band_energy_share(&play(&of(0.2, 0.1)), 500.0, 2000.0);
+        assert!((low_share - 2.0 / 3.0).abs() < 0.05, "{low_share}");
         let [low, high] = of(0.5, 0.5);
-        let under = Band::new(1000.0, 4000.0, 0.01);
+        // at more a frequency than either band that comes after it
+        let under = Band::new(1000.0, 4000.0, 1.0);
         assert_eq!(play(&[under, low, high]), play(&[low, high]));
     }
 
