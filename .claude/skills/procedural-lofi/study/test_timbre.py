@@ -80,10 +80,10 @@ class Timbre(unittest.TestCase):
         self.assertAlmostEqual(self.read(mid + side, mid - side)["peak_rms_db"], want, places=1)
 
     def test_a_punch_and_a_swing_are_read_where_their_band_sounds(self):
-        # the low's top twentieth over its middle, the body's top tenth over its
-        # bottom one, either read otherwise were its silence counted; the loud by
-        # one edge of its band and the quiet by the other, so an edge moved over
-        # either moves the reading
+        # the low's `PUNCH_HI_PCT` over its `PUNCH_MID_PCT`, the body's
+        # `SWING_HI_PCT` over its `SWING_LO_PCT`, either read otherwise were its
+        # silence counted; the loud by one edge of its band and the quiet by the
+        # other, so an edge moved over either moves the reading
         low = stepped(*[None] * 6, *[(90, -9)] * 3, (56, 0))
         body = stepped(*[None] * 2, (1250, -12), *[(700, -6)] * 6, (400, 0))
         # what lies past each band's edges, loud where it would close both gaps

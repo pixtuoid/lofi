@@ -20,7 +20,8 @@ SECONDS = 40
 
 
 def tone(hz, power):
-    return 0.1 * np.sqrt(power) * np.sin(2 * np.pi * hz * np.arange(SECONDS * RATE) / RATE)
+    # quiet enough that every tone of a test summed stays under full scale
+    return 0.04 * np.sqrt(power) * np.sin(2 * np.pi * hz * np.arange(SECONDS * RATE) / RATE)
 
 
 def read(stem):
@@ -33,13 +34,16 @@ def read(stem):
 
 class BassTone(unittest.TestCase):
     def test_power_is_shared_by_where_its_partials_sit(self):
-        # a tone on each side of where the fundamentals and the overtones start and end
-        below, fundamentals, overtones, above = {25: 1}, {37: 1, 75: 4, 110: 2}, {150: 2, 1700: 3}, {2300: 3}
+        # a tone close on each side of every edge: of the bands whose share is
+        # read, of the fundamentals and of the overtones
+        below = {15: 2, 25: 1}
+        fundamentals = {35: 1, 40: 2, 50: 3, 57: 2, 67: 4, 85: 3, 95: 5, 118: 2}
+        overtones, above = {132: 2, 1950: 3}, {2050: 3}
         powers = below | fundamentals | overtones | above
         got = read(sum(tone(hz, power) for hz, power in powers.items()))
         total = sum(powers.values())
-        self.assertAlmostEqual(got["shares"]["20-45"], 100 * (powers[25] + powers[37]) / total, delta=0.2)
-        self.assertAlmostEqual(got["shares"]["62-90"], 100 * powers[75] / total, delta=0.2)
+        self.assertAlmostEqual(got["shares"]["20-45"], 100 * sum(powers[hz] for hz in (25, 35, 40)) / total, delta=0.2)
+        self.assertAlmostEqual(got["shares"]["62-90"], 100 * (powers[67] + powers[85]) / total, delta=0.2)
         self.assertAlmostEqual(got["centroid_hz"], sum(hz * power for hz, power in powers.items()) / total, delta=1)
         self.assertAlmostEqual(got["overtone_db"], 10 * np.log10(sum(overtones.values()) / sum(fundamentals.values())), delta=0.1)
         self.assertEqual(got["split_id"], "a split")

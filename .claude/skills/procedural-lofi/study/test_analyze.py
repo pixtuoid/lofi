@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The tests of `analyze.py` that need its venv: `test_analyze.py`, in the one
-`venv.sh` makes of `venvs/analyze`."""
+"""The tests of `analyze.py` and `lead.py` that need the analysis's venv:
+`test_analyze.py`, in the one `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
