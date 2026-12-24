@@ -626,9 +626,10 @@ mod tests {
         Controls::default().with_daylight(daylight)
     }
 
-    /// A tape's wow and flutter, for a chain outside a song.
+    /// A tape's wow and flutter, for a chain outside a song: off the whole
+    /// lanes' seed, so a tape that bends by theirs and not its song's strays.
     fn wow_flutter() -> WowFlutter {
-        WowFlutter::new(&mut NoiseStream::new(0))
+        WowFlutter::new(&mut NoiseStream::new(1))
     }
 
     /// `run`'s next `frames` frames, each lane's apart.
