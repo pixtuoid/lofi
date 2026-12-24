@@ -2286,7 +2286,8 @@ mod tests {
     #[test]
     fn a_closed_hat_is_short_and_clear_of_the_low_mids() {
         // the playlist's hats' fall and their level in the low mids, under
-        // their whole (the PR that set the hat holds them)
+        // their whole, as Logic Pro's split reads six of its tracks (the PR
+        // that set the hat holds them)
         const THEIR_FALL_S: f32 = 0.027;
         const THEIR_LOW_MIDS_DB: f32 = -27.5;
         const LOW_MIDS_HZ: (f32, f32) = (500.0, 1000.0);
