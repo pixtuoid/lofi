@@ -501,6 +501,11 @@ impl Spread {
         }
     }
 
+    /// The draw that is always `at`.
+    const fn only(at: f32) -> Self {
+        Self::between(at, at)
+    }
+
     /// The draw's top end.
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
@@ -513,6 +518,18 @@ impl Spread {
     /// `t`, delayed by a draw.
     fn after(self, t: f32, rng: &mut NoiseStream) -> f32 {
         t + self.base + self.span * rng.unit()
+    }
+}
+
+/// Where the sum of two draws may fall.
+impl std::ops::Add for Spread {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            base: self.base + other.base,
+            span: self.span + other.span,
+        }
     }
 }
 
