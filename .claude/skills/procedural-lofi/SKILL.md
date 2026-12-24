@@ -145,8 +145,9 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   fade in *unmuted* while the UI says muted. Put mute/volume on an atomic flag the audio
   thread reads, separate from the frame channel.
 - **Empty-room-uncanny.** A truly silent "idle" state feels broken, but a full bed under
-  nothing feels wrong too. Keep the register (don't octave-drop), voice harmonically, sparse
-  EP notes, and let the pad carry the quiet — don't drop to pure silence.
+  nothing feels wrong too. Keep the register (don't octave-drop), voice harmonically, and play
+  the chords' rhythm softly under a sparse lead (LOFI-BIBLE R11) — neither the pad alone nor
+  pure silence.
 
 ---
 
@@ -175,8 +176,8 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | Want to change…            | Edit (all in `compose.rs` unless noted)                  |
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
-| harmony vocabulary         | `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of `Degree`s)        |
-| a style's tempo, harmony lean (`major_share`), lead register and density, comping, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones and levels | `style.rs`: the `HIPHOP` / `SLEEP` records |
+| harmony vocabulary         | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
+| a style's tempo, harmony (`HarmonyStyle`: major, split bars, triads), lead register and density, comping, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones and levels | `style.rs`: the `HIPHOP` / `SLEEP` records |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
 | the guitar's part (hand shapes, strum, pick) | `compose::guitar`'s rules and consts; its strum share and chances: `style.rs` |
 | the piano's part (the left hand's shell, the right hand's reach) | `compose::piano`'s rules and consts; its fills: `style.rs` |

@@ -1020,6 +1020,8 @@ pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
     use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
@@ -1577,17 +1579,20 @@ mod tests {
     }
 
     #[test]
-    fn a_songs_bars_start_where_its_pad_strikes_each_chord() {
+    fn a_songs_pad_strikes_a_chord_on_every_bar() {
         let pad = Lane::ALL.iter().position(|&lane| lane == Lane::Pad);
         for (seed, controls) in [
             (1, Controls::default()),
             (2, Controls::default().with_daylight(0.0)),
         ] {
             let song = Song::new(seed, 0, controls, SAMPLE_RATE).at_levels(UNITY);
-            let strikes: Vec<usize> = pad
+            // a bar split between chords strikes one inside it too
+            let strikes: BTreeSet<usize> = pad
                 .map(|i| song.cues[i].order.iter().map(|cue| cue.at).collect())
                 .unwrap_or_default();
-            assert_eq!(bar_frames(seed, 0, controls), strikes, "seed {seed}");
+            for (bar, at) in bar_frames(seed, 0, controls).into_iter().enumerate() {
+                assert!(strikes.contains(&at), "seed {seed}: no chord on bar {bar}");
+            }
         }
     }
 
@@ -1726,7 +1731,7 @@ mod tests {
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x2a87_43ef_1ff5_9455;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0x0567_dcd7_bac3_1b89;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {
@@ -2066,74 +2071,73 @@ mod tests {
     }
 
     /// What lofi's tools take for a lane and its plate return at unity is the
-    /// song's own: each lane as the song plays it, and their returns at their
-    /// sends summing to the song's plate, the drums sounding or absent, as
-    /// the tools' tiers play them.
+    /// song's own, in the room the tools read it in: each lane as the song plays
+    /// it, and their returns at their sends summing to the song's plate.
     #[test]
     fn the_wet_lanes_returns_at_their_sends_sum_to_the_songs_plate() {
         let sr = SAMPLE_RATE;
-        let [empty, moderate, _] = TIER_INTENSITIES;
-        assert!(lane_gain(Lane::Drums, empty) == 0.0 && lane_gain(Lane::Drums, moderate) > 0.0);
-        for intensity in [empty, moderate] {
-            let c = Controls::default().with_intensity(intensity);
-            for seed in 0..4 {
-                let mut song = Song::new(seed, 0, c, sr);
-                let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
-                let (mut lanes, mut plate): ([Vec<f64>; LANES], Vec<f64>) = Default::default();
-                let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
-                while song.played < to {
-                    let n = BLOCK.min(to - song.played);
-                    buses.reset(n);
-                    song.play(&mut buses, &mut scratch, n);
-                    for (all, step) in lanes.iter_mut().zip(&buses.sums) {
-                        all.extend_from_slice(step);
-                    }
-                    plate.extend_from_slice(&buses.plates);
+        let c = Controls::default().with_intensity(TIER_INTENSITIES[0]);
+        for seed in 0..4 {
+            let mut song = Song::new(seed, 0, c, sr);
+            let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
+            let (mut lanes, mut plate): ([Vec<f64>; LANES], Vec<f64>) = Default::default();
+            let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
+            while song.played < to {
+                let n = BLOCK.min(to - song.played);
+                buses.reset(n);
+                song.play(&mut buses, &mut scratch, n);
+                for (all, step) in lanes.iter_mut().zip(&buses.sums) {
+                    all.extend_from_slice(step);
                 }
-                let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
-                assert!(peak > 0.0, "seed {seed}: a plate that sounds");
-                let mut summed = vec![0.0; to];
-                for lane in Lane::ALL {
-                    let Some(send) = plate::send(lane) else {
-                        continue;
-                    };
-                    let (dry, wet) = lane_and_return(seed, 0, c, lane, to);
-                    let played: Vec<f32> = lanes[index(lane)].iter().map(|&x| x as f32).collect();
-                    assert_eq!(
-                        dry,
-                        played,
-                        "seed {seed}: {} as the song plays it",
-                        lane.name()
-                    );
-                    for (sum, x) in summed.iter_mut().zip(wet) {
-                        *sum += send * f64::from(x);
-                    }
+                plate.extend_from_slice(&buses.plates);
+            }
+            let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+            assert!(peak > 0.0, "seed {seed}: a plate that sounds");
+            let mut summed = vec![0.0; to];
+            for lane in Lane::ALL {
+                let Some(send) = plate::send(lane) else {
+                    continue;
+                };
+                let (dry, wet) = lane_and_return(seed, 0, c, lane, to);
+                let played: Vec<f32> = lanes[index(lane)].iter().map(|&x| x as f32).collect();
+                assert_eq!(
+                    dry,
+                    played,
+                    "seed {seed}: {} as the song plays it",
+                    lane.name()
+                );
+                for (sum, x) in summed.iter_mut().zip(wet) {
+                    *sum += send * f64::from(x);
                 }
-                // each return the tools hear is rounded to f32
-                for (n, (s, t)) in plate.iter().zip(&summed).enumerate() {
-                    assert!(
-                        (s - t).abs() < 1e-5 * peak,
-                        "intensity {intensity}, seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
-                    );
-                }
+            }
+            // each return the tools hear is rounded to f32
+            for (n, (s, t)) in plate.iter().zip(&summed).enumerate() {
+                assert!(
+                    (s - t).abs() < 1e-5 * peak,
+                    "seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
+                );
             }
         }
     }
 
-    /// A kick off the bar line, where no chord lands to mask the dip.
+    /// A kick more than a beat from every chord's start, where the pad's
+    /// attack would mask the dip.
     #[test]
     fn a_sidechained_lane_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
         let mut song = plain_song(0, 0, Controls::default(), sr).at_levels(UNITY);
         let pad = index(Lane::Pad);
-        let bar = samples_at(song.score.bar_s(), sr);
+        let beat = samples_at(song.score.beat_s(), sr);
+        let chords: Vec<usize> = (song.score.chords.iter())
+            .map(|chord| samples_at(chord.at, sr))
+            .collect();
         let (window, phrase) = (
             samples_at(0.03, sr),
             samples_at(song.score.phrase_secs(), sr),
         );
         let kicks: Vec<usize> = (song.score.kicks())
             .map(|at| samples_at(at, sr))
-            .filter(|&kick| kick < phrase && kick % bar > bar / 4 && bar - kick % bar > bar / 4)
+            .filter(|&kick| kick < phrase && chords.iter().all(|&at| kick.abs_diff(at) > beat))
             .collect();
         assert!(!kicks.is_empty());
         let end = kicks[kicks.len() - 1] + 2 * window;
@@ -2593,7 +2597,7 @@ mod tests {
     fn seeds_sounding_every_instrument(c: Controls) -> Vec<u64> {
         let first = |seed| song_score(seed, 0, c);
         let pools = first(0);
-        let mut unheard: std::collections::BTreeSet<(&str, &str)> = (pools
+        let mut unheard: BTreeSet<(&str, &str)> = (pools
             .lead_pool_names()
             .into_iter()
             .map(|name| ("lead", name)))

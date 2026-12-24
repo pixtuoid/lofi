@@ -28,8 +28,8 @@ pub struct Controls {
     /// that starts below [`DUSK`](Self::DUSK) is a sleepy one, any other a
     /// hip-hop one.
     pub daylight: f32,
-    /// 0 = an empty room … 1 = a busy one: at 0 the drums and the rhythm of
-    /// the chords are silent; above it they come in, louder as it rises.
+    /// 0 = an empty room … 1 = a busy one: at 0 the drums are silent and the
+    /// rhythm of the chords is at its softest, and both get louder as it rises.
     pub intensity: f32,
     /// 0 = dry … 1 = raining: the playing song grows darker and softer, its
     /// notes and its tempo kept. lofi plays no rain sound itself.
@@ -369,7 +369,7 @@ mod tests {
     fn the_intensity_anchors_play_their_tiers_lane_for_lane() {
         // `tier_gains`, each tier's lanes in `Lane::ALL` order
         let tiers: [(f32, [f32; Lane::ALL.len()]); 3] = [
-            (0.0, [0.75, 0.70, 0.0, 0.0, 0.78, 0.60]),
+            (0.0, [0.75, 0.70, 0.40, 0.0, 0.78, 0.60]),
             (0.5, [0.45, 0.50, 0.60, 0.65, 0.84, 0.70]),
             (1.0, [0.40, 0.55, 0.70, 0.80, 0.78, 0.75]),
         ];
@@ -846,7 +846,7 @@ mod tests {
     }
 
     #[test]
-    fn songs_vary_in_loudness_no_more_than_the_whole_lane_mix() {
+    fn songs_vary_in_loudness_within_the_whole_lane_mixs_bound() {
         let off: Vec<String> = (audition::WHOLE_LANE_LUFS_SD.iter())
             .filter_map(|&(intensity, daylight, whole_lane)| {
                 let c = Controls::default()

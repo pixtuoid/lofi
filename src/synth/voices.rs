@@ -74,8 +74,8 @@ struct Body {
 /// its body over its noise, for `len_s`, long enough that all but an open
 /// hat has fallen 35 dB where it ends (opinion). The snare's and the hats'
 /// levels give each piece the share of the kit's power the playlist's pieces
-/// hold, as Logic Pro's split reads six of its tracks (the PR that set them
-/// holds the measure).
+/// hold, as Logic Pro's split reads six of its tracks (the PRs that set them
+/// hold the measure).
 ///
 /// A hit, its body's ring and its noise's fall alike, rises as
 /// `1 - e^(-t / attack_s)`, with `attack_s` fitted to the recorded kit's hits
@@ -273,7 +273,7 @@ const HAT: Drum = Drum {
         lo_hz: 2200.0,
         hi_hz: 6000.0,
         order: 2,
-        level: 0.1275,
+        level: 0.1,
         decay: 68.0,
     },
 };
@@ -283,7 +283,7 @@ const HAT: Drum = Drum {
 const OPEN_HAT: Drum = Drum {
     len_s: 0.35,
     noise: Noise {
-        level: 0.16,
+        level: 0.126,
         decay: 9.0,
         ..HAT.noise
     },
@@ -897,7 +897,7 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     buf
 }
 
-/// A pad's chord voice: how long a chord rings past its bar, its notes'
+/// A pad's chord voice: how long a chord rings past its hold, its notes'
 /// attack, each note's later by a step, their release, and the 2nd and 3rd
 /// harmonics' weights.
 #[derive(Clone, Copy, Debug)]
@@ -910,12 +910,12 @@ pub(crate) struct ChordTone {
     pub(crate) h3: f32,
 }
 
-/// One pad chord in `tone`, held through the bar and its ring.
-pub(super) fn chord(tone: ChordTone, chord: &[u8; 4], bar_s: f32, sr: u32) -> Vec<f32> {
+/// One pad chord in `tone`, its `notes` held `dur_s` and their ring.
+pub(super) fn chord(tone: ChordTone, notes: &[u8], dur_s: f32, sr: u32) -> Vec<f32> {
     let tau = std::f32::consts::TAU;
-    let nd = samples_at(bar_s + tone.ring_s, sr);
+    let nd = samples_at(dur_s + tone.ring_s, sr);
     let mut sig = vec![0.0f32; nd];
-    for (i, &m) in chord.iter().enumerate() {
+    for (i, &m) in notes.iter().enumerate() {
         let f = midi_freq(f32::from(m));
         let env = env_ar(
             nd,
@@ -1568,6 +1568,21 @@ mod tests {
             tail_ratio(&vib),
             tail_ratio(&kal)
         );
+    }
+
+    /// A chord's notes each sound as loud whatever others it holds
+    /// ([`Gains`](super::super::recipe::Gains)), so a triad plays under a
+    /// chord with its 7th: evened, it read farther from hiphop's playlist
+    /// (#83).
+    #[test]
+    fn a_triad_sounds_under_a_chord_with_its_7th() {
+        let notes = [48, 52, 55, 59];
+        for style in crate::style::STYLES {
+            let [triad, seventh] = [&notes[..3], &notes[..]]
+                .map(|notes| mean_square_db(&chord(style.sound.chord, notes, 2.0, SAMPLE_RATE)));
+            let under = seventh - triad;
+            assert!(under > AUDIBLE_STEP_DB, "{style:?}: {under:.2} dB");
+        }
     }
 
     /// Every partial the EP, the pluck, the kalimba, the vibraphone and a pad's
@@ -2286,7 +2301,8 @@ mod tests {
     #[test]
     fn a_closed_hat_is_short_and_clear_of_the_low_mids() {
         // the playlist's hats' fall and their level in the low mids, under
-        // their whole (the PR that set the hat holds them)
+        // their whole, as Logic Pro's split reads six of its tracks (the PR
+        // that set the hat holds them)
         const THEIR_FALL_S: f32 = 0.027;
         const THEIR_LOW_MIDS_DB: f32 = -27.5;
         const LOW_MIDS_HZ: (f32, f32) = (500.0, 1000.0);
@@ -2317,8 +2333,7 @@ mod tests {
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
         let raise = (crate::style::STYLES.iter())
-            .filter_map(|style| style.writing.kit)
-            .map(|kit| kit.hat_band.hi())
+            .map(|style| style.writing.kit.hat_band.hi())
             .fold(1.0, f32::max);
         let Noise { lo_hz, hi_hz, .. } = HAT.noise;
         let center = (lo_hz * hi_hz).sqrt() * raise;

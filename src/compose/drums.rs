@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use super::{
     BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STATEMENT_BARS, STEPS_PER_BEAT, Spread, chance, kicks, kind, swing_delay,
+    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, chance, kicks, kind, swing_delay,
 };
 use crate::dsp::NoiseStream;
 
@@ -42,7 +42,7 @@ pub(crate) struct DrumPart {
 }
 
 /// An off-eighth's 16th of its beat.
-const OFF_EIGHTH: usize = STEPS_PER_BEAT / 2;
+const OFF_EIGHTH: usize = STEPS_PER_EIGHTH;
 
 /// What a song's hats strike in every bar.
 #[derive(Clone, Copy)]

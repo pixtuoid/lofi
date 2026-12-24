@@ -310,15 +310,15 @@ impl Batch {
                         tier: Tier::Empty,
                         ..at
                     };
-                    // the lead sings alone at empty, over no beat or comp
+                    // the lead's floor is counted at empty, where no beat covers it
                     let lead = Batch {
                         seeds: empty.floor_seeds(0, Score::lead_instrument_name),
                         ..empty
                     };
-                    // the comp plays in the working rooms, whose floor's
-                    // JUDGE_MIN_UNTIED seeds or more also carry a change to any
-                    // lane empty mutes. They start at POOL_SEEDS, past the songs
-                    // the lead's floor is counted over, so the style's group
+                    // the comp's is in the working rooms, where it is louder, and
+                    // its JUDGE_MIN_UNTIED seeds or more there also carry a change
+                    // to any lane empty mutes. They start at POOL_SEEDS, past the
+                    // songs the lead's floor is counted over, so the style's group
                     // holds each seed once: not at the lead's floor's end, which
                     // a lead's weight moves, renaming them all; and each seed is
                     // a run of its own, in its working_room
@@ -767,10 +767,10 @@ mod tests {
         assert!(Batch::from_flags(&["--style", "day"]).is_err());
     }
 
-    /// The lead sings alone at empty and the comp plays in the working rooms;
+    /// The lead's floor is counted at empty and the comp's in the working rooms;
     /// a sweep's take plays both, as many seeds as the part that needs more.
     #[test]
-    fn the_judge_batch_gives_every_instrument_the_floor_where_it_plays_and_no_more() {
+    fn the_judge_batch_gives_every_instrument_its_floor_and_no_more() {
         /// A part's name, the instrument a score draws for it, and its pool.
         type Part = (
             &'static str,

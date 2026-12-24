@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassPart, CompPart, Density, DrumPart, Edge, FormStyle, GuitarPart, HarmonyStyle, HatFigure,
-    Instrument, KeysPart, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread,
-    Voicing, Writing,
+    BassPart, CompPart, Degree, Density, DrumPart, Edge, FormStyle, GuitarPart, HarmonyStyle,
+    HatFigure, Instrument, KeysPart, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart,
+    Spread, Voicing, Writing,
 };
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
@@ -82,7 +82,18 @@ const HIPHOP_KEYS: KeysPart = KeysPart {
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     writing: Writing {
-        harmony: HarmonyStyle { major_share: 0.8 },
+        harmony: HarmonyStyle {
+            major_share: 0.8,
+            split_share: 0.4,
+            triad_p: |degree| match degree {
+                Degree::C => 0.72,
+                Degree::Dm => 0.20,
+                Degree::Em => 0.47,
+                Degree::F => 0.29,
+                Degree::G => 0.74,
+                Degree::Am => 0.42,
+            },
+        },
         bpm: Spread::between(62.0, 85.0),
         lead: LeadStyle {
             lo: 65,
@@ -163,18 +174,17 @@ pub(crate) static HIPHOP: Style = Style {
             pickup_p: 0.05,
             lag: Spread::between(0.035, 0.05),
         },
-        // each factor's span is as wide, assuming its scorecard row scales
-        // with it, as the row's P25 to P75 before the drums were read again on
-        // 2026-12-23 (LOFI-BIBLE's Drums), and the voices are fitted so the
-        // songs' median piece sits at the tracks' (the PRs that set the spans
-        // and the voices hold the measures)
-        kit: Some(Kit {
-            kick_fall: Spread::between(1.0, 1.57),
-            snare_fall: Spread::between(0.77, 1.36),
-            snare_band: Spread::between(0.68, 1.27),
-            hat_fall: Spread::between(0.63, 1.08),
-            hat_band: Spread::between(0.41, 1.32),
-        }),
+        // each span ends where our kit, read as its playlist's tracks are,
+        // reads their P25 and P75 (the PR that set the spans holds the
+        // measures), but for the hats' band, whose highest draw keeps its
+        // center under the drums' low-pass (`a_hat_sounds_under_the_drums_chain`)
+        kit: Kit {
+            kick_fall: Spread::between(1.06, 1.43),
+            snare_fall: Spread::between(0.63, 1.34),
+            snare_band: Spread::between(0.73, 1.1),
+            hat_fall: Spread::between(0.95, 1.71),
+            hat_band: Spread::between(0.84, 1.65),
+        },
         form: FormStyle {
             // its playlist's tracks, counted (LOFI-BIBLE R11)
             phrases: &[(3, 17), (4, 28), (5, 34), (6, 29)],
@@ -246,7 +256,13 @@ pub(crate) static HIPHOP: Style = Style {
 pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     writing: Writing {
-        harmony: HarmonyStyle { major_share: 0.42 },
+        harmony: HarmonyStyle {
+            major_share: 0.42,
+            split_share: 0.2,
+            // the reader misses too many of its playlist's 7ths to give a
+            // share (LOFI-BIBLE R1)
+            triad_p: |_| 0.0,
+        },
         bpm: Spread::between(73.0, 77.0),
         lead: LeadStyle {
             lo: 60,
@@ -304,8 +320,14 @@ pub(crate) static SLEEP: Style = Style {
             pickup_p: 0.0,
             lag: Spread::between(0.05, 0.07),
         },
-        // the voices' own kit: no spread is fitted to its tracks' kit yet
-        kit: None,
+        // set as hiphop's are
+        kit: Kit {
+            kick_fall: Spread::between(1.3, 1.61),
+            snare_fall: Spread::between(0.57, 0.98),
+            snare_band: Spread::between(0.76, 1.18),
+            hat_fall: Spread::between(0.76, 1.52),
+            hat_band: Spread::between(0.82, 1.65),
+        },
         form: FormStyle {
             // its playlist's tracks, counted (LOFI-BIBLE R11)
             phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],

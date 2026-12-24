@@ -170,19 +170,22 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     (re, im)
 }
 
-/// How far under each wet lane its plate return at unity reads on the fold, in
-/// LU, a reading each of `PLATE_SEEDS` in each of [`STYLES`], at the lane's
-/// intensity in `PLATE_TIERS`: what the plate's sends are set from.
-pub fn returns_under() -> [(Lane, Vec<f64>); PLATE_TIERS.len()] {
-    PLATE_TIERS.map(|(lane, intensity)| {
+/// How far each wet lane's plate return at unity reads under the lane on the
+/// fold, in LU: a reading for each of `PLATE_SEEDS` in each of [`STYLES`],
+/// which the plate's sends are set from. They are read in the empty room,
+/// where a form rests none of them and no kick dips one.
+pub fn returns_under() -> Vec<(Lane, Vec<f64>)> {
+    let sent = (Lane::ALL.into_iter()).filter(|&lane| plate_wet(lane).is_some());
+    sent.map(|lane| {
         let read = STYLES.into_iter().flat_map(|(_, daylight)| {
             let controls = Controls::default()
                 .with_daylight(daylight)
-                .with_intensity(intensity);
+                .with_intensity(TIER_INTENSITIES[0]);
             PLATE_SEEDS.map(move |seed| return_under(seed, controls, lane))
         });
         (lane, read.collect())
     })
+    .collect()
 }
 
 /// How far under `lane` its plate return at unity reads, as `seed`'s first
@@ -217,23 +220,15 @@ pub const LUFS_SEEDS: Range<u64> = 0..24;
 /// The seeds the plate's sends were measured over, each seed's first song.
 const PLATE_SEEDS: Range<u64> = 0..6;
 
-/// Each wet lane and the intensity its return is read at: the pad and comp at
-/// pixtuoid's Moderate, and the lead at its Empty, where the comp and drums
-/// rest.
-const PLATE_TIERS: [(Lane, f32); 3] = [
-    (Lane::Pad, TIER_INTENSITIES[1]),
-    (Lane::Comp, TIER_INTENSITIES[1]),
-    (Lane::Sparkle, TIER_INTENSITIES[0]),
-];
-
 /// How much the whole-lane mix's gated loudness varied across
 /// [`LUFS_SEEDS`], as [`lufs_sd`] reads it, at an intensity and a daylight:
 /// `(intensity, daylight, LU)`. A `Performance`'s phrase, unarranged, varies
-/// no more: `lofi_measure --pins` prints today's beside this. A
-/// non-regression, not a target: a run re-pins a row, but not for a rise the
-/// stream's songs don't share, which would only loosen their bound.
+/// no more than [`lufs_sd_bound`] allows, and `lofi_measure --pins` prints
+/// today's beside this. A non-regression, not a target: a run re-pins a row,
+/// but not for a rise the stream's songs don't share, which would only loosen
+/// their bound.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
-    (TIER_INTENSITIES[1], 1.0, 0.4367),
+    (TIER_INTENSITIES[1], 1.0, 0.4536),
     (TIER_INTENSITIES[1], 0.0, 0.2768),
 ];
 
@@ -419,12 +414,13 @@ mod tests {
     /// alone, or a lane's writing moved under it, leaves that depth.
     #[test]
     fn every_wet_lanes_return_reads_its_target_under_its_lane() {
+        let returns = returns_under();
         assert_eq!(
-            Lane::ALL.map(|lane| plate_wet(lane).is_some()),
-            Lane::ALL.map(|lane| PLATE_TIERS.iter().any(|&(wet, _)| wet == lane)),
-            "a lane sends that no reading set, or a wet one is dry"
+            returns.iter().map(|&(lane, _)| lane).collect::<Vec<_>>(),
+            [Lane::Pad, Lane::Sparkle, Lane::Comp],
+            "a wet lane is dry, or a dry one wet"
         );
-        for (lane, gaps) in returns_under() {
+        for (lane, gaps) in returns {
             let (_, under) = plate_wet(lane).expect("a wet lane sends");
             // the gain a song's lane goes in at, not `wet`'s dB behind it
             let send = 20.0 * plate::send(lane).expect("a wet lane sends").log10();

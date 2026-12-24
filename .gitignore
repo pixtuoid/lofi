@@ -1,4 +1,6 @@
 /target
+# what `just mutants` leaves (https://mutants.rs/mutants-out.html)
+/mutants.out*
 /.superpowers/
 /audio-demos/
 refs-lofigirl/

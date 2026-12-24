@@ -39,7 +39,7 @@ A song is made in [layers](README.md#how-a-song-is-made), and each has its place
 |---|---|
 | 1 · Instruments: how each one sounds, and how loud beside the others | `src/synth/voices.rs` |
 | 2 · Playing: the beat, the bass line, how the chords are played | `src/compose.rs`, and a file of its own in `src/compose/` for an instrument that has one |
-| 3 · Chords and melody | `src/compose.rs` |
+| 3 · Chords and melody | the chords: `src/compose/harmony.rs`; the melody: `src/compose.rs` |
 | 4 · The song: how it begins and ends, and who plays when | `src/compose/form.rs`, and what each style does its own way, under `form` in `src/style.rs` |
 | 5 · The style: tempo, which instruments, how much of each, and how loud the tune, the chords, the bass and the drums are | `src/style.rs` |
 | The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/` |
@@ -78,7 +78,7 @@ If your instrument is for the sleepy style, put `--style sleep` at the end of ev
    ```
 
 5. **Set how loud it is.** Pick a song whose `lead` is your instrument, and play it from `before` beside the same one from `after`. The tune should sit as well in the mix as it did. If it's too loud or too soft, multiply every number your function returns by a constant of its own, as `PIANO_LEVEL` does for the piano, then save the songs again with step 4's first command and listen again. Nothing else evens it out. If you aren't sure, leave it as it is and tell us.
-6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do: `every_seed_composes_the_score_it_did`, because some songs now choose your instrument, and `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. If `songs_vary_in_loudness_no_more_than_the_whole_lane_mix` fails, your instrument plays much louder or softer than the others, so go back to step 5.
+6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do: `every_seed_composes_the_score_it_did`, because some songs now choose your instrument, and `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. If `songs_vary_in_loudness_within_the_whole_lane_mixs_bound` fails, your instrument plays much louder or softer than the others, so go back to step 5.
 
 ### If it plays the chords
 
