@@ -161,7 +161,7 @@ lead kalimba
 comp guitar
 hats 80 40
 kick-late 5
-kit kick 100, snare 100 100, hat 100 100
+kit kick 110, snare 100 100, hat 100 100
 intro 0
 outro 0
 bars 1
