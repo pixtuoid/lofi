@@ -187,10 +187,9 @@ class Judged(Tree):
         self.assertNotEqual(process.returncode, 0)
         self.assertFalse(self.renders.exists())
 
-    def test_two_commits_named_are_judged_whatever_the_tree_holds(self):
-        for _ in range(2):
+    def test_two_commits_named_are_judged_in_place_of_the_head_and_its_base(self):
+        for _ in range(3):
             self.committed()
-        (self.tree / "edited").touch()
         self.passes(self.judging("out", "HEAD~2", "HEAD~1"))
         (work,) = (self.root / "out").iterdir()
         for side, commit in (("base", "HEAD~2"), ("cand", "HEAD~1")):
