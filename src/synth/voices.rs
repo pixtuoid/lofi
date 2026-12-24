@@ -897,7 +897,7 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     buf
 }
 
-/// A pad's chord voice: how long a chord rings past its bar, its notes'
+/// A pad's chord voice: how long a chord rings past its hold, its notes'
 /// attack, each note's later by a step, their release, and the 2nd and 3rd
 /// harmonics' weights.
 #[derive(Clone, Copy, Debug)]
@@ -910,12 +910,12 @@ pub(crate) struct ChordTone {
     pub(crate) h3: f32,
 }
 
-/// One pad chord in `tone`, held through the bar and its ring.
-pub(super) fn chord(tone: ChordTone, chord: &[u8; 4], bar_s: f32, sr: u32) -> Vec<f32> {
+/// One pad chord in `tone`, its `notes` held `dur_s` and their ring.
+pub(super) fn chord(tone: ChordTone, notes: &[u8], dur_s: f32, sr: u32) -> Vec<f32> {
     let tau = std::f32::consts::TAU;
-    let nd = samples_at(bar_s + tone.ring_s, sr);
+    let nd = samples_at(dur_s + tone.ring_s, sr);
     let mut sig = vec![0.0f32; nd];
-    for (i, &m) in chord.iter().enumerate() {
+    for (i, &m) in notes.iter().enumerate() {
         let f = midi_freq(f32::from(m));
         let env = env_ar(
             nd,
@@ -1568,6 +1568,21 @@ mod tests {
             tail_ratio(&vib),
             tail_ratio(&kal)
         );
+    }
+
+    /// A chord's notes each sound as loud whatever others it holds
+    /// ([`Gains`](super::super::recipe::Gains)), so a triad plays under a
+    /// chord with its 7th: evened, it read farther from hiphop's playlist
+    /// (#83).
+    #[test]
+    fn a_triad_sounds_under_a_chord_with_its_7th() {
+        let notes = [48, 52, 55, 59];
+        for style in crate::style::STYLES {
+            let [triad, seventh] = [&notes[..3], &notes[..]]
+                .map(|notes| mean_square_db(&chord(style.sound.chord, notes, 2.0, SAMPLE_RATE)));
+            let under = seventh - triad;
+            assert!(under > AUDIBLE_STEP_DB, "{style:?}: {under:.2} dB");
+        }
     }
 
     /// Every partial the EP, the pluck, the kalimba, the vibraphone and a pad's

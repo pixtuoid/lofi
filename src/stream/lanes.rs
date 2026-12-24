@@ -1079,6 +1079,42 @@ mod tests {
         assert!(off.is_empty(), "the tape's pitch strays: {off:#?}");
     }
 
+    /// A pad's level swells by its tone's depth once each turn of its rate: up
+    /// a quarter of the way through, down three quarters.
+    #[test]
+    fn a_pads_tape_swells_at_its_rate_and_depth() {
+        const WINDOW_S: f32 = 0.2;
+        // too quiet for the drive to flatten the swell
+        const PEAK: f64 = 1e-3;
+        // opinion: how much of the depth it may miss by
+        const WITHIN: f64 = 0.1;
+        let mut off = Vec::new();
+        for style in crate::style::STYLES {
+            let tone = style.sound.pad;
+            let at = |turns: f32| samples_at(turns / tone.swell_hz, SAMPLE_RATE);
+            let mut buf: Vec<f64> = (0..at(1.0))
+                .map(|n| PEAK * (TAU * 440.0 * n as f64 / f64::from(SAMPLE_RATE)).sin())
+                .collect();
+            tape(style, Lane::Pad, controls(style)).process(&mut buf);
+            let window = samples_at(WINDOW_S, SAMPLE_RATE);
+            let level = |turns: f32| {
+                let heard = &buf[at(turns) - window / 2..][..window];
+                heard.iter().map(|x| x * x).sum::<f64>().sqrt()
+            };
+            let depth = f64::from(tone.swell_depth);
+            for (turns, want) in [(0.25, 1.0 + depth), (0.75, 1.0 - depth)] {
+                let got = level(turns) / level(0.5);
+                // a silent tape reads NaN, which the bound alone doesn't fail
+                if !got.is_finite() || (got - want).abs() >= WITHIN * depth {
+                    off.push(format!(
+                        "{style:?}, {turns} of a turn in: {got:.4}, not {want:.4}"
+                    ));
+                }
+            }
+        }
+        assert!(off.is_empty(), "the pad's swell strays: {off:#?}");
+    }
+
     #[test]
     fn the_song_clock_keeps_its_precision_past_2_24_frames() {
         // 2²⁴ frames is f32's last exact integer, under three minutes at 96 kHz
