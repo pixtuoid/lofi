@@ -241,7 +241,9 @@ impl Plate {
         }
     }
 
-    /// One frame's return, before the high-pass, `x` sent in.
+    /// One frame's return, before the high-pass, `x` sent in. Every lattice
+    /// passes `-g` at once where Fig. 1's passes `+g`: the judge dissented
+    /// from the figure's signs in every group (#295).
     fn step(&mut self, x: f64) -> [f64; 2] {
         #[cfg(test)]
         let kick = |line: TankLine| -> f64 {
@@ -275,7 +277,7 @@ impl Plate {
         let (decay, dd2) = (self.decay, self.decay_diffusion_2);
         for (h, half) in self.halves.iter_mut().enumerate() {
             let fed = x + decay * leaving[1 - h];
-            // "note sign": decay diffusion 1's lattice is negated
+            // "note sign": negated against the other lattices, as in Fig. 1
             let a =
                 (half.diffuser_1).step_stretched(fed, -DECAY_DIFFUSION_1, self.excursion * lfo[h]);
             half.delay_1.push(flush(a) + kicks[h][0]);
@@ -427,7 +429,7 @@ mod tests {
                 "side {side} answers before frame {start}"
             );
             // a lattice passes `-g` at once and `1 - g²` its length later, and
-            // the half's own `+g` at once: each sign the opposite of Fig. 1's
+            // the half's own `+g` at once
             let at_once = lattices.iter().map(|&(_, g)| -g).product::<f64>();
             let echoes = lattices.map(|(len, g)| (scaled(len, sr), at_once / -g * (1.0 - g * g)));
             for (after, want) in std::iter::once((0, at_once)).chain(echoes) {
@@ -474,14 +476,22 @@ mod tests {
         for (half, line) in [(0, TankLine::LeftDiffuser2), (1, TankLine::RightDiffuser2)] {
             let mut plate = Plate::new(sr);
             plate.impulse_into = Some(line);
-            // what a lattice stores leaves it its length later at `1 - g²`,
-            // for the half's last delay, which output `half` taps last
+            // what a lattice stores leaves it at once at `-g` and its length
+            // later at `1 - g²`, for the half's last delay, which output
+            // `half` taps last
             let (_, back, sign) = plate.taps[half][6];
-            let at = scaled(HALVES[half][2], sr) + back;
-            let raw: Vec<f64> = (0..=at).map(|_| plate.step(0.0)[half]).collect();
+            let len = scaled(HALVES[half][2], sr);
+            let raw: Vec<f64> = (0..=len + back).map(|_| plate.step(0.0)[half]).collect();
             // "decay + 0.15, floor = 0.25, ceiling = 0.50"
             let g = (plate.decay + 0.15).clamp(0.25, 0.5);
-            assert_eq!(raw[at], TAP_GAIN * sign * (1.0 - g * g), "half {half}");
+            for (after, want) in [(0, -g), (len, 1.0 - g * g)] {
+                let got = raw[after + back];
+                assert_eq!(
+                    got,
+                    TAP_GAIN * sign * want,
+                    "half {half}, {after} frames in"
+                );
+            }
         }
     }
 

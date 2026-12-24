@@ -127,4 +127,4 @@ What happens next:
 - We start the checks on your first pull request, and an automated review on every one. You can disagree with the review: say why, and we'll read it.
 - If you changed the sound, we compare it with the playlists we learn from and post what we find. You can't run that part yourself, because those recordings aren't ours to share. A person's ear has the last word.
 
-[AGENTS.md](AGENTS.md) has the rules the code follows. It is written for coding agents, so if you use one, tell it to read that file and this one first. Its rules about the code are the same for all of us, and the ones about reviews, the merge queue and the Roadmap are ours to follow.
+[AGENTS.md](AGENTS.md) has the rules the code follows. It is written for coding agents, so if you use one, tell it to read that file and this one first. Its rules about the code are the same for all of us, and the ones about reviews, forks, the merge queue and the Roadmap are ours to follow.
