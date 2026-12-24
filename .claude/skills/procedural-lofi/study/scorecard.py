@@ -34,6 +34,10 @@ every pair of our takes: a style whose songs vary as its playlist's do sits
 where the tracks' pairs do. The chords they are compared by are read with the
 bass in them, so a bass off a chord's root reads as another chord.
 
+A row that reads a chord's kind, `chords apart %` among them, parts the tracks
+from our takes even where the two play the same: the reader takes many of the
+tracks' 7ths for triads and few of our takes' (LOFI-BIBLE R1).
+
 The judge's FAD reads a mono fold, so the side rows are the card's alone. That
 it reads harmony poorly is opinion, from #65's factor runs.
 """
@@ -179,9 +183,6 @@ def figures_apart(a, b):
 # whole song's, then two songs', whose `read` is an `Apart`
 LAYERS = [
     ("1 harmony", [
-        # the reader takes many of the tracks' 7ths for triads and few of our
-        # takes' (LOFI-BIBLE R1), so a row that reads a chord's kind, `chords
-        # apart %` among them, parts the two even where they play the same
         ("triads %", STUDY, quality_share(*TRIADS)),
         ("maj7 %", STUDY, quality_share("maj7", "maj9")),
         ("min7 %", STUDY, quality_share("min7", "min9")),
