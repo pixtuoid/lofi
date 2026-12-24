@@ -1,8 +1,6 @@
 // One short D sits on the bar line and tips: a step down onto C#, and in the answer a step
 // up onto E. Each time a short note tips back, until the D is where the tune lands and stays.
 
-// ---- pad: hands still; it opens upward for the long middle stretch
-
 key D major
 tempo 77
 swing none
@@ -15,6 +13,7 @@ intro 8
 outro 4
 bars 36
 
+// ---- pad: hands still; it opens upward for the last stretch before the outro
 pad 1: 0 D D3 F#3 A3 D4
 pad 2: 0 F#m7 E3 F#3 A3 C#4
 pad 3: 0 Gmaj7 D3 F#3 B3 D4
@@ -46,7 +45,6 @@ kick 13-16 = 9
 kick 21-24 = 13
 kick 25-32 = 21
 
-// ---- lead
 // the figure, then its answer, which stops on C#, one step short of home
 lead 13: 14-:2 D5
 lead 14: 0:5 C#5 | 6-:2 C#5 | 8+:3 F#5 | 11:3 E5 | 14-:2 C#5
@@ -111,7 +109,6 @@ comp 34: 0:9 E3 A3 C#4
 comp 35: 0:6 F#3 B3 D4 | 6-:2 E4 | 8-:5 F#4
 comp 36: 0:16 D3 A3 F#4 | 8--:8 A4
 
-// ---- bass
 bass 9: 0+:9 D2 | 10:5 A1
 bass 10: 0:9 F#1 | 10-:5 F#1
 bass 11: 0:9 G1 | 10-:5 D2

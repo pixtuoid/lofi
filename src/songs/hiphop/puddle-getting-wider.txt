@@ -1,6 +1,6 @@
 // A note waits over the bar line; the chord changes under it, it is struck again and jumps, lands a step
-// back, drops, and steps up to where it waited. The jump widens: a fourth (18), a fifth (23), a sixth (30),
-// an octave (46); then it dries up: a fifth (55), a fourth (58), a third (62).
+// back, drops, and steps up to where it waited. The jump widens from a fourth to an octave,
+// and by the end has dried up to a third.
 // The comp answers with the same shape upside down: drops, steps back, reaches over, comes home.
 
 key C major
@@ -33,7 +33,6 @@ kick 10-11 = 9
 kick 12: 0 6 10
 kick 13-56 = 9
 
-// ---- lead
 lead 17: 14:5 A4
 lead 18: 3-:1 A4 | 4+:2 D5 | 6:1 C5 | 7-:3 C5 | 10-:3 G4 | 14:8 A4
 lead 21: 14:5 A4
@@ -70,7 +69,6 @@ lead 61: 12:7 A4
 lead 62: 3-:1 A4 | 4:5 C5 | 10-:3 G4 | 14:7 A4
 lead 63: 8-:16 G4
 
-// ---- comp, piano
 comp 1: 0-:8 F2 C3 A3 E4 | 8-:8 C3 G3 E4
 comp 2: 0-:13 D3 A3 F4 | 14:5 G4
 comp 3: 0--:8 F2 C3 A3 | 3-:1 G4 | 4:2 D4 | 6:4 E4 | 8--:8 C3 G3 | 10:3 A4 | 14-:5 G4
@@ -98,7 +96,6 @@ comp 22: 0-:7 A3 C4 F4 | 8--:5 A3 D4
 comp 23: 0-:8 A3 C4 E4 | 8--:7 G3 C4 E4
 comp 24: 0--:6 B3 D4 | 6:2 G4 | 8-:2 D4 | 10:3 E4 | 14-:2 D4
 
-// ---- comp, guitar
 comp2 25: 0>-:8 F2 C3 A3 C4 | 8-:7 C3 G3 E4
 comp2 26: 0>-:12 D3 A3 C4 F4 | 14:5 A3
 comp2 27: 0--:8 F2 C3 | 3-:1 A3 | 4:2 D4 | 6:4 C4 | 8--:8 C3 | 10-:3 G3 | 14:5 A3
@@ -143,7 +140,6 @@ comp2 62: 0--:12 A3 C4 F4
 comp2 63: 0--:8 A3 C4 E4 | 8--:8 G3 C4 E4
 comp2 64: 0>--:16 G3 B3 D4
 
-// ---- bass
 bass 5: 0-:7 F1 | 8-:7 C2
 bass 6: 0-:13 D2
 bass 7: 0-:7 F1 | 8-:7 C2

@@ -38,7 +38,6 @@ kick 10-24 = 9
 kick 29-40 = 13
 kick 41-56 = 40
 
-// ---- lead ----
 // the falls widen
 lead 17: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:8 C5
 lead 19: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:8 Bb4
@@ -74,7 +73,6 @@ lead 57: 0:2 Eb5 | 2-:1 F5 | 3:3 F5 | 6-:9 Db5
 lead 59: 0-:3 Eb5 | 3:3 F5 | 6-:9 Eb5
 lead 60: 0-:14 Db5
 
-// ---- comp ----
 comp 1: 0- Db3 Ab3 | 2- C4 | 8:2 Eb4 | 10-:1 F4 | 11 F4
 comp 2: 0 Gb2 F3 Bb3 | 3- Db4 | 6 F4
 comp 3: 0> Eb3 Bb3 Eb4 Gb4 | 10- Bb3 Eb4
@@ -144,7 +142,6 @@ comp 58: 0>- Gb2 Db3 Bb3 | 8-:2 Ab3 | 10--:1 Bb3 | 11- Bb3
 comp 59: 0>- Eb3 Bb3 Eb4 | 10- Gb4
 comp 60: 0>- Gb2 Db3 Bb3 | 4- F4
 
-// ---- bass ----
 bass 9: 0 Db2
 bass 10: 0 Gb1 | 14 Db2
 bass 11: 0 Eb2 | 10 Bb1
