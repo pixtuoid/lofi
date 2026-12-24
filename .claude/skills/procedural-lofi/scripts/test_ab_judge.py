@@ -21,8 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 import soundfile as sf
 from ab_judge import (
+    BANDS_HZ,
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
+    TO_EXPLAIN_DB,
     Fad,
     corpus_file,
     floored,
@@ -32,6 +34,7 @@ from ab_judge import (
     mono_lufs,
     quietest_file,
     smoke,
+    to_explain,
 )
 from hearing import HOLDOUT, corpus_frames, windows
 from record import RECORD, SUMMARY, environment, system
@@ -202,6 +205,27 @@ class KeptFrames(unittest.TestCase):
         self.assertEqual(len(self.heard), 4)
 
 
+class ScorePair(unittest.TestCase):
+    def test_a_pairs_scores_are_bases_then_cands_on_as_many_frames_spread_over_each(self):
+        fad = mock.Mock(embed=lambda x, sr: x, distance=lambda frames: frames.tolist())
+        base, cand = np.arange(100, 103), np.arange(9)
+        self.assertEqual(Fad.score_pair(fad, (base, SR), (cand, SR)), [[100, 101, 102], [0, 4, 8]])
+
+
+class ToExplain(unittest.TestCase):
+    def test_a_band_is_named_whichever_way_it_moves_past_the_threshold(self):
+        past = TO_EXPLAIN_DB + 1
+        deltas = np.zeros((3, len(BANDS_HZ)))
+        deltas[0, 2] = past
+        deltas[:2, 5] = -past
+        deltas[2, 7] = TO_EXPLAIN_DB
+        rows = to_explain([{"bands_delta_db": pair} for pair in deltas])
+        self.assertEqual(
+            [tuple(row.values()) for row in rows],
+            [(round(BANDS_HZ[2]), 1, 0, 0, past), (round(BANDS_HZ[5]), 2, -past, -past, 0)],
+        )
+
+
 class Windows(unittest.TestCase):
     def test_a_window_starts_each_hop_and_is_zeros_past_the_take(self):
         got = windows(np.full(5, 0.5, dtype=np.float32), size=4, hop=2)
@@ -283,36 +307,54 @@ class Judging(unittest.TestCase):
         self.levels = {}
         # every pair's base and cand FADs, when a test sets them
         self.pair_fads = None
+        # each pair's takes, as they reached its `Fad`
+        self.handed = []
 
     def fad(self, refs, takes_lufs, caches):
         """A corpus's fake `Fad`, which scores a pair `pair_fads`, else each
         take its style's `FAD`."""
         self.levels[refs.name] = takes_lufs
         distance = self.FAD[refs.name]
+
+        def score_pair(base, cand):
+            self.handed.append((base, cand))
+            return list(self.pair_fads or (distance, distance))
+
         return mock.Mock(
             refs=refs,
             lufs=-20.0,
             calibration={f"{refs.name}-reference.mp3": 0.1, f"{refs.name}-other.mp3": 0.2},
-            score_pair=lambda base, cand: list(self.pair_fads or (distance, distance)),
+            score_pair=score_pair,
         )
 
     def run_judge(self):
         """`main` over a fake corpus, each score a function of the take
-        alone; returns how many corpora it built."""
+        alone; returns how many corpora it built, and keeps what it printed
+        and, of a verdict that fails, what it exited with."""
         model = mock.Mock()
         model.device = "cpu"
         argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--cache", "/cache", "--verdicts", str(self.verdicts)]
+        self.exited = None
         with (
             mock.patch("sys.argv", argv),
             mock.patch("ab_judge.clap", return_value=model),
             mock.patch("ab_judge.Fad", side_effect=self.fad) as built,
-            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stdout(io.StringIO()) as printed,
         ):
             try:
                 main()
-            except SystemExit:
-                pass  # a failing verdict, which `RECORD` still records
+            except SystemExit as e:
+                self.exited = e.code
+        self.printed = printed.getvalue()
         return built.call_count
+
+    def assert_said(self, verdict, fails):
+        """The record, the summary, what was printed and the exit all give
+        `verdict`."""
+        self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], verdict)
+        self.assertIn(f"lofi judge: {verdict}*", (self.batch / SUMMARY).read_text())
+        self.assertIn(f"\nverdict: {verdict} ", self.printed)
+        self.assertEqual(self.exited is not None, fails)
 
     def test_the_same_bytes_judged_again_read_the_kept_verdict_and_score_nothing(self):
         self.assertEqual(self.run_judge(), len(self.FAD))
@@ -337,11 +379,24 @@ class Judging(unittest.TestCase):
         gone = self.batch / "cand" / self.NAMES[0]
         gone.unlink()
         self.run_judge()
-        self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], "UNCHANGED")
+        self.assert_said("UNCHANGED", fails=False)
         # the pairs stay the same, so a verdict kept under them alone answers
         shutil.copyfile(self.batch / "base" / self.NAMES[0], gone.with_name("gen_hiphop_empty_hiphop_999.wav"))
         self.run_judge()
-        self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], "REPLACED")
+        self.assert_said("REPLACED", fails=True)
+
+    def test_a_pair_is_scored_base_then_cand_each_over_its_own_floor(self):
+        self.run_judge()
+        for name, takes in zip(self.NAMES, self.handed, strict=True):
+            for side, (x, sr) in zip(("base", "cand"), takes, strict=True):
+                rendered, _ = sf.read(self.batch / side / name, dtype="float32")
+                np.testing.assert_array_equal(x, floored(rendered, name, mono_lufs(rendered, sr)), f"{side} {name}")
+
+    def test_a_quieter_cand_moves_every_band_down(self):
+        self.run_judge()
+        for p in json.loads((self.batch / RECORD).read_text())["pairs"]:
+            # cand is base at half its gain
+            np.testing.assert_allclose(p["bands_delta_db"], 20 * np.log10(0.5), atol=0.01)
 
     def test_a_cand_farther_from_its_corpus_loses(self):
         self.pair_fads = (1.0, 1.5)
