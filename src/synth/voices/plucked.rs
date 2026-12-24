@@ -118,6 +118,8 @@ mod tests {
 
     /// Each record, and a note whose partials sit clear of each other.
     const PLAYED: [(&str, Plucked, u8); 1] = [("nylon", NYLON, 57)];
+    /// The ends of the notes a record is fitted to, and one between.
+    const NOTES: [u8; 3] = [40, 57, 76];
     const DUR_S: f32 = 1.5;
     /// A share of a level too small to hear.
     const SILENT_DB: f32 = -200.0;
@@ -196,7 +198,6 @@ mod tests {
     /// fretboard.
     #[test]
     fn a_string_starts_at_one_power_wherever_it_is_played() {
-        const NOTES: [u8; 3] = [40, 57, 76];
         const VELS: [f32; 2] = [FIT_VEL, 0.4];
         // a string that never falls keeps the power it starts at
         const HELD: Curve = &[(100.0, 0.0), (1000.0, 0.0)];
@@ -214,6 +215,26 @@ mod tests {
                     (got - want).abs() < AUDIBLE_STEP_DB,
                     "{name}, MIDI {midi} at {vel}: {got:.1} dB, set to {want:.1}"
                 );
+            }
+        }
+    }
+
+    /// No note rings a partial past its body's last point, or under the floor:
+    /// each costs the render as much as one that is heard.
+    #[test]
+    fn a_string_rings_no_partial_too_quiet_to_hear() {
+        for (name, record, _) in PLAYED {
+            let top = record.body[record.body.len() - 1].0;
+            for midi in NOTES {
+                let partials = record.partials(midi_freq(f32::from(midi)), FIT_VEL);
+                let loudest = partials.iter().fold(f32::MIN, |a, &(_, db)| a.max(db));
+                for (hz, db) in partials {
+                    assert!(
+                        hz <= top && db > loudest + FLOOR_DB,
+                        "{name}, MIDI {midi}: {hz:.0} Hz at {:.1} dB re the loudest",
+                        db - loudest
+                    );
+                }
             }
         }
     }
