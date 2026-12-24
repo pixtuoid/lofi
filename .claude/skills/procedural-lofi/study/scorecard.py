@@ -10,11 +10,9 @@ apart two songs are.
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
-stems came from, the `stemsplit.provenance` its run recorded (the pin of the
-corpus it split, the sha256 of every lock the skill holds, and the digest of the
-code that measured), the digest of this file, which makes the rows, and each
-row's quartiles, nothing else, so no track is in this public repo. It refuses a
-row none of the tracks measures.
+stems came from, the `stemsplit.provenance` its run recorded, the digest of this
+file, which makes the rows, and each row's quartiles, nothing else, so no track
+is in this public repo. It refuses a row none of the tracks measures.
 
 `score` reads the takes whose keys start with PREFIX, as `score.sh` leaves them
 in DIR, against STYLE's, and refuses targets whose stems were split another way
@@ -378,16 +376,17 @@ def split_id(found):
     return ids.pop() if len(ids) == 1 else None
 
 
-def rows_code():
+def own_digest():
     """This file's digest, as an entry of `targets.json` keeps it: apart from
-    the readers', since an edit here moves no measure a run left in its DIR."""
-    return {"rows": identity([Path(__file__)])}
+    the measuring modules', since an edit here moves no measure a run left in its
+    DIR."""
+    return {"scorecard": identity([Path(__file__)])}
 
 
 def pinned(style):
     """What this checkout's cards hold `style`'s targets to: the `provenance` of
     a run here, and the code that makes the rows."""
-    return {**provenance(MANIFESTS[style]), **rows_code()}
+    return {**provenance(MANIFESTS[style]), **own_digest()}
 
 
 def target(style):
@@ -397,7 +396,7 @@ def target(style):
     if other := [key for key, value in pinned(style).items() if entry.get(key) != value]:
         sys.exit(
             f"{style}'s targets and this checkout differ in {', '.join(other)}: targets.sh measures its tracks anew,"
-            " or, where only rows differ, scorecard.py targets reads the OUT that targets.sh last left"
+            " or, where only scorecard differs, scorecard.py targets reads the OUT that targets.sh last left"
         )
     return entry
 
@@ -409,7 +408,7 @@ def main(args):
         if split_id(found) is None:
             sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), **rows_code(), "layers": targets(found)}
+        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), **own_digest(), "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]

@@ -20,7 +20,7 @@ from record import identity
 from stemsplit import (
     ID,
     INDEX,
-    READERS,
+    MEASURING,
     REFERENCE_STEMS,
     SOURCES,
     TAKE_STEMS,
@@ -99,11 +99,11 @@ class Index(unittest.TestCase):
             written_index(Path(tmp), "p", stems)
             self.assertTrue((Path(tmp) / INDEX).is_file())
             self.assertEqual(indexed(Path(tmp)), (ID, stems))
-            self.assertEqual(indexed_provenance(Path(tmp)), {"corpus": "p", "locks": locks(), "readers": identity(READERS)})
+            self.assertEqual(indexed_provenance(Path(tmp)), {"corpus": "p", "locks": locks(), "measuring": identity(MEASURING)})
 
     def test_a_run_names_every_module_a_measure_comes_through(self):
-        through = {"analyze", "basstone", "form", "grid", "hearing", "lead", "stemdistance", "stemfad", "stemsplit", "timbre"}
-        self.assertLessEqual(through, {source.stem for source in READERS})
+        through = {"analyze", "basstone", "form", "grid", "hearing", "lead", "stemdistance", "stemfad", "timbre"}
+        self.assertLessEqual(through, {source.stem for source in MEASURING})
 
     def test_picks_the_keys_a_prefix_names_and_exits_where_none_does(self):
         stems = {"sleep-001": None, "take-a": None, "sleep-000": None}
