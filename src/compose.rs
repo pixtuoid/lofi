@@ -25,6 +25,7 @@ mod bass;
 mod drums;
 mod form;
 mod guitar;
+mod hands;
 mod harmony;
 mod piano;
 
@@ -958,8 +959,19 @@ fn swing_delay(s: f32, eighth_s: f32) -> f32 {
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
 const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
 
-/// The comp's lag behind the grid, its roll between the shell's two voices,
-/// both in seconds, and the rolled voice's softer velocity.
+/// How much of the off-eighth's swing each 16th of a beat takes, so an odd
+/// one stays halfway between its neighbours.
+const SWING_SHARE: [f32; STEPS_PER_BEAT] = [0.0, 0.5, 1.0, 0.5];
+
+/// When 16th `step` falls at swing `s`.
+fn swung(step: usize, s: f32, beat_s: f32) -> f32 {
+    let sixteenth = beat_s * SIXTEENTH_BEATS;
+    let delay = swing_delay(s, STEPS_PER_EIGHTH as f32 * sixteenth);
+    step as f32 * sixteenth + SWING_SHARE[step % STEPS_PER_BEAT] * delay
+}
+
+/// The comp's lag behind the grid, its roll from one voice to the next, both in
+/// seconds, and a rolled voice's softer velocity.
 const COMP_LAG: Spread = Spread {
     base: 0.010,
     span: 0.020,
@@ -982,29 +994,20 @@ fn comp_onset(rng: &mut NoiseStream, at: f32, swung: bool, eighth_s: f32) -> f32
     at + swing + COMP_LAG.draw(rng)
 }
 
-/// A dyad a hand strikes at `at`, `first` and then `second` [`ROLL`] after
-/// it and softer: a hand rolls the dyad; a sequencer stamps it.
-fn rolled(
-    rng: &mut NoiseStream,
-    at: f32,
-    (first, second): (u8, u8),
-    vel: f32,
-    dur: f32,
-) -> [Note; 2] {
-    [
-        Note {
-            at,
-            midi: first,
-            vel,
-            dur,
-        },
-        Note {
-            at: ROLL.after(at, rng),
-            midi: second,
-            vel: vel * ROLLED_SOFTER,
-            dur,
-        },
-    ]
+/// `keys`, low to high, struck by a hand from `at`: each [`ROLL`] after the one
+/// under it, and softer than the lowest, as a hand rolls a chord a sequencer
+/// stamps.
+fn rolled(rng: &mut NoiseStream, at: f32, keys: &[u8], vel: f32, dur: f32) -> Vec<Note> {
+    let mut at = at;
+    (keys.iter().enumerate())
+        .map(|(k, &midi)| {
+            if k > 0 {
+                at = ROLL.after(at, rng);
+            }
+            let vel = if k > 0 { vel * ROLLED_SOFTER } else { vel };
+            Note { at, midi, vel, dur }
+        })
+        .collect()
 }
 
 /// Holds each of a chord's `notes`, in the order struck, until its pitch is
@@ -1073,7 +1076,7 @@ impl KeysPart {
                             upper = in_octave_from(upper, (chord.root_pc + NINTH) % OCTAVE);
                         }
                         let vel = self.velocity.draw(rng);
-                        out.extend(rolled(rng, at, (third, upper), vel, self.dur));
+                        out.extend(rolled(rng, at, &[third, upper], vel, self.dur));
                     }
                     Voicing::Single => {
                         let notes = chord.notes();

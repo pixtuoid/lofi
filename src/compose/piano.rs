@@ -33,8 +33,8 @@ impl PianoPart {
         let eighth = 2.0 * sixteenth;
         let mut out = Vec::new();
         for Span { steps, chord } in spans {
-            let shell = chord.shell();
-            let low = shell.0;
+            let shell = <[u8; 2]>::from(chord.shell());
+            let low = shell[0];
             let tones = chord_tones_in(chord, low + 1, low + REACH);
             let mut notes = Vec::new();
             for step in steps.clone() {
@@ -46,7 +46,7 @@ impl PianoPart {
                 let at = comp_onset(rng, step as f32 * sixteenth, step % 2 == 1, eighth);
                 let vel = self.velocity.draw(rng);
                 if on_beat {
-                    notes.extend(rolled(rng, at, shell, vel, 0.0));
+                    notes.extend(rolled(rng, at, &shell, vel, 0.0));
                 } else {
                     notes.push(Note {
                         at,

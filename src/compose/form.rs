@@ -178,40 +178,19 @@ impl Outro {
     }
 }
 
-/// One song's form: an intro, a body of whole phrases and an outro, each bar
-/// naming the layers and the comp that play in it.
+/// One song's form: an intro, a body and an outro, each bar naming the layers
+/// and the comp that play in it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Form {
     starts_on: usize,
     intro: End,
-    phrases: usize,
     outro: Outro,
-    /// Whether the bar before the body's [`rest_phrase`] low-passes.
-    dip: bool,
+    /// The bar whose music lanes low-pass, if one does.
+    dip: Option<usize>,
     plays: Vec<Plays>,
 }
 
 impl Form {
-    fn new(
-        starts_on: usize,
-        intro: End,
-        phrases: usize,
-        outro: Outro,
-        dip: bool,
-        plays: Vec<Plays>,
-    ) -> Self {
-        let form = Self {
-            starts_on,
-            intro,
-            phrases,
-            outro,
-            dip,
-            plays,
-        };
-        debug_assert_eq!(form.bars(), form.parts()[2].end);
-        form
-    }
-
     /// Bars in the song.
     pub fn bars(&self) -> usize {
         self.plays.len()
@@ -222,9 +201,9 @@ impl Form {
         self.intro.bars
     }
 
-    /// Bars in the body, a whole number of phrases.
+    /// Bars in the body.
     pub fn body(&self) -> usize {
-        self.phrases * PHRASE_BARS
+        self.bars() - self.intro() - self.outro()
     }
 
     /// Bars after the body.
@@ -254,7 +233,7 @@ impl Form {
 
     /// The song bar whose music lanes low-pass for one bar, if any.
     pub(crate) fn dip(&self) -> Option<usize> {
-        (self.dip).then(|| self.intro() + rest_phrase(self.phrases) * PHRASE_BARS - 1)
+        self.dip
     }
 
     /// Whether the song closes on a ring-out, whose last bar the pad sits out.
@@ -280,7 +259,7 @@ impl Form {
 
     /// Whether the form fades or filters somewhere: an edge or a dip.
     pub(crate) fn edged(&self) -> bool {
-        self.intro_edge().is_some() || self.outro_edge().is_some() || self.dip
+        self.intro_edge().is_some() || self.outro_edge().is_some() || self.dip.is_some()
     }
 
     /// The form a band with no beat plays: the lead through its intro, its outro
@@ -303,7 +282,7 @@ impl Form {
         if let Outro::Ends(end) = self.outro {
             self.outro = Outro::Ends(end.with_edge(None));
         }
-        self.dip = false;
+        self.dip = None;
         self
     }
 
@@ -328,15 +307,13 @@ impl Form {
     /// for [`PLAIN_PHRASES`] phrases, as every song played before it had a form.
     #[cfg(test)]
     pub(crate) fn plain() -> Self {
-        let plays = vec![Plays::ALL; PLAIN_PHRASES * PHRASE_BARS];
-        Self::new(
-            0,
-            End::new(0, None),
-            PLAIN_PHRASES,
-            Outro::Ends(End::new(0, None)),
-            false,
-            plays,
-        )
+        Self {
+            starts_on: 0,
+            intro: End::new(0, None),
+            outro: Outro::Ends(End::new(0, None)),
+            dip: None,
+            plays: vec![Plays::ALL; PLAIN_PHRASES * PHRASE_BARS],
+        }
     }
 }
 
@@ -528,7 +505,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let phrases = kind(rng.unit(), style.phrases);
     let resting = kind(rng.unit(), style.rests);
     let whole = chance(&mut rng, WHOLE_REST_P);
-    let dip = chance(&mut rng, DIP_P);
+    let dips = chance(&mut rng, DIP_P);
     let closing = kind(rng.unit(), &OUTRO_KINDS);
     let outro_bars = kind(rng.unit(), &OUTRO_BARS);
     let outro_edge = kind(rng.unit(), &OUTRO_EDGES);
@@ -547,6 +524,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     }
 
     let rest = body.start + rest_phrase(phrases) * PHRASE_BARS;
+    let dip = dips.then(|| rest - 1);
     let rest = rest..rest + if whole { PHRASE_BARS } else { HALF_PHRASE };
     for bar in &mut plays[rest.clone()] {
         for &layer in resting {
@@ -584,8 +562,13 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     }
     // the intro ends where the loop does, so the body's first beat is the loop's
     let starts_on = (GEN_LOOP_BARS - intro_bars % GEN_LOOP_BARS) % GEN_LOOP_BARS;
-    let intro = End::new(intro_bars, intro_edge);
-    Form::new(starts_on, intro, phrases, outro, dip, plays)
+    Form {
+        starts_on,
+        intro: End::new(intro_bars, intro_edge),
+        outro,
+        dip,
+        plays,
+    }
 }
 
 #[cfg(test)]
@@ -611,7 +594,7 @@ mod tests {
 
     /// The bars `form`'s rest may take.
     fn rest_bars(form: &Form) -> Range<usize> {
-        let start = form.intro() + rest_phrase(form.phrases) * PHRASE_BARS;
+        let start = form.intro() + rest_phrase(form.body() / PHRASE_BARS) * PHRASE_BARS;
         start..start + PHRASE_BARS
     }
 
@@ -653,6 +636,7 @@ mod tests {
                 0,
                 "body off loop bar 0: {name}"
             );
+            assert_eq!(form.body() % PHRASE_BARS, 0, "a phrase cut short: {name}");
             let last = form.bars() - 1;
             for bar in 0..form.bars() {
                 let silent = form.rings_out() && bar == last;
@@ -698,7 +682,7 @@ mod tests {
             let kit = out(Layer::Drums, body.clone());
             let bass = out(Layer::Bass, enters.max(body.start)..body.end);
             let place = rest_bars(&form);
-            let before_rest = if form.phrases > 3 { 16 } else { 8 };
+            let before_rest = if form.body() / PHRASE_BARS > 3 { 16 } else { 8 };
             assert_eq!(
                 place.start - body.start,
                 before_rest,
@@ -945,7 +929,6 @@ mod tests {
         // a hand-off mutes no layer, and an end with no edge fades or filters none
         let mut whole = Form {
             intro: phrase,
-            phrases: PLAIN_PHRASES - 2,
             outro: Outro::Ends(phrase),
             ..Form::plain()
         };
@@ -955,7 +938,7 @@ mod tests {
         let fades_in = whole.clone().with_edges(Some(Edge::Fade), None);
         let filters_out = whole.clone().with_edges(None, Some(Edge::Filter));
         let dips = Form {
-            dip: true,
+            dip: Some(0),
             ..whole.clone()
         };
 
