@@ -94,7 +94,7 @@ impl Lane {
 pub(crate) enum Instrument {
     /// The velocity-keyed EP (the ratified night/day-take Rhodes).
     EpVel,
-    /// Plucked-string lead ("nylon" family).
+    /// Plucked-string lead.
     Pluck,
     /// Plucked tine.
     Kalimba,
@@ -105,6 +105,8 @@ pub(crate) enum Instrument {
     Guitar,
     /// A piano's struck strings.
     Piano,
+    /// A nylon-string guitar, plucked by the fingers.
+    Nylon,
 }
 
 impl Instrument {
@@ -117,6 +119,7 @@ impl Instrument {
             Instrument::Vibraphone => "vibe",
             Instrument::Guitar => "guitar",
             Instrument::Piano => "piano",
+            Instrument::Nylon => "nylon",
         }
     }
 }
@@ -316,9 +319,10 @@ impl Score {
     }
 
     /// Display names of the instruments this score's style draws its comp
-    /// from, every one its pool holds, drawn or not.
+    /// from, every one its pool gives a weight, drawn or not.
     pub fn comp_pool_names(&self) -> Vec<&'static str> {
         (self.style.writing.comp_instruments())
+            .filter(|&(_, weight)| weight > 0)
             .map(|(instrument, _)| instrument.name())
             .collect()
     }
@@ -358,8 +362,9 @@ pub(crate) struct Writing {
     /// once a song and rounded.
     pub(crate) bpm: Spread,
     pub(crate) lead: LeadStyle,
-    /// The parts its songs' comps draw from, each with its weight: a comp's
-    /// part is written for the instrument it plays on.
+    /// The parts its songs' comps draw from, each with its weight, 0 where
+    /// only a written song plays it: a comp's part is written for the
+    /// instrument it plays on.
     pub(crate) comp: &'static [(CompPart, u32)],
     pub(crate) drums: DrumPart,
     pub(crate) bass: BassPart,
@@ -408,7 +413,7 @@ impl CompPart {
     pub(crate) const fn instrument(self) -> Instrument {
         match self {
             CompPart::Keys(keys) => keys.instrument,
-            CompPart::Guitar(_) => Instrument::Guitar,
+            CompPart::Guitar(guitar) => guitar.instrument,
             CompPart::Piano(_) => Instrument::Piano,
         }
     }

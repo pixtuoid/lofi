@@ -1207,6 +1207,16 @@ bass 4-10 = 3
     }
 
     #[test]
+    fn one_hand_plays_either_guitar() {
+        let [electric, nylon] = ["guitar", "nylon"].map(|on| {
+            let song = read(&SONG.replace("comp guitar", &format!("comp {on}")));
+            song.strike(0).comps
+        });
+        assert_eq!(nylon[0].instrument, Instrument::Nylon);
+        assert_eq!(nylon[0].notes, electric[0].notes);
+    }
+
+    #[test]
     fn a_song_with_one_comp_has_its_part_alone() {
         let text: String = (SONG.lines())
             .filter(|line| !line.starts_with("comp2"))
@@ -1246,7 +1256,7 @@ bass 4-10 = 3
             (
                 "comp guitar",
                 "comp kalimba",
-                "line 6: no such comp: kalimba (ep, guitar, piano)",
+                "line 6: no such comp: kalimba (ep, guitar, piano, nylon)",
             ),
             (
                 "comp2 piano",
