@@ -26,7 +26,7 @@ LOG_FLOOR = 1e-12
 VOICED_DB = -30
 PITCH_LO_HZ, PITCH_HI_HZ = 30, 125
 OVERTONE_LO_HZ, OVERTONE_HI_HZ = 125, 2000
-BANDS = ((20, 45), (45, 62), (62, 90), (90, 125), (125, 250), (250, 500), (500, 2000))
+BANDS = ((20, 45), (62, 90))
 
 
 def one(root, split_id):
