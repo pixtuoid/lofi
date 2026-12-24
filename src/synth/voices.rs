@@ -975,7 +975,7 @@ pub(crate) fn crackle_pop(rng: &mut NoiseStream, pop_peak_db: f64, sr: u32) -> V
     let level = gain_of_db(pop_peak_db + POP_PEAK_SD_DB * f64::from(rng.norm()));
     let mut noise = rng.fork();
     let mut pop: Vec<f64> = (0..samples_at(POP_S, sr))
-        .map(|i| f64::from(noise.norm()) * (-POP_DECAY * i as f64 / f64::from(sr)).exp())
+        .map(|i| f64::from(noise.norm()) * (-POP_DECAY * i as f64 / f64::from(sr)).exp()) // trial
         .collect();
     butter_lowpass(corner, POP_ORDER, sr).process(&mut pop);
     let peak = pop.iter().fold(0.0f64, |m, v| m.max(v.abs()));
