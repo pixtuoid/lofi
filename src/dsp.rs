@@ -436,8 +436,12 @@ pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
     bandpass(buf, 0.0, cutoff_hz)
 }
 
-/// One band of a spectral envelope: its share of the power, as
-/// [`band_energy_share`] measures it, from `lo_hz` up to `hi_hz`.
+/// One band of a spectral envelope, from `lo_hz` up to `hi_hz`, and its share
+/// of the power, weighed against the other bands'.
+///
+/// In a [`shaped_noise_loop`], 0.2 and 0.1 play two thirds and one third of the
+/// power. Shares that sum to 1 play about as [`band_energy_share`] measures
+/// them, and that loop says how nearly.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {
     lo_hz: f32,
@@ -446,7 +450,8 @@ pub struct Band {
 }
 
 impl Band {
-    /// The band from `lo_hz` up to `hi_hz` holding `share` of the power.
+    /// The band from `lo_hz` up to `hi_hz`, whose `share` of the power is
+    /// weighed against the other bands'.
     ///
     /// # Panics
     ///
@@ -460,7 +465,7 @@ impl Band {
         );
         assert!(
             0.0 <= share && share <= 1.0,
-            "a band's share is a fraction of the power"
+            "a band's share is from 0 to 1"
         );
         Self {
             lo_hz,
@@ -481,7 +486,7 @@ impl Band {
         self.hi_hz
     }
 
-    /// The band's share of the power, a fraction.
+    /// The band's share of the power, weighed against the other bands'.
     #[must_use]
     pub const fn share(self) -> f32 {
         self.share
@@ -490,13 +495,24 @@ impl Band {
 
 /// The span a [`shaped_noise_loop`]'s envelope is smoothed over, so the stairs
 /// between bands don't ring: the 201 bins pixtuoid's rain was ratified with,
-/// at its loop of 2^19 samples, in Hz, so a loop of any length smooths as much.
+/// at its loop of 2^19 samples, in Hz, so a loop of 8192 or more smooths as
+/// much. One of 4096 smooths about twice as much, and a shorter one not at all.
 const EDGE_SMOOTHING_HZ: f32 = 201.0 * SAMPLE_RATE as f32 / (1 << 19) as f32;
 
 /// A loop of noise, `n_pow2` samples long, with its power spread over `bands`
 /// by their shares.
 ///
-/// It repeats without a click, and its loudest sample is at 1.0.
+/// It repeats without a click, and its loudest sample is at 1.0. The loop's
+/// frequencies lie `SAMPLE_RATE / n_pow2` Hz apart, up to half of
+/// `SAMPLE_RATE`, each as loud as the noise drew it. So a band only a few of
+/// them wide can play well over its share or well under it, and one that none
+/// falls in plays nothing. A loop left with no band to play is all zeros. Where
+/// two bands overlap, the later one holds, and the earlier loses the share it
+/// had there.
+///
+/// In a loop of 4096 samples or more the steps between bands are smoothed, which
+/// takes power from a narrow band: one that no other touches needs to be about
+/// 100 Hz wide to play nearly its whole share.
 ///
 /// ```
 /// use pixtuoid_lofi::dsp::{Band, NoiseStream, band_energy_share, shaped_noise_loop};
@@ -525,7 +541,9 @@ pub fn shaped_noise_loop(n_pow2: usize, bands: &[Band], rng: &mut NoiseStream) -
     // per-bin amplitude gain: sqrt(band power share / band bin count)
     let mut gain = vec![0.0f32; n_pow2];
     for band in bands {
-        let bins = ((band.hi_hz - band.lo_hz) / hz_per_bin).max(1.0);
+        // the bins it has: none lies past half the rate, however far it reaches
+        let hi_hz = band.hi_hz.min(SAMPLE_RATE as f32 / 2.0);
+        let bins = ((hi_hz - band.lo_hz) / hz_per_bin).max(1.0);
         let g = (band.share / bins).sqrt();
         for (k, gk) in gain.iter_mut().enumerate() {
             let f = bin_freq(k, n_pow2, hz_per_bin);
@@ -540,8 +558,10 @@ pub fn shaped_noise_loop(n_pow2: usize, bands: &[Band], rng: &mut NoiseStream) -
         *i *= s;
     }
     let mut out = signal(&re, &im, &tw);
-    let peak = out.iter().fold(0.0f32, |a, &v| a.max(v.abs())).max(1e-9);
-    out.iter_mut().for_each(|v| *v /= peak);
+    let peak = out.iter().fold(0.0f32, |a, &v| a.max(v.abs()));
+    if peak > 0.0 {
+        out.iter_mut().for_each(|v| *v /= peak);
+    }
     out
 }
 
@@ -573,39 +593,43 @@ fn moving_average(x: &[f32], window: usize) -> Vec<f32> {
 }
 
 /// How bright `buf` is, in Hz: the average of its frequencies, each weighted by
-/// its power (the spectral centroid).
+/// its power (the spectral centroid), or 0 for silence.
 ///
 /// It reads the frequencies [`band_energy_share`] does.
 #[must_use]
 pub fn centroid_hz(buf: &[f32]) -> f32 {
-    let (re, im, _, hz_per_bin) = forward_spectrum(buf, SAMPLE_RATE);
-    let (mut num, mut den) = (0.0f64, 0.0f64);
-    for (k, (r, i)) in re.iter().zip(&im).enumerate() {
-        let p = f64::from(r * r + i * i);
-        num += k as f64 * f64::from(hz_per_bin) * p;
-        den += p;
-    }
-    (num / den.max(1e-12)) as f32
+    mean_by_power(buf, f64::from)
 }
 
 /// How much of `buf`'s power lies from `lo_hz` up to `hi_hz`, `hi_hz` outside
-/// it: a fraction of the whole.
+/// it: a fraction of the whole, or 0 for silence.
 ///
 /// The whole is every frequency from 0 Hz to half of [`SAMPLE_RATE`], of `buf`
 /// padded with silence to the next power of two.
 #[must_use]
 pub fn band_energy_share(buf: &[f32], lo_hz: f32, hi_hz: f32) -> f32 {
+    mean_by_power(buf, |hz| f64::from(hz >= lo_hz && hz < hi_hz))
+}
+
+/// The average of `value` over `buf`'s frequencies, each weighted by its power,
+/// or 0 for silence.
+fn mean_by_power(buf: &[f32], value: impl Fn(f32) -> f64) -> f32 {
     let (re, im, tw, hz_per_bin) = forward_spectrum(buf, SAMPLE_RATE);
-    let (mut band, mut total) = (0.0f64, 0.0f64);
-    for k in 0..=tw.len() {
-        let p = f64::from(re[k] * re[k] + im[k] * im[k]);
-        let f = k as f32 * hz_per_bin;
-        total += p;
-        if f >= lo_hz && f < hi_hz {
-            band += p;
-        }
+    let nyquist = tw.len();
+    let (mut sum, mut total) = (0.0, 0.0);
+    for k in 0..=nyquist {
+        // each bin between the ends also stands for its negative frequency, of
+        // the same power, which `spectrum` leaves out
+        let stands_for = if k == 0 || k == nyquist { 1.0 } else { 2.0 };
+        let power = stands_for * (f64::from(re[k]).powi(2) + f64::from(im[k]).powi(2));
+        sum += value(k as f32 * hz_per_bin) * power;
+        total += power;
     }
-    (band / total.max(1e-12)) as f32
+    if total == 0.0 {
+        0.0
+    } else {
+        (sum / total) as f32
+    }
 }
 
 #[cfg(test)]
@@ -639,7 +663,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a band's share is a fraction of the power")]
+    #[should_panic(expected = "a band's share is from 0 to 1")]
     fn a_band_s_share_in_percent_is_refused() {
         let _ = Band::new(100.0, 200.0, 25.0);
     }
@@ -669,13 +693,13 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a band's share is a fraction of the power")]
+    #[should_panic(expected = "a band's share is from 0 to 1")]
     fn a_band_with_a_nan_share_is_refused() {
         let _ = Band::new(10.0, 100.0, f32::NAN);
     }
 
     #[test]
-    #[should_panic(expected = "a band's share is a fraction of the power")]
+    #[should_panic(expected = "a band's share is from 0 to 1")]
     fn a_band_with_a_negative_share_is_refused() {
         let _ = Band::new(100.0, 200.0, -0.1);
     }
@@ -918,6 +942,93 @@ mod tests {
         );
     }
 
+    #[test]
+    fn silence_stays_silence_however_short_and_reads_0() {
+        for silence in [&[][..], &[0.0], &[0.0; 100]] {
+            assert_eq!(bandpass(silence, 100.0, 1000.0), silence);
+            assert_eq!(centroid_hz(silence), 0.0, "{silence:?}");
+            assert_eq!(band_energy_share(silence, 0.0, 1000.0), 0.0, "{silence:?}");
+        }
+    }
+
+    #[test]
+    fn a_band_may_start_at_0_hz_and_a_band_pass_keep_one_frequency() {
+        let offset = [0.25; 64];
+        assert_eq!(lowpass(&offset, 0.0), offset);
+        let rumble = Band::new(0.0, 100.0, 1.0);
+        let wash = shaped_noise_loop(1 << 12, &[rumble], &mut NoiseStream::new(7));
+        assert!(band_energy_share(&wash, 0.0, 200.0) > 0.9);
+    }
+
+    #[test]
+    fn a_loop_whose_bands_hold_none_of_its_frequencies_is_silent() {
+        let between = Band::new(100.0, 100.5, 1.0);
+        for bands in [&[][..], &[between]] {
+            let wash = shaped_noise_loop(1 << 10, bands, &mut NoiseStream::new(7));
+            assert_eq!(wash, [0.0; 1 << 10], "{bands:?}");
+        }
+    }
+
+    #[test]
+    fn shares_weigh_bands_against_each_other_and_the_later_of_two_holds() {
+        let play = |bands: &[Band]| shaped_noise_loop(1 << 12, bands, &mut NoiseStream::new(7));
+        let of = |low_share, high_share| {
+            [
+                Band::new(500.0, 2000.0, low_share),
+                Band::new(2000.0, 8000.0, high_share),
+            ]
+        };
+        // powers of four, whose square root scales a gain exactly, down to a loop
+        // so quiet before its peak is set to 1.0 that a floor under the peak shows
+        for scale in [0.25, 0.5f32.powi(80)] {
+            assert_eq!(play(&of(scale, scale / 2.0)), play(&of(1.0, 0.5)));
+        }
+        let low_share = band_energy_share(&play(&of(0.2, 0.1)), 500.0, 2000.0);
+        assert!((low_share - 2.0 / 3.0).abs() < 0.05, "{low_share}");
+        let [low, high] = of(0.5, 0.5);
+        // louder at each of its frequencies than either band after it
+        let under = Band::new(1000.0, 3000.0, 1.0);
+        assert_eq!(play(&[under, low, high]), play(&[low, high]));
+    }
+
+    #[test]
+    fn a_band_that_reaches_past_the_loops_highest_frequency_plays_its_whole_share() {
+        let nyquist = SAMPLE_RATE as f32 / 2.0;
+        for hi_hz in [nyquist, 2.0 * nyquist, f32::INFINITY] {
+            let bands = [Band::new(100.0, 8000.0, 0.5), Band::new(8000.0, hi_hz, 0.5)];
+            let wash = shaped_noise_loop(1 << 12, &bands, &mut NoiseStream::new(7));
+            let share = band_energy_share(&wash, 8000.0, hi_hz);
+            assert!((share - 0.5).abs() < 0.05, "{share} up to {hi_hz} Hz");
+        }
+    }
+
+    /// An offset, a tone and an alternation at Nyquist, of known powers.
+    #[test]
+    fn the_measures_weigh_both_ends_of_the_spectrum_like_the_rest_however_quiet() {
+        const N: usize = 64;
+        let nyquist = SAMPLE_RATE as f32 / 2.0;
+        let tone_hz = 8.0 * SAMPLE_RATE as f32 / N as f32;
+        for level in [1.0, 1e-9, 1e-25] {
+            let buf: Vec<f32> = (0..N)
+                .map(|i| {
+                    let tone = (std::f32::consts::TAU * 8.0 * i as f32 / N as f32).sin();
+                    let alternation = if i % 2 == 0 { 0.5 } else { -0.5 };
+                    level * (0.5 + tone + alternation)
+                })
+                .collect();
+            let shares = [(0.0, 1.0), (1.0, nyquist), (nyquist, 2.0 * nyquist)]
+                .map(|(lo, hi)| band_energy_share(&buf, lo, hi));
+            for (got, want) in shares.into_iter().zip([0.25, 0.5, 0.25]) {
+                assert!((got - want).abs() < 1e-4, "{shares:?} at {level}");
+            }
+            let (got, want) = (centroid_hz(&buf), 0.5 * tone_hz + 0.25 * nyquist);
+            assert!(
+                (got / want - 1.0).abs() < 1e-4,
+                "{got} Hz at {level}, not {want}"
+            );
+        }
+    }
+
     /// The octave edges a fingerprint reads power shares between, in Hz.
     const OCTAVE_EDGES_HZ: [f32; 10] = [
         0.0,
@@ -965,16 +1076,16 @@ mod tests {
                 [
                     -10.244952,
                     1.0600876,
-                    1877.087,
-                    0.00018664123,
-                    0.00019315626,
-                    0.00044841098,
-                    0.06135948,
-                    0.49538866,
-                    0.44221273,
-                    0.00014493613,
-                    4.79502e-5,
-                    1.800845e-5,
+                    1877.1096,
+                    0.00017438791,
+                    0.00019315863,
+                    0.00044841648,
+                    0.061360233,
+                    0.49539474,
+                    0.44221815,
+                    0.0001449379,
+                    4.7950787e-5,
+                    1.8008672e-5,
                 ],
             ),
             (
@@ -984,16 +1095,16 @@ mod tests {
                 [
                     -7.590567,
                     1.2667441,
-                    1829.902,
-                    0.03587059,
-                    0.04643017,
-                    0.056849808,
-                    0.15276156,
-                    0.26877767,
-                    0.43810514,
-                    0.0011964117,
-                    8.134562e-6,
-                    5.2381813e-7,
+                    1843.8379,
+                    0.028528094,
+                    0.046783768,
+                    0.057282757,
+                    0.15392494,
+                    0.27082458,
+                    0.4414416,
+                    0.0012055231,
+                    8.196513e-6,
+                    5.2780734e-7,
                 ],
             ),
             (

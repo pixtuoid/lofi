@@ -114,7 +114,7 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 - **Keep the sub band clear.** The sub-bass register must belong to the bass alone or the
   low end turns to mud. Two ways to get there: the textbook one is to high-pass every
   non-bass stem ~140 Hz (LOFI-BIBLE §4); the cheaper one this project used is to *voice the
-  other stems out of that register in the first place* (mid-register EP plucks; the sub
+  other stems out of that register in the first place* (mid-register EP notes; the sub
   register belongs to the bass lane alone) so there's nothing to filter. Either way, any
   "medium" noise goes in ONE texture stem — per-stem hiss *stacks* (every musical stem
   adding a little sums to real mud) — 25–35 dB below the music. This crate's holds its
@@ -200,9 +200,8 @@ a song draws for it.
 ### Judging a change
 
 Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition --
---solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
-scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
-or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
+--solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then judge the change, and
+tighten or ship. `study/ab.sh TREE REFS OUT` judges it, from a clean tree: it renders the judge's batch at
 the merge-base (`git merge-base origin/main HEAD`) and at the committed head, keeps the verdict in OUT, durable and
 outside the repo, and the takes in the take store, which drops the least recently used past its limit
 (`judge/takestore.py`), and `ab_judge.py` gates the pair (its header holds FAD's blind
@@ -210,26 +209,8 @@ spots; `verdict.judged` holds the verdict rule) against REFS, which holds each s
 REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
 `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
 beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
-what the last one did costs a render. A batch made by hand, DIR/base and DIR/cand each with the commit it rendered at in COMMIT, is judged
-the same way:
+what the last one did costs a render. `study/ab.sh TREE REFS OUT BASE CAND`
+judges two commits of your own choosing. To run the judge or its tests by themselves, `$J` is that venv's Python:
 ```bash
 S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
-$J -I $S/scripts/ab_judge.py DIR --refs REFS
-```
-The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the
-judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
-beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
-over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
-judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
-expected, and `agreement` reads each pair's gain alone:
-```bash
-python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
-$J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS
-python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
-```
-`ab.sh`'s batch is `OUT/ab-BASE-CAND`, whose `base` and `cand` are links into the take store. Where a sitting on it
-says that one `is not a directory`, the store has dropped its takes: render them again, at the commit the batch's
-name gives that side:
-```bash
-python3 -I $S/judge/takestore.py run $S/study/render.sh TREE COMMIT judge
 ```
