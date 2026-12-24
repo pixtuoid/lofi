@@ -980,21 +980,36 @@ mod tests {
         10.0 * (buf.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>() / buf.len() as f64).log10()
     }
 
+    /// How long a span a partial's level is read over.
+    const WINDOW_S: f32 = 0.05;
+
+    /// `note`'s partial at `hz` over the [`WINDOW_S`] from `from_s`, in dB of
+    /// a full-scale sine there: under [`hann`], so a louder partial's leakage
+    /// stays under one sixty dB down.
+    fn partial_db(note: &[f32], hz: f64, from_s: f32) -> f64 {
+        let w = &note[onset(from_s, SAMPLE_RATE)..onset(from_s + WINDOW_S, SAMPLE_RATE)];
+        // half the sine's amplitude, through a window whose mean is a half
+        let full_scale = w.len() as f64 / 4.0;
+        10.0 * power(&hann(w), SAMPLE_RATE, hz).log10() - 20.0 * full_scale.log10()
+    }
+
+    /// What [`partial_db`] reads of a partial that starts at `level` and falls
+    /// at `rate`.
+    fn want_partial_db(level: f32, rate: f32, from_s: f32) -> f64 {
+        let fall: Vec<f64> = (onset(from_s, SAMPLE_RATE)..onset(from_s + WINDOW_S, SAMPLE_RATE))
+            .map(|i| (-f64::from(rate) * i as f64 / f64::from(SAMPLE_RATE)).exp())
+            .collect();
+        let half = fall.len() as f64 / 2.0;
+        20.0 * (f64::from(level) * hann(&fall).iter().sum::<f64>() / half).log10()
+    }
+
     /// How fast `note`'s partial at `hz` falls over `span_s`, in dB a second:
-    /// the least-squares slope of its level over 50 ms spans, each under
-    /// [`hann`], so a louder partial's leakage stays under one sixty dB down.
+    /// the least-squares slope of its [`partial_db`].
     fn fall_db_s(note: &[f32], hz: f64, span_s: (f32, f32)) -> f64 {
-        const WINDOW_S: f32 = 0.05;
         let points: Vec<(f64, f64)> = (0..)
             .map(|k| span_s.0 + k as f32 * WINDOW_S)
             .take_while(|&t| t + WINDOW_S <= span_s.1)
-            .map(|t| {
-                let w = &note[onset(t, SAMPLE_RATE)..onset(t + WINDOW_S, SAMPLE_RATE)];
-                (
-                    f64::from(t),
-                    10.0 * power(&hann(w), SAMPLE_RATE, hz).log10(),
-                )
-            })
+            .map(|t| (f64::from(t), partial_db(note, hz, t)))
             .collect();
         let n = points.len() as f64;
         let (mt, my) = (points.iter()).fold((0.0, 0.0), |(a, b), &(t, y)| (a + t / n, b + y / n));
@@ -1014,12 +1029,45 @@ mod tests {
             .unwrap()
     }
 
-    /// How far a string's fall may sit from its set rate unheard, as a share
-    /// of it (opinion: how far a plucked string's decay may move unheard is
-    /// what Järveläinen and Tolonen's listening tests measured, J. Audio Eng.
-    /// Soc. 49(11), 2001, listed at
+    /// How far a note's fall may sit from its set rate unheard, as a share of
+    /// it (opinion, for a tine and a bar too: how far a plucked string's decay
+    /// may move unheard is what Järveläinen and Tolonen's listening tests
+    /// measured, J. Audio Eng. Soc. 49(11), 2001, listed at
     /// <https://www.aalto.fi/en/department-of-signal-processing-and-acoustics/perception-of-musical-instrument-sounds>).
     const FALL_HEARD: f64 = 0.25;
+
+    /// How near a noise burst's energy, over the many [`burst_db`] draws, sits
+    /// to its set one: over what its filter's edges and its draws move it
+    /// (opinion).
+    const BURST_NEAR_DB: f64 = 2.0;
+
+    /// The energy noise bursts hold in their first `span_s` and in their
+    /// second, in dB, the mean of enough of them that their draws stray
+    /// little.
+    fn burst_db(span_s: f32, mut burst: impl FnMut(usize) -> Vec<f32>) -> [f64; 2] {
+        const BURSTS: usize = 200;
+        let span = samples_at(span_s, SAMPLE_RATE);
+        let mut energy = [0.0f64; 2];
+        for i in 0..BURSTS {
+            for (sum, part) in energy.iter_mut().zip(burst(i).chunks(span)) {
+                *sum += part.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>();
+            }
+        }
+        energy.map(|sum| 10.0 * (sum / BURSTS as f64).log10())
+    }
+
+    /// What [`burst_db`] reads of unit white noise in the band `(lo, hi)` that
+    /// starts at `level` and falls at `rate`.
+    fn want_burst_db(level: f32, rate: f32, (lo, hi): (f32, f32), span_s: f32) -> [f64; 2] {
+        let span = samples_at(span_s, SAMPLE_RATE);
+        let share = f64::from(2.0 * (hi - lo)) / f64::from(SAMPLE_RATE);
+        [0, span].map(|from| {
+            let energy: f64 = (from..from + span)
+                .map(|i| (-2.0 * f64::from(rate) * i as f64 / f64::from(SAMPLE_RATE)).exp())
+                .sum();
+            10.0 * (f64::from(level).powi(2) * share * energy).log10()
+        })
+    }
 
     /// The bass's upper partials fall faster than its fundamental, as a
     /// string's damping rises with frequency: its 2nd harmonic's share of the
@@ -1395,11 +1443,11 @@ mod tests {
     fn a_piano_fundamental_sounds_at_its_velocity_whatever_its_key() {
         const NOTES: [u8; 2] = [48, 79];
         const VELS: [f32; 2] = [0.4, 0.9];
-        const WINDOW_S: f32 = 0.1;
+        const DUR_S: f32 = 0.1;
         let level = |midi: u8, vel: f32| {
-            let note = piano_note(midi, WINDOW_S, vel, SAMPLE_RATE);
+            let note = piano_note(midi, DUR_S, vel, SAMPLE_RATE);
             let f = f64::from(midi_freq(f32::from(midi)));
-            10.0 * power(&note, SAMPLE_RATE, f).log10() - 20.0 * f64::from(vel).log10()
+            partial_db(&note, f, 0.0) - 20.0 * f64::from(vel).log10()
         };
         let levels: Vec<(u8, f32, f64)> = (NOTES.iter())
             .flat_map(|&midi| VELS.map(|vel| (midi, vel, level(midi, vel))))
@@ -1410,6 +1458,34 @@ mod tests {
         assert!(
             hi - lo < AUDIBLE_STEP_DB,
             "fundamental re velocity: {levels:.1?}"
+        );
+    }
+
+    /// The hammer's filter is the one [`piano_hammer`]'s sources derive: a
+    /// blow at `v` holds the string for `x / v`, `x ∝ v^(2/(p+1))`, so it
+    /// darkens as a full blow would that much higher, and far past its corner
+    /// each octave falls by `2^(p+1)`.
+    #[test]
+    fn a_piano_hammers_filter_follows_the_felts_law() {
+        const SOFT: f32 = 0.4;
+        // f32's rounding of the law (opinion)
+        const ROUNDING: f32 = 1e-4;
+        let p = PIANO_FELT_P;
+        let (full, soft) = (piano_hammer(1.0), piano_hammer(SOFT));
+        let contact = SOFT.powf(2.0 / (p + 1.0)) / SOFT;
+        for octave in -1..=2 {
+            let hz = PIANO_HAMMER_HZ * 2f32.powi(octave);
+            let (got, want) = (soft(hz), full(hz * contact));
+            assert!(
+                (got / want - 1.0).abs() < ROUNDING,
+                "{hz} Hz at {SOFT}: {got}, not {want}"
+            );
+        }
+        let far = 8.0 * PIANO_HAMMER_HZ;
+        let (got, want) = (full(far) / full(2.0 * far), 2f32.powf(p + 1.0));
+        assert!(
+            (got / want - 1.0).abs() < ROUNDING,
+            "an octave falls by {got}, not {want}"
         );
     }
 
@@ -1492,6 +1568,270 @@ mod tests {
             tail_ratio(&vib),
             tail_ratio(&kal)
         );
+    }
+
+    /// Every partial the EP, the pluck, the kalimba, the vibraphone and a pad's
+    /// chord sum over the fundamental sounds at its set ratio, level and fall,
+    /// both read against the fundamental's, whose attack and fan it shares: one
+    /// off its pitch, or that never falls, leaves the note's peak and its level
+    /// where they were.
+    #[test]
+    fn a_voices_partials_ring_as_they_are_set() {
+        const VEL: f32 = 0.6;
+        // past every voice's strike, then over its partials' fall
+        const FROM_S: [f32; 2] = [0.01, 0.11];
+        let mut off = Vec::new();
+        // `note`'s partials, each `(ratio, level, rate)`, over a fundamental
+        // falling at `fall`
+        let mut check =
+            |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)]| {
+                let f = f64::from(midi_freq(midi));
+                for &(ratio, level, rate) in partials {
+                    for from in FROM_S {
+                        let want =
+                            want_partial_db(level, rate, from) - want_partial_db(1.0, fall, from);
+                        let got = partial_db(note, f64::from(ratio) * f, from)
+                            - partial_db(note, f, from);
+                        let near = (got - want).abs() < AUDIBLE_STEP_DB;
+                        if !near {
+                            off.push(format!(
+                                "{name}'s {ratio}, {from} s in: {got:.1} dB, set to {want:.1}"
+                            ));
+                        }
+                    }
+                }
+            };
+        // a note where its fall is the set one: at its voice's reference, or at
+        // any pitch for the EP, which falls alike up the keys
+        let play = |instrument: Instrument, midi: f32, vel| {
+            instrument.voice()(midi as u8, 0.5, vel, SAMPLE_RATE)
+        };
+        // the velocity near `VEL` whose breath, jittered by `mix`, is its
+        // span's middle
+        let mid_breath = |mix: f32| ((VEL * mix).floor() + 0.5) / mix;
+
+        const A4: f32 = 69.0;
+        let h2 = EP_VEL_H2_BASE + EP_VEL_H2_GAIN * VEL * VEL;
+        check(
+            "the EP",
+            &play(Instrument::EpVel, A4, VEL),
+            A4,
+            EP_RATE,
+            &[
+                (2.0, h2, EP_H2_RATE),
+                (EP_H3_RATIO, EP_H3_LEVEL, EP_H3_RATE),
+            ],
+        );
+        let vel = mid_breath(PLUCK_BREATH_MIX);
+        let fall = PLUCK_DECAY * (PLUCK_BREATH_BASE + PLUCK_BREATH_SPAN / 2.0);
+        let h2 = PLUCK_H2_BASE + PLUCK_H2_VEL * vel;
+        check(
+            "the pluck",
+            &play(Instrument::Pluck, PLUCK_REF_MIDI, vel),
+            PLUCK_REF_MIDI,
+            fall,
+            &[
+                (2.0, h2, fall * PLUCK_H2_DECAY_K),
+                (PLUCK_H3_RATIO, PLUCK_H3_LEVEL, fall * PLUCK_H3_DECAY_K),
+                (PLUCK_H4_RATIO, PLUCK_H4_LEVEL, PLUCK_H4_RATE),
+            ],
+        );
+        let vel = mid_breath(KALIMBA_BREATH_MIX);
+        let fall = KALIMBA_DECAY * (KALIMBA_BREATH_BASE + KALIMBA_BREATH_SPAN / 2.0);
+        let h2_rate = fall * KALIMBA_H2_DECAY_K + KALIMBA_H2_DECAY_ADD;
+        check(
+            "the kalimba",
+            &play(Instrument::Kalimba, KALIMBA_REF_MIDI, vel),
+            KALIMBA_REF_MIDI,
+            fall,
+            &[
+                (KALIMBA_H2_RATIO, KALIMBA_H2_LEVEL, h2_rate),
+                (KALIMBA_H3_RATIO, KALIMBA_H3_LEVEL, KALIMBA_H3_RATE),
+            ],
+        );
+        let h2 = VIBE_H2_BASE + VIBE_H2_VEL * VEL;
+        let h2_rate = VIBE_DECAY * VIBE_H2_DECAY_K + VIBE_H2_DECAY_ADD;
+        check(
+            "the vibraphone",
+            &play(Instrument::Vibraphone, VIBE_REF_MIDI, VEL),
+            VIBE_REF_MIDI,
+            VIBE_DECAY,
+            &[
+                (VIBE_H2_RATIO, h2, h2_rate),
+                (VIBE_H3_RATIO, VIBE_H3_LEVEL, VIBE_H3_RATE),
+            ],
+        );
+        for style in crate::style::STYLES {
+            let tone = style.sound.chord;
+            check(
+                &format!("{style:?}'s chord"),
+                &chord(tone, &[A4 as u8; 4], 1.0, SAMPLE_RATE),
+                A4,
+                0.0,
+                &[(2.0, tone.h2, 0.0), (3.0, tone.h3, 0.0)],
+            );
+        }
+        assert!(off.is_empty(), "partials off as they are set: {off:#?}");
+    }
+
+    /// A plucked or struck note's fundamental starts at its velocity and falls
+    /// at its voice's set rate, within [`FALL_HEARD`] of it whatever breath its
+    /// velocity draws, and faster by the set share an octave up.
+    #[test]
+    fn a_struck_note_starts_at_its_velocity_and_falls_at_its_set_rate() {
+        const VELS: [f32; 3] = [0.3, 0.6, 0.9];
+        const SPAN_S: (f32, f32) = (0.05, 1.5);
+        // over how far a fan's ripple moves a slope, under an octave's share
+        // (opinion)
+        const SHARE_NEAR: f64 = 0.05;
+        let mut off = Vec::new();
+        for (instrument, midi, pitch_k, decay) in [
+            (
+                Instrument::Pluck,
+                PLUCK_REF_MIDI,
+                PLUCK_PITCH_K,
+                PLUCK_DECAY,
+            ),
+            (
+                Instrument::Kalimba,
+                KALIMBA_REF_MIDI,
+                KALIMBA_PITCH_K,
+                KALIMBA_DECAY,
+            ),
+            (
+                Instrument::Vibraphone,
+                VIBE_REF_MIDI,
+                VIBE_PITCH_K,
+                VIBE_DECAY,
+            ),
+        ] {
+            let want = want_partial_db(1.0, decay, 0.0) - want_partial_db(1.0, decay, 1.0);
+            let want_up = 1.0 + 12.0 * pitch_k;
+            for vel in VELS {
+                let read = |midi: f32, decay: f32| {
+                    let f = f64::from(midi_freq(midi));
+                    let note = instrument.voice()(midi as u8, SPAN_S.1, vel, SAMPLE_RATE);
+                    let start = partial_db(&note, f, 0.0) - want_partial_db(vel, decay, 0.0);
+                    (start, -fall_db_s(&note, f, SPAN_S))
+                };
+                let ((start, fall), (start_up, fall_up)) =
+                    (read(midi, decay), read(midi + 12.0, decay * want_up));
+                let up = fall_up / fall;
+                let near = start.abs() < AUDIBLE_STEP_DB
+                    && start_up.abs() < AUDIBLE_STEP_DB
+                    && (fall / want - 1.0).abs() < FALL_HEARD
+                    && (up / f64::from(want_up) - 1.0).abs() < SHARE_NEAR;
+                if !near {
+                    off.push(format!(
+                        "{instrument:?} at {vel}: {start:+.1} dB re its velocity, {start_up:+.1} \
+                         an octave up, falling {fall:.1} dB/s for {want:.1}, x{up:.2} an octave \
+                         up for x{want_up:.2}"
+                    ));
+                }
+            }
+        }
+        assert!(off.is_empty(), "{off:#?}");
+    }
+
+    /// The vibraphone's fan turns within its set rates at every velocity: one
+    /// near a stop leaves a plain bar, one at an audible rate rings it.
+    #[test]
+    fn a_vibraphones_fan_turns_within_its_set_rates() {
+        const DUR_S: f32 = 4.0;
+        const READS_HZ: u32 = 50;
+        const STEP_HZ: f64 = 0.1;
+        let f = f64::from(midi_freq(VIBE_REF_MIDI));
+        let set = f64::from(VIBE_TREM_BASE_HZ)..f64::from(VIBE_TREM_BASE_HZ + VIBE_TREM_SPAN_HZ);
+        for vel in [0.3, 0.5, 0.6, 0.9] {
+            let note = vibe_note(VIBE_REF_MIDI as u8, DUR_S, vel, SAMPLE_RATE);
+            // the fundamental's level over its set fall, about its mean
+            let mut ripple: Vec<f64> = (0..((DUR_S - WINDOW_S) * READS_HZ as f32) as u32)
+                .map(|k| k as f32 / READS_HZ as f32)
+                .map(|t| partial_db(&note, f, t) - want_partial_db(1.0, VIBE_DECAY, t))
+                .collect();
+            let mean = ripple.iter().sum::<f64>() / ripple.len() as f64;
+            ripple.iter_mut().for_each(|db| *db -= mean);
+            let ripple = hann(&ripple);
+            let rate = (1..(f64::from(READS_HZ / 2) / STEP_HZ) as u32)
+                .map(|k| f64::from(k) * STEP_HZ)
+                .max_by(|&a, &b| {
+                    power(&ripple, READS_HZ, a).total_cmp(&power(&ripple, READS_HZ, b))
+                })
+                .unwrap();
+            assert!(
+                rate > set.start - STEP_HZ && rate < set.end + STEP_HZ,
+                "at {vel} the fan turns at {rate:.1} Hz, set to {set:?}"
+            );
+        }
+    }
+
+    /// A struck note's noise starts at its set level, times its velocity, and
+    /// falls at its set decay: one that dies in a sample, or holds, leaves the
+    /// note's level where it was.
+    #[test]
+    fn a_strike_sounds_at_its_set_level_and_falls_at_its_set_decay() {
+        const VEL: f32 = 0.6;
+        for (name, set) in [
+            ("pick", PLUCK_PICK),
+            ("thump", KALIMBA_THUMP),
+            ("mallet", VIBE_MALLET),
+        ] {
+            let half_s = set.len_s / 2.0;
+            let got = burst_db(half_s, |i| {
+                let mut buf = vec![0.0; samples_at(set.len_s, SAMPLE_RATE)];
+                strike(&mut buf, set, i as u8, VEL, SAMPLE_RATE);
+                buf
+            });
+            let want = want_burst_db(set.level * VEL, set.decay, set.band, half_s);
+            assert!(
+                (got.iter().zip(want)).all(|(got, want)| (got - want).abs() < BURST_NEAR_DB),
+                "the {name} holds {got:.1?} dB over each {half_s} s, set to {want:.1?}"
+            );
+        }
+    }
+
+    /// A pad's chord fades in, each note's attack a step longer than the
+    /// last's: a note with no attack enters on a click.
+    #[test]
+    fn a_pads_chord_fades_in_each_note_slower_than_the_last() {
+        // no two of their first three harmonics sound within a window's reach
+        const CHORD: [u8; 4] = [57, 62, 66, 71];
+        for style in crate::style::STYLES {
+            let tone = style.sound.chord;
+            let sound = chord(tone, &CHORD, 1.0, SAMPLE_RATE);
+            let halfway = tone.attack_s / 2.0;
+            for (i, midi) in (0u8..).zip(CHORD) {
+                let attack = tone.attack_s + tone.attack_step_s * f32::from(i);
+                let want = 20.0 * f64::from(halfway / attack).log10();
+                let f = f64::from(midi_freq(f32::from(midi)));
+                let got = partial_db(&sound, f, halfway - WINDOW_S / 2.0);
+                assert!(
+                    (got - want).abs() < AUDIBLE_STEP_DB,
+                    "{style:?}'s note {i}, {halfway} s in: {got:.1} dB, set to {want:.1}"
+                );
+            }
+        }
+    }
+
+    /// A pad's chord rings past its bar by its tone's ring, its release falling
+    /// over it, so the next one enters over it: one cut at its bar leaves a
+    /// hole between chords.
+    #[test]
+    fn a_pads_chord_rings_past_its_bar() {
+        const BAR_S: f32 = 3.0;
+        for style in crate::style::STYLES {
+            let tone = style.sound.chord;
+            let sound = chord(tone, &[69; 4], BAR_S, SAMPLE_RATE);
+            assert_eq!(sound.len(), samples_at(BAR_S + tone.ring_s, SAMPLE_RATE));
+            let left = tone.ring_s / 2.0;
+            let want = 20.0 * f64::from(4.0 * (left / tone.release_s).min(1.0)).log10();
+            let f = f64::from(midi_freq(69.0));
+            let got = partial_db(&sound, f, BAR_S + left - WINDOW_S / 2.0);
+            assert!(
+                (got - want).abs() < AUDIBLE_STEP_DB,
+                "{style:?}'s chord, halfway through its ring: {got:.1} dB, set to {want:.1}"
+            );
+        }
     }
 
     /// Every voice that sounds a pitch, each pooled instrument, each style's
@@ -1699,6 +2039,95 @@ mod tests {
         }
     }
 
+    /// A choke fades the last [`CHOKE_S`] of a hit that still sounds, no step
+    /// of the fade past a raised cosine's steepest: one that starts on a step
+    /// clicks where it starts.
+    #[test]
+    fn a_choke_fades_without_a_step() {
+        let len = samples_at(CHOKE_S, SAMPLE_RATE);
+        let mut hit = vec![1.0f32; 2 * len];
+        choke(&mut hit, SAMPLE_RATE);
+        assert!(hit[..len].iter().all(|&v| v == 1.0), "faded before its end");
+        // f32's rounding of the cosine (opinion)
+        const ROUNDING: f32 = 1e-6;
+        let steepest = std::f32::consts::FRAC_PI_2 / len as f32;
+        for (i, two) in hit.windows(2).enumerate() {
+            let step = two[0] - two[1];
+            assert!(
+                (-ROUNDING..steepest + ROUNDING).contains(&step),
+                "a step of {step} at {i}"
+            );
+        }
+        let end = hit[2 * len - 1];
+        assert!(end < steepest, "{end} left at its end");
+    }
+
+    /// A drum's body rings each of its modes at its tune, its level and its
+    /// pace, read a mode at a time, the noise silent.
+    #[test]
+    fn a_drums_mode_rings_at_its_bodys_tune_level_and_pace() {
+        // past the attack's rise
+        const FROM_S: f32 = 0.02;
+        let body = SNARE.body.expect("the snare has a shell");
+        let loudest = body.modes.iter().map(|m| m.db).fold(f32::MIN, f32::max);
+        assert_eq!(loudest, 0.0, "the body's level is its loudest mode's");
+        for mode in body.modes {
+            let one = Drum {
+                body: Some(Body {
+                    modes: std::slice::from_ref(mode),
+                    ..body
+                }),
+                noise: Noise {
+                    level: 0.0,
+                    ..SNARE.noise
+                },
+                ..SNARE
+            };
+            let hit = one.hit(&mut NoiseStream::new(0), 1.0, 1.0, SAMPLE_RATE);
+            let hz = f64::from(mode.hz * body.tune);
+            let level = gain_of_db(f64::from(mode.db)) as f32 * body.level;
+            for from in [FROM_S, FROM_S + WINDOW_S] {
+                let got = partial_db(&hit, hz, from);
+                let want = want_partial_db(level, mode.rate * body.pace, from);
+                assert!(
+                    (got - want).abs() < AUDIBLE_STEP_DB,
+                    "the {hz:.0} Hz mode, {from} s in: {got:.1} dB, set to {want:.1}"
+                );
+            }
+        }
+    }
+
+    /// A hit's factors stretch every fall in its drum and its length alike, and
+    /// raise its noise's band whole: the hit is the one a drum set so plays.
+    #[test]
+    fn a_hits_factors_stretch_and_raise_its_whole_drum() {
+        const FALL: f32 = 1.5;
+        const BAND: f32 = 1.2;
+        // f32's rounding (opinion)
+        const ROUNDING: f32 = 1e-4;
+        for (name, drum) in [("snare", SNARE), ("hat", HAT)] {
+            let got = drum.hit(&mut NoiseStream::new(6), FALL, BAND, SAMPLE_RATE);
+            let set = Drum {
+                len_s: drum.len_s * FALL,
+                attack_s: drum.attack_s,
+                body: drum.body.map(|body| Body {
+                    pace: body.pace / FALL,
+                    ..body
+                }),
+                noise: Noise {
+                    lo_hz: drum.noise.lo_hz * BAND,
+                    hi_hz: drum.noise.hi_hz * BAND,
+                    decay: drum.noise.decay / FALL,
+                    ..drum.noise
+                },
+            };
+            let want = set.hit(&mut NoiseStream::new(6), 1.0, 1.0, SAMPLE_RATE);
+            assert_eq!(got.len(), want.len(), "{name}");
+            let near = (got.iter().zip(&want)).all(|(a, b)| (a - b).abs() < ROUNDING);
+            assert!(near, "{name} isn't the drum set so");
+        }
+    }
+
     /// The snare and the hats, body and noise alike, rise over their
     /// `attack_s`: a mode or noise struck in an instant peaked in its first
     /// cycle.
@@ -1744,37 +2173,39 @@ mod tests {
     const KNOCK_HZ: (f32, f32) = (120.0, 250.0);
 
     /// A kick holds near its peak through its hold, then falls, as the
-    /// playlist's kicks do (the PR that set it holds their fall): one that
-    /// falls from its first cycle loses the body they hold.
+    /// playlist's kicks do (the PR that set it holds their fall), however far
+    /// its kit stretches both: one that falls from its first cycle loses the
+    /// body they hold.
     #[test]
     fn a_kick_holds_its_level_then_falls() {
-        let kick = drum_hit(
-            &mut NoiseStream::new(5),
-            DrumKind::Kick,
-            &Kit::UNIT,
-            SAMPLE_RATE,
-        );
-        // a cycle of the floor, the sub's longest, so each window holds at
-        // least one of its cycles
-        let cycle = KICK_FLOOR_HZ.recip();
-        let level = |at: f32| {
-            let from = samples_at(at, SAMPLE_RATE);
-            mean_square_db(&kick[from..from + samples_at(cycle, SAMPLE_RATE)])
-        };
-        let (front, held, fallen) = (
-            level(0.0),
-            level(KICK_HOLD_S - cycle),
-            level(KICK_HOLD_S + 2.0 * cycle),
-        );
-        // 3 dB is a held level, 10 a fall (opinion)
-        assert!(
-            front - held < 3.0,
-            "{front:.1} dB at its front, {held:.1} at its hold's end"
-        );
-        assert!(
-            held - fallen > 10.0,
-            "{held:.1} dB at its hold's end, {fallen:.1} after"
-        );
+        // how far a held level may move, and the least a fall drops it
+        // (opinion)
+        const HELD_DB: f64 = 3.0;
+        const FALLEN_DB: f64 = 10.0;
+        for fall in [1.0, 1.5] {
+            let kick = kick(&mut NoiseStream::new(5), fall, SAMPLE_RATE);
+            // a cycle of the floor, the sub's longest, so each window holds at
+            // least one of its cycles
+            let cycle = KICK_FLOOR_HZ.recip();
+            let level = |at: f32| {
+                let from = samples_at(at, SAMPLE_RATE);
+                mean_square_db(&kick[from..from + samples_at(cycle, SAMPLE_RATE)])
+            };
+            let hold = KICK_HOLD_S * fall;
+            let (front, held, fallen) = (
+                level(0.0),
+                level(hold - cycle),
+                level(hold + 2.0 * cycle * fall),
+            );
+            assert!(
+                (front - held).abs() < HELD_DB,
+                "x{fall}: {front:.1} dB at its front, {held:.1} at its hold's end"
+            );
+            assert!(
+                held - fallen > FALLEN_DB,
+                "x{fall}: {held:.1} dB at its hold's end, {fallen:.1} after"
+            );
+        }
     }
 
     /// Past its click, a kick's pitch sounds over its sub, where the
@@ -1809,6 +2240,25 @@ mod tests {
         let top = band_db(&kick, (4000.0, SAMPLE_RATE as f32 / 2.0));
         // a tenth of a white click's share of the hit alone (opinion)
         assert!(top < -30.0, "{top:.1} dB over 4 kHz");
+    }
+
+    /// A kick's click starts at its set level on the kick's front and falls
+    /// from there at its set rate: two kicks part by their clicks alone.
+    #[test]
+    fn a_kicks_click_falls_from_its_front() {
+        const SPAN_S: f32 = 0.002;
+        let mut rng = NoiseStream::new(5);
+        let got = burst_db(SPAN_S, |_| {
+            let [a, b] = std::array::from_fn(|_| kick(&mut rng, 1.0, SAMPLE_RATE));
+            a.iter().zip(&b).map(|(a, b)| a - b).collect()
+        });
+        // two clicks, each its own noise, add in power
+        let level = KICK_CLICK_LEVEL * std::f32::consts::SQRT_2;
+        let want = want_burst_db(level, KICK_CLICK_RATE, (0.0, KICK_CLICK_HZ), SPAN_S);
+        assert!(
+            (got.iter().zip(want)).all(|(got, want)| (got - want).abs() < BURST_NEAR_DB),
+            "a click holds {got:.1?} dB over each {SPAN_S} s, set to {want:.1?}"
+        );
     }
 
     /// The snare's shell rings over the kick's knock and its wires reach past

@@ -274,6 +274,29 @@ mod tests {
         }
     }
 
+    /// A whole-lane pad swells by its depth once each turn of its rate: up a
+    /// quarter of the way through, down three quarters.
+    #[test]
+    fn a_whole_pad_swells_at_its_rate_and_depth() {
+        // f32's rounding (opinion)
+        const ROUNDING: f32 = 1e-5;
+        for style in crate::style::STYLES {
+            let tone = style.sound.pad;
+            let at = |turns: f32| tone.bed_swell((turns / tone.swell_hz * SR) as usize);
+            for (turns, want) in [
+                (0.0, 1.0),
+                (0.25, 1.0 + tone.swell_depth),
+                (0.75, 1.0 - tone.swell_depth),
+            ] {
+                let got = at(turns);
+                assert!(
+                    (got - want).abs() < ROUNDING,
+                    "{style:?}, {turns} of a turn in: {got}, not {want}"
+                );
+            }
+        }
+    }
+
     /// The stream plays each hit with its song's kit, not the voices' own.
     #[test]
     fn a_streamed_hit_plays_its_songs_kit() {
