@@ -66,8 +66,7 @@ pub(super) enum Way {
     Up,
 }
 
-/// How far a stroke leans at its hardest, `++`, and under the middle at its
-/// softest, `--`.
+/// How far a stroke may lean, as many marks as a file may give it.
 pub(super) const MOST_LEAN: i8 = 2;
 
 /// One stroke, a drum's with no notes and a chord's with the pad's.
@@ -121,6 +120,11 @@ impl WrittenSong {
             page.faults.dedup();
             page.faults
         })
+    }
+
+    /// The style the song is written in.
+    pub(crate) fn style(&self) -> &'static Style {
+        self.style
     }
 
     /// What of the song sounds in each bar.
@@ -195,7 +199,7 @@ impl WrittenSong {
         {
             for (i, stroke) in strokes.iter().enumerate() {
                 let step = stroke.step;
-                let bar_ends = (step / SIXTEENTHS_PER_BAR + 1) * SIXTEENTHS_PER_BAR;
+                let bar_ends = bar_of(step) * SIXTEENTHS_PER_BAR;
                 let rings = stroke.held.is_none() && comp.dur.is_none();
                 let chord_ends = chord_ends(step).filter(|_| rings);
                 let chord_s = chord_ends.map(|end| after_s(step, end));
@@ -351,8 +355,8 @@ const WORDS: [&str; 13] = [
     // beats a minute
     "tempo",
     // the drums': `none`, or the note whose pairs swing and the percent of a
-    // pair its first takes, `8th 57` or `16th 56.5`; the lead and the comps swing
-    // by [`SWING_COMP`](super::SWING_COMP) whatever it says
+    // pair its first takes, to a tenth, `8th 57` or `16th 56.5`; the lead and the
+    // comps swing by [`SWING_COMP`](super::SWING_COMP) whatever it says
     "swing",
     // each an instrument of its style
     "lead",
@@ -628,7 +632,7 @@ impl<'t> Page<'t> {
             if let Some(last) = chords.last_mut() {
                 last.steps.end = last.steps.end.min(step);
             }
-            let end = (step / SIXTEENTHS_PER_BAR + 1) * SIXTEENTHS_PER_BAR;
+            let end = bar_of(step) * SIXTEENTHS_PER_BAR;
             let steps = step..end;
             chords.extend(name.map(|name| WrittenChord { steps, name, notes }));
         }
@@ -754,7 +758,7 @@ fn over_zero(says: &str, per: f32) -> Result<f32, String> {
     }
 }
 
-/// `number` as finely as a header says one.
+/// `number` as finely as a header may say one.
 pub(super) fn to_a_tenth(number: f32) -> f32 {
     (number * 10.0).round() / 10.0
 }
@@ -783,14 +787,17 @@ fn swing(says: &str) -> Result<Swing, String> {
             ));
         }
     };
-    let first: f32 = (percent.parse()).map_err(|_| format!("not a number: {percent}"))?;
-    let first = first / HUNDREDTHS;
+    let says: f32 = (percent.parse()).map_err(|_| format!("not a number: {percent}"))?;
+    let first = says / HUNDREDTHS;
     // the scale starts at half the pair, which is `none`, and the whole of it
     // leaves the second note no time
-    if 0.5 < first && first < 1.0 {
-        Ok(swung(first))
-    } else {
+    let bends = 0.5 < first && first < 1.0;
+    if !bends {
         Err(format!("not over 50 and under 100: {percent}"))
+    } else if to_a_tenth(says) != says {
+        Err(format!("finer than a tenth: {percent}"))
+    } else {
+        Ok(swung(first))
     }
 }
 
@@ -877,8 +884,8 @@ pub fn key_note(name: &str) -> Result<KeyNote, String> {
 /// sharps (<https://en.wikipedia.org/wiki/Key_signature>).
 const MOST_SHARPS: u8 = 6;
 
-/// The sharps in the signature of the key on `pc`, each a fifth up from the
-/// key with one fewer.
+/// The sharps the key on `pc` has where it is spelled in sharps alone, each a
+/// fifth up from the key with one fewer.
 fn sharps(pc: u8, minor: bool) -> u8 {
     let major = if minor { pc + harmony::MINOR_THIRD } else { pc };
     major * harmony::FIFTH % OCTAVE
@@ -1019,6 +1026,20 @@ fn chord(text: &str) -> Result<WrittenStroke, String> {
     })
 }
 
+/// How far `marks` lean a stroke: over the middle by each `+`, or under it by
+/// each `-`.
+fn lean(marks: &str) -> Option<i8> {
+    let by = i8::try_from(marks.len())
+        .ok()
+        .filter(|&by| by <= MOST_LEAN)?;
+    let all = |mark: char| marks.chars().all(|of| of == mark);
+    if all('+') {
+        Some(by)
+    } else {
+        all('-').then_some(-by)
+    }
+}
+
 /// `STEP[WAY][LEAN][:HELD] NOTES`.
 fn stroke(text: &str) -> Result<WrittenStroke, String> {
     let mut words = text.split_whitespace();
@@ -1031,19 +1052,12 @@ fn stroke(text: &str) -> Result<WrittenStroke, String> {
     let digits = struck.find(|c: char| !c.is_ascii_digit());
     let (step, marks) = struck.split_at(digits.unwrap_or(struck.len()));
     let step = sixteenth(step)?;
-    let (way, lean) = match marks.split_at_checked(1) {
-        Some((">", lean)) => (Some(Way::Down), lean),
-        Some(("<", lean)) => (Some(Way::Up), lean),
+    let (way, leans) = match marks.split_at_checked(1) {
+        Some((">", leans)) => (Some(Way::Down), leans),
+        Some(("<", leans)) => (Some(Way::Up), leans),
         _ => (None, marks),
     };
-    let lean = match lean {
-        "--" => -MOST_LEAN,
-        "-" => -1,
-        "" => 0,
-        "+" => 1,
-        "++" => MOST_LEAN,
-        _ => return Err(not_one()),
-    };
+    let lean = lean(leans).ok_or_else(not_one)?;
     let held = match held.map(number) {
         None => None,
         Some(Ok(held)) if held > 0 => Some(held),
@@ -1650,6 +1664,16 @@ bass 4-10 = 3
             ),
             (
                 "swing 8th 55",
+                "swing 8th nan",
+                "line 4: not over 50 and under 100: nan",
+            ),
+            (
+                "swing 8th 55",
+                "swing 8th 64.04",
+                "line 4: finer than a tenth: 64.04",
+            ),
+            (
+                "swing 8th 55",
                 "swing 16th 100",
                 "line 4: not over 50 and under 100: 100",
             ),
@@ -1722,6 +1746,7 @@ bass 4-10 = 3
             ("13 Cb5", "6 C5", "line 31: two strokes on 6"),
             ("13 Cb5", "13> C5", "line 31: no strings to strum on 13"),
             ("6++:6 E5", "6+-:6 E5", "line 31: not a stroke: 6+-:6"),
+            ("6++:6 E5", "6+++:6 E5", "line 31: not a stroke: 6+++:6"),
             ("6++:6 E5", "6++:0 E5", "line 31: not a stroke: 6++:0"),
             (
                 "0 E3 G#3 B3 |",

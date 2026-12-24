@@ -8,7 +8,7 @@ use std::ops::{Range, RangeInclusive};
 use super::bass::BASS_LOW;
 use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
 use super::form::runs;
-use super::harmony::{VOICING_FLOOR, muddy};
+use super::harmony::{MAJOR_SEVENTH, VOICING_FLOOR, muddy};
 use super::song::{
     HUNDREDTHS, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, bar_of,
     note_name, symbol, to_a_tenth,
@@ -29,7 +29,7 @@ fn register(part: WrittenPart, lead: &LeadStyle) -> Option<RangeInclusive<u8>> {
         // its window, and a step over it into the next chord's root
         WrittenPart::Bass => BASS_LOW..=BASS_LOW + OCTAVE + 1,
         // to the major 7th over the highest root
-        WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + 2 * (OCTAVE - 1),
+        WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + (OCTAVE - 1) + MAJOR_SEVENTH,
         WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
             return None;
         }
@@ -316,8 +316,9 @@ impl WrittenSong {
         })
     }
 
-    /// Notes a semitone apart, or one and up to two octaves, that sound
-    /// together, but two of the pad's: a writer means each or mends it.
+    /// Notes a semitone apart, or that and whole octaves up to `WIDEST_CLASH`,
+    /// that sound together, but two of the pad's: a writer means each or mends
+    /// it.
     pub fn clashes(&self) -> Vec<String> {
         let loud = self.in_sixteenths(CLASHES_FOR_S);
         let mut notes = self.heard();
@@ -339,7 +340,7 @@ impl WrittenSong {
                 }
                 let start = second.steps.start;
                 let together = first.steps.end.min(second.steps.end) - start;
-                let before = start / SIXTEENTHS_PER_BAR - first.steps.start / SIXTEENTHS_PER_BAR;
+                let before = bar_of(start) - bar_of(first.steps.start);
                 let before = match before {
                     0 => String::new(),
                     1 => " the bar before".into(),
@@ -359,7 +360,7 @@ impl WrittenSong {
         found.lines().collect()
     }
 
-    /// What a writer listens for that no rule draws a line under: where the
+    /// What a writer listens for that no rule judges: where the
     /// comp sits, the chords the pad leaves out, and the longest stretch no hand
     /// strikes in.
     pub fn habits(&self) -> Vec<String> {
@@ -538,7 +539,7 @@ mod tests {
                 .map(|note| (note.steps, note.midi))
                 .collect()
         };
-        // a kalimba's note with no length rings its part's two seconds
+        // a kalimba's note with no length rings as long as its part says
         assert_eq!(
             part(WrittenPart::Lead)[..5],
             [
@@ -909,7 +910,17 @@ mod tests {
         // the bass's E1 is three octaves and a semitone under
         let far = song(&[("13 Cb5", "13:3 F4"), ("10:4 D2", "10:6 E1")]).clashes();
         assert!(!far.concat().contains("the bass's"), "{far:#?}");
-        // of the lead's 1.2 loud seconds, .8 of a 16th is left when the comp strikes
+        // held under the bars after its own, the next bass note gone
+        let under = song(&[
+            ("10:4 D2", "10:40 E1"),
+            ("bass 4-10 = 3\n", ""),
+            ("0:4 C#4", "0:4 F3"),
+        ]);
+        let what = "bar 5: the comp's F3 on 0 is a semitone from the bass's E1, struck on 10 2 bars \
+                    before, for 4 sixteenths";
+        let under = under.clashes();
+        assert!(under.contains(&what.to_owned()), "{under:#?}");
+        // of the time the lead is loud, .8 of a 16th is left when the comp strikes
         // at 85 to the minute, and .4 at 80
         let late = |tempo: &str| {
             let found = song(&[
