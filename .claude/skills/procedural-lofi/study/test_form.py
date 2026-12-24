@@ -29,7 +29,7 @@ def track(drums, bass, other):
 
 class Form(unittest.TestCase):
     def test_a_part_plays_the_share_of_the_track_its_bars_sound_in(self):
-        row = laid_out(track([SILENT] * 5 + [LOUD] * 15, [SILENT] * 10 + [LOUD] * 10, [LOUD] * 20), kit=True)
+        row = laid_out(track([SILENT] * 5 + [LOUD] * 15, [SILENT] * 10 + [LOUD] * 10, [LOUD] * 20))
         self.assertAlmostEqual(row["kit_pct"], 75, delta=100 / 20 / 2)
         self.assertAlmostEqual(row["bass_pct"], 50, delta=100 / 20 / 2)
         self.assertAlmostEqual(row["kit_enters_s"], 5 * WINDOW_S, delta=WINDOW_S / 2)
@@ -37,38 +37,33 @@ class Form(unittest.TestCase):
 
     def test_a_hit_a_bar_sounds_through_its_bar(self):
         hit = [1.0] + [0.0] * (BAR - 1)
-        row = laid_out(track([hit] * 20, [LOUD] * 20, [LOUD] * 20), kit=True)
+        row = laid_out(track([hit] * 20, [LOUD] * 20, [LOUD] * 20))
         self.assertEqual(row["kit_pct"], 100)
 
     def test_a_track_runs_from_its_first_sound_to_its_last(self):
         hiss, tail = ([10 ** ((SOUNDS_DB + db) / 10)] * BAR for db in (-3, 3))
         padded = [hiss] + [LOUD] * 9 + [tail] + [hiss] * 2
-        row = laid_out(track([SILENT] * 13, [SILENT] * 13, padded), kit=False)
+        row = laid_out(track([SILENT] * 13, [SILENT] * 13, padded))
         self.assertEqual(row["length_s"], 10 * WINDOW_S)
 
     def test_a_part_is_placed_from_the_tracks_first_sound(self):
         padded = [SILENT] + [LOUD] * 10 + [SILENT] * 2
-        row = laid_out(track(padded, padded, padded), kit=True)
+        row = laid_out(track(padded, padded, padded))
         self.assertEqual(row["kit_enters_s"], 0)
         self.assertEqual(row["kit_pct"], 100)
 
     def test_a_residue_under_a_part_that_left_is_no_part(self):
         leak = [0.01] * BAR
-        row = laid_out(track([LOUD] * 10 + [leak] * 10, [LOUD] * 20, [LOUD] * 20), kit=True)
+        row = laid_out(track([LOUD] * 10 + [leak] * 10, [LOUD] * 20, [LOUD] * 20))
         self.assertAlmostEqual(row["kit_pct"], 50, delta=100 / 20 / 2)
 
     def test_a_stem_of_residue_alone_plays_nowhere(self):
         residue = [10 ** ((SOUNDS_DB - 3) / 10)] * BAR
-        row = laid_out(track([LOUD] * 20, [residue] * 20, [LOUD] * 20), kit=True)
+        row = laid_out(track([LOUD] * 20, [residue] * 20, [LOUD] * 20))
         self.assertEqual(row["bass_pct"], 0)
 
-    def test_a_track_without_a_kit_has_no_kit_to_place(self):
-        row = laid_out(track([SILENT] * 20, [LOUD] * 20, [LOUD] * 20), kit=False)
-        self.assertEqual((row["kit_pct"], row["kit_enters_s"]), (None, None))
-        self.assertEqual(row["bass_pct"], 100)
-
     def test_a_kit_that_cancels_in_the_mono_never_enters(self):
-        row = laid_out(track([SILENT] * 20, [LOUD] * 20, [LOUD] * 20), kit=True)
+        row = laid_out(track([SILENT] * 20, [LOUD] * 20, [LOUD] * 20))
         self.assertEqual((row["kit_pct"], row["kit_enters_s"]), (0, None))
 
 
