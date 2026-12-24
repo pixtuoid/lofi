@@ -194,10 +194,10 @@ fn distinct(names: Vec<String>) -> anyhow::Result<Vec<String>> {
 /// weighs a track's headroom against its target
 /// (<https://support.spotify.com/us/artists/article/loudness-normalization/>),
 /// and a clipped take would be a different take. Also returns how many dB under
-/// `target` that leaves it, if it does.
+/// `target` that leaves it, if it does, or none for a silent take, which no gain
+/// lifts.
 fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
     let peak = take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
-    // no gain lifts silence
     if peak == 0.0 {
         return (take, None);
     }

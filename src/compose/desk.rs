@@ -732,7 +732,7 @@ mod tests {
     }
 
     #[test]
-    fn a_number_outside_the_range_its_style_draws_from_is_a_fault() {
+    fn a_number_outside_what_its_style_plays_is_a_fault() {
         for (from, to, faults) in [
             ("tempo 80", "tempo 62", ""),
             (
