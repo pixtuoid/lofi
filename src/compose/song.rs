@@ -1037,7 +1037,7 @@ bass 4-10 = 3
 
     /// A note held back past its next, or past its chord's end, would be silent.
     #[test]
-    fn a_bass_note_on_a_late_kick_has_time_to_sound() {
+    fn a_bass_note_has_time_to_sound() {
         // each the last to leave time in tempo 80's 16ths, 187.5 ms, past the
         // kick's jitter and the bass's lag
         for (swing, on, bass, latest) in [
@@ -1074,7 +1074,7 @@ bass 4-10 = 3
             .replace("kick 3: 0 10", "kick 3: 7")
             .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 7:2 F#1");
         assert!(read(&held).strike(0).bass.iter().all(|n| n.dur > 0.0));
-        // a fast song's 16th may be no longer than the bass's own lag
+        // with no kick, a fast song's 16th can still be shorter than the bass's lag
         let fast = (SONG.replace("tempo 80", "tempo 320"))
             .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 7 F#1");
         assert!(WrittenSong::read(&HIPHOP, &fast).is_err());
