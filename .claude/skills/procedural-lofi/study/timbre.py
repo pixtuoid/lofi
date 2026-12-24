@@ -87,7 +87,7 @@ def features(path):
 def one(path):
     try:
         return str(path), features(path)
-    except Exception as err:  # one bad file mustn't lose the run
+    except Exception as err:  # its row holds the error, and main fails the run
         return str(path), {"error": repr(err)}
 
 
@@ -99,7 +99,7 @@ def main():
     failed = sum("error" in r for r in rows.values())
     print(len(rows), "read,", failed, "failed")
     if failed:
-        sys.exit(1)
+        sys.exit(f"timbre.py: {out} holds each failure under its file")
 
 
 if __name__ == "__main__":
