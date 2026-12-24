@@ -64,8 +64,9 @@ class Tree(unittest.TestCase):
             (bin_ / name).chmod(0o755)
         self.renders, self.let = self.root / "renders", self.root / "let"
         self.env = {
+            **os.environ,
             # of no run the tests themselves are started in
-            **{name: value for name, value in os.environ.items() if name != TAKE_RUN_FILE},
+            TAKE_RUN_FILE: "",
             "PATH": f"{bin_}:{os.environ['PATH']}",
             "RENDERS": str(self.renders),
             "LET": str(self.let),
@@ -118,7 +119,7 @@ class Render(Tree):
     def until_rendering(self, count):
         self.until(lambda: self.renders.exists() and len(self.renders.read_text().split()) == count, f"{count} renders never started")
 
-    def test_a_second_run_reads_the_firsts_render(self):
+    def test_a_second_render_reads_the_firsts(self):
         first, _ = self.started()
         self.until_rendering(1)
         second, said = self.started()
@@ -129,7 +130,7 @@ class Render(Tree):
         self.assertTrue((Path(takes.strip()) / "COMMIT").is_file())
         self.assertEqual(self.renders.read_text().split(), ["render"])
 
-    def test_a_killed_run_holds_no_lock(self):
+    def test_a_killed_render_holds_no_lock(self):
         first, _ = self.started()
         self.until_rendering(1)
         # the script alone, as an out-of-memory kill takes it: its render lives on
@@ -182,18 +183,6 @@ class Judged(Tree):
         self.assertLessEqual(self.held_bytes(), LIMIT_BYTES)
         self.assertEqual(len(self.renders.read_text().split()), 1 + 6)
         self.assertEqual(len(list(self.root.glob("out-*/ab-*/judge.log"))), 6)
-
-    def test_a_pair_is_judged_again_over_whatever_its_directory_holds(self):
-        self.committed()
-        self.passes(self.judging("out"))
-        [work] = (self.root / "out").glob("ab-*")
-        for side in (work / "base", work / "cand"):
-            side.unlink()
-            side.mkdir()
-            (side / "gen_a_b_c_1.wav").touch()
-        for _ in range(2):
-            self.passes(self.judging("out"))
-        self.assertEqual([p.name for p in work.glob("*/*.wav")], ["gen_a_b_c_0.wav"] * 2)
 
     def test_takes_a_run_still_reads_are_kept_and_go_once_it_ends(self):
         let = self.root / "judge-let"

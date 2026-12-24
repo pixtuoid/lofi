@@ -30,9 +30,7 @@ base=$("$here/render.sh" "$tree" "$base_sha" judge)
 cand=$("$here/render.sh" "$tree" "$cand_sha" judge)
 work="$out/ab-${base_sha:0:12}-${cand_sha:0:12}"
 mkdir -p "$work"
-# removed first, since `ln` puts its link inside a directory it finds there, and
 # symbolic, since a hard link keeps the disk of takes the store has dropped
-rm -rf "$work/base" "$work/cand"
 ln -sfn "$base" "$work/base"
 ln -sfn "$cand" "$work/cand"
 

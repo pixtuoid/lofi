@@ -62,9 +62,10 @@ class Pending(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.store = Path(tmp.name)
-        own = mock.patch("takestore.ROOT", self.store)
-        own.start()
-        self.addCleanup(own.stop)
+        # of no run the tests themselves are started in
+        for own in (mock.patch("takestore.ROOT", self.store), mock.patch.dict(os.environ, {takestore.TAKE_RUN_FILE: ""})):
+            own.start()
+            self.addCleanup(own.stop)
 
     def pending(self, tracks):
         with takestore.run():

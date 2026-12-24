@@ -34,7 +34,7 @@ from ab_judge import (
 )
 from hearing import HOLDOUT, corpus_frames, windows
 from record import RECORD, SUMMARY, environment, system
-from takestore import run
+from takestore import TAKE_RUN_FILE, run
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -165,6 +165,8 @@ class KeptFrames(unittest.TestCase):
         """`x`'s frames, as a judge started anew at `lufs` reads them."""
         with (
             mock.patch("takestore.ROOT", self.caches / "takes"),
+            # of no run the tests themselves are started in
+            mock.patch.dict(os.environ, {TAKE_RUN_FILE: ""}),
             run(),
             mock.patch("ab_judge.clap"),
             mock.patch("ab_judge.verified"),

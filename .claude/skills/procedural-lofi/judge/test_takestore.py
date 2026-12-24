@@ -32,10 +32,9 @@ class Store(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         # of no run the tests themselves are started in
-        env = mock.patch.dict(os.environ)
+        env = mock.patch.dict(os.environ, {takestore.TAKE_RUN_FILE: ""})
         env.start()
         self.addCleanup(env.stop)
-        os.environ.pop(takestore.TAKE_RUN_FILE, None)
 
     def entry(self, name, used, share=0.4):
         """An entry of `share` of the limit, last used at `used`, long ago."""
@@ -50,10 +49,8 @@ class Store(unittest.TestCase):
 
     def ran(self):
         """A run of another process, from its start to its end."""
-        with mock.patch.dict(os.environ):
-            os.environ.pop(takestore.TAKE_RUN_FILE, None)
-            with takestore.run():
-                pass
+        with mock.patch.dict(os.environ, {takestore.TAKE_RUN_FILE: ""}), takestore.run():
+            pass
 
     def test_past_its_limit_a_run_drops_what_was_used_longest_ago_whatever_its_kind(self):
         self.entry("renders/a", 3)
