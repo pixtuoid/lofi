@@ -3,16 +3,19 @@
 `$J -I test_timbre.py`, $J the venv's Python as SKILL.md's "Judging a change"
 gets it."""
 
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 import soundfile as sf
+import timbre
 from timbre import EDGE_S, SR, features
 from workers import pool
 
@@ -110,6 +113,15 @@ class Timbre(unittest.TestCase):
         got = self.read(np.concatenate([faded, held, faded]), np.concatenate([-faded, held, -faded]))
         self.assertAlmostEqual(got["lr_correlation"], 1, places=3)
         self.assertAlmostEqual(got["peak_rms_db"], SINE_DB, places=1)
+
+    def test_a_file_that_wont_read_fails_the_run_and_its_row_says_why(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, junk = Path(tmp, "timbre.json"), Path(tmp, "junk.wav")
+            junk.write_bytes(b"not audio")
+            with mock.patch.object(sys, "argv", ["timbre.py", str(out), str(junk)]), self.assertRaisesRegex(SystemExit, str(out)):
+                timbre.main()
+            # the key `scorecard.py` refuses a playlist's row by
+            self.assertEqual(json.loads(out.read_text())[str(junk)].keys(), {"error"})
 
 
 if __name__ == "__main__":
