@@ -7,7 +7,7 @@ use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
 use super::{
     Chair, Drawn, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, Playing, SIXTEENTHS_PER_BAR,
-    Stage, Writing,
+    Writing,
 };
 
 /// `seed`'s song, drawn by `writing` to be played as `playing` says, as a file
@@ -21,7 +21,7 @@ pub(crate) fn draft(
 ) -> String {
     let song = Drawn::of(writing, playing, seed);
     let form = arrange(seed, &writing.form);
-    let groove = (writing.drums).groove(&mut Stage::Drums.stream(seed));
+    let (groove, _) = (writing.drums).groove(seed);
 
     let (harmony, home) = (&song.harmony, song.harmony.tonic_pc);
     let drawn = KeyNote {
@@ -266,7 +266,7 @@ mod tests {
                 let drawn = Drawn::of(writing, &style.playing, seed);
                 let harmony = &drawn.harmony;
                 let form = arrange(seed, &writing.form);
-                let groove = writing.drums.groove(&mut Stage::Drums.stream(seed));
+                let (groove, _) = writing.drums.groove(seed);
                 assert_eq!((song.bpm, song.key.tonic_pc), (drawn.bpm, harmony.tonic_pc));
                 let home = |chord: &Chord| chord.root_pc == harmony.tonic_pc;
                 let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));
