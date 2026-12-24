@@ -38,9 +38,9 @@ use harmony::{Chord, FIFTH, Harmony, MAJOR_THIRD, Span, VOICING_FLOOR};
 pub(crate) use harmony::{Degree, HarmonyStyle};
 pub(crate) use piano::PianoPart;
 
-/// One lane of a generated take. A take's lanes render in [`Lane::ALL`] order
-/// from one rng stream, so that order is part of the sound; a song's form
-/// names which of their layers strike in each bar.
+/// One lane of a song. A song forks each lane's noise in [`Lane::ALL`] order,
+/// so that order is part of the sound; its form names which of their layers
+/// strike in each bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Lane {
     /// Sustained chord bed.
@@ -309,15 +309,6 @@ impl Score {
     /// its relative minor's.
     pub fn tonic_pc(&self) -> u8 {
         self.tonic_pc
-    }
-
-    /// This score with its drums gone: what a room whose drums don't sound
-    /// plays, so no lane ducks under a kick nobody hears.
-    pub(crate) fn unbeaten(&self) -> Self {
-        Self {
-            drums: Vec::new(),
-            ..self.clone()
-        }
     }
 
     /// Every kick's time in the loop, in order.
@@ -1099,8 +1090,7 @@ impl KeysPart {
 }
 
 /// Compose one full take from a seed — deterministic, no clock and no I/O.
-/// A [`Performance`](crate::Performance) plays it;
-/// [`render_lane`](super::synth::render_lane) renders one lane whole.
+/// A [`Performance`](crate::Performance) plays it.
 pub(crate) fn compose(style: &'static Style, seed: u64) -> Score {
     composed(style, seed).0
 }

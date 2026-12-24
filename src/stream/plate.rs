@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     fn the_return_to_two_sends_is_the_sum_of_their_returns() {
-        // what lets `lane_and_return` hear one lane's return alone
+        // what lets `wet_lanes` hear one lane's return alone
         let sr = SAMPLE_RATE;
         let mut noise = NoiseStream::new(1);
         let mut send =

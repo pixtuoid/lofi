@@ -4,6 +4,8 @@
 
 pub(crate) mod allpass;
 pub(crate) mod delay;
+#[cfg(test)]
+mod frozen;
 pub(crate) mod lanes;
 pub(crate) mod master;
 pub(crate) mod plate;

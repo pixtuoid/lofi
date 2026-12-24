@@ -436,21 +436,6 @@ pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
     bandpass(buf, 0.0, cutoff_hz)
 }
 
-/// `buf` read along a warped time axis: each sample from `lead(t)` seconds
-/// past its own time `t`, linearly interpolated, held at `buf`'s two ends.
-pub(crate) fn warp_resample(buf: &[f32], lead: impl Fn(f64) -> f64) -> Vec<f32> {
-    let rate = f64::from(SAMPLE_RATE);
-    let last = buf.len().saturating_sub(1);
-    (0..buf.len())
-        .map(|i| {
-            let head = (i as f64 + lead(i as f64 / rate) * rate).clamp(0.0, last as f64);
-            let lo = head.floor() as usize;
-            let frac = (head - lo as f64) as f32;
-            buf[lo] * (1.0 - frac) + buf[(lo + 1).min(last)] * frac
-        })
-        .collect()
-}
-
 /// One band of a spectral envelope: its share of the power, as
 /// [`band_energy_share`] measures it, from `lo_hz` up to `hi_hz`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -847,38 +832,6 @@ mod tests {
                     "order {order} at {sr}: {fall_db} dB an octave, not {want_db}"
                 );
             }
-        }
-    }
-
-    #[test]
-    fn warp_resample_is_identity_at_no_lead() {
-        let tone: Vec<f32> = (0..44_100)
-            .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / SAMPLE_RATE as f32).sin())
-            .collect();
-        // bit-exact: the read head never moves
-        assert_eq!(warp_resample(&tone, |_| 0.0), tone);
-    }
-
-    /// The read head moves as [`warp_resample`]'s doc says: a ramp read back
-    /// is the head's own position, since linear interpolation is exact on a
-    /// line.
-    #[test]
-    fn warp_resample_reads_at_its_lead_held_at_both_ends() {
-        let n = SAMPLE_RATE as usize;
-        let ramp: Vec<f32> = (0..n).map(|i| i as f32).collect();
-        // 1 ms outside the buffer at either end, so both ends hold
-        let lead = |t: f64| 0.001 * (2.0 * t - 1.0);
-        let read = warp_resample(&ramp, lead);
-        let sr = f64::from(SAMPLE_RATE);
-        // the last step of an f32 at the ramp's top
-        let within = f64::from(f32::EPSILON) * n as f64;
-        for (i, &got) in read.iter().enumerate() {
-            let head = i as f64 + lead(i as f64 / sr) * sr;
-            let want = head.clamp(0.0, (n - 1) as f64);
-            assert!(
-                (f64::from(got) - want).abs() < within,
-                "frame {i}: read {got}, not {want}"
-            );
         }
     }
 
