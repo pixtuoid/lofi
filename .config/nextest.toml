@@ -7,7 +7,8 @@
 filter = 'package(pixtuoid-lofi) & test(/^(compose|dsp|score|style|synth)::/)'
 priority = 1
 
-# whole songs
+# most of the tests that play whole songs: `audition`'s and `stream::schedule`'s
+# are often the first to catch a mutant, which would wait for the rest here
 [[profile.default.overrides]]
-filter = 'binary(lofi_audition) | binary(alloc_budget) | test(/^(audition::tests|perform|stream::frozen)::/)'
+filter = 'binary(lofi_audition) | binary(alloc_budget) | test(/^(perform|stream::frozen)::/)'
 priority = -1
