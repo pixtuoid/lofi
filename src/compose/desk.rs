@@ -40,8 +40,8 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 const MOST_RUBBED: usize = 2;
 
 /// The leans that move a part and not a stroke of it, once over half its strokes
-/// have them, and how a file marks them: a lead so marked is struck harder or
-/// softer on the whole than any seed's, where one marked `-` throughout is not.
+/// have them, and how a file marks them (opinion). `-` isn't among them: a lead
+/// marked so throughout is about as soft as the softest of a hundred seeds'.
 const MOVE_A_PART: [(RangeInclusive<i8>, &str); 2] = [(1..=2, "`+` or `++`"), (-2..=-2, "`--`")];
 
 /// The semitones past which two notes are too far apart to clash (opinion).
@@ -282,7 +282,7 @@ impl WrittenSong {
     /// Notes a semitone apart, or one and up to two octaves, that sound
     /// together, but two of the pad's: a writer means each or mends it.
     pub fn clashes(&self) -> Vec<String> {
-        let loud = (CLASHES_FOR_S / self.sixteenth_s()).round() as usize;
+        let loud = self.in_sixteenths(CLASHES_FOR_S);
         let mut notes = self.heard();
         for note in &mut notes {
             // the pad and the bass hold their notes up
@@ -412,6 +412,11 @@ impl WrittenSong {
         line
     }
 
+    /// `seconds` of the song, to the nearest sixteenth.
+    fn in_sixteenths(&self, seconds: f32) -> usize {
+        (seconds / self.sixteenth_s()).round() as usize
+    }
+
     /// `part`'s notes in the order struck, each stroke's lowest first, held as
     /// [`strike`](WrittenSong::strike) holds them.
     pub(super) fn sounded(&self, part: WrittenPart) -> Vec<Heard> {
@@ -425,7 +430,7 @@ impl WrittenSong {
             _ => None,
         };
         let strokes = self.strokes(part);
-        let part_holds = part_holds.map(|seconds| (seconds / self.sixteenth_s()) as usize);
+        let part_holds = part_holds.map(|seconds| self.in_sixteenths(seconds));
         let mut out = Vec::new();
         for (i, stroke) in strokes.iter().enumerate() {
             let held = stroke.held.or(part_holds);
@@ -509,7 +514,7 @@ mod tests {
                 (32..35, 73),
                 (35..38, 73),
                 (38..44, 76),
-                (45..55, 71),
+                (45..56, 71),
                 (50..54, 69)
             ]
         );
@@ -573,19 +578,19 @@ mod tests {
                 (WrittenPart::Bass, &score.bass),
             ];
             for (part, struck) in lanes {
-                // from the 16th it is on, to the one its end falls in
-                let on_grid = |seconds: f32| (seconds / song.sixteenth_s()) as usize;
                 let mut struck: Vec<(usize, u8, f32)> = (struck.iter())
-                    .map(|n| (on_grid(n.at), n.midi, n.at + n.dur))
+                    .map(|n| [n.at, n.dur].map(|seconds| seconds / song.sixteenth_s()))
+                    .zip(struck)
+                    .map(|([at, lasts], n)| (at as usize, n.midi, lasts))
                     .collect();
                 let mut heard = song.sounded(part);
                 struck.sort_by_key(|&(start, midi, _)| (start, midi));
                 heard.sort_by_key(|note| (note.steps.start, note.midi));
                 assert_eq!(struck.len(), heard.len(), "{part:?}");
-                for ((start, midi, end), note) in struck.into_iter().zip(heard) {
+                for ((start, midi, lasts), note) in struck.into_iter().zip(heard) {
                     assert_eq!((start, midi), (note.steps.start, note.midi), "{part:?}");
-                    let late = end / song.sixteenth_s() - note.steps.end as f32;
-                    assert!((-0.01..1.0).contains(&late), "{note:?} ends {late} late");
+                    let off = lasts - note.steps.len() as f32;
+                    assert!(off.abs() <= 0.5, "{note:?} lasts {off} longer");
                 }
             }
         }
@@ -722,7 +727,7 @@ mod tests {
     }
 
     #[test]
-    fn a_part_may_not_be_marked_loud_or_faint_through_half_a_song() {
+    fn a_part_may_not_be_marked_loud_or_faint_through_most_of_a_song() {
         let bars = |marks: [&str; 4]| {
             let strikes = [0, 4, 8, 12].map(|step| format!("{step}{}:2 C#5", marks[step / 4]));
             let lead = format!("lead 3: {}", strikes.join(" | "));
@@ -745,7 +750,7 @@ mod tests {
             ("0 E3 G#3 B3 | 6 B3", "0-- E3 G#3 B3 | 6-- B3"),
             ("0:8 C#3 F#3 A3 | 12+", "0--:8 C#3 F#3 A3 | 12--"),
         ];
-        assert_eq!(song(&faint[..1]).faults(), [""; 0]);
+        assert_eq!(song(&faint[1..]).faults(), [""; 0]);
         assert_eq!(
             song(&faint).faults(),
             ["18 of the comp's 27 strokes are marked `--`: mark fewer"]
@@ -843,7 +848,7 @@ mod tests {
             notes.iter().filter(|line| line.starts_with(part)).collect()
         };
         assert_eq!(of("pad ")[..2], ["pad 1 0 49 8", "pad 1 0 54 8"]);
-        assert_eq!(of("lead ")[3..5], ["lead 3 13 71 10", "lead 4 2 69 4"]);
+        assert_eq!(of("lead ")[3..5], ["lead 3 13 71 11", "lead 4 2 69 4"]);
         assert_eq!(of("comp2 ")[0], "comp2 7 0 49 8");
         assert_eq!(of("bass ")[1], "bass 3 10 38 4");
         assert_eq!(of("chord ")[1..3], ["chord 1 8 Dmaj7 8", "chord 2 0 E 16"]);
