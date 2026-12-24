@@ -1285,13 +1285,13 @@ mod tests {
     }
 
     #[test]
-    fn a_song_starts_at_the_levels_1a_played_it_at() {
+    fn a_song_starts_at_its_intensitys_gains() {
         for intensity in [0.0, 0.25, 0.5, 0.75, 1.0] {
             let c = Controls::default().with_intensity(intensity);
             let song = plain_song(3, 0, c, SAMPLE_RATE);
             for ((lane, present), level) in Lane::ALL.iter().zip(song.present).zip(&song.levels) {
                 let gain = f64::from(gain_under(*lane, c));
-                // an absent lane plays zeros, as 1a's played at a gain of 0
+                // an absent lane rests at a level it plays at, `resting_gain`'s
                 assert_eq!(present, gain > 0.0, "{lane:?} at {intensity}");
                 if present {
                     assert_eq!(level.at(0), gain, "{lane:?} at {intensity}");
