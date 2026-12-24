@@ -309,21 +309,21 @@ class Judging(unittest.TestCase):
         self.verdicts = Path(self.dir.name) / "verdicts"
         # each `Fad` built, by its corpus's style, with the takes' level it got
         self.levels = {}
-        # the base and cand FADs of every pair that `moved`, when a test sets them
+        # the base and cand FADs of every pair `fad` finds far apart, when a test sets them
         self.pair_fads = None
         # each pair's takes, as they reached its `Fad`
         self.handed = []
 
     def fad(self, refs, takes_lufs, caches):
-        """A corpus's fake `Fad`, which scores a pair `pair_fads`, else, as one
-        that hardly moved, each take its style's `FAD`."""
+        """A corpus's fake `Fad`, which gives each take its style's `FAD`, but
+        a pair `far_apart` its `pair_fads`."""
         self.levels[refs.name] = takes_lufs
         distance = self.FAD[refs.name]
 
         def score_pair(base, cand):
             self.handed.append((base, cand))
-            moved = len(base[0]) != len(cand[0]) or np.abs(base[0] - cand[0]).max() > 0.1
-            return list(self.pair_fads if self.pair_fads and moved else (distance, distance))
+            far_apart = len(base[0]) != len(cand[0]) or np.abs(base[0] - cand[0]).max() > 0.1
+            return list(self.pair_fads if self.pair_fads and far_apart else (distance, distance))
 
         return mock.Mock(
             refs=refs,
@@ -470,15 +470,23 @@ class Judging(unittest.TestCase):
             self.cand(name, wider)
         self.assertEqual(self.scored(), [False, False, True])
 
-    def test_a_pair_whose_move_has_no_reading_is_scored(self):
-        # a take a sample longer than its base, a silent one, and one whose
-        # sides cancel, which the mono hears as silent
+    def test_a_pair_of_two_lengths_is_scored(self):
         self.cand(self.NAMES[0], lambda x: np.concatenate([x, x[:1]]))
-        self.cand(self.NAMES[1], np.zeros_like)
-        self.cand(self.NAMES[2], lambda x: x[:, :1] * [1, -1])
         self.pair_fads = (1.0, 1.5)
         self.assertEqual(self.scored(), [True] * len(self.NAMES))
-        self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_001 +\+0\.500 +none ")
+        self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_000 +\+0\.500 +none ")
+
+    def test_a_take_the_embedding_would_hear_as_silent_stops_the_run(self):
+        for case, silenced in {"silent": np.zeros_like, "its sides cancel": lambda x: x[:, :1] * [1, -1]}.items():
+            for side in ("base", "cand"):
+                take = self.batch / side / self.NAMES[1]
+                rendered = take.read_bytes()
+                with self.subTest(case, side=side):
+                    sf.write(take, silenced(sf.read(take)[0]), SR, subtype="PCM_16")
+                    self.run_judge()
+                    self.assertRegex(str(self.exited), f"^{side}/{self.NAMES[1]} .*silent")
+                    self.assertFalse((self.batch / RECORD).exists())
+                take.write_bytes(rendered)
 
     def test_an_unheard_pair_still_names_the_bands_it_moved(self):
         # a tone far under the take, in a band the take leaves empty

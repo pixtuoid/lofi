@@ -145,12 +145,10 @@ def moved(base, cand, sr):
     dB from the take's loudness. Under `FLOOR_RE_TAKE_DB` it is quieter than the
     noise `floored` puts under both, and the pair's scores hardly part (opinion),
     which the guard counts as a win: scored, such pairs outvote those a change
-    did move. None where there is no such reading: for takes of two lengths,
-    whose samples don't line up, and beside a silent one, which has no loudness."""
-    levels = [mono_lufs(x, sr) for x in (base, cand)]
-    if len(base) != len(cand) or not np.isfinite(levels).all():
+    did move. None for takes of two lengths, whose samples don't line up."""
+    if len(base) != len(cand):
         return None
-    base, cand = (mono(x).astype(np.float64) * 10 ** (-lufs / 20) for x, lufs in zip((base, cand), levels))
+    base, cand = (mono(x).astype(np.float64) * 10 ** (-mono_lufs(x, sr) / 20) for x in (base, cand))
     block = round(BLOCK_S * sr)
     energy = np.concatenate([[0], np.cumsum((cand - base) ** 2)])
     return float(10 * np.log10((energy[block:] - energy[:-block]).max() / block + POWER_EPS))
@@ -324,6 +322,11 @@ def pair_row(name, sides):
     takes = {side: read(d / name) for side, d in sides}
     (base, sr), (cand, _) = takes["base"], takes["cand"]
     row = {side: describe(*take) for side, take in takes.items()}
+    for side in takes:
+        # half a style's takes silent would leave it no level to be heard at,
+        # where every take scores alike and the guard passes
+        if not np.isfinite(row[side]["lufs"]):
+            sys.exit(f"{side}/{name} is silent in mono, all the embedding hears, so no verdict can read it")
     row["moved_db"] = moved(base, cand, sr)
     row["bands_delta_db"] = [c - b for b, c in zip(row["base"]["bands_db"], row["cand"]["bands_db"])]
     return row
@@ -437,7 +440,7 @@ def record_of(args, takes, sides):
     if rows:
         table.append(
             f"\nmoved: the loudest {BLOCK_S} s of the difference between the pair's monos at one loudness, in dB from the take's."
-            f"\nUnder the judge's floor, {FLOOR_RE_TAKE_DB:g}, the pair is unheard and not scored. One of two lengths, or with a silent take, reads none and is scored."
+            f"\nUnder the judge's floor, {FLOOR_RE_TAKE_DB:g}, the pair is unheard and not scored. A pair whose takes differ in length reads none and is scored."
         )
     table.append(
         f"\n{'group':<8} {'scored':>6} {'unheard':>7} {'identical':>9}"
