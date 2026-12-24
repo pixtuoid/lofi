@@ -188,7 +188,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
-| how a written song is struck | a comp's answer: `compose::hands`' `ANSWER_SOFTER`; a mark's strength: `leant` there, over the part's velocities (`style.rs`, `compose::bass`) and the lead's `PEAK_ACCENT`; the rest is the parts' own |
+| how a written song is struck | `compose::hands`, and the generator's own strokes it plays through; a part's numbers: `style.rs` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 

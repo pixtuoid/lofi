@@ -263,6 +263,10 @@ const _: () = assert!(GEN_LOOP_BARS.is_multiple_of(PERIOD_BARS));
 /// it either side, so a downbeat's hat may sound that much before its bar.
 pub(crate) const HAT_JITTER_S: f32 = 0.012;
 
+/// How long before its line a bar begins, for what sounds from there to be its
+/// own: as early as a downbeat hat may anticipate it.
+pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0;
+
 impl Score {
     /// Tempo in beats per minute.
     pub fn bpm(&self) -> f32 {
@@ -501,6 +505,11 @@ impl Spread {
         }
     }
 
+    /// The draw that is always `at`.
+    const fn only(at: f32) -> Self {
+        Self::between(at, at)
+    }
+
     /// The draw's top end.
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
@@ -513,6 +522,18 @@ impl Spread {
     /// `t`, delayed by a draw.
     fn after(self, t: f32, rng: &mut NoiseStream) -> f32 {
         t + self.base + self.span * rng.unit()
+    }
+}
+
+/// Where the sum of two draws may fall.
+impl std::ops::Add for Spread {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            base: self.base + other.base,
+            span: self.span + other.span,
+        }
     }
 }
 

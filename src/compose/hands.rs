@@ -4,12 +4,12 @@
 
 use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, velocity};
 use super::drums::WOBBLE;
-use super::guitar::strum;
+use super::guitar::{STRING_GAP, Way, strum};
 use super::song::{WrittenSong, WrittenStroke};
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompPart, DrumKind, HAND_ACCENT, HeldChord, Hit,
-    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
-    hold_until_restruck, rolled,
+    LEAD_LAG, Note, PEAK_ACCENT, ROLL, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score,
+    Spread, hold_until_restruck, rolled,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -49,6 +49,27 @@ impl Hand {
     fn stream(self, seed: u64, at: usize) -> NoiseStream {
         let hand = splitmix_draw(splitmix64(seed), self as u64);
         NoiseStream::new(splitmix_draw(hand, at as u64 + 1))
+    }
+}
+
+impl CompPart {
+    /// How far past its 16th `midi`, a note of a comp's `stroke`, may start, as
+    /// [`WrittenSong::comp`] strikes it.
+    pub(super) fn late_s(self, stroke: &WrittenStroke, midi: u8, beat_s: f32) -> Spread {
+        let gap = match (self, stroke.way) {
+            (_, Some(_)) => Spread::only(STRING_GAP * beat_s),
+            (CompPart::Guitar(_), None) => Spread::only(0.0),
+            (CompPart::Keys(_) | CompPart::Piano(_), None) => ROLL,
+        };
+        let struck_before = |&&other: &&u8| match stroke.way {
+            Some(Way::Up) => other > midi,
+            Some(Way::Down) | None => other < midi,
+        };
+        let gaps = stroke.notes.iter().filter(struck_before).count() as f32;
+        Spread {
+            base: SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.base + gaps * gap.base,
+            span: COMP_LAG.span + gaps * gap.span,
+        }
     }
 }
 
@@ -323,8 +344,6 @@ mod tests {
         assert!(held_until_restruck(&second.notes, 4.0 * half));
     }
 
-    /// An electric piano's notes are held as long as its part's, whose voice
-    /// fades by then.
     #[test]
     fn an_eps_note_is_held_as_its_parts() {
         let text = SONG.replace("comp2 piano", "comp2 ep");

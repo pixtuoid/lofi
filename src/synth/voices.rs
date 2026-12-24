@@ -343,6 +343,15 @@ const PLUCK_PICK: Strike = Strike {
     level: 0.10,
 };
 
+/// The least [`fall_k`] scales a fall, so a low note still dies away.
+const FALL_K_MIN: f32 = 0.2;
+
+/// How many times its voice's base decay `midi`'s is: `k` more a semitone over
+/// `ref_midi`, whose is the base.
+fn fall_k(midi: u8, ref_midi: f32, k: f32) -> f32 {
+    (1.0 + (f32::from(midi) - ref_midi) * k).max(FALL_K_MIN)
+}
+
 /// The lead's pluck, [`Instrument::Pluck`].
 fn pluck_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
@@ -352,7 +361,7 @@ fn pluck_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     // decay follows pitch (higher strings die faster) and breathes per note; the
     // velocity BITS are the jitter source, not an rng, so identical inputs still
     // render identical buffers (the purity contract)
-    let pitch_k = 1.0 + (f32::from(midi) - PLUCK_REF_MIDI) * PLUCK_PITCH_K;
+    let pitch_k = fall_k(midi, PLUCK_REF_MIDI, PLUCK_PITCH_K);
     let breath = PLUCK_BREATH_BASE + PLUCK_BREATH_SPAN * (vel * PLUCK_BREATH_MIX).fract();
     let d = PLUCK_DECAY * pitch_k * breath;
     let mut buf: Vec<f32> = (0..n)
@@ -817,11 +826,10 @@ pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
 }
 
 /// The kalimba's decay: the MIDI note whose decay is the base, how much a
-/// semitone off it scales that, the floor of that scale, the per-note jitter's
-/// floor, span and velocity multiplier, and the base decay rate.
+/// semitone off it scales that, the per-note jitter's floor, span and velocity
+/// multiplier, and the base decay rate.
 const KALIMBA_REF_MIDI: f32 = 72.0;
 const KALIMBA_PITCH_K: f32 = 0.025;
-const KALIMBA_PITCH_K_MIN: f32 = 0.2;
 const KALIMBA_BREATH_BASE: f32 = 0.9;
 const KALIMBA_BREATH_SPAN: f32 = 0.2;
 const KALIMBA_BREATH_MIX: f32 = 91.7;
@@ -861,9 +869,7 @@ fn kalimba_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let tau = std::f32::consts::TAU;
     // higher tines die faster; the vel BITS jitter decay per note, not an rng,
     // so identical inputs still render identical buffers (the purity contract)
-    // floored, so a low note still dies away
-    let pitch_k =
-        (1.0 + (f32::from(midi) - KALIMBA_REF_MIDI) * KALIMBA_PITCH_K).max(KALIMBA_PITCH_K_MIN);
+    let pitch_k = fall_k(midi, KALIMBA_REF_MIDI, KALIMBA_PITCH_K);
     let breath = KALIMBA_BREATH_BASE + KALIMBA_BREATH_SPAN * (vel * KALIMBA_BREATH_MIX).fract();
     let d = KALIMBA_DECAY * pitch_k * breath;
     let mut buf: Vec<f32> = (0..n)
@@ -925,7 +931,7 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let tau = std::f32::consts::TAU;
-    let pitch_k = 1.0 + (f32::from(midi) - VIBE_REF_MIDI) * VIBE_PITCH_K;
+    let pitch_k = fall_k(midi, VIBE_REF_MIDI, VIBE_PITCH_K);
     let d = VIBE_DECAY * pitch_k;
     // the vel BITS detune the fan rate per note (purity contract, as above)
     let trem_hz = VIBE_TREM_BASE_HZ + VIBE_TREM_SPAN_HZ * (vel * VIBE_TREM_MIX).fract();
@@ -1809,6 +1815,18 @@ mod tests {
             );
         }
         assert!(off.is_empty(), "partials off as they are set: {off:#?}");
+    }
+
+    /// A written song may ask any instrument for any note.
+    #[test]
+    fn the_lowest_note_dies_away_on_every_instrument() {
+        const HELD_S: f32 = 4.0;
+        for on in drawn_instruments() {
+            let note = on.voice()(0, HELD_S, 0.8, SAMPLE_RATE);
+            let second = SAMPLE_RATE as usize;
+            let (first, last) = (&note[..second], &note[note.len() - second..]);
+            assert!(mean_square_db(last) < mean_square_db(first), "{on:?}");
+        }
     }
 
     /// A plucked or struck note's fundamental starts at its velocity times its
