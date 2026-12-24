@@ -15,7 +15,7 @@ use hound::{SampleFormat, WavSpec, WavWriter};
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{Lane, TARGET_LUFS, channels, gain_of_db, gated_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
-use pixtuoid_lofi_tools::batch::{self, Batch};
+use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
 /// What `lane`'s solo take aims at instead of [`TARGET_LUFS`], at which a
@@ -39,16 +39,17 @@ const LEVEL_TOLERANCE_LU: f64 = 0.01;
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     fs::create_dir_all(&args.out)?;
-    let takes = args.takes()?;
+    let takes = args.batch.takes();
+    let names = distinct(takes.iter().map(|t| t.file_name(args.solo)).collect())?;
     let files = match args.shuffle {
         Some(_) => shuffled_names(takes.len()),
-        None => takes.iter().map(|take| take.name.clone()).collect(),
+        None => names.clone(),
     };
-    let mut order: Vec<(&String, &Take)> = files.iter().zip(&takes).collect();
+    let mut order: Vec<_> = files.iter().zip(names.iter().zip(&takes)).collect();
     // rendered in file-name order, so the files' times don't give the seeds away
     order.sort_by_key(|&(file, _)| file);
-    args.each(&order, |&(file, take)| {
-        let (frames, short_db) = args.render(&take.run, take.seed);
+    args.each(&order, |&(file, (_, take))| {
+        let (frames, short_db) = args.render(take);
         if let Some(short_db) = short_db {
             let target = args.target_lufs();
             eprintln!(
@@ -59,14 +60,14 @@ fn main() -> anyhow::Result<()> {
     })?;
     if let Some(key) = &args.shuffle {
         let mut w = BufWriter::new(File::create(key)?);
-        for (file, take) in &order {
-            writeln!(w, "{file} {}", take.name)?;
+        for (file, (name, _)) in &order {
+            writeln!(w, "{file} {name}")?;
         }
         w.flush()?;
         println!("\nblind-audition:");
     } else {
-        for &(file, take) in &order {
-            let (seed, score) = (take.seed, take.run.score(take.seed));
+        for &(file, (_, take)) in &order {
+            let (seed, score) = (take.seed(), take.score());
             println!(
                 "  seed {seed:3}  {:>3.0} bpm  lead={:7}  comp={:13}  {}",
                 score.bpm(),
@@ -81,14 +82,6 @@ fn main() -> anyhow::Result<()> {
         println!("  afplay {}", args.out.join(file).display());
     }
     Ok(())
-}
-
-/// One take a run renders: its seed in one of the run's batches, and its
-/// file name.
-struct Take {
-    run: Batch,
-    seed: u64,
-    name: String,
 }
 
 /// Renders takes to wav files: each the first songs of a seed's run.
@@ -114,36 +107,13 @@ struct Args {
 }
 
 impl Args {
-    /// Every take of every run, named for its group, its mix, the style its
-    /// first song plays, whose corpus the judge reads it against, and its
-    /// seed.
-    fn takes(&self) -> anyhow::Result<Vec<Take>> {
-        let runs = self.batch.runs();
-        let takes = runs.iter().flat_map(|run| {
-            let mix = match self.solo {
-                Some(lane) => lane.name().to_owned(),
-                None => run.mix_name(),
-            };
-            let group = run.group_name();
-            (run.seeds()).map(move |seed| Take {
-                run: *run,
-                seed,
-                name: format!(
-                    "gen_{group}_{mix}_{}_{seed:03}.wav",
-                    run.score(seed).style_name()
-                ),
-            })
-        });
-        distinct(takes.collect())
-    }
-
-    /// `seed`'s take in `run`, [`levelled`] to its target loudness.
-    fn render(&self, run: &Batch, seed: u64) -> (Vec<Frame>, Option<f64>) {
-        let take = match self.solo {
-            Some(lane) => batch::solo(&run.stems(seed).lanes()[lane as usize]),
-            None => run.take(seed),
+    /// `take`, or its solo lane, [`levelled`] to its target loudness.
+    fn render(&self, take: &Take) -> (Vec<Frame>, Option<f64>) {
+        let frames = match self.solo {
+            Some(lane) => batch::solo(&take.stems().lanes()[lane as usize]),
+            None => take.mix(),
         };
-        levelled(take, self.target_lufs())
+        levelled(frames, self.target_lufs())
     }
 
     /// `write` of each take in `order`, on every core; under `--shuffle` one
@@ -169,15 +139,15 @@ impl Args {
     }
 }
 
-/// `takes`, or an error if two share a name, since the second would overwrite
-/// the first's file.
-fn distinct(takes: Vec<Take>) -> anyhow::Result<Vec<Take>> {
-    let mut names: Vec<&str> = takes.iter().map(|take| take.name.as_str()).collect();
-    names.sort_unstable();
-    for pair in names.windows(2) {
+/// `names`, or an error if two takes share one, since the second would
+/// overwrite the first's file.
+fn distinct(names: Vec<String>) -> anyhow::Result<Vec<String>> {
+    let mut sorted: Vec<&String> = names.iter().collect();
+    sorted.sort_unstable();
+    for pair in sorted.windows(2) {
         ensure!(pair[0] != pair[1], "two takes would both write {}", pair[0]);
     }
-    Ok(takes)
+    Ok(names)
 }
 
 /// `take` turned to `target` LUFS, or only as far as full scale: a normalizer
@@ -309,10 +279,10 @@ mod tests {
         read(flags).expect("the arguments parse")
     }
 
-    /// `seed`'s take in the run's one batch.
-    fn rendered(args: &[&str], seed: u64) -> Vec<Frame> {
-        let args = parsed(args);
-        args.render(&args.batch, seed).0
+    /// The first take `flags` name, as it is written.
+    fn rendered(flags: &[&str]) -> Vec<Frame> {
+        let args = parsed(flags);
+        args.render(&args.batch.takes()[0]).0
     }
 
     #[test]
@@ -327,40 +297,6 @@ mod tests {
         // not the takes' order, which rayon's threads often keep too
         let here = thread::current().id();
         assert_eq!(*threads.lock().expect("no test thread panics"), [here; 64]);
-    }
-
-    #[test]
-    fn the_judge_batch_names_each_take_once_by_its_group_mix_style_and_seed() {
-        let takes = parsed(&["--batch", "judge"])
-            .takes()
-            .expect("the takes' names are distinct");
-        // `ab_judge.py` groups a take by its name's first word, reads it
-        // against its style's corpus, and pairs it by the whole name
-        let mut named: Vec<[String; 3]> = (takes.iter())
-            .map(|take| {
-                let [group, mix, style, seed] = (take.name.strip_prefix("gen_"))
-                    .and_then(|n| n.strip_suffix(".wav"))
-                    .map(|n| n.splitn(4, '_').collect::<Vec<_>>())
-                    .and_then(|parts| parts.try_into().ok())
-                    .expect("gen_GROUP_MIX_STYLE_SEED.wav");
-                assert_eq!(seed, format!("{:03}", take.seed), "{}", take.name);
-                [group, mix, style].map(str::to_owned)
-            })
-            .collect();
-        named.sort();
-        named.dedup();
-        let want = [
-            ["hiphop", "busy", "hiphop"],
-            ["hiphop", "empty", "hiphop"],
-            ["hiphop", "moderate", "hiphop"],
-            ["rain", "moderate", "hiphop"],
-            ["sleep", "busy", "sleep"],
-            ["sleep", "empty", "sleep"],
-            ["sleep", "moderate", "sleep"],
-            ["twilight", "quarter", "sleep"],
-            ["twilight", "threequarters", "hiphop"],
-        ];
-        assert_eq!(named, want.map(|name| name.map(str::to_owned)));
     }
 
     /// One peak over the target's reach costs that take a little level, not
@@ -396,7 +332,7 @@ mod tests {
 
     #[test]
     fn a_take_is_written_at_the_target_loudness() {
-        let written: Vec<Frame> = (rendered(&[], 1).iter())
+        let written: Vec<Frame> = (rendered(&["--start", "1"]).iter())
             .map(|frame| frame.map(|x| f32::from(pcm(x)) / f32::from(i16::MAX)))
             .collect();
         let [left, right] = channels(&written);
@@ -406,7 +342,7 @@ mod tests {
 
     #[test]
     fn a_take_is_written_from_silence_to_silence() {
-        let take = rendered(&[], 2);
+        let take = rendered(&["--start", "2"]);
         let edges = [take[0], take[take.len() - 1]].map(|frame| frame.map(pcm));
         assert_eq!(edges, [[0; 2]; 2], "the first and the last frame");
     }
@@ -414,45 +350,48 @@ mod tests {
     #[test]
     fn every_sweeps_take_ends_with_its_last_song() {
         for &sweep in Sweep::value_variants() {
-            for run in parsed(&["--sweep", &spelled(sweep)]).batch.runs() {
+            let takes = parsed(&["--sweep", &spelled(sweep), "--seeds", "16"])
+                .batch
+                .takes();
+            for takes in takes.chunk_by(|a, b| a.mix_name() == b.mix_name()) {
                 // the shortest take, since a render costs its frames
-                let seed = (0..16)
-                    .min_by_key(|&seed| {
-                        let songs = run.timeline(seed).songs;
+                let take = (takes.iter())
+                    .min_by_key(|take| {
+                        let songs = take.timeline().songs;
                         songs.into_iter().map(|(_, len)| len).sum::<usize>()
                     })
-                    .expect("seeds to pick from");
-                assert!(take_len(&run, seed).is_some(), "{sweep:?} ends mid-song");
+                    .expect("takes to pick from");
+                assert!(take_len(take).is_some(), "{sweep:?} ends mid-song");
             }
         }
     }
 
     #[test]
     fn the_intensity_sweep_plays_its_calls() {
-        let start = |args: &[&str]| parsed(args).batch.controls();
+        let start = |flags: &[&str]| parsed(flags).batch.takes()[0].controls();
         assert_eq!(
             start(&["--sweep", "intensity"]),
             start(&["--tier", "empty"])
         );
-        let swept = rendered(&["--sweep", "intensity"], 0);
+        let swept = rendered(&["--sweep", "intensity"]);
         assert!(
-            swept != rendered(&["--tier", "empty"], 0),
+            swept != rendered(&["--tier", "empty"]),
             "the sweep played no call"
         );
     }
 
     #[test]
     fn songs_writes_that_many_songs() {
-        let two = ["--songs", "2"];
-        let want = take_len(&parsed(&two).batch, 3);
-        assert_eq!(Some(rendered(&two, 3).len()), want);
+        let two = ["--songs", "2", "--start", "3"];
+        let want = take_len(&parsed(&two).batch.takes()[0]);
+        assert_eq!(Some(rendered(&two).len()), want);
     }
 
-    /// How long `run`'s take of `seed` lasts, if it ends as its last song plays
-    /// alone, past the first phrase the song before rings into: song lengths the
-    /// timeline got wrong would end it mid-song, or in the next.
-    fn take_len(run: &Batch, seed: u64) -> Option<usize> {
-        let (take, timeline) = (run.perform(seed), run.timeline(seed));
+    /// How long `take` lasts, if it ends as its last song plays alone, past the
+    /// first phrase the song before rings into: song lengths the timeline got
+    /// wrong would end it mid-song, or in the next.
+    fn take_len(take: &Take) -> Option<usize> {
+        let (seed, played, timeline) = (take.seed(), take.perform(), take.timeline());
         let k = timeline.songs.len() - 1;
         let starts: usize = timeline.songs[..k].iter().map(|&(_, len)| len).sum();
         let calls: Vec<(usize, Controls)> = (timeline.calls.iter())
@@ -468,8 +407,9 @@ mod tests {
                 SAMPLE_RATE,
             )
         };
-        (take.len() >= alone.len() && take[take.len() - alone.len() + rung..] == alone[rung..])
-            .then_some(take.len())
+        (played.len() >= alone.len()
+            && played[played.len() - alone.len() + rung..] == alone[rung..])
+            .then_some(played.len())
     }
 
     #[test]
@@ -487,22 +427,17 @@ mod tests {
 
     #[test]
     fn a_run_whose_takes_share_a_file_name_is_refused() {
-        let take = |seed, name: &str| Take {
-            run: parsed(&[]).batch,
-            seed,
-            name: name.to_owned(),
-        };
-        let named = |names: [&str; 2]| distinct(vec![take(0, names[0]), take(1, names[1])]);
+        let named = |names: [&str; 2]| distinct(names.map(str::to_owned).into());
         assert!(named(["gen_a_b_c_000.wav"; 2]).is_err());
         assert!(named(["gen_a_b_c_000.wav", "gen_a_b_c_001.wav"]).is_ok());
     }
 
     #[test]
     fn a_solo_is_written_as_its_lane_at_its_target() {
-        let stems = parsed(&[]).batch.stems(0);
+        let stems = parsed(&[]).batch.takes()[0].stems();
         let texture = batch::solo(&stems.lanes()[Lane::Texture as usize]);
         let (want, _) = levelled(texture, solo_target_lufs(Lane::Texture));
-        assert!(rendered(&["--solo", "texture"], 0) == want);
+        assert!(rendered(&["--solo", "texture"]) == want);
     }
 
     /// Seed 0's solos all reach [`solo_target_lufs`] before full scale: one
@@ -510,7 +445,7 @@ mod tests {
     #[test]
     fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {
-            let stems = parsed(&["--style", style]).batch.stems(0);
+            let stems = parsed(&["--style", style]).batch.takes()[0].stems();
             for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
                 let target = solo_target_lufs(lane);
                 let [left, right] = channels(&levelled(batch::solo(stem), target).0);

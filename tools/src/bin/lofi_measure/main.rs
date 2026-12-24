@@ -6,6 +6,7 @@
 mod corpus;
 mod pins;
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -51,12 +52,12 @@ impl Args {
         line: impl IntoIterator<Item = T>,
     ) -> Result<Self, clap::Error> {
         let args = Self::try_parse_from(line)?;
-        if let Some(run) = args.batch.runs().iter().find(|run| run.songs() > 1) {
+        if let Some(take) = args.batch.takes().iter().find(|take| take.songs() > 1) {
             return Err(Self::command().error(
                 ErrorKind::ArgumentConflict,
                 format!(
                     "lofi_measure reads a take's one song, so it takes no run of {} songs",
-                    run.songs()
+                    take.songs()
                 ),
             ));
         }
@@ -84,82 +85,83 @@ fn measure(batch: &Batch) {
         bands.iter().map(|&(lo, hi)| cell(lo, hi)).collect()
     };
     let pct = |share: f64| format!("{:.2}%", 100.0 * share);
-    for batch in batch.runs() {
-        let mut mix_lufs = Vec::new();
-        for seed in batch.seeds() {
-            let score = batch.score(seed);
-            let started = Instant::now();
-            let frames = batch.perform(seed);
-            let took = started.elapsed();
-            let lufs = frames_lufs(&frames);
-            let mix = fold(&frames);
-            // rendered again, so the render's time is the shipped one's
-            let stems = batch.stems(seed);
-            let loop_len = audition::samples_at(score.loop_secs(), SAMPLE_RATE);
-            println!(
-                "{} seed {seed}: {}; lead {}, comp {}, loop {:.2} s; song {:.1} s: {}",
-                batch.group_name(),
-                rail(f64::from(score.bpm()), bpm_rail(&score), " bpm"),
-                score.lead_instrument_name(),
-                batch::comp_names(&score),
-                loop_len as f64 / SR,
-                audition::song_len(seed, 0, batch.controls()) as f64 / SR,
-                audition::song_form(seed, 0, batch.controls())
-            );
-            let header = cells(&|lo, hi| band_label((lo, hi)));
-            print_row("lane", "LUFS", &header, "centroid", "ms");
-            println!("  stems in shares of the mix's power, which they sum to");
-            let transform = Transform::of(&mix);
-            let spectrum = Spectrum::cross(&transform, &transform);
-            for (name, stem) in rows(&stems) {
-                let stem_transform = Transform::of(stem);
-                let own = Spectrum::cross(&stem_transform, &stem_transform);
-                let shares = shares_of(&Spectrum::cross(&stem_transform, &transform), &spectrum);
-                print_row(
-                    name,
-                    &format!("{:.1}", mono_lufs(stem)),
-                    &shares.into_iter().map(pct).collect::<Vec<_>>(),
-                    &format!("{:.0}", own.centroid()),
-                    "-",
-                );
-            }
-            mix_lufs.push(lufs);
+    let mut mix_lufs: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    for take in batch.takes() {
+        let seed = take.seed();
+        let score = take.score();
+        let started = Instant::now();
+        let frames = take.perform();
+        let took = started.elapsed();
+        let lufs = frames_lufs(&frames);
+        let mix = fold(&frames);
+        // rendered again, so the render's time is the shipped one's
+        let stems = take.stems();
+        let loop_len = audition::samples_at(score.loop_secs(), SAMPLE_RATE);
+        println!(
+            "{} seed {seed}: {}; lead {}, comp {}, loop {:.2} s; song {:.1} s: {}",
+            take.group_name(),
+            rail(f64::from(score.bpm()), bpm_rail(&score), " bpm"),
+            score.lead_instrument_name(),
+            batch::comp_names(&score),
+            loop_len as f64 / SR,
+            audition::song_len(seed, 0, take.controls()) as f64 / SR,
+            audition::song_form(seed, 0, take.controls())
+        );
+        let header = cells(&|lo, hi| band_label((lo, hi)));
+        print_row("lane", "LUFS", &header, "centroid", "ms");
+        println!("  stems in shares of the mix's power, which they sum to");
+        let transform = Transform::of(&mix);
+        let spectrum = Spectrum::cross(&transform, &transform);
+        for (name, stem) in rows(&stems) {
+            let stem_transform = Transform::of(stem);
+            let own = Spectrum::cross(&stem_transform, &stem_transform);
+            let shares = shares_of(&Spectrum::cross(&stem_transform, &transform), &spectrum);
             print_row(
-                "mix",
-                &format!("{lufs:.1}"),
-                &cells(&|lo, hi| pct(spectrum.share(lo, hi))),
-                &format!("{:.0}", spectrum.centroid()),
-                &format!("{:.0}", took.as_secs_f64() * 1e3),
-            );
-            let spreads = bands.iter().zip(CORPUS.shares_pct);
-            print_row(
-                "corpus",
-                "",
-                &(spreads
-                    .map(|(&(lo, hi), spread)| percentile(100.0 * spectrum.share(lo, hi), spread)))
-                .collect::<Vec<_>>(),
-                &percentile(spectrum.centroid(), CORPUS.centroid_hz),
-                "",
-            );
-            let slope = spectrum.ltas_slope();
-            println!(
-                "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of the corpus); autocorrelation at the loop {:.4}; rendered at {:.4} of real time",
-                batch.mix_name(),
-                LTAS_SPAN_HZ[0],
-                LTAS_SPAN_HZ[1],
-                percentile(slope, CORPUS.ltas_db_per_oct),
-                loop_autocorrelation(&mix, loop_len),
-                took.as_secs_f64() / (mix.len() as f64 / SR)
+                name,
+                &format!("{:.1}", mono_lufs(stem)),
+                &shares.into_iter().map(pct).collect::<Vec<_>>(),
+                &format!("{:.0}", own.centroid()),
+                "-",
             );
         }
-        // one seed's sample sd divides by zero
-        if mix_lufs.len() > 1 {
+        (mix_lufs.entry(format!("{} {}", take.group_name(), take.mix_name())))
+            .or_default()
+            .push(lufs);
+        print_row(
+            "mix",
+            &format!("{lufs:.1}"),
+            &cells(&|lo, hi| pct(spectrum.share(lo, hi))),
+            &format!("{:.0}", spectrum.centroid()),
+            &format!("{:.0}", took.as_secs_f64() * 1e3),
+        );
+        let spreads = bands.iter().zip(CORPUS.shares_pct);
+        print_row(
+            "corpus",
+            "",
+            &(spreads
+                .map(|(&(lo, hi), spread)| percentile(100.0 * spectrum.share(lo, hi), spread)))
+            .collect::<Vec<_>>(),
+            &percentile(spectrum.centroid(), CORPUS.centroid_hz),
+            "",
+        );
+        let slope = spectrum.ltas_slope();
+        println!(
+            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of the corpus); autocorrelation at the loop {:.4}; rendered at {:.4} of real time",
+            take.mix_name(),
+            LTAS_SPAN_HZ[0],
+            LTAS_SPAN_HZ[1],
+            percentile(slope, CORPUS.ltas_db_per_oct),
+            loop_autocorrelation(&mix, loop_len),
+            took.as_secs_f64() / (mix.len() as f64 / SR)
+        );
+    }
+    for (name, lufs) in mix_lufs {
+        // one take's sample sd divides by zero
+        if lufs.len() > 1 {
             println!(
-                "{} {} mix, seeds {:?}: gated loudness sd {:.4} LU",
-                batch.group_name(),
-                batch.mix_name(),
-                batch.seeds(),
-                lufs_sd(&mix_lufs)
+                "{name} mix, {} takes: gated loudness sd {:.4} LU",
+                lufs.len(),
+                lufs_sd(&lufs)
             );
         }
     }
@@ -647,10 +649,13 @@ mod tests {
     fn a_takes_stem_rows_sum_to_its_mix_row() {
         // f32's rounding, of each stem and of the frame it sums to
         let rounding = 8.0 * f64::from(f32::EPSILON);
-        let batch = read(&[]).expect("no flag parses").batch;
+        let take = read(&[]).expect("no flag parses").batch.takes()[0];
         let mut frames = vec![Frame::default(); 10 * SAMPLE_RATE as usize];
         let mut stems = Stems::default();
-        stems.render(&mut Performance::new(0, batch.controls()), &mut frames);
+        stems.render(
+            &mut Performance::new(take.seed(), take.controls()),
+            &mut frames,
+        );
         let mix = Transform::of(&fold(&frames));
         let spectrum = Spectrum::cross(&mix, &mix);
         let shares: Vec<Vec<f64>> = rows(&stems)
