@@ -287,7 +287,7 @@ def drum_read_over(under, voice, length_s, fall_ms):
             hit = np.sin(2 * np.pi * np.cumsum(50 + 150 * np.exp(-50 * t)) / analyze.SR)
         drums[at : at + t.size] += hit * 10 ** (-analyze.DECAY_DB / 20 * t / (fall_ms / 1000))
     times = np.array([0.02, *HITS_AT_S, STEM_S - 0.02]) + analyze.HOP / 2 / analyze.SR
-    return analyze.drum_sound(drums.astype(np.float32), times, np.full(times.size, voice), np.zeros(times.size), voice, length_s)
+    return analyze.drum_sound(drums.astype(np.float32), times, np.full(times.size, voice), voice, length_s)
 
 
 def hum(t):
@@ -318,12 +318,6 @@ def noise(t):
     return np.random.default_rng(0).normal(0, 0.1, t.size)
 
 
-def hiss(t):
-    """A bed that `drum_read_over`'s hat adds little more than
-    `analyze.CLEAR_RISE` times, as the playlists' faintest do to theirs."""
-    return 0.5 * noise(t)
-
-
 def pumped(t):
     """The same, that a mix's compressor turns up for an instant at each hit and
     down after it."""
@@ -333,13 +327,35 @@ def pumped(t):
     return noise(t) * np.where(since < 0.004, 4, np.where(since < 0.3, 0, 1))
 
 
+def hiss(t):
+    """A bed that `drum_read_over`'s hat adds little more than
+    `analyze.CLEAR_RISE` times, as the playlists' faintest do to theirs."""
+    return 0.5 * noise(t)
+
+
 def false_hits_read_over(under, voice, length_s):
     """`analyze.drum_sound`'s reading of hits timed where nothing strikes."""
     import numpy as np
 
     times = np.array(HITS_AT_S)
     stem = under(np.arange(int(STEM_S * analyze.SR)) / analyze.SR).astype(np.float32)
-    return analyze.drum_sound(stem, times, np.full(times.size, voice), np.zeros(times.size), voice, length_s)
+    return analyze.drum_sound(stem, times, np.full(times.size, voice), voice, length_s)
+
+
+def hats_read_among_pops():
+    """`analyze.drum_sound`'s reading of hats a quarter of whose number again are
+    a record's pops, each louder than any hat, found as hats."""
+    import numpy as np
+
+    stem = np.zeros(60 * analyze.SR)
+    rng = np.random.default_rng(0)
+    t = np.arange(int(0.2 * analyze.SR)) / analyze.SR
+    hats, pops = np.arange(1, 59, 0.5), np.arange(1.25, 59, 2)
+    for at, peak, fall_s in [*((at, 0.1, HAT_FALL_MS / 1000) for at in hats), *((at, 0.4, 0.01) for at in pops)]:
+        first = int(at * analyze.SR)
+        stem[first : first + t.size] += np.diff(rng.normal(0, peak, t.size + 1)) * 10 ** (-analyze.DECAY_DB / 20 * t / fall_s)
+    times = np.sort(np.concatenate([hats, pops]))
+    return analyze.drum_sound(stem.astype(np.float32), times, np.full(times.size, analyze.HAT), analyze.HAT, analyze.HAT_LENGTH_S)
 
 
 def kicks_found_in_a_rumble():
@@ -351,8 +367,8 @@ def kicks_found_in_a_rumble():
     white = np.random.default_rng(25).normal(0, 1, 60 * analyze.SR)
     rumble = np.fft.irfft(np.fft.rfft(white) / np.maximum(np.fft.rfftfreq(white.size, 1 / analyze.SR), 20), white.size)
     rumble = (0.1 * rumble / rumble.std()).astype(np.float32)
-    times, voices, levels = analyze.drum_hits(rumble)
-    return times, voices, analyze.drum_sound(rumble, times, voices, levels, analyze.KICK, analyze.KICK_LENGTH_S)
+    times, voices, _ = analyze.drum_hits(rumble)
+    return times, voices, analyze.drum_sound(rumble, times, voices, analyze.KICK, analyze.KICK_LENGTH_S)
 
 
 class DrumSound(unittest.TestCase):
@@ -381,6 +397,9 @@ class DrumSound(unittest.TestCase):
 
     def test_a_hat_as_faint_as_the_playlists_faintest_has_a_sound(self):
         self.assertIsNotNone(in_a_worker(drum_read_over, hiss, analyze.HAT, analyze.HAT_LENGTH_S, HAT_FALL_MS))
+
+    def test_a_records_pops_are_not_read_for_its_hats(self):
+        self.assertAlmostEqual(in_a_worker(hats_read_among_pops)["decay_ms"], HAT_FALL_MS, delta=10)
 
     def test_the_kicks_found_in_a_rumble_have_no_sound(self):
         times, voices, read = in_a_worker(kicks_found_in_a_rumble)

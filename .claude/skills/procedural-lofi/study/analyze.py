@@ -38,7 +38,6 @@ WAIT_FRAMES = 6
 STACK_S = 0.03
 NEAR_S = 0.05
 OFF_EIGHTH = (0.40, 0.70)
-HITS_READ = 32
 # a drum's sound is read by frames long enough that a 50 Hz kick's level doesn't
 # ripple with its wave, and short enough not to smear a hat's: Praat names both
 # sides and takes 3.2 periods of the lowest pitch
@@ -233,14 +232,14 @@ def drum_grid(times, voices, levels, beats, downbeat):
     return out
 
 
-def drum_sound(drums, times, voices, levels, code, length_s):
-    """The power a voice's loudest clear hits each add to what sounds just before
-    them, the median over the hits: where it sits, and how long it takes to fall
-    `DECAY_DB` in the voice's band, `length_s` where the reading ends first, up
-    to 15 ms before that, so that a style's long hits still count among its
-    quartiles. A separated stem keeps some of the other parts, on throughout or
-    under a few hits, which a mean over the hits themselves reads as the
-    drum's."""
+def drum_sound(drums, times, voices, code, length_s):
+    """The power a voice's clear hits each add to what sounds just before them,
+    the median over all of them, since a record's pops, found as hats, can be
+    the loudest: where it sits, and how long it takes to fall `DECAY_DB` in the
+    voice's band, `length_s` where the reading ends before it has, so that a
+    style's long hits still count among its quartiles. A separated stem keeps
+    some of the other parts, on throughout or under a few hits, which a mean
+    over the hits themselves reads as the drum's."""
     import librosa
     import numpy as np
 
@@ -254,7 +253,6 @@ def drum_sound(drums, times, voices, levels, code, length_s):
     others = times[voices != code]
     alone = np.array([others.size == 0 or np.abs(others - t).min() > STACK_S for t in times], dtype=bool)
     picks = np.flatnonzero((voices == code) & (following > length_s) & alone & inside)
-    picks = picks[np.argsort(-levels[picks])][:HITS_READ]
     if picks.size < MIN_CLEAR_HITS:
         return None
     beds = [power[:, first[i] - before : first[i]].mean(axis=1, keepdims=True) for i in picks]
@@ -488,9 +486,9 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "four_four": four_four,
         "grid_from": grid_from,
         "drums": drum_grid(times, voices, levels, beats, downbeat),
-        "kick": drum_sound(drums, times, voices, levels, KICK, KICK_LENGTH_S),
-        "snare": drum_sound(drums, times, voices, levels, SNARE, SNARE_LENGTH_S),
-        "hat": drum_sound(drums, times, voices, levels, HAT, HAT_LENGTH_S),
+        "kick": drum_sound(drums, times, voices, KICK, KICK_LENGTH_S),
+        "snare": drum_sound(drums, times, voices, SNARE, SNARE_LENGTH_S),
+        "hat": drum_sound(drums, times, voices, HAT, HAT_LENGTH_S),
         "bass": bass_line(bass, bar_times, times[voices == KICK]),
         "mode": mode,
         "tonic": tonic,
