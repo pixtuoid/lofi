@@ -788,16 +788,16 @@ fn swing(says: &str) -> Result<Swing, String> {
         }
     };
     let says: f32 = (percent.parse()).map_err(|_| format!("not a number: {percent}"))?;
-    if to_a_tenth(says) != says {
-        return Err(format!("finer than a tenth: {percent}"));
-    }
     let first = says / HUNDREDTHS;
     // the scale starts at half the pair, which is `none`, and the whole of it
     // leaves the second note no time
-    if 0.5 < first && first < 1.0 {
-        Ok(swung(first))
-    } else {
+    let bends = 0.5 < first && first < 1.0;
+    if !bends {
         Err(format!("not over 50 and under 100: {percent}"))
+    } else if to_a_tenth(says) != says {
+        Err(format!("finer than a tenth: {percent}"))
+    } else {
+        Ok(swung(first))
     }
 }
 
@@ -884,8 +884,8 @@ pub fn key_note(name: &str) -> Result<KeyNote, String> {
 /// sharps (<https://en.wikipedia.org/wiki/Key_signature>).
 const MOST_SHARPS: u8 = 6;
 
-/// The sharps in the signature of the key on `pc`, each a fifth up from the
-/// key with one fewer.
+/// The sharps the key on `pc` has where it is spelled in sharps alone, each a
+/// fifth up from the key with one fewer.
 fn sharps(pc: u8, minor: bool) -> u8 {
     let major = if minor { pc + harmony::MINOR_THIRD } else { pc };
     major * harmony::FIFTH % OCTAVE
@@ -1656,6 +1656,11 @@ bass 4-10 = 3
                 "swing 8th 55",
                 "swing 8th 50",
                 "line 4: not over 50 and under 100: 50",
+            ),
+            (
+                "swing 8th 55",
+                "swing 8th nan",
+                "line 4: not over 50 and under 100: nan",
             ),
             (
                 "swing 8th 55",

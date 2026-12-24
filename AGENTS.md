@@ -39,7 +39,7 @@ A PR that changes the render records in its body the judge's verdict at its head
 
 - `perform`: the public engine, `Performance`, its `Controls` and lofi's output level.
 - `stream`: the engine's chunk-invariant parts: the song schedule, the lane chains, the plate and the side's widener and shifter, and the master: each lane's gain for the intensity, and the ceiling.
-- `compose`: a song's `Score` and `Form`. A written song's come from its file, which `song` reads and `hands` strike. A composed song's are drawn from its seed, each `Stage` from a stream of its own, whose draw order is the sound. `desk` holds the rules `lofi_desk` checks a file by, which reading and playing it don't; `draft` writes a seed's song as the file its writer fills in, and `sheet` prints a song for a reader.
+- `compose`: a song's `Score` and `Form`. A written song's come from its file, which `song` reads and `hands` strike. A composed song's are drawn from its seed, each `Stage` from a stream of its own, whose draw order is the sound. `desk` holds the rules `lofi_desk` checks a song by, which reading and playing it don't; `draft` writes a seed's song as the file its writer fills in, and `sheet` prints a song for a reader.
 - `style`: one record per style: its songs or their composer, how its band plays any song, what a seed draws of one, and how it sounds.
 - `songs`: the songs written for a style, a text file each in the style's folder, and the list that names them.
 - `synth`: voices, what each lane plays on them, and the recipe its chain in `stream` reads.
@@ -47,7 +47,7 @@ A PR that changes the render records in its body the judge's verdict at its head
 - `score`: test-only frozen takes that the fingerprint pins guard.
 - `audition`: lofi's own tools' access to the parts; no contract.
 
-Beside `src/`, the unpublished members: `play/` plays lofi through the speakers, on the public API alone; in `tools/`, `lofi_audition` writes takes to wav files, `lofi_measure` measures takes it renders itself, and `lofi_desk` drafts, checks and prints a song written in a text file; `bench/` is CodSpeed's benchmark.
+Beside `src/`, the unpublished members: `play/` plays lofi through the speakers, on the public API alone; in `tools/`, `lofi_audition` writes takes to wav files, `lofi_measure` measures takes it renders itself, and `lofi_desk` drafts, checks, prints and lists a song written in a text file; `bench/` is CodSpeed's benchmark.
 
 ## Invariants no single item owns
 
