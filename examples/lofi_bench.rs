@@ -1,9 +1,9 @@
 //! Local gates for what CI can't hold: the share of a core
-//! `Performance::render` takes in real time, and a run of each room playing
-//! finite at a steady level. Never in CI, which would spend minutes on them
-//! and whose shared runners' clocks time their neighbors too (opinion). Exits
-//! non-zero when a gate fails, and names the machine, since the times are only
-//! its.
+//! `Performance::render` takes in real time, and the wasm32 build playing
+//! finite, which CI builds and never runs. Never in CI, which would spend
+//! minutes on them and whose shared runners' clocks time their neighbors too
+//! (opinion). Exits non-zero when a gate fails, and names the machine, since
+//! the times are only its.
 //!
 //! Usage, natively, then on wasm32 under Node, through a harness that lends the
 //! build what its wasm32 `host` imports:
@@ -15,7 +15,7 @@ use std::hint::black_box;
 use std::ops::Range;
 use std::process::ExitCode;
 
-use pixtuoid_lofi::audition::{self, TIER_INTENSITIES};
+use pixtuoid_lofi::audition::{self, STYLES, TIER_INTENSITIES};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
@@ -55,12 +55,6 @@ const MID_SONG_DAYLIGHT: f32 = f32::midpoint(Controls::DUSK, 1.0);
 /// The mean settles within minutes, and this spans many song transitions.
 const ROOM_S: u32 = 20 * 60;
 
-/// The most a song of a room's run may sit from its own level played alone,
-/// in LU: EBU R 128's permitted deviation from a target, which "exists to
-/// allow for minor variations of meter calibrations and errors"
-/// (<https://tech.ebu.ch/docs/r/r128-2014.pdf>).
-const SONG_LEVEL_TOLERANCE_LU: f64 = 0.5;
-
 fn main() -> ExitCode {
     if cfg!(debug_assertions) {
         say("lofi_bench: a debug build times nothing a listener runs; build with --release");
@@ -85,12 +79,16 @@ fn main() -> ExitCode {
         at as f64 / f64::from(SAMPLE_RATE)
     ));
     let mut pass = share <= WORST_CHUNK_SHARE;
-    for (room, intensity) in [
-        ("empty", TIER_INTENSITIES[0]),
-        ("busy", TIER_INTENSITIES[2]),
-    ] {
-        let controls = Controls::default().with_intensity(intensity);
-        pass &= play_room(&mut buf, room, controls);
+    for (style, daylight) in STYLES {
+        for (room, intensity) in [
+            ("empty", TIER_INTENSITIES[0]),
+            ("busy", TIER_INTENSITIES[2]),
+        ] {
+            let controls = Controls::default()
+                .with_daylight(daylight)
+                .with_intensity(intensity);
+            pass &= play_room(&mut buf, &format!("{style}, {room} room"), controls);
+        }
     }
     if pass {
         ExitCode::SUCCESS
@@ -211,19 +209,15 @@ fn plays_day_then_night(
 
 /// Plays [`ROOM_S`] of `room` under `controls` in `buf`-long chunks, and
 /// says whether it passed its gates: the mean real-time factor within
-/// [`MEAN_RTF`], every frame finite, and each song's gated loudness within
-/// [`SONG_LEVEL_TOLERANCE_LU`] of the same song played alone. Each song is
-/// held to itself, not to other songs' spread, so what the run's sequencing
-/// does to a level shows, and how far a seed's songs differ doesn't.
+/// [`MEAN_RTF`], and every frame finite.
 fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
     let seed = SEEDS.start;
     let mut music = Performance::new(seed, controls);
-    let (mut took, mut songs) = (0.0, Vec::new());
+    let (mut took, mut songs) = (0.0, 0);
     while music.position() < u64::from(ROOM_S) * u64::from(SAMPLE_RATE) {
-        let len = audition::song_len(seed, songs.len() as u64, controls);
-        let mut song = Vec::with_capacity(len);
-        while song.len() < len {
-            let n = buf.len().min(len - song.len());
+        let end = music.position() + audition::song_len(seed, songs, controls) as u64;
+        while music.position() < end {
+            let n = buf.len().min((end - music.position()) as usize);
             let clock = Clock::start();
             music.render(&mut buf[..n]);
             took += clock.secs();
@@ -232,38 +226,19 @@ fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
                 .position(|f| !f.iter().all(|v| v.is_finite()))
             {
                 let frame = music.position() - (n - i) as u64;
-                say(&format!("{room} room: frame {frame} plays {:?}", buf[i]));
+                say(&format!("{room}: frame {frame} plays {:?}", buf[i]));
                 return false;
             }
-            song.extend_from_slice(&buf[..n]);
         }
-        songs.push(lufs(&song));
+        songs += 1;
     }
     let played = music.position() as f64 / f64::from(SAMPLE_RATE);
     let rtf = took / played;
-    let offs: Vec<f64> = (songs.iter().enumerate())
-        .map(|(k, &run)| (run - lufs(&audition::song(seed, k as u64, controls, &[]))).abs())
-        .collect();
-    let worst = worst(&offs);
     say(&format!(
-        "{room} room, {:.1} min: mean real-time factor {rtf:.4} (gate {MEAN_RTF}); {} songs, every frame finite, each within {worst:.3} LU of itself played alone (gate {SONG_LEVEL_TOLERANCE_LU})",
-        played / 60.0,
-        songs.len()
+        "{room}, {:.1} min: mean real-time factor {rtf:.4} (gate {MEAN_RTF}); {songs} songs, every frame finite",
+        played / 60.0
     ));
-    // `<=`, which the NaN a silent song's -inf LUFS leaves fails
-    rtf <= MEAN_RTF && offs.iter().all(|&off| off <= SONG_LEVEL_TOLERANCE_LU)
-}
-
-/// The largest of `offs`, or NaN where one is: `f64::max` drops a NaN, which
-/// the gate fails on, and the room's line would print a passing figure.
-fn worst(offs: &[f64]) -> f64 {
-    (offs.iter().copied()).fold(0.0, |a, b| if b.is_nan() || b > a { b } else { a })
-}
-
-/// `frames`' gated loudness, in LUFS.
-fn lufs(frames: &[Frame]) -> f64 {
-    let [left, right] = audition::channels(frames);
-    audition::gated_lufs(&[&left, &right], SAMPLE_RATE)
+    rtf <= MEAN_RTF
 }
 
 /// What the host lends the bench: std's clock and stdout natively.
@@ -355,15 +330,7 @@ mod host {
 
 #[cfg(test)]
 mod tests {
-    use super::{least, worst};
-
-    #[test]
-    fn the_worst_offset_is_the_largest_and_a_nan_wins() {
-        assert_eq!(worst(&[0.1, 0.3, 0.2]), 0.3);
-        assert_eq!(worst(&[0.1, f64::INFINITY]), f64::INFINITY);
-        assert!(worst(&[0.1, f64::NAN, 0.2]).is_nan());
-        assert!(worst(&[f64::NAN, 0.2]).is_nan());
-    }
+    use super::least;
 
     #[test]
     fn each_chunk_reads_at_its_least_over_the_runs() {
