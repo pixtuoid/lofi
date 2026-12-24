@@ -181,10 +181,8 @@ impl WrittenSong {
             for (i, stroke) in strokes.iter().enumerate() {
                 let step = stroke.step;
                 let bar_ends = (step / SIXTEENTHS_PER_BAR + 1) * SIXTEENTHS_PER_BAR;
-                // neither its chord's end nor its pitch struck again stops a note with
-                // a length of its own
-                let rings = stroke.held.is_some() || comp.dur().is_some();
-                let chord_ends = chord_ends(step).filter(|_| !rings);
+                let rings = stroke.held.is_none() && comp.dur().is_none();
+                let chord_ends = chord_ends(step).filter(|_| rings);
                 let chord_s = chord_ends.map(|end| after_s(step, end));
                 for &midi in &stroke.notes {
                     let again = chord_ends.and_then(|end| {
