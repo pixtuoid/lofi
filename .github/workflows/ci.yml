@@ -40,9 +40,9 @@ jobs:
       - run: cargo package --locked
       - name: no dependency, as Cargo.toml's description promises
         run: test "$(cargo metadata --format-version 1 --no-deps --locked | jq '.packages[] | select(.name == "pixtuoid-lofi").dependencies | length')" = 0
-      # .gitignore is the one list of audio extensions; `-c -i` lists "only
+      # .gitignore is the one list of audio and video extensions; `-c -i` lists "only
       # those files matching an exclude pattern" (git-ls-files), any case
-      - name: no audio file is ever committed
+      - name: no audio or video file is ever committed
         run: |
           set -euo pipefail
           if git -c core.ignorecase=true ls-files -ci --exclude-standard | grep .; then
