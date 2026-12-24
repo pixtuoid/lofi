@@ -476,8 +476,9 @@ def main():
     print(record["table"])
     print(f"\nverdict: {record['overall']}  ({args.dir / SUMMARY})")
     if failure := exit_message(record):
-        # beside the verdict: `sys.exit` would write it to stderr, which a log
-        # of both can hold before the table
+        # beside the verdict: `sys.exit` would write it to stderr, which a file
+        # that takes both gets before the block-buffered stdout
+        # (https://docs.python.org/3/library/sys.html#sys.stdout)
         print(failure)
         sys.exit(1)
 

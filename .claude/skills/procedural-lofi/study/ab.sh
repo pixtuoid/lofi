@@ -40,7 +40,7 @@ status=0
 echo "== ${cand_sha:0:12} exit $status"
 # all the judge says but each take's rows, whose names `_` joins, and the bands a
 # PR explains: a list of what to leave out, so a line the judge gains shows
-sed -E '/^(scored|take|TO-EXPLAIN|[a-z]+_[a-z]+_[a-z]+_[a-z0-9-]+) /d' "$work/judge.log"
+sed -E '/^(scored|take|TO-EXPLAIN|[a-z]+_[a-z]+_[a-z]+_[0-9]+) /d' "$work/judge.log"
 # the judge exits 1 for a failing verdict and for a run that stopped before
 # one alike, so a run with no verdict line never scored
 if ! grep -q '^verdict: ' "$work/judge.log"; then
