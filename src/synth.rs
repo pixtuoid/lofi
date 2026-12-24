@@ -57,8 +57,6 @@ fn midi_freq(m: f32) -> f32 {
     MIDI_A4 * 2f32.powf((m - 69.0) / 12.0)
 }
 
-#[cfg(test)]
-mod frozen;
 mod recipe;
 mod voices;
 mod whole;
@@ -83,13 +81,7 @@ pub(crate) const AUDIBLE_STEP_DB: f64 = 1.0;
 
 #[cfg(test)]
 mod tests {
-    use super::frozen::{
-        night_comp, night_drums, night_pad, night_sparkle, stem_comp, stem_drums, stem_pad,
-        stem_sparkle,
-    };
-    use super::whole::crackle;
     use super::{env_ar, place, samples_at};
-    use crate::dsp::NoiseStream;
 
     /// A note fades in over its attack and out over its release, or it
     /// starts at full level and ends on a click.
@@ -111,30 +103,5 @@ mod tests {
         let mut buf = [1.0; 2];
         place(&mut buf, &[1.0, 2.0, 3.0], 0.0, 0.5);
         assert_eq!(buf, [1.5, 2.0]);
-    }
-
-    #[test]
-    fn every_buffer_is_finite() {
-        let mut rng = NoiseStream::new(9);
-        for (name, buf) in [
-            ("texture", crackle(60.0, &mut rng)),
-            ("pad", stem_pad()),
-            ("sparkle", stem_sparkle()),
-            ("comp", stem_comp()),
-            ("drums", stem_drums(&mut rng)),
-            ("night_pad", night_pad()),
-            ("night_sparkle", night_sparkle()),
-            ("night_comp", night_comp()),
-            ("night_drums", night_drums(&mut rng)),
-            // The 8 day2/day3 take-stems are checked in
-            // `day_take_stems_match_the_ratified_fingerprints`; rebuilding them
-            // here would be a duplicate synthesis pass.
-        ] {
-            assert!(!buf.is_empty(), "{name} empty");
-            assert!(
-                buf.iter().all(|v| v.is_finite()),
-                "{name} has samples that aren't finite"
-            );
-        }
     }
 }

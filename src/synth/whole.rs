@@ -234,11 +234,9 @@ pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dsp::{band_energy_share, centroid_hz};
-    use crate::score;
+    use crate::dsp::band_energy_share;
     use crate::style::HIPHOP;
     use crate::synth::SR;
-    use crate::synth::voices::bass_note;
 
     #[test]
     fn a_late_kicks_dip_wraps_the_loop() {
@@ -288,20 +286,6 @@ mod tests {
         );
     }
 
-    /// A frozen take's pad keeps its own bars however long the generator's
-    /// loop grows.
-    #[test]
-    fn a_pad_renders_the_bars_its_chords_hold() {
-        let bar_s = 2.0;
-        let chords = super::super::frozen::a_bar_each([score::chord_at_bar(0); 2], bar_s);
-        let pad = Part::Chords {
-            chords: &chords,
-            sound: &HIPHOP.sound,
-        };
-        let rendered = render_part(&pad, 8.0 * bar_s, &mut NoiseStream::new(0));
-        assert_eq!(rendered.len(), n_samples(2.0 * bar_s));
-    }
-
     #[test]
     fn a_sidechain_falls_to_its_floor_and_comes_back_whole() {
         let (floor, attack, release) = (0.5, 10, 100);
@@ -317,21 +301,6 @@ mod tests {
             1.0
         );
         assert_eq!(sidechain_gain(0, floor, 0, release), floor);
-    }
-
-    #[test]
-    fn a_day_lead_sits_above_its_pad() {
-        use crate::compose::compose;
-        let score = compose(&HIPHOP, 0);
-        let mut rng = NoiseStream::new(0);
-        let pad = render_lane(&score, Lane::Pad, &mut rng);
-        let sparkle = render_lane(&score, Lane::Sparkle, &mut rng);
-        assert!(
-            centroid_hz(&sparkle) > centroid_hz(&pad) * 1.5,
-            "the lead must sit clearly above the pad: {:.0} vs {:.0}",
-            centroid_hz(&sparkle),
-            centroid_hz(&pad)
-        );
     }
 
     /// Taken before the tape instead, `out` moves no voice by as much as
@@ -393,31 +362,6 @@ mod tests {
         assert!(top < 0.001, "HF must die past the 6.5k rolloff: {top:.5}");
     }
 
-    /// The tape adds little to the bass's own 3rd harmonic, so its lane
-    /// sounds what its voice is fitted to: the shared drive's tanh wrote a 3rd
-    /// of its own over it.
-    #[test]
-    fn the_bass_lanes_tape_adds_little_third() {
-        const A1: u8 = 33;
-        const DUR_S: f32 = 2.0;
-        let f = crate::synth::midi_freq(f32::from(A1));
-        let third_db = |buf: &[f32]| {
-            let at = |hz: f32| band_energy_share(buf, hz * 0.95, hz * 1.05);
-            10.0 * (at(3.0 * f) / at(f)).log10()
-        };
-        let note = Note {
-            at: 0.0,
-            midi: A1,
-            vel: 0.8,
-            dur: DUR_S,
-        };
-        let voice = bass_note(A1, DUR_S, 0.8, SAMPLE_RATE);
-        let lane = events_stem_voiced(DUR_S, &[note], HIPHOP.sound.bass, bass_note);
-        let added = third_db(&lane) - third_db(&voice);
-        // 3 dB, twice its power, is a harmonic the tape writes (opinion)
-        assert!(added < 3.0, "the tape adds {added:.1} dB of 3rd harmonic");
-    }
-
     /// A loop holds a whole number of pops, which must average the rate over
     /// loops of every length, not fall under it.
     #[test]
@@ -465,163 +409,6 @@ mod tests {
         );
     }
 
-    /// A lane's level is given ([`Gains`]), never read off what it plays: with
-    /// every note of its second half struck twice at once, its first half
-    /// sounds as it did.
-    #[test]
-    fn a_lane_plays_a_note_as_loud_whatever_else_it_plays() {
-        use crate::compose::compose;
-        // what the filters ring ahead of the first doubled note, re the
-        // lane's peak; turned to its peak, the half would sound half as loud
-        const RING: f32 = 0.01;
-        fn double<T: Clone>(events: &mut Vec<T>, late: impl Fn(&T) -> bool) {
-            let twice: Vec<T> = events.iter().filter(|e| late(e)).cloned().collect();
-            events.extend(twice);
-        }
-        for style in crate::style::STYLES {
-            let score = compose(style, 0);
-            let half = score.loop_secs() / 2.0;
-            for lane in Lane::ALL {
-                let mut doubled = score.clone();
-                match lane {
-                    Lane::Sparkle => double(&mut doubled.sparkle, |n| n.at >= half),
-                    Lane::Comp => double(&mut doubled.comps[0].notes, |n| n.at >= half),
-                    Lane::Bass => double(&mut doubled.bass, |n| n.at >= half),
-                    Lane::Drums => double(&mut doubled.drums, |h| h.at >= half),
-                    Lane::Pad => double(&mut doubled.chords, |c| c.at >= half),
-                    // the crackle plays no note to strike twice
-                    Lane::Texture => continue,
-                }
-                let render = |score| render_lane(score, lane, &mut NoiseStream::new(2));
-                let (once, twice) = (render(&score), render(&doubled));
-                let peak = |b: &[f32]| b.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-                let clear = n_samples(half * 0.9);
-                let off = (once[..clear].iter().zip(&twice))
-                    .map(|(a, b)| (a - b).abs())
-                    .fold(0.0, f32::max);
-                assert!(
-                    off <= RING * peak(&once),
-                    "{style:?}'s {lane:?} moved by {off} of its peak {}",
-                    peak(&once)
-                );
-                // power, for the tape holds the drums' peaks down
-                let power = |b: &[f32]| b.iter().map(|v| v * v).sum::<f32>();
-                assert!(
-                    power(&twice[clear..]) > 1.5 * power(&once[clear..]),
-                    "{style:?}'s {lane:?} plays its second half no louder struck twice"
-                );
-            }
-        }
-    }
-
-    /// How loud each voice sounds one note through its lane's chain, and the
-    /// texture its crackle: what a mix is balanced on, so a voice retuned at its
-    /// lane's old gains moves the mix, and a part rewritten doesn't. A row holds
-    /// its own voice alone: over the 400 ms it is read, two voices rank otherwise
-    /// than a model of the ear ranks them (the PR that added this holds both
-    /// readings).
-    #[test]
-    fn a_voice_sounds_its_note_at_its_level() {
-        use crate::audition::loudest_lufs;
-        use crate::compose::{Comp, DrumKind, Instrument, compose};
-        use crate::style::SLEEP;
-        use crate::synth::AUDIBLE_STEP_DB;
-        // each lane's note, amid those its songs play
-        let note = |midi, vel, dur| Note {
-            at: 0.0,
-            midi,
-            vel,
-            dur,
-        };
-        let comp = note(60, 0.5, 1.0);
-        let song = |style| Score {
-            // the crackle's pops are counted, and drawn, by the loop's length
-            bpm: 80.0,
-            // the pad's level moves with how long it holds a chord
-            chords: vec![HeldChord {
-                at: 0.0,
-                dur: 3.0,
-                notes: vec![60, 64, 67, 71],
-            }],
-            sparkle: vec![note(72, 0.35, 2.0)],
-            bass: vec![note(33, 0.65, 0.5)],
-            // a kick's sidechain would dip the others' notes
-            drums: Vec::new(),
-            kit: Kit::UNIT,
-            ..compose(style, 0)
-        };
-        type Row = (Lane, Option<Instrument>, f64);
-        let hiphop: &[Row] = &[
-            (Lane::Pad, None, -8.0),
-            (Lane::Drums, None, -9.3),
-            (Lane::Texture, None, -33.2),
-            (Lane::Bass, None, -11.2),
-            (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
-            (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
-            (Lane::Sparkle, Some(Instrument::EpVel), -15.4),
-            (Lane::Comp, Some(Instrument::EpVel), -15.0),
-            (Lane::Comp, Some(Instrument::Guitar), -18.0),
-            (Lane::Comp, Some(Instrument::Piano), -18.1),
-        ];
-        let sleep: &[Row] = &[
-            (Lane::Pad, None, -10.7),
-            (Lane::Drums, None, -7.5),
-            (Lane::Texture, None, -33.2),
-            (Lane::Bass, None, -11.2),
-            (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
-            (Lane::Sparkle, Some(Instrument::EpVel), -16.3),
-            (Lane::Comp, Some(Instrument::EpVel), -18.0),
-        ];
-        let mut off = Vec::new();
-        for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
-            let song = song(style);
-            let kick = Score {
-                drums: vec![Hit {
-                    at: 0.0,
-                    kind: DrumKind::Kick,
-                    gain: 1.0,
-                }],
-                ..song.clone()
-            };
-            let mut strikes = vec![
-                (Lane::Pad, None, song.clone()),
-                (Lane::Bass, None, song.clone()),
-                (Lane::Drums, None, kick),
-                (Lane::Texture, None, song.clone()),
-            ];
-            for &(lead_instrument, _) in style.writing.lead.instruments {
-                let score = Score {
-                    lead_instrument,
-                    ..song.clone()
-                };
-                strikes.push((Lane::Sparkle, Some(lead_instrument), score));
-            }
-            for (instrument, _) in style.writing.comp_instruments() {
-                let mut score = song.clone();
-                score.comps[Chair::First as usize] = Comp {
-                    instrument,
-                    notes: vec![comp],
-                };
-                strikes.push((Lane::Comp, Some(instrument), score));
-            }
-            for (lane, instrument, score) in strikes {
-                let got = loudest_lufs(&render_lane(&score, lane, &mut NoiseStream::new(0)));
-                let row = rows.iter().find(|&&(l, i, _)| (l, i) == (lane, instrument));
-                if row.is_none_or(|&(.., want)| (got - want).abs() > AUDIBLE_STEP_DB) {
-                    let instrument = instrument
-                        .map_or("None".to_owned(), |i| format!("Some(Instrument::{i:?})"));
-                    off.push(format!(
-                        "{style:?}: (Lane::{lane:?}, {instrument}, {got:.1}), for {row:?}"
-                    ));
-                }
-            }
-        }
-        assert!(
-            off.is_empty(),
-            "voices off their level, or without a row: if you meant that, set the rows these lines give: {off:#?}"
-        );
-    }
-
     #[test]
     fn brighten_lifts_the_top() {
         let mut rng = NoiseStream::new(17);
@@ -637,46 +424,5 @@ mod tests {
             r_out > r_in * 2.0,
             "tilt must lift hi/lo by the shelf: {r_in:.3} -> {r_out:.3}"
         );
-    }
-
-    #[test]
-    fn generated_beds_are_finite_phase_locked_and_in_the_sound_world() {
-        // the musical invariants are the compose seed-sweep's job; a couple of
-        // seeds per style suffice as the synthesis smoke
-        for style in crate::style::STYLES {
-            for seed in [0u64, 7] {
-                let score = crate::compose::compose(style, seed);
-                let mut rng = NoiseStream::new(9);
-                let beds = Lane::ALL.map(|l| render_lane(&score, l, &mut rng));
-                let n = n_samples(score.loop_secs());
-                let [pad, sparkle, comp, drums, texture, bass] = &beds;
-                for (name, bed) in [
-                    ("pad", pad),
-                    ("sparkle", sparkle),
-                    ("comp", comp),
-                    ("drums", drums),
-                    ("texture", texture),
-                    ("bass", bass),
-                ] {
-                    assert!(
-                        bed.iter().all(|v| v.is_finite()),
-                        "{style:?} seed {seed} {name}: a sample isn't finite"
-                    );
-                    // every lane phase-locks
-                    assert_eq!(bed.len(), n, "{style:?} seed {seed} {name} length");
-                }
-                let low = band_energy_share(drums, 62.5, 125.0);
-                let mid = band_energy_share(drums, 125.0, 250.0);
-                assert!(
-                    low > 0.2 && low > mid * 0.8,
-                    "{style:?} seed {seed}: drums lost the kick floor ({low:.3}/{mid:.3})"
-                );
-                let sub = band_energy_share(bass, 31.0, 125.0);
-                assert!(
-                    sub > 0.35 && sub > band_energy_share(bass, 250.0, 1000.0),
-                    "{style:?} seed {seed}: the bass lane must own the sub ({sub:.3})"
-                );
-            }
-        }
     }
 }

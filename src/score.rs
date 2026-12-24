@@ -71,16 +71,12 @@ const fn hits<const N: usize>(rows: [(f32, DrumKind, f32); N]) -> [Hit; N] {
 }
 
 pub(super) const BPM: f32 = 72.0;
-/// 8 bars of 4/4 — the progression cycles every 4 bars, the melodic
-/// foreground (sparkle/comp) varies through all 8.
+/// Every take is 8 bars of 4/4: the progression cycles every 4 bars, the
+/// melodic foreground (sparkle/comp) varies through all 8.
 pub(super) const LOOP_BARS: usize = 8;
 
 pub(super) fn beat_s() -> f32 {
     60.0 / BPM
-}
-
-pub(super) fn loop_secs() -> f32 {
-    beat_s() * BEATS_PER_BAR * LOOP_BARS as f32
 }
 
 /// Dm7 – Gm7 – B♭maj7 – Am7, one bar each (MIDI), cycled over `LOOP_BARS`.
@@ -196,14 +192,9 @@ mod tests {
 // baked into the timestamps, so a BPM change is a NEW take too.
 
 pub(super) const NIGHT_BPM: f32 = 68.0;
-pub(super) const NIGHT_LOOP_BARS: usize = 8;
 
 pub(super) fn night_beat_s() -> f32 {
     60.0 / NIGHT_BPM
-}
-
-pub(super) fn night_loop_secs() -> f32 {
-    night_beat_s() * BEATS_PER_BAR * NIGHT_LOOP_BARS as f32
 }
 
 /// Am7 – F – Cmaj7 – Em7, one bar each, cycled over the 8 bars.
@@ -213,14 +204,9 @@ pub(super) const NIGHT_CHORDS: [[u8; 4]; 4] = [
     [48, 52, 55, 59],
     [52, 55, 59, 62],
 ];
-/// The sub-bass floor per bar — deliberately absent from the day track.
-pub(super) const NIGHT_BASS_ROOTS: [u8; 4] = [33, 29, 36, 28];
 
-pub(super) fn night_chord_at_bar(bar: usize) -> ([u8; 4], u8) {
-    (
-        NIGHT_CHORDS[bar % NIGHT_CHORDS.len()],
-        NIGHT_BASS_ROOTS[bar % NIGHT_BASS_ROOTS.len()],
-    )
+pub(super) fn night_chord_at_bar(bar: usize) -> [u8; 4] {
+    NIGHT_CHORDS[bar % NIGHT_CHORDS.len()]
 }
 
 pub(super) const NIGHT_COMP: [Note; 6] = notes(
@@ -308,7 +294,7 @@ mod night_tests {
         );
         for &Note { at, midi, .. } in NIGHT_COMP.iter() {
             let bar = (at / (night_beat_s() * BEATS_PER_BAR)) as usize;
-            let (chord, _) = night_chord_at_bar(bar);
+            let chord = night_chord_at_bar(bar);
             assert!(
                 chord.iter().any(|&c| midi == c || midi == c + 12),
                 "night note {midi} at {at}s is not a tone of its bar's chord"
@@ -325,11 +311,8 @@ mod night_tests {
 // a hand-written lead motif. Day 3 "golden hour": I-vi-ii-V turnaround with
 // voice-led inversions, half-time.
 
-/// Every day take is 8 bars of 4/4.
-pub(super) const DAY_TAKE_LOOP_BARS: usize = 8;
-
-/// One day-mood take's frozen material — what the take-parameterized synth
-/// stems read. The original day take keeps its dedicated tables/fns above.
+/// One day-mood take's frozen material. The original day take keeps its
+/// dedicated tables/fns above.
 pub(super) struct DayTake {
     pub(super) bpm: f32,
     pub(super) chords: &'static [[u8; 4]; 4],
@@ -352,7 +335,7 @@ impl DayTake {
     }
 
     pub(super) fn loop_secs(&self) -> f32 {
-        self.bar_s() * DAY_TAKE_LOOP_BARS as f32
+        self.bar_s() * LOOP_BARS as f32
     }
 
     pub(super) fn chord_at_bar(&self, bar: usize) -> [u8; 4] {

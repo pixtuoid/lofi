@@ -1008,6 +1008,35 @@ impl Ring {
 #[cfg(test)]
 pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
 
+/// The controls a `style` song is chosen under, at the end of the daylight its
+/// songs start in.
+#[cfg(test)]
+pub(crate) fn controls_of(style: &Style) -> Controls {
+    let (_, daylight) = (crate::audition::STYLES.into_iter())
+        .find(|&(name, _)| name == style.name)
+        .expect("a daylight plays every style");
+    Controls::default().with_daylight(daylight)
+}
+
+/// `score`'s `lane` over its first `frames`, as a song plays it alone: from
+/// rest at full level through a plain form, no kick ducking it.
+#[cfg(test)]
+pub(crate) fn lane_alone(score: &Score, lane: Lane, frames: usize) -> Vec<f32> {
+    let controls = controls_of(score.style);
+    let levels = Lane::ALL.map(|its| f64::from(u8::from(its == lane)));
+    let mut song =
+        Song::of(score.clone(), Form::plain(), 0, controls, SAMPLE_RATE).at_levels(levels);
+    let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
+    let mut out = Vec::with_capacity(frames);
+    while out.len() < frames {
+        let n = BLOCK.min(frames - out.len());
+        buses.reset(n);
+        song.play(&mut buses, &mut scratch, n);
+        out.extend(buses.sums[lane as usize].iter().map(|&x| x as f32));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -2477,6 +2506,21 @@ mod tests {
         assert!(
             (at - ratified).abs() < 0.5,
             "an hour's pops play at {at:.2} dB at 96 kHz, {ratified:.2} dB at {SAMPLE_RATE} Hz"
+        );
+    }
+
+    /// The crackle's level, which a mix is balanced on: its mean power over an
+    /// hour, since a phrase holds a few pops, each at a level of its own.
+    #[test]
+    fn the_crackle_plays_at_its_level() {
+        const LEVEL_DB: f64 = -53.5;
+        let secs = 3600.0;
+        let (_, pops) = crackle_over(secs, SAMPLE_RATE);
+        let energy: f64 = pops.iter().map(|&v| f64::from(v).powi(2)).sum();
+        let got = 10.0 * (energy / f64::from(secs * SAMPLE_RATE as f32)).log10();
+        assert!(
+            (got - LEVEL_DB).abs() < AUDIBLE_STEP_DB,
+            "an hour's pops play at {got:.2} dB, for {LEVEL_DB}"
         );
     }
 
