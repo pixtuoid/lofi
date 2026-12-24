@@ -344,7 +344,7 @@ const WORDS: [&str; 13] = [
     "lead",
     "comp",
     "comp2",
-    // on the beats and off them, in hundredths of the snare's gain
+    // on the beats and on the off-eighths, in hundredths of the snare's gain
     "hats",
     // milliseconds behind the hats
     "kick-late",
@@ -503,7 +503,9 @@ impl<'t> Page<'t> {
         let hats = self.word("hats", |says| {
             let levels: Vec<&str> = says.split_whitespace().collect();
             let [on_beat, off_beat] = levels[..] else {
-                return Err(format!("not two levels, on the beat and off it: {says}"));
+                return Err(format!(
+                    "not two levels, on the beats and on the off-eighths: {says}"
+                ));
             };
             Ok([count(on_beat, HUNDREDTHS)?, count(off_beat, HUNDREDTHS)?])
         });
@@ -783,7 +785,7 @@ fn key(says: &str) -> Result<u8, String> {
 /// `kick FALL, snare FALL BAND, hat FALL BAND`, in hundredths of the voices'
 /// own.
 fn kit(says: &str) -> Result<Kit, String> {
-    let words: Vec<&str> = (says.split([' ', ',']))
+    let words: Vec<&str> = (says.split(|c: char| c.is_whitespace() || c == ','))
         .filter(|word| !word.is_empty())
         .collect();
     let [
@@ -1148,7 +1150,8 @@ bass 4-10 = 3
     fn a_header_reads_however_its_words_are_spaced() {
         let spaced = (SONG.replace("F# minor", "F#  minor"))
             .replace("8th 55", "8th\t55")
-            .replace("2 filter", "2   filter");
+            .replace("2 filter", "2   filter")
+            .replace("kick 110", "kick\t110");
         assert_eq!(format!("{:?}", read(&spaced)), format!("{:?}", read(SONG)));
     }
 
@@ -1283,8 +1286,8 @@ bass 4-10 = 3
     /// A note held back past its next, or past its chord's end, would be silent.
     #[test]
     fn a_bass_note_has_time_to_sound() {
-        // each the last to leave time in tempo 80's 16ths, 187.5 ms, past the
-        // kick's jitter and the bass's lag
+        // each the last to leave time in tempo 80's 16ths past the kick's jitter and
+        // the bass's lag
         for (swing, on, bass, latest) in [
             ("none", 2, "2 F#1 | 3 F#1", 165),
             ("8th 56", 2, "2 F#1 | 3 F#1", 120),
@@ -1405,7 +1408,7 @@ bass 4-10 = 3
             (
                 "hats 80 40",
                 "hats 80",
-                "line 8: not two levels, on the beat and off it: 80",
+                "line 8: not two levels, on the beats and on the off-eighths: 80",
             ),
             (
                 "hat 120 95",
