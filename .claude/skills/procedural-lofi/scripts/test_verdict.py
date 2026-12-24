@@ -96,51 +96,60 @@ class Grouping(unittest.TestCase):
 class Verdicts(unittest.TestCase):
     def test_a_group_of_only_identical_pairs_is_unchanged_and_ranks_below_pass(self):
         batch = [pair("hiphop")] * 12 + pairs("sleep", [1.0] * MIN_UNTIED)
-        result = judged(batch, HELD)
+        result = judged(batch, HELD, False)
         self.assertEqual(result["groups"]["hiphop"]["verdict"], "UNCHANGED")
         self.assertEqual(result["groups"]["sleep"]["verdict"], "PASS")
         self.assertEqual(result["overall"], "PASS")
 
     def test_a_batch_of_only_identical_pairs_is_unchanged_and_exits_zero(self):
-        result = judged([pair("hiphop")] * 3 + [pair("sleep")] * 3, HELD)
+        result = judged([pair("hiphop")] * 3 + [pair("sleep")] * 3, HELD, False)
         self.assertEqual(result["overall"], "UNCHANGED")
         self.assertIsNone(exit_message(result))
+
+    def test_a_batch_whose_sides_each_lack_the_others_takes_never_passes(self):
+        # songs in place of seeds leave no pair of theirs, so the pairs left
+        # read as nothing changed
+        for left in ([pair("sleep")], pairs("sleep", [1.0] * MIN_UNTIED), pairs("sleep", [1.0])):
+            result = judged(left, HELD, True)
+            self.assertEqual(result["overall"], "UNPAIRED")
+            self.assertIsNotNone(exit_message(result))
+        self.assertEqual(judged(pairs("sleep", losses(MIN_UNTIED)), HELD, True)["overall"], "REGRESSION")
 
     def test_alpha_splits_over_the_groups_that_changed(self):
         # one changed group is tested alone
         one = min_untied(ALPHA)
-        self.assertEqual(judged(pairs("hiphop", losses(one)), HELD)["overall"], "REGRESSION")
-        self.assertEqual(judged(pairs("hiphop", losses(one - 1)), HELD)["overall"], "INSUFFICIENT")
+        self.assertEqual(judged(pairs("hiphop", losses(one)), HELD, False)["overall"], "REGRESSION")
+        self.assertEqual(judged(pairs("hiphop", losses(one - 1)), HELD, False)["overall"], "INSUFFICIENT")
         # two changed groups test twice as many, which a group's one-fewer
         # losses can't reach
         both = pairs("hiphop", losses(one)) + pairs("sleep", [1.0] * MIN_UNTIED)
-        self.assertEqual(judged(both, HELD)["groups"]["hiphop"]["verdict"], "INSUFFICIENT")
+        self.assertEqual(judged(both, HELD, False)["groups"]["hiphop"]["verdict"], "INSUFFICIENT")
         both = pairs("hiphop", losses(MIN_UNTIED)) + pairs("sleep", [1.0] * MIN_UNTIED)
-        self.assertEqual(judged(both, HELD)["overall"], "REGRESSION")
+        self.assertEqual(judged(both, HELD, False)["overall"], "REGRESSION")
 
     def test_the_pooled_group_is_reported_but_never_gates(self):
         # six losses of seven in each group: not enough for either group,
         # enough pooled
         each = losses(6) + [1.0]
-        result = judged(pairs("hiphop", each) + pairs("sleep", each), HELD)
+        result = judged(pairs("hiphop", each) + pairs("sleep", each), HELD, False)
         self.assertEqual(result["groups"]["all"]["verdict"], "REGRESSION")
         self.assertEqual(result["overall"], "PASS")
 
     def test_too_few_untied_pairs_is_insufficient_never_pass(self):
         few = min_untied(ALPHA) - 1
-        self.assertEqual(judged(pairs("hiphop", [1.0] * few), HELD)["overall"], "INSUFFICIENT")
+        self.assertEqual(judged(pairs("hiphop", [1.0] * few), HELD, False)["overall"], "INSUFFICIENT")
 
     def test_a_detected_regression_outranks_too_few_pairs(self):
         two = min_untied(ALPHA / 2)
         batch = pairs("hiphop", losses(two)) + pairs("sleep", [1.0] * (two - 1))
-        result = judged(batch, HELD)
+        result = judged(batch, HELD, False)
         self.assertEqual(result["groups"]["sleep"]["verdict"], "INSUFFICIENT")
         self.assertEqual(result["overall"], "REGRESSION")
 
     def test_only_regression_and_insufficient_exit_non_zero(self):
-        self.assertIsNotNone(exit_message(judged(pairs("hiphop", losses(MIN_UNTIED)), HELD)))
-        self.assertIsNotNone(exit_message(judged(pairs("hiphop", [1.0]), HELD)))
-        self.assertIsNone(exit_message(judged(pairs("hiphop", [1.0] * MIN_UNTIED), HELD)))
+        self.assertIsNotNone(exit_message(judged(pairs("hiphop", losses(MIN_UNTIED)), HELD, False)))
+        self.assertIsNotNone(exit_message(judged(pairs("hiphop", [1.0]), HELD, False)))
+        self.assertIsNone(exit_message(judged(pairs("hiphop", [1.0] * MIN_UNTIED), HELD, False)))
 
 
 class Guard(unittest.TestCase):
@@ -148,7 +157,7 @@ class Guard(unittest.TestCase):
 
     def guarded(self, fad_gain):
         """The verdict on a group whose FAD gain is `fad_gain` on every pair."""
-        return judged(pairs("hiphop", [fad_gain] * self.N), HELD)
+        return judged(pairs("hiphop", [fad_gain] * self.N), HELD, False)
 
     def test_the_margin_is_a_small_effect_in_the_held_out_spread(self):
         self.assertAlmostEqual(margin(HELD_ONE), SMALL_EFFECT * stdev(HELD_ONE), places=12)
@@ -182,7 +191,7 @@ class PerStyle(unittest.TestCase):
         loss = -2 * margin(HELD_ONE)
         for style, verdict in (("hiphop", "REGRESSION"), ("sleep", "PASS")):
             batch = [pair("twilight", loss, style) for _ in range(self.N)]
-            self.assertEqual(judged(batch, held)["overall"], verdict, style)
+            self.assertEqual(judged(batch, held, False)["overall"], verdict, style)
 
 
 class RustCopies(unittest.TestCase):

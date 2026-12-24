@@ -19,10 +19,10 @@ Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   too, read their verdict instead of scoring again.
 
 The verdict is the controller's proposal (opinion), `verdict.judged`'s, and
-this exits non-zero on REGRESSION or INSUFFICIENT. The owner's blind listen,
-when given, overrides it. Every third-octave band whose difference passes
-TO_EXPLAIN_DB is listed TO-EXPLAIN: a PR names its cause, but it fails
-nothing.
+this exits non-zero on REGRESSION, UNPAIRED or INSUFFICIENT. The owner's
+blind listen, when given, overrides it. Every third-octave band whose
+difference passes TO_EXPLAIN_DB is listed TO-EXPLAIN: a PR names its cause,
+but it fails nothing.
 
 A score is a guard against regression from a base batch to a candidate,
 never an objective to maximize: lofi's character is held by LOFI-BIBLE.md,
@@ -364,7 +364,7 @@ def record_of(args, takes, changed, sides):
     corpora = seat.get("corpora", {})
     held = {style: list(corpus["fad_calibration"].values()) for style, corpus in corpora.items()}
 
-    result = judged(pairs, held)
+    result = judged(pairs, held, bool(takes.new and takes.gone))
     verdict = {}
     for group, g in result["groups"].items():
         members = g["changed"]
@@ -462,7 +462,7 @@ def main():
         print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
     changed = takes.differ
     commits = {side: read_commit(d) for side, d in sides}
-    kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes.paired, changed, (HERE, JUDGE)), environment())}.json"
+    kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes, (HERE, JUDGE)), environment())}.json"
     if kept.is_file():
         record = json.loads(kept.read_text())
         print(f"kept: these bytes were judged under this judge, these corpora and this environment ({kept.name}); nothing scored")

@@ -80,6 +80,15 @@ class Batches(unittest.TestCase):
         write_wav(self.dir / "cand" / "gen_hiphop_empty_000.wav")
         self.assertInvalid("gen_hiphop_empty_000.wav is not a lofi_audition take")
 
+    def test_a_take_is_named_by_its_seed_or_by_a_songs_name_that_no_seed_shares(self):
+        write_wav(self.dir / "cand" / "gen_hiphop_empty_hiphop_slow-rain-2.wav")
+        self.assertEqual(validate(self.dir).new, ["gen_hiphop_empty_hiphop_slow-rain-2.wav"])
+        for song in ("2-slow", "slow_rain", "Slow"):
+            bad = self.dir / "cand" / f"gen_hiphop_empty_hiphop_{song}.wav"
+            write_wav(bad)
+            self.assertInvalid(bad.name)
+            bad.unlink()
+
     def test_a_missing_side_is_invalid(self):
         (self.dir / "cand").rename(self.dir / "elsewhere")
         self.assertInvalid("cand/ is not a directory")
