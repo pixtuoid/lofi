@@ -303,7 +303,7 @@ mod tests {
                 "",
                 "bar 4   0 E",
                 "  pad    E3/G#3/B3",
-                "  kick   K           . .    . | . . .    K | . . K    . | . . . .",
+                "  kick   K           . .    . | . . .    K | . . K:5  . | . . . .",
                 "  snare  .           . .    . | S . .    . | . . .    . | S . . .",
                 "  hat    x           x x    x | x x x    x | x x x    x | x x . x:1",
                 "  open   .           . .    . | . . .    . | . . .    . | . . o .",

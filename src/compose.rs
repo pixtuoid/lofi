@@ -271,6 +271,10 @@ const _: () = assert!(GEN_LOOP_BARS.is_multiple_of(PERIOD_BARS));
 /// it either side, so a downbeat's hat may sound that much before its bar.
 pub(crate) const HAT_JITTER_S: f32 = 0.012;
 
+/// How long before its line a bar begins, for what sounds from there to be its
+/// own: as early as a downbeat hat may anticipate it.
+pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0;
+
 impl Score {
     /// Tempo in beats per minute.
     pub fn bpm(&self) -> f32 {
@@ -370,7 +374,7 @@ pub(crate) struct Playing {
     /// it: a seed draws one a song, rounded, and the desk holds a written song's
     /// to it, as it does its kit.
     pub(crate) bpm: Spread,
-    /// The spread its songs' kits are drawn over.
+    /// The kits its songs play on, drawn or written.
     pub(crate) kit: Kit<Spread>,
 }
 
@@ -414,7 +418,8 @@ pub(crate) struct CompPart {
     pub(crate) instrument: Instrument,
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say, or none
-    /// where it rings until its pitch is struck again or its chord ends.
+    /// where its chord holds it, a written song's to its pitch struck again
+    /// ([`WrittenSong::ends`](song::WrittenSong::ends)).
     pub(crate) dur: Option<f32>,
 }
 

@@ -22,10 +22,9 @@ use std::ops::Range;
 
 use super::drums::Touch;
 use super::form::Form;
-use super::harmony;
 use super::{
-    Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    Spread, Swing,
+    ANTICIPATION_S, Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTH_BEATS,
+    SIXTEENTHS_PER_BAR, Spread, Swing, harmony,
 };
 use crate::style::Style;
 
@@ -116,7 +115,7 @@ pub(super) struct WrittenHit {
 }
 
 /// What is wrong with a song's file, which its `Display` says.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Fault {
     /// The line it is on, or none where the file lacks something.
     line: Option<usize>,
@@ -144,7 +143,7 @@ impl WrittenSong {
             }
         }
         page.song(style).ok_or_else(|| {
-            page.faults.sort_by_key(|fault| fault.line);
+            page.faults.sort();
             page.faults.dedup();
             page.faults
         })
@@ -209,30 +208,67 @@ impl WrittenSong {
         Ends { hold, cut }
     }
 
-    /// The 16ths of the strokes of `chair`'s comp whose last note may start past
-    /// its chord's end, where it doesn't sound, or sounds in a bar the other comp
-    /// plays.
-    fn comps_with_no_time(&self, chair: Chair) -> impl Iterator<Item = usize> {
-        let (part, beat_s) = (self.comp_parts[chair as usize], 60.0 / self.bpm);
-        let late = move |stroke: &&WrittenStroke| {
-            self.chord_at(stroke.step).is_some_and(|chord| {
-                let left = (chord.steps.end - stroke.step) as f32 * SIXTEENTH_BEATS * beat_s;
-                part.late_s(stroke, beat_s) >= left
-            })
+    /// The soonest `midi`, a note of `part`'s `stroke`, may end, in seconds past
+    /// that stroke's 16th, where its chord or the note that cuts it ends it:
+    /// `late_s` is how far past its own 16th each of the part's notes may start.
+    fn soonest_end_s(
+        &self,
+        part: WrittenPart,
+        stroke: &WrittenStroke,
+        midi: u8,
+        late_s: impl Fn(&WrittenStroke, u8) -> Spread,
+    ) -> f32 {
+        let Ends { hold, cut } = self.ends(part, stroke, midi);
+        // the note that cuts it is late too, and the chord's end isn't
+        let next = cut.and_then(|(step, midi)| {
+            let mut strokes = self.strokes(part).iter();
+            let by = strokes.find(|by| by.step == step && by.notes.contains(&midi))?;
+            Some(self.apart_s(stroke.step, step) + late_s(by, midi).base)
+        });
+        let chord = match hold {
+            Hold::Chord(end) => Some(self.apart_s(stroke.step, end)),
+            Hold::Written(_) | Hold::Rings(_) => None,
         };
-        (self.comps[chair as usize].iter().filter(late)).map(|stroke| stroke.step)
+        (next.into_iter().chain(chord)).fold(f32::INFINITY, f32::min)
     }
 
-    /// The 16ths of the bass notes that may start past their own end, and not
+    /// The seconds from 16th `from` of the song to `to`.
+    fn apart_s(&self, from: usize, to: usize) -> f32 {
+        (to - from) as f32 * SIXTEENTH_BEATS * 60.0 / self.bpm
+    }
+
+    /// The 16ths of the strokes of `chair`'s comp a note of which may start too
+    /// late to sound: once it has ended, or as its chord's end is so near that it
+    /// belongs to the next bar, which the other comp may play.
+    fn comps_with_no_time(&self, chair: Chair) -> Vec<usize> {
+        let (part, beat_s) = (self.comp_parts[chair as usize], 60.0 / self.bpm);
+        let late_s = |stroke: &WrittenStroke, midi| part.late_s(stroke, midi, beat_s);
+        let late = |stroke: &&WrittenStroke| {
+            // one over no chord is already a misfit
+            let Some(chord) = self.chord_at(stroke.step) else {
+                return false;
+            };
+            let next_bar = self.apart_s(stroke.step, chord.steps.end) - ANTICIPATION_S;
+            stroke.notes.iter().any(|&midi| {
+                let end = self.soonest_end_s(WrittenPart::comp(chair), stroke, midi, late_s);
+                late_s(stroke, midi).hi() >= end.min(next_bar)
+            })
+        };
+        let strokes = self.strokes(WrittenPart::comp(chair)).iter();
+        strokes.filter(late).map(|stroke| stroke.step).collect()
+    }
+
+    /// The 16ths of the bass notes that may start once they have ended, and not
     /// sound, as one on a late kick can. The bass's lag is its style's, so this
     /// limit moves when the style is fitted again.
-    fn basses_with_no_time(&self) -> impl Iterator<Item = usize> {
+    fn basses_with_no_time(&self) -> Vec<usize> {
         let (drums, lag) = (&self.style.playing.drums, self.style.playing.bass_lag);
         let beat_s = 60.0 / self.bpm;
         let kicks = self.hits.iter().filter(|hit| hit.drum == DrumKind::Kick);
         let kicks: BTreeSet<usize> = kicks.map(|kick| kick.step).collect();
         // how far past the grid a bass note sounds, as `bass::onset` plays it
-        let late_s = move |step: usize| {
+        let late_s = |stroke: &WrittenStroke, _| {
+            let step = stroke.step;
             let kick =
                 (kicks.contains(&step)).then(|| drums.kick_late_s(&self.touch, step, beat_s));
             kick.map_or(lag, |kick| Spread {
@@ -240,25 +276,17 @@ impl WrittenSong {
                 span: kick.span + lag.span,
             })
         };
-        let silent = move |stroke: &&WrittenStroke| {
-            let until = |end: usize| (end - stroke.step) as f32 * SIXTEENTH_BEATS * beat_s;
-            stroke.notes.iter().any(|&midi| {
-                let Ends { hold, cut } = self.ends(WrittenPart::Bass, stroke, midi);
-                // the next note is late too, and the chord's end isn't
-                let next = cut.map(|(step, _)| until(step) + late_s(step).base);
-                let chord = match hold {
-                    Hold::Chord(end) => Some(until(end)),
-                    Hold::Written(_) | Hold::Rings(_) => None,
-                };
-                let end_s = (next.into_iter().chain(chord)).fold(f32::INFINITY, f32::min);
-                late_s(stroke.step).hi() >= end_s
-            })
+        let late = |stroke: &&WrittenStroke| {
+            // one over no chord is already a misfit
+            self.chord_at(stroke.step).is_some()
+                && (stroke.notes.iter()).any(|&midi| {
+                    let end = self.soonest_end_s(WrittenPart::Bass, stroke, midi, late_s);
+                    late_s(stroke, midi).hi() >= end
+                })
         };
-        // one over none is already a misfit
-        let over_a_chord = |stroke: &&WrittenStroke| self.chord_at(stroke.step).is_some();
-        (self.bass.iter().filter(over_a_chord))
-            .filter(silent)
+        (self.bass.iter().filter(late))
             .map(|stroke| stroke.step)
+            .collect()
     }
 }
 
@@ -313,6 +341,14 @@ impl WrittenPart {
             Self::Hat => Some(DrumKind::Hat),
             Self::Open => Some(DrumKind::OpenHat),
             Self::Pad | Self::Lead | Self::Comp | Self::Comp2 | Self::Bass => None,
+        }
+    }
+
+    /// The part `chair`'s comp is written in.
+    pub(super) fn comp(chair: Chair) -> Self {
+        match chair {
+            Chair::First => Self::Comp,
+            Chair::Second => Self::Comp2,
         }
     }
 
@@ -605,25 +641,26 @@ impl<'t> Page<'t> {
             kit: kit?,
         };
         for step in song.basses_with_no_time() {
-            self.starts_past(WrittenPart::Bass, step, "its own end");
+            self.too_late(WrittenPart::Bass, step);
         }
-        for (chair, comp) in Chair::ALL
-            .into_iter()
-            .zip([WrittenPart::Comp, WrittenPart::Comp2])
-        {
+        for chair in Chair::ALL {
             for step in song.comps_with_no_time(chair) {
-                self.starts_past(comp, step, "its chord's end");
+                self.too_late(WrittenPart::comp(chair), step);
             }
         }
         self.faults.is_empty().then_some(song)
     }
 
-    /// Faults `part`'s stroke on 16th `step` of the song.
-    fn starts_past(&mut self, part: WrittenPart, step: usize, end: &str) {
+    /// Faults `part`'s stroke on 16th `step` of the song, a note of which may
+    /// start too late to sound.
+    fn too_late(&mut self, part: WrittenPart, step: usize) {
         let (bar, on) = (step / SIXTEENTHS_PER_BAR + 1, step % SIXTEENTHS_PER_BAR);
         let (line, _) = self.bars[&(part, bar)];
         let part = part.name();
-        self.fault(line, format!("the {part} on {on} may start past {end}"));
+        self.fault(
+            line,
+            format!("the {part} on {on} may start too late to sound"),
+        );
     }
 
     /// `part`'s strokes in the song, each on its 16th of it.
@@ -693,11 +730,17 @@ impl<'t> Page<'t> {
                 }
                 WrittenPart::Lead | WrittenPart::Comp | WrittenPart::Comp2 | WrittenPart::Bass => {
                     let from = (bar - 1) * SIXTEENTHS_PER_BAR;
-                    let held = |step| chords.iter().any(|c| c.steps.contains(&(from + step)));
-                    match strokes.iter().find(|stroke| !held(stroke.step)) {
-                        Some(s) => Err(format!("no chord under {} of bar {bar}", s.step)),
-                        None => Ok(()),
-                    }
+                    let over = |step| chords.iter().any(|c| c.steps.contains(&(from + step)));
+                    let misfit = |&WrittenStroke { step, held, .. }: &WrittenStroke| {
+                        if !over(step) {
+                            Some(format!("no chord under {step} of bar {bar}"))
+                        } else if held.is_some_and(|held| held > bars * SIXTEENTHS_PER_BAR) {
+                            Some(format!("held longer than its song on {step}"))
+                        } else {
+                            None
+                        }
+                    };
+                    strokes.iter().find_map(misfit).map_or(Ok(()), Err)
                 }
                 WrittenPart::Pad | WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat => {
                     Ok(())
@@ -1144,7 +1187,7 @@ open 4: 14
 snare 3: 4 12
 snare 4-10 = 3
 kick 3: 0 10
-kick 4: 0 7 10
+kick 4: 0 7 10++
 kick 5-10 = 3
 
 lead 3: 0:3 C#5 | 3-:3 C#5 | 6++:6 E5 | 13 Cb5
@@ -1169,8 +1212,9 @@ bass 4-10 = 3
         }
     }
 
-    /// A score in `style` that plays every part, for a test that asks no more of
-    /// it: not one of the style's own songs, which may leave any out.
+    /// A score in `style` that plays every part, a written one's comps hiphop's,
+    /// for a test that asks no more of it: not one of the style's own songs, which
+    /// may leave any out.
     pub(crate) fn test_score(style: &'static Style) -> Score {
         match &style.songs {
             Songs::Written { .. } => WrittenSong {
@@ -1417,7 +1461,7 @@ bass 4-10 = 3
     /// A style's spreads are fitted to its playlist again and again, so no number
     /// is refused for lying outside them.
     #[test]
-    fn a_song_may_play_what_its_style_never_draws() {
+    fn a_song_reads_outside_what_its_style_plays() {
         for (from, to) in [
             ("tempo 80", "tempo 40"),
             ("tempo 80", "tempo 180"),
@@ -1437,41 +1481,67 @@ bass 4-10 = 3
         assert_eq!(format!("{:?}", read(&spaced)), format!("{:?}", read(SONG)));
     }
 
+    /// A comp's note that starts once its pitch is struck again would be silent,
+    /// and one that starts as the next bar latches would sound in that bar, which
+    /// the other comp may play.
     #[test]
-    fn a_comps_every_note_starts_under_its_chord() {
-        for (from, to, on, latest, refused, lines) in [
-            // a piano's four keys roll 60 ms at the most, and a hand lags 30
+    fn a_comps_every_note_has_time_to_sound() {
+        let (guitar, piano) = ("0>:9 F#2 C#3 A3 | 0:4 C#4", "0:8 C#3 F#3 A3 | 12+ A3 C#4");
+        let struck_again = "0 C#3 F#3 A3 C#4 E4 A4 | 1 A4";
+        // each at the fastest tempo that leaves its last note time
+        for (from, to, on, latest, lines) in [
+            // a roll on its bar's last 16th
+            (piano, "15 A3 C#4 E4 A4", "comp2 on 15", 151, [38, 39]),
+            // an upstroke whose chord ends on 8
             (
-                "12+ A3 C#4",
-                "15 A3 C#4 E4 A4",
-                "comp2 on 15",
-                161,
-                162,
-                [38, 39],
-            ),
-            // a strum's gaps are the beat's, and its chord ends on 8
-            (
-                "comp 1: 0>:9 F#2 C#3 A3 | 0:4 C#4",
-                "comp 1: 7<:9 F#2 C#3 F#3 A3 C#4",
+                guitar,
+                "7<:9 F#2 C#3 F#3 A3 C#4",
                 "comp on 7",
-                308,
-                310,
+                257,
                 [35, 37],
             ),
+            // its lowest string, which it strikes last, struck again
+            (
+                guitar,
+                "0< F#2 C#3 F#3 A3 C#4 | 1 F#2",
+                "comp on 0",
+                508,
+                [35, 37],
+            ),
+            // the top of a roll, struck again
+            (piano, struck_again, "comp2 on 0", 128, [38, 39]),
         ] {
             let at = |tempo: u32| {
                 (SONG.replace("tempo 80", &format!("tempo {tempo}"))).replace(from, to)
             };
             let song = read(&at(latest));
             for seed in 0..64 {
-                let comps = song.strike(seed).comps;
-                let mut notes = comps.iter().flat_map(|comp| &comp.notes);
-                assert!(notes.all(|n| n.dur > 0.0), "{on}, seed {seed}");
+                let score = song.strike(seed);
+                for (strokes, comp) in song.comps.iter().zip(&score.comps) {
+                    assert!(comp.notes.iter().all(|n| n.dur > 0.0), "{to}, seed {seed}");
+                    let bars = (strokes.iter())
+                        .flat_map(|s| vec![s.step / SIXTEENTHS_PER_BAR; s.notes.len()]);
+                    for (note, bar) in comp.notes.iter().zip(bars) {
+                        let latches = (bar + 1) as f32 * score.bar_s() - ANTICIPATION_S;
+                        assert!(note.at < latches, "{to}, seed {seed}: {note:?}");
+                    }
+                }
             }
-            let refused = WrittenSong::read(&HIPHOP, &at(refused)).err();
+            let refused = WrittenSong::read(&HIPHOP, &at(latest + 1)).err();
             let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();
-            let fault = |line| format!("line {line}: the {on} may start past its chord's end");
-            assert_eq!(faults, lines.map(fault), "{on}");
+            let fault = |line| format!("line {line}: the {on} may start too late to sound");
+            assert_eq!(faults, lines.map(fault), "{to}");
+        }
+        // its bottom starts long before, and a note with a length of its own,
+        // written or its part's, isn't stopped
+        for (from, to) in [
+            ("| 1 A4", "| 1 C#3"),
+            ("7: 0 C#3", "7: 0:1 C#3"),
+            ("comp2 piano", "comp2 ep"),
+        ] {
+            let fast = (SONG.replace("tempo 80", "tempo 150")).replace(piano, struck_again);
+            assert_eq!(fast.matches(from).count(), 1, "{from}");
+            read(&fast.replace(from, to));
         }
     }
 
@@ -1505,7 +1575,7 @@ bass 4-10 = 3
             let refused = WrittenSong::read(&HIPHOP, &late(latest + 1)).err();
             let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();
             // the bar as written, then its copies
-            let fault = |line| format!("line {line}: the bass on {on} may start past its own end");
+            let fault = |line| format!("line {line}: the bass on {on} may start too late to sound");
             assert_eq!(faults, [fault(41), fault(42)], "{swing}, {bass}");
         }
         // a chord's end stops no note written with its length
@@ -1737,6 +1807,11 @@ bass 4-10 = 3
             ("13 Cb5", "13 Cb10", "line 31: no such note: Cb10"),
             ("13 Cb5", "13", "line 31: no note on 13"),
             (
+                "2--:4 A4",
+                "2--:193 A4",
+                "line 32: held longer than its song on 2; line 33: held longer than its song on 2",
+            ),
+            (
                 "13 Cb5",
                 "13 C5 E5",
                 "line 31: more than one note at once on 13",
@@ -1825,6 +1900,23 @@ bass 4-10 = 3
             [
                 "line 35: no strings to strum on 0",
                 "line 37: no strings to strum on 0"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_copys_faults_are_each_listed_once() {
+        assert_eq!(
+            faults(&[
+                ("comp guitar", "comp piano"),
+                ("comp2 piano", "comp2 guitar"),
+                ("| 6 B3", "| 6< B3"),
+            ]),
+            [
+                "line 35: no strings to strum on 0",
+                "line 36: no strings to strum on 6",
+                "line 37: no strings to strum on 0",
+                "line 37: no strings to strum on 6"
             ]
         );
     }
