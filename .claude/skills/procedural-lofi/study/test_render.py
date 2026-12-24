@@ -85,12 +85,12 @@ class Tree(unittest.TestCase):
     def committed(self):
         self.git("commit", "-q", "--allow-empty", "-m", "t")
 
-    def killed(self, run):
+    def killed(self, process):
         try:
-            os.killpg(run.pid, signal.SIGKILL)
+            os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        run.communicate()
+        process.communicate()
 
     def until(self, true, missing):
         end = time.monotonic() + SOON_S
@@ -111,9 +111,9 @@ class Render(Tree):
         args = ["bash", RENDER, self.tree, "HEAD", "judge"]
         said = tempfile.TemporaryFile("w+", dir=self.root)
         self.addCleanup(said.close)
-        run = subprocess.Popen(args, env=self.env, stdout=subprocess.PIPE, stderr=said, text=True, start_new_session=True)
-        self.addCleanup(self.killed, run)
-        return run, said
+        process = subprocess.Popen(args, env=self.env, stdout=subprocess.PIPE, stderr=said, text=True, start_new_session=True)
+        self.addCleanup(self.killed, process)
+        return process, said
 
     def until_rendering(self, count):
         self.until(lambda: self.renders.exists() and len(self.renders.read_text().split()) == count, f"{count} renders never started")
@@ -122,7 +122,7 @@ class Render(Tree):
         first, _ = self.started()
         self.until_rendering(1)
         second, said = self.started()
-        self.until(lambda: said.seek(0) == 0 and "waiting on" in said.read(), "the second run never waited")
+        self.until(lambda: said.seek(0) == 0 and "waiting on" in said.read(), "the second never waited")
         self.let.touch()
         takes = first.communicate(timeout=SOON_S)[0]
         self.assertEqual(takes, second.communicate(timeout=SOON_S)[0])
@@ -160,13 +160,13 @@ class Judged(Tree):
     def judging(self, out, **env):
         """`ab.sh` over the tree's head, into the OUT `out`."""
         args = ["bash", AB, self.tree, self.root / "refs", self.root / out]
-        run = subprocess.Popen(args, env={**self.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
-        self.addCleanup(self.killed, run)
-        return run
+        process = subprocess.Popen(args, env={**self.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(self.killed, process)
+        return process
 
-    def passes(self, run):
-        said, complaint = run.communicate(timeout=SOON_S)
-        self.assertEqual(run.returncode, 0, complaint)
+    def passes(self, process):
+        said, complaint = process.communicate(timeout=SOON_S)
+        self.assertEqual(process.returncode, 0, complaint)
         self.assertIn("verdict: PASS", said)
 
     def held_bytes(self):

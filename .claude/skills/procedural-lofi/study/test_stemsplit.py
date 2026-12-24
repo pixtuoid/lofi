@@ -87,7 +87,7 @@ class Pending(unittest.TestCase):
 class Index(unittest.TestCase):
     def test_what_split_writes_is_what_its_readers_read(self):
         with tempfile.TemporaryDirectory() as tmp:
-            stems = {"sleep-000": Path("/store/aa"), "take-a": Path("/store/bb")}
+            stems = {"sleep-000": Path("/stems/aa"), "take-a": Path("/stems/bb")}
             written_index(Path(tmp), "p", stems)
             self.assertTrue((Path(tmp) / INDEX).is_file())
             self.assertEqual(indexed(Path(tmp)), (ID, stems))
@@ -170,33 +170,33 @@ class Kept(unittest.TestCase):
             (partial / "bass.flac").write_bytes(data)
 
     def test_a_split_lands_whole_under_its_name(self):
-        with tempfile.TemporaryDirectory() as store:
-            dest = Path(store, "sha")
+        with tempfile.TemporaryDirectory() as parent:
+            dest = Path(parent, "sha")
             self.split(dest, b"first")
             self.assertEqual((dest / "bass.flac").read_bytes(), b"first")
-            self.assertEqual(list(Path(store).iterdir()), [dest])
+            self.assertEqual(list(Path(parent).iterdir()), [dest])
 
     def test_a_second_split_of_one_track_leaves_the_first(self):
-        with tempfile.TemporaryDirectory() as store:
-            dest = Path(store, "sha")
+        with tempfile.TemporaryDirectory() as parent:
+            dest = Path(parent, "sha")
             self.split(dest, b"first")
             self.split(dest, b"second")
             self.assertEqual((dest / "bass.flac").read_bytes(), b"first")
-            self.assertEqual(list(Path(store).iterdir()), [dest])
+            self.assertEqual(list(Path(parent).iterdir()), [dest])
 
     def test_a_split_that_fails_midway_leaves_nothing(self):
-        with tempfile.TemporaryDirectory() as store:
-            with self.assertRaises(OSError), kept(Path(store, "sha")) as partial:
+        with tempfile.TemporaryDirectory() as parent:
+            with self.assertRaises(OSError), kept(Path(parent, "sha")) as partial:
                 (partial / "bass.flac").write_bytes(b"half")
                 raise OSError("no space left")
-            self.assertEqual(list(Path(store).iterdir()), [])
+            self.assertEqual(list(Path(parent).iterdir()), [])
 
     def test_a_split_that_cannot_land_fails_rather_than_reading_as_kept(self):
-        with tempfile.TemporaryDirectory() as store:
-            dest = Path(store, "sha")
+        with tempfile.TemporaryDirectory() as parent:
+            dest = Path(parent, "sha")
             dest.write_bytes(b"no directory")
             self.assertRaises(OSError, self.split, dest, b"first")
-            self.assertEqual(list(Path(store).iterdir()), [dest])
+            self.assertEqual(list(Path(parent).iterdir()), [dest])
 
 
 if __name__ == "__main__":
