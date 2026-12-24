@@ -495,7 +495,7 @@ impl Band {
 /// The span a [`shaped_noise_loop`]'s envelope is smoothed over, so the stairs
 /// between bands don't ring: the 201 bins pixtuoid's rain was ratified with,
 /// at its loop of 2^19 samples, in Hz, so a loop of 8192 or more smooths as
-/// much. One of 4096 smooths over twice that, and a shorter one not at all.
+/// much. One of 4096 smooths about twice as much, and a shorter one not at all.
 const EDGE_SMOOTHING_HZ: f32 = 201.0 * SAMPLE_RATE as f32 / (1 << 19) as f32;
 
 /// A loop of noise, `n_pow2` samples long, with its power spread over `bands`
