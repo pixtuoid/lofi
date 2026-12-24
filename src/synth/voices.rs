@@ -1629,7 +1629,7 @@ mod tests {
                     }
                 }
             };
-        // a note at its voice's reference, where its fall is the set one
+        // a note held past the span its fall is read in
         let play = |instrument: Instrument, midi: f32, vel| {
             instrument.voice()(midi as u8, 1.0, vel, SAMPLE_RATE)
         };
