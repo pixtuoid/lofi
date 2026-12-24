@@ -244,17 +244,13 @@ fn a_bars_lead_notes_keep_their_gap() {
     }
 }
 
-/// A style whose kit spreads gives each song a kit of its own, inside its
-/// spread, and one with none plays the voices' own kit: the playlist's tracks
-/// each sound a kit of their own.
+/// Each song plays a kit of its own, inside its style's spread: the
+/// playlist's tracks each sound a kit of their own.
 #[test]
 fn a_song_draws_its_kit_inside_its_styles_spread() {
     for style in STYLES {
         let kits: Vec<Kit> = (0..SWEEP).map(|seed| compose(style, seed).kit).collect();
-        let Some(spread) = style.writing.kit else {
-            assert!(kits.iter().all(|&k| k == Kit::UNIT), "{style:?}");
-            continue;
-        };
+        let spread = style.writing.kit;
         for kit in &kits {
             for (factor, s) in kit.factors().into_iter().zip(spread.factors()) {
                 assert!(
@@ -840,4 +836,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_golden(words, EVERY_SEED_GOLDEN);
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x4484_bbd2_5088_4a84;
+const EVERY_SEED_GOLDEN: u64 = 0x2e8f_6c11_94ae_583f;
