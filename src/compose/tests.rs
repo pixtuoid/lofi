@@ -597,45 +597,65 @@ fn the_answer_quotes_the_statements_opening() {
 /// 3514), unlike the synth's.
 #[test]
 fn every_seed_composes_the_score_it_did() {
-    let mut words: Vec<u64> = Vec::new();
-    for style in STYLES {
-        for seed in 0..8 {
-            let s = compose(style, seed);
-            let notes = |notes: &[Note]| -> Vec<u64> {
-                (notes.iter())
-                    .flat_map(|&Note { at, midi, vel, dur }| {
-                        [
-                            u64::from(at.to_bits()),
-                            u64::from(midi),
-                            u64::from(vel.to_bits()),
-                            u64::from(dur.to_bits()),
-                        ]
-                    })
-                    .collect()
-            };
-            let [first, second] = &s.comps;
-            words.push(u64::from(s.bpm.to_bits()));
-            for lane in [&s.sparkle, &first.notes, &s.bass] {
-                words.extend(notes(lane));
-            }
-            for &Hit { at, kind, gain } in &s.drums {
-                words.extend([
-                    u64::from(at.to_bits()),
-                    kind as u64,
-                    u64::from(gain.to_bits()),
-                ]);
-            }
-            for HeldChord { at, dur, notes } in &s.chords {
-                words.extend([u64::from(at.to_bits()), u64::from(dur.to_bits())]);
-                words.extend(notes.iter().map(|&n| u64::from(n)));
-            }
-            words.push(s.lead_instrument as u64);
-            words.extend(s.comps.iter().map(|comp| comp.instrument as u64));
-            words.extend(s.kit.factors().map(|f| u64::from(f.to_bits())));
-            words.extend(notes(&second.notes));
-        }
-    }
+    let songs = (STYLES.into_iter()).flat_map(|style| (0..8).map(|seed| compose(style, seed)));
+    let words = songs.flat_map(|song| words(&song));
     assert_golden(words, EVERY_SEED_GOLDEN);
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x249c_9950_7798_06c8;
+/// Every number of `s` its voices read.
+pub(super) fn words(s: &Score) -> Vec<u64> {
+    let notes = |notes: &[Note]| -> Vec<u64> {
+        (notes.iter())
+            .flat_map(|&Note { at, midi, vel, dur }| {
+                [
+                    u64::from(at.to_bits()),
+                    u64::from(midi),
+                    u64::from(vel.to_bits()),
+                    u64::from(dur.to_bits()),
+                ]
+            })
+            .collect()
+    };
+    let [first, second] = &s.comps;
+    let mut words = vec![u64::from(s.bpm.to_bits())];
+    for lane in [&s.sparkle, &first.notes, &s.bass] {
+        words.extend(notes(lane));
+    }
+    for &Hit { at, kind, gain } in &s.drums {
+        words.extend([
+            u64::from(at.to_bits()),
+            kind as u64,
+            u64::from(gain.to_bits()),
+        ]);
+    }
+    for HeldChord { at, dur, notes } in &s.chords {
+        words.extend([u64::from(at.to_bits()), u64::from(dur.to_bits())]);
+        words.extend(notes.iter().map(|&n| u64::from(n)));
+    }
+    words.push(s.lead_instrument as u64);
+    words.extend(s.comps.iter().map(|comp| comp.instrument as u64));
+    words.extend(s.kit.factors().map(|f| u64::from(f.to_bits())));
+    words.extend(notes(&second.notes));
+    words
+}
+
+/// A pair's second falls where the swing says, and the other 16ths on the grid
+/// or halfway between their neighbours, in beats.
+#[test]
+fn a_swing_bends_the_notes_it_names() {
+    for (swing, falls) in [
+        (Swing::Straight, [0.0, 0.25, 0.5, 0.75]),
+        (Swing::Eighths(0.6), [0.0, 0.3, 0.6, 0.8]),
+        (Swing::Sixteenths(0.6), [0.0, 0.3, 0.5, 0.8]),
+    ] {
+        for (step, fall) in falls.into_iter().enumerate() {
+            for (beat, beat_s) in [(0, 0.5), (5, 0.75)] {
+                let at = swing.at(beat * STEPS_PER_BEAT + step, beat_s) / beat_s;
+                let off = at - beat as f32 - fall;
+                assert!(off.abs() < 1e-6, "{swing:?}: 16th {step} at {at} beats");
+            }
+        }
+    }
+}
+
+const EVERY_SEED_GOLDEN: u64 = 0x9420_fd57_79e1_182b;
