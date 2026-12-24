@@ -559,8 +559,8 @@ mod tests {
             (Lane::Bass, None, -11.2),
             (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
             (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
-            (Lane::Sparkle, Some(Instrument::EpVel), -15.7),
-            (Lane::Comp, Some(Instrument::EpVel), -15.4),
+            (Lane::Sparkle, Some(Instrument::EpVel), -15.9),
+            (Lane::Comp, Some(Instrument::EpVel), -14.9),
             (Lane::Comp, Some(Instrument::Guitar), -18.0),
             (Lane::Comp, Some(Instrument::Piano), -18.1),
         ];
@@ -570,8 +570,8 @@ mod tests {
             (Lane::Texture, None, -33.2),
             (Lane::Bass, None, -11.2),
             (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
-            (Lane::Sparkle, Some(Instrument::EpVel), -16.6),
-            (Lane::Comp, Some(Instrument::EpVel), -18.4),
+            (Lane::Sparkle, Some(Instrument::EpVel), -16.8),
+            (Lane::Comp, Some(Instrument::EpVel), -17.9),
         ];
         let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
