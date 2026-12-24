@@ -69,7 +69,8 @@ PRIOR_OCTAVES = 0.5
 STYLE_PRIOR_BPM = {"house": 121.0}
 # who a beat grid is from where the prior overruled Beat This!
 OVERRULED = "form"
-# Krumhansl & Kessler's key profiles
+# Krumhansl & Kessler's key profiles (1982, <https://doi.org/10.1037/0033-295X.89.4.334>),
+# from each key's tonic up, as <https://rnhart.net/articles/key-finding/> tabulates them
 MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
 PENTATONIC = {"major": {0, 2, 4, 7, 9}, "minor": {0, 3, 5, 7, 10}}
