@@ -3,8 +3,6 @@
 // the lead's next G# is the note it was reaching for. In bar 41 the piano gets there,
 // and the lead goes on up.
 
-// ---- pad: every voice holds or moves a step; bar 7 is home, a plain A
-
 key A major
 tempo 83
 swing none
@@ -18,6 +16,7 @@ outro 8
 dip 24
 bars 56
 
+// ---- pad: every voice holds or moves a step; bar 7 is home, a plain A
 pad 1: 0 E E3 G#3 B3 | 8 Amaj7 E3 G#3 C#4
 pad 2: 0 Dmaj7 F#3 A3 C#4
 pad 3-6 = 1

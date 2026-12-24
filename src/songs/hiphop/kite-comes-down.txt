@@ -67,7 +67,7 @@ bass 14: 0:7 A1 | 8:2 A1 | 10:5 C#2
 bass 15: 0:9 D2
 bass 16: 0:9 D2 | 10:5 E1
 
-// ---- 17: the rest. The piano says the upper step, the guitar the lower, twice
+// ---- 17: the rest. The lead says the upper step, the guitar the lower, twice
 lead 17: 8:1 F#5 | 9-:2 F#5 | 11-:5 E5
 lead 19: 8:1 C#5 | 9-:2 C#5 | 11-:5 B4
 comp 17: 0-:8 E3 A3 C#4 | 14+:2 G#4

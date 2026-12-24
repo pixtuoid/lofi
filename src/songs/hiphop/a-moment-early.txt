@@ -1,8 +1,7 @@
 // The idea: three notes climb to Eb and lean down to D, the same half step the chords make
 // when Ab turns to Eb. The lead leans there a moment before the chord; only at the end do they land together.
-// The electric piano's word is the plain one: three steps down in the Fm bar, three steps up in the Bb bar.
-
-// PAD: Eb-D on top all the way; the second half of the loop adds a low voice that hardly moves
+// The electric piano's word is the plain one: three steps down in the Fm bar (up in 22, 30 and 38),
+// three steps up in the Bb bar (down in 36).
 
 key Eb major
 tempo 85
@@ -17,6 +16,7 @@ outro 8
 dip 16
 bars 40
 
+// PAD: Eb-D on top all the way; the second half of the loop adds a low voice that hardly moves
 pad 1: 0 Abmaj7 G3 C4 Eb4 | 8 Ebmaj7 G3 Bb3 D4
 pad 2: 0 Fm7 Ab3 C4 Eb4
 pad 3 = 1
@@ -38,7 +38,7 @@ kick 10: 0 10
 kick 11-16 = 9
 kick 25-32 = 9
 
-// INTRO: the piano says the three notes on the chord, twice; then one slow line of its own: C Eb D, Ab C Bb, G Bb C, D C D
+// INTRO: the electric piano says the three notes on the chord, twice; then one slow line of its own: C Eb D, Ab C Bb, G Bb C, D C D
 comp 1: 0:7 Ab2 Eb3 | 4-:2 C4 | 6+:2 Eb4 | 8:8 Eb3 G3 D4
 comp 2: 0:10 F2 C3 Ab3 C4
 comp 3: 0:7 Ab2 Eb3 | 4-:2 C4 | 6+:2 Eb4 | 8:4 Eb3 G3 D4 | 12-:4 Bb3
@@ -71,7 +71,7 @@ bass 14: 0:9 F2 | 10:5 C2
 bass 15: 0:5 Ab1 | 6:7 Eb2 | 14-:2 C2
 bass 16: 0:9 Bb1 | 10:5 F1
 
-// THE REST: the piano has only the tune's tail (Bb C, then Bb C D); then the three notes come back, and once more lower
+// THE REST: the electric piano has only the tune's tail (Bb C, then Bb C D); then the three notes come back, and once more lower
 comp 17: 0:7 Eb3 G3 C4 | 8-:4 Eb3 G3 | 12-:2 Bb3 | 14:8 C4
 comp 18: 0-:12 C3 Eb3 Ab3
 comp 19: 0-:7 C3 Eb3 G3 | 8-:4 Bb2 Eb3 G3 | 12-:2 Bb3 | 14:2 C4
@@ -113,7 +113,7 @@ bass 30: 0:9 F1 | 10:5 C2
 bass 31: 0:7 Ab1 | 8:4 Eb2 | 12-:2 D2 | 14-:2 C2
 bass 32: 0:9 Bb1 | 10:5 F1
 
-// OUTRO: piano has the roots; the tune thins to its half step, which from there lands with the chords, and looks up once before the end
+// OUTRO: the electric piano has the roots; the tune thins to its half step, which from there lands with the chords, and looks up once before the end
 lead 33: 2-:2 C5 | 4:2 Eb5 | 6:7 D5 | 14-:6 Bb4
 lead 35: 4:4 Eb5 | 8-:6 D5
 lead 36: 0:7 D5

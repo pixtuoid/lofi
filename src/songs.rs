@@ -6,11 +6,11 @@
 
 /// A song's file.
 #[derive(Debug)]
-pub struct SongFile {
+pub(crate) struct SongFile {
     /// The file's name, without its ending.
-    pub name: &'static str,
+    pub(crate) name: &'static str,
     /// What it says.
-    pub text: &'static str,
+    pub(crate) text: &'static str,
 }
 
 /// The songs `$style`'s folder holds under these names, so that no name can
@@ -25,7 +25,7 @@ macro_rules! songs {
 }
 
 /// Hiphop's songs.
-pub static HIPHOP: &[SongFile] = songs!("hiphop":
+pub(crate) static HIPHOP: &[SongFile] = songs!("hiphop":
     "a-moment-early",
     "asked-three-ways",
     "borrowed-bicycle-bell",
@@ -78,6 +78,8 @@ mod tests {
                 .expect("the style has a folder")
                 .map(|file| file.expect("the folder lists").file_name())
                 .map(|file| file.into_string().expect("a file's name is text"))
+                // the system's own, such as macOS's .DS_Store
+                .filter(|file| !file.starts_with('.'))
                 .collect();
             files.sort_unstable();
             let mut listed: Vec<String> = songs

@@ -2,8 +2,6 @@
 // chord's change; how far it drops is what changes, from a step to a seventh.
 // The piano lifts what the lead drops: E up to A, before the lead's A down to E.
 
-// ---- pad: the loop
-
 key E minor
 tempo 66
 swing 8th 60

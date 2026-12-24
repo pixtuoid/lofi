@@ -3,8 +3,6 @@
 // The second time round the D turns back up to E, then falls to the G the call starts from;
 // it steps down to C once, at the very end.
 
-// ---- the pad: hands still, low, the root left to the bass
-
 key C major
 tempo 84
 swing none
@@ -19,7 +17,7 @@ outro 2
 dip 20
 bars 46
 
-// the last time round it opens a third higher
+// ---- the pad: hands still, low
 pad 1: 0 Dm7 F3 A3 C4 D4
 pad 2 = 1
 pad 3: 0 G G3 B3 D4
@@ -29,6 +27,7 @@ pad 6 = 5
 pad 7: 0 F F3 A3 C4
 pad 8 = 7
 pad 9-36 = 1
+// the last time round it opens a third higher
 pad 37: 0 C G3 C4 E4
 pad 38 = 37
 pad 39: 0 F A3 C4 F4

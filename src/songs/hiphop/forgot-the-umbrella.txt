@@ -2,8 +2,6 @@
 // too early; at half speed it lands with the chord, and in the last bar the turn
 // alone comes home. The comp answers with the turn upside down.
 
-// ---- pad
-
 key Bb major
 tempo 65
 swing 8th 62
@@ -51,7 +49,6 @@ kick 9-20 = 5
 kick 29-36 = 13
 kick 37-52 = 33
 
-// ---- lead
 // first statement: the figure falls a fifth at its end; low answer, turn upside down
 lead 9: 13-:1 F5 | 14-:1 Eb5 | 15:1 F5
 lead 10: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6+:2 D5 | 8:10 G4
@@ -101,7 +98,6 @@ lead 54: 0:10 D5
 lead 55: 10-:2 D5 | 12--:2 C5 | 14-:2 D5
 lead 56: 0-:16 Bb4
 
-// ---- comp, electric piano
 comp 1: 0:10 Eb3 Bb3 D4 G4 | 10:2 F4 | 12-:2 Eb4 | 14:2 F4
 comp 2: 0:9 D3 A3 D4 | 10-:5 A3 C4
 comp 3: 0:9 C3 G3 Eb4 | 10:2 Bb3 | 12-:2 C4 | 14:2 Bb3
@@ -133,7 +129,6 @@ comp2 26: 0 D3 A3 D4 | 6:2 F4 | 8:7 C4
 comp2 27: 0:6 C3 G3 Eb4 | 6:4 G3 D4 | 10:2 F4 | 12-:2 Eb4 | 14:2 F4
 comp2 28: 0:6 Bb2 F3 D4 | 6-:2 C4 | 8-:5 F3 D4 | 13-:1 Bb2 | 14-:1 A2 | 15:1 Bb2
 
-// ---- comp, electric piano
 comp 29: 0+:5 Bb3 D4 G4 | 5:1 G4 | 6:1 A4 | 7:1 G4 | 8+:4 D4 Bb4
 comp 30: 0-:9 F3 A3 C4
 comp 31: 0-:5 G3 Bb3 Eb4 | 6+:2 Bb3 F4 | 8:1 G4 | 9:3 F4
@@ -163,7 +158,6 @@ comp 54: 0-:8 D3 A3 F4 | 10-:5 A3 C4
 comp 55: 0-:4 C3 G3 Eb4 | 4:2 Bb3 | 6-:2 C4 | 8:2 Bb3
 comp 56: 0-:16 Bb2 F3 D4
 
-// ---- bass
 bass 5: 0:9 Eb2 | 10:3 Bb1 | 14:2 Eb2
 bass 6: 0:9 D2 | 10:3 A1 | 14:2 D2
 bass 7: 0:9 C2 | 10:4 G1 | 14:2 A1

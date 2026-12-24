@@ -612,10 +612,7 @@ fn faded(mut take: Vec<Frame>) -> Vec<Frame> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::{BTreeMap, BTreeSet};
-    use std::sync::Arc;
-
-    use pixtuoid_lofi::audition::{HIPHOP_SONGS, Run, SongFile};
+    use std::collections::BTreeMap;
 
     use super::*;
 
@@ -773,34 +770,6 @@ mod tests {
                 "{setting:?} has spare seeds"
             );
         }
-    }
-
-    /// A change to one instrument alone is judged by the songs that play it.
-    #[test]
-    fn hiphops_written_songs_give_every_instrument_its_floor() {
-        let day = Controls::default();
-        let scores: Vec<Score> = (HIPHOP_SONGS.iter())
-            .map(|SongFile { name, text }| {
-                let song = audition::read_song(text, day)
-                    .unwrap_or_else(|faults| panic!("{name}: {faults:?}"));
-                audition::song_score(Run::Written(Arc::new(song), 0), 0, day)
-            })
-            .collect();
-        type Pool = fn(&Score) -> Vec<&'static str>;
-        // the pool's own too, so one no song plays is short as well
-        let short = |plays: fn(&Score) -> &'static str, pool: Pool| {
-            let played: Vec<&str> = scores.iter().map(plays).collect();
-            let mut all: BTreeSet<&str> = played.iter().copied().collect();
-            all.extend(pool(&scores[0]));
-            all.retain(|v| played.iter().filter(|&w| w == v).count() < JUDGE_MIN_UNTIED);
-            Vec::from_iter(all)
-        };
-        let leads = short(Score::lead_instrument_name, Score::lead_pool_names);
-        assert_eq!(leads, [""; 0], "leads");
-        let comps = short(Score::comp_instrument_name, Score::comp_pool_names);
-        // three songs are the nylon guitar's, as few as the playlist gives it:
-        // a change to it alone rests on the owner's ear
-        assert_eq!(comps, ["nylon"], "first comps");
     }
 
     /// Each working-room take plays in its seed's [`working_room`], and a

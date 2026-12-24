@@ -3,8 +3,6 @@
 // over chords that come round every four, so it lands on another chord each time. Near the end the lead
 // sings the guitar's answer and the guitar the lead's call; then the tune goes home.
 
-// ---------------------------------------------------------------- pad
-
 key B minor
 tempo 67
 swing none
@@ -35,7 +33,6 @@ kick 9: 0 8 9 10
 kick 10: 0 8 10 15
 kick 11-56 = 9
 
-// ---------------------------------------------------------------- lead
 // the tune, on A
 lead 17: 14-:2 B4
 lead 18: 0+:6 C#5 | 6-:2 C#5 | 8+:3 F#5 | 11:2 E5 | 13-:2 E5
@@ -86,7 +83,6 @@ lead 58: 0:6 C#5 | 6-:2 C#5 | 8:3 F#5 | 11-:2 E5 | 13-:2 E5
 lead 59: 0-:6 D5 | 6-:4 D5 | 12--:4 B4
 lead 60: 0-:14 B4
 
-// ---------------------------------------------------------------- comp
 // alone: the tune an octave down, without its taps, then the answer
 comp 1: 0 G2 D3 B3 | 4 F#4 | 10- D4 | 14- B3
 comp 2: 0:8 A2 E3 C#4 | 8:3 F#4 | 11-:5 E4
@@ -152,7 +148,6 @@ comp 58: 0:8 A2 E3 C#4
 comp 59: 0:9 B2 F#3 D4 | 14-:2 E4
 comp 60: 0-:16 B2 F#3 D4 | 6-:3 A3 | 9--:7 B3
 
-// ---------------------------------------------------------------- bass
 bass 9: 0 G1 | 10 D2
 bass 10: 0 A1 | 8:4 E2 | 15 A1
 bass 11: 0 B1 | 10 F#1

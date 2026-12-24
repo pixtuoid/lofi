@@ -2,8 +2,6 @@
 // wider (a third, a fourth, a fifth, once a seventh), then closes a stair at a time.
 // The guitar knocks back in the gaps, the bass on the kicks.
 
-// ---- the pad: hands still, steps only
-
 key Db major
 tempo 62
 swing 8th 56
@@ -18,6 +16,7 @@ outro 4 fade
 dip 24
 bars 60
 
+// ---- the pad: hands still, steps only
 pad 1: 0 Db F3 Ab3 Db4 F4
 pad 2: 0 Ab Eb3 Ab3 C4 Eb4
 pad 3: 0 Bbm F3 Bb3 Db4 F4

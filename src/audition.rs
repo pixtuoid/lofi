@@ -14,7 +14,6 @@ pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 pub use crate::compose::Lane;
 pub use crate::compose::song::{Fault, KeyNote, WrittenSong, key_note};
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
-pub use crate::songs::{HIPHOP as HIPHOP_SONGS, SongFile};
 pub use crate::stream::master::TIER_INTENSITIES;
 pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{Run, bar_frames, song_form, song_score};

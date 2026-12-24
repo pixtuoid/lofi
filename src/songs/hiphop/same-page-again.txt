@@ -2,8 +2,6 @@
 // says it three times over, leaps, and runs down to stop on the note the next will need.
 // The piano takes the note over at bar 21 and hands it back at bar 29.
 
-// pad: hands still; the G is the lead's root in its second line, so F# is left to the comp
-
 key D major
 tempo 64
 swing none
@@ -18,19 +16,20 @@ outro 4 fade
 bars 40
 
 // no bass here: open, on the low D
-// lower still in the rest: the piano's tune sits on top of it
 pad 1: 0 D D3 A3 F#4
 pad 2 = 1
 pad 3: 0 Gmaj7 D3 B3 F#4
 pad 4 = 3
 pad 5: 0 D F#3 A3 D4
 pad 6 = 5
+// the G is the lead's root in its second line, so F# is left to the comp
 pad 7: 0 Gmaj7 G3 B3 D4
 pad 8 = 7
 pad 9: 0 D F#3 A3 D4 F#4
 pad 10 = 9
 pad 11-12 = 7
 pad 13-20 = 5
+// lower still in the rest: the piano's tune sits on top of it
 pad 21: 0 D D3 F#3 A3
 pad 22 = 21
 pad 23: 0 Gmaj7 D3 F#3 B3
@@ -53,7 +52,6 @@ kick 7-20 = 5
 kick 29-36 = 13
 kick 37-40 = 35
 
-// ---- lead ----
 // one shape on many notes: a step down, a fifth up. On D it starts from B and stops on A; on G, the other way
 lead 1: 8-:2 B4 | 10-:1 B4 | 11:2 B4 | 13-:2 A4 | 15+:3 E5
 lead 2: 2:1 D5 | 3+:2 D5 | 5:1 A4 | 6:3 B4 | 10-:1 B4 | 11--:1 B4 | 12-:5 A4
@@ -95,7 +93,6 @@ lead 38: 2:1 D5 | 3:2 D5 | 5-:1 A4 | 6-:3 B4 | 10--:2 B4 | 12--:4 B4
 lead 39: 8-:2 B4 | 10--:1 B4 | 11-:2 B4 | 13-:2 A4 | 15:1 E5
 lead 40: 0:16 D5
 
-// ---- comp: electric piano ----
 comp 1: 0:9 D3 A3 | 4-:1 E4 | 5-:1 E4 | 6:4 F#4
 comp 2: 0:7 A3 D4 F#4 | 14-:2 A3 E4
 comp 3: 0:9 G2 D3 B3 | 4-:4 F#4
@@ -141,7 +138,6 @@ comp2 38: 0:8 F#3 A3 D4
 comp2 39: 0:6 D3 B3 F#4 | 6-:2 B3 D4
 comp2 40: 0:16 D3 B3 F#4
 
-// ---- bass ----
 bass 5: 0:12 D2
 bass 6: 0:9 D2 | 10:6 A1
 bass 7: 0:12 G1

@@ -2,8 +2,6 @@
 // twice on the stair it stands on, then opens the next one: D F G Bb, once to D6,
 // and in the outro back down, D C Bb G. The comp's knocks go down to meet it.
 
-// ---- the pad: every voice stays or moves a step
-
 key G minor
 tempo 67
 swing 8th 57.5
@@ -16,6 +14,7 @@ intro 8
 outro 4 fade
 bars 44
 
+// ---- the pad: every voice stays or moves a step
 pad 1: 0 Gm7 F3 G3 Bb3 D4
 pad 2: 0 Eb Eb3 G3 Bb3 Eb4
 pad 3: 0 Cm7 Eb3 G3 C4 Eb4
@@ -36,7 +35,6 @@ snare 10-40 = 9
 kick 9: 0 2 10
 kick 10-40 = 9
 
-// ---- the lead
 // first time: two calls and home
 lead 13: 4-:2 D5 | 6:2 D5 | 8+:7 F5
 lead 14: 12-:2 F5 | 14:2 F5
@@ -66,7 +64,6 @@ lead 42: 6-:2 C5 | 8-:3 C5 | 11:7 Bb4
 lead 43: 8-:3 Bb4 | 12-:3 Bb4
 lead 44: 0-:16 G4
 
-// ---- the comp
 comp 1: 0:11 G2 D3 Bb3 D4 F4 | 12-:2 F4 | 14:2 F4
 comp 2: 0:9 Eb3 Bb3 Eb4 | 10-:5 Bb3 G4
 comp 3: 0:9 C3 G3 Bb3 Eb4 | 10-:4 Eb4 | 14-:2 C4
@@ -113,7 +110,7 @@ comp 42: 0-:9 G3 Bb3 Eb4
 comp 43: 0-:12 G3 C4 Eb4
 comp 44: 0-:16 D3 Bb3 D4
 
-// ---- the bass: it knocks with the kick where the lead doesn't
+// ---- the bass: it knocks with the kick now and then, and each time the lead does
 bass 9: 0:2 G1 | 2:7 G1 | 10:6 D2
 bass 10: 0:2 Eb2 | 2:7 Eb2 | 10:4 Eb2 | 14-:2 Bb1
 bass 11: 0:2 C2 | 2:7 C2 | 10:4 Bb1 | 14-:2 A1
