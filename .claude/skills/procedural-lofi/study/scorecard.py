@@ -177,6 +177,9 @@ def figures_apart(a, b):
 # whole song's, then two songs', whose `read` is an `Apart`
 LAYERS = [
     ("1 harmony", [
+        # the reader calls many of the tracks' soft 7ths triads and few of our
+        # clean takes' (LOFI-BIBLE R1), so no row that reads a chord's kind,
+        # `chords apart %` among them, is a target to fit exactly
         ("triads %", STUDY, quality_share(*TRIADS)),
         ("maj7 %", STUDY, quality_share("maj7", "maj9")),
         ("min7 %", STUDY, quality_share("min7", "min9")),

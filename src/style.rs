@@ -249,14 +249,9 @@ pub(crate) static SLEEP: Style = Style {
         harmony: HarmonyStyle {
             major_share: 0.42,
             split_share: 0.2,
-            triad_p: |degree| match degree {
-                Degree::C => 0.67,
-                Degree::Dm => 0.27,
-                Degree::Em => 0.46,
-                Degree::F => 0.33,
-                Degree::G => 0.77,
-                Degree::Am => 0.39,
-            },
+            // the reader misses too many of its playlist's 7ths to give a
+            // share (LOFI-BIBLE R1)
+            triad_p: |_| 0.0,
         },
         // the slower half of the one card's `tempo bpm` quartiles before #93
         // split it by style; #93's step 3 fits SLEEP to its own playlist
