@@ -9,7 +9,7 @@ use super::bass::BASS_LOW;
 use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
 use super::form::runs;
 use super::guitar::OPEN;
-use super::harmony::{VOICING_FLOOR, muddy};
+use super::harmony::{MAJOR_SEVENTH, VOICING_FLOOR, muddy};
 use super::song::{
     HUNDREDTHS, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, bar_of,
     note_name, symbol, to_a_tenth,
@@ -29,7 +29,7 @@ fn register(part: WrittenPart, lead: &LeadStyle) -> Option<RangeInclusive<u8>> {
         // its window, and a step over it into the next chord's root
         WrittenPart::Bass => BASS_LOW..=BASS_LOW + OCTAVE + 1,
         // to the major 7th over the highest root
-        WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + 2 * (OCTAVE - 1),
+        WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + (OCTAVE - 1) + MAJOR_SEVENTH,
         WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
             return None;
         }
@@ -363,7 +363,7 @@ impl WrittenSong {
         found.lines().collect()
     }
 
-    /// What a writer listens for that no rule draws a line under: where the
+    /// What a writer listens for that no rule judges: where the
     /// comp sits, the chords the pad leaves out, and the longest stretch no hand
     /// strikes in.
     pub fn habits(&self) -> Vec<String> {
@@ -913,6 +913,16 @@ mod tests {
         // the bass's E1 is three octaves and a semitone under
         let far = song(&[("13 Cb5", "13:3 F4"), ("10:4 D2", "10:6 E1")]).clashes();
         assert!(!far.concat().contains("the bass's"), "{far:#?}");
+        // held under the bars after its own, the next bass note gone
+        let under = song(&[
+            ("10:4 D2", "10:40 E1"),
+            ("bass 4-10 = 3\n", ""),
+            ("0:4 C#4", "0:4 F3"),
+        ]);
+        let what = "bar 5: the comp's F3 on 0 is a semitone from the bass's E1, struck on 10 2 bars \
+                    before, for 4 sixteenths";
+        let under = under.clashes();
+        assert!(under.contains(&what.to_owned()), "{under:#?}");
         // of the lead's 1.2 loud seconds, .8 of a 16th is left when the comp strikes
         // at 85 to the minute, and .4 at 80
         let late = |tempo: &str| {
