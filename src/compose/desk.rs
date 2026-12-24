@@ -505,13 +505,13 @@ mod tests {
 
     #[test]
     fn a_note_is_heard_until_it_stops() {
-        let song = song(&[]);
-        let part = |part: WrittenPart| -> Vec<(std::ops::Range<usize>, u8)> {
-            (song.heard().into_iter())
-                .filter(|note| note.part == part)
+        let part_of = |song: &WrittenSong, part| -> Vec<(std::ops::Range<usize>, u8)> {
+            (song.sounded(part).into_iter())
                 .map(|note| (note.steps, note.midi))
                 .collect()
         };
+        let whole = song(&[]);
+        let part = |part| part_of(&whole, part);
         // a kalimba's note with no length rings its part's two seconds
         assert_eq!(
             part(WrittenPart::Lead)[..5],
@@ -524,7 +524,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            part(WrittenPart::Comp)[..7],
+            part(WrittenPart::Comp)[..11],
             [
                 (0..9, 42),
                 (0..9, 49),
@@ -533,6 +533,11 @@ mod tests {
                 (10..16, 50),
                 (10..16, 54),
                 (10..16, 57),
+                // a B struck again
+                (16..32, 52),
+                (16..32, 56),
+                (16..22, 59),
+                (22..32, 59),
             ]
         );
         // a piano's rings until struck again or its chord ends
@@ -547,6 +552,11 @@ mod tests {
             ]
         );
         assert_eq!(part(WrittenPart::Bass)[..2], [(32..38, 30), (42..46, 38)]);
+        let walks = song(&[("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 8 F#1 | 10:4 D2")]);
+        assert_eq!(
+            part_of(&walks, WrittenPart::Bass)[..2],
+            [(40..42, 30), (42..46, 38)]
+        );
         assert_eq!(
             part(WrittenPart::Pad)[..3],
             [(0..8, 49), (0..8, 54), (0..8, 57)]

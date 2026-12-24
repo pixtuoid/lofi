@@ -418,19 +418,6 @@ pub(crate) struct CompPart {
     pub(crate) dur: Option<f32>,
 }
 
-impl CompPart {
-    /// Holds each of a chord's `notes`, in the order struck, as long as the part
-    /// does, the chord ending at `end`.
-    fn hold(self, notes: &mut [Note], end: f32) {
-        for i in 0..notes.len() {
-            let next = (notes[i + 1..].iter())
-                .find(|n| n.midi == notes[i].midi)
-                .map_or(end, |n| n.at);
-            notes[i].dur = self.dur.unwrap_or(next.min(end) - notes[i].at);
-        }
-    }
-}
-
 /// The chances a style's songs are composed by, from a seed.
 pub(crate) struct Composer {
     pub(crate) writing: Writing,
@@ -1050,22 +1037,20 @@ fn comp(rng: &mut NoiseStream, spans: &[Span], part: CompPart, p: f32, beat_s: f
     let sixteenth = beat_s * SIXTEENTH_BEATS;
     let mut out = Vec::new();
     for Span { steps, chord } in spans {
-        let mut notes = Vec::new();
+        let end = steps.end as f32 * sixteenth;
         for step in steps.clone().step_by(STEPS_PER_EIGHTH) {
             if !chance(rng, p) {
                 continue;
             }
             let at = SWING_COMP.at(step, beat_s) + COMP_LAG.draw(rng);
             let tones = chord.notes();
-            notes.push(Note {
+            out.push(Note {
                 at,
                 midi: tones[pick(rng, tones.len())],
                 vel: part.velocity.draw(rng),
-                dur: 0.0,
+                dur: part.dur.unwrap_or(end - at),
             });
         }
-        part.hold(&mut notes, steps.end as f32 * sixteenth);
-        out.extend(notes);
     }
     out
 }
