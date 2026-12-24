@@ -211,6 +211,9 @@ pub(crate) static HIPHOP: Style = Style {
                 into_tape: 0.1376,
                 out: 0.7424,
             },
+            // at Moderate by the owner's ear: louder, it fills the gaps the
+            // beat leaves; at Busy the same cut, which is opinion
+            tier_gains: [0.75, 0.225, 0.20],
         },
         chord: ChordTone {
             ring_s: 0.9,
@@ -337,6 +340,9 @@ pub(crate) static SLEEP: Style = Style {
                 into_tape: 0.1639,
                 out: 0.4942,
             },
+            // at the working tiers to the hiphop playlist's stem shares
+            // (LOFI-BIBLE.md §3)
+            tier_gains: [0.75, 0.45, 0.40],
         },
         chord: ChordTone {
             ring_s: 1.2,

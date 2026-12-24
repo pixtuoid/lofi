@@ -19,13 +19,18 @@ pub(crate) struct Sound {
     pub(crate) drums: Recipe,
 }
 
-/// A generated pad's tone before the tape: a low-pass, then a slow swell.
+/// A generated pad's tone before the tape (a low-pass, then a slow swell) and
+/// its levels, around the tape and in the mix.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PadTone {
     pub(crate) cutoff_hz: f32,
     pub(crate) swell_hz: f32,
     pub(crate) swell_depth: f32,
     pub(crate) gains: Gains,
+    /// Its gain in the mix at each of
+    /// [`TIER_INTENSITIES`](crate::stream::master::TIER_INTENSITIES): the bed
+    /// of an empty room, and under the beat in the others.
+    pub(crate) tier_gains: [f32; 3],
 }
 
 impl PadTone {

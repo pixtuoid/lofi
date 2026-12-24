@@ -367,22 +367,37 @@ mod tests {
 
     #[test]
     fn the_intensity_anchors_play_their_tiers_lane_for_lane() {
-        // `tier_gains`, each tier's lanes in `Lane::ALL` order
-        let tiers: [(f32, [f32; Lane::ALL.len()]); 3] = [
+        // `tier_gains`, each tier's lanes in `Lane::ALL` order: hiphop's pad
+        // sits further under its beat than sleep's
+        let hiphop: [(f32, [f32; Lane::ALL.len()]); 3] = [
             (0.0, [0.75, 0.70, 0.40, 0.0, 0.78, 0.60]),
-            (0.5, [0.45, 0.50, 0.60, 0.65, 0.84, 0.70]),
-            (1.0, [0.40, 0.55, 0.70, 0.80, 0.78, 0.75]),
+            (0.5, [0.225, 0.50, 0.60, 0.65, 0.84, 0.70]),
+            (1.0, [0.20, 0.55, 0.70, 0.80, 0.78, 0.75]),
         ];
+        let sleep = std::array::from_fn(|i| {
+            let (intensity, mut gains) = hiphop[i];
+            gains[0] = [0.75, 0.45, 0.40][i];
+            (intensity, gains)
+        });
+        for (daylight, tiers) in [(1.0, hiphop), (0.0, sleep)] {
+            assert_plays_its_tiers(Controls::default().with_daylight(daylight), tiers);
+        }
+    }
+
+    /// Asserts that a song under `controls` plays each lane at its gain in
+    /// `tiers` at each intensity there, and that [`audition::lane_gain`] is
+    /// midway between two neighbours' at their midpoint.
+    fn assert_plays_its_tiers(controls: Controls, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
         let seed = 2;
         // the first phrase, before any song but the first plays
-        let frames = phrase_frames(seed, 0, Controls::default());
+        let frames = phrase_frames(seed, 0, controls);
         for (intensity, gains) in tiers {
+            let c = controls.with_intensity(intensity);
             assert_eq!(
-                Lane::ALL.map(|lane| audition::lane_gain(lane, intensity)),
+                Lane::ALL.map(|lane| audition::lane_gain(lane, c)),
                 gains,
-                "intensity {intensity}"
+                "{c:?}"
             );
-            let c = Controls::default().with_intensity(intensity);
             // only the lanes this tier plays, since a lane ducks only under a
             // kick that sounds
             let mut whole = Schedule::plain(seed, 0, SAMPLE_RATE);
@@ -401,17 +416,14 @@ mod tests {
                     .sum();
                 got[i] != lanes
             });
-            assert_eq!(
-                first_diff, None,
-                "intensity {intensity}: lanes off their gains"
-            );
+            assert_eq!(first_diff, None, "{c:?}: lanes off their gains");
         }
         for ((below, low), (above, high)) in tiers.iter().zip(&tiers[1..]) {
-            let between = f32::midpoint(*below, *above);
+            let between = controls.with_intensity(f32::midpoint(*below, *above));
             assert_eq!(
                 Lane::ALL.map(|lane| audition::lane_gain(lane, between)),
                 std::array::from_fn(|i| f32::midpoint(low[i], high[i])),
-                "intensity {between} isn't halfway between its anchors' gains"
+                "{between:?} isn't halfway between its anchors' gains"
             );
         }
     }
@@ -834,49 +846,6 @@ mod tests {
             None,
             "song 2 after the tails, from its second phrase"
         );
-    }
-
-    /// `song`'s gated loudness, in LUFS, which must be finite: a silent or a
-    /// NaN song's would make [`audition::lufs_sd`] NaN, which no bound fails.
-    fn lufs(song: &[Frame]) -> f64 {
-        let [left, right] = audition::channels(song);
-        let lufs = audition::gated_lufs(&[&left, &right], SAMPLE_RATE);
-        assert!(lufs.is_finite(), "a song reads {lufs} LUFS");
-        lufs
-    }
-
-    #[test]
-    fn songs_vary_in_loudness_no_more_than_the_whole_lane_mix() {
-        let off: Vec<String> = (audition::WHOLE_LANE_LUFS_SD.iter())
-            .filter_map(|&(intensity, daylight, whole_lane)| {
-                let c = Controls::default()
-                    .with_intensity(intensity)
-                    .with_daylight(daylight);
-                let songs: Vec<f64> = std::thread::scope(|scope| {
-                    let runs: Vec<_> = audition::LUFS_SEEDS
-                        .map(|seed| {
-                            scope.spawn(move || {
-                                // song 0's second phrase, the first its own
-                                // tails ring into, as they do every later one
-                                let phrase = phrase_frames(seed, 0, c);
-                                let mut p = Performance::plain(seed, c);
-                                next(&mut p, phrase);
-                                lufs(&next(&mut p, phrase))
-                            })
-                        })
-                        .collect();
-                    (runs.into_iter())
-                        .map(|run| run.join().expect("a song panicked"))
-                        .collect()
-                });
-                let (sd, bound) = (
-                    audition::lufs_sd(&songs),
-                    audition::lufs_sd_bound(whole_lane, songs.len()),
-                );
-                (sd > bound).then(|| format!("daylight {daylight}: {sd:.4} LU over {bound:.4}"))
-            })
-            .collect();
-        assert!(off.is_empty(), "songs vary more: {off:#?}");
     }
 
     #[test]

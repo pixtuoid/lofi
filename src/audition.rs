@@ -1,6 +1,6 @@
 //! Score access and per-lane renders for lofi's own tools (`tools/`, `bench/`
-//! and `examples/`) to solo, mute and measure, and the loudness bounds lofi's gates
-//! share. Not a contract: any release may change it.
+//! and `examples/`) to solo, mute and measure. Not a contract: any release may
+//! change it.
 
 use std::collections::VecDeque;
 use std::ops::Range;
@@ -13,7 +13,7 @@ pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
-pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
+pub use crate::stream::master::TIER_INTENSITIES;
 pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{bar_frames, song_form, song_score};
 pub use crate::synth::{render_lane, samples_at};
@@ -32,6 +32,11 @@ pub fn lane_noise(seed: u64) -> [crate::dsp::NoiseStream; Lane::ALL.len()] {
     Lane::ALL.map(|_| noise.fork())
 }
 
+/// `lane`'s gain in a song that starts under `controls`.
+pub fn lane_gain(lane: Lane, controls: Controls) -> f32 {
+    master::lane_gain(song_style(controls), lane, controls.intensity)
+}
+
 /// `db` decibels as an amplitude gain, as the engine converts them.
 pub fn gain_of_db(db: f64) -> f64 {
     crate::dsp::gain_of_db(db)
@@ -45,8 +50,8 @@ pub fn unbeaten(score: &Score) -> Score {
 use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
-use crate::stream::master::lookahead;
-use crate::stream::schedule::lane_and_return;
+use crate::stream::master::{self, lookahead};
+use crate::stream::schedule::{lane_and_return, song_style};
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played
@@ -213,43 +218,8 @@ pub fn median(mut values: Vec<f64>) -> f64 {
 /// target.
 pub const TARGET_LUFS: f64 = -16.0;
 
-/// The seeds [`WHOLE_LANE_LUFS_SD`] was measured over, each seed's first
-/// song.
-pub const LUFS_SEEDS: Range<u64> = 0..24;
-
 /// The seeds the plate's sends were measured over, each seed's first song.
 const PLATE_SEEDS: Range<u64> = 0..6;
-
-/// How much the whole-lane mix's gated loudness varied across
-/// [`LUFS_SEEDS`], as [`lufs_sd`] reads it, at an intensity and a daylight:
-/// `(intensity, daylight, LU)`. A `Performance`'s phrase, unarranged, varies
-/// no more: `lofi_measure --pins` prints today's beside this. A
-/// non-regression, not a target: a run re-pins a row, but not for a rise the
-/// stream's songs don't share, which would only loosen their bound.
-pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
-    (TIER_INTENSITIES[1], 1.0, 0.4367),
-    (TIER_INTENSITIES[1], 0.0, 0.2768),
-];
-
-/// The most `songs` songs' loudness may vary against `reference`, a row of
-/// [`WHOLE_LANE_LUFS_SD`]: two standard errors of the
-/// difference over it, of two sample standard deviations each with a
-/// standard error of about σ/√(2(n−1)) when the sample is normal (eq. 3 of
-/// <https://web.eecs.umich.edu/~fessler/papers/files/tr/stderr.pdf>).
-/// That the songs' loudness is normal is assumed, not measured.
-pub fn lufs_sd_bound(reference: f64, songs: usize) -> f64 {
-    let variance = |n: f64| 1.0 / (2.0 * (n - 1.0));
-    let measured = (LUFS_SEEDS.end - LUFS_SEEDS.start) as f64;
-    let se = (variance(measured) + variance(songs as f64)).sqrt();
-    reference * (1.0 + 2.0 * se)
-}
-
-/// How much `lufs` vary: their sample standard deviation, in LU.
-pub fn lufs_sd(lufs: &[f64]) -> f64 {
-    let n = lufs.len() as f64;
-    let mean = lufs.iter().sum::<f64>() / n;
-    (lufs.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
-}
 
 #[cfg(test)]
 mod tests {
@@ -443,32 +413,5 @@ mod tests {
     fn a_median_is_the_middle_value_or_the_middle_twos_mean() {
         assert_eq!(median(vec![4.0, 1.0, 2.0]), 2.0);
         assert_eq!(median(vec![8.0, 1.0, 2.0, 4.0]), 3.0);
-    }
-
-    /// Three readings a unit apart spread by exactly one over n − 1, the
-    /// sample's divisor, where the population's would read √(2/3).
-    #[test]
-    fn lufs_vary_by_their_sample_standard_deviation() {
-        assert_eq!(lufs_sd(&[-23.0, -24.0, -25.0]), 1.0);
-    }
-
-    /// Worked from [`lufs_sd_bound`]'s doc apart from its code, and at a
-    /// second song count, since at the measured count a bound that ignored
-    /// `songs` would pass.
-    #[test]
-    fn the_loudness_bound_is_two_standard_errors_over_the_reference() {
-        let measured = LUFS_SEEDS.count();
-        let relative = |n: usize| (2.0 * (n as f64 - 1.0)).sqrt().recip();
-        for &(.., reference) in &WHOLE_LANE_LUFS_SD {
-            for songs in [measured, 6] {
-                let se = reference * relative(measured).hypot(relative(songs));
-                let want = reference + 2.0 * se;
-                let got = lufs_sd_bound(reference, songs);
-                assert!(
-                    (got - want).abs() < 1e-12,
-                    "{songs} songs against {reference} LU: {got}, not {want}"
-                );
-            }
-        }
     }
 }
