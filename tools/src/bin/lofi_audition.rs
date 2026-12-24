@@ -140,7 +140,7 @@ impl Args {
     /// `seed`'s take in `run`, [`levelled`] to its target loudness.
     fn render(&self, run: &Batch, seed: u64) -> (Vec<Frame>, Option<f64>) {
         let take = match self.solo {
-            Some(lane) => std::mem::take(&mut run.solos(seed)[lane as usize]),
+            Some(lane) => batch::solo(&run.stems(seed).lanes()[lane as usize]),
             None => run.take(seed),
         };
         levelled(take, self.target_lufs())
@@ -499,7 +499,8 @@ mod tests {
 
     #[test]
     fn a_solo_is_written_as_its_lane_at_its_target() {
-        let texture = std::mem::take(&mut parsed(&[]).batch.solos(0)[Lane::Texture as usize]);
+        let stems = parsed(&[]).batch.stems(0);
+        let texture = batch::solo(&stems.lanes()[Lane::Texture as usize]);
         let (want, _) = levelled(texture, solo_target_lufs(Lane::Texture));
         assert!(rendered(&["--solo", "texture"], 0) == want);
     }
@@ -509,10 +510,10 @@ mod tests {
     #[test]
     fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {
-            let solos = parsed(&["--style", style]).batch.solos(0);
-            for (lane, solo) in Lane::ALL.into_iter().zip(solos) {
+            let stems = parsed(&["--style", style]).batch.stems(0);
+            for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
                 let target = solo_target_lufs(lane);
-                let [left, right] = channels(&levelled(solo, target).0);
+                let [left, right] = channels(&levelled(batch::solo(stem), target).0);
                 let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
                 assert!(
                     (lufs - target).abs() <= 0.1,

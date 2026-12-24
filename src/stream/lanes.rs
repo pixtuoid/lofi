@@ -1309,10 +1309,10 @@ mod tests {
         let (voice, _) =
             part(&score, Lane::Bass, Chair::First).note(0, &mut NoiseStream::new(0), SAMPLE_RATE);
         let lane = lane_alone(&score, Lane::Bass, voice.len());
+        let f = crate::synth::midi_freq(f32::from(A1));
         let third_db = |buf: &[f32]| {
-            // A1's fundamental and its 3rd harmonic
             let at = |hz: f32| band_energy_share(buf, hz * 0.95, hz * 1.05);
-            10.0 * (at(3.0 * 55.0) / at(55.0)).log10()
+            10.0 * (at(3.0 * f) / at(f)).log10()
         };
         let added = third_db(&lane) - third_db(&voice);
         // 3 dB, twice its power, is a harmonic the tape writes (opinion)

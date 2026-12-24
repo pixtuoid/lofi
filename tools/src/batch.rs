@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Command, FromArgMatches, ValueEnum};
-use pixtuoid_lofi::audition::{self, Lane, STYLES, Score, Stems, TIER_INTENSITIES};
+use pixtuoid_lofi::audition::{self, STYLES, Score, Stems, TIER_INTENSITIES};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
@@ -493,14 +493,12 @@ impl Batch {
     pub fn take(&self, seed: u64) -> Vec<Frame> {
         faded(self.perform(seed))
     }
+}
 
-    /// Each lane of `seed`'s take alone, in [`Lane::ALL`] order, as
-    /// `lofi_audition --solo` writes it before it levels it: its stem, dry and
-    /// centred, faded as the take is.
-    pub fn solos(&self, seed: u64) -> [Vec<Frame>; Lane::ALL.len()] {
-        (self.stems(seed).lanes().each_ref())
-            .map(|stem| faded(stem.iter().map(|&x| [x; 2]).collect()))
-    }
+/// A lane's `stem` as `lofi_audition --solo` writes it before it levels it:
+/// dry and centred, faded as the take is.
+pub fn solo(stem: &[f32]) -> Vec<Frame> {
+    faded(stem.iter().map(|&x| [x; 2]).collect())
 }
 
 /// `score`'s comp as a listing names it: the instrument it opens on, then
