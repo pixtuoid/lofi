@@ -298,7 +298,7 @@ def to_explain(pairs):
 
 
 def read_commit(side):
-    """The commit `side` rendered at, as SKILL.md's "Judging a change" records it."""
+    """The commit `side` rendered at, which `study/render.sh` writes."""
     commit = side / "COMMIT"
     if not commit.exists():
         sys.exit(f"{commit} is missing, and a verdict names the commits it compared")
