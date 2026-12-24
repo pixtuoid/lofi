@@ -4,7 +4,7 @@
 
 use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, velocity};
 use super::drums::WOBBLE;
-use super::guitar::{STRING_GAP, strum};
+use super::guitar::{STRING_GAP, Way, strum};
 use super::song::{WrittenSong, WrittenStroke};
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompPart, DrumKind, HAND_ACCENT, HeldChord, Hit,
@@ -53,16 +53,23 @@ impl Hand {
 }
 
 impl CompPart {
-    /// How far past its 16th the last note of a comp's `stroke` may start, as
+    /// How far past its 16th `midi`, a note of a comp's `stroke`, may start, as
     /// [`WrittenSong::comp`] strikes it.
-    pub(super) fn late_s(self, stroke: &WrittenStroke, beat_s: f32) -> f32 {
+    pub(super) fn late_s(self, stroke: &WrittenStroke, midi: u8, beat_s: f32) -> Spread {
         let gap = match (self, stroke.way) {
-            (_, Some(_)) => STRING_GAP * beat_s,
-            (CompPart::Guitar(_), None) => 0.0,
-            (CompPart::Keys(_) | CompPart::Piano(_), None) => ROLL.hi(),
+            (_, Some(_)) => Spread::between(STRING_GAP * beat_s, STRING_GAP * beat_s),
+            (CompPart::Guitar(_), None) => Spread::between(0.0, 0.0),
+            (CompPart::Keys(_) | CompPart::Piano(_), None) => ROLL,
         };
-        let gaps = stroke.notes.len().saturating_sub(1);
-        SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.hi() + gaps as f32 * gap
+        let struck_before = |&&other: &&u8| match stroke.way {
+            Some(Way::Up) => other > midi,
+            Some(Way::Down) | None => other < midi,
+        };
+        let gaps = stroke.notes.iter().filter(struck_before).count() as f32;
+        Spread {
+            base: SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.base + gaps * gap.base,
+            span: COMP_LAG.span + gaps * gap.span,
+        }
     }
 }
 

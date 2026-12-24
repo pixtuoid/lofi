@@ -278,11 +278,12 @@ mod tests {
 
     use super::*;
     use crate::audition;
+    use crate::compose::ANTICIPATION_S;
     use crate::compose::Lane;
     use crate::compose::{Edge, Form};
     use crate::dsp::NoiseStream;
     use crate::stream::master::lane_gain;
-    use crate::stream::schedule::{ANTICIPATION_S, bars_and_len};
+    use crate::stream::schedule::bars_and_len;
 
     /// The bars' first frames of song `k` of `seed`'s run under `c` playing
     /// [`Form::plain`], and its length.

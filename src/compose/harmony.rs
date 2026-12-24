@@ -62,6 +62,33 @@ pub(super) struct Chord {
 }
 
 impl Chord {
+    /// The chord a symbol names by its root's pitch class and what it says
+    /// after it, or none where it names none of a third, a fifth and maybe a
+    /// 7th.
+    pub(super) fn named(root_pc: u8, quality: &str) -> Option<Self> {
+        let sevenths = [None, Some(MINOR_SEVENTH), Some(MAJOR_SEVENTH)];
+        ([MAJOR_THIRD, MINOR_THIRD].into_iter())
+            .flat_map(|third| {
+                sevenths.map(|seventh| Self {
+                    root_pc,
+                    third,
+                    seventh,
+                })
+            })
+            .find(|chord| chord.quality() == quality)
+    }
+
+    /// What its symbol says after its root.
+    pub(super) fn quality(&self) -> String {
+        let third = if self.third == MINOR_THIRD { "m" } else { "" };
+        let seventh = match self.seventh {
+            None => "",
+            Some(MAJOR_SEVENTH) => "maj7",
+            Some(_) => "7",
+        };
+        third.to_owned() + seventh
+    }
+
     /// The chord in root position from [`VOICING_FLOOR`], lowest first: its
     /// root, third, fifth and, where it has one, 7th (LOFI-BIBLE R8).
     pub(super) fn notes(&self) -> Vec<u8> {
@@ -433,6 +460,21 @@ mod tests {
                 .collect();
             assert_eq!(keys.len(), usize::from(OCTAVE), "{style:?}");
         }
+    }
+
+    #[test]
+    fn every_chord_a_song_can_play_has_a_symbol_of_its_own() {
+        // no seed draws it, and a writer may
+        let minor_major = Chord {
+            root_pc: 0,
+            third: MINOR_THIRD,
+            seventh: Some(MAJOR_SEVENTH),
+        };
+        assert_eq!(minor_major.quality(), "mmaj7");
+        for chord in chords().chain([minor_major]) {
+            assert_eq!(Chord::named(chord.root_pc, &chord.quality()), Some(chord));
+        }
+        assert_eq!(Chord::named(0, "dim"), None);
     }
 
     /// The chart's own pairs: an interval at its floor sounds clear, a
