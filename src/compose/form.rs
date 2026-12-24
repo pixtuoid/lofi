@@ -462,9 +462,9 @@ const RING_OUT_BARS: usize = RING_OUT.len();
 const RING_OUT: [Plays; 2] = [Plays::BED, Plays::BED.with(Layer::Pad, false)];
 
 /// The phrase of a body of `phrases` whose first bar the rest starts on: two
-/// phrases in, or one in a body too short to come back from that. Half the
-/// playlists' long rests start 16 bars after the kit (R11), and one place for
-/// every song's is one a listener comes to know (opinion).
+/// phrases in, where the playlists' most often start (R11), or one in a body
+/// too short to come back from that. One place for every song's is one a
+/// listener comes to know (opinion).
 fn rest_phrase(phrases: usize) -> usize {
     (phrases / 2).min(2)
 }
@@ -603,7 +603,7 @@ mod tests {
         start..start + PHRASE_BARS
     }
 
-    /// Runs `(first, len)` of `bars` where `out` holds, within `range`.
+    /// The runs `(first, len)` of `form`'s bars where `out` holds, within `range`.
     fn runs(form: &Form, range: Range<usize>, out: impl Fn(&Plays) -> bool) -> Vec<(usize, usize)> {
         let mut runs: Vec<(usize, usize)> = Vec::new();
         for bar in range {
@@ -720,11 +720,13 @@ mod tests {
     }
 
     /// A song opens on its keys, at their own level or through an edge, or on
-    /// the band at once. It closes on its keys the same ways, on the band
-    /// through a fade, on a chord that rings out, or on a last bar that stops.
+    /// the band at once. It closes on its keys the same ways, with its bass or
+    /// without, on the band through a fade, on a chord that rings out, or on a
+    /// last bar that stops.
     #[test]
     fn a_song_opens_and_closes_each_way_the_tables_hold() {
         let (mut opens, mut closes) = (BTreeSet::new(), BTreeSet::new());
+        let mut bass_stays = BTreeSet::new();
         for (name, form) in forms() {
             let [intro, _, outro] = form.parts();
             opens.insert(if intro.is_empty() {
@@ -740,6 +742,7 @@ mod tests {
             } else if form.plays(outro.start).has(Layer::Drums) {
                 "the band"
             } else {
+                bass_stays.insert(form.plays(outro.start).has(Layer::Bass));
                 "the keys"
             };
             closes.insert(format!("{close}, {:?}", form.outro_edge()));
@@ -763,6 +766,10 @@ mod tests {
                 "the keys, Some(Filter)",
             ]),
             "{closes:?}"
+        );
+        assert!(
+            bass_stays.iter().eq([&false, &true]),
+            "the bass plays on with the keys: {bass_stays:?}"
         );
     }
 
