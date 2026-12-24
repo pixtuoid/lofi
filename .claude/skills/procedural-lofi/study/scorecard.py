@@ -113,7 +113,7 @@ def quality_share(*names):
 
 
 def outside_key(row):
-    scale = MAJOR_SCALE if row.get("mode") == "major" else MINOR_SCALE
+    scale = MAJOR_SCALE if row["mode"] == "major" else MINOR_SCALE
     return percent_of(row["harmony"]["roots"], lambda k: int(k) not in scale)
 
 
@@ -141,7 +141,7 @@ def chords(row):
     """The share of a track's chorded bars each chord holds, its root over the
     key's major tonic, so a major key and its relative minor name a chord
     alike."""
-    shift = RELATIVE_MINOR if row.get("mode") == "minor" else 0
+    shift = RELATIVE_MINOR if row["mode"] == "minor" else 0
     held = Counter()
     for token, bars in row["harmony"]["bar_tokens"].items():
         root, _, quality = token.partition(":")
