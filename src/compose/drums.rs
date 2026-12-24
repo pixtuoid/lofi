@@ -913,12 +913,12 @@ mod tests {
         const ROUNDING_S: f32 = 1e-6;
         let (bar_at, beat_s) = (3.0, 0.75);
         let touch = Touch {
-            hat_gains: [1.0; 2],
+            hats_over_snare: [1.0; 2],
             swing: Swing::Eighths(0.7),
             kick_lag: 0.01,
         };
         for style in STYLES {
-            let part = &style.writing.drums;
+            let part = &style.playing.drums;
             for step in 0..SIXTEENTHS_PER_BAR {
                 let late = part.kick_late_s(&touch, step, beat_s);
                 let late = late.base - ROUNDING_S..=late.hi() + ROUNDING_S;
