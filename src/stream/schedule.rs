@@ -788,8 +788,9 @@ impl Song {
                 present.then_some(voice),
                 self.sr,
             );
-            if matches!(parts[Chair::First as usize], Part::Crackle) {
+            if let Part::Crackle { pop_peak_db } = parts[Chair::First as usize] {
                 (self.crackle).strike(
+                    pop_peak_db,
                     self.played,
                     end.min(self.window.len),
                     ring,
@@ -964,10 +965,19 @@ impl Crackle {
     }
 
     /// Strikes into `ring`, which starts at frame `from`, each pop before
-    /// `to`, silent unless its lane is `present`, which draws the same.
-    fn strike(&mut self, from: usize, to: usize, ring: &mut Ring, present: bool, sr: u32) {
+    /// `to`, its peak drawn about `pop_peak_db`, silent unless its lane is
+    /// `present`, which draws the same.
+    fn strike(
+        &mut self,
+        pop_peak_db: f64,
+        from: usize,
+        to: usize,
+        ring: &mut Ring,
+        present: bool,
+        sr: u32,
+    ) {
         while self.next < to {
-            let pop = crackle_pop(&mut self.rng, sr);
+            let pop = crackle_pop(&mut self.rng, pop_peak_db, sr);
             if present {
                 ring.add(self.next - from, &pop, 1.0);
             }
@@ -1106,7 +1116,8 @@ mod tests {
             let c = Controls::default().with_daylight(daylight);
             let song = Song::new(1, 0, c, SAMPLE_RATE);
             for (lane, chain) in Lane::ALL.iter().zip(&song.chains) {
-                let crackle = matches!(part(&song.score, *lane, Chair::First), Part::Crackle);
+                let crackle =
+                    matches!(part(&song.score, *lane, Chair::First), Part::Crackle { .. });
                 assert_eq!(fades(*lane), !crackle, "{lane:?} at daylight {daylight}");
                 let chain = matches!(chain, Chain::Crackle { .. });
                 assert_eq!(chain, crackle, "{lane:?}'s chain");
@@ -2426,23 +2437,24 @@ mod tests {
         assert!(ringing > 0, "no lane rings a tail to fade");
     }
 
-    /// `secs` of the stream's crackle at `sr` through its chain: the gap before
-    /// each pop, in seconds, and the pops end to end.
-    fn crackle_over(secs: f32, sr: u32) -> (Vec<f64>, Vec<f32>) {
+    /// `secs` of a `style` song's crackle at `sr` through its chain: the gap
+    /// before each pop, in seconds, and the pops end to end.
+    fn crackle_over(style: &'static Style, secs: f32, sr: u32) -> (Vec<f64>, Vec<f32>) {
+        let pop_peak_db = style.sound.pop_peak_db;
         let mut crackle = Crackle::new(NoiseStream::new(5), sr);
         let (mut gaps, mut last, mut pops) = (Vec::new(), 0, Vec::new());
         while crackle.next < samples_at(secs, sr) {
             gaps.push((crackle.next - last) as f64 / f64::from(sr));
             last = crackle.next;
             let mut ring = Ring::default();
-            crackle.strike(last, last + 1, &mut ring, true, sr);
+            crackle.strike(pop_peak_db, last, last + 1, &mut ring, true, sr);
             let mut pop = vec![0.0; ring.0.len()];
             ring.take(&mut pop);
             pops.append(&mut pop);
         }
         let wow_flutter = WowFlutter::new(&mut NoiseStream::new(0));
         let automation = Automation::new(Controls::default(), None, wow_flutter);
-        let score = compose(&HIPHOP, 0);
+        let score = compose(style, 0);
         let mut chain = Chain::new(&score, Lane::Texture, &[], &automation, sr);
         chain.process(&mut pops, 0, &automation, false, &mut Vec::new());
         (gaps, pops.iter().map(|&v| v as f32).collect())
@@ -2454,7 +2466,7 @@ mod tests {
         // a second rate, so a gap, a pop or a chain that counts
         // `SAMPLE_RATE`'s frames misses it
         let [ratified, at] = [SAMPLE_RATE, 96_000].map(|sr| {
-            let (gaps, pops) = crackle_over(secs, sr);
+            let (gaps, pops) = crackle_over(&HIPHOP, secs, sr);
             // a Poisson count's standard deviation is the square root of its mean
             let want = f64::from(CRACKLE_POPS_PER_SEC * secs);
             let count = gaps.len() as f64;
@@ -2480,29 +2492,54 @@ mod tests {
         );
     }
 
-    /// The stream's crackle and the whole lane's draw pops of their own, a few a
-    /// phrase, so they are as loud only over many: an hour of each, the whole
-    /// lane's over songs whose loops differ in length.
+    /// The stream's crackle and the whole lane's draw pops of their own, whose
+    /// loudest few hold most of a phrase's power, so they are as loud only over
+    /// many: an hour of each in each style, the whole lane's over songs whose
+    /// loops differ in length.
     #[test]
     fn the_crackle_plays_at_its_whole_lane_level() {
         let secs = 3600.0;
         let energy = |buf: &[f32]| buf.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>();
-        let stream = energy(&crackle_over(secs, SAMPLE_RATE).1) / f64::from(secs);
-        let (mut whole, mut played) = (0.0, 0.0);
-        for seed in 0.. {
-            if played >= secs {
-                break;
+        for style in crate::style::STYLES {
+            let stream = energy(&crackle_over(style, secs, SAMPLE_RATE).1) / f64::from(secs);
+            let (mut whole, mut played) = (0.0, 0.0);
+            for seed in 0.. {
+                if played >= secs {
+                    break;
+                }
+                let score = compose(style, seed);
+                let mut noise = NoiseStream::new(seed);
+                whole += energy(&render_lane(&score, Lane::Texture, &mut noise));
+                played += score.loop_secs();
             }
-            let score = compose(&HIPHOP, seed);
-            let mut noise = NoiseStream::new(seed);
-            whole += energy(&render_lane(&score, Lane::Texture, &mut noise));
-            played += score.loop_secs();
+            let off = 10.0 * (stream / (whole / f64::from(played))).log10();
+            assert!(
+                off.abs() < AUDIBLE_STEP_DB,
+                "{style:?}: the stream's crackle plays {off:+.2} dB off"
+            );
         }
-        let off = 10.0 * (stream / (whole / f64::from(played))).log10();
-        assert!(
-            off.abs() < AUDIBLE_STEP_DB,
-            "the stream's crackle plays {off:+.2} dB off"
-        );
+    }
+
+    /// A song strikes its pops at its own style's level: songs seeded alike
+    /// draw the same pops, so they part by their styles' levels alone.
+    #[test]
+    fn a_song_crackles_at_its_styles_level() {
+        let sr = SAMPLE_RATE;
+        let mut alone = [0.0; LANES];
+        alone[index(Lane::Texture)] = 1.0;
+        let over_its_level = crate::style::STYLES.map(|style| {
+            let score = compose(style, 0);
+            let mut song =
+                Song::of(score, Form::plain(), 5, Controls::default(), sr).at_levels(alone);
+            let played = play_to(&mut song, samples_at(10.0, sr));
+            10.0 * energy(&played[index(Lane::Texture)]).log10() - style.sound.pop_peak_db
+        });
+        for db in over_its_level {
+            assert!(
+                (db - over_its_level[0]).abs() < 1e-3,
+                "the styles' pops stand {over_its_level:.3?} dB over their levels"
+            );
+        }
     }
 
     /// `seed`'s first song under `c` at `sr`: each lane's first phrase.
@@ -2606,8 +2643,9 @@ mod tests {
         // past what they stray by, the drums' noise being drawn apart and the
         // comp's guitar straying the most of the voices
         // (`a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate`) (opinion);
-        // none for the crackle, whose few pops are others at each rate, and
-        // which `crackle_pops_at_its_rate_at_poisson_times` holds
+        // none for the crackle, whose loudest few pops hold most of a phrase's
+        // power, too few to average the noise each rate draws apart, and which
+        // `crackle_pops_at_its_rate_at_poisson_times` holds over an hour
         const STRAY_DB: [Option<(f64, f64)>; LANES] = [
             Some((0.5, 0.08)),
             Some((1.0, 0.2)),

@@ -463,6 +463,7 @@ impl Spread {
     }
 
     /// The draw's top end.
+    #[cfg(test)]
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
     }
