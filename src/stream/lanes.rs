@@ -949,6 +949,35 @@ mod tests {
         }
     }
 
+    /// Taken before the tape instead, `out` moves no lane by as much as
+    /// `every_lane_plays_at_its_whole_lane_level` lets it.
+    #[test]
+    fn a_tapes_out_gain_moves_its_level_alone() {
+        let sr = SAMPLE_RATE;
+        let automation = Automation::new(Controls::default(), None, wow_flutter());
+        let play = |out| {
+            let own = Tone::Fixed {
+                corner_hz: 2000.0,
+                drive: 1.0,
+            };
+            let gains = Gains { out, ..AS_IT_COMES };
+            let mut tape = Tape::new(own, None, false, gains, None, &automation, sr);
+            // loud enough to saturate
+            let mut buf: Vec<f64> = (0..samples_at(0.1, sr))
+                .map(|i| (2.0 * PI * 440.0 * i as f64 / f64::from(sr)).sin())
+                .collect();
+            tape.process(&mut buf, 0, &automation, false, &mut Vec::new());
+            buf
+        };
+        for (got, unity) in play(3.0).iter().zip(play(1.0)) {
+            assert!(
+                (got - 3.0 * unity).abs() < 1e-9,
+                "{got} for {}",
+                3.0 * unity
+            );
+        }
+    }
+
     #[test]
     fn a_tape_saturates_bumps_rolls_off_and_tilts() {
         let sr = SAMPLE_RATE;
