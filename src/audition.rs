@@ -368,11 +368,11 @@ mod tests {
         // what counts as lifted, in LU: by the note's lane, and over the song's
         // median (opinion)
         const LIFTED_LU: f64 = 3.0;
-        // the share of the blocks that may be, between what the mix the owner
-        // heard cleared of it reads and what any reads with a lane out of its
-        // place (the PR that added this holds the readings)
+        // the most blocks that may be lifted, as a share: under what the mix
+        // reads with the pad set back without the comp, the lead or both (the PR
+        // that added this holds the readings)
         const MOST: f64 = 0.001;
-        // with the bass's fundamentals in, the mix they heard it in reads steady
+        // with the bass's fundamentals in, the comp turned back up would pass
         let level = |x: &[f32]| momentary_lufs(&bandpass(x, 100.0, 20_000.0));
         let night = Controls::default().with_daylight(0.0);
         let (mut lifted, mut blocks) = (0, 0);
@@ -390,7 +390,7 @@ mod tests {
                     let stem = &stems.lanes()[lane as usize][body..];
                     let rest: Vec<f32> = mix.iter().zip(stem).map(|(m, x)| m - x).collect();
                     lifted += (mix_level.iter().zip(level(&rest)))
-                        .filter(|&(&mix, rest)| mix >= over && mix - rest >= LIFTED_LU)
+                        .filter(|&(&all, others)| all >= over && all - others >= LIFTED_LU)
                         .count();
                 }
             }
