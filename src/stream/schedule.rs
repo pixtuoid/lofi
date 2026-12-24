@@ -1199,7 +1199,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::compose::song::tests::{changed, read, test_score};
+    use crate::compose::song::tests::{song, test_score};
     use crate::compose::{Instrument, PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::SIDECHAIN_ATTACK_S;
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
@@ -1382,9 +1382,9 @@ mod tests {
         written_with(&[], seed)
     }
 
-    /// [`changed`]'s song over and over.
+    /// The song [`song`] reads, over and over.
     fn written_with(changes: &[(&str, &str)], seed: u64) -> Run {
-        Run::Written(Arc::new(read(&changed(changes))), seed)
+        Run::Written(Arc::new(song(changes)), seed)
     }
 
     #[test]

@@ -132,6 +132,16 @@ pub(crate) enum Edge {
     Filter,
 }
 
+/// As a written song's file names it.
+impl fmt::Display for Edge {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Fade => "fade",
+            Self::Filter => "filter",
+        })
+    }
+}
+
 /// A song's intro, or an outro that doesn't ring out. No bars is the body's
 /// first bar being the song's, or its last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -383,10 +393,8 @@ impl fmt::Display for Form {
                 write!(f, " · ")?;
             }
             write!(f, "{name} {}", bars.len())?;
-            match edge {
-                None => {}
-                Some(Edge::Fade) => write!(f, " fade")?,
-                Some(Edge::Filter) => write!(f, " filter")?,
+            if let Some(edge) = edge {
+                write!(f, " {edge}")?;
             }
             let mut sep = ":";
             for layer in Layer::ALL {
@@ -413,9 +421,14 @@ impl fmt::Display for Form {
     }
 }
 
+/// `bars`, in order, split where one doesn't follow the last.
+pub(super) fn in_a_row(bars: &[usize]) -> impl Iterator<Item = &[usize]> {
+    bars.chunk_by(|bar, next| bar + 1 == *next)
+}
+
 /// `bars`, in order, each run of them `FIRST-LAST`, or `BAR` for one alone.
 pub(super) fn runs(bars: &[usize]) -> Vec<String> {
-    (bars.chunk_by(|a, b| a + 1 == *b))
+    in_a_row(bars)
         .map(|run| match run {
             [bar] => bar.to_string(),
             [first, .., last] => format!("{first}-{last}"),

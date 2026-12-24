@@ -7,11 +7,11 @@ use std::ops::{Range, RangeInclusive};
 
 use super::bass::BASS_LOW;
 use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
-use super::form::runs;
+use super::form::{in_a_row, runs};
 use super::harmony::{MAJOR_SEVENTH, VOICING_FLOOR, muddy};
 use super::song::{
     HUNDREDTHS, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, bar_of,
-    note_name, symbol, to_a_tenth,
+    marks, note_name, symbol, to_a_tenth,
 };
 use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
 
@@ -46,13 +46,12 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 /// over a tone of (opinion, the song writers').
 const MOST_RUBBED: usize = 2;
 
-/// Leans that move a part and not a stroke of it, once over half its strokes
-/// have them (opinion), and how a file writes them.
-type Extreme = (RangeInclusive<i8>, &'static str);
-
-const LOUD: Extreme = (1..=MOST_LEAN, "`+` or `++`");
-/// Not `-`, which leaves a lead as soft as a seed's may be.
-const FAINT: Extreme = (-MOST_LEAN..=-MOST_LEAN, "`--`");
+/// The leans that move a part and not a stroke of it, once over half its strokes
+/// have them (opinion).
+const LOUD: RangeInclusive<i8> = 1..=MOST_LEAN;
+/// Not `-`: a lead marked with it throughout is still no softer on the whole than
+/// a seed's may be.
+const FAINT: RangeInclusive<i8> = -MOST_LEAN..=-MOST_LEAN;
 
 /// The semitones past which two notes are too far apart to clash (opinion).
 const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
@@ -70,9 +69,8 @@ pub(super) struct Heard {
 }
 
 impl Heard {
-    /// `the PART's NOTE`.
     fn name(&self, flats: bool) -> String {
-        format!("the {}'s {}", self.part.name(), note_name(self.midi, flats))
+        named(self.part, self.midi, flats)
     }
 
     /// The 16th of its bar it is struck on.
@@ -110,9 +108,24 @@ pub(super) fn bars_named(bars: &[usize]) -> String {
     format!("{bar} {}", runs(bars).join(", "))
 }
 
-fn sixteenths(count: usize) -> String {
-    format!("{count} sixteenth{}", if count == 1 { "" } else { "s" })
+/// `1 bar`, or `4 bars`.
+pub(super) fn counted(count: usize, what: &str) -> String {
+    format!("{count} {what}{}", if count == 1 { "" } else { "s" })
 }
+
+/// `the PART's NOTE`.
+fn named(part: WrittenPart, midi: u8, flats: bool) -> String {
+    format!("the {}'s {}", part.name(), note_name(midi, flats))
+}
+
+/// The header's words for a kit's [`factors`](super::Kit::factors).
+const KIT_WORDS: [&str; 5] = [
+    "kit's kick FALL",
+    "kit's snare FALL",
+    "kit's snare BAND",
+    "kit's hat FALL",
+    "kit's hat BAND",
+];
 
 impl WrittenSong {
     /// Bars in the song.
@@ -138,17 +151,19 @@ impl WrittenSong {
     /// plays, as a slipped digit is. No style gives a 16th swing a range.
     pub(super) fn unlike_its_style(&self) -> impl Iterator<Item = String> {
         let (playing, touch) = (&self.style.playing, &self.touch);
+        let tempo = [("tempo", self.bpm, playing.bpm, 1.0)].into_iter();
         let swing = match touch.swing {
-            Swing::Eighths(first) => Some(first),
+            Swing::Eighths(first) => Some(("swing", first, SWUNG, HUNDREDTHS)),
             Swing::Straight | Swing::Sixteenths(_) => None,
         };
-        let numbers = [("tempo", self.bpm, playing.bpm, 1.0)].into_iter();
-        let swing = swing.map(|first| ("swing", first, SWUNG, HUNDREDTHS));
-        let hats = (touch.hats_over_snare).map(|gain| ("hats", gain, HAT_OVER_SNARE, HUNDREDTHS));
+        let levels = ["hats on the beats", "hats on the off-eighths"].into_iter();
+        let hats = (levels.zip(touch.hats_over_snare))
+            .map(|(word, level)| (word, level, HAT_OVER_SNARE, HUNDREDTHS));
         let kick = [("kick-late", touch.kick_lag, KICK_LAG, MS_PER_S)];
-        let kit = (self.kit.factors().into_iter().zip(playing.kit.factors()))
-            .map(|(factor, spread)| ("kit", factor, spread, HUNDREDTHS));
-        (numbers.chain(swing).chain(hats).chain(kick).chain(kit)).filter_map(
+        let factors = self.kit.factors().into_iter().zip(playing.kit.factors());
+        let kit = (KIT_WORDS.into_iter().zip(factors))
+            .map(|(word, (factor, spread))| (word, factor, spread, HUNDREDTHS));
+        (tempo.chain(swing).chain(hats).chain(kick).chain(kit)).filter_map(
             |(word, said, spread, per)| {
                 let said = to_a_tenth(said * per);
                 let [low, high] = [spread.base, spread.hi()].map(|end| (end * per).round());
@@ -159,15 +174,29 @@ impl WrittenSong {
         )
     }
 
+    /// Whether the header names a second comp.
+    pub(super) fn has_second_comp(&self) -> bool {
+        let [first, second] = self.comp_parts.map(|part| part.instrument);
+        second != first
+    }
+
+    /// The parts its comps' strokes are written in.
+    fn comps_named(&self) -> &'static str {
+        if self.has_second_comp() {
+            "comp and comp2"
+        } else {
+            "comp"
+        }
+    }
+
     /// Instruments the song names and never plays.
     fn unplayed(&self) -> impl Iterator<Item = String> {
-        let [first, second] = self.comp_parts.map(|part| part.instrument);
         [
             (WrittenPart::Lead, self.lead.is_empty()),
             (WrittenPart::Comp, self.comps[0].is_empty()),
             (
                 WrittenPart::Comp2,
-                second != first && self.comps[1].is_empty(),
+                self.has_second_comp() && self.comps[1].is_empty(),
             ),
         ]
         .into_iter()
@@ -212,9 +241,9 @@ impl WrittenSong {
         let on = step % SIXTEENTHS_PER_BAR;
         for (i, &low) in notes.iter().enumerate() {
             for &high in notes[i + 1..].iter().filter(|&&high| muddy(low, high)) {
-                let [low, high] = [low, high].map(|midi| note_name(midi, self.key.flats));
-                let part = part.name();
-                let what = format!("the {part}'s {low} with {high} on {on} is too low to be clear");
+                let low = named(part, low, self.key.flats);
+                let high = note_name(high, self.key.flats);
+                let what = format!("{low} with {high} on {on} is too low to be clear");
                 found.add(step, what);
             }
         }
@@ -225,24 +254,24 @@ impl WrittenSong {
     fn pad_misvoiced(&self, found: &mut Found) {
         for chord in self.chords.iter().filter(|chord| !chord.notes.is_empty()) {
             let (step, on) = (chord.steps.start, chord.steps.start % SIXTEENTHS_PER_BAR);
-            let (pcs, name) = (chord.name.pcs(), symbol(chord.name, self.key.flats));
+            let (pcs, symbol) = (chord.name.pcs(), symbol(chord.name, self.key.flats));
             let voices = chord.notes.len();
             if !PAD_VOICES.contains(&voices) {
                 let (few, many) = (PAD_VOICES.start(), PAD_VOICES.end());
                 let what =
-                    format!("the pad's {name} on {on} has {voices} voices, not {few} or {many}");
+                    format!("voices in the pad's {symbol} on {on}: {voices}, not {few} to {many}");
                 found.add(step, what);
             }
             let third = (chord.name.root_pc + chord.name.third) % OCTAVE;
             if !chord.notes.iter().any(|midi| midi % OCTAVE == third) {
                 found.add(
                     step,
-                    format!("the pad's {name} on {on} is without its third"),
+                    format!("the pad's {symbol} on {on} is without its third"),
                 );
             }
             for &midi in (chord.notes.iter()).filter(|&&midi| !pcs.contains(&(midi % OCTAVE))) {
-                let voice = note_name(midi, self.key.flats);
-                let what = format!("the pad's {voice} is not in the {name} on {on}");
+                let voice = named(WrittenPart::Pad, midi, self.key.flats);
+                let what = format!("{voice} is not in the {symbol} on {on}");
                 found.add(step, what);
             }
             self.too_low(WrittenPart::Pad, step, &chord.notes, found);
@@ -251,24 +280,22 @@ impl WrittenSong {
 
     /// Lead notes held into a chord they rub on.
     fn lead_rubbed(&self, found: &mut Found) {
-        let line = self.line();
+        let melody = self.melody();
         for struck in self.chords.chunk_by(|chord, next| chord.name == next.name) {
             let (chord, start) = (&struck[0], struck[0].steps.start);
             let pcs = chord.name.pcs();
             let rubs = |midi: u8| pcs.iter().any(|pc| (midi + OCTAVE - pc) % OCTAVE == 1);
-            for note in &line {
+            for note in &melody {
                 let within = |chord: &WrittenChord| {
                     (note.steps.end.min(chord.steps.end)).saturating_sub(chord.steps.start)
                 };
                 let into: usize = struck.iter().map(within).sum();
                 if note.steps.start < start && into > MOST_RUBBED && rubs(note.midi) {
-                    let (name, chord) = (
-                        note.name(self.key.flats),
-                        symbol(chord.name, self.key.flats),
-                    );
-                    let into = sixteenths(into);
+                    let name = note.name(self.key.flats);
+                    let symbol = symbol(chord.name, self.key.flats);
+                    let lasts = counted(into, "sixteenth");
                     let what = format!(
-                        "{name}, held into the {chord}, rubs on it for {into}, not {MOST_RUBBED} at most"
+                        "{name}, held into the {symbol}, rubs on it for {lasts}, not {MOST_RUBBED} at most"
                     );
                     found.add(start, what);
                 }
@@ -278,10 +305,10 @@ impl WrittenSong {
 
     /// Comp notes struck at or over the lead note sounding, which they cover.
     fn comp_over_the_lead(&self, found: &mut Found) {
-        let line = self.line();
+        let melody = self.melody();
         for part in [WrittenPart::Comp, WrittenPart::Comp2] {
             for note in self.sounded(part) {
-                let sung = line
+                let sung = melody
                     .iter()
                     .find(|sung| sung.steps.contains(&note.steps.start));
                 if let Some(sung) = sung.filter(|sung| note.midi >= sung.midi) {
@@ -297,33 +324,44 @@ impl WrittenSong {
     /// Parts marked harder, or as softly as can be, through more than half of
     /// their strokes: both comps are one part, and both hats, which one hand plays.
     fn marked_through(&self) -> impl Iterator<Item = String> {
-        let through = |part: WrittenPart, leans: &[i8], (range, marks): Extreme| {
-            let marked = leans.iter().filter(|lean| range.contains(lean)).count();
-            let (part, count) = (part.name(), leans.len());
+        let through = |part: &str, leans: &[i8], moves: RangeInclusive<i8>| {
+            let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
+            let count = leans.len();
             (marked * 2 > count).then(|| {
-                format!("{marked} of the {part}'s {count} strokes are marked {marks}: mark fewer")
+                let quoted = |lean| format!("`{}`", marks(lean).collect::<String>());
+                let marks = moves.map(quoted).collect::<Vec<_>>().join(" or ");
+                format!(
+                    "strokes of the {part} marked {marks}: {marked} of {count}, over half: \
+                     mark fewer"
+                )
             })
         };
-        let leans = |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
+        let leans_of =
+            |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
         let notes = [
-            (WrittenPart::Lead, leans(&self.lead)),
-            (WrittenPart::Comp, leans(&self.comps.concat())),
-            (WrittenPart::Bass, leans(&self.bass)),
+            (WrittenPart::Lead.name(), leans_of(&self.lead)),
+            (self.comps_named(), leans_of(&self.comps.concat())),
+            (WrittenPart::Bass.name(), leans_of(&self.bass)),
         ];
         let part_of = |drum| match drum {
             DrumKind::OpenHat => DrumKind::Hat,
             drum => drum,
         };
         // not held to `FAINT`: most of a snare's strokes may be ghosts
-        let drums = WrittenPart::drums().filter_map(move |(part, drum)| {
+        let drums = WrittenPart::drums().filter_map(move |(_, drum)| {
+            let names: Vec<&str> = WrittenPart::drums()
+                .filter(|&(_, of)| part_of(of) == drum)
+                .map(|(part, _)| part.name())
+                .collect();
             let struck = self.hits.iter().filter(|hit| part_of(hit.drum) == drum);
-            through(part, &struck.map(|hit| hit.lean).collect::<Vec<_>>(), LOUD)
+            let leans: Vec<i8> = struck.map(|hit| hit.lean).collect();
+            through(&names.join(" and "), &leans, LOUD)
         });
         (notes.into_iter())
             .flat_map(move |(part, leans)| {
                 [LOUD, FAINT]
                     .into_iter()
-                    .filter_map(move |extreme| through(part, &leans, extreme))
+                    .filter_map(move |moves| through(part, &leans, moves))
             })
             .chain(drums)
     }
@@ -352,19 +390,18 @@ impl WrittenSong {
                 }
                 let start = second.steps.start;
                 let together = first.steps.end.min(second.steps.end) - start;
-                let before = bar_of(start) - bar_of(first.steps.start);
-                let before = match before {
+                let before = match bar_of(start) - bar_of(first.steps.start) {
                     0 => String::new(),
-                    1 => " the bar before".into(),
-                    bars => format!(" {bars} bars before"),
+                    1 => ", the bar before".into(),
+                    bars => format!(", {bars} bars before"),
                 };
                 let what = format!(
-                    "{} on {} is a semitone from {}, struck on {}{before}, for {}",
+                    "{} on {} clashes with {}, struck on {}{before}, for {}",
                     second.name(self.key.flats),
                     second.on(),
                     first.name(self.key.flats),
                     first.on(),
-                    sixteenths(together),
+                    counted(together, "sixteenth"),
                 );
                 found.add(start, what);
             }
@@ -372,8 +409,8 @@ impl WrittenSong {
         found.lines().collect()
     }
 
-    /// What a writer listens for that no rule judges: where the
-    /// comp sits, the chords the pad leaves out, and the longest stretch no hand
+    /// What a writer listens for that no rule judges: where the comp sits, the
+    /// chords the pad leaves out, and the longest stretch no lead, comp or bass
     /// strikes in.
     pub fn habits(&self) -> Vec<String> {
         let mut comp: Vec<u8> = (self.comps.iter().flatten())
@@ -382,31 +419,31 @@ impl WrittenSong {
         comp.sort_unstable();
         let middle = comp.get(comp.len() / 2);
         let middle = middle.map(|&midi| {
-            let middle = note_name(midi, self.key.flats);
-            format!("the comp's middle note is {middle}")
+            let (comps, note) = (self.comps_named(), note_name(midi, self.key.flats));
+            format!("the middle note of the {comps} is {note}")
         });
-        let left_out = (self.chords.iter()).filter(|chord| chord.notes.is_empty());
-        let left_out: BTreeSet<usize> = left_out.map(|chord| bar_of(chord.steps.start)).collect();
-        let left_out: Vec<usize> = left_out.into_iter().collect();
-        let left_out = (!left_out.is_empty())
-            .then(|| format!("the pad leaves out a chord of {}", bars_named(&left_out)));
+        let mut padless: Vec<usize> = (self.chords.iter())
+            .filter(|chord| chord.notes.is_empty())
+            .map(|chord| bar_of(chord.steps.start))
+            .collect();
+        padless.dedup();
+        let left_out = (!padless.is_empty())
+            .then(|| format!("the pad leaves out chords in {}", bars_named(&padless)));
         let strokes = [&self.lead, &self.comps[0], &self.comps[1], &self.bass];
         let empty = self.bars_without(strokes.into_iter().flatten().map(|stroke| stroke.step));
-        let longest = empty.into_iter().max_by_key(Vec::len);
-        let longest = longest.map_or(
+        let struck = empty.into_iter().max_by_key(Vec::len).map_or(
             "the lead, a comp or the bass strikes in every bar".into(),
             |bars| {
                 let bars = bars_named(&bars);
                 format!("the longest stretch with no lead, comp or bass struck is {bars}")
             },
         );
-        let longest = format!("in an empty room, whose drums are silent, {longest}");
-        (middle.into_iter().chain(left_out).chain([longest])).collect()
+        let bare = format!("in an empty room, whose drums are silent, {struck}");
+        (middle.into_iter().chain(left_out).chain([bare])).collect()
     }
 
-    /// What the song strikes, a line each: `chord BAR SIXTEENTH NAME LASTS`,
-    /// `PART BAR SIXTEENTH MIDI LASTS` for a note, by the 16ths it is heard for,
-    /// and `DRUM BAR SIXTEENTH`.
+    /// What the song strikes, a line each, as `lofi_desk list`'s help says. A
+    /// note lasts the 16ths it is heard for.
     pub fn listing(&self) -> Vec<String> {
         let at = |step: usize| format!("{} {}", bar_of(step), step % SIXTEENTHS_PER_BAR);
         let chords = self.chords.iter().map(|chord| {
@@ -418,8 +455,8 @@ impl WrittenSong {
             format!("{part} {at} {} {}", note.midi, note.steps.len())
         });
         let hits = WrittenPart::drums().flat_map(|(part, drum)| {
-            let struck = self.hits.iter().filter(move |hit| hit.drum == drum);
-            struck.map(move |hit| format!("{} {}", part.name(), at(hit.step)))
+            let hits = self.hits.iter().filter(move |hit| hit.drum == drum);
+            hits.map(move |hit| format!("{} {}", part.name(), at(hit.step)))
         });
         chords.chain(notes).chain(hits).collect()
     }
@@ -427,13 +464,11 @@ impl WrittenSong {
     /// The bars nothing of `struck` falls in, counted from 1, those in a row
     /// together.
     pub(super) fn bars_without(&self, struck: impl Iterator<Item = usize>) -> Vec<Vec<usize>> {
-        let struck: BTreeSet<usize> = struck.map(bar_of).collect();
-        let empty: Vec<usize> = (1..=self.form.bars())
-            .filter(|bar| !struck.contains(bar))
+        let played: BTreeSet<usize> = struck.map(bar_of).collect();
+        let empty: Vec<usize> = (1..=self.bars())
+            .filter(|bar| !played.contains(bar))
             .collect();
-        (empty.chunk_by(|a, b| a + 1 == *b))
-            .map(<[_]>::to_vec)
-            .collect()
+        in_a_row(&empty).map(<[_]>::to_vec).collect()
     }
 
     /// Every note but the drums', a part after another, each part's in the
@@ -445,12 +480,12 @@ impl WrittenSong {
     }
 
     /// The lead as the ear follows it: each note until the next.
-    fn line(&self) -> Vec<Heard> {
-        let mut line = self.sounded(WrittenPart::Lead);
-        for i in 1..line.len() {
-            line[i - 1].steps.end = line[i - 1].steps.end.min(line[i].steps.start);
+    fn melody(&self) -> Vec<Heard> {
+        let mut melody = self.sounded(WrittenPart::Lead);
+        for i in 1..melody.len() {
+            melody[i - 1].steps.end = melody[i - 1].steps.end.min(melody[i].steps.start);
         }
-        line
+        melody
     }
 
     /// `seconds` of the song, to the nearest sixteenth.
@@ -463,7 +498,7 @@ impl WrittenSong {
     pub(super) fn sounded(&self, part: WrittenPart) -> Vec<Heard> {
         // what holds a stroke the song gives no length: its part, in seconds,
         // or where that is none, its chord
-        let part_holds = match part {
+        let part_holds_s = match part {
             WrittenPart::Pad => return self.pad(),
             WrittenPart::Lead => Some(self.style.playing.lead.dur),
             WrittenPart::Comp => self.comp_parts[0].dur,
@@ -474,7 +509,7 @@ impl WrittenSong {
             }
         };
         let strokes = self.strokes(part);
-        let part_holds = part_holds.map(|seconds| self.in_sixteenths(seconds));
+        let part_holds = part_holds_s.map(|seconds| self.in_sixteenths(seconds));
         let mut out = Vec::new();
         for (i, stroke) in strokes.iter().enumerate() {
             let held = stroke.held.or(part_holds);
@@ -500,7 +535,8 @@ impl WrittenSong {
         out
     }
 
-    /// What a part's hand strikes, which for the pad and the drums is none.
+    /// `part`'s strokes: none for the pad, whose notes are in `chords`, nor for a
+    /// drum, whose strikes are in `hits`.
     pub(super) fn strokes(&self, part: WrittenPart) -> &[WrittenStroke] {
         match part {
             WrittenPart::Lead => &self.lead,
@@ -529,18 +565,14 @@ impl WrittenSong {
     }
 
     fn sixteenth_s(&self) -> f32 {
-        60.0 / self.bpm * SIXTEENTH_BEATS
+        self.beat_s() * SIXTEENTH_BEATS
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::song::tests::{changed, read};
+    use super::super::song::tests::{changed, read, song};
     use super::*;
-
-    fn song(changes: &[(&str, &str)]) -> WrittenSong {
-        read(&changed(changes))
-    }
 
     #[test]
     fn a_note_is_heard_until_it_stops() {
@@ -574,7 +606,7 @@ mod tests {
                 (10..16, 57),
             ]
         );
-        // a piano's rings until struck again or its chord ends
+        // a piano's stops where its length ends, or with none its chord
         assert_eq!(
             part(WrittenPart::Comp2)[..5],
             [
@@ -595,8 +627,9 @@ mod tests {
     /// The grid's copy of when a note starts and stops is the hands'.
     #[test]
     fn a_note_is_heard_as_the_hands_strike_it() {
-        // a guitar's or a piano's note lasts as long as its chord, an ep's as its
-        // part says, and a bass note until the next or its chord's end
+        // with no length written, a guitar's or a piano's note rings until struck
+        // again or its chord ends, an ep's as its part says, and a bass note until
+        // the next or its chord's end
         let slow = ("tempo 80", "tempo 70");
         let first = [
             ("comp guitar", "comp ep"),
@@ -657,8 +690,8 @@ mod tests {
         }
     }
 
-    /// Each rule by the note that breaks it alone, and one that comes as near
-    /// as a song may.
+    /// Strokes and chords that break a rule, each with the bars it is in, and
+    /// some that come as near as a song may.
     #[test]
     fn a_fault_names_its_bars_and_what_breaks_a_rule() {
         assert_eq!(song(&[]).faults(), [""; 0]);
@@ -679,6 +712,11 @@ mod tests {
                 "0>:9 F#2 C#3 A3",
                 "0>:9 D2 A3",
                 "bars 1, 3, 5: the comp's D2 on 0 is outside E2 to A#4",
+            ),
+            (
+                "0>:9 F#2 C#3 A3",
+                "0>:9 F#2 B4",
+                "bars 1, 3, 5: the comp's B4 on 0 is outside E2 to A#4",
             ),
             (
                 "0>:9 F#2 C#3 A3",
@@ -705,7 +743,7 @@ mod tests {
             (
                 "0 E E3 G#3 B3",
                 "0 E E3 B3",
-                "bars 2, 4, 6, 8, 10: the pad's E on 0 has 2 voices, not 3 or 4; \
+                "bars 2, 4, 6, 8, 10: voices in the pad's E on 0: 2, not 3 to 4; \
                  bars 2, 4, 6, 8, 10: the pad's E on 0 is without its third",
             ),
             (
@@ -721,7 +759,7 @@ mod tests {
             (
                 "0 E E3 G#3 B3",
                 "0 E E3 G#3 B3 E4 G#4",
-                "bars 2, 4, 6, 8, 10: the pad's E on 0 has 5 voices, not 3 or 4",
+                "bars 2, 4, 6, 8, 10: voices in the pad's E on 0: 5, not 3 to 4",
             ),
             (
                 "8 Dmaj7 C#4 D3 F#3 A3",
@@ -753,8 +791,8 @@ mod tests {
             (
                 "hats 80 40",
                 "hats 89 23",
-                "hats: 89 is not from 24 to 88, what its style plays; \
-                 hats: 23 is not from 24 to 88, what its style plays",
+                "hats on the beats: 89 is not from 24 to 88, what its style plays; \
+                 hats on the off-eighths: 23 is not from 24 to 88, what its style plays",
             ),
             (
                 "kick-late 5",
@@ -764,16 +802,34 @@ mod tests {
             (
                 "hat 120 95",
                 "hat 120 950",
-                "kit: 950 is not from 84 to 165, what its style plays",
+                "kit's hat BAND: 950 is not from 84 to 165, what its style plays",
             ),
         ] {
             assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to:?}");
         }
+        // each of the kit's is said by its own place in the line
+        let kit = song(&[(
+            "kick 110, snare 90 100, hat 120 95",
+            "kick 1, snare 2 3, hat 4 5",
+        )]);
+        let said: Vec<String> = (kit.faults().iter())
+            .filter_map(|fault| Some(fault.split_once(" is not from ")?.0.to_owned()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                "kit's kick FALL: 1",
+                "kit's snare FALL: 2",
+                "kit's snare BAND: 3",
+                "kit's hat FALL: 4",
+                "kit's hat BAND: 5",
+            ]
+        );
     }
 
     #[test]
     fn a_lead_note_may_rub_on_a_new_chord_for_half_a_beat() {
-        // an F held into bar 4's E, whose third is under it by a semitone, in
+        // an F held into bar 4's E, whose root is under it by a semitone, in
         // another octave
         let held = |held: &str| {
             let to = format!("13:{held} F5");
@@ -801,14 +857,14 @@ mod tests {
         ]);
         assert_eq!(again.faults(), [""; 0]);
         // and a rub goes on through each time it is struck
-        let on = song(&[
+        let restruck = song(&[
             ("pad 2: 0 E", "pad 2: 0 E E3 G#3 B3 | 2 E"),
             ("13 Cb5", "13:6 F5"),
             ("2--:4 A4", "4--:4 A4"),
             ("lead 7-8 = 3", ""),
         ]);
         assert_eq!(
-            on.faults(),
+            restruck.faults(),
             ["bar 4: the lead's F5, held into the E, rubs on it for 3 sixteenths, not 2 at most"]
         );
         // but not through a stretch between that has no chord
@@ -845,7 +901,10 @@ mod tests {
         // the lead: C#5 on 0 for 3, on 3 for 3, A4 on 6 for 6, B4 on 13
         assert_eq!(over("0 A3 A#4 | 12 A4"), [""; 0]);
         for (strikes, fault) in [
-            ("3 C#5", "bar 3: the comp's C#5 on 3 is outside E2 to A#4"),
+            (
+                "3 C#5",
+                "bar 3: the comp's C#5 on 3 is struck at or over the lead's C#5, sounding then",
+            ),
             (
                 "6 A4",
                 "bar 3: the comp's A4 on 6 is struck at or over the lead's A4, sounding then",
@@ -876,11 +935,11 @@ mod tests {
         assert_eq!(bars(["--", "--", "+", "++"]), [""; 0]);
         assert_eq!(
             bars(["--", "--", "--", ""]),
-            ["3 of the lead's 4 strokes are marked `--`: mark fewer"]
+            ["strokes of the lead marked `--`: 3 of 4, over half: mark fewer"]
         );
         assert_eq!(
             bars(["+", "+", "++", ""]),
-            ["3 of the lead's 4 strokes are marked `+` or `++`: mark fewer"]
+            ["strokes of the lead marked `+` or `++`: 3 of 4, over half: mark fewer"]
         );
         // both chairs' strokes are one comp's: 12 of 27, then 18
         let faint = [
@@ -890,30 +949,30 @@ mod tests {
         assert_eq!(song(&faint[1..]).faults(), [""; 0]);
         assert_eq!(
             song(&faint).faults(),
-            ["18 of the comp's 27 strokes are marked `--`: mark fewer"]
+            ["strokes of the comp and comp2 marked `--`: 18 of 27, over half: mark fewer"]
         );
         assert_eq!(
             song(&[("0:6 F#1 | 10:4 D2", "0+:6 F#1 | 10+:4 D2")]).faults(),
-            ["16 of the bass's 16 strokes are marked `+` or `++`: mark fewer"]
+            ["strokes of the bass marked `+` or `++`: 16 of 16, over half: mark fewer"]
         );
         for (from, to, faults) in [
             ("snare 3: 4 12", "snare 3: 4-- 12--", ""),
             (
                 "snare 3: 4 12",
                 "snare 3: 4+ 12++",
-                "16 of the snare's 16 strokes are marked `+` or `++`: mark fewer",
+                "strokes of the snare marked `+` or `++`: 16 of 16, over half: mark fewer",
             ),
             (
                 "kick 4: 0 7 10++",
                 "kick 4: 0+ 7+ 10++",
-                "12 of the kick's 20 strokes are marked `+` or `++`: mark fewer",
+                "strokes of the kick marked `+` or `++`: 12 of 20, over half: mark fewer",
             ),
             // an open hat is one of the hats' strokes, so it may be the one accent
             ("open 4: 14", "open 4: 14+", ""),
             (
                 "hat 4: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 15--",
                 "hat 4: 0+ 1+ 2+ 3+ 4+ 5+ 6+ 7+ 8+ 9+ 10+ 11+ 12+ 13+",
-                "56 of the hat's 89 strokes are marked `+` or `++`: mark fewer",
+                "strokes of the hat and open marked `+` or `++`: 56 of 89, over half: mark fewer",
             ),
         ] {
             assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to}");
@@ -926,18 +985,18 @@ mod tests {
         assert_eq!(
             song(&[]).clashes(),
             [
-                "bars 4, 8: the lead's A4 on 2 is a semitone from the pad's G#3, struck on 0, \
+                "bars 4, 8: the lead's A4 on 2 clashes with the pad's G#3, struck on 0, \
                  for 4 sixteenths",
-                "bar 4: the lead's A4 on 2 is a semitone from the comp's G#3, struck on 0, \
+                "bar 4: the lead's A4 on 2 clashes with the comp's G#3, struck on 0, \
                  for 4 sixteenths",
                 // the second comp's bar 7, F#m to Dmaj7, over the E
-                "bars 8, 10: the comp2's A3 on 0 is a semitone from the pad's G#3, struck on 0, \
+                "bars 8, 10: the comp2's A3 on 0 clashes with the pad's G#3, struck on 0, \
                  for 6 sixteenths",
-                "bars 8, 10: the comp2's A3 on 12 is a semitone from the pad's G#3, struck on 0, \
+                "bars 8, 10: the comp2's A3 on 12 clashes with the pad's G#3, struck on 0, \
                  for 4 sixteenths",
             ]
         );
-        let one_comp = "bars 2, 4, 6: the comp's C4 on 6 is a semitone from the comp's B3, struck \
+        let one_comp = "bars 2, 4, 6: the comp's C4 on 6 clashes with the comp's B3, struck \
                         on 6, for 6 sixteenths";
         let struck = song(&[("6 B3", "6 B3 C4")]).clashes();
         assert!(struck.contains(&one_comp.to_owned()), "{struck:#?}");
@@ -945,26 +1004,26 @@ mod tests {
         let far = song(&[("13 Cb5", "13:3 F4"), ("10:4 D2", "10:6 E1")]).clashes();
         assert!(!far.concat().contains("the bass's"), "{far:#?}");
         // held under the bars after its own, the next bass note gone
-        let under = song(&[
+        let held_under = song(&[
             ("10:4 D2", "10:40 E1"),
             ("bass 4-10 = 3\n", ""),
             ("0:4 C#4", "0:4 F3"),
         ]);
-        let what = "bar 5: the comp's F3 on 0 is a semitone from the bass's E1, struck on 10 2 bars \
+        let what = "bar 5: the comp's F3 on 0 clashes with the bass's E1, struck on 10, 2 bars \
                     before, for 4 sixteenths";
-        let under = under.clashes();
-        assert!(under.contains(&what.to_owned()), "{under:#?}");
-        // of the time the lead is loud, .8 of a 16th is left when the comp strikes
-        // at 85 to the minute, and .4 at 80
+        let found = held_under.clashes();
+        assert!(found.contains(&what.to_owned()), "{found:#?}");
+        // the lead is loud for over half a 16th past the comp's strike at 85 to
+        // the minute, and for under half at 80
         let late = |tempo: &str| {
-            let found = song(&[
+            let song = song(&[
                 ("tempo 80", tempo),
                 ("2--:4 A4", "0:12 F5"),
                 ("6 B3", "6 E4"),
             ]);
-            let what = "bar 4: the comp's E4 on 6 is a semitone from the lead's F5, struck on 0, \
+            let what = "bar 4: the comp's E4 on 6 clashes with the lead's F5, struck on 0, \
                         for 1 sixteenth";
-            found.clashes().contains(&what.to_owned())
+            song.clashes().contains(&what.to_owned())
         };
         assert!(late("tempo 85") && !late("tempo 80"));
         // held from bar 3 into the chord of bar 4
@@ -976,9 +1035,9 @@ mod tests {
         assert_eq!(
             held.clashes()[..2],
             [
-                "bar 4: the pad's E3 on 0 is a semitone from the lead's F5, struck on 13 the bar \
+                "bar 4: the pad's E3 on 0 clashes with the lead's F5, struck on 13, the bar \
                  before, for 2 sixteenths",
-                "bar 4: the comp's E3 on 0 is a semitone from the lead's F5, struck on 13 the bar \
+                "bar 4: the comp's E3 on 0 clashes with the lead's F5, struck on 13, the bar \
                  before, for 2 sixteenths",
             ]
         );
@@ -989,8 +1048,8 @@ mod tests {
         assert_eq!(
             song(&[]).habits(),
             [
-                "the comp's middle note is A3",
-                "the pad leaves out a chord of bar 12",
+                "the middle note of the comp and comp2 is A3",
+                "the pad leaves out chords in bar 12",
                 "in an empty room, whose drums are silent, the lead, a comp or the bass strikes in \
                  every bar",
             ]
@@ -1003,16 +1062,23 @@ mod tests {
             ])
             .habits(),
             [
-                "the comp's middle note is G#3",
-                "the pad leaves out a chord of bars 1, 3, 5, 7, 9, 11",
+                "the middle note of the comp and comp2 is G#3",
+                "the pad leaves out chords in bars 1, 3, 5, 7, 9, 11",
                 "in an empty room, whose drums are silent, the longest stretch with no lead, comp \
                  or bass struck is bars 11-12",
             ]
         );
+        let one_comp = song(&[
+            ("comp2 piano\n", ""),
+            ("comp2 7:", "comp 7:"),
+            ("comp2 8-12 = 7", "comp 8-12 = 7"),
+        ]);
+        assert_eq!(one_comp.faults(), [""; 0]);
+        assert_eq!(one_comp.habits()[0], "the middle note of the comp is A3");
     }
 
     #[test]
-    fn a_note_is_listed_by_its_bar() {
+    fn what_a_song_strikes_is_listed_by_its_bar() {
         let listing = song(&[]).listing();
         let of = |part: &str| -> Vec<&String> {
             (listing.iter())
