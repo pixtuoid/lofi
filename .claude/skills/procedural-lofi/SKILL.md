@@ -225,8 +225,9 @@ python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
 $J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS
 python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
 ```
-DIR's `base` and `cand` are links into the take store. A sitting that says one is no directory needs its takes,
-which the store has dropped, rendered again, at the commit DIR's name gives that side (`ab-BASE-CAND`):
+`ab.sh`'s batch is `OUT/ab-BASE-CAND`, whose `base` and `cand` are links into the take store. Where a sitting on it
+says that one `is not a directory`, the store has dropped its takes: render them again, at the commit the batch's
+name gives that side:
 ```bash
 python3 -I $S/judge/takestore.py run $S/study/render.sh TREE COMMIT judge
 ```

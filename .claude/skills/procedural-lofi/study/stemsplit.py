@@ -29,8 +29,8 @@ SOURCES = (HERE / "separate.py", SKILL / "venvs" / "split" / "uv.lock")
 # a measure records the ID its stems came from
 ID = identity(SOURCES)
 # a track's stems, by its audio's sha256 under the split's ID, so a checkout
-# reads only stems split its own way. A reference's nothing drops; a take's, which
-# a take that renders as it did at another commit reads, the take store does
+# reads only stems split its own way. Nothing drops a reference's. The take store
+# drops a take's, which until then serve any take that renders to the same bytes
 REFERENCE_STEMS = Path.home() / ".cache" / "lofi-stems" / ID
 TAKE_STEMS = takestore.ROOT / f"stems-{ID}"
 # what `split.py` writes into the directory it is given, the one each reader
@@ -130,8 +130,9 @@ def kept(dest):
     """A directory to write a split into, moved to `dest` once it is written,
     or dropped where it fails or another run put one there first: a split
     lands whole or not at all, so a concurrent run never reads half of one."""
-    # beside `dest`, since a rename may fail across filesystems
-    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+    # beside `dest`, since a rename may fail across filesystems, and named for it,
+    # which is what keeps it in the take store (`takestore.use`)
+    with tempfile.TemporaryDirectory(dir=dest.parent, prefix=f"{dest.name}.") as tmp:
         partial = Path(tmp, dest.name)
         partial.mkdir()
         yield partial

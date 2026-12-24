@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import takestore
+from record import written
 
 LIMIT = 100_000
 
@@ -43,7 +44,7 @@ class Store(unittest.TestCase):
     def ran(self):
         """A run of another process, from its start to its end."""
         with mock.patch.dict(os.environ):
-            os.environ.pop(takestore.IN_RUN, None)
+            os.environ.pop(takestore.RUN_FILE, None)
             with takestore.run():
                 pass
 
@@ -88,15 +89,21 @@ class Store(unittest.TestCase):
             takestore.use(entry)
 
     def test_a_command_a_run_starts_is_in_it(self):
-        command = [sys.executable, "-I", takestore.__file__, "run", "sh", "-c", f'[ -n "${takestore.IN_RUN}" ] && exit 7']
+        command = [sys.executable, "-I", takestore.__file__, "run", "sh", "-c", f'[ -n "${takestore.RUN_FILE}" ] && exit 7']
         env = {**os.environ, "HOME": str(self.root)}
         self.assertEqual(subprocess.run(command, env=env).returncode, 7)
 
+    def test_the_scripts_that_start_themselves_in_a_run_tell_one_by_its_own_name(self):
+        study = Path(takestore.__file__).parent.parent / "study"
+        for script in ("ab.sh", "score.sh"):
+            self.assertIn(f'[ -n "${{{takestore.RUN_FILE}-}}" ] || exec', (study / script).read_text())
+
     def test_a_run_that_ends_drops_only_what_none_still_running_has_used(self):
         used = self.entry("renders/a", 1, share=2)
-        self.entry("renders/b", 2, share=2)
         with takestore.run():
             takestore.use(used)
+            # used since the run still going began, by one that has ended
+            os.utime(self.entry("renders/b", 2, share=2))
             self.ran()
             self.assertEqual(self.left(), ["renders/a"])
             # a script of the run's own is no run that ends
@@ -106,15 +113,35 @@ class Store(unittest.TestCase):
             self.assertEqual(self.left(), ["renders/a"])
         self.assertEqual(self.left(), [])
 
+    def test_what_a_live_run_uses_is_no_part_of_the_limit(self):
+        used = self.entry("renders/a", 1, share=2)
+        self.entry("renders/b", 2, share=0.8)
+        with takestore.run():
+            takestore.use(used)
+            self.ran()
+            self.assertEqual(self.left(), ["renders/a", "renders/b"])
+
+    def test_an_entry_a_live_run_is_still_writing_is_kept(self):
+        entry = self.root / "frames" / "a.npy"
+        entry.parent.mkdir()
+
+        def write(partial):
+            partial.write_bytes(bytes(2 * LIMIT))
+            self.ran()
+
+        with takestore.run():
+            self.assertFalse(takestore.use(entry))
+            written(entry, write)
+            self.assertEqual(self.left(), ["frames/a.npy"])
+
     def test_a_killed_runs_entries_go_as_any(self):
         killed = "import sys, os; sys.path.insert(0, sys.argv[1]); import takestore; from pathlib import Path\n"
-        killed += "takestore.ROOT = Path(sys.argv[2])\nwith takestore.run(): os._exit(9)"
+        killed += "takestore.ROOT = Path(sys.argv[2])\n"
+        killed += "with takestore.run(): takestore.use(takestore.ROOT / 'renders' / 'a') and os._exit(9)"
+        self.entry("renders/a", 1, share=2)
         judge = str(Path(takestore.__file__).parent)
         self.assertEqual(subprocess.run([sys.executable, "-I", "-c", killed, judge, str(self.root)]).returncode, 9)
         self.assertEqual(len(list(self.root.glob("*.run"))), 1)
-        entry = self.entry("renders/a", 1, share=2)
-        # used since the killed run began
-        os.utime(entry)
         self.ran()
         self.assertEqual(self.left(), [])
         self.assertEqual(list(self.root.glob("*.run")), [])

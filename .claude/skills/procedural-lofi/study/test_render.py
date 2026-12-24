@@ -14,7 +14,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "judge"))
-from takestore import IN_RUN, LIMIT_BYTES
+from takestore import LIMIT_BYTES, ROOT, RUN_FILE
 
 RENDER = HERE / "render.sh"
 AB = HERE / "ab.sh"
@@ -101,7 +101,10 @@ class Tree(unittest.TestCase):
 class Render(Tree):
     def setUp(self):
         super().setUp()
-        self.env |= {IN_RUN: "1"}
+        # in a run that goes on, so what starts is the script itself
+        store = self.root / "home" / ROOT.relative_to(Path.home())
+        store.mkdir(parents=True)
+        self.env |= {RUN_FILE: str(store / "a.run")}
 
     def started(self):
         args = ["bash", RENDER, self.tree, "HEAD", "judge"]

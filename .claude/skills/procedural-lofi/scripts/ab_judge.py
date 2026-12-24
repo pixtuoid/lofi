@@ -50,8 +50,6 @@ of its toolkit, fadtk:
 """
 
 import argparse
-import contextlib
-import fcntl
 import hashlib
 import json
 import sys
@@ -87,6 +85,7 @@ from record import (
     SUMMARY,
     batch_key,
     environment,
+    locked,
     summary,
     verdict_key,
     written,
@@ -191,16 +190,6 @@ def frames_file(x, sr, lufs):
 
 def lock_file(caches, manifest_sha):
     return caches / f"{manifest_sha}.lock"
-
-
-@contextlib.contextmanager
-def locked(path):
-    """An exclusive lock on `path`, which a process holds until it closes the
-    file or exits (https://man7.org/linux/man-pages/man2/flock.2.html), so a
-    judge killed mid-build leaves none behind."""
-    with path.open("a") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        yield
 
 
 class Fad:

@@ -22,64 +22,62 @@ import sys
 import tempfile
 from pathlib import Path
 
-# ROOT/KIND/ENTRY, beside `_locked`'s file and each run's. An entry's mtime is
-# its last `use`, as ccache's is
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from record import locked
+
+# ROOT/KIND/ENTRY, beside each run's file and the one all lock. An entry's mtime
+# is its last `use`, as ccache's is
 # (https://github.com/ccache/ccache/blob/v4.14.4/doc/manual.adoc, "Automatic
 # cleanup")
 ROOT = Path.home() / ".cache" / "lofi-takes"
-# enough that a base is still here when its next candidate is judged
+# enough that a base is still here when its next candidate is judged. What live
+# runs use comes on top, since they still write it as another weighs the rest
 LIMIT_BYTES = 40 * 10**9
-# set in the environment of all a run starts, its scripts' too
-IN_RUN = "TAKE_RUN"
-
-
-@contextlib.contextmanager
-def _locked():
-    """No other process is in here meanwhile."""
-    ROOT.mkdir(parents=True, exist_ok=True)
-    with (ROOT / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+# names the run's file to all a run starts, its scripts too
+RUN_FILE = "TAKE_RUN"
 
 
 @contextlib.contextmanager
 def run():
-    """A run, or a part of the one it is in: what it has used (`use`) no other
-    drops until it ends, and then it drops the least recently used entries past
-    `LIMIT_BYTES`, of those no run still going may have used."""
-    if IN_RUN in os.environ:
+    """A run, or a part of the one it is in: until it ends no other drops what it
+    uses (`use`), and then it drops the least recently used entries past
+    `LIMIT_BYTES`, but for what a run still going uses."""
+    if RUN_FILE in os.environ:
         yield
         return
-    # locked for as long as it lives, so a killed run's file is told from a live
-    # one's, as Nix's garbage collector tells them
-    # (https://github.com/NixOS/nix/blob/81cffc5dd1b55151731b6733de8f933012ed7ace/src/libstore/gc.cc#L209-L216)
-    with _locked():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    # lists what the run uses, and is locked for as long as it lives, so a killed
+    # run's is told from a live one's, as Nix's garbage collector has it
+    # (https://github.com/NixOS/nix/blob/81cffc5dd1b55151731b6733de8f933012ed7ace/src/libstore/gc.cc#L179-L230)
+    with locked(ROOT / "lock"):
         file = tempfile.NamedTemporaryFile(dir=ROOT, suffix=".run")
         fcntl.flock(file, fcntl.LOCK_EX)
-    os.environ[IN_RUN] = "1"
+    os.environ[RUN_FILE] = file.name
     try:
         yield
     finally:
-        del os.environ[IN_RUN]
+        del os.environ[RUN_FILE]
         file.close()
         # a warning, as cargo's is
         # (https://github.com/rust-lang/cargo/blob/75508e48b607/src/workspace/gc.rs#L63-L73),
         # since the run did what it was for: a build a killed run left behind
         # can take away a file as this reads it
         try:
-            with _locked():
-                _drop(min(_began(), default=float("inf")))
+            with locked(ROOT / "lock"):
+                _drop(set(_in_use()))
         except OSError as e:
             print(f"takestore.py: nothing more dropped from {ROOT}: {e}", file=sys.stderr)
 
 
 def use(entry):
-    """Whether there is an `entry`, whose last use is then now, so it stays
-    until this run ends."""
-    if IN_RUN not in os.environ:
+    """Whether there is an `entry`, which this run uses from now on, or makes if
+    there is none: until the run ends it stays, and so does a partial one, whose
+    name holds the entry's."""
+    if (run_file := os.environ.get(RUN_FILE)) is None:
         raise RuntimeError(f"no run to keep {entry} for")
-    # locked, or a run dropping meanwhile could have read its last use before
-    with _locked():
+    with locked(ROOT / "lock"):
+        with open(run_file, "a") as used:
+            used.write(f"{entry.name}\n")
         try:
             os.utime(entry)
         except FileNotFoundError:
@@ -87,30 +85,30 @@ def use(entry):
     return True
 
 
-def _began():
-    """When each run still going began, its file's mtime."""
+def _in_use():
+    """The names of the entries each run still going uses."""
     for path in ROOT.glob("*.run"):
         with path.open() as file:
             try:
                 fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                yield path.stat().st_mtime_ns
+                yield from file.read().splitlines()
             else:
                 path.unlink()
 
 
-def _drop(before):
-    """Drops the least recently used of the entries last used before `before`,
-    until those left hold `LIMIT_BYTES`."""
+def _drop(in_use):
+    """Drops the least recently used entries until those left hold
+    `LIMIT_BYTES`, the ones `in_use` names aside."""
     # out of its name first, so an entry a killed run had half deleted is never
     # read as whole
     dropped = ROOT / "dropped"
     shutil.rmtree(dropped, ignore_errors=True)
-    used = sorted((entry.stat().st_mtime_ns, entry) for entry in ROOT.glob("*/*"))
-    entries = [(entry, _size(entry)) for at, entry in used if at < before]
-    over = sum(size for _, size in entries) - LIMIT_BYTES
+    unused = [entry for entry in ROOT.glob("*/*") if not any(name in entry.name for name in in_use)]
+    entries = sorted((entry.stat().st_mtime_ns, _size(entry), entry) for entry in unused)
+    over = sum(size for _, size, _ in entries) - LIMIT_BYTES
     dropped.mkdir()
-    for i, (entry, size) in enumerate(entries):
+    for i, (_, size, entry) in enumerate(entries):
         if over <= 0:
             break
         entry.rename(dropped / str(i))

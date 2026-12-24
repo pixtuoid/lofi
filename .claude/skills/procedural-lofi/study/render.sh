@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Renders BATCH, a `lofi_audition --batch`, at COMMIT of TREE's repository,
-# once on this machine, and prints its takes' directory in the take store, which
-# keeps them until the run this is part of ends (`takestore.py`). It builds the
-# commit's own files, as `git archive` writes them, so what renders is the
-# commit whatever TREE holds; a render that stopped short is never read as one.
+# unless the take store still holds that render, and prints its takes' directory
+# there, which the store can drop once the run this is part of ends
+# (`takestore.py`). It builds the commit's own files, as `git archive` writes
+# them, so what renders is the commit whatever TREE holds; a render that stopped
+# short is never read as one.
 #
 #   takestore.py run render.sh TREE COMMIT BATCH
 set -euo pipefail
