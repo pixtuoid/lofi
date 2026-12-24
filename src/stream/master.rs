@@ -16,8 +16,8 @@ pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 /// but the comp's at Empty, the lead's at the working tiers, and the pad's and
 /// drums' there to LOFI-BIBLE.md §3's stem shares. They say how a lane's level
 /// moves with the intensity. How loud a style sounds the lane is its recipe's
-/// [`Gains`](crate::synth::Gains), or the level each of the crackle's pops
-/// ([`crackle_pop`](crate::synth::crackle_pop)) draws.
+/// [`Gains`](crate::synth::Gains), or the crackle's
+/// [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
 fn tier_gains(lane: Lane) -> [f32; 3] {
     match lane {
         // the bed of an empty room, and under the beat at the working tiers
@@ -31,8 +31,7 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
         // intensity
         Lane::Comp => [0.40, 0.60, 0.70],
         Lane::Drums => [0.0, 0.65, 0.80],
-        // far past the Phase-0 ratification: at its ratified level the crackle
-        // was inaudible
+        // the gains each style's `pop_peak_db` is set at
         Lane::Texture => [0.78, 0.84, 0.78],
         // never 0, and rising where the pad's falls: the lane must hold up
         // once the drums and pixtuoid's typing enter and the comp gets louder

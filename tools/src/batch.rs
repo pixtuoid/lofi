@@ -201,7 +201,7 @@ const LANE_SEED: u64 = 9;
 /// The loudest gated level at which every lane's solo take, both styles and
 /// the seeds `lofi_measure --pins` reads it over, keeps its peak under full
 /// scale, rounded down.
-pub const SOLO_SAFE_LUFS: f64 = -28.3;
+pub const SOLO_SAFE_LUFS: f64 = -33.6;
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a stream or a loop, it starts and ends mid-waveform, and the click

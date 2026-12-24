@@ -117,7 +117,10 @@ mod tests {
     fn every_buffer_is_finite() {
         let mut rng = NoiseStream::new(9);
         for (name, buf) in [
-            ("texture", crackle(60.0, &mut rng)),
+            (
+                "texture",
+                crackle(60.0, crate::style::HIPHOP.sound.pop_peak_db, &mut rng),
+            ),
             ("pad", stem_pad()),
             ("sparkle", stem_sparkle()),
             ("comp", stem_comp()),
