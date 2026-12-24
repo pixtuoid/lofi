@@ -105,8 +105,9 @@ const HIPHOP_COMP: Spread = Spread {
     span: 0.30,
 };
 
-/// What a drum's marks are worth: `--` is a ghost note, inside LOFI-BIBLE §2's 25
-/// to 50%, and `++` an accent (opinion).
+/// What a drum's marks are worth: `--` is a ghost note, which a third of
+/// hiphop's snare puts inside LOFI-BIBLE §2's 25 to 50% of full velocity, and
+/// `++` an accent (opinion).
 const MARKS: [f32; 2] = [1.0 / 3.0, 1.2];
 
 pub(crate) static HIPHOP: Style = Style {

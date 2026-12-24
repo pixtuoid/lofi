@@ -546,5 +546,5 @@ mod tests {
         assert_golden(words(&read(SONG).strike(0)), STRUCK_GOLDEN);
     }
 
-    const STRUCK_GOLDEN: u64 = 0x5c40_5ca3_a3a7_e57d;
+    const STRUCK_GOLDEN: u64 = 0x40f4_2f0b_45f0_ea28;
 }

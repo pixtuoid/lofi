@@ -497,7 +497,7 @@ impl<'t> Page<'t> {
     fn song(&mut self, style: &'static Style) -> Option<WrittenSong> {
         let playing = &style.playing;
         let key = self.word("key", key);
-        // no number is refused for lying outside what its style draws: a style
+        // no number is refused for lying outside what its style plays: a style
         // fitted again would refuse a song that read before
         let bpm = self.word("tempo", |says| over_zero(says, 1.0));
         let swing = self.word("swing", swing);
@@ -1103,7 +1103,7 @@ pad 3-11 = 1     // a loop: the copy runs over what it has just written
 pad 12: 0 F#m    // the chord alone, with no pad
 
 hat 3: 0 2 4 6 8 10 12 14
-hat 4: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 15
+hat 4: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 15--
 hat 5-10 = 3
 open 4: 14
 snare 3: 4 12

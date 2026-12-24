@@ -46,10 +46,15 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 /// over a tone of (opinion, the song writers').
 const MOST_RUBBED: usize = 2;
 
+/// Some leans, and how a file marks them.
+type Marks = (RangeInclusive<i8>, &'static str);
+
 /// The leans that move a part and not a stroke of it, once over half its strokes
-/// have them (opinion), and how a file marks them. `-` isn't among them: it
-/// leaves a lead as soft as a seed's may be.
-const MOVE_A_PART: [(RangeInclusive<i8>, &str); 2] = [(1..=2, "`+` or `++`"), (-2..=-2, "`--`")];
+/// have them (opinion). `-` isn't among them: it leaves a lead as soft as a
+/// seed's may be.
+const LOUD: Marks = (1..=2, "`+` or `++`");
+/// A drum's aren't held to it: most of a snare's strokes may be ghosts.
+const FAINT: Marks = (-2..=-2, "`--`");
 
 /// The semitones past which two notes are too far apart to clash (opinion).
 const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
@@ -130,16 +135,15 @@ impl WrittenSong {
         self.pad_misvoiced(&mut found);
         self.lead_rubbed(&mut found);
         self.comp_over_the_lead(&mut found);
-        (self.undrawn().chain(self.unplayed()))
+        (self.unlike_its_style().chain(self.unplayed()))
             .chain(found.lines())
             .chain(self.marked_through())
             .collect()
     }
 
-    /// The header's tempo, 8th swing and drums' numbers outside what a seed draws
-    /// in the style, as a slipped digit is. No style draws a 16th swing, so none is
-    /// held to a range.
-    pub(super) fn undrawn(&self) -> impl Iterator<Item = String> {
+    /// The header's tempo, 8th swing and drums' numbers outside what its style
+    /// plays, as a slipped digit is. No style gives a 16th swing a range.
+    pub(super) fn unlike_its_style(&self) -> impl Iterator<Item = String> {
         let (playing, touch) = (&self.style.playing, &self.touch);
         let swing = match touch.swing {
             Swing::Eighths(first) => Some(first),
@@ -156,7 +160,7 @@ impl WrittenSong {
                 let said = to_a_tenth(said * per);
                 let [low, high] = [spread.base, spread.hi()].map(|end| (end * per).round());
                 (!(low..=high).contains(&said)).then(|| {
-                    format!("{word}: {said} is not from {low} to {high}, what its style draws")
+                    format!("{word}: {said} is not from {low} to {high}, what its style plays")
                 })
             },
         )
@@ -296,23 +300,30 @@ impl WrittenSong {
     /// Parts marked harder, or as softly as can be, through more than half of
     /// their strokes.
     fn marked_through(&self) -> impl Iterator<Item = String> {
-        let leans = |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
-        let parts = [
-            (WrittenPart::Lead.name(), leans(&self.lead)),
-            (WrittenPart::Comp.name(), leans(&self.comps.concat())),
-            (WrittenPart::Bass.name(), leans(&self.bass)),
-        ];
-        parts.into_iter().flat_map(|(part, leans)| {
-            MOVE_A_PART.into_iter().filter_map(move |(moves, marks)| {
-                let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
-                let count = leans.len();
-                (marked * 2 > count).then(|| {
-                    format!(
-                        "{marked} of the {part}'s {count} strokes are marked {marks}: mark fewer"
-                    )
-                })
+        let through = |part: WrittenPart, leans: &[i8], (moves, marks): Marks| {
+            let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
+            let (part, count) = (part.name(), leans.len());
+            (marked * 2 > count).then(|| {
+                format!("{marked} of the {part}'s {count} strokes are marked {marks}: mark fewer")
             })
-        })
+        };
+        let leans = |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
+        let notes = [
+            (WrittenPart::Lead, leans(&self.lead)),
+            (WrittenPart::Comp, leans(&self.comps.concat())),
+            (WrittenPart::Bass, leans(&self.bass)),
+        ];
+        let drums = WrittenPart::drums().filter_map(move |(part, drum)| {
+            let struck = self.hits.iter().filter(|hit| hit.drum == drum);
+            through(part, &struck.map(|hit| hit.lean).collect::<Vec<_>>(), LOUD)
+        });
+        (notes.into_iter())
+            .flat_map(move |(part, leans)| {
+                [LOUD, FAINT]
+                    .into_iter()
+                    .filter_map(move |marks| through(part, &leans, marks))
+            })
+            .chain(drums)
     }
 
     /// Notes a semitone apart, or one and up to two octaves, that sound
@@ -625,31 +636,31 @@ mod tests {
             (
                 "tempo 80",
                 "tempo 61",
-                "tempo: 61 is not from 62 to 85, what its style draws",
+                "tempo: 61 is not from 62 to 85, what its style plays",
             ),
             ("8th 55", "none", ""),
             ("8th 55", "8th 64", ""),
             (
                 "8th 55",
                 "8th 64.1",
-                "swing: 64.1 is not from 52 to 64, what its style draws",
+                "swing: 64.1 is not from 52 to 64, what its style plays",
             ),
             ("8th 55", "16th 66", ""),
             (
                 "hats 80 40",
                 "hats 89 23",
-                "hats: 89 is not from 24 to 88, what its style draws; \
-                 hats: 23 is not from 24 to 88, what its style draws",
+                "hats: 89 is not from 24 to 88, what its style plays; \
+                 hats: 23 is not from 24 to 88, what its style plays",
             ),
             (
                 "kick-late 5",
                 "kick-late 14",
-                "kick-late: 14 is not from 0 to 13, what its style draws",
+                "kick-late: 14 is not from 0 to 13, what its style plays",
             ),
             (
                 "hat 120 95",
                 "hat 120 950",
-                "kit: 950 is not from 84 to 165, what its style draws",
+                "kit: 950 is not from 84 to 165, what its style plays",
             ),
         ] {
             assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to:?}");
@@ -748,6 +759,12 @@ mod tests {
         assert_eq!(
             song(&[("0:6 F#1 | 10:4 D2", "0+:6 F#1 | 10+:4 D2")]).faults(),
             ["16 of the bass's 16 strokes are marked `+` or `++`: mark fewer"]
+        );
+        let snare = |marked| song(&[("snare 3: 4 12", marked)]).faults();
+        assert_eq!(snare("snare 3: 4-- 12--"), [""; 0]);
+        assert_eq!(
+            snare("snare 3: 4+ 12++"),
+            ["16 of the snare's 16 strokes are marked `+` or `++`: mark fewer"]
         );
     }
 

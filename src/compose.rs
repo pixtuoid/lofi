@@ -379,8 +379,9 @@ pub(crate) struct Playing {
 /// draft.
 pub(crate) struct Writing {
     /// The instruments a seed's leads play, of those [`Playing`] has, each with
-    /// its weight, and its comps.
+    /// its weight.
     pub(crate) leads: &'static [(Instrument, u32)],
+    /// Those its comps play, the same way.
     pub(crate) comps: &'static [(Instrument, u32)],
     pub(crate) harmony: HarmonyStyle,
     pub(crate) drums: GrooveChances,
@@ -1069,7 +1070,7 @@ fn comp(rng: &mut NoiseStream, spans: &[Span], part: CompPart, p: f32, beat_s: f
     out
 }
 
-/// What `seed` draws of a song in `style` before a note of it is chosen, its
+/// What a seed draws of a style's song before a note of it is chosen, its
 /// drums and its form aside.
 struct Drawn {
     harmony: Harmony,
