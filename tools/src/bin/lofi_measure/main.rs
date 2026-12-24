@@ -698,7 +698,7 @@ mod tests {
         let mut frames = vec![Frame::default(); 10 * SAMPLE_RATE as usize];
         let mut stems = Stems::default();
         stems.render(
-            &mut audition::perform(take.run(), take.controls()),
+            &mut audition::performance(take.run(), take.controls()),
             &mut frames,
         );
         let mix = Transform::of(&fold(&frames));
