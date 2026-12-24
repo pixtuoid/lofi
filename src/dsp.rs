@@ -436,11 +436,11 @@ pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
     bandpass(buf, 0.0, cutoff_hz)
 }
 
-/// One band of a spectral envelope: its share of the power, as
-/// [`band_energy_share`] measures it, from `lo_hz` up to `hi_hz`.
+/// One band of a spectral envelope, from `lo_hz` up to `hi_hz`, and its share
+/// of the power, weighed against the other bands'.
 ///
-/// A loop weighs its bands' shares against each other: 0.2 and 0.1 play two
-/// thirds and one third of its power.
+/// In a [`shaped_noise_loop`], 0.2 and 0.1 play two thirds and one third of the
+/// power. Shares that sum to 1 play as [`band_energy_share`] measures them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {
     lo_hz: f32,
@@ -449,7 +449,8 @@ pub struct Band {
 }
 
 impl Band {
-    /// The band from `lo_hz` up to `hi_hz` holding `share` of the power.
+    /// The band from `lo_hz` up to `hi_hz`, whose `share` of the power is
+    /// weighed against the other bands'.
     ///
     /// # Panics
     ///
@@ -484,7 +485,7 @@ impl Band {
         self.hi_hz
     }
 
-    /// The band's share of the power, a fraction.
+    /// The band's share of the power, weighed against the other bands'.
     #[must_use]
     pub const fn share(self) -> f32 {
         self.share
@@ -500,12 +501,14 @@ const EDGE_SMOOTHING_HZ: f32 = 201.0 * SAMPLE_RATE as f32 / (1 << 19) as f32;
 /// by their shares.
 ///
 /// It repeats without a click, and its loudest sample is at 1.0. The loop's
-/// frequencies lie `SAMPLE_RATE / n_pow2` Hz apart. A band that none of them
-/// falls in plays nothing, and a loop left with no band to play is all zeros.
-/// Where they lie closer than a few Hz, the steps between bands are smoothed
-/// over that much, so a narrower band spreads into its neighbours. Where two
-/// bands overlap, the later one holds, and the earlier loses the share it had
-/// there.
+/// frequencies lie `SAMPLE_RATE / n_pow2` Hz apart, up to half of
+/// `SAMPLE_RATE`. A band that none of them falls in plays nothing, and a loop
+/// left with no band to play is all zeros. Where two bands overlap, the later
+/// one holds, and the earlier loses the share it had there.
+///
+/// The steps between bands are smoothed over about 17 Hz, or 32 Hz in a loop of
+/// 4096 samples, and not at all in a shorter one. So a band that no other
+/// touches needs to be about 100 Hz wide to play nearly its whole share.
 ///
 /// ```
 /// use pixtuoid_lofi::dsp::{Band, NoiseStream, band_energy_share, shaped_noise_loop};
@@ -534,7 +537,9 @@ pub fn shaped_noise_loop(n_pow2: usize, bands: &[Band], rng: &mut NoiseStream) -
     // per-bin amplitude gain: sqrt(band power share / band bin count)
     let mut gain = vec![0.0f32; n_pow2];
     for band in bands {
-        let bins = ((band.hi_hz - band.lo_hz) / hz_per_bin).max(1.0);
+        // the bins it has: none lies past half the rate, however far it reaches
+        let hi_hz = band.hi_hz.min(SAMPLE_RATE as f32 / 2.0);
+        let bins = ((hi_hz - band.lo_hz) / hz_per_bin).max(1.0);
         let g = (band.share / bins).sqrt();
         for (k, gk) in gain.iter_mut().enumerate() {
             let f = bin_freq(k, n_pow2, hz_per_bin);
@@ -969,10 +974,24 @@ mod tests {
                 Band::new(2000.0, 8000.0, high_share),
             ]
         };
-        assert_eq!(play(&of(0.25, 0.125)), play(&of(1.0, 0.5)));
+        // powers of two, whose scaling is exact, down to a loop under -200 dBFS
+        for scale in [0.25, 0.5f32.powi(80)] {
+            assert_eq!(play(&of(scale, scale / 2.0)), play(&of(1.0, 0.5)));
+        }
         let [low, high] = of(0.5, 0.5);
         let under = Band::new(1000.0, 4000.0, 0.01);
         assert_eq!(play(&[under, low, high]), play(&[low, high]));
+    }
+
+    #[test]
+    fn a_band_that_reaches_past_the_loops_highest_frequency_plays_its_whole_share() {
+        let nyquist = SAMPLE_RATE as f32 / 2.0;
+        for hi_hz in [nyquist, 2.0 * nyquist, f32::INFINITY] {
+            let bands = [Band::new(100.0, 8000.0, 0.5), Band::new(8000.0, hi_hz, 0.5)];
+            let wash = shaped_noise_loop(1 << 12, &bands, &mut NoiseStream::new(7));
+            let share = band_energy_share(&wash, 8000.0, hi_hz);
+            assert!((share - 0.5).abs() < 0.05, "{share} up to {hi_hz} Hz");
+        }
     }
 
     /// An offset, a tone and an alternation at Nyquist, of known powers.
