@@ -374,7 +374,7 @@ pub(crate) struct Playing {
     /// it: a seed draws one a song, rounded, and the desk holds a written song's
     /// to it, as it does its kit.
     pub(crate) bpm: Spread,
-    /// The spread its songs' kits are drawn over.
+    /// The kits its songs play on, drawn or written.
     pub(crate) kit: Kit<Spread>,
 }
 

@@ -1069,8 +1069,9 @@ bass 4-10 = 3
         }
     }
 
-    /// A score in `style` that plays every part, for a test that asks no more of
-    /// it: not one of the style's own songs, which may leave any out.
+    /// A score in `style` that plays every part, a written one's comps hiphop's,
+    /// for a test that asks no more of it: not one of the style's own songs, which
+    /// may leave any out.
     pub(crate) fn test_score(style: &'static Style) -> Score {
         match &style.songs {
             Songs::Written { .. } => WrittenSong {
@@ -1252,7 +1253,7 @@ bass 4-10 = 3
     /// A style's spreads are fitted to its playlist again and again, so no number
     /// is refused for lying outside them.
     #[test]
-    fn a_song_may_play_what_its_style_never_draws() {
+    fn a_song_reads_outside_what_its_style_plays() {
         for (from, to) in [
             ("tempo 80", "tempo 40"),
             ("tempo 80", "tempo 180"),
