@@ -119,7 +119,7 @@ mod tests {
         for (name, buf) in [
             (
                 "texture",
-                crackle(60.0, crate::style::HIPHOP.sound.pop_db, &mut rng),
+                crackle(60.0, crate::style::HIPHOP.sound.pop_peak_db, &mut rng),
             ),
             ("pad", stem_pad()),
             ("sparkle", stem_sparkle()),

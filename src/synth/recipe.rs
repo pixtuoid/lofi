@@ -21,7 +21,7 @@ pub(crate) struct Sound {
     /// ahead of the lane's tilt and the mix's gains, set for a take's pops to
     /// peak as far under its loudness as its playlist's ticks do under their
     /// track's (LOFI-BIBLE.md §3, Texture).
-    pub(crate) pop_db: f64,
+    pub(crate) pop_peak_db: f64,
 }
 
 /// A generated pad's tone before the tape: a low-pass, then a slow swell.
@@ -96,8 +96,8 @@ pub(crate) enum Part<'a> {
         sound: &'static Sound,
     },
     /// The texture's vinyl crackle: no notes, and one sound in every style, at
-    /// its style's [`pop_db`](Sound::pop_db).
-    Crackle { pop_db: f64 },
+    /// its style's [`pop_peak_db`](Sound::pop_peak_db).
+    Crackle { pop_peak_db: f64 },
 }
 
 /// What `lane` of `score` plays in a bar its form puts in `chair`.
@@ -134,7 +134,7 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
             sound,
         },
         Lane::Texture => Part::Crackle {
-            pop_db: sound.pop_db,
+            pop_peak_db: sound.pop_peak_db,
         },
     }
 }
@@ -271,7 +271,9 @@ mod tests {
                     (Part::Chords { sound, .. }, Part::Chords { sound: its, .. }) => {
                         std::ptr::eq(*sound, *its)
                     }
-                    (Part::Crackle { pop_db }, Part::Crackle { pop_db: its }) => pop_db == its,
+                    (Part::Crackle { pop_peak_db }, Part::Crackle { pop_peak_db: its }) => {
+                        pop_peak_db == its
+                    }
                     _ => false,
                 };
                 assert!(

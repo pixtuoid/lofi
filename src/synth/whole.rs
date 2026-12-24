@@ -31,20 +31,20 @@ const POP_HZ: (f32, f32) = (1200.0, 5000.0);
 /// The order of a pop's low-pass, a Butterworth (opinion).
 const POP_ORDER: usize = 2;
 
-/// How fast a pop falls, a second, as the references' ticks do (LOFI-BIBLE.md
-/// §3, Texture).
+/// How fast a pop falls, a second, as the hiphop references' ticks do
+/// (LOFI-BIBLE.md §3, Texture).
 const POP_DECAY: f64 = 800.0;
 
 /// How long a pop runs, long enough to fall silent (opinion).
 const POP_S: f32 = 0.007;
 
-/// One vinyl-crackle pop at `sr`, its level drawn about
-/// [`pop_db`](super::Sound::pop_db). Its noise is a stream of its own, so a pop
-/// draws as much from `rng` at every rate.
-pub(crate) fn crackle_pop(rng: &mut NoiseStream, pop_db: f64, sr: u32) -> Vec<f32> {
+/// One vinyl-crackle pop at `sr`, its peak drawn about
+/// [`pop_peak_db`](super::Sound::pop_peak_db). Its noise is a stream of its
+/// own, so a pop draws as much from `rng` at every rate.
+pub(crate) fn crackle_pop(rng: &mut NoiseStream, pop_peak_db: f64, sr: u32) -> Vec<f32> {
     let (lo, hi) = POP_HZ;
     let corner = lo * (hi / lo).powf(rng.unit());
-    let level = gain_of_db(pop_db + POP_PEAK_SD_DB * f64::from(rng.norm()));
+    let level = gain_of_db(pop_peak_db + POP_PEAK_SD_DB * f64::from(rng.norm()));
     let mut noise = rng.fork();
     let mut pop: Vec<f64> = (0..samples_at(POP_S, sr))
         .map(|i| f64::from(noise.norm()) * (-POP_DECAY * i as f64 / f64::from(sr)).exp())
@@ -54,14 +54,20 @@ pub(crate) fn crackle_pop(rng: &mut NoiseStream, pop_db: f64, sr: u32) -> Vec<f3
     pop.iter().map(|v| (v * level / peak) as f32).collect()
 }
 
-/// The vinyl's crackle about `pop_db`, a loop of `secs`: pops at even odds
-/// anywhere, none cut by the loop's end, drawn from the caller's stream ON PURPOSE — unpitched,
-/// so variation is a feature; everything melodic comes from the [`Score`].
-pub(super) fn crackle(secs: f32, pop_db: f64, rng: &mut NoiseStream) -> Vec<f32> {
+/// The vinyl's crackle, a loop of `secs`: pops at even odds anywhere, none cut
+/// by the loop's end, their peaks drawn about `pop_peak_db`. They draw from the
+/// caller's stream ON PURPOSE — unpitched, so variation is a feature;
+/// everything melodic comes from the [`Score`].
+pub(super) fn crackle(secs: f32, pop_peak_db: f64, rng: &mut NoiseStream) -> Vec<f32> {
     let mut buf = vec![0.0; n_samples(secs)];
     for _ in 0..(secs * CRACKLE_POPS_PER_SEC).round() as usize {
         let at = rng.unit() * (secs - POP_S);
-        place(&mut buf, &crackle_pop(rng, pop_db, SAMPLE_RATE), at, 1.0);
+        place(
+            &mut buf,
+            &crackle_pop(rng, pop_peak_db, SAMPLE_RATE),
+            at,
+            1.0,
+        );
     }
     buf
 }
@@ -251,7 +257,7 @@ pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -
             recipe,
             sound,
         } => drums_core(loop_s, hits, &kit, recipe(sound), rng),
-        Part::Crackle { pop_db } => crackle(loop_s, pop_db, rng),
+        Part::Crackle { pop_peak_db } => crackle(loop_s, pop_peak_db, rng),
     }
 }
 
@@ -449,7 +455,7 @@ mod tests {
     fn a_pop_is_a_tracks_tick() {
         let mut rng = NoiseStream::new(6);
         let pops: Vec<Vec<f32>> = (0..4000)
-            .map(|_| crackle_pop(&mut rng, HIPHOP.sound.pop_db, SAMPLE_RATE))
+            .map(|_| crackle_pop(&mut rng, HIPHOP.sound.pop_peak_db, SAMPLE_RATE))
             .collect();
         let mut peaks: Vec<f64> = (pops.iter())
             .map(|pop| pop.iter().fold(0.0f32, |m, v| m.max(v.abs())))
@@ -488,7 +494,7 @@ mod tests {
     fn a_pop_draws_as_much_at_every_rate() {
         let [ratified, at_96_khz] = [SAMPLE_RATE, 96_000].map(|sr| {
             let mut rng = NoiseStream::new(6);
-            crackle_pop(&mut rng, HIPHOP.sound.pop_db, sr);
+            crackle_pop(&mut rng, HIPHOP.sound.pop_peak_db, sr);
             rng.unit()
         });
         assert_eq!(ratified, at_96_khz);

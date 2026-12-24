@@ -17,7 +17,7 @@ pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 /// LOFI-BIBLE.md §3's stem shares. They say how a lane's level moves with the
 /// intensity. How loud a style sounds the lane is its recipe's
 /// [`Gains`](crate::synth::Gains), or the crackle's
-/// [`pop_db`](crate::synth::Sound::pop_db).
+/// [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
 fn tier_gains(lane: Lane) -> [f32; 3] {
     match lane {
         // the bed of an empty room, and under the beat at the working tiers
@@ -28,8 +28,7 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
         Lane::Sparkle => [0.70, 0.50, 0.55],
         Lane::Comp => [0.0, 0.60, 0.70],
         Lane::Drums => [0.0, 0.65, 0.80],
-        // far past the Phase-0 ratification: at its ratified level the crackle
-        // was inaudible
+        // the gains each style's `pop_peak_db` is set at
         Lane::Texture => [0.78, 0.84, 0.78],
         // never 0, and rising where the pad's falls: the lane must hold up
         // once the drums, the comp and pixtuoid's typing enter
