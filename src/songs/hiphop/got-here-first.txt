@@ -4,7 +4,7 @@
 
 key F major
 tempo 81
-swing 50
+swing none
 lead kalimba
 comp guitar
 hats 40 67

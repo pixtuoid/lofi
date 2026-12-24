@@ -6,7 +6,7 @@
 
 key Db major
 tempo 62
-swing 62
+swing 8th 56
 lead pluck
 comp guitar
 comp2 piano

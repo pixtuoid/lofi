@@ -7,7 +7,7 @@
 
 key Db major
 tempo 84
-swing 50
+swing none
 lead ep
 comp piano
 comp2 guitar
@@ -30,7 +30,8 @@ pad 9-28 = 1
 pad 29: 0 Db Db3 Ab3 Db4 F4
 
 hat 5: 0 2 4 6 8 10 12 14
-hat 6-12 = 5
+hat 6-11 = 5
+hat 12: 0 2 4 6 8 10 12
 hat 21-28 = 5
 open 12: 14
 open 28 = 12

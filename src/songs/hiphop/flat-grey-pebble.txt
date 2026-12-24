@@ -5,7 +5,7 @@
 
 key Bb minor
 tempo 74
-swing 62
+swing 8th 56
 lead ep
 comp piano
 comp2 guitar

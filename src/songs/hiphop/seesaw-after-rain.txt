@@ -5,7 +5,7 @@
 
 key D major
 tempo 77
-swing 50
+swing none
 lead kalimba
 comp ep
 hats 35 28

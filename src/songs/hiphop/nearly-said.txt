@@ -7,7 +7,7 @@
 
 key A major
 tempo 83
-swing 50
+swing none
 lead ep
 comp piano
 hats 78 51

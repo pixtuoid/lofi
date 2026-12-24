@@ -9,7 +9,7 @@
 
 key G major
 tempo 73
-swing 74
+swing 8th 62
 lead pluck
 comp piano
 comp2 guitar

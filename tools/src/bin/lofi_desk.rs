@@ -163,7 +163,7 @@ mod tests {
     const TEXT: &str = "\
 key C major
 tempo 80
-swing 55
+swing 8th 57
 lead kalimba
 comp guitar
 hats 80 40

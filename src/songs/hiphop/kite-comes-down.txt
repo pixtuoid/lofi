@@ -4,7 +4,7 @@
 
 key A major
 tempo 81
-swing 65
+swing 8th 57.5
 lead ep
 comp guitar
 hats 65 54

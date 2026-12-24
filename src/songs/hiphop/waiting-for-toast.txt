@@ -8,7 +8,7 @@
 
 key D major
 tempo 72
-swing 66
+swing 8th 58
 lead ep
 comp piano
 hats 38 73

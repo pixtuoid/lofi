@@ -3,7 +3,7 @@
 
 key F# minor
 tempo 78
-swing 50
+swing none
 lead pluck
 comp piano
 comp2 ep

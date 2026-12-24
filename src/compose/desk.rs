@@ -6,27 +6,33 @@ use std::collections::BTreeSet;
 use std::ops::{Range, RangeInclusive};
 
 use super::bass::BASS_LOW;
+use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
 use super::form::runs;
 use super::harmony::{VOICING_FLOOR, muddy};
-use super::song::{WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name, symbol};
-use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR};
+use super::song::{
+    HUNDREDTHS, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name, symbol,
+};
+use super::{LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
 
 /// The notes a comp is written between: E2, a guitar's lowest string
-/// (<https://en.wikipedia.org/wiki/Standard_tuning>), and A#4 (opinion, the song
+/// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
 /// writers').
 const COMP: RangeInclusive<u8> = 40..=70;
 
 /// The notes a part is written between (opinion, the song writers'), the lead's
-/// its style's.
-fn register(part: WrittenPart, lead: &LeadStyle) -> RangeInclusive<u8> {
-    match part {
+/// its style's, or none for a drum.
+fn register(part: WrittenPart, lead: &LeadStyle) -> Option<RangeInclusive<u8>> {
+    Some(match part {
         WrittenPart::Lead => lead.lo..=lead.hi,
         WrittenPart::Comp | WrittenPart::Comp2 => COMP,
         // its window, and a step over it into the next chord's root
         WrittenPart::Bass => BASS_LOW..=BASS_LOW + OCTAVE + 1,
         // to the major 7th over the highest root
-        _ => VOICING_FLOOR..=VOICING_FLOOR + 2 * (OCTAVE - 1),
-    }
+        WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + 2 * (OCTAVE - 1),
+        WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
+            return None;
+        }
+    })
 }
 
 /// The most notes a comp's hands strike at once (opinion, the song writers').
@@ -123,9 +129,39 @@ impl WrittenSong {
         self.pad_misvoiced(&mut found);
         self.lead_rubbed(&mut found);
         self.comp_over_the_lead(&mut found);
-        (self.unplayed().chain(found.lines()))
+        (self.undrawn().chain(self.unplayed()))
+            .chain(found.lines())
             .chain(self.marked_through())
             .collect()
+    }
+
+    /// Numbers of the song's header outside what its style's songs draw, as a
+    /// slipped digit is.
+    pub(super) fn undrawn(&self) -> impl Iterator<Item = String> {
+        let (writing, touch) = (&self.style.writing, &self.touch);
+        let swing = match touch.swing {
+            Swing::Straight => None,
+            Swing::Eighths(first) | Swing::Sixteenths(first) => Some(first),
+        };
+        let numbers = [("tempo", self.bpm, writing.bpm, 1.0)].into_iter();
+        let swing = swing.map(|first| ("swing", first, SWUNG, HUNDREDTHS));
+        let hats = (touch.hat_gains).map(|gain| {
+            let over_snare = gain / writing.drums.snare_gain;
+            ("hats", over_snare, HAT_OVER_SNARE, HUNDREDTHS)
+        });
+        let kick = [("kick-late", touch.kick_lag, KICK_LAG, MS_PER_S)];
+        let kit = (self.kit.factors().into_iter().zip(writing.kit.factors()))
+            .map(|(factor, spread)| ("kit", factor, spread, HUNDREDTHS));
+        (numbers.chain(swing).chain(hats).chain(kick).chain(kit)).filter_map(
+            |(word, said, spread, per)| {
+                // as a header counts them, a swing to a tenth
+                let said = (said * per * 10.0).round() / 10.0;
+                let [low, high] = [spread.base, spread.hi()].map(|end| (end * per).round());
+                (!(low..=high).contains(&said)).then(|| {
+                    format!("{word}: {said} is not from {low} to {high}, what its style draws")
+                })
+            },
+        )
     }
 
     /// Instruments the song names and never plays.
@@ -148,8 +184,9 @@ impl WrittenSong {
     /// tell apart.
     fn notes_misplaced(&self, found: &mut Found) {
         for note in self.heard() {
-            let register = register(note.part, &self.style.writing.lead);
-            if !register.contains(&note.midi) {
+            if let Some(register) = register(note.part, &self.style.writing.lead)
+                && !register.contains(&note.midi)
+            {
                 let [low, high] =
                     [register.start(), register.end()].map(|&midi| note_name(midi, self.key.flats));
                 let (name, on) = (note.name(self.key.flats), note.on());
@@ -365,14 +402,9 @@ impl WrittenSong {
             let (part, at) = (note.part.name(), at(note.steps.start));
             format!("{part} {at} {} {}", note.midi, note.steps.len())
         });
-        let hits = self.hits.iter().map(|&(step, kind)| {
-            let drum = match kind {
-                DrumKind::Kick => WrittenPart::Kick,
-                DrumKind::Snare => WrittenPart::Snare,
-                DrumKind::Hat => WrittenPart::Hat,
-                DrumKind::OpenHat => WrittenPart::Open,
-            };
-            format!("{} {}", drum.name(), at(step))
+        let hits = WrittenPart::drums().flat_map(|(part, drum)| {
+            let struck = self.hits.iter().filter(move |&&(_, struck)| struck == drum);
+            struck.map(move |&(step, _)| format!("{} {}", part.name(), at(step)))
         });
         chords.chain(notes).chain(hits).collect()
     }
@@ -392,16 +424,10 @@ impl WrittenSong {
     /// Every note but the drums', a part after another, each part's in the
     /// order struck.
     pub(super) fn heard(&self) -> Vec<Heard> {
-        [
-            WrittenPart::Pad,
-            WrittenPart::Lead,
-            WrittenPart::Comp,
-            WrittenPart::Comp2,
-            WrittenPart::Bass,
-        ]
-        .into_iter()
-        .flat_map(|part| self.sounded(part))
-        .collect()
+        (WrittenPart::ALL.into_iter())
+            .filter(|part| part.drum().is_none())
+            .flat_map(|part| self.sounded(part))
+            .collect()
     }
 
     /// The lead as the ear follows it: each note until the next.
@@ -428,7 +454,10 @@ impl WrittenSong {
             WrittenPart::Lead => Some(self.style.writing.lead.dur),
             WrittenPart::Comp => self.comp_parts[0].dur,
             WrittenPart::Comp2 => self.comp_parts[1].dur,
-            _ => None,
+            WrittenPart::Bass => None,
+            WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
+                return Vec::new();
+            }
         };
         let strokes = self.strokes(part);
         let part_holds = part_holds.map(|seconds| self.in_sixteenths(seconds));
@@ -464,7 +493,11 @@ impl WrittenSong {
             WrittenPart::Comp => &self.comps[0],
             WrittenPart::Comp2 => &self.comps[1],
             WrittenPart::Bass => &self.bass,
-            _ => &[],
+            WrittenPart::Pad
+            | WrittenPart::Kick
+            | WrittenPart::Snare
+            | WrittenPart::Hat
+            | WrittenPart::Open => &[],
         }
     }
 
@@ -684,6 +717,48 @@ mod tests {
                 "8 Dmaj7 C#4 D3 F#3 A3",
                 "8 D7 C3 D3 F#3 A3",
                 "bars 1, 3, 5, 7, 9, 11: the pad's C3 with D3 on 8 is too low to be clear",
+            ),
+        ] {
+            assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to:?}");
+        }
+    }
+
+    #[test]
+    fn a_number_its_style_never_draws_is_a_fault() {
+        for (from, to, faults) in [
+            ("tempo 80", "tempo 62", ""),
+            (
+                "tempo 80",
+                "tempo 61",
+                "tempo: 61 is not from 62 to 85, what its style draws",
+            ),
+            ("8th 55", "none", ""),
+            ("8th 55", "8th 64", ""),
+            (
+                "8th 55",
+                "8th 64.1",
+                "swing: 64.1 is not from 52 to 64, what its style draws",
+            ),
+            (
+                "8th 55",
+                "16th 51.5",
+                "swing: 51.5 is not from 52 to 64, what its style draws",
+            ),
+            (
+                "hats 80 40",
+                "hats 89 23",
+                "hats: 89 is not from 24 to 88, what its style draws; \
+                 hats: 23 is not from 24 to 88, what its style draws",
+            ),
+            (
+                "kick-late 5",
+                "kick-late 14",
+                "kick-late: 14 is not from 0 to 13, what its style draws",
+            ),
+            (
+                "hat 120 95",
+                "hat 120 950",
+                "kit: 950 is not from 84 to 165, what its style draws",
             ),
         ] {
             assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to:?}");

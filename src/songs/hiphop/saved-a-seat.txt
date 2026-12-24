@@ -4,7 +4,7 @@
 
 key E major
 tempo 71
-swing 63
+swing 8th 56.5
 lead kalimba
 comp ep
 hats 32 36

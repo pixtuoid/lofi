@@ -6,7 +6,7 @@
 
 key C# minor
 tempo 79
-swing 69
+swing 8th 59.5
 lead ep
 comp ep
 hats 74 45

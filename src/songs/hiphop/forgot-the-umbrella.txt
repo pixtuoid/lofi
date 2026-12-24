@@ -6,7 +6,7 @@
 
 key Bb major
 tempo 65
-swing 74
+swing 8th 62
 lead kalimba
 comp ep
 comp2 guitar
@@ -30,9 +30,11 @@ pad 49: 0 Ebmaj7 Eb3 G3 Bb3
 pad 50-56 = 42
 
 hat 5: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
-hat 6-20 = 5
-hat 29-36 = 13
-hat 37-52 = 36
+hat 6-11 = 5
+hat 12: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14
+hat 13-20 = 5
+hat 29-44 = 5
+hat 45-52 = 37
 open 12: 15
 open 20 = 12
 open 36 = 20

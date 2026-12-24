@@ -7,7 +7,7 @@
 
 key B minor
 tempo 67
-swing 50
+swing none
 lead pluck
 comp guitar
 hats 49 50

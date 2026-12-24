@@ -7,7 +7,7 @@
 
 key C major
 tempo 84
-swing 50
+swing none
 lead ep
 comp guitar
 comp2 piano

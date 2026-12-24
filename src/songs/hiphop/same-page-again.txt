@@ -6,7 +6,7 @@
 
 key D major
 tempo 64
-swing 50
+swing none
 lead pluck
 comp ep
 comp2 piano

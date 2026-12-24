@@ -3,7 +3,7 @@
 
 key Eb minor
 tempo 84
-swing 71
+swing 8th 60.5
 lead kalimba
 comp guitar
 comp2 piano

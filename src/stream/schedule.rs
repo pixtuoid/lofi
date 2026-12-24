@@ -1984,7 +1984,7 @@ mod tests {
     /// they hold on every platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x6aac_20c8_28bd_c67f;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0xcadf_f0c6_5fe1_bf8f;
         let mut words: Vec<u64> = Vec::new();
         for run in [written(0)].into_iter().chain((0..4).map(Run::from)) {
             for k in 0..2 {

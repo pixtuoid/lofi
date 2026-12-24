@@ -6,7 +6,7 @@
 
 key E minor
 tempo 66
-swing 70
+swing 8th 60
 lead ep
 comp piano
 comp2 ep

@@ -6,7 +6,7 @@
 
 key Db major
 tempo 76
-swing 50
+swing none
 lead pluck
 comp piano
 hats 70 70

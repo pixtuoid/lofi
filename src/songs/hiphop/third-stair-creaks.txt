@@ -6,7 +6,7 @@
 
 key G minor
 tempo 67
-swing 65
+swing 8th 57.5
 lead ep
 comp ep
 hats 44 85
@@ -24,7 +24,9 @@ pad 5-43 = 1
 pad 44: 0 Gm7 G3 Bb3 D4
 
 hat 9: 0 2 4 6 8 10 12 14
-hat 10-40 = 9
+hat 10-15 = 9
+hat 16: 0 2 4 6 8 10 12
+hat 17-40 = 9
 open 16: 14
 open 24 = 16
 open 32 = 24

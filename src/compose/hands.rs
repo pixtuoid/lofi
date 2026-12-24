@@ -3,11 +3,11 @@
 //! chooses a note.
 
 use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, onset, velocity};
-use super::drums::{WOBBLE, kicks_by_step};
+use super::drums::WOBBLE;
 use super::song::{Way, WrittenSong, WrittenStroke};
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, DrumKind, HAND_ACCENT, HeldChord, Hit, LEAD_LAG, Note,
-    PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread, rolled, swung_at,
+    PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread, rolled,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -53,7 +53,8 @@ fn strum(at: f32, strings: &[u8], way: Way, vel: f32, beat_s: f32) -> Vec<Note> 
 
 /// What strikes a stroke. Each 16th a hand strikes draws from a stream of its
 /// own, so strokes written on one land together, and a writer who mends one
-/// redraws no other's.
+/// redraws no other's. These keys never change: a song is judged as they strike
+/// it.
 #[derive(Clone, Copy)]
 enum Hand {
     Lead = 1,
@@ -112,7 +113,7 @@ impl WrittenSong {
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let sung = |stroke: &WrittenStroke| {
             let rng = &mut Hand::Lead.stream(seed, stroke.step);
-            let at = LEAD_LAG.after(swung_at(stroke.step, SWING_COMP, beat_s), rng);
+            let at = LEAD_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
             let vel = leant(lead.velocity, PEAK_ACCENT, stroke.lean) * HAND_ACCENT.draw(rng);
             let dur = (stroke.held).map_or(lead.dur, |held| held as f32 * sixteenth);
             let notes = stroke.notes.clone().into_iter();
@@ -135,7 +136,7 @@ impl WrittenSong {
             let mut holds: Vec<Option<f32>> = Vec::new();
             for stroke in strokes.iter().filter(|s| chord.steps.contains(&s.step)) {
                 let rng = &mut hand.stream(seed, stroke.step);
-                let at = COMP_LAG.after(swung_at(stroke.step, SWING_COMP, beat_s), rng);
+                let at = COMP_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
                 let first = stroke.step == chord.steps.start;
                 let softer = if first { 1.0 } else { ANSWER_SOFTER };
                 let vel = leant(part.velocity, 0.0, stroke.lean) * softer;
@@ -165,12 +166,15 @@ impl WrittenSong {
         out
     }
 
-    /// The bass, each note until its next, its chord's end or where it is
-    /// written to.
+    /// The bass under `drums`, a hit for each of the song's, each note until its
+    /// next, its chord's end or where it is written to.
     fn bass(&self, seed: u64, drums: &[Hit], beat_s: f32) -> Vec<Note> {
         let lag = self.style.writing.bass_lag;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
-        let kicks = kicks_by_step(drums, beat_s);
+        let kicks = (self.hits.iter().zip(drums))
+            .filter(|((_, drum), _)| *drum == DrumKind::Kick)
+            .map(|(&(step, _), hit)| (step, hit.at))
+            .collect();
         let mut out: Vec<Note> = Vec::new();
         for chord in &self.chords {
             let end = chord.steps.end as f32 * sixteenth;
@@ -212,6 +216,7 @@ impl WrittenSong {
 
 #[cfg(test)]
 mod tests {
+    use super::super::drums::kicks_by_step;
     use super::super::song::tests::{SONG, read, with_bars};
     use super::super::{ROLL, ROLLED_SOFTER, assert_golden, held_until_restruck};
     use super::*;
@@ -254,7 +259,7 @@ mod tests {
             let (song, score, sixteenth) = played(seed);
             assert_eq!(score.sparkle.len(), song.lead.len());
             for (stroke, note) in song.lead.iter().zip(&score.sparkle) {
-                let on = swung_at(stroke.step, SWING_COMP, score.beat_s());
+                let on = SWING_COMP.at(stroke.step, score.beat_s());
                 assert!(lags(note.at, on, LEAD_LAG), "{stroke:?}: {note:?}");
                 assert_eq!([note.midi], stroke.notes[..]);
                 let held = stroke.held.map(|held| held as f32 * sixteenth);
@@ -417,8 +422,8 @@ mod tests {
                     .filter(move |hit| hit.kind == kind)
                     .count()
             };
-            // bars 3 to 10: eighths and sixteenths in turn, one hat opening
-            assert_eq!(kinds(DrumKind::Hat), 4 * (8 + 16) - 1);
+            // bars 3 to 10: eighths and all but one sixteenth in turn
+            assert_eq!(kinds(DrumKind::Hat), 4 * (8 + 15));
             assert_eq!(kinds(DrumKind::OpenHat), 1);
             assert_eq!(kinds(DrumKind::Snare), 8 * 2);
             assert_eq!(kinds(DrumKind::Kick), 4 * (2 + 3));
@@ -464,5 +469,5 @@ mod tests {
         assert_golden(words(&read(SONG).strike(0)), STRUCK_GOLDEN);
     }
 
-    const STRUCK_GOLDEN: u64 = 0x9e9e_b7bc_df85_59df;
+    const STRUCK_GOLDEN: u64 = 0x5c40_5ca3_a3a7_e57d;
 }

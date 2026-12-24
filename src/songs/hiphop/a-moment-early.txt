@@ -6,7 +6,7 @@
 
 key Eb major
 tempo 85
-swing 50
+swing none
 lead pluck
 comp ep
 hats 33 69

@@ -5,7 +5,7 @@
 
 key B major
 tempo 68
-swing 73
+swing 8th 61.5
 lead kalimba
 comp guitar
 hats 52 82

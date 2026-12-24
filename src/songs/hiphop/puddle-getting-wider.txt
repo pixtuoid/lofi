@@ -5,7 +5,7 @@
 
 key C major
 tempo 80
-swing 50
+swing none
 lead pluck
 comp piano
 comp2 guitar

@@ -6,7 +6,7 @@
 
 key A major
 tempo 79
-swing 58
+swing 8th 54
 lead kalimba
 comp guitar
 comp2 piano
@@ -27,7 +27,9 @@ pad 8-10 = 4
 pad 11-44 = 3
 
 hat 9: 0 2 4 6 8 10 12 14
-hat 10-40 = 9
+hat 10-15 = 9
+hat 16: 0 2 4 6 8 10 12
+hat 17-40 = 9
 open 16: 14
 open 24 = 16
 open 32 = 24
