@@ -360,8 +360,8 @@ pub(crate) static SLEEP: Style = Style {
                 into_tape: 0.1639,
                 out: 0.4942,
             },
-            // at the working tiers to the hiphop playlist's stem shares
-            // (LOFI-BIBLE.md §3)
+            // at the working tiers to the scorecard's `other %` of the hiphop
+            // playlist
             tier_gains: [0.75, 0.45, 0.40],
         },
         chord: ChordTone {

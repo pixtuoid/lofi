@@ -15,10 +15,10 @@ pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 /// moved here from
 /// <https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mod.rs#L98-L107>,
 /// but the comp's at Empty, the lead's at the working tiers, the drums' there to
-/// LOFI-BIBLE.md §3's stem shares, and the pad's, which are its style's. They
-/// say how a lane's level moves with the intensity. How loud a style sounds the
-/// lane is its recipe's [`Gains`](crate::synth::Gains), or the crackle's
-/// [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
+/// the scorecard's `drums %` of the hiphop playlist, and the pad's, which are
+/// its style's. They say how a lane's level moves with the intensity. How loud a
+/// style sounds the lane is its recipe's [`Gains`](crate::synth::Gains), or the
+/// crackle's [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
 fn tier_gains(style: &Style, lane: Lane) -> [f32; 3] {
     match lane {
         Lane::Pad => style.sound.pad.tier_gains,
