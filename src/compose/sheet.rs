@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
 use super::desk::{bar_of, bars_named};
-use super::song::{Part, WrittenChord, WrittenSong, note_name, symbol};
+use super::song::{WrittenChord, WrittenPart, WrittenSong, note_name, symbol};
 use super::{DrumKind, Edge, SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT};
 
 /// What a [`sheet`](WrittenSong::sheet)'s marks say.
@@ -80,24 +80,25 @@ impl WrittenSong {
 
     /// Who plays in each stretch of the song, and what of it the stretch is.
     fn cast(&self) -> Vec<String> {
-        let struck = |part: Part| self.strokes(part).iter().map(|stroke| stroke.step);
+        let struck = |part: WrittenPart| self.strokes(part).iter().map(|stroke| stroke.step);
         let held = self.chords.iter().filter(|chord| !chord.notes.is_empty());
-        let comps = || struck(Part::Comp).chain(struck(Part::Comp2));
+        let comps = || struck(WrittenPart::Comp).chain(struck(WrittenPart::Comp2));
         let rests = [
             self.resting(held.map(|chord| chord.steps.start)),
             self.resting(comps()),
-            self.resting(struck(Part::Bass)),
+            self.resting(struck(WrittenPart::Bass)),
             self.resting(self.hits.iter().map(|&(step, _)| step)),
-            self.resting(struck(Part::Lead)),
+            self.resting(struck(WrittenPart::Lead)),
         ];
         let said = |bar: usize| {
             // whoever struck last sits in the comp's chair
             let last = |part| struck(part).rfind(|&step| bar_of(step) <= bar);
-            let comp = match (last(Part::Comp), last(Part::Comp2)) {
-                (first, second) if second > first => Part::Comp2,
-                _ => Part::Comp,
+            let comp = match (last(WrittenPart::Comp), last(WrittenPart::Comp2)) {
+                (first, second) if second > first => WrittenPart::Comp2,
+                _ => WrittenPart::Comp,
             };
-            let [pad, bass, lead] = [Part::Pad, Part::Bass, Part::Lead].map(Part::name);
+            let [pad, bass, lead] =
+                [WrittenPart::Pad, WrittenPart::Bass, WrittenPart::Lead].map(WrittenPart::name);
             let parts = [pad, comp.name(), bass, "drums", lead];
             let playing: Vec<&str> = (parts.into_iter().zip(&rests))
                 .filter(|(_, rests)| !rests.contains(&bar))
@@ -163,14 +164,17 @@ impl WrittenSong {
         ];
         if chords.iter().any(|chord| !chord.notes.is_empty()) {
             let voices: Vec<String> = chords.iter().map(|c| self.names(&c.notes)).collect();
-            lines.push(row(Part::Pad.name(), &voices.join(" | ")));
+            lines.push(row(WrittenPart::Pad.name(), &voices.join(" | ")));
         }
 
         let first = (bar - 1) * SIXTEENTHS_PER_BAR;
-        let drums: [(Part, &[(DrumKind, &str)]); 3] = [
-            (Part::Hat, &[(DrumKind::Hat, "x"), (DrumKind::OpenHat, "o")]),
-            (Part::Snare, &[(DrumKind::Snare, "S")]),
-            (Part::Kick, &[(DrumKind::Kick, "K")]),
+        let drums: [(WrittenPart, &[(DrumKind, &str)]); 3] = [
+            (
+                WrittenPart::Hat,
+                &[(DrumKind::Hat, "x"), (DrumKind::OpenHat, "o")],
+            ),
+            (WrittenPart::Snare, &[(DrumKind::Snare, "S")]),
+            (WrittenPart::Kick, &[(DrumKind::Kick, "K")]),
         ];
         let drums = drums.map(|(part, marks)| {
             let cells: Cells = array::from_fn(|step| {
@@ -180,7 +184,13 @@ impl WrittenSong {
             });
             (part.name(), cells)
         });
-        let parts = [Part::Bass, Part::Comp, Part::Comp2, Part::Lead].map(|part| {
+        let parts = [
+            WrittenPart::Bass,
+            WrittenPart::Comp,
+            WrittenPart::Comp2,
+            WrittenPart::Lead,
+        ]
+        .map(|part| {
             let heard = self.sounded(part);
             let cells: Cells = array::from_fn(|step| {
                 let step = first + step;

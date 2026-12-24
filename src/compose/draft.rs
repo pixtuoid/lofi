@@ -5,7 +5,7 @@
 use super::drums::Groove;
 use super::form::{arrange, runs};
 use super::harmony::Chord;
-use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, Part, symbol};
+use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
 use super::{
     Chair, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR, Score, Stage,
     composed,
@@ -42,7 +42,7 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
     };
     [
         [vec![format!("key {key}")], header(&score, &form, &groove)].concat(),
-        written(Part::Pad, (0..form.bars()).map(chords)),
+        written(WrittenPart::Pad, (0..form.bars()).map(chords)),
         beat(&form, &groove),
         cast(&score, &form),
     ]
@@ -96,13 +96,13 @@ fn header(score: &Score, form: &Form, groove: &Groove) -> Vec<String> {
 
 /// The drums, bar by bar where the song plays them.
 fn beat(form: &Form, groove: &Groove) -> Vec<String> {
-    let kinds: [(Part, &[DrumKind]); 4] = [
-        (Part::Hat, &[DrumKind::Hat, DrumKind::OpenHat]),
-        (Part::Open, &[DrumKind::OpenHat]),
-        (Part::Snare, &[DrumKind::Snare]),
-        (Part::Kick, &[DrumKind::Kick]),
+    let kinds: [(WrittenPart, &[DrumKind]); 4] = [
+        (WrittenPart::Hat, &[DrumKind::Hat, DrumKind::OpenHat]),
+        (WrittenPart::Open, &[DrumKind::OpenHat]),
+        (WrittenPart::Snare, &[DrumKind::Snare]),
+        (WrittenPart::Kick, &[DrumKind::Kick]),
     ];
-    let part = |(part, kinds): (Part, &[DrumKind])| {
+    let part = |(part, kinds): (WrittenPart, &[DrumKind])| {
         let struck = |bar: usize| {
             let strikes = |&step: &usize| {
                 (groove.strikes(loop_bar(form, bar), step)).any(|kind| kinds.contains(&kind))
@@ -122,11 +122,11 @@ fn beat(form: &Form, groove: &Groove) -> Vec<String> {
 /// Who plays when, a comment for each part the song has.
 fn cast(score: &Score, form: &Form) -> Vec<String> {
     [
-        (Part::Lead, Lane::Sparkle, None),
-        (Part::Comp, Lane::Comp, Some(Chair::First)),
-        (Part::Comp2, Lane::Comp, Some(Chair::Second)),
-        (Part::Bass, Lane::Bass, None),
-        (Part::Pad, Lane::Pad, None),
+        (WrittenPart::Lead, Lane::Sparkle, None),
+        (WrittenPart::Comp, Lane::Comp, Some(Chair::First)),
+        (WrittenPart::Comp2, Lane::Comp, Some(Chair::Second)),
+        (WrittenPart::Bass, Lane::Bass, None),
+        (WrittenPart::Pad, Lane::Pad, None),
     ]
     .into_iter()
     .map(|(part, lane, chair)| (part, bars_of(score, form, lane, chair)))
@@ -152,7 +152,7 @@ fn bars_of(score: &Score, form: &Form, lane: Lane, chair: Option<Chair>) -> Vec<
 
 /// `part`'s lines: each of `bars` as written, or none where it rests, and the
 /// longest stretch that plays what bars before it do as a copy of them.
-fn written(part: Part, bars: impl Iterator<Item = Option<String>>) -> Vec<String> {
+fn written(part: WrittenPart, bars: impl Iterator<Item = Option<String>>) -> Vec<String> {
     let part = part.name();
     let bars: Vec<Option<String>> = bars.collect();
     let mut lines = Vec::new();
@@ -242,7 +242,7 @@ mod tests {
         let bars = ["a", "a", "a", "", "a", "b", "a", "b", "a", "c"];
         let bars = bars.map(|bar| (!bar.is_empty()).then(|| bar.to_owned()));
         assert_eq!(
-            written(Part::Kick, bars.into_iter()),
+            written(WrittenPart::Kick, bars.into_iter()),
             [
                 "kick 1: a",
                 "kick 2-3 = 1",

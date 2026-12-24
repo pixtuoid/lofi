@@ -9,7 +9,7 @@ use super::bass::BASS_LOW;
 use super::form::runs;
 use super::guitar::OPEN;
 use super::harmony::{VOICING_FLOOR, muddy};
-use super::song::{Part, WrittenChord, WrittenSong, WrittenStroke, note_name, symbol};
+use super::song::{WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name, symbol};
 use super::{CompPart, DrumKind, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR};
 
 /// The highest note of a comp, A#4 (opinion, the song writers').
@@ -17,13 +17,13 @@ const COMP_HIGH: u8 = 70;
 
 /// The notes a part is written between (opinion, the song writers'), the lead's
 /// its style's.
-fn register(part: Part, lead: &LeadStyle) -> RangeInclusive<u8> {
+fn register(part: WrittenPart, lead: &LeadStyle) -> RangeInclusive<u8> {
     match part {
-        Part::Lead => lead.lo..=lead.written_hi,
+        WrittenPart::Lead => lead.lo..=lead.written_hi,
         // from a guitar's lowest string
-        Part::Comp | Part::Comp2 => OPEN[0]..=COMP_HIGH,
+        WrittenPart::Comp | WrittenPart::Comp2 => OPEN[0]..=COMP_HIGH,
         // its window, and a step over it into the next chord's root
-        Part::Bass => BASS_LOW..=BASS_LOW + OCTAVE + 1,
+        WrittenPart::Bass => BASS_LOW..=BASS_LOW + OCTAVE + 1,
         // to the major 7th over the highest root
         _ => VOICING_FLOOR..=VOICING_FLOOR + 2 * (OCTAVE - 1),
     }
@@ -54,7 +54,7 @@ const CLASHES_FOR_S: f32 = 1.2;
 /// the one it stops in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Heard {
-    pub(super) part: Part,
+    pub(super) part: WrittenPart,
     pub(super) steps: Range<usize>,
     pub(super) midi: u8,
 }
@@ -132,9 +132,12 @@ impl WrittenSong {
     fn unplayed(&self) -> impl Iterator<Item = String> {
         let [first, second] = self.comp_parts.map(CompPart::instrument);
         [
-            (Part::Lead, self.lead.is_empty()),
-            (Part::Comp, self.comps[0].is_empty()),
-            (Part::Comp2, second != first && self.comps[1].is_empty()),
+            (WrittenPart::Lead, self.lead.is_empty()),
+            (WrittenPart::Comp, self.comps[0].is_empty()),
+            (
+                WrittenPart::Comp2,
+                second != first && self.comps[1].is_empty(),
+            ),
         ]
         .into_iter()
         .filter(|&(_, unplayed)| unplayed)
@@ -154,7 +157,7 @@ impl WrittenSong {
                 found.add(note.steps.start, what);
             }
         }
-        for part in [Part::Comp, Part::Comp2] {
+        for part in [WrittenPart::Comp, WrittenPart::Comp2] {
             let comp = self.sounded(part);
             for struck in comp.chunk_by(|a, b| a.steps.start == b.steps.start) {
                 let (step, on) = (struck[0].steps.start, struck[0].on());
@@ -172,7 +175,7 @@ impl WrittenSong {
 
     /// Pairs of the `notes` that `part` strikes on `step`, lowest first, too low
     /// to tell apart.
-    fn too_low(&self, part: Part, step: usize, notes: &[u8], found: &mut Found) {
+    fn too_low(&self, part: WrittenPart, step: usize, notes: &[u8], found: &mut Found) {
         let on = step % SIXTEENTHS_PER_BAR;
         for (i, &low) in notes.iter().enumerate() {
             for &high in notes[i + 1..].iter().filter(|&&high| muddy(low, high)) {
@@ -209,7 +212,7 @@ impl WrittenSong {
                 let what = format!("the pad's {voice} is not in the {name} on {on}");
                 found.add(step, what);
             }
-            self.too_low(Part::Pad, step, &chord.notes, found);
+            self.too_low(WrittenPart::Pad, step, &chord.notes, found);
         }
     }
 
@@ -239,7 +242,7 @@ impl WrittenSong {
     /// Comp notes struck at or over the lead note sounding, which they cover.
     fn comp_over_the_lead(&self, found: &mut Found) {
         let line = self.line();
-        for part in [Part::Comp, Part::Comp2] {
+        for part in [WrittenPart::Comp, WrittenPart::Comp2] {
             for note in self.sounded(part) {
                 let sung = line
                     .iter()
@@ -259,9 +262,9 @@ impl WrittenSong {
     fn marked_through(&self) -> impl Iterator<Item = String> {
         let leans = |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
         let parts = [
-            (Part::Lead.name(), leans(&self.lead)),
-            (Part::Comp.name(), leans(&self.comps.concat())),
-            (Part::Bass.name(), leans(&self.bass)),
+            (WrittenPart::Lead.name(), leans(&self.lead)),
+            (WrittenPart::Comp.name(), leans(&self.comps.concat())),
+            (WrittenPart::Bass.name(), leans(&self.bass)),
         ];
         parts.into_iter().flat_map(|(part, leans)| {
             MOVE_A_PART.into_iter().filter_map(move |(moves, marks)| {
@@ -283,7 +286,7 @@ impl WrittenSong {
         let mut notes = self.heard();
         for note in &mut notes {
             // the pad and the bass hold their notes up
-            if !matches!(note.part, Part::Pad | Part::Bass) {
+            if !matches!(note.part, WrittenPart::Pad | WrittenPart::Bass) {
                 note.steps.end = note.steps.end.min(note.steps.start + loud);
             }
         }
@@ -292,7 +295,7 @@ impl WrittenSong {
         for (i, first) in notes.iter().enumerate() {
             let sounding = |note: &&Heard| note.steps.start < first.steps.end;
             for second in notes[i + 1..].iter().take_while(sounding) {
-                let both_pad = first.part == Part::Pad && second.part == Part::Pad;
+                let both_pad = first.part == WrittenPart::Pad && second.part == WrittenPart::Pad;
                 let apart = first.midi.abs_diff(second.midi);
                 if both_pad || apart % OCTAVE != 1 || apart > WIDEST_CLASH {
                     continue;
@@ -363,10 +366,10 @@ impl WrittenSong {
         });
         let hits = self.hits.iter().map(|&(step, kind)| {
             let drum = match kind {
-                DrumKind::Kick => Part::Kick,
-                DrumKind::Snare => Part::Snare,
-                DrumKind::Hat => Part::Hat,
-                DrumKind::OpenHat => Part::Open,
+                DrumKind::Kick => WrittenPart::Kick,
+                DrumKind::Snare => WrittenPart::Snare,
+                DrumKind::Hat => WrittenPart::Hat,
+                DrumKind::OpenHat => WrittenPart::Open,
             };
             format!("{} {}", drum.name(), at(step))
         });
@@ -388,15 +391,21 @@ impl WrittenSong {
     /// Every note but the drums', a part after another, each part's in the
     /// order struck.
     pub(super) fn heard(&self) -> Vec<Heard> {
-        [Part::Pad, Part::Lead, Part::Comp, Part::Comp2, Part::Bass]
-            .into_iter()
-            .flat_map(|part| self.sounded(part))
-            .collect()
+        [
+            WrittenPart::Pad,
+            WrittenPart::Lead,
+            WrittenPart::Comp,
+            WrittenPart::Comp2,
+            WrittenPart::Bass,
+        ]
+        .into_iter()
+        .flat_map(|part| self.sounded(part))
+        .collect()
     }
 
     /// The lead as the ear follows it: each note until the next.
     fn line(&self) -> Vec<Heard> {
-        let mut line = self.sounded(Part::Lead);
+        let mut line = self.sounded(WrittenPart::Lead);
         for i in 1..line.len() {
             line[i - 1].steps.end = line[i - 1].steps.end.min(line[i].steps.start);
         }
@@ -405,14 +414,14 @@ impl WrittenSong {
 
     /// `part`'s notes in the order struck, each stroke's lowest first, held as
     /// [`strike`](WrittenSong::strike) holds them.
-    pub(super) fn sounded(&self, part: Part) -> Vec<Heard> {
+    pub(super) fn sounded(&self, part: WrittenPart) -> Vec<Heard> {
         // what holds a stroke the song gives no length: its part, in seconds,
         // or where that is none, its chord
         let part_holds = match part {
-            Part::Pad => return self.pad(),
-            Part::Lead => Some(self.style.writing.lead.dur),
-            Part::Comp => self.comp_parts[0].dur(),
-            Part::Comp2 => self.comp_parts[1].dur(),
+            WrittenPart::Pad => return self.pad(),
+            WrittenPart::Lead => Some(self.style.writing.lead.dur),
+            WrittenPart::Comp => self.comp_parts[0].dur(),
+            WrittenPart::Comp2 => self.comp_parts[1].dur(),
             _ => None,
         };
         let strokes = self.strokes(part);
@@ -428,7 +437,7 @@ impl WrittenSong {
             };
             for &midi in &stroke.notes {
                 let stops = |next: &&WrittenStroke| match part {
-                    Part::Bass => true,
+                    WrittenPart::Bass => true,
                     _ => held.is_none() && next.notes.contains(&midi),
                 };
                 let next = strokes[i + 1..].iter().find(stops).map_or(end, |s| s.step);
@@ -443,12 +452,12 @@ impl WrittenSong {
     }
 
     /// What a part's hand strikes, which for the pad and the drums is none.
-    pub(super) fn strokes(&self, part: Part) -> &[WrittenStroke] {
+    pub(super) fn strokes(&self, part: WrittenPart) -> &[WrittenStroke] {
         match part {
-            Part::Lead => &self.lead,
-            Part::Comp => &self.comps[0],
-            Part::Comp2 => &self.comps[1],
-            Part::Bass => &self.bass,
+            WrittenPart::Lead => &self.lead,
+            WrittenPart::Comp => &self.comps[0],
+            WrittenPart::Comp2 => &self.comps[1],
+            WrittenPart::Bass => &self.bass,
             _ => &[],
         }
     }
@@ -458,7 +467,7 @@ impl WrittenSong {
             let steps = chord.steps.clone();
             let notes = chord.notes.clone().into_iter();
             notes.map(move |midi| Heard {
-                part: Part::Pad,
+                part: WrittenPart::Pad,
                 steps: steps.clone(),
                 midi,
             })
@@ -487,7 +496,7 @@ mod tests {
     #[test]
     fn a_note_is_heard_until_it_stops() {
         let song = song(&[]);
-        let part = |part: Part| -> Vec<(std::ops::Range<usize>, u8)> {
+        let part = |part: WrittenPart| -> Vec<(std::ops::Range<usize>, u8)> {
             (song.heard().into_iter())
                 .filter(|note| note.part == part)
                 .map(|note| (note.steps, note.midi))
@@ -495,7 +504,7 @@ mod tests {
         };
         // a kalimba's note with no length rings its part's two seconds
         assert_eq!(
-            part(Part::Lead)[..5],
+            part(WrittenPart::Lead)[..5],
             [
                 (32..35, 73),
                 (35..38, 73),
@@ -505,7 +514,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            part(Part::Comp)[..7],
+            part(WrittenPart::Comp)[..7],
             [
                 (0..9, 42),
                 (0..9, 49),
@@ -518,7 +527,7 @@ mod tests {
         );
         // a piano's rings until struck again or its chord ends
         assert_eq!(
-            part(Part::Comp2)[..5],
+            part(WrittenPart::Comp2)[..5],
             [
                 (96..104, 49),
                 (96..104, 54),
@@ -527,8 +536,11 @@ mod tests {
                 (108..112, 61)
             ]
         );
-        assert_eq!(part(Part::Bass)[..2], [(32..38, 30), (42..46, 38)]);
-        assert_eq!(part(Part::Pad)[..3], [(0..8, 49), (0..8, 54), (0..8, 57)]);
+        assert_eq!(part(WrittenPart::Bass)[..2], [(32..38, 30), (42..46, 38)]);
+        assert_eq!(
+            part(WrittenPart::Pad)[..3],
+            [(0..8, 49), (0..8, 54), (0..8, 57)]
+        );
     }
 
     /// The grid's copy of when a note starts and stops is the hands'.
@@ -555,10 +567,10 @@ mod tests {
         {
             let score = song.strike(seed);
             let lanes = [
-                (Part::Lead, &score.sparkle),
-                (Part::Comp, &score.comps[0].notes),
-                (Part::Comp2, &score.comps[1].notes),
-                (Part::Bass, &score.bass),
+                (WrittenPart::Lead, &score.sparkle),
+                (WrittenPart::Comp, &score.comps[0].notes),
+                (WrittenPart::Comp2, &score.comps[1].notes),
+                (WrittenPart::Bass, &score.bass),
             ];
             for (part, struck) in lanes {
                 // from the 16th it is on, to the one its end falls in

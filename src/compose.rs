@@ -290,7 +290,7 @@ impl Score {
         self.bar_s() * PHRASE_BARS as f32
     }
 
-    /// Display name of the lead instrument this score drew.
+    /// Display name of its lead instrument.
     pub fn lead_instrument_name(&self) -> &'static str {
         self.lead_instrument.name()
     }

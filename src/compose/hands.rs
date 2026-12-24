@@ -190,7 +190,7 @@ impl WrittenSong {
 #[cfg(test)]
 mod tests {
     use super::super::guitar::STRING_GAP;
-    use super::super::song::tests::{SONG, read};
+    use super::super::song::tests::{SONG, read, with_bars};
     use super::super::{ROLL, ROLLED_SOFTER, assert_golden, held_until_restruck};
     use super::*;
     use crate::compose::tests::words;
@@ -209,16 +209,6 @@ mod tests {
     /// Whether `at` is `lag` after `from`.
     fn lags(at: f32, from: f32, lag: Spread) -> bool {
         (lag.base - SLACK_S..=lag.hi() + SLACK_S).contains(&(at - from))
-    }
-
-    /// The song [`SONG`] is with its lead, comp and bass bars those of `bars`
-    /// alone.
-    fn with_bars(bars: &str) -> WrittenSong {
-        let kept = (SONG.lines()).filter(|line| {
-            let part = line.split([' ']).next().unwrap_or_default();
-            !(["lead", "comp", "comp2", "bass"].contains(&part) && line.contains([':', '=']))
-        });
-        read(&(kept.chain(bars.lines()).collect::<Vec<_>>()).join("\n"))
     }
 
     #[test]
@@ -290,10 +280,11 @@ mod tests {
         }
     }
 
-    /// An uneven hand's strongest and softest strokes stop where the parts'
-    /// voices were fitted.
+    /// An uneven hand's strongest strokes stop at their parts' hardest, and the
+    /// bass's faintest at its softest: a comp's may fall under its part's, as its
+    /// answers do.
     #[test]
-    fn a_mark_and_an_uneven_hand_stay_within_the_parts_velocities() {
+    fn a_comp_is_struck_no_harder_than_its_part_and_a_bass_no_softer_either() {
         let song =
             with_bars("lead 3: 0 C5\ncomp 1: 0++ E3\ncomp2 2: 0 E3\nbass 3: 0++ F#1 | 7-- F#1\n");
         let hardest = [
