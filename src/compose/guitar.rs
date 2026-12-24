@@ -461,9 +461,8 @@ mod tests {
         }
     }
 
-    /// The shapes a guitarist reaches for first are among a chord's: the open
-    /// Cmaj7 (x32000), Fmaj7 (xx3210), Dm7 (xx0211), C (x32010) and Dm
-    /// (xx0231).
+    /// The shapes a guitarist reaches for first, the open Cmaj7, Fmaj7, Dm7, C
+    /// and Dm, are among their chords'.
     #[test]
     fn a_chords_shapes_hold_its_open_shape() {
         let (c, d_min) = (Degree::C, Degree::Dm);
