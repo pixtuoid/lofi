@@ -10,8 +10,8 @@ use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
 use super::form::runs;
 use super::harmony::{VOICING_FLOOR, muddy};
 use super::song::{
-    HUNDREDTHS, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name, symbol,
-    to_a_tenth,
+    Ends, HUNDREDTHS, Hold, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke,
+    note_name, symbol, to_a_tenth,
 };
 use super::{LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
 
@@ -441,61 +441,28 @@ impl WrittenSong {
         (seconds / self.sixteenth_s()).round() as usize
     }
 
-    /// `part`'s notes in the order struck, each stroke's lowest first, held as
-    /// [`strike`](WrittenSong::strike) holds them.
+    /// `part`'s notes in the order struck, each stroke's lowest first.
     pub(super) fn sounded(&self, part: WrittenPart) -> Vec<Heard> {
-        // what holds a stroke the song gives no length: its part, in seconds,
-        // or where that is none, its chord
-        let part_holds = match part {
-            WrittenPart::Pad => return self.pad(),
-            WrittenPart::Lead => Some(self.style.playing.lead.dur),
-            WrittenPart::Comp => self.comp_parts[0].dur,
-            WrittenPart::Comp2 => self.comp_parts[1].dur,
-            WrittenPart::Bass => None,
-            WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
-                return Vec::new();
+        if part == WrittenPart::Pad {
+            return self.pad();
+        }
+        let heard = |stroke: &WrittenStroke, midi| {
+            let Ends { hold, cut } = self.ends(part, stroke, midi);
+            let end = match hold {
+                Hold::Written(steps) => stroke.step + steps,
+                Hold::Rings(seconds) => stroke.step + self.in_sixteenths(seconds),
+                Hold::Chord(end) => end,
+            };
+            let end = cut.map_or(end, |(step, _)| end.min(step));
+            Heard {
+                part,
+                steps: stroke.step..end,
+                midi,
             }
         };
-        let strokes = self.strokes(part);
-        let part_holds = part_holds.map(|seconds| self.in_sixteenths(seconds));
-        let mut out = Vec::new();
-        for (i, stroke) in strokes.iter().enumerate() {
-            let held = stroke.held.or(part_holds);
-            let end = match held {
-                Some(held) => stroke.step + held,
-                None => self
-                    .chord_at(stroke.step)
-                    .map_or(stroke.step, |c| c.steps.end),
-            };
-            for &midi in &stroke.notes {
-                let stops = |next: &&WrittenStroke| match part {
-                    WrittenPart::Bass => true,
-                    _ => held.is_none() && next.notes.contains(&midi),
-                };
-                let next = strokes[i + 1..].iter().find(stops).map_or(end, |s| s.step);
-                out.push(Heard {
-                    part,
-                    steps: stroke.step..end.min(next),
-                    midi,
-                });
-            }
-        }
-        out
-    }
-
-    /// What a part's hand strikes, which for the pad and the drums is none.
-    pub(super) fn strokes(&self, part: WrittenPart) -> &[WrittenStroke] {
-        match part {
-            WrittenPart::Lead => &self.lead,
-            WrittenPart::Comp => &self.comps[0],
-            WrittenPart::Comp2 => &self.comps[1],
-            WrittenPart::Bass => &self.bass,
-            WrittenPart::Pad
-            | WrittenPart::Kick
-            | WrittenPart::Snare
-            | WrittenPart::Hat
-            | WrittenPart::Open => &[],
-        }
+        (self.strokes(part).iter())
+            .flat_map(|stroke| stroke.notes.iter().map(move |&midi| heard(stroke, midi)))
+            .collect()
     }
 
     fn pad(&self) -> Vec<Heard> {
@@ -509,10 +476,6 @@ impl WrittenSong {
             })
         };
         self.chords.iter().flat_map(voices).collect()
-    }
-
-    fn chord_at(&self, step: usize) -> Option<&WrittenChord> {
-        self.chords.iter().find(|chord| chord.steps.contains(&step))
     }
 
     fn sixteenth_s(&self) -> f32 {
@@ -577,71 +540,6 @@ mod tests {
             part(WrittenPart::Pad)[..3],
             [(0..8, 49), (0..8, 54), (0..8, 57)]
         );
-    }
-
-    /// The grid's copy of when a note starts and stops is the hands'.
-    #[test]
-    fn a_note_is_heard_as_the_hands_strike_it() {
-        // a guitar's or a piano's note lasts as long as its chord, an ep's as its
-        // part says, and a bass note until the next or its chord's end
-        let slow = ("tempo 80", "tempo 70");
-        let first = [
-            ("comp guitar", "comp ep"),
-            ("0>:9 F#2", "0:9 F#2"),
-            ("10<+ D3", "10+ D3"),
-            ("0:6 F#1 | 10:4 D2", "0 F#1 | 10 D2"),
-            slow,
-        ];
-        let second = [
-            ("comp2 piano", "comp2 ep"),
-            ("12+ A3 C#4", "9+ A3 C#4"),
-            ("0:6 F#1 | 10:4 D2", "8:6 D2 | 10:4 D2"),
-            slow,
-        ];
-        for (song, seed) in [song(&[]), song(&first), song(&second)]
-            .iter()
-            .flat_map(|s| (0..16).map(move |k| (s, k)))
-        {
-            let score = song.strike(seed);
-            let lanes = [
-                (
-                    WrittenPart::Lead,
-                    &score.sparkle,
-                    Some(song.style.playing.lead.dur),
-                ),
-                (
-                    WrittenPart::Comp,
-                    &score.comps[0].notes,
-                    song.comp_parts[0].dur,
-                ),
-                (
-                    WrittenPart::Comp2,
-                    &score.comps[1].notes,
-                    song.comp_parts[1].dur,
-                ),
-                (WrittenPart::Bass, &score.bass, None),
-            ];
-            for (part, struck, part_holds) in lanes {
-                let on_grid = |seconds: f32| seconds / song.sixteenth_s();
-                let mut struck = struck.clone();
-                let mut heard = song.sounded(part);
-                struck.sort_by_key(|n| (on_grid(n.at) as usize, n.midi));
-                heard.sort_by_key(|note| (note.steps.start, note.midi));
-                assert_eq!(struck.len(), heard.len(), "{part:?}");
-                for (n, note) in struck.into_iter().zip(heard) {
-                    let start = on_grid(n.at) as usize;
-                    assert_eq!((start, n.midi), (note.steps.start, note.midi), "{part:?}");
-                    if part_holds == Some(n.dur) {
-                        let longer = on_grid(n.dur) - note.steps.len() as f32;
-                        assert!(longer.abs() <= 0.5, "{note:?} lasts {longer} longer");
-                    } else {
-                        // a hand strikes late within its 16th, and a held note ends as late
-                        let late = on_grid(n.at + n.dur) - note.steps.end as f32;
-                        assert!((-0.01..1.0).contains(&late), "{note:?} ends {late} late");
-                    }
-                }
-            }
-        }
     }
 
     /// Each rule by the note that breaks it alone, and one that comes as near

@@ -422,9 +422,11 @@ impl CompPart {
     /// Holds each of a chord's `notes`, in the order struck, as long as the part
     /// does, the chord ending at `end`.
     fn hold(self, notes: &mut [Note], end: f32) {
-        hold_until_restruck(notes, end);
-        for note in notes {
-            note.dur = self.dur.unwrap_or(note.dur);
+        for i in 0..notes.len() {
+            let next = (notes[i + 1..].iter())
+                .find(|n| n.midi == notes[i].midi)
+                .map_or(end, |n| n.at);
+            notes[i].dur = self.dur.unwrap_or(next.min(end) - notes[i].at);
         }
     }
 }
@@ -1034,30 +1036,6 @@ const COMP_LAG: Spread = Spread {
     base: 0.010,
     span: 0.020,
 };
-
-/// Holds each of a chord's `notes`, in the order struck, until its pitch is
-/// struck again or the chord ends at `end`.
-fn hold_until_restruck(notes: &mut [Note], end: f32) {
-    for i in 0..notes.len() {
-        let next = (notes[i + 1..].iter())
-            .find(|n| n.midi == notes[i].midi)
-            .map_or(end, |n| n.at);
-        notes[i].dur = next.min(end) - notes[i].at;
-    }
-}
-
-/// Whether each of a chord's `notes`, in the order struck, sounds until its
-/// pitch is struck again or the chord ends at `end`, as
-/// [`hold_until_restruck`] leaves them.
-#[cfg(test)]
-fn held_until_restruck(notes: &[Note], end: f32) -> bool {
-    const SLACK_S: f32 = 1e-4;
-    (notes.iter().enumerate()).all(|(i, n)| {
-        let next = notes[i + 1..].iter().find(|m| m.midi == n.midi);
-        let until = next.map_or(end, |m| m.at);
-        n.dur > 0.0 && (n.at + n.dur - until).abs() < SLACK_S
-    })
-}
 
 /// The sixteenth of the loop `note` is struck on, which it lags by less than a
 /// sixteenth.
