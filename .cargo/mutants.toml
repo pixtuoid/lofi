@@ -12,5 +12,3 @@ additional_cargo_test_args = ["--max-fail=1:immediate"]
 # crates' tests alone
 # (https://github.com/sourcefrog/cargo-mutants/blob/v27.1.0/src/lab.rs#L179).
 timeout_multiplier = 3
-# beside the build, where .gitignore already covers it
-output = "target"

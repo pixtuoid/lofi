@@ -80,7 +80,7 @@ test:
 # mutant is tested by its own crate's tests (https://mutants.rs/workspaces.html).
 # It exits 2 on one missed and 3 on one timed out
 # (https://mutants.rs/exit-codes.html), and leaves each one's diff and log in
-# mutants.out, under .cargo/mutants.toml's `output`.
+# mutants.out.
 [doc("Name each wrong version (mutant) of the lines this branch changed that its crate's tests miss")]
 mutants base="origin/main":
     #!/usr/bin/env bash
