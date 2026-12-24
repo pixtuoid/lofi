@@ -1036,6 +1036,7 @@ mod tests {
     use std::ops::RangeInclusive;
 
     use super::*;
+    use crate::compose::highest_hat_band;
     use crate::dsp::{band_energy_share, centroid_hz, hann, power};
     use crate::stream::lanes::ROLLOFF_HZ;
     use crate::style::HIPHOP;
@@ -2425,11 +2426,8 @@ mod tests {
         let corner = (crate::style::STYLES.iter())
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
-        let raise = (crate::style::STYLES.iter())
-            .map(|style| style.writing.kit.hat_band.hi())
-            .fold(1.0, f32::max);
         let Noise { lo_hz, hi_hz, .. } = HAT.noise;
-        let center = (lo_hz * hi_hz).sqrt() * raise;
+        let center = (lo_hz * hi_hz).sqrt() * highest_hat_band();
         assert!(center < corner, "{center} Hz under {corner} Hz");
     }
 

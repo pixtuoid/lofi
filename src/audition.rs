@@ -277,8 +277,14 @@ mod tests {
         for seed in 0..8 {
             let song = read_song(&draft(seed, controls, None), controls).expect("a draft reads");
             let (score, form) = (song_score(seed, 0, controls), song_form(seed, 0, controls));
-            assert_eq!(song.strike(0).bpm, score.bpm, "{seed}");
-            assert_eq!(song.strike(0).tonic_pc, score.tonic_pc, "{seed}");
+            let drafted = song.strike(0);
+            assert_eq!(drafted.bpm, score.bpm, "{seed}");
+            assert_eq!(drafted.tonic_pc, score.tonic_pc, "{seed}");
+            let on = |score: &Score| {
+                let comps = score.comps.each_ref().map(|comp| comp.instrument);
+                (score.lead_instrument, comps)
+            };
+            assert_eq!(on(&drafted), on(&score), "{seed}");
             assert_eq!(song.bars(), form.bars(), "{seed}");
         }
     }

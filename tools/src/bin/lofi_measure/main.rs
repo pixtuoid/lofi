@@ -547,16 +547,20 @@ mod tests {
     }
 
     #[test]
-    fn each_styles_rail_and_songs_are_lofi_bibles_tempo_row() {
+    fn each_styles_rail_and_draws_are_lofi_bibles_tempo_row() {
         let bible =
             include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
         for ((style, daylight), [lo, hi]) in STYLES.into_iter().zip(BPM_RAILS) {
             let controls = pixtuoid_lofi::Controls::default().with_daylight(daylight);
-            // enough songs to draw each end's rounded tempo, a half of one of
+            // enough drafts to draw each end's rounded tempo, a half of one of
             // the BPM its style's `bpm` spans
-            let songs = (0..512).map(|seed| audition::song_score(seed, 0, controls));
+            let drafts = (0..512).map(|seed| {
+                let text = audition::draft(seed, controls, None);
+                let song = audition::read_song(&text, controls).expect("a draft reads");
+                audition::song_score(audition::Run::Written(song.into(), 0), 0, controls)
+            });
             let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);
-            for score in songs {
+            for score in drafts {
                 assert_eq!(bpm_rail(&score), [lo, hi], "{style}");
                 slowest = slowest.min(f64::from(score.bpm()));
                 fastest = fastest.max(f64::from(score.bpm()));
@@ -569,7 +573,7 @@ mod tests {
             let draws = format!("{style} draws {slowest}–{fastest}");
             assert!(
                 bible.contains(&draws),
-                "{style}'s songs play at {slowest}–{fastest} BPM: if you meant that, make LOFI-BIBLE.md's BPM row read {draws:?}"
+                "{style} draws {slowest}–{fastest} BPM: if you meant that, make LOFI-BIBLE.md's BPM row read {draws:?}"
             );
         }
     }

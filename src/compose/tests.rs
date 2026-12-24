@@ -4,9 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::harmony::MINOR_THIRD;
+use super::song::WrittenSong;
+use super::song::tests::SONG;
 use super::*;
 use crate::score;
-use crate::style::{SLEEP, STYLES, Songs};
+use crate::style::{HIPHOP, SLEEP, STYLES, Songs};
 
 pub(super) const SWEEP: u64 = 64;
 
@@ -72,8 +74,8 @@ fn a_song_draws_its_tempo_inside_its_styles_spread() {
     }
 }
 
-/// Each song plays a kit of its own, inside its style's spread: the
-/// playlist's tracks each sound a kit of their own.
+/// Each seed draws a kit of its own, inside its style's spread: the playlist's
+/// tracks each sound a kit of their own.
 #[test]
 fn a_song_draws_its_kit_inside_its_styles_spread() {
     for style in STYLES {
@@ -107,9 +109,10 @@ pub(super) const BAND_SIGMAS: f64 = 3.5;
 #[test]
 fn each_instrument_shows_under_a_name_of_its_own() {
     let mut instruments = BTreeMap::new();
-    for Playing { lead, comp, .. } in STYLES.map(|style| &style.playing) {
-        let comps = comp.iter().map(|(part, _)| part.instrument);
-        for instrument in lead.instruments.iter().map(|&(on, _)| on).chain(comps) {
+    for playing in STYLES.map(|style| &style.playing) {
+        let leads = playing.lead.instruments.iter().map(|&(on, _)| on);
+        let comps = playing.every_comp().map(|part| part.instrument);
+        for instrument in leads.chain(comps) {
             let named = *instruments.entry(instrument.name()).or_insert(instrument);
             assert_eq!(
                 named,
@@ -119,6 +122,19 @@ fn each_instrument_shows_under_a_name_of_its_own() {
             );
         }
     }
+}
+
+#[test]
+fn a_score_names_its_second_comp_where_another_instrument_plays_it() {
+    let named = |text: &str| {
+        let song = WrittenSong::read(&HIPHOP, text).expect("a song");
+        song.strike(0).second_comp_instrument_name()
+    };
+    assert_eq!(named(SONG), Some("piano"));
+    let alone: Vec<&str> = (SONG.lines())
+        .filter(|line| !line.starts_with("comp2"))
+        .collect();
+    assert_eq!(named(&alone.join("\n")), None);
 }
 
 /// Asserts that `n` of [`SHARE_SEEDS`] songs is what a chance of `p` gives.

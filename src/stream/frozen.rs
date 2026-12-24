@@ -44,7 +44,7 @@ fn take(
         drums: drums.to_vec(),
         kit: Kit::UNIT,
         style,
-        // of a scorecard's batch alone
+        // only a scorecard's batch reads it
         tonic_pc: 0,
     }
 }

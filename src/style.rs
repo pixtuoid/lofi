@@ -8,7 +8,7 @@ use std::fmt;
 use crate::compose::{
     BassChances, BassPart, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
     HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
-    PHRASE_BARS, PartSwing, Playing, Spread, Swing, Writing,
+    PHRASE_BARS, Playing, Spread, Writing,
 };
 use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
@@ -79,10 +79,6 @@ const COMP: Recipe = Recipe {
     },
 };
 
-/// The median of hiphop's tracks' comps, apart from the drums', since over those
-/// tracks the two show no link, and sleep's are too few to tell (LOFI-BIBLE §2).
-const HANDS_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
-
 /// A stroke on its chord's first 16th says the chord, and an answer to the lead
 /// struck as hard stands over the mix where the lead rests (opinion).
 const COMP_ANSWERS: f32 = 0.8;
@@ -151,9 +147,8 @@ pub(crate) static HIPHOP: Style = Style {
             dur: None,
         }],
         comp_answers: COMP_ANSWERS,
-        hands_swing: HANDS_SWING,
         drums: DrumPart {
-            kick_swing: PartSwing::Songs,
+            kick_swings: true,
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
@@ -314,9 +309,8 @@ pub(crate) static SLEEP: Style = Style {
         )],
         written_comp: &[],
         comp_answers: COMP_ANSWERS,
-        hands_swing: HANDS_SWING,
         drums: DrumPart {
-            kick_swing: PartSwing::Own(Swing::Straight),
+            kick_swings: false,
             // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
             downbeat_gain: 0.5,
             kick_gain: 0.38,

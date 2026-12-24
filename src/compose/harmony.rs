@@ -1,5 +1,5 @@
-//! A song's harmony: a short loop of its key's chords, a bar each or, in some
-//! songs, two to some of its bars. A song's chords on a degree are all triads
+//! The harmony a seed draws: a short loop of its key's chords, a bar each or, in
+//! some songs, two to some of its bars. A song's chords on a degree are all triads
 //! or all carry their 7th, by the degree's chance in its style. A [`Chord`] is
 //! its symbol alone: each part voices it for its own hands.
 

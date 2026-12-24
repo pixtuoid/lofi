@@ -46,7 +46,7 @@ fn main() -> anyhow::Result<()> {
         None => names.clone(),
     };
     let mut order: Vec<_> = files.iter().zip(names.iter().zip(&takes)).collect();
-    // rendered in file-name order, so the files' times don't give the seeds away
+    // rendered in file-name order, so the files' times don't give the takes away
     order.sort_by_key(|&(file, _)| file);
     args.each(&order, |&(file, (_, take))| {
         let (frames, short_db) = args.render(take);
@@ -523,8 +523,8 @@ mod tests {
         assert!(rendered(&["--solo", "texture"]) == want);
     }
 
-    /// Seed 0's solos all reach [`solo_target_lufs`] before full scale: one
-    /// stopped short would compare at another level.
+    /// The first take's solos all reach [`solo_target_lufs`] before full scale:
+    /// one stopped short would compare at another level.
     #[test]
     fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {

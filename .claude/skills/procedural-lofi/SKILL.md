@@ -31,8 +31,8 @@ anti-repetition row names the sources). Synthesizing it solves all three:
   U.S.C. § 102(b)); that this covers measured numbers is opinion, not legal advice.
 - **Size**: a few kilobytes of constant tables + a synth function vs. megabytes of PCM.
 - **Never repeats (in practice)**, from stacked tricks: (1) a style holds many songs, written ones
-  (`songs`), all of which play before one comes round, or a new one a seed (`compose`), and
-  within a composed song the musical lanes loop in lockstep on a loop made **long
+  (`songs`), all of which play before one comes round while the style holds, or a
+  new one a seed (`compose`), and within a composed song the musical lanes loop in lockstep on a loop made **long
   enough** not to fatigue (the day loop doubled from 4 to 8 bars because a short looped
   melody *was* audibly repetitive — "loop the bed" does not mean "make it short"); (2)
   each song has a form (LOFI-BIBLE R11) that mutes and restores lanes over
@@ -179,7 +179,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | harmony vocabulary         | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
 | hiphop's songs             | `src/songs/hiphop`, a file each; `lofi_desk` drafts one, checks it and draws it |
-| how a style's band plays (the lead's and the comps' instruments, registers, velocities and holds, how much softer a comp's answers are, the drums' gains, the bass's lag and strong 16ths, which parts take their song's swing) | `style.rs`: its record's `playing` |
+| how a style's band plays (the lead's and the comps' instruments, registers, velocities and holds, how much softer a comp's answers are, the drums' gains, the bass's lag and strong 16ths, whether the kick swings) | `style.rs`: its record's `playing` |
 | what a seed draws of a song, a hiphop one's draft or a sleep one (tempo, harmony, groove, kit, form) | `style.rs`: its record's `writing` |
 | a style's lane tones and levels | `style.rs`: its record's `sound` |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
@@ -191,7 +191,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | how a written song is struck | a comp's strum: `compose::hands`' `STRING_GAP` and `UPSTROKE_SOFTER`; a mark's strength: `leant` there, over the part's velocities (`style.rs`, `compose::bass`) and the lead's `PEAK_ACCENT`; the rest is the parts' own |
-| what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its header's numbers: what its style draws, in `style.rs` and `compose::drums` |
+| what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style draws, in `style.rs` and `compose::drums` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 

@@ -1,6 +1,6 @@
 //! What `Performance::render` costs, for CodSpeed to compare a PR with main:
 //! the openings of a few songs of each style, at full intensity, so every lane
-//! plays, on every instrument its style draws from.
+//! plays, on every instrument its style has.
 //! `lofi_bench` holds the gates on real time.
 #![expect(
     missing_docs,
@@ -18,7 +18,12 @@ use pixtuoid_lofi::{Controls, Frame};
 /// The written songs played, picked so that their openings leave nothing
 /// [`unheard`]. By name, since a song that joined the library would move the
 /// one a seed plays, and CodSpeed would compare two songs.
-const SONGS: [&str; 3] = ["got-here-first", "lamp-between-rooms", "same-page-again"];
+const SONGS: [&str; 4] = [
+    "got-here-first",
+    "lamp-between-rooms",
+    "same-page-again",
+    "slack-ferry-rope",
+];
 
 /// The seeds whose first songs are played in a style with none written, picked
 /// likewise.
