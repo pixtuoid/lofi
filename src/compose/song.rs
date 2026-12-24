@@ -384,12 +384,12 @@ impl<'t> Page<'t> {
         let bpm = self.word("tempo", |says| over_zero(says, 1.0));
         let swing = self.word("swing", swing);
         let lead = self.word("lead", |says| {
-            let pool = playing.lead.instruments.iter();
-            one_of("lead", says, pool.map(|&(on, _)| (on.name(), on)))
+            let leads = playing.lead.instruments.iter();
+            one_of("lead", says, leads.map(|&on| (on.name(), on)))
         });
         let comp = |says: &str| {
-            let parts = playing.every_comp();
-            one_of("comp", says, parts.map(|p| (p.instrument.name(), p)))
+            let parts = playing.comp.iter();
+            one_of("comp", says, parts.map(|&p| (p.instrument.name(), p)))
         };
         let first = self.word("comp", comp);
         let second = self.word_if_said("comp2", |says| {
@@ -1020,7 +1020,7 @@ bass 4-10 = 3
     /// it: not one of the style's own songs, which may leave any out.
     pub(crate) fn test_score(style: &'static Style) -> Score {
         match &style.songs {
-            Songs::Written(_) => read(SONG).strike(0),
+            Songs::Written { .. } => read(SONG).strike(0),
             Songs::Composed(composer) => compose(style, composer, 0),
         }
     }

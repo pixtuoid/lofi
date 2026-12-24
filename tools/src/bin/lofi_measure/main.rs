@@ -552,24 +552,26 @@ mod tests {
             include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
         for ((style, daylight), [lo, hi]) in STYLES.into_iter().zip(BPM_RAILS) {
             let controls = pixtuoid_lofi::Controls::default().with_daylight(daylight);
-            // enough drafts to draw each end's rounded tempo, a half of one of
-            // the BPM its style's `bpm` spans
-            let drafts = (0..512).map(|seed| {
-                let text = audition::draft(seed, controls, None);
-                let song = audition::read_song(&text, controls).expect("a draft reads");
-                audition::song_score(audition::Run::Written(song.into(), 0), 0, controls)
-            });
-            let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);
-            for score in drafts {
-                assert_eq!(bpm_rail(&score), [lo, hi], "{style}");
-                slowest = slowest.min(f64::from(score.bpm()));
-                fastest = fastest.max(f64::from(score.bpm()));
-            }
             let rail = format!("BPM, {style}: {lo}–{hi} (MEASURED");
             assert!(
                 bible.contains(&rail),
                 "LOFI-BIBLE.md no longer reads {rail:?}"
             );
+            // enough drafts to draw each end's rounded tempo, a half of one of
+            // the BPM its style's `bpm` spans
+            let drafts = (0..512).map(|seed| audition::draft(seed, controls, None));
+            let Some(drafts) = drafts.collect::<Option<Vec<String>>>() else {
+                continue;
+            };
+            let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);
+            for text in drafts {
+                let song = audition::read_song(&text, controls).expect("a draft reads");
+                let run = audition::Run::Written(song.into(), 0);
+                let score = audition::song_score(run, 0, controls);
+                assert_eq!(bpm_rail(&score), [lo, hi], "{style}");
+                slowest = slowest.min(f64::from(score.bpm()));
+                fastest = fastest.max(f64::from(score.bpm()));
+            }
             let draws = format!("{style} draws {slowest}–{fastest}");
             assert!(
                 bible.contains(&draws),

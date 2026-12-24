@@ -608,17 +608,18 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+    use crate::compose::tests::composer;
     use crate::compose::{assert_golden, band};
-    use crate::style::{SLEEP, STYLES};
+    use crate::style::drawn_styles;
 
     /// How many seeds the sweeps here take.
     const FORMS: u64 = 512;
 
     /// Every style's forms, each with what a failure calls it.
     fn forms() -> impl Iterator<Item = (String, Form)> {
-        STYLES.into_iter().flat_map(|style| {
+        drawn_styles().flat_map(|(style, writing)| {
             (0..FORMS).map(move |seed| {
-                let form = arrange(seed, &style.writing.form);
+                let form = arrange(seed, &writing.form);
                 (format!("{style:?} seed {seed}: {form}"), form)
             })
         })
@@ -866,7 +867,7 @@ mod tests {
     #[test]
     fn sleeps_lead_plays_wherever_its_keys_play() {
         for seed in 0..FORMS {
-            let form = arrange(seed, &SLEEP.writing.form);
+            let form = arrange(seed, &composer().writing.form);
             for bar in 0..form.bars() {
                 let plays = form.plays(bar);
                 assert_eq!(
@@ -922,8 +923,9 @@ mod tests {
     #[test]
     fn every_seed_arranges_the_form_it_did() {
         let mut words = Vec::new();
-        for (seed, style) in (0..64).flat_map(|seed| STYLES.map(|style| (seed, style))) {
-            let form = arrange(seed, &style.writing.form);
+        let drawn = (0..64).flat_map(|seed| drawn_styles().map(move |drawn| (seed, drawn)));
+        for (seed, (_, writing)) in drawn {
+            let form = arrange(seed, &writing.form);
             words.extend([form.intro(), form.body(), form.outro()].map(|n| n as u64));
             for p in &form.plays {
                 let bits = Lane::ALL.map(|lane| p.strikes(lane));

@@ -323,7 +323,7 @@ mod tests {
         SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, SWUNG, Touch, kicks_by_step,
     };
     use crate::dsp::NoiseStream;
-    use crate::style::{HIPHOP, SLEEP, STYLES, Style};
+    use crate::style::{HIPHOP, SLEEP, STYLES, Style, drawn_styles};
 
     /// The songs each share is read over.
     const SONGS: u64 = 2000;
@@ -345,9 +345,10 @@ mod tests {
     /// The groove a draft of `seed` gives its writer in `style`, played, whoever
     /// writes the style's songs.
     fn drums(style: &Style, seed: u64) -> Drums {
-        let beat_s = 60.0 / Drawn::of(style, seed).bpm;
+        let writing = style.writing().expect("a seed draws the style's drums");
+        let beat_s = 60.0 / Drawn::of(writing, &style.playing, seed).bpm;
         let rng = &mut Stage::Drums.stream(seed);
-        let hits = (style.writing.drums.groove(rng)).lay(rng, &style.playing.drums, beat_s);
+        let hits = (writing.drums.groove(rng)).lay(rng, &style.playing.drums, beat_s);
         Drums { hits, beat_s }
     }
 
@@ -382,7 +383,7 @@ mod tests {
     /// statement, each hit a little off its last place, as a hand's.
     #[test]
     fn a_songs_figures_repeat_as_a_hand_plays_them() {
-        for style in STYLES {
+        for (style, _) in drawn_styles() {
             for seed in 0..64 {
                 let song = drums(style, seed);
                 for (kinds, every) in [
@@ -416,11 +417,11 @@ mod tests {
     /// beside the kick, not with it.
     #[test]
     fn a_kick_is_read_on_the_16th_its_figure_strikes() {
-        for style in STYLES {
-            let bpm = style.writing.bpm;
+        for (style, writing) in drawn_styles() {
+            let bpm = style.playing.bpm;
             for seed in 0..SONGS {
                 let mut rng = NoiseStream::new(seed);
-                let groove = style.writing.drums.groove(&mut rng);
+                let groove = writing.drums.groove(&mut rng);
                 let struck: Vec<usize> = (0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR)
                     .filter(|step| {
                         let bar = step / SIXTEENTHS_PER_BAR;
@@ -443,7 +444,7 @@ mod tests {
     #[test]
     fn a_kick_is_read_on_its_own_16th_however_early_or_late() {
         for style in STYLES {
-            for bpm in [style.writing.bpm.base, style.writing.bpm.hi()] {
+            for bpm in [style.playing.bpm.base, style.playing.bpm.hi()] {
                 let beat_s = 60.0 / bpm;
                 let swung = Swing::Eighths(SWUNG.hi()).delay_s(beat_s);
                 let latest = swung + KICK_LAG.hi() + KICK_JITTER.hi();
@@ -507,7 +508,7 @@ mod tests {
         // how far accents alone set two hits apart, and two read over a snare
         let accent = HIT_ACCENT.hi() / HIT_ACCENT.base + ROUNDING;
         let accents = accent * accent;
-        for style in STYLES {
+        for (style, _) in drawn_styles() {
             let mut louder = [0; 2];
             let (mut accented, mut wobbling) = ([0; 3], 0);
             for seed in 0..64 {
@@ -561,7 +562,7 @@ mod tests {
     /// and the downbeat's kick over the others by more than an accent.
     #[test]
     fn the_snare_the_off_eighths_and_the_downbeat_play_louder() {
-        for style in STYLES {
+        for (style, _) in drawn_styles() {
             let mut kicks: [Vec<f32>; 2] = Default::default();
             for seed in 0..64 {
                 let (hats, song) = over_the_snare(&drums(style, seed));
@@ -689,8 +690,9 @@ mod tests {
                 [80, 0, 6, 6, 1, 0, 13, 1, 5, 0, 44, 2, 1, 5, 8, 8],
             ),
         ] {
+            let writing = style.writing().expect("a seed draws the style's drums");
             let grooves: Vec<Groove> = (0..SONGS)
-                .map(|seed| style.writing.drums.groove(&mut NoiseStream::new(seed)))
+                .map(|seed| writing.drums.groove(&mut NoiseStream::new(seed)))
                 .collect();
             for (step, n) in tracks.into_iter().enumerate() {
                 if step == 0 || BACKBEAT.contains(&step) {
@@ -708,7 +710,7 @@ mod tests {
     /// their changes whose steps are.
     #[test]
     fn a_songs_kick_changes_as_often_and_where_the_tracks_do() {
-        for style in STYLES {
+        for (style, _) in drawn_styles() {
             let [
                 mut second_bars,
                 mut last_bars,
@@ -841,7 +843,7 @@ mod tests {
 
     #[test]
     fn an_odd_16ths_hat_lands_halfway_between_its_neighbours() {
-        for style in STYLES {
+        for (style, _) in drawn_styles() {
             let mut swung = 0;
             for seed in 0..256 {
                 let song = drums(style, seed);
@@ -871,7 +873,7 @@ mod tests {
 
     #[test]
     fn no_kick_falls_under_a_snare() {
-        for style in STYLES {
+        for (style, _) in drawn_styles() {
             for seed in 0..SONGS {
                 let song = drums(style, seed);
                 let of = |kind| (song.hits.iter()).filter(move |hit| hit.kind == kind);

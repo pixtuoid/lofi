@@ -334,7 +334,7 @@ mod tests {
     use super::super::tests::{BAND_SIGMAS, SWEEP, drawn, songs};
     use super::super::{Drawn, SIXTEENTH_BEATS, chord_tones_in};
     use super::*;
-    use crate::style::STYLES;
+    use crate::style::{STYLES, drawn_styles};
 
     #[test]
     fn a_whole_number_of_every_loop_fills_the_song_loop() {
@@ -444,9 +444,9 @@ mod tests {
     /// like: the tracks sit in all twelve.
     #[test]
     fn every_style_reaches_every_key() {
-        for style in STYLES {
+        for (style, writing) in drawn_styles() {
             let keys: BTreeSet<u8> = (0..SWEEP)
-                .map(|seed| Drawn::of(style, seed).harmony.melody_pcs[0])
+                .map(|seed| Drawn::of(writing, &style.playing, seed).harmony.melody_pcs[0])
                 .collect();
             assert_eq!(keys.len(), usize::from(OCTAVE), "{style:?}");
         }
@@ -509,8 +509,8 @@ mod tests {
     #[test]
     fn a_styles_songs_draw_its_shares() {
         const DRAWS: u32 = 8000;
-        for style in STYLES {
-            let harmony = &style.writing.harmony;
+        for (style, writing) in drawn_styles() {
+            let harmony = &writing.harmony;
             let mut rng = NoiseStream::new(1);
             // what a song drew: how often it could, and how often it did
             let mut counts = [

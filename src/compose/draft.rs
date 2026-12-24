@@ -6,15 +6,20 @@ use super::form::{arrange, runs};
 use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
 use super::{
-    Chair, Drawn, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR, Stage,
+    Chair, Drawn, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, Playing, SIXTEENTHS_PER_BAR,
+    Stage, Writing,
 };
-use crate::style::Style;
 
-/// `seed`'s song in `style` as a file with its notes yet to be written, in the
-/// key the seed draws or moved whole onto `tonic`.
-pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) -> String {
-    let writing = &style.writing;
-    let song = Drawn::of(style, seed);
+/// `seed`'s song, drawn by `writing` to be played as `playing` says, as a file
+/// with its notes yet to be written, in the key the seed draws or moved whole
+/// onto `tonic`.
+pub(crate) fn draft(
+    writing: &Writing,
+    playing: &Playing,
+    seed: u64,
+    tonic: Option<KeyNote>,
+) -> String {
+    let song = Drawn::of(writing, playing, seed);
     let form = arrange(seed, &writing.form);
     let groove = (writing.drums).groove(&mut Stage::Drums.stream(seed));
 
@@ -179,22 +184,23 @@ mod tests {
     use super::super::harmony::MINOR_THIRD;
     use super::super::song::{WrittenSong, key_note};
     use super::*;
-    use crate::style::{HIPHOP, STYLES};
+    use crate::style::{HIPHOP, Style, drawn_styles};
 
     /// The seeds a draft is read back over, whose forms end every way.
     const SEEDS: std::ops::Range<u64> = 0..200;
 
     #[test]
     fn a_draft_moves_whole_onto_a_key_note() {
-        for style in STYLES {
+        for (style, writing) in drawn_styles() {
+            let draft = |seed, tonic| draft(writing, &style.playing, seed, tonic);
             for seed in 0..4 {
-                let home = song(style, &draft(style, seed, None));
+                let home = song(style, &draft(seed, None));
                 for tonic_pc in 0..OCTAVE {
                     let tonic = KeyNote {
                         pc: tonic_pc,
                         flat: false,
                     };
-                    let moved = song(style, &draft(style, seed, Some(tonic)));
+                    let moved = song(style, &draft(seed, Some(tonic)));
                     assert_eq!(moved.key.tonic_pc, tonic_pc);
                     let over = |song: &WrittenSong| -> Vec<_> {
                         (song.chords.iter())
@@ -217,7 +223,8 @@ mod tests {
     fn a_draft_is_spelled_as_the_key_note_asked_for_is() {
         let on = |seed, name| {
             let tonic = key_note(name).expect("a note");
-            draft(&HIPHOP, seed, Some(tonic))
+            let writing = HIPHOP.writing().expect("hiphop's writers are given drafts");
+            draft(writing, &HIPHOP.playing, seed, Some(tonic))
         };
         let seed = SEEDS
             .into_iter()
@@ -252,14 +259,14 @@ mod tests {
 
     #[test]
     fn a_draft_reads_back_as_the_seed_draws_it() {
-        for style in STYLES {
+        for (style, writing) in drawn_styles() {
             for seed in SEEDS {
-                let draft = draft(style, seed, None);
+                let draft = draft(writing, &style.playing, seed, None);
                 let song = song(style, &draft);
-                let drawn = Drawn::of(style, seed);
+                let drawn = Drawn::of(writing, &style.playing, seed);
                 let harmony = &drawn.harmony;
-                let form = arrange(seed, &style.writing.form);
-                let groove = style.writing.drums.groove(&mut Stage::Drums.stream(seed));
+                let form = arrange(seed, &writing.form);
+                let groove = writing.drums.groove(&mut Stage::Drums.stream(seed));
                 assert_eq!((song.bpm, song.key.tonic_pc), (drawn.bpm, harmony.tonic_pc));
                 let home = |chord: &Chord| chord.root_pc == harmony.tonic_pc;
                 let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));

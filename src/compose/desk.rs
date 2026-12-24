@@ -140,16 +140,16 @@ impl WrittenSong {
     /// in the style, as a slipped digit is. No style draws a 16th swing, so none is
     /// held to a range.
     pub(super) fn undrawn(&self) -> impl Iterator<Item = String> {
-        let (writing, touch) = (&self.style.writing, &self.touch);
+        let (playing, touch) = (&self.style.playing, &self.touch);
         let swing = match touch.swing {
             Swing::Eighths(first) => Some(first),
             Swing::Straight | Swing::Sixteenths(_) => None,
         };
-        let numbers = [("tempo", self.bpm, writing.bpm, 1.0)].into_iter();
+        let numbers = [("tempo", self.bpm, playing.bpm, 1.0)].into_iter();
         let swing = swing.map(|first| ("swing", first, SWUNG, HUNDREDTHS));
         let hats = (touch.hats_over_snare).map(|gain| ("hats", gain, HAT_OVER_SNARE, HUNDREDTHS));
         let kick = [("kick-late", touch.kick_lag, KICK_LAG, MS_PER_S)];
-        let kit = (self.kit.factors().into_iter().zip(writing.kit.factors()))
+        let kit = (self.kit.factors().into_iter().zip(playing.kit.factors()))
             .map(|(factor, spread)| ("kit", factor, spread, HUNDREDTHS));
         (numbers.chain(swing).chain(hats).chain(kick).chain(kit)).filter_map(
             |(word, said, spread, per)| {

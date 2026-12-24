@@ -55,7 +55,7 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
 
 1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played, and how many numbers make a second of sound, and it returns those numbers. Start from how the real thing makes its sound, then tune it by ear. Beside each number you choose, say where it comes from: a measurement, a paper, or your own ear.
 2. **Give it a name.** Add it to `Instrument` in `src/compose.rs`, and to the lists the compiler then asks you for: its name, the function you wrote, and whether a hand strums a chord on it, as on a guitar, or rolls it, as on keys.
-3. **Let a song play it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, with a number for how often it comes up beside the others. A sleepy song then picks it by that number. A hip-hop song names its instruments, so open one in `src/songs/hiphop` and put yours, by its name from step 2, on the line that says `lead`.
+3. **Let a song play it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune. A sleepy song picks its own, so under `SLEEP` add it to `leads` too, with a number for how often it comes up beside the others. A hip-hop song names its instruments, so open one in `src/songs/hiphop` and put yours, by its name from step 2, on the line that says `lead`.
 4. **Hear it.** This saves the same songs as they are now, and prints which instrument has the `lead` in each:
 
    ```sh
