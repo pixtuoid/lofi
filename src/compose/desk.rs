@@ -320,8 +320,9 @@ impl WrittenSong {
         })
     }
 
-    /// Notes a semitone apart, or one and up to two octaves, that sound
-    /// together, but two of the pad's: a writer means each or mends it.
+    /// Notes a semitone apart, or that and whole octaves up to `WIDEST_CLASH`,
+    /// that sound together, but two of the pad's: a writer means each or mends
+    /// it.
     pub fn clashes(&self) -> Vec<String> {
         let loud = self.in_sixteenths(CLASHES_FOR_S);
         let mut notes = self.heard();
@@ -542,7 +543,7 @@ mod tests {
                 .map(|note| (note.steps, note.midi))
                 .collect()
         };
-        // a kalimba's note with no length rings its part's two seconds
+        // a kalimba's note with no length rings as long as its part says
         assert_eq!(
             part(WrittenPart::Lead)[..5],
             [
@@ -923,7 +924,7 @@ mod tests {
                     before, for 4 sixteenths";
         let under = under.clashes();
         assert!(under.contains(&what.to_owned()), "{under:#?}");
-        // of the lead's 1.2 loud seconds, .8 of a 16th is left when the comp strikes
+        // of the time the lead is loud, .8 of a 16th is left when the comp strikes
         // at 85 to the minute, and .4 at 80
         let late = |tempo: &str| {
             let found = song(&[
