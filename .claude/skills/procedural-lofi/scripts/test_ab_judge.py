@@ -22,6 +22,7 @@ import numpy as np
 import soundfile as sf
 from ab_judge import (
     BANDS_HZ,
+    FLOOR_RE_TAKE_DB,
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
     TO_EXPLAIN_DB,
@@ -404,11 +405,54 @@ class Judging(unittest.TestCase):
                 rendered, _ = sf.read(self.batch / side / name, dtype="float32")
                 np.testing.assert_array_equal(x, floored(rendered, name, mono_lufs(rendered, sr)), f"{side} {name}")
 
-    def test_a_quieter_cand_moves_every_band_down(self):
+    def test_a_bands_move_is_cands_from_base_with_neither_takes_level_in_it(self):
+        # cand is base at half its gain, one of them with a tone on top
+        tone = 0.1 * np.sin(2 * np.pi * BANDS_HZ[20] * np.arange(SR) / SR)
+        path = self.batch / "cand" / self.NAMES[0]
+        x, sr = sf.read(path)
+        sf.write(path, x + tone[:, None], sr, subtype="PCM_16")
         self.run_judge()
-        for p in json.loads((self.batch / RECORD).read_text())["pairs"]:
-            # cand is base at half its gain
-            np.testing.assert_allclose(p["bands_delta_db"], 20 * np.log10(0.5), atol=0.01)
+        toned, *others = (np.array(p["bands_delta_db"]) for p in json.loads((self.batch / RECORD).read_text())["pairs"])
+        self.assertEqual(toned.argmax(), 20)
+        self.assertGreater(toned[20], TO_EXPLAIN_DB)
+        for moved in others:
+            np.testing.assert_allclose(moved, 0, atol=0.01)
+
+    def shifted(self, name, db):
+        """Makes `name`'s cand its base plus noise `db` from base's own level."""
+        x, sr = sf.read(self.batch / "base" / name)
+        noise = np.random.default_rng(0).standard_normal((len(x), 1))
+        level = mono_lufs(x, sr) + db
+        sf.write(self.batch / "cand" / name, x + noise * 10 ** (level / 20), sr, subtype="FLOAT")
+
+    def test_a_take_that_moves_by_less_than_the_floor_is_the_same_to_the_judge(self):
+        for name, db in zip(self.NAMES, (-1, 1, 1), strict=True):
+            self.shifted(name, FLOOR_RE_TAKE_DB + db)
+        self.run_judge()
+        pairs = json.loads((self.batch / RECORD).read_text())["pairs"]
+        self.assertEqual([p["same"] for p in pairs], [True, False, False])
+        self.assertIn("1 of the same moved", self.printed)
+
+    def test_a_take_of_another_length_is_never_the_same(self):
+        for name in self.NAMES:
+            x, sr = sf.read(self.batch / "base" / name)
+            sf.write(self.batch / "cand" / name, np.concatenate([x, x[:1]]), sr, subtype="PCM_16")
+        self.run_judge()
+        self.assertFalse(any(p["same"] for p in json.loads((self.batch / RECORD).read_text())["pairs"]))
+
+    def test_takes_the_judge_hears_no_move_in_dont_outvote_those_that_got_worse(self):
+        for i in range(3 * MIN_UNTIED):
+            name = f"gen_hiphop_busy_hiphop_{i:03}.wav"
+            for side in ("base", "cand"):
+                shutil.copyfile(self.batch / side / self.NAMES[0], self.batch / side / name)
+            if i >= MIN_UNTIED:
+                self.shifted(name, FLOOR_RE_TAKE_DB - 1)
+        self.pair_fads = (1.0, 1.5)
+        self.run_judge()
+        self.assert_said("REGRESSION", fails=True)
+        hiphop = json.loads((self.batch / RECORD).read_text())["verdict"]["hiphop"]
+        # the two hiphop takes `setUp` halves are pairs too
+        self.assertEqual((hiphop["pairs"], hiphop["same"]), (MIN_UNTIED + 2, 2 * MIN_UNTIED))
 
     def test_a_cand_farther_from_its_corpus_loses(self):
         self.pair_fads = (1.0, 1.5)

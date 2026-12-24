@@ -124,6 +124,8 @@ class Summary(unittest.TestCase):
         self.assertIn("judged on cpu: transformers 5.27.1, torch 2.15.0", text)
         self.assertIn("```\ntake dFAD\nhiphop_empty_hiphop_000 +0.01\n```", text)
         self.assertIn(UNSCORED, text)
+        for unheard in ("width", "level"):
+            self.assertIn(unheard, UNSCORED)
         self.assertNotIn("Some-Artist", text)
         self.assertNotIn("/refs", text)
         self.assertNotIn("DISSENT", text)

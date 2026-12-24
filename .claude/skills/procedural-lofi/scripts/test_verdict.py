@@ -40,11 +40,11 @@ def losses(n):
 
 
 def pair(group, gain=None, style=None):
-    """A pair whose FAD gain is `gain`, or an identical one, of `style`, or
-    of the style `group` names."""
+    """A pair whose FAD gain is `gain`, or one the same on both sides, of
+    `style`, or of the style `group` names."""
     if gain is None:
-        return {"group": group, "style": style or group, "identical": True}
-    return {"group": group, "style": style or group, "identical": False, "gain": gain}
+        return {"group": group, "style": style or group, "same": True}
+    return {"group": group, "style": style or group, "same": False, "gain": gain}
 
 
 def pairs(group, gains):
@@ -85,23 +85,23 @@ class SignTest(unittest.TestCase):
 
 
 class Grouping(unittest.TestCase):
-    def test_groups_then_all_with_identical_pairs_counted_apart(self):
+    def test_groups_then_all_with_the_same_pairs_counted_apart(self):
         batch = [pair("sleep", 1.0), pair("hiphop"), pair("hiphop", -1.0), pair("sleep")]
         groups = grouped(batch)
         self.assertEqual(list(groups), ["hiphop", "sleep", "all"])
         self.assertEqual([len(g["changed"]) for g in groups.values()], [1, 1, 2])
-        self.assertEqual([g["identical"] for g in groups.values()], [1, 1, 2])
+        self.assertEqual([g["same"] for g in groups.values()], [1, 1, 2])
 
 
 class Verdicts(unittest.TestCase):
-    def test_a_group_of_only_identical_pairs_is_unchanged_and_ranks_below_pass(self):
+    def test_a_group_of_only_pairs_the_same_is_unchanged_and_ranks_below_pass(self):
         batch = [pair("hiphop")] * 12 + pairs("sleep", [1.0] * MIN_UNTIED)
         result = judged(batch, HELD, False)
         self.assertEqual(result["groups"]["hiphop"]["verdict"], "UNCHANGED")
         self.assertEqual(result["groups"]["sleep"]["verdict"], "PASS")
         self.assertEqual(result["overall"], "PASS")
 
-    def test_a_batch_of_only_identical_pairs_is_unchanged_and_exits_zero(self):
+    def test_a_batch_of_only_pairs_the_same_is_unchanged_and_exits_zero(self):
         result = judged([pair("hiphop")] * 3 + [pair("sleep")] * 3, HELD, False)
         self.assertEqual(result["overall"], "UNCHANGED")
         self.assertIsNone(exit_message(result))
