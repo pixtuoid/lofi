@@ -367,22 +367,37 @@ mod tests {
 
     #[test]
     fn the_intensity_anchors_play_their_tiers_lane_for_lane() {
-        // `tier_gains`, each tier's lanes in `Lane::ALL` order
-        let tiers: [(f32, [f32; Lane::ALL.len()]); 3] = [
+        // `tier_gains`, each tier's lanes in `Lane::ALL` order: hiphop's pad
+        // sits further under its beat than sleep's
+        let hiphop: [(f32, [f32; Lane::ALL.len()]); 3] = [
             (0.0, [0.75, 0.70, 0.40, 0.0, 0.78, 0.60]),
-            (0.5, [0.45, 0.50, 0.60, 0.65, 0.84, 0.70]),
-            (1.0, [0.40, 0.55, 0.70, 0.80, 0.78, 0.75]),
+            (0.5, [0.225, 0.50, 0.60, 0.65, 0.84, 0.70]),
+            (1.0, [0.20, 0.55, 0.70, 0.80, 0.78, 0.75]),
         ];
+        let sleep = std::array::from_fn(|i| {
+            let (intensity, mut gains) = hiphop[i];
+            gains[0] = [0.75, 0.45, 0.40][i];
+            (intensity, gains)
+        });
+        for (daylight, tiers) in [(1.0, hiphop), (0.0, sleep)] {
+            plays_its_tiers(Controls::default().with_daylight(daylight), tiers);
+        }
+    }
+
+    /// Asserts that a song under `controls` plays each lane at `tiers`' gain
+    /// at each of their intensities, and halfway between two halfway between
+    /// theirs.
+    fn plays_its_tiers(controls: Controls, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
         let seed = 2;
         // the first phrase, before any song but the first plays
-        let frames = phrase_frames(seed, 0, Controls::default());
+        let frames = phrase_frames(seed, 0, controls);
         for (intensity, gains) in tiers {
+            let c = controls.with_intensity(intensity);
             assert_eq!(
-                Lane::ALL.map(|lane| audition::lane_gain(lane, intensity)),
+                Lane::ALL.map(|lane| audition::lane_gain(lane, c)),
                 gains,
-                "intensity {intensity}"
+                "{c:?}"
             );
-            let c = Controls::default().with_intensity(intensity);
             // only the lanes this tier plays, since a lane ducks only under a
             // kick that sounds
             let mut whole = Schedule::plain(seed, 0, SAMPLE_RATE);
@@ -401,17 +416,14 @@ mod tests {
                     .sum();
                 got[i] != lanes
             });
-            assert_eq!(
-                first_diff, None,
-                "intensity {intensity}: lanes off their gains"
-            );
+            assert_eq!(first_diff, None, "{c:?}: lanes off their gains");
         }
         for ((below, low), (above, high)) in tiers.iter().zip(&tiers[1..]) {
-            let between = f32::midpoint(*below, *above);
+            let between = controls.with_intensity(f32::midpoint(*below, *above));
             assert_eq!(
                 Lane::ALL.map(|lane| audition::lane_gain(lane, between)),
                 std::array::from_fn(|i| f32::midpoint(low[i], high[i])),
-                "intensity {between} isn't halfway between its anchors' gains"
+                "{between:?} isn't halfway between its anchors' gains"
             );
         }
     }

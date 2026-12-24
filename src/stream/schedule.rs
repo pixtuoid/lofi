@@ -44,7 +44,7 @@ fn song_seed(seed: u64, k: u64) -> u64 {
 }
 
 /// The style a song plays under `controls`, which its first bar latches.
-fn song_style(controls: Controls) -> &'static Style {
+pub(crate) fn song_style(controls: Controls) -> &'static Style {
     if controls.daylight < Controls::DUSK {
         &SLEEP
     } else {
@@ -61,8 +61,9 @@ pub fn song_score(seed: u64, k: u64, controls: Controls) -> Score {
 /// bar latches: the one it draws in its style, or with no beat at their
 /// intensity that form's `beatless` one.
 pub fn song_form(seed: u64, k: u64, controls: Controls) -> Form {
-    let form = arrange(song_seed(seed, k), &song_style(controls).writing.form);
-    if lane_gain(Lane::Drums, controls.intensity) > 0.0 {
+    let style = song_style(controls);
+    let form = arrange(song_seed(seed, k), &style.writing.form);
+    if lane_gain(style, Lane::Drums, controls.intensity) > 0.0 {
         form
     } else {
         form.beatless()
@@ -619,9 +620,11 @@ impl Song {
             WowFlutter::new(&mut noise),
         );
         let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, &kicks, &automation, sr));
-        let present = Lane::ALL.map(|lane| lane_gain(lane, controls.intensity) > 0.0);
-        let levels = Lane::ALL
-            .map(|lane| Ramp::held(f64::from(resting_gain(lane, controls.intensity)), Shape::Db));
+        let present = Lane::ALL.map(|lane| lane_gain(score.style, lane, controls.intensity) > 0.0);
+        let levels = Lane::ALL.map(|lane| {
+            let resting = resting_gain(score.style, lane, controls.intensity);
+            Ramp::held(f64::from(resting), Shape::Db)
+        });
         Self {
             edges: edges(&form, &window),
             latched: 1,
@@ -674,7 +677,7 @@ impl Song {
             .zip(&mut self.present)
             .zip(&mut self.levels)
         {
-            let gain = f64::from(lane_gain(*lane, controls.intensity));
+            let gain = f64::from(lane_gain(self.score.style, *lane, controls.intensity));
             *present = gain > 0.0;
             if *present {
                 level.toward(at, gain, self.level_ramp);
@@ -1011,6 +1014,7 @@ pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audition;
     use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
@@ -1052,7 +1056,7 @@ mod tests {
     #[test]
     fn a_song_that_starts_with_no_beat_plays_its_body_whole_and_moves_no_edge() {
         let empty = Controls::default().with_intensity(TIER_INTENSITIES[0]);
-        assert_eq!(lane_gain(Lane::Drums, empty.intensity), 0.0);
+        assert_eq!(audition::lane_gain(Lane::Drums, empty), 0.0);
         let (mut intro_edges, mut outro_edges, mut dips, mut thinned) = (0, 0, 0, 0);
         for seed in 0..512 {
             let (drawn, beatless) = (
@@ -1213,7 +1217,7 @@ mod tests {
             let c = Controls::default().with_intensity(intensity);
             let song = plain_song(3, 0, c, SAMPLE_RATE);
             for ((lane, present), level) in Lane::ALL.iter().zip(song.present).zip(&song.levels) {
-                let gain = f64::from(lane_gain(*lane, intensity));
+                let gain = f64::from(audition::lane_gain(*lane, c));
                 // an absent lane plays zeros, as 1a's played at a gain of 0
                 assert_eq!(present, gain > 0.0, "{lane:?} at {intensity}");
                 if present {
@@ -1299,7 +1303,7 @@ mod tests {
         let song = run.song.as_ref().expect("a song plays");
         let gain = |n: usize| song.gain(drums(), n);
         let beat = samples_at(song.score.beat_s(), SAMPLE_RATE);
-        let [from, to] = [moderate, busy].map(|c| f64::from(lane_gain(Lane::Drums, c.intensity)));
+        let [from, to] = [moderate, busy].map(|c| f64::from(audition::lane_gain(Lane::Drums, c)));
         assert_eq!(gain(latch), from);
         assert!(gain(latch + beat - 1) < to, "the ramp ends early");
         assert_eq!(gain(latch + beat), to);
@@ -1516,7 +1520,7 @@ mod tests {
         let to = bars[bar + 2];
         let (run, dropped) = latched(seed, busy, &[(bars[bar - 1], empty)], to);
         let level = &run.song.as_ref().expect("a song plays").levels[drums()];
-        let held = f64::from(lane_gain(Lane::Drums, busy.intensity));
+        let held = f64::from(audition::lane_gain(Lane::Drums, busy));
         assert!([latch, latch + 1, to].iter().all(|&n| level.at(n) == held));
         assert_eq!(
             &dropped[drums()][latch..first],
@@ -1953,7 +1957,7 @@ mod tests {
         let song = run.song.as_ref().expect("a song plays");
         assert_eq!(
             song.levels[drums()].at(bars[4]),
-            f64::from(lane_gain(Lane::Drums, moderate.intensity)),
+            f64::from(audition::lane_gain(Lane::Drums, moderate)),
             "the drums entered at a stale level"
         );
     }
@@ -2141,7 +2145,7 @@ mod tests {
             4,
             Controls::default().with_daylight(0.0).with_intensity(0.0),
         );
-        assert_eq!(lane_gain(Lane::Drums, empty.intensity), 0.0);
+        assert_eq!(audition::lane_gain(Lane::Drums, empty), 0.0);
         let mut unbeaten = Form::plain();
         for bar in 0..PHRASE_BARS {
             unbeaten.plays_mut(bar).set(Layer::Drums, false);

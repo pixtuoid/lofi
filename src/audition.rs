@@ -13,7 +13,7 @@ pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
-pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
+pub use crate::stream::master::TIER_INTENSITIES;
 pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{bar_frames, song_form, song_score};
 pub use crate::synth::{render_lane, samples_at};
@@ -32,6 +32,11 @@ pub fn lane_noise(seed: u64) -> [crate::dsp::NoiseStream; Lane::ALL.len()] {
     Lane::ALL.map(|_| noise.fork())
 }
 
+/// `lane`'s gain in a song that starts under `controls`.
+pub fn lane_gain(lane: Lane, controls: Controls) -> f32 {
+    master::lane_gain(song_style(controls), lane, controls.intensity)
+}
+
 /// `db` decibels as an amplitude gain, as the engine converts them.
 pub fn gain_of_db(db: f64) -> f64 {
     crate::dsp::gain_of_db(db)
@@ -45,8 +50,8 @@ pub fn unbeaten(score: &Score) -> Score {
 use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
-use crate::stream::master::lookahead;
-use crate::stream::schedule::lane_and_return;
+use crate::stream::master::{self, lookahead};
+use crate::stream::schedule::{lane_and_return, song_style};
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played

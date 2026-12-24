@@ -596,17 +596,17 @@ impl WholeSong {
     }
 }
 
-/// Each lane's gain under `controls`, in [`Lane::ALL`] order: lofi's, at the
-/// intensity a `Performance` mixes it at.
+/// Each lane's gain in a song that starts under `controls`, in [`Lane::ALL`]
+/// order: lofi's, as a `Performance` mixes it.
 pub fn lane_gains(controls: Controls) -> [f32; Lane::ALL.len()] {
-    Lane::ALL.map(|lane| lane_gain(lane, controls.intensity))
+    Lane::ALL.map(|lane| lane_gain(lane, controls))
 }
 
 /// Song `k` of `seed`'s run as `controls` hear it: with no drums sounding, no
 /// kick for a lane to duck under, as a stream song has none.
 fn heard_score(seed: u64, k: u64, controls: Controls) -> Score {
     let score = audition::song_score(seed, k, controls);
-    if lane_gain(Lane::Drums, controls.intensity) > 0.0 {
+    if lane_gain(Lane::Drums, controls) > 0.0 {
         score
     } else {
         audition::unbeaten(&score)
