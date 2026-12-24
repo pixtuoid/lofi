@@ -13,6 +13,15 @@ use super::{
 };
 use crate::dsp::NoiseStream;
 
+/// How a style's bass is struck.
+pub(crate) struct BassPart {
+    /// How far behind its kick, or its place on the grid, each note lands, in
+    /// seconds: about its tracks' median, its spread opinion.
+    pub(crate) lag: Spread,
+    /// The 16ths of a bar it strikes harder than the others.
+    pub(crate) strong: &'static [usize],
+}
+
 /// The chances a style's bass is composed by.
 pub(crate) struct BassChances {
     /// The chance a kick after a chord's first sixteenth has a note struck
@@ -40,22 +49,38 @@ fn bass_pitch(pc: u8) -> u8 {
     in_octave_from(BASS_LOW, pc)
 }
 
-/// A downbeat's note's velocity (opinion).
-pub(super) const DOWNBEAT_VELOCITY: Spread = Spread::between(0.55, 0.75);
+/// The velocity of a note on one of its part's strong 16ths (opinion).
+pub(super) const STRONG_VELOCITY: Spread = Spread::between(0.55, 0.75);
 
-/// How far under a downbeat's a later note's velocity is (opinion).
-const LATER_SOFTER: f32 = 0.2;
-pub(super) const LATER_VELOCITY: Spread = Spread {
-    base: DOWNBEAT_VELOCITY.base - LATER_SOFTER,
-    ..DOWNBEAT_VELOCITY
+/// How far under a strong 16th's another note's velocity is (opinion).
+const WEAK_SOFTER: f32 = 0.2;
+pub(super) const WEAK_VELOCITY: Spread = Spread {
+    base: STRONG_VELOCITY.base - WEAK_SOFTER,
+    ..STRONG_VELOCITY
 };
 
-/// The velocity of a note on the sixteenth `step`.
-pub(super) fn velocity(step: usize) -> Spread {
-    if step.is_multiple_of(SIXTEENTHS_PER_BAR) {
-        DOWNBEAT_VELOCITY
-    } else {
-        LATER_VELOCITY
+impl BassPart {
+    /// The velocity of a note on the sixteenth `step`.
+    pub(super) fn velocity(&self, step: usize) -> Spread {
+        if self.strong.contains(&(step % SIXTEENTHS_PER_BAR)) {
+            STRONG_VELOCITY
+        } else {
+            WEAK_VELOCITY
+        }
+    }
+
+    /// When a note written on the sixteenth `step` sounds: the lag behind the
+    /// one of `kicks` there, or behind the grid, which without a kick stays
+    /// straight, however the kicks swing (LOFI-BIBLE §3).
+    pub(super) fn onset(
+        &self,
+        rng: &mut NoiseStream,
+        step: usize,
+        kicks: &BTreeMap<usize, f32>,
+        beat_s: f32,
+    ) -> f32 {
+        let on_grid = step as f32 * (SIXTEENTH_BEATS * beat_s);
+        (self.lag).after(kicks.get(&step).copied().unwrap_or(on_grid), rng)
     }
 }
 
@@ -93,28 +118,14 @@ impl BassFigure {
     }
 }
 
-/// When a bass note written on the sixteenth `step` sounds: `lag` behind the one
-/// of `kicks` there, or behind the grid, which without a kick stays straight,
-/// however the kicks swing (LOFI-BIBLE §3).
-pub(super) fn onset(
-    lag: Spread,
-    rng: &mut NoiseStream,
-    step: usize,
-    kicks: &BTreeMap<usize, f32>,
-    beat_s: f32,
-) -> f32 {
-    let on_grid = step as f32 * (SIXTEENTH_BEATS * beat_s);
-    lag.after(kicks.get(&step).copied().unwrap_or(on_grid), rng)
-}
-
 impl BassChances {
-    /// The part over the loop, its kicks those of `drums`, each note `lag` late.
+    /// The line over the loop as `bass` strikes it, its kicks those of `drums`.
     pub(super) fn write(
         &self,
         rng: &mut NoiseStream,
         spans: &[Span],
         drums: &[Hit],
-        lag: Spread,
+        bass: &BassPart,
         beat_s: f32,
     ) -> Vec<Note> {
         let kicks = kicks_by_step(drums, beat_s);
@@ -157,14 +168,14 @@ impl BassChances {
         }
         let mut notes: Vec<Note> = Vec::with_capacity(line.len());
         for (step, midi) in line {
-            let at = onset(lag, rng, step, &kicks, beat_s);
+            let at = bass.onset(rng, step, &kicks, beat_s);
             if let Some(last) = notes.last_mut() {
                 last.dur = at - last.at;
             }
             notes.push(Note {
                 at,
                 midi,
-                vel: velocity(step).draw(rng),
+                vel: bass.velocity(step).draw(rng),
                 // to the loop's end, unless a note follows
                 dur: beat_s * BEATS_PER_BAR * GEN_LOOP_BARS as f32 - at,
             });
@@ -197,12 +208,12 @@ mod tests {
     /// The 16th and the pitch of each note `part` writes over `s`, whose chords
     /// are `h`'s.
     fn written(part: &BassChances, seed: u64, s: &Score, h: &Harmony) -> Vec<(usize, u8)> {
-        let lag = SLEEP.playing.bass_lag;
+        let bass = &SLEEP.playing.bass;
         let line = part.write(
             &mut NoiseStream::new(seed),
             &h.spans,
             &s.drums,
-            lag,
+            bass,
             s.beat_s(),
         );
         let pitches = line.iter().map(|note| note.midi);
@@ -477,7 +488,7 @@ mod tests {
     /// hands' to test.
     #[test]
     fn a_bass_note_lands_behind_its_kick() {
-        let lag = SLEEP.playing.bass_lag;
+        let lag = SLEEP.playing.bass.lag;
         for (seed, s, _) in songs() {
             let kicks = kicks_by_step(&s.drums, s.beat_s());
             let mut lags = Vec::new();
@@ -668,9 +679,9 @@ mod tests {
                     0.0
                 } else {
                     later.push(note.vel);
-                    LATER_SOFTER
+                    WEAK_SOFTER
                 };
-                let velocities = DOWNBEAT_VELOCITY.base - softer..=DOWNBEAT_VELOCITY.hi() - softer;
+                let velocities = STRONG_VELOCITY.base - softer..=STRONG_VELOCITY.hi() - softer;
                 assert!(
                     velocities.contains(&note.vel),
                     "seed {seed}: 16th {step} at velocity {}",
@@ -678,12 +689,28 @@ mod tests {
                 );
             }
             assert!(
-                drawn_apart(&downbeats, DOWNBEAT_VELOCITY),
+                drawn_apart(&downbeats, STRONG_VELOCITY),
                 "seed {seed}: the downbeats' velocities barely part: {downbeats:?}"
             );
-            later_apart |= drawn_apart(&later, DOWNBEAT_VELOCITY);
+            later_apart |= drawn_apart(&later, STRONG_VELOCITY);
         }
         assert!(later_apart, "no song's later velocities lie apart");
+    }
+
+    #[test]
+    fn a_bass_strikes_its_styles_sixteenths_harder() {
+        let part = BassPart {
+            lag: SLEEP.playing.bass.lag,
+            strong: &[0, 8],
+        };
+        for step in 0..2 * SIXTEENTHS_PER_BAR {
+            let velocity = if step % 8 == 0 {
+                STRONG_VELOCITY
+            } else {
+                WEAK_VELOCITY
+            };
+            assert_eq!(part.velocity(step), velocity, "16th {step}");
+        }
     }
 
     #[test]

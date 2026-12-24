@@ -35,7 +35,7 @@ mod sheet;
 pub(crate) mod song;
 
 pub use bass::BASS_LOW;
-pub(crate) use bass::BassChances;
+pub(crate) use bass::{BassChances, BassPart};
 pub(crate) use drums::{DrumPart, GrooveChances, HatFigure};
 pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
@@ -367,12 +367,13 @@ pub(crate) struct Playing {
     pub(crate) comp: &'static [(CompPart, u32)],
     /// The parts only a song's writer picks.
     pub(crate) written_comp: &'static [CompPart],
+    /// The velocity of a written comp's stroke off its chord's first 16th, over
+    /// one on it.
+    pub(crate) comp_answers: f32,
     /// The swing the comps play in, and a written song's lead.
     pub(crate) hands_swing: PartSwing,
     pub(crate) drums: DrumPart,
-    /// How far behind its kick, or its place on the grid, each of the bass's
-    /// notes lands, in seconds: about its tracks' median, its spread opinion.
-    pub(crate) bass_lag: Spread,
+    pub(crate) bass: BassPart,
 }
 
 /// What a seed draws of a style's song before a note of it is chosen, which a
@@ -453,7 +454,7 @@ pub(crate) fn fastest_bpm() -> f32 {
 }
 
 /// A uniform draw from `base` up to `base + span`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Spread {
     pub(crate) base: f32,
     pub(crate) span: f32,
@@ -1180,7 +1181,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
         &mut stream(Stage::Bass),
         &harmony.spans,
         &drums,
-        playing.bass_lag,
+        &playing.bass,
         beat_s,
     );
     let score = Score {

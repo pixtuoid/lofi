@@ -6,7 +6,7 @@
 use std::fmt;
 
 use crate::compose::{
-    BassChances, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
+    BassChances, BassPart, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
     HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
     PHRASE_BARS, PartSwing, Playing, Spread, Swing, Writing,
 };
@@ -83,6 +83,13 @@ const COMP: Recipe = Recipe {
 /// tracks the two show no link, and sleep's are too few to tell (LOFI-BIBLE §2).
 const HANDS_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
 
+/// A stroke on its chord's first 16th says the chord, and an answer to the lead
+/// struck as hard stands over the mix where the lead rests (opinion).
+const COMP_ANSWERS: f32 = 0.8;
+
+/// The one strong 16th of a bass that leans on its bar's first (opinion).
+const DOWNBEAT: &[usize] = &[0];
+
 /// Hiphop's comps' velocities, which the guitar's string and cabinet and the
 /// piano's hammer were fitted at.
 const HIPHOP_COMP: Spread = Spread {
@@ -143,6 +150,7 @@ pub(crate) static HIPHOP: Style = Style {
             velocity: HIPHOP_COMP,
             dur: None,
         }],
+        comp_answers: COMP_ANSWERS,
         hands_swing: HANDS_SWING,
         drums: DrumPart {
             kick_swing: PartSwing::Songs,
@@ -150,7 +158,10 @@ pub(crate) static HIPHOP: Style = Style {
             kick_gain: 0.70,
             snare_gain: 0.85,
         },
-        bass_lag: Spread::between(0.035, 0.05),
+        bass: BassPart {
+            lag: Spread::between(0.035, 0.05),
+            strong: DOWNBEAT,
+        },
     },
     writing: Writing {
         harmony: HarmonyStyle {
@@ -302,6 +313,7 @@ pub(crate) static SLEEP: Style = Style {
             1,
         )],
         written_comp: &[],
+        comp_answers: COMP_ANSWERS,
         hands_swing: HANDS_SWING,
         drums: DrumPart {
             kick_swing: PartSwing::Own(Swing::Straight),
@@ -310,7 +322,10 @@ pub(crate) static SLEEP: Style = Style {
             kick_gain: 0.38,
             snare_gain: 0.43,
         },
-        bass_lag: Spread::between(0.05, 0.07),
+        bass: BassPart {
+            lag: Spread::between(0.05, 0.07),
+            strong: DOWNBEAT,
+        },
     },
     writing: Writing {
         harmony: HarmonyStyle {

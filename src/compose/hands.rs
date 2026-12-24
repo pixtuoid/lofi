@@ -2,7 +2,7 @@
 //! how hard, and how long it rings. The song says what is struck; nothing here
 //! chooses a note.
 
-use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, onset, velocity};
+use super::bass::{STRONG_VELOCITY, WEAK_VELOCITY};
 use super::drums::WOBBLE;
 use super::song::{Way, WrittenSong, WrittenStroke};
 use super::{
@@ -10,11 +10,6 @@ use super::{
     PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Score, Spread, Swing, rolled,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
-
-/// A comp's stroke off its chord's first 16th, under the velocity of one on it:
-/// that one says the chord, and an answer to the lead struck as hard stands
-/// over the mix where the lead rests (opinion).
-const ANSWER_SOFTER: f32 = 0.8;
 
 /// A velocity of `spread` by a stroke's `lean`, -2 to 2: evenly from its softest
 /// to its hardest, and `peak` over that.
@@ -133,6 +128,7 @@ impl WrittenSong {
             Chair::First => Hand::Comp,
             Chair::Second => Hand::SecondComp,
         };
+        let answers = self.style.playing.comp_answers;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let mut out = Vec::new();
         for chord in &self.chords {
@@ -143,7 +139,7 @@ impl WrittenSong {
                 let rng = &mut hand.stream(seed, stroke.step);
                 let at = COMP_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
                 let first = stroke.step == chord.steps.start;
-                let softer = if first { 1.0 } else { ANSWER_SOFTER };
+                let softer = if first { 1.0 } else { answers };
                 let vel = leant(part.velocity, 0.0, stroke.lean) * softer;
                 // an uneven hand strikes no harder than its voice was fitted at
                 let vel = (vel * HAND_ACCENT.draw(rng)).min(part.velocity.hi());
@@ -174,7 +170,7 @@ impl WrittenSong {
     /// The bass under `drums`, a hit for each of the song's, each note until its
     /// next, its chord's end or where it is written to.
     fn bass(&self, seed: u64, drums: &[Hit], beat_s: f32) -> Vec<Note> {
-        let lag = self.style.playing.bass_lag;
+        let bass = &self.style.playing.bass;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let kicks = (self.hits.iter().zip(drums))
             .filter(|((_, drum), _)| *drum == DrumKind::Kick)
@@ -185,11 +181,11 @@ impl WrittenSong {
             let end = chord.steps.end as f32 * sixteenth;
             for stroke in (self.bass.iter()).filter(|s| chord.steps.contains(&s.step)) {
                 let rng = &mut Hand::Bass.stream(seed, stroke.step);
-                let at = onset(lag, rng, stroke.step, &kicks, beat_s);
-                let velocity = velocity(stroke.step);
+                let at = bass.onset(rng, stroke.step, &kicks, beat_s);
+                let velocity = bass.velocity(stroke.step);
                 let vel = leant(velocity, 0.0, stroke.lean) * HAND_ACCENT.draw(rng);
                 // an uneven hand strikes no harder or softer than the bass does
-                let vel = vel.clamp(LATER_VELOCITY.base, DOWNBEAT_VELOCITY.hi());
+                let vel = vel.clamp(WEAK_VELOCITY.base, STRONG_VELOCITY.hi());
                 if let Some(last) = out.last_mut() {
                     last.dur = last.dur.min(at - last.at);
                 }
@@ -319,8 +315,8 @@ mod tests {
             with_bars("lead 3: 0 C5\ncomp 1: 0++ E3\ncomp2 2: 0 E3\nbass 3: 0++ F#1 | 7-- F#1\n");
         let hardest = [
             song.comp_parts[0].velocity.hi(),
-            DOWNBEAT_VELOCITY.hi(),
-            -LATER_VELOCITY.base,
+            STRONG_VELOCITY.hi(),
+            -WEAK_VELOCITY.base,
         ];
         let mut reached = [f32::MIN; 3];
         for seed in SEEDS {
@@ -377,7 +373,7 @@ mod tests {
             let kicks = kicks_by_step(&score.drums, score.beat_s());
             let ons = [kicks[&32], 35.0 * sixteenth, 40.0 * sixteenth, kicks[&55]];
             for (note, on) in score.bass.iter().zip(ons) {
-                assert!(lags(note.at, on, song.style.playing.bass_lag), "{note:?}");
+                assert!(lags(note.at, on, song.style.playing.bass.lag), "{note:?}");
             }
             let ends: Vec<f32> = score.bass.iter().map(|n| n.at + n.dur).collect();
             let [first, second, third, fourth] = score.bass[..] else {
@@ -413,7 +409,8 @@ mod tests {
             [sums[0] + notes[0].vel, sums[1] + notes[1].vel]
         });
         let ratio = sums[1] / sums[0];
-        assert!((ratio - ANSWER_SOFTER).abs() < 0.05, "{ratio}");
+        let answers = read(SONG).style.playing.comp_answers;
+        assert!((ratio - answers).abs() < 0.05, "{ratio}");
     }
 
     #[test]

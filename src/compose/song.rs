@@ -418,7 +418,7 @@ impl<'t> Page<'t> {
         };
         if let (Some(touch), Some(bpm)) = (&touch, bpm) {
             let beat_s = 60.0 / bpm;
-            let latest = playing.drums.latest_kick_s(touch, beat_s) + playing.bass_lag.span;
+            let latest = playing.drums.latest_kick_s(touch, beat_s) + playing.bass.lag.span;
             // the bass follows its kick, and would play two notes out of order
             if latest >= beat_s * SIXTEENTH_BEATS {
                 self.word("kick-late", |says| {
