@@ -5,22 +5,29 @@ name: mutants
 # AGENTS.md's Workflow says what a PR does with one.
 on:
   pull_request:
+    # `closed` beside the default three
+    # (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request):
+    # its run has no job, and cancels the one still going
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "**.rs"
       - ".cargo/mutants.toml"
+      - ".config/nextest.toml"
       - "justfile"
       - ".github/workflows/mutants.yml"
 
 permissions: {}
 
 concurrency:
-  group: mutants-${{ github.ref }}
+  # not `github.ref`, which is the base branch once a PR has merged
+  # (https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context)
+  group: mutants-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   mutants:
     # the queue's draft PR waits for no result of this one
-    if: ${{ !startsWith(github.head_ref, 'mergify/merge-queue/') }}
+    if: ${{ github.event.action != 'closed' && !startsWith(github.head_ref, 'mergify/merge-queue/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -39,9 +46,10 @@ jobs:
         with:
           tools: just cargo:cargo-mutants aqua:nextest-rs/nextest/cargo-nextest
       - name: just mutants
-        # under a job's 6 hours (https://docs.github.com/en/actions/reference/limits),
-        # so what it found by then is still reported
-        timeout-minutes: 330
+        # longer than any PR's run so far needs with the tests in
+        # .config/nextest.toml's order, and the step's rather than the job's, so
+        # what it found by then is still reported
+        timeout-minutes: 150
         env:
           # nextest starts each test through this
           # (https://nexte.st/docs/features/target-runners/), in 3 GiB of address

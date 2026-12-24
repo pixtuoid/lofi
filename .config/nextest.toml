@@ -1,0 +1,6 @@
+# The tests that play whole songs start last, so a wrong version (mutant) that a
+# quick test catches costs seconds, not the minutes of songs that would start
+# before it (https://nexte.st/docs/configuration/test-priorities/).
+[[profile.default.overrides]]
+filter = 'package(pixtuoid-lofi-tools) | binary(alloc_budget) | test(/^(audition::tests|perform|stream::frozen)::/)'
+priority = -1
