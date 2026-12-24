@@ -5,7 +5,7 @@
 //! plays the other takes too, and still meets the ratified one's pins there.
 
 use super::recipe::Part;
-use super::voices::{chord, ep_note, ep_note_h2};
+use super::voices::{chord, ep_note};
 use super::whole::{drums_core, events_stem_voiced, pad_core, render_part};
 use super::{SR, env_ar, midi_freq, n_samples, place};
 use crate::compose::{BEATS_PER_BAR, DrumKind, HeldChord, Hit, Kit, Note};
@@ -19,12 +19,6 @@ fn beat_s() -> f32 {
 
 fn bar_s() -> f32 {
     score::beat_s() * BEATS_PER_BAR
-}
-
-/// The day-1 anchor's EP: the voice that ships at Phase 0's fixed 2nd harmonic,
-/// where songs key it to the velocity.
-fn anchor_ep_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
-    ep_note_h2(midi, dur_s, vel, 0.35, sr)
 }
 
 /// How long the day-1 anchor's lead notes ring: its own, not the shipped day
@@ -67,17 +61,12 @@ pub(crate) fn stem_pad() -> Vec<f32> {
 pub(crate) fn stem_sparkle() -> Vec<f32> {
     let events = anchor_events(&score::SPARKLE_SCORE, ANCHOR_LEAD_DUR_S);
     let loop_s = score::loop_secs();
-    events_stem_voiced(loop_s, &events, HIPHOP.sound.sparkle, anchor_ep_note)
+    events_stem_voiced(loop_s, &events, HIPHOP.sound.sparkle, ep_note)
 }
 
 pub(crate) fn stem_comp() -> Vec<f32> {
     let events = anchor_events(&score::COMP_SCORE, score::DAY_COMP_DUR);
-    events_stem_voiced(
-        score::loop_secs(),
-        &events,
-        HIPHOP.sound.comp,
-        anchor_ep_note,
-    )
+    events_stem_voiced(score::loop_secs(), &events, HIPHOP.sound.comp, ep_note)
 }
 
 /// The day-1 anchor's kick/snare/swung-hat groove, its hat velocities the

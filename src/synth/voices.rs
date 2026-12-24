@@ -20,7 +20,7 @@ const EP_REF_MIDI: f32 = 61.0;
 /// a recorded Rhodes' softest strikes from D3 to A5
 /// (<https://github.com/sfzinstruments/jlearman.jRhodes3d>).
 const EP_PITCH_POW: f32 = 0.7;
-/// The 3rd harmonic's weight, which is opinion. The 2nd's is the caller's `h2`.
+/// The 3rd harmonic's weight, which is opinion.
 const EP_H3_LEVEL: f32 = 0.12;
 /// The electric piano's level: at the median song each of its parts sounds as
 /// loud, within a dB, as when its notes fell faster, the loudness the guitar's
@@ -31,9 +31,10 @@ const EP_LEVEL: f32 = 0.53;
 const EP_VEL_H2_BASE: f32 = 0.18;
 const EP_VEL_H2_GAIN: f32 = 0.45;
 
-/// One soft electric-piano note; `h2` is the 2nd harmonic's weight, which Phase
-/// 0's anchor fixes and the voice that ships keys to the velocity.
-pub(super) fn ep_note_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> Vec<f32> {
+/// One soft electric-piano note, its 2nd harmonic keyed to the velocity: the
+/// Rhodes' "bell vs bark".
+pub(super) fn ep_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+    let h2 = EP_VEL_H2_BASE + EP_VEL_H2_GAIN * vel * vel;
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let tau = std::f32::consts::TAU;
@@ -301,18 +302,6 @@ const OPEN_HAT: Drum = Drum {
     },
     ..HAT
 };
-
-/// The electric piano a song plays: its 2nd harmonic keyed to the velocity, the
-/// Rhodes' "bell vs bark".
-pub(super) fn ep_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
-    ep_note_h2(
-        midi,
-        dur_s,
-        vel,
-        EP_VEL_H2_BASE + EP_VEL_H2_GAIN * vel * vel,
-        sr,
-    )
-}
 
 /// The plucked string's 2nd harmonic: its weight at rest and what velocity adds.
 const PLUCK_H2_BASE: f32 = 0.30;
@@ -1041,6 +1030,12 @@ mod tests {
             .unwrap()
     }
 
+    /// How near a partial peaks to its set pitch, in cents (opinion), and how far
+    /// off it a peak is looked for: one further off lands on the search's edge,
+    /// which fails too.
+    const NEAR_CENTS: f64 = 1.0;
+    const SEARCH_CENTS: f64 = 4.0 * NEAR_CENTS;
+
     /// How far a note's fall may sit from its set rate unheard, as a share of
     /// it (opinion, for a tine and a bar too: how far a plucked string's decay
     /// may move unheard is what Järveläinen and Tolonen's listening tests
@@ -1255,14 +1250,11 @@ mod tests {
     fn a_guitar_string_sounds_its_note() {
         const NOTES: [u8; 2] = [48, 72];
         const DUR_S: f32 = 1.0;
-        const CENTS: f64 = 1.0;
-        // a peak further off lands on the search's edge, which fails too
-        const SEARCH_CENTS: f64 = 4.0 * CENTS;
         for midi in NOTES {
             let string = guitar_string(midi, samples_at(DUR_S, SAMPLE_RATE), 0.6, SAMPLE_RATE);
             let f = f64::from(midi_freq(f32::from(midi)));
             let got = peak_cents(&string, f, (-SEARCH_CENTS, SEARCH_CENTS));
-            assert!(got.abs() < CENTS, "MIDI {midi}: {got:+.2} cents");
+            assert!(got.abs() < NEAR_CENTS, "MIDI {midi}: {got:+.2} cents");
         }
     }
 
@@ -1372,20 +1364,19 @@ mod tests {
     fn a_piano_partial_sounds_stretched_by_its_strings_stiffness() {
         const C3: u8 = 48;
         const PARTIAL: f64 = 6.0;
-        const CENTS: f64 = 1.0;
         let note = piano_note(C3, 1.0, 0.9, SAMPLE_RATE);
         let harmonic = PARTIAL * f64::from(midi_freq(f32::from(C3)));
         let b = f64::from(PIANO_B);
         let stretch = 1200.0 * (1.0 + b * PARTIAL * PARTIAL).sqrt().log2();
         assert!(
-            stretch > CENTS,
+            stretch > NEAR_CENTS,
             "stretched {stretch:.2} cents, none to tell"
         );
         // from a stretch below the harmonic to one past the stretched partial,
         // so a peak at either lies inside the search
         let got = peak_cents(&note, harmonic, (-stretch, 2.0 * stretch));
         assert!(
-            (got - stretch).abs() < CENTS,
+            (got - stretch).abs() < NEAR_CENTS,
             "{got:+.2} cents re the harmonic, stretched to {stretch:+.2}"
         );
     }
@@ -1616,6 +1607,12 @@ mod tests {
             |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)]| {
                 let f = f64::from(midi_freq(midi));
                 for &(ratio, level, rate) in partials {
+                    // its level reads the same a few cents off its pitch
+                    let cents =
+                        peak_cents(note, f64::from(ratio) * f, (-SEARCH_CENTS, SEARCH_CENTS));
+                    if cents.abs() >= NEAR_CENTS {
+                        off.push(format!("{name}'s {ratio}: {cents:+.1} cents off"));
+                    }
                     // struck, then where in that span it nears 1/e and a wrong
                     // rate shows
                     for from in [STRUCK_S, rate.recip().clamp(FALLEN_S.0, FALLEN_S.1)] {
