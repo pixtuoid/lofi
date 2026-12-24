@@ -66,7 +66,7 @@ class Timbre(unittest.TestCase):
             want = db + 10 * np.log10((10 ** (narrow / 10) + 10 ** (wide / 10)) / 2)
             self.assertAlmostEqual(got[f"side_mid_db {name}"], want, delta=0.4, msg=name)
 
-    def test_two_sides_correlate_by_what_they_share(self):
+    def test_two_channels_correlate_by_what_they_share(self):
         shared, left, right = (0.2 * tone(hz) for hz in (300, 400, 500))
         self.assertAlmostEqual(self.read(shared, shared)["lr_correlation"], 1, places=3)
         self.assertAlmostEqual(self.read(shared + left, shared + right)["lr_correlation"], 0.5, places=3)
@@ -74,7 +74,7 @@ class Timbre(unittest.TestCase):
     def test_a_peak_is_read_over_the_mids_rms(self):
         mid, side = 0.3 * tone(300), 0.2 * tone(400)
         # one sample, below zero, which no percentile and no positive peak reads,
-        # and at another height in each side
+        # and at another height in each channel
         mid[SR], side[SR] = -0.6, 0.2
         want = 20 * np.log10(0.6 / np.sqrt(np.mean(mid**2)))
         self.assertAlmostEqual(self.read(mid + side, mid - side)["peak_rms_db"], want, places=1)
