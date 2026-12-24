@@ -64,7 +64,8 @@ class Tree(unittest.TestCase):
             (bin_ / name).chmod(0o755)
         self.renders, self.let = self.root / "renders", self.root / "let"
         self.env = {
-            **os.environ,
+            # of no run the tests themselves are started in
+            **{name: value for name, value in os.environ.items() if name != TAKE_RUN_FILE},
             "PATH": f"{bin_}:{os.environ['PATH']}",
             "RENDERS": str(self.renders),
             "LET": str(self.let),

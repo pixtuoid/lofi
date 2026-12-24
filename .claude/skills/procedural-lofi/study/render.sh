@@ -16,10 +16,10 @@ dir=$(python3 -I "$here/../judge/takestore.py" directory "renders/${sha:0:12}-$b
 takes="$dir/takes"
 lock="$dir/lock"
 
-# one run per commit and batch at a time, so a second reads the first's render.
-# The kernel drops the lock once nothing holds the descriptor open, as after a
-# kill, and the file stays (lockf(1)). What outlives a run closes it (`9>&-`): a
-# killed run's render, or a compiler cache's server its build started
+# one `render.sh` per commit and batch at a time, so a second reads the first's
+# render. The kernel drops the lock once nothing holds the descriptor open, as
+# after a kill, and the file stays (lockf(1)). What outlives this closes it
+# (`9>&-`): the render of one killed, or a compiler cache's server its build started
 exec 9>"$lock"
 if ! lockf -s -t 0 9; then
     echo "render.sh: waiting on $lock" >&2

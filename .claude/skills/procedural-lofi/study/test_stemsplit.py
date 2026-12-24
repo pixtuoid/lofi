@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The split's ID, its store, which tracks a run splits, and the index
-`split.py` hands its readers: `python3 -I test_stemsplit.py`, with no venv."""
+"""The split's ID, how a track's stems land whole, which tracks a run splits,
+and the index `split.py` hands its readers: `python3 -I test_stemsplit.py`, with no venv."""
 
 import hashlib
 import json
@@ -164,7 +164,7 @@ class Requested(unittest.TestCase):
             requested([tmp, f"take-t={Path(tmp) / 'missing.wav'}"])
 
 
-class Store(unittest.TestCase):
+class Kept(unittest.TestCase):
     def split(self, dest, data):
         with kept(dest) as partial:
             (partial / "bass.flac").write_bytes(data)

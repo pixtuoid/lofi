@@ -2,8 +2,10 @@
 """The take store: `python3 -I test_takestore.py`, with no venv."""
 
 import contextlib
+import fcntl
 import io
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -29,6 +31,11 @@ class Store(unittest.TestCase):
             patch = mock.patch.object(takestore, name, value)
             patch.start()
             self.addCleanup(patch.stop)
+        # of no run the tests themselves are started in
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop(takestore.TAKE_RUN_FILE, None)
 
     def entry(self, name, used, share=0.4):
         """An entry of `share` of the limit, last used at `used`, long ago."""
@@ -95,19 +102,38 @@ class Store(unittest.TestCase):
 
     def test_a_command_killed_by_a_signal_exits_as_a_shell_says_it(self):
         command = [sys.executable, "-I", takestore.__file__, "run", "sh", "-c", "kill -TERM $$"]
-        self.assertEqual(subprocess.run(command, env={**os.environ, "HOME": str(self.root)}).returncode, 143)
+        self.assertEqual(subprocess.run(command, env={**os.environ, "HOME": str(self.root)}).returncode, takestore.SHELL_SIGNAL_EXIT + signal.SIGTERM)
 
     def test_a_runs_file_is_made_written_and_removed_under_the_lock_a_drop_reads_it_under(self):
-        there = []
+        def runs():
+            """Whether each run's file is locked, and what it lists."""
+            for path in self.root.glob("*.run"):
+                with path.open() as file:
+                    try:
+                        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        yield "ended", file.read()
+                    except BlockingIOError:
+                        yield "live", file.read()
 
+        seen = []
+
+        @contextlib.contextmanager
         def locking(path):
-            there.append(len(list(self.root.glob("*.run"))))
-            return locked(path)
+            with locked(path):
+                before = list(runs())
+                yield
+                seen.append((before, list(runs())))
 
         with mock.patch("takestore.locked", locking), takestore.run():
             takestore.use(self.root / "renders" / "a")
-        self.assertEqual(there, [0, 1, 1])
-        self.assertEqual(list(self.root.glob("*.run")), [])
+        self.assertEqual(
+            seen,
+            [
+                ([], [("live", "")]),
+                ([("live", "")], [("live", "a\n")]),
+                ([("ended", "a\n")], []),
+            ],
+        )
 
     def test_the_scripts_that_start_themselves_in_a_run_tell_one_by_its_own_name(self):
         study = Path(takestore.__file__).parent.parent / "study"

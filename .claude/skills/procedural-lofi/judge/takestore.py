@@ -36,6 +36,9 @@ LIMIT_BYTES = 40 * 10**9
 # the environment variable that names the run's file to all a run starts, its
 # scripts too
 TAKE_RUN_FILE = "TAKE_RUN_FILE"
+# what a shell adds to the number of the signal that killed a command
+# (https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html)
+SHELL_SIGNAL_EXIT = 128
 
 
 @contextlib.contextmanager
@@ -129,9 +132,9 @@ if __name__ == "__main__":
     if command == "run":
         with run():
             status = subprocess.call(args)
-        # a signal's number is negative here, and 128 more in a shell
+        # negative, it is a signal's number
         # (https://docs.python.org/3/library/subprocess.html#subprocess.Popen.returncode)
-        sys.exit(status if status >= 0 else 128 - status)
+        sys.exit(status if status >= 0 else SHELL_SIGNAL_EXIT - status)
     elif command == "directory":
         directory = ROOT / args[0]
         if not use(directory):
