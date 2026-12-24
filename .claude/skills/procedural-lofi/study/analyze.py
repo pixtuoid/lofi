@@ -177,7 +177,12 @@ def beat_s(beats):
     import numpy as np
 
     gaps = np.diff(beats)
-    return float(np.mean(gaps[np.abs(gaps / np.median(gaps) - 1.0) <= TEMPO_AGREES]))
+    beat = np.median(gaps)
+    # again about the first mean, since the median, on a frame, isn't the middle
+    # of the gaps that agree with it
+    for _ in range(2):
+        beat = np.mean(gaps[np.abs(gaps / beat - 1.0) <= TEMPO_AGREES])
+    return float(beat)
 
 
 def beat_grid(mix, drums, times, voices, prior_bpm):
