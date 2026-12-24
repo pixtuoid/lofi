@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""How a stem's per-song FAD is read: its window, its kit rule, which
-references it reads, and which tracks read against which: `python3 -I
-test_stemdistance.py`, with no venv."""
+"""How a stem's per-song FAD is read: its window, which references it reads,
+and which tracks read against which: `python3 -I test_stemdistance.py`, with no
+venv."""
 
 import sys
 import unittest
@@ -10,8 +10,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from grid import MIN_KIT_SHARE
-from stemdistance import HOLDOUT_EVERY, MIDDLE_S, distances, held_out, middle, without_kitless_drums
+from stemdistance import HOLDOUT_EVERY, MIDDLE_S, distances, held_out, middle
 
 
 def by_count(known):
@@ -51,12 +50,6 @@ class Distances(unittest.TestCase):
         train = len(refs) - len(held)
         self.assertEqual(report["bass"]["held"], (train * 2 * 100 + 4, len(held)))
 
-    def test_a_stem_no_reference_holds_reads_as_none(self):
-        frames = self.REFS | {"take-a": {"drums": [[0.0]]}}
-        by_track, report = distances(frames, list(self.REFS), ["take-a"], by_count)
-        self.assertIsNone(report["drums"])
-        self.assertNotIn("take-a", by_track)
-
     def test_a_track_named_neither_a_reference_nor_a_take_is_not_read(self):
         frames = self.REFS | {"take-a": {"bass": [[0.0]]}, "take-b": {"bass": [[0.0]]}}
         by_track, report = distances(frames, list(self.REFS), ["take-a"], by_count)
@@ -74,15 +67,6 @@ class Middle(unittest.TestCase):
     def test_a_track_shorter_than_the_window_keeps_all_of_itself(self):
         x = list(range(MIDDLE_S * self.RATE // 2))
         self.assertEqual(middle(x, self.RATE), x)
-
-
-class KitlessDrums(unittest.TestCase):
-    def test_only_a_track_whose_powers_hold_no_kit_loses_its_drums(self):
-        kit = {"drums": MIN_KIT_SHARE, "bass": 1.0 - MIN_KIT_SHARE}
-        no_kit = {"drums": 0.0, "bass": 1.0}
-        frames = {"a": {"drums": [[0.0]], "bass": [[0.0]]}, "b": {"drums": [[0.0]], "bass": [[0.0]]}}
-        kept = without_kitless_drums(frames, {"a": kit, "b": no_kit}.get)
-        self.assertEqual(kept, {"a": {"drums": [[0.0]], "bass": [[0.0]]}, "b": {"bass": [[0.0]]}})
 
 
 if __name__ == "__main__":

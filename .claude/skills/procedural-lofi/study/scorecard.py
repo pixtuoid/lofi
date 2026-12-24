@@ -12,8 +12,8 @@ apart two songs are.
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
 stems came from, the `stemsplit.provenance` its run recorded (the pin of the
 corpus it split, and the sha256 of every lock the skill holds), and each
-row's quartiles, nothing else, so no track
-is in this public repo, and null for a row none of its tracks measures. `score` reads the takes whose keys start with PREFIX, as
+row's quartiles, nothing else, so no track is in this public repo. It refuses a
+row none of the tracks measures. `score` reads the takes whose keys start with PREFIX, as
 `score.sh` leaves them in DIR, against STYLE's, and refuses targets whose
 stems were split another way than the takes'. Every card refuses targets
 measured under other than this checkout's `pinned`. A row is off when our median leaves the tracks' interquartile range,
@@ -58,7 +58,7 @@ from typing import Any, NamedTuple
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
 from analyze import PITCH_CLASSES, REGISTER_PERCENTILES, REPEAT_LAGS
 from corpus import MANIFESTS
-from grid import STEPS, STEPS_PER_BEAT, has_kit
+from grid import STEPS, STEPS_PER_BEAT
 from stemsplit import indexed_provenance, provenance
 
 HERE = Path(__file__).resolve().parent
@@ -107,19 +107,19 @@ def percent_of(counts, picked):
 
 def quality_share(*names):
     def read(row):
-        return percent_of((row.get("harmony") or {}).get("qualities") or {}, lambda k: k in names)
+        return percent_of(row["harmony"]["qualities"], lambda k: k in names)
 
     return read
 
 
 def outside_key(row):
-    scale = MAJOR_SCALE if row.get("mode") == "major" else MINOR_SCALE
-    return percent_of((row.get("harmony") or {}).get("roots") or {}, lambda k: int(k) not in scale)
+    scale = MAJOR_SCALE if row["mode"] == "major" else MINOR_SCALE
+    return percent_of(row["harmony"]["roots"], lambda k: int(k) not in scale)
 
 
 def stem_share(name):
     def read(row):
-        return percent_of(row.get("powers") or {}, lambda k: k == name)
+        return percent_of(row["powers"], lambda k: k == name)
 
     return read
 
@@ -141,9 +141,9 @@ def chords(row):
     """The share of a track's chorded bars each chord holds, its root over the
     key's major tonic, so a major key and its relative minor name a chord
     alike."""
-    shift = RELATIVE_MINOR if row.get("mode") == "minor" else 0
+    shift = RELATIVE_MINOR if row["mode"] == "minor" else 0
     held = Counter()
-    for token, bars in ((row.get("harmony") or {}).get("bar_tokens") or {}).items():
+    for token, bars in row["harmony"]["bar_tokens"].items():
         root, _, quality = token.partition(":")
         # `analyze.py`'s `N`, a bar without a chord, has none
         if quality:
@@ -155,9 +155,8 @@ def kicks_and_snares(row):
     """The kick's and the snare's hits on each step of a bar. The hat's are
     left out: too many of our own takes' are missed for two songs' to compare,
     as the commit that left them out records."""
-    drums = row.get("drums")
-    hits = drums and {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(drums[voice]["steps"])}
-    return hits if hits and any(hits.values()) else None
+    hits = {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(row["drums"][voice]["steps"])}
+    return hits if any(hits.values()) else None
 
 
 def ratio_apart(a, b):
@@ -292,40 +291,30 @@ def quartiles(values):
 
 
 def targets(sources):
-    """Each row's quartiles over a style's tracks, `sources` keyed by track.
-    Where most of them have no kit, a row only its kit tracks measure is null
-    too: it would describe the few, not the style (opinion)."""
-    study = sources[STUDY]
-    kitless = {key for key, row in study.items() if not has_kit(row["powers"])}
-    few_kits = len(kitless) > len(study) / 2
+    """Each row's quartiles over a style's tracks, `sources` keyed by track."""
     out = {}
     for layer, rows in LAYERS:
         out[layer] = {}
         for label, source, read in rows:
-            tracks = set(measures(read, sources[source]))
-            # `timbre.json` keys its rows by path, so they can't say which track has a kit
-            kits_only = few_kits and tracks <= set(study) and not tracks & kitless
             values = population(read, sources[source])
-            out[layer][label] = [round(q, 3) for q in quartiles(values)] if values and not kits_only else None
+            if not values:
+                sys.exit(f"no track measures {label}, so it has no target")
+            out[layer][label] = [round(q, 3) for q in quartiles(values)]
     return out
 
 
 def row(quartile, values):
     """Our median, whether it holds, and its gap: None where the tracks' range
-    is flat, which has no width to count in, or where they hold no such
-    measure, which our takes then leave."""
+    is flat, which has no width to count in."""
     ours = median(values)
-    if quartile is None:
-        return ours, False, None
     low, mid, high = quartile
     return ours, low <= ours <= high, abs(ours - mid) / (high - low) if high > low else None
 
 
 def card(target, sources):
     """`(layer, label, quartiles, ours, (counted, of))` a row of each source in
-    `sources`, `quartiles` None where the style's tracks hold no such measure,
-    `ours` None where the takes don't, and `counted` of all `of` takes the ones
-    the row was read on."""
+    `sources`, `ours` None where the takes hold no such measure, and `counted`
+    of all `of` takes the ones the row was read on."""
     for layer, rows in LAYERS:
         for label, source, read in rows:
             if label in target.get(layer, {}) and source in sources:
@@ -336,7 +325,7 @@ def card(target, sources):
 
 
 def show(lines):
-    held = total = lacked = 0
+    held = total = 0
     shown = None
     for layer, label, quartile, ours, (counted, of) in lines:
         if layer != shown:
@@ -344,10 +333,6 @@ def show(lines):
             shown = layer
         # a median over a few of the takes reads like one over them all
         short = f"  read on {counted} of {of} takes" if counted < of else ""
-        if quartile is None:
-            lacked += ours is not None
-            print(f"{label:24}{'':27}{'' if ours is None else f'{ours[0]:9.2f}'}  not in the style's tracks{short}")
-            continue
         low, mid, high = quartile
         if ours is None:
             print(f"{label:24}{low:9.2f}{mid:9.2f}{high:9.2f}  not measured")
@@ -357,7 +342,7 @@ def show(lines):
         held += holds
         width = "flat" if gap is None else f"{gap:4.1f}"
         print(f"{label:24}{low:9.2f}{mid:9.2f}{high:9.2f}{value:9.2f}  {'ok ' if holds else 'OFF'} {width}{short}")
-    print(f"\n{held} of {total} rows inside the tracks' interquartile range; {lacked} measured that the style's tracks lack")
+    print(f"\n{held} of {total} rows inside the tracks' interquartile range")
 
 
 def load(file):

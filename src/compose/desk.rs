@@ -256,11 +256,13 @@ impl WrittenSong {
         let line = self.line();
         for struck in self.chords.chunk_by(|chord, next| chord.name == next.name) {
             let (chord, start) = (&struck[0], struck[0].steps.start);
-            let end = struck[struck.len() - 1].steps.end;
             let pcs = chord.name.pcs();
             let rubs = |midi: u8| pcs.iter().any(|pc| (midi + OCTAVE - pc) % OCTAVE == 1);
             for note in &line {
-                let into = note.steps.end.min(end).saturating_sub(start);
+                let within = |chord: &WrittenChord| {
+                    (note.steps.end.min(chord.steps.end)).saturating_sub(chord.steps.start)
+                };
+                let into: usize = struck.iter().map(within).sum();
                 if note.steps.start < start && into > MOST_RUBBED && rubs(note.midi) {
                     let (name, chord) = (
                         note.name(self.key.flats),
@@ -788,6 +790,30 @@ mod tests {
             ("lead 7-8 = 3", ""),
         ]);
         assert_eq!(again.faults(), [""; 0]);
+        // and a rub goes on through each time it is struck
+        let on = song(&[
+            ("pad 2: 0 E", "pad 2: 0 E E3 G#3 B3 | 2 E"),
+            ("13 Cb5", "13:6 F5"),
+            ("2--:4 A4", "4--:4 A4"),
+            ("lead 7-8 = 3", ""),
+        ]);
+        assert_eq!(
+            on.faults(),
+            ["bar 4: the lead's F5, held into the E, rubs on it for 3 sixteenths, not 2 at most"]
+        );
+        // but not through a stretch between that has no chord
+        let apart = song(&[
+            (
+                "pad 3-11 = 1",
+                "pad 3: 0 F#m C#3 F#3 A3 | 14 E E3 G#3 B3\npad 4: 8 E E3 G#3 B3\npad 5-6 = 1\npad 7-11 = 5",
+            ),
+            ("13 Cb5", "13:6 F5"),
+            ("2--:4 A4", "9--:4 A4"),
+            ("lead 7-8 = 3", ""),
+            ("comp 3-6 = 1", "comp 3 = 1\ncomp 5-6 = 1"),
+            ("bass 4-10 = 3", "bass 5 = 3\nbass 6-10 = 5"),
+        ]);
+        assert_eq!(apart.faults(), [""; 0]);
         // the next note ends it
         let cut = song(&[
             ("13 Cb5", "13:6 F5"),
