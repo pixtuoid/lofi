@@ -41,6 +41,7 @@ A PR that changes the render records in its body the judge's verdict at its head
 - `stream`: the engine's chunk-invariant parts: the song schedule, the lane chains, the plate and the side's widener and shifter, and the master: each lane's gain for the intensity, and the ceiling.
 - `compose`: seed → a `Score` and a `Form`, each `Stage` drawn from a stream of its own. Each stream's draw order is the sound. A song written in a text file goes through `song`, which reads it, and `hands`, which strike it. `desk` holds the rules `lofi_desk` checks one by, which reading and playing it don't; `draft` writes a seed's song as the file its writer fills in, and `sheet` draws a song for a reader.
 - `style`: one record per style, holding every knob its songs are written and sounded with.
+- `songs`: the songs written for a style, a text file each in the style's folder, and the list that names them.
 - `synth`: voices, what each lane plays on them, and the recipe its chain in `stream` reads.
 - `dsp`: the public primitives, and the causal filters `stream` and `synth` share, dependency-free on purpose.
 - `score`: test-only frozen takes that the fingerprint pins guard.

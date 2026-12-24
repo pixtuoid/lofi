@@ -1,0 +1,152 @@
+// The kick knocks twice at the top of every bar. The lead takes that up: it knocks
+// twice on the stair it stands on, then opens the next one: D F G Bb, once to D6,
+// and in the outro back down, D C Bb G. The comp's knocks go down to meet it.
+
+// ---- the pad: every voice stays or moves a step
+
+key G minor
+tempo 67
+swing 8th 57.5
+lead ep
+comp ep
+hats 44 85
+kick-late 12
+kit kick 110, snare 122 74, hat 160 102
+intro 8
+outro 4 fade
+bars 44
+
+pad 1: 0 Gm7 F3 G3 Bb3 D4
+pad 2: 0 Eb Eb3 G3 Bb3 Eb4
+pad 3: 0 Cm7 Eb3 G3 C4 Eb4
+pad 4: 0 Gm7 F3 G3 Bb3 D4
+pad 5-43 = 1
+pad 44: 0 Gm7 G3 Bb3 D4
+
+hat 9: 0 2 4 6 8 10 12 14
+hat 10-15 = 9
+hat 16: 0 2 4 6 8 10 12
+hat 17-40 = 9
+open 16: 14
+open 24 = 16
+open 32 = 24
+open 40 = 32
+snare 9: 8
+snare 10-40 = 9
+kick 9: 0 2 10
+kick 10-40 = 9
+
+// ---- the lead
+// first time: two calls and home
+lead 13: 4-:2 D5 | 6:2 D5 | 8+:7 F5
+lead 14: 12-:2 F5 | 14:2 F5
+lead 15: 0+:6 G5 | 6-:2 F5 | 8:6 Eb5
+lead 16: 0-:2 C5 | 2:2 C5 | 4:9 D5
+// second time: the calls join up, a stair higher
+lead 17: 4-:2 D5 | 6:2 D5 | 8:3 F5 | 12-:2 F5 | 14:2 F5
+lead 18: 0+:7 G5
+lead 19: 4:2 G5 | 6:1 G5 | 7+:7 Bb5
+lead 20: 0:3 G5 | 3-:3 F5 | 6-:8 D5
+lead 21: 12-:2 D5 | 14:2 D5
+lead 22: 0:4 Eb5 | 4:2 F5 | 6+:6 G5
+lead 23: 2:4 F5 | 6-:2 Eb5 | 8-:6 C5
+lead 24: 0:3 D5 | 3-:9 Bb4
+// the return: each call comes sooner in its bar than the last, up to the one D6
+lead 33: 4-:2 D5 | 6:2 D5 | 8:6 F5
+lead 34: 2-:2 F5 | 4:2 F5 | 6+:6 G5
+lead 35: 0:2 G5 | 2:1 G5 | 3+:7 Bb5 | 12:2 Bb5 | 14:2 Bb5
+lead 36: 0+:9 D6 | 10:2 C6 | 12-:6 Bb5
+lead 37: 8-:2 Bb5 | 10:1 Bb5 | 11:8 G5
+lead 38: 12-:2 F5 | 14:2 F5
+lead 39: 0:3 G5 | 3-:3 F5 | 6:8 Eb5
+lead 40: 0-:2 C5 | 2:2 C5 | 4:10 D5
+// the outro: down the stairs, each call later than the last
+lead 41: 4-:2 D5 | 6:2 D5 | 8:7 C5
+lead 42: 6-:2 C5 | 8-:3 C5 | 11:7 Bb4
+lead 43: 8-:3 Bb4 | 12-:3 Bb4
+lead 44: 0-:16 G4
+
+// ---- the comp
+comp 1: 0:11 G2 D3 Bb3 D4 F4 | 12-:2 F4 | 14:2 F4
+comp 2: 0:9 Eb3 Bb3 Eb4 | 10-:5 Bb3 G4
+comp 3: 0:9 C3 G3 Bb3 Eb4 | 10-:4 Eb4 | 14-:2 C4
+comp 4: 0:12 G2 D3 Bb3 D4
+comp 5: 0:12 G2 D3 Bb3 | 4-:2 D4 | 6:2 D4 | 8+:7 F4
+comp 6: 0:5 Eb3 G3 Bb3 | 6:2 F4 | 8:2 F4 | 10-:6 Bb3 Eb4
+comp 7: 0:10 C3 G3 Bb3 Eb4 | 12-:2 C4 | 14:2 C4
+comp 8: 0:9 G2 D3 Bb3 D4 | 10-:2 D4 | 12:4 F4
+comp 9: 0:4 F3 Bb3 D4 | 6-:2 Bb4 | 8+:2 Bb4 | 10:6 Bb3 D4 G4
+comp 10: 0:4 G3 Bb3 Eb4 | 8:4 G4 | 12-:4 Bb3 F4
+comp 11: 0:4 G3 C4 Eb4 | 4:4 F4 | 8:2 Eb4 | 10-:5 C4
+comp 12: 0:7 F3 Bb3 D4
+comp 13: 0:7 F3 Bb3 D4
+comp 14: 0:3 G3 Bb3 Eb4 | 4-:2 Bb4 | 6:2 Bb4 | 8:4 Bb3 Eb4 G4
+comp 15: 0:5 G3 C4 Eb4 | 10-:4 G3 Bb3 Eb4
+comp 16: 0:4 F3 Bb3 D4 | 8-:2 F4 | 10:2 G4 | 12-:4 F3 Bb3 D4
+comp 17: 0:7 F3 Bb3 D4
+comp 18: 0:5 G3 Bb3 Eb4 | 8:2 G4 | 10:1 G4 | 11-:5 G3 Bb3 Eb4
+comp 19: 0:4 G3 C4 Eb4 | 10-:4 Bb3 Eb4 G4
+comp 20: 0:5 Bb3 D4 F4 | 9-:3 Bb3 F4 | 12-:4 F3 Bb3 D4
+comp 21: 0:3 F3 Bb3 D4 | 4-:2 F4 | 6:2 G4 | 8+:4 Bb3 D4 Bb4
+comp 22: 0:5 G3 Bb3 Eb4 | 8:2 Bb4 | 10:2 G4 | 12-:4 Bb3 F4
+comp 23: 0:4 G3 C4 Eb4 | 12-:3 G3 C4 Eb4
+comp 24: 0:6 F3 Bb3 D4 | 12-:2 C4 | 14:2 D4
+// the song's rest: the way home's long-short-long, no knocks until bar 31
+comp 25: 0:6 F3 Bb3 F4 | 6-:2 G4 | 8:3 F4 | 11-:5 F3 Bb3 D4
+comp 26: 0:9 G3 Bb3 Eb4
+comp 27: 0:6 Bb3 Eb4 G4 | 6-:2 F4 | 8:3 Eb4 | 11-:5 G3 C4
+comp 28: 0:9 F3 Bb3 D4
+comp 29: 0:6 Bb3 D4 F4 | 6:2 G4 | 8+:7 Bb3 D4 Bb4
+comp 30: 0:7 Bb3 Eb4 G4 | 8-:6 Bb3 F4
+comp 31: 0:9 G3 C4 Eb4 | 12-:2 C4 | 14:2 C4
+comp 32: 0:6 F3 Bb3 D4 | 8:2 F4 | 10:2 F4 | 12-:4 F3 Bb3 D4
+comp 33: 0:7 F3 Bb3 D4
+comp 34: 0:5 G3 Bb3 Eb4 | 12:2 Bb4 | 14:2 G4
+comp 35: 0:4 G3 C4 Eb4 | 8:3 Bb3 Eb4 G4
+comp 36: 0+:9 F3 Bb3 D4 F4
+comp 37: 0:3 F3 Bb3 D4 | 4-:2 F4 | 6-:3 D4
+comp 38: 0:3 G3 Bb3 Eb4 | 4-:2 Bb4 | 6:2 Bb4 | 8:4 Bb3 Eb4 G4
+comp 39: 0:5 G3 C4 Eb4 | 10-:4 G3 Bb3 Eb4
+comp 40: 0:4 F3 Bb3 D4 | 8:4 Bb3 F4 | 12-:4 F3 Bb3 D4
+comp 41: 0:9 F3 Bb3 D4
+comp 42: 0-:9 G3 Bb3 Eb4
+comp 43: 0-:12 G3 C4 Eb4
+comp 44: 0-:16 D3 Bb3 D4
+
+// ---- the bass: it knocks with the kick where the lead doesn't
+bass 9: 0:2 G1 | 2:7 G1 | 10:6 D2
+bass 10: 0:2 Eb2 | 2:7 Eb2 | 10:4 Eb2 | 14-:2 Bb1
+bass 11: 0:2 C2 | 2:7 C2 | 10:4 Bb1 | 14-:2 A1
+bass 12: 0:2 G1 | 2:5 G1 | 8-:2 Bb1 | 10:6 D2
+bass 13: 0:9 G1 | 10:6 D2
+bass 14: 0:9 Eb2 | 10:6 Bb1
+bass 15: 0:9 C2 | 10:4 Bb1 | 14-:2 A1
+bass 16: 0:2 G1 | 2:7 G1 | 10:6 D2
+bass 17: 0:9 G1 | 10:6 Bb1
+bass 18: 0:9 Eb2 | 10:6 Bb1
+bass 19: 0:9 C2 | 10:6 G1
+bass 20: 0:9 G1 | 10:6 F1
+bass 21: 0:2 G1 | 2:7 G1 | 10:6 D2
+bass 22: 0:9 Eb2 | 10:4 Eb2 | 14-:2 Bb1
+bass 23: 0:9 C2 | 10:4 Bb1 | 14-:2 A1
+bass 24: 0:9 G1 | 10:6 D2
+bass 25: 0:9 G1 | 10:6 D2
+bass 26: 0:9 Eb2 | 12-:2 Bb1 | 14:2 Bb1
+bass 27: 0:9 C2 | 10:4 Bb1 | 14-:2 A1
+bass 28: 0:9 G1 | 12-:2 F1 | 14:2 F1
+bass 29: 0:9 G1 | 10:6 D2
+bass 30: 0:9 Eb2 | 10:6 Bb1
+bass 31: 0:9 C2 | 10:6 G1
+bass 32: 0:2 G1 | 2:7 G1 | 10:6 D2
+bass 33: 0:9 G1 | 10:6 D2
+bass 34: 0:9 Eb2 | 10:6 Bb1
+bass 35: 0:2 C2 | 2:7 C2 | 10:2 C2 | 12:2 Bb1 | 14:2 Bb1
+bass 36: 0+:9 G1 | 10:6 D2
+bass 37: 0:9 G1 | 10:6 Bb1
+bass 38: 0:9 Eb2 | 10:6 Bb1
+bass 39: 0:9 C2 | 10:4 Bb1 | 14-:2 A1
+bass 40: 0:2 G1 | 2:7 G1 | 10:6 D2
+bass 41: 0-:14 G1
+bass 42: 0-:11 Eb2 | 12-:4 Bb1
+bass 43: 0-:11 C2 | 12-:4 Bb1
+bass 44: 0-:16 G1

@@ -1,0 +1,215 @@
+// The kalimba reaches each chord before it comes and waits there: short, long, down a
+// fourth (F G - D). The guitar turns the figure over (D C - F) and lands it on the one.
+// The kalimba never plays on a bar's 1 until bar 63, where they land together.
+
+key F major
+tempo 81
+swing none
+lead kalimba
+comp guitar
+hats 40 67
+kick-late 7
+kit kick 112, snare 82 89, hat 106 146
+intro 8
+outro 8 fade
+bars 64
+
+pad 1: 0 F C3 F3 A3 C4
+pad 2: 0 Am7 C3 G3 A3 C4 | 8 Gm7 D3 F3 G3 Bb3
+pad 3 = 1
+pad 4: 0 C C3 E3 G3 C4 | 8 Dm7 D3 F3 A3 C4
+pad 5-64 = 1
+
+hat 9: 0 2 4 6 8 10 12 14
+hat 10-56 = 9
+snare 9: 4 12
+snare 10-56 = 9
+kick 9: 0 6 10
+kick 10-56 = 9
+
+// ---- 1-8, the intro: the figure, and a climb that finds it again
+lead 1: 10-:2 F5 | 12+:6 G5
+lead 2: 2:7 D5 | 10-:2 C5 | 12:5 A4
+lead 3: 2:5 G4 | 8-:9 C5
+lead 6: 6-:2 G4 | 8:3 A4 | 12:5 C5
+lead 7: 2-:2 C5 | 4:5 D5 | 10:2 F5 | 12+:6 G5
+lead 8: 2:9 D5
+
+comp 1: 0 F2 A3 C4 | 6- F4
+comp 2: 0- A2 G3 C4 E4 | 8- G2 F3 Bb3 D4
+comp 3: 0- F2 A3 C4
+comp 4: 0- C3 G3 E4 | 8:4 D3 A3 F4 | 12:2 E4 | 14-:2 D4
+comp 5: 0 F2 A3 C4 | 6:6 F4 | 12:2 G4 | 14-:2 F4
+comp 6: 0- A2 G3 C4 E4 | 10- G2 F3 Bb3 D4
+comp 7: 0- F2 A3 C4
+comp 8: 0 C3 G3 E4 | 8 D3 A3 C4 F4 | 14:2 D4
+
+// ---- 9-16: the figure, then again a fourth lower; the tapping one, up to the top
+lead 9: 10:2 F5 | 12+:6 G5
+lead 10: 2:5 D5 | 8-:2 D5 | 10-:2 C5 | 12:5 A4
+lead 11: 10:2 C5 | 12:6 D5
+lead 12: 2:5 A4 | 8-:6 A4
+lead 14: 2-:2 E5 | 4:2 E5 | 6:5 D5 | 12:2 F5 | 14+:3 A5
+lead 15: 2:2 A5 | 4:2 G5 | 6:5 F5 | 12-:14 D5
+
+comp 9: 0 F3 A3 C4 | 6- F4
+comp 10: 0 G3 C4 E4 | 8- F3 Bb3 D4
+comp 11: 0- F3 A3 C4 | 6:2 D4 | 8- C4
+comp 12: 0 G3 C4 E4 | 8- A3 C4 F4 | 14:2 D4
+comp 13: 0 F3 A3 C4 | 6:4 F4 | 10:4 A4 | 14-:2 F4
+comp 14: 0- C4 E4 G4 | 8- Bb3 D4 F4
+comp 15: 0-:5 A3 C4 E4 | 10- D4
+comp 16: 0 G3 C4 E4 | 8:4 A3 C4 F4 | 12:2 A4 | 14-:2 G4
+
+bass 9: 0:9 F1 | 10:5 C2
+bass 10: 0 A1 | 8 G1
+bass 11: 0:9 F1 | 14:2 Bb1
+bass 12: 0 C2 | 8 D2 | 14:2 C2
+bass 13: 0:5 F1 | 6:4 A1 | 10:4 C2 | 14:2 Bb1
+bass 14: 0 A1 | 8 G1
+bass 15: 0:9 F1 | 10:5 A1
+bass 16: 0 C2 | 8 D2 | 14:2 C2
+
+// ---- 17-24: the note that waits is tapped; the figure up a step; down to rest
+lead 17: 10:2 F5 | 12+:6 G5
+lead 18: 2:2 D5 | 4-:6 D5 | 12-:5 C5
+lead 19: 2:2 D5 | 4-:5 D5 | 10:2 G5 | 12+:6 A5
+lead 20: 2:2 E5 | 4-:7 E5
+lead 21: 12:5 E5
+lead 22: 2-:2 F5 | 4:5 D5 | 10-:2 E5 | 12:5 C5
+lead 23: 2-:2 D5 | 4:4 A4 | 8-:2 G4 | 10-:8 G4
+
+comp 17: 0 A3 C4 F4 | 6- C4
+comp 18: 0 G3 C4 E4 | 10- F3 Bb3 D4
+comp 19: 0- F3 A3 C4 | 8-:2 F4
+comp 20: 0 G3 C4 E4 | 8 F3 A3 D4 | 14:2 E4
+comp 21: 0:6 A3 C4 F4 | 6:2 A4 | 8:7 G4
+comp 22: 0- A3 C4 G4 | 8- F3 Bb3 D4
+comp 23: 0- F3 A3 C4
+comp 24: 0 E3 G3 C4 | 8:6 F3 A3 D4 | 14:2 F4
+
+bass 17: 0:9 F2 | 10:5 C2
+bass 18: 0 A1 | 8 G1
+bass 19: 0:9 F1 | 10:5 A1
+bass 20: 0 C2 | 8 D2 | 14:2 C2
+bass 21: 0:5 F1 | 6:4 C2 | 10:4 A1 | 14:2 G1
+bass 22: 0 A1 | 8 G1
+bass 23: 0:9 F1 | 14:2 Bb1
+bass 24: 0 C2 | 8 D2 | 14:2 C2
+
+// ---- 25-32, the rest: the guitar has the kalimba's figure, on time: on G, on D, on A
+comp 25: 0+:6 A3 C4 G4 | 6:8 D4
+comp 26: 0 G3 C4 E4 | 8:6 F3 Bb3 D4 | 14-:2 C4
+comp 27: 0:6 F3 A3 D4 | 6:4 A3 | 10-:5 C4
+comp 28: 0 G3 C4 E4 | 8:6 A3 C4 F4 | 14:2 G4
+comp 29: 0+:6 C4 F4 A4 | 6:7 E4 | 14-:2 F4
+comp 30: 0 C4 E4 G4 | 8- Bb3 D4 F4
+comp 31: 0:6 A3 C4 E4 | 6:4 D4 | 10- C4
+comp 32: 0- E3 G3 C4 | 8:6 F3 A3 D4 | 14-:2 E4
+
+bass 25: 0:9 F1 | 10:4 C2 | 14:2 Bb1
+bass 26: 0 A1 | 8 G1
+bass 27: 0:5 F1 | 6:4 A1 | 10:4 F1 | 14:2 Bb1
+bass 28: 0 C2 | 8:6 D2 | 14:2 C2
+bass 29: 0:9 F2 | 10:4 C2 | 14:2 Bb1
+bass 30: 0 A1 | 8 G1
+bass 31: 0:9 F1 | 10:4 A1 | 14:2 Bb1
+bass 32: 0 C2 | 8:6 D2 | 14:2 C2
+
+// ---- 33-40: as it was, the guitar's answer, the figure a step up; the low one
+lead 33: 10:2 F5 | 12+:6 G5
+lead 34: 2:9 D5
+lead 35: 10:2 G5 | 12+:6 A5
+lead 36: 2:9 E5
+lead 38: 2-:2 A4 | 4:2 A4 | 6:5 G4 | 12:2 Bb4 | 14:5 D5
+lead 39: 4:5 G4 | 10:2 C5 | 12+:6 D5
+lead 40: 2:2 A4 | 4-:7 A4
+
+comp 33: 0:8 A3 C4 F4
+comp 34: 0 G3 C4 E4 | 8-:6 Bb3 D4 F4 | 14-:2 D4
+comp 35: 0 F3 A3 C4 | 6:4 F4
+comp 36: 0- G3 C4 | 8:4 F3 A3 D4 | 12:2 F4 | 14:2 E4
+comp 37: 0:9 C4 F4 A4 | 10-:2 D4 | 12:4 E4
+comp 38: 0- E3 G3 C4 | 10- F3 Bb3 D4
+comp 39: 0- F3 A3 C4
+comp 40: 0- G3 C4 E4 | 8:6 A3 C4 F4 | 14:2 D4
+
+bass 33: 0:9 F1
+bass 34: 0 A1 | 8 G1
+bass 35: 0:9 F1 | 10:5 C2
+bass 36: 0 C2 | 8 D2 | 14:2 C2
+bass 37: 0:5 F2 | 6:4 C2 | 10:4 A1 | 14:2 G1
+bass 38: 0 A1 | 8 G1
+bass 39: 0:9 F1 | 14:2 Bb1
+bass 40: 0 C2 | 8 D2 | 14:2 C2
+
+// ---- 41-48: only the waiting notes, and their reply; then the low figure climbs to the high one
+lead 41: 12:6 E5
+lead 42: 2:5 D5 | 8-:3 D5 | 12-:5 A4
+lead 43: 2:7 C5 | 10-:2 C5 | 12:5 E5
+lead 44: 2-:5 E5
+lead 45: 10-:2 C5 | 12:6 D5
+lead 46: 2:5 A4 | 8-:3 Bb4 | 12:5 C5
+lead 47: 2-:2 C5 | 4:5 D5 | 10:2 F5 | 12+:6 G5
+lead 48: 2:5 D5 | 8-:7 D5
+
+comp 41: 0 F3 A3 C4 | 6:5 F4
+comp 42: 0 G3 C4 E4 | 8 F3 Bb3 D4
+comp 43: 0- F3 A3 C4 | 6:2 D4 | 8- C4
+comp 44: 0:6 G3 C4 E4 | 6:2 G4 | 8:6 C4 F4 A4 | 14-:2 G4
+comp 45: 0 A3 C4 F4
+comp 46: 0- G3 C4 E4 | 8- F3 Bb3 D4
+comp 47: 0- F3 A3 C4 | 6:2 C4 | 8- D4
+comp 48: 0 G3 C4 E4 | 8:6 A3 C4 F4 | 14:2 G4
+
+bass 41: 0:5 F1 | 6:4 A1 | 10:5 C2
+bass 42: 0 A1 | 8 G1
+bass 43: 0:5 F1 | 6:4 A1 | 10:4 F1 | 14:2 Bb1
+bass 44: 0 C2 | 8 D2 | 14:2 C2
+bass 45: 0:9 F2 | 10:5 C2
+bass 46: 0 A1 | 8 G1
+bass 47: 0:9 F1 | 14:2 Bb1
+bass 48: 0 C2 | 8 D2 | 14:2 C2
+
+// ---- 49-56: as it was once more; the climb that turns and comes home
+lead 49: 10:2 F5 | 12+:6 G5
+lead 50: 2:5 D5 | 8-:2 D5 | 10-:2 C5 | 12:5 A4
+lead 51: 2-:2 G4 | 4:3 G4 | 8:9 C5
+lead 53: 6-:2 G4 | 8:3 A4 | 12:5 C5
+lead 54: 2-:2 E5 | 4:2 E5 | 6:3 D5 | 10:2 F5 | 12+:5 A5
+lead 55: 2:2 G5 | 4:5 F5 | 10-:2 C5 | 12:5 A4
+lead 56: 2-:12 A4
+
+comp 49: 0:9 C4 F4 A4
+comp 50: 0 C4 E4 G4 | 8- Bb3 D4 F4
+comp 51: 0- F3 A3 C4
+comp 52: 0- G3 C4 E4 | 8:6 A3 C4 F4 | 14:2 D4
+comp 53: 0 F3 A3 C4 | 10-:5 F4
+comp 54: 0- G3 C4 E4 | 8- F3 Bb3 D4
+comp 55: 0- F3 A3 C4
+comp 56: 0- E3 G3 C4 | 8:4 F3 A3 D4 | 12:2 F4 | 14-:2 D4
+
+bass 49: 0:9 F2 | 10:5 C2
+bass 50: 0 A1 | 8 G1
+bass 51: 0:9 F1 | 10:4 A1 | 14:2 Bb1
+bass 52: 0 C2 | 8 D2 | 14:2 C2
+bass 53: 0:9 F1 | 10:5 C2
+bass 54: 0 A1 | 8 G1
+bass 55: 0:9 F1 | 14:2 Bb1
+bass 56: 0 C2 | 8 D2
+
+// ---- 57-64, the outro: the figure as it was; and at last on the one
+lead 57: 10-:2 F5 | 12:6 G5
+lead 58: 2-:9 D5
+lead 61: 10-:2 D5 | 12:6 E5
+lead 62: 2-:5 A4 | 8-:5 A4 | 14--:2 G4
+lead 63: 0-:16 F4
+
+comp 57: 0 F2 A3 C4 | 6- F4
+comp 58: 0- A2 G3 C4 E4 | 8- G2 F3 Bb3 D4
+comp 59: 0 F2 A3 C4 | 6:4 F4 | 10-:5 D4
+comp 60: 0- C3 G3 E4 | 8 D3 A3 F4 | 14-:2 D4
+comp 61: 0- F2 A3 C4 | 6--:5 F4
+comp 62: 0- A2 G3 C4 E4 | 8- G2 F3 Bb3 D4
+comp 63: 0- F2 C3 A3 C4
+comp 64: 0-- C3 G3 C4 | 8-- D3 A3 C4
