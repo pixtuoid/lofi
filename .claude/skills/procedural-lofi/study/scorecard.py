@@ -29,6 +29,11 @@ lead. A drum's fall reads no longer than the window `analyze.py` reads it in, so
 where a quartile is that window, a take that reads it too is no evidence
 either, and a gap there gives its side and not its size.
 
+House's `off-eighth` is no evidence. In the hats' own band its tracks' off-beats
+sit at 0.50 of the beat, and the row reads 0.44 there: `analyze.py` hears a house
+kick after the click that starts it, and the beats, which follow the kicks, later
+still.
+
 A row of two songs apart (`Apart`) reads every pair of a style's tracks, and
 every pair of our takes: a style whose songs vary as its playlist's do sits
 where the tracks' pairs do. The chords they are compared by are read with the
