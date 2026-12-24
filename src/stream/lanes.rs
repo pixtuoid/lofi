@@ -837,6 +837,8 @@ mod tests {
                 corners.is_sorted_by(|a, b| a < b) && drives.is_sorted(),
                 "{lane:?} grades out of order: {corners:?} {drives:?}"
             );
+            let [night, day] = grade.drives.map(f64::from);
+            assert_eq!(grade.drive(0.5), night.midpoint(day), "{lane:?} halfway");
             // halfway in daylight is halfway in octaves
             let [night, day] = grade.corners_hz.map(f64::from);
             let half = f64::from(grade.corner_hz(0.5));
