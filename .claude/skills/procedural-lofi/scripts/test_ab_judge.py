@@ -24,7 +24,7 @@ from ab_judge import (
     BANDS_HZ,
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
-    STEPS,
+    FULL_SCALE_STEPS,
     TO_EXPLAIN_DB,
     Fad,
     corpus_file,
@@ -412,7 +412,7 @@ class Judging(unittest.TestCase):
         """Makes `name`'s cand what `of_base` makes of its base, cut to 16 bits
         as `lofi_audition` cuts a take."""
         x, sr = sf.read(self.batch / "base" / name)
-        sf.write(self.batch / "cand" / name, np.trunc(of_base(x) * STEPS).astype(np.int16), sr)
+        sf.write(self.batch / "cand" / name, np.trunc(of_base(x) * FULL_SCALE_STEPS).astype(np.int16), sr)
 
     def pairs(self):
         self.run_judge()
@@ -434,11 +434,11 @@ class Judging(unittest.TestCase):
     @staticmethod
     def a_step_off(x):
         """`x` with each sample a step of 16 bits up or down, or as it was."""
-        return x + np.random.default_rng(9).integers(-1, 2, len(x))[:, None] / STEPS
+        return x + np.random.default_rng(9).integers(-1, 2, len(x))[:, None] / FULL_SCALE_STEPS
 
     def test_a_pair_is_scored_once_one_sample_parts_by_more_than_rounding_does(self):
         def clicked(steps):
-            return lambda x: x + (np.arange(len(x)) == SR // 3)[:, None] * steps / STEPS
+            return lambda x: x + (np.arange(len(x)) == SR // 3)[:, None] * steps / FULL_SCALE_STEPS
 
         for name, steps in zip(self.NAMES, (-1, 3, -3), strict=True):
             self.cand(name, clicked(steps))
@@ -474,7 +474,7 @@ class Judging(unittest.TestCase):
     def test_an_unheard_pair_still_names_the_bands_it_moved(self):
         # a tone far under the take, in a band the take leaves empty
         low, high = (np.sin(2 * np.pi * BANDS_HZ[k] * np.arange(SR) / SR)[:, None] for k in (10, 28))
-        for side, x in (("base", low / 4), ("cand", low / 4 + 1.5 * high / STEPS)):
+        for side, x in (("base", low / 4), ("cand", low / 4 + 1.5 * high / FULL_SCALE_STEPS)):
             sf.write(self.batch / side / self.NAMES[0], x, SR, subtype="FLOAT")
         for name in self.NAMES[1:]:
             shutil.copyfile(self.batch / "base" / name, self.batch / "cand" / name)

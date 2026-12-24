@@ -140,13 +140,22 @@ class Summary(unittest.TestCase):
 
 
 class RustCopies(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[4]
+    JUDGE = ".claude/skills/procedural-lofi/scripts/ab_judge.py"
+
+    def number(self, file, pattern):
+        found = re.search(pattern, (self.ROOT / file).read_text(), re.M)
+        self.assertIsNotNone(found, f"no {pattern} in {file}")
+        return int(found[1].replace("_", ""))
+
     def test_the_smoke_take_is_at_lofis_rate(self):
-        root = Path(__file__).resolve().parents[4]
-        rust = re.search(r"pub const SAMPLE_RATE: u32 = ([\d_]+);", (root / "src" / "dsp.rs").read_text())
-        py = re.search(r"^SMOKE_RATE = (\d+)$", (root / ".claude/skills/procedural-lofi/scripts/ab_judge.py").read_text(), re.M)
-        self.assertIsNotNone(rust, "no SAMPLE_RATE in src/dsp.rs")
-        self.assertIsNotNone(py, "no SMOKE_RATE in ab_judge.py")
-        self.assertEqual(int(py[1]), int(rust[1].replace("_", "")))
+        rust = self.number("src/dsp.rs", r"pub const SAMPLE_RATE: u32 = ([\d_]+);")
+        self.assertEqual(self.number(self.JUDGE, r"^SMOKE_RATE = (\d+)$"), rust)
+
+    def test_a_pairs_move_is_read_in_steps_of_the_bits_a_take_is_cut_to(self):
+        bits = self.number("tools/src/bin/lofi_audition.rs", r"bits_per_sample: (\d+),")
+        # one of them is the sign
+        self.assertEqual(self.number(self.JUDGE, r"^FULL_SCALE_STEPS = 1 << (\d+)$"), bits - 1)
 
 
 class Writing(unittest.TestCase):
