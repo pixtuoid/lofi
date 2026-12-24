@@ -569,7 +569,7 @@ mod tests {
             (Lane::Bass, None, -11.2),
             (Lane::Sparkle, Some(Instrument::Vibraphone), -11.8),
             (Lane::Sparkle, Some(Instrument::EpVel), -14.3),
-            (Lane::Comp, Some(Instrument::EpVel), -15.0),
+            (Lane::Comp, Some(Instrument::EpVel), -18.0),
         ];
         let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
