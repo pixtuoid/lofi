@@ -1,4 +1,4 @@
-//! Score access and per-lane renders for lofi's own tools (`tools/`, `bench/`
+//! Score access and per-lane stems for lofi's own tools (`tools/`, `bench/`
 //! and `examples/`) to solo, mute and measure. Not a contract: any release may
 //! change it.
 
@@ -16,7 +16,7 @@ pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::TIER_INTENSITIES;
 pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{bar_frames, song_form, song_score};
-pub use crate::synth::{render_lane, samples_at};
+pub use crate::synth::samples_at;
 
 use crate::style::{HIPHOP, SLEEP};
 
@@ -24,34 +24,16 @@ use crate::style::{HIPHOP, SLEEP};
 /// that plays it.
 pub const STYLES: [(&str, f32); 2] = [(HIPHOP.name, 1.0), (SLEEP.name, 0.0)];
 
-/// Each lane's noise for a whole-lane take seeded at `seed`: one fork of the
-/// seed's stream a lane, in [`Lane::ALL`] order, as a stream song gives each
-/// lane's cues one, so what one lane draws moves no other lane's draws.
-pub fn lane_noise(seed: u64) -> [crate::dsp::NoiseStream; Lane::ALL.len()] {
-    let mut noise = crate::dsp::NoiseStream::new(seed);
-    Lane::ALL.map(|_| noise.fork())
-}
-
-/// `lane`'s gain in a song that starts under `controls`.
-pub fn lane_gain(lane: Lane, controls: Controls) -> f32 {
-    master::lane_gain(song_style(controls), lane, controls.intensity)
-}
-
 /// `db` decibels as an amplitude gain, as the engine converts them.
 pub fn gain_of_db(db: f64) -> f64 {
     crate::dsp::gain_of_db(db)
 }
 
-/// `score` as a room whose drums don't sound plays it.
-pub fn unbeaten(score: &Score) -> Score {
-    score.unbeaten()
-}
-
 use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
-use crate::stream::master::{self, lookahead};
-use crate::stream::schedule::{lane_and_return, song_style};
+use crate::stream::master::lookahead;
+use crate::stream::schedule::{WetLane, wet_lanes};
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played
@@ -180,26 +162,24 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
 /// which the plate's sends are set from. They are read in the empty room,
 /// where a form rests none of them and no kick dips one.
 pub fn returns_under() -> Vec<(Lane, Vec<f64>)> {
-    let sent = (Lane::ALL.into_iter()).filter(|&lane| plate_wet(lane).is_some());
-    sent.map(|lane| {
-        let read = STYLES.into_iter().flat_map(|(_, daylight)| {
-            let controls = Controls::default()
-                .with_daylight(daylight)
-                .with_intensity(TIER_INTENSITIES[0]);
-            PLATE_SEEDS.map(move |seed| return_under(seed, controls, lane))
-        });
-        (lane, read.collect())
-    })
-    .collect()
-}
-
-/// How far under `lane` its plate return at unity reads, as `seed`'s first
-/// song plays the two under `controls`: over the song's second phrase, the
-/// first one its own tails ring into.
-fn return_under(seed: u64, controls: Controls, lane: Lane) -> f64 {
-    let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
-    let (dry, wet) = lane_and_return(seed, 0, controls, lane, 2 * phrase);
-    mono_lufs(&dry[phrase..]) - mono_lufs(&wet[phrase..])
+    let mut read: Vec<(Lane, Vec<f64>)> = (Lane::ALL.into_iter())
+        .filter(|&lane| plate_wet(lane).is_some())
+        .map(|lane| (lane, Vec::new()))
+        .collect();
+    for (_, daylight) in STYLES {
+        let controls = Controls::default()
+            .with_daylight(daylight)
+            .with_intensity(TIER_INTENSITIES[0]);
+        for seed in PLATE_SEEDS {
+            // over the song's second phrase, the first its own tails ring into
+            let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
+            let wet = wet_lanes(seed, 0, controls, 2 * phrase);
+            for ((_, gaps), WetLane { dry, returned, .. }) in read.iter_mut().zip(wet) {
+                gaps.push(mono_lufs(&dry[phrase..]) - mono_lufs(&returned[phrase..]));
+            }
+        }
+    }
+    read
 }
 
 /// The median of `values`, the middle two's mean when they are even.
@@ -232,17 +212,6 @@ mod tests {
     fn the_tools_name_every_style() {
         let named = STYLES.map(|(name, _)| name);
         assert_eq!(named, crate::style::STYLES.map(|style| style.name));
-    }
-
-    #[test]
-    fn every_lane_draws_its_own_noise() {
-        let firsts: Vec<f32> = lane_noise(9).iter_mut().map(|noise| noise.unit()).collect();
-        for (i, a) in firsts.iter().enumerate() {
-            assert!(
-                firsts[i + 1..].iter().all(|b| a != b),
-                "two lanes share a stream: {firsts:?}"
-            );
-        }
     }
 
     #[test]

@@ -274,12 +274,16 @@ impl Performance {
 
 #[cfg(test)]
 mod tests {
+    use std::cmp::Reverse;
+
     use super::*;
     use crate::audition;
     use crate::compose::Lane;
     use crate::compose::{Edge, Form};
     use crate::dsp::NoiseStream;
-    use crate::stream::schedule::{ANTICIPATION_S, bars_and_len};
+    use crate::stream::master::lane_gain;
+    use crate::stream::schedule::{ANTICIPATION_S, bars_and_len, controls_of};
+    use crate::style::{HIPHOP, SLEEP, Style};
 
     /// The bars' first frames of song `k` of `seed`'s run under `c` playing
     /// [`Form::plain`], and its length.
@@ -305,15 +309,20 @@ mod tests {
         audition::spans_a_form(&forms).unwrap();
     }
 
-    /// The first seed whose `songs` span a form: a fixture chosen by the
-    /// property its proof needs, so a recomposition re-picks it.
+    /// The seed whose `songs` span a form in the fewest frames: a fixture chosen
+    /// by the property its proof needs, so a recomposition re-picks it.
     fn spanning_seed(songs: impl Fn(u64) -> Vec<(u64, u64, Controls)>) -> u64 {
         (0..64)
-            .find(|&seed| {
+            .filter(|&seed| {
                 let forms: Vec<Form> = (songs(seed).into_iter())
                     .map(|(seed, k, c)| audition::song_form(seed, k, c))
                     .collect();
                 audition::spans_a_form(&forms).is_ok()
+            })
+            .min_by_key(|&seed| {
+                (songs(seed).into_iter())
+                    .map(|(seed, k, c)| audition::song_len(seed, k, c))
+                    .sum::<usize>()
             })
             .expect("a seed's songs span a form")
     }
@@ -379,22 +388,21 @@ mod tests {
             gains[0] = [0.75, 0.45, 0.40][i];
             (intensity, gains)
         });
-        for (daylight, tiers) in [(1.0, hiphop), (0.0, sleep)] {
-            assert_plays_its_tiers(Controls::default().with_daylight(daylight), tiers);
-        }
+        assert_plays_its_tiers(&HIPHOP, hiphop);
+        assert_plays_its_tiers(&SLEEP, sleep);
     }
 
-    /// Asserts that a song under `controls` plays each lane at its gain in
-    /// `tiers` at each intensity there, and that [`audition::lane_gain`] is
-    /// midway between two neighbours' at their midpoint.
-    fn assert_plays_its_tiers(controls: Controls, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
-        let seed = 2;
+    /// Asserts that a `style` song plays each lane at its gain in `tiers` at each
+    /// intensity there, and that [`lane_gain`] is midway between two neighbours'
+    /// at their midpoint.
+    fn assert_plays_its_tiers(style: &Style, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
+        let (seed, controls) = (2, controls_of(style));
         // the first phrase, before any song but the first plays
         let frames = phrase_frames(seed, 0, controls);
         for (intensity, gains) in tiers {
             let c = controls.with_intensity(intensity);
             assert_eq!(
-                Lane::ALL.map(|lane| audition::lane_gain(lane, c)),
+                Lane::ALL.map(|lane| lane_gain(style, lane, intensity)),
                 gains,
                 "{c:?}"
             );
@@ -419,11 +427,11 @@ mod tests {
             assert_eq!(first_diff, None, "{c:?}: lanes off their gains");
         }
         for ((below, low), (above, high)) in tiers.iter().zip(&tiers[1..]) {
-            let between = controls.with_intensity(f32::midpoint(*below, *above));
+            let between = f32::midpoint(*below, *above);
             assert_eq!(
-                Lane::ALL.map(|lane| audition::lane_gain(lane, between)),
+                Lane::ALL.map(|lane| lane_gain(style, lane, between)),
                 std::array::from_fn(|i| f32::midpoint(low[i], high[i])),
-                "{between:?} isn't halfway between its anchors' gains"
+                "intensity {between} isn't halfway between its anchors' gains"
             );
         }
     }
@@ -748,7 +756,7 @@ mod tests {
     fn every_edge_plays_the_same_however_it_is_chunked() {
         let c = Controls::default();
         type Kind = (&'static str, fn(&Form) -> bool);
-        let kinds: [Kind; 5] = [
+        let mut left: Vec<Kind> = vec![
             ("fade-in", |f| f.intro_edge() == Some(Edge::Fade)),
             ("filtered intro", |f| f.intro_edge() == Some(Edge::Filter)),
             ("dip", |f| f.dip().is_some()),
@@ -756,10 +764,21 @@ mod tests {
             ("filtered outro", |f| f.outro_edge() == Some(Edge::Filter)),
         ];
         let mut rng = NoiseStream::new(2);
-        for (name, kind) in kinds {
+        while !left.is_empty() {
+            // the song that plays the most of what is left, the shortest that does
             let seed = (0..512)
-                .find(|&seed| kind(&audition::song_form(seed, 0, c)))
-                .expect("a seed draws the edge");
+                .max_by_key(|&seed| {
+                    let form = audition::song_form(seed, 0, c);
+                    let plays = left.iter().filter(|(_, kind)| kind(&form)).count();
+                    (plays, Reverse(audition::song_len(seed, 0, c)))
+                })
+                .expect("seeds to pick from");
+            let form = audition::song_form(seed, 0, c);
+            let (played, unplayed): (Vec<Kind>, _) =
+                left.into_iter().partition(|(_, kind)| kind(&form));
+            left = unplayed;
+            let names: Vec<&str> = played.iter().map(|&(name, _)| name).collect();
+            assert!(!names.is_empty(), "a seed draws every edge");
             let whole = audition::song(seed, 0, c, &[]);
             let mut p = Performance::from_song(seed, 0, c);
             let mut chunked = Vec::with_capacity(whole.len());
@@ -767,7 +786,7 @@ mod tests {
                 let size = (1 + (rng.unit() * 6000.0) as usize).min(whole.len() - chunked.len());
                 chunked.extend(next(&mut p, size));
             }
-            assert_eq!(first_diff(&chunked, &whole), None, "{name}");
+            assert_eq!(first_diff(&chunked, &whole), None, "{names:?}");
         }
     }
 
