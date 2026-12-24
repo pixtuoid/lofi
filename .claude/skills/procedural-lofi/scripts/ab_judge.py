@@ -108,9 +108,9 @@ STEPS = 1 << 15
 # less than one off a channel, so less than one off the mono of each
 ROUNDING_STEPS = 2
 
-# reference tracks left out of a corpus's frames, so their own per-song FAD
-# shows what real lofi scores (opinion): those of the lowest sha256s, a choice
-# no manifest order moves
+# reference tracks left out of the frames a take is read against, so their own
+# per-song FAD shows what real lofi scores (opinion): those of the lowest
+# sha256s, a choice no manifest order moves
 HOLDOUT = 12
 
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
