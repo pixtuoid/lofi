@@ -24,7 +24,7 @@ from ab_judge import (
     BANDS_HZ,
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
-    STEPS,
+    FULL_SCALE_STEPS,
     TO_EXPLAIN_DB,
     Fad,
     corpus_file,
@@ -122,8 +122,6 @@ class Caches(unittest.TestCase):
 class Corpus(unittest.TestCase):
     """A style's references, which `Fad` hears and keeps in its caches."""
 
-    # under every track, so it is the level each is heard at
-    LUFS = -40.0
     HELD = 2
 
     def setUp(self):
@@ -137,32 +135,38 @@ class Corpus(unittest.TestCase):
         tracks = []
         for i in range(len(self.frames)):
             path = self.refs / "audio" / f"{i}.wav"
-            sf.write(path, np.full((SR, 2), self.height(i)) * np.sign(take(1)), SR, subtype="FLOAT")
+            sf.write(path, np.full((SR, 2), self.height(i)) * np.sign(take(1)), SR, subtype="PCM_16")
             tracks.append({"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
         (self.refs / "manifest.json").write_text(json.dumps({"tracks": tracks}))
         self.shas = {track["file"]: track["sha256"] for track in tracks}
         self.sha = hashlib.sha256((self.refs / "manifest.json").read_bytes()).hexdigest()
+        self.quietest = min(mono_lufs(*sf.read(self.refs / "audio" / track["file"], dtype="float32")) for track in tracks)
         self.probe = rng.standard_normal((9, 3)).astype(np.float32)
-        self.heard = 0
+        self.heard = []
 
     @staticmethod
     def height(i):
         return (i + 1) / 8
 
     def hear(self, model, x, sr, lufs):
-        self.assertEqual(lufs, self.LUFS)
-        self.heard += 1
+        self.heard.append(lufs)
         [frames] = (f for i, f in enumerate(self.frames) if np.abs(x).max() == self.height(i))
         return frames
 
-    def fad(self):
+    def fad(self, takes_lufs=-40.0):
         with (
             mock.patch("ab_judge.clap"),
             mock.patch.dict("corpus.MANIFESTS", {"hiphop": self.sha}),
             mock.patch("ab_judge.heard", side_effect=self.hear),
             mock.patch("ab_judge.HOLDOUT", self.HELD),
         ):
-            return Fad(self.refs, self.LUFS, self.caches)
+            return Fad(self.refs, takes_lufs, self.caches)
+
+    def test_every_track_is_heard_at_the_takes_level_or_at_the_quietest_tracks_where_that_is_under_it(self):
+        for takes, level in ((self.quietest - 3, self.quietest - 3), (self.quietest + 3, self.quietest)):
+            self.heard = []
+            self.assertAlmostEqual(self.fad(takes).lufs, level, places=6)
+            np.testing.assert_allclose(self.heard, [level] * len(self.frames))
 
     def test_the_tracks_of_the_lowest_sha256s_are_held_out_and_read_against_the_rest_as_a_take_is(self):
         fad = self.fad()
@@ -184,11 +188,12 @@ class Corpus(unittest.TestCase):
             judge.start()
             judge.join(timeout=1)
             self.assertTrue(judge.is_alive(), "didn't wait for the other judge's build")
-            for file in (quietest_file, lambda *args: corpus_file(*args, self.LUFS)):
+            for file in (quietest_file, lambda *args: corpus_file(*args, other.lufs)):
                 file(kept, self.sha).rename(file(self.caches, self.sha))
-            fcntl.flock(lock, fcntl.LOCK_UN)
-            judge.join()
-        self.assertEqual(self.heard, len(self.frames), "heard again")
+            with mock.patch("ab_judge.quietest", side_effect=AssertionError("measured again")):
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                judge.join()
+        self.assertEqual(len(self.heard), len(self.frames), "heard again")
         self.assertEqual(built[0].calibration, other.calibration)
         self.assertEqual(built[0].distance(self.probe), other.distance(self.probe))
 
@@ -437,7 +442,7 @@ class Judging(unittest.TestCase):
         """Makes `name`'s cand what `of_base` makes of its base, cut to 16 bits
         as `lofi_audition` cuts a take."""
         x, sr = sf.read(self.batch / "base" / name)
-        sf.write(self.batch / "cand" / name, np.trunc(of_base(x) * STEPS).astype(np.int16), sr)
+        sf.write(self.batch / "cand" / name, np.trunc(of_base(x) * FULL_SCALE_STEPS).astype(np.int16), sr)
 
     def pairs(self):
         self.run_judge()
@@ -459,11 +464,11 @@ class Judging(unittest.TestCase):
     @staticmethod
     def a_step_off(x):
         """`x` with each sample a step of 16 bits up or down, or as it was."""
-        return x + np.random.default_rng(9).integers(-1, 2, len(x))[:, None] / STEPS
+        return x + np.random.default_rng(9).integers(-1, 2, len(x))[:, None] / FULL_SCALE_STEPS
 
     def test_a_pair_is_scored_once_one_sample_parts_by_more_than_rounding_does(self):
         def clicked(steps):
-            return lambda x: x + (np.arange(len(x)) == SR // 3)[:, None] * steps / STEPS
+            return lambda x: x + (np.arange(len(x)) == SR // 3)[:, None] * steps / FULL_SCALE_STEPS
 
         for name, steps in zip(self.NAMES, (-1, 3, -3), strict=True):
             self.cand(name, clicked(steps))
@@ -499,7 +504,7 @@ class Judging(unittest.TestCase):
     def test_an_unheard_pair_still_names_the_bands_it_moved(self):
         # a tone far under the take, in a band the take leaves empty
         low, high = (np.sin(2 * np.pi * BANDS_HZ[k] * np.arange(SR) / SR)[:, None] for k in (10, 28))
-        for side, x in (("base", low / 4), ("cand", low / 4 + 1.5 * high / STEPS)):
+        for side, x in (("base", low / 4), ("cand", low / 4 + 1.5 * high / FULL_SCALE_STEPS)):
             sf.write(self.batch / side / self.NAMES[0], x, SR, subtype="FLOAT")
         for name in self.NAMES[1:]:
             shutil.copyfile(self.batch / "base" / name, self.batch / "cand" / name)
