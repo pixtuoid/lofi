@@ -24,6 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      # over .cargo/mutants.toml's `output`, so the last two steps read where the
+      # run wrote (https://mutants.rs/mutants-out.html)
+      CARGO_MUTANTS_OUTPUT: target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,19 +63,19 @@ jobs:
       # (https://mutants.rs/ci.html), but GitHub shows a step's first ten
       # (https://docs.github.com/en/rest/checks/runs), and a timed-out one gets
       # none. A diff that makes no mutant leaves nothing to list.
-      - if: ${{ always() && hashFiles('target/mutants.out/mutants.json') != '' }}
+      - if: ${{ always() && hashFiles(format('{0}/mutants.out/mutants.json', env.CARGO_MUTANTS_OUTPUT)) != '' }}
         name: List the missed and the timed out in the job's summary
         run: |
           set -euo pipefail
-          cd target/mutants.out
+          cd "$CARGO_MUTANTS_OUTPUT/mutants.out"
           for outcome in missed timeout; do
             echo "### $(wc -l <"$outcome.txt") $outcome"
             echo '```'
             cat "$outcome.txt"
             echo '```'
           done >>"$GITHUB_STEP_SUMMARY"
-      - if: ${{ always() && hashFiles('target/mutants.out/mutants.json') != '' }}
+      - if: ${{ always() && hashFiles(format('{0}/mutants.out/mutants.json', env.CARGO_MUTANTS_OUTPUT)) != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutants.out
-          path: target/mutants.out
+          path: ${{ env.CARGO_MUTANTS_OUTPUT }}/mutants.out

@@ -1,5 +1,5 @@
-# The commands the git hooks and the workflows run, so each changes in one place;
-# ci.yml keeps inline only what runs nowhere else.
+# The commands the git hooks, ci.yml and mutants.yml run, so each changes in one
+# place; a workflow keeps inline only what runs nowhere else.
 
 # One dialect on every platform: GitHub's Windows runners ship Git with Bash
 # (https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md),
@@ -80,7 +80,7 @@ test:
 # mutant is tested by its own crate's tests (https://mutants.rs/workspaces.html).
 # It exits 2 on one missed and 3 on one timed out
 # (https://mutants.rs/exit-codes.html), and leaves each one's diff and log in
-# target/mutants.out.
+# mutants.out, under .cargo/mutants.toml's `output`.
 [doc("Name each wrong version (mutant) of the lines this branch changed that its crate's tests miss")]
 mutants base="origin/main":
     #!/usr/bin/env bash
