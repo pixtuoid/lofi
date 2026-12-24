@@ -73,7 +73,7 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
    The tune plays where its song brings it in, which can be about a minute from the start, so a silent start doesn't mean your instrument is broken.
 
 5. **Set how loud it is.** Pick a song whose `lead` is your instrument, and play it from `before` beside the same one from `after`. The tune should sit as well in the mix as it did. If it's too loud or too soft, multiply every number your function returns by a constant of its own, as `PIANO_LEVEL` does for the piano, then save the songs again with step 4's first command and listen again. Nothing else evens it out. If you aren't sure, leave it as it is and tell us.
-6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do: `every_seed_composes_the_score_it_did`, because some songs now choose your instrument, and `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet.
+6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do. One is `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. The other, for a sleepy instrument, is `every_seed_composes_the_score_it_did`, because some songs now choose yours, and for a hip-hop one, `the_judge_batch_gives_every_instrument_its_floor_and_no_more`, because few songs play yours yet.
 
 ### If it plays the chords
 
@@ -82,7 +82,7 @@ The chords play under the tune for most of a song, and often pass from one instr
 - In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompPart`: the instrument, how hard it is played, and how long a note rings. A hip-hop song names it on the line that says `comp`.
 - In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays the chords alone, on whichever has them.
 - In step 5, the chords should sound as loud as they do on the first instrument in the style's list.
-- In step 6, `a_plain_form_plays_every_cue_where_it_did` can fail too, because songs choose differently now.
+- In step 6, `a_plain_form_plays_every_cue_where_it_did` can fail too for a sleepy instrument, because songs choose differently now.
 
 ## Send it to us
 
