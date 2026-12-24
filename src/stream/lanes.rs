@@ -1103,7 +1103,8 @@ mod tests {
             let depth = f64::from(tone.swell_depth);
             for (turns, want) in [(0.25, 1.0 + depth), (0.75, 1.0 - depth)] {
                 let got = level(turns) / level(0.5);
-                if (got - want).abs() >= WITHIN * depth {
+                // a silent tape reads NaN, which the bound alone doesn't fail
+                if !got.is_finite() || (got - want).abs() >= WITHIN * depth {
                     off.push(format!(
                         "{style:?}, {turns} of a turn in: {got:.4}, not {want:.4}"
                     ));
