@@ -170,14 +170,17 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     (re, im)
 }
 
-/// How far under each lane [`plate_wet`] sends its plate return at unity reads
-/// on the fold, in LU, a reading each of `PLATE_SEEDS` in each of [`STYLES`]:
-/// what the plate's sends are set from.
+/// How far each wet lane's plate return at unity reads under the lane on the
+/// fold, in LU: a reading for each of `PLATE_SEEDS` in each of [`STYLES`],
+/// which the plate's sends are set from. They are read in the empty room,
+/// where a form rests none of them and no kick dips one.
 pub fn returns_under() -> Vec<(Lane, Vec<f64>)> {
     let sent = (Lane::ALL.into_iter()).filter(|&lane| plate_wet(lane).is_some());
     sent.map(|lane| {
         let read = STYLES.into_iter().flat_map(|(_, daylight)| {
-            let controls = Controls::default().with_daylight(daylight);
+            let controls = Controls::default()
+                .with_daylight(daylight)
+                .with_intensity(TIER_INTENSITIES[0]);
             PLATE_SEEDS.map(move |seed| return_under(seed, controls, lane))
         });
         (lane, read.collect())
@@ -410,7 +413,13 @@ mod tests {
     /// alone, or a lane's writing moved under it, leaves that depth.
     #[test]
     fn every_wet_lanes_return_reads_its_target_under_its_lane() {
-        for (lane, gaps) in returns_under() {
+        let returns = returns_under();
+        assert_eq!(
+            returns.iter().map(|&(lane, _)| lane).collect::<Vec<_>>(),
+            [Lane::Pad, Lane::Sparkle, Lane::Comp],
+            "a wet lane is dry, or a dry one wet"
+        );
+        for (lane, gaps) in returns {
             let (_, under) = plate_wet(lane).expect("a wet lane sends");
             // the gain a song's lane goes in at, not `wet`'s dB behind it
             let send = 20.0 * plate::send(lane).expect("a wet lane sends").log10();
