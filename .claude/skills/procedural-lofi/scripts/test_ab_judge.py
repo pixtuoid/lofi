@@ -122,9 +122,6 @@ class Caches(unittest.TestCase):
 class Corpus(unittest.TestCase):
     """A style's references, which `Fad` hears and keeps in its caches."""
 
-    # under every track, so it is the level each is heard at
-    LUFS = -40.0
-
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -136,30 +133,36 @@ class Corpus(unittest.TestCase):
         tracks = []
         for i in range(len(self.frames)):
             path = self.refs / "audio" / f"{i}.wav"
-            sf.write(path, np.full((SR, 2), self.height(i)) * np.sign(take(1)), SR, subtype="FLOAT")
+            sf.write(path, np.full((SR, 2), self.height(i)) * np.sign(take(1)), SR, subtype="PCM_16")
             tracks.append({"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
         (self.refs / "manifest.json").write_text(json.dumps({"tracks": tracks}))
         self.sha = hashlib.sha256((self.refs / "manifest.json").read_bytes()).hexdigest()
+        self.quietest = min(mono_lufs(*sf.read(self.refs / "audio" / track["file"], dtype="float32")) for track in tracks)
         self.probe = rng.standard_normal((9, 3)).astype(np.float32)
-        self.heard = 0
+        self.heard = []
 
     @staticmethod
     def height(i):
         return (i + 1) / 8
 
     def hear(self, model, x, sr, lufs):
-        self.assertEqual(lufs, self.LUFS)
-        self.heard += 1
+        self.heard.append(lufs)
         [frames] = (f for i, f in enumerate(self.frames) if np.abs(x).max() == self.height(i))
         return frames
 
-    def fad(self):
+    def fad(self, takes_lufs=-40.0):
         with (
             mock.patch("ab_judge.clap"),
             mock.patch.dict("corpus.MANIFESTS", {"hiphop": self.sha}),
             mock.patch("ab_judge.heard", side_effect=self.hear),
         ):
-            return Fad(self.refs, self.LUFS, self.caches)
+            return Fad(self.refs, takes_lufs, self.caches)
+
+    def test_every_track_is_heard_at_the_takes_level_or_at_the_quietest_tracks_where_that_is_under_it(self):
+        for takes, level in ((self.quietest - 3, self.quietest - 3), (self.quietest + 3, self.quietest)):
+            self.heard = []
+            self.assertAlmostEqual(self.fad(takes).lufs, level, places=6)
+            np.testing.assert_allclose(self.heard, [level] * len(self.frames))
 
     def test_a_take_is_read_against_every_track_and_a_track_against_all_the_others(self):
         fad = self.fad()
@@ -183,11 +186,12 @@ class Corpus(unittest.TestCase):
             judge.start()
             judge.join(timeout=1)
             self.assertTrue(judge.is_alive(), "didn't wait for the other judge's build")
-            for file in (quietest_file, lambda *args: corpus_file(*args, self.LUFS)):
+            for file in (quietest_file, lambda *args: corpus_file(*args, other.lufs)):
                 file(kept, self.sha).rename(file(self.caches, self.sha))
-            fcntl.flock(lock, fcntl.LOCK_UN)
-            judge.join()
-        self.assertEqual(self.heard, len(self.frames), "heard again")
+            with mock.patch("ab_judge.quietest", side_effect=AssertionError("measured again")):
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                judge.join()
+        self.assertEqual(len(self.heard), len(self.frames), "heard again")
         self.assertEqual(built[0].calibration, other.calibration)
         self.assertEqual(built[0].distance(self.probe), other.distance(self.probe))
 
