@@ -891,6 +891,16 @@ bass 4-10 = 3
     }
 
     #[test]
+    fn an_end_may_move_nothing_and_leave_the_body_one_bar() {
+        let ends = SONG.replace("intro 2 filter", "intro 4");
+        let song = read(&ends.replace("outro 2 fade", "outro 7"));
+        assert_eq!(
+            song.form().to_string(),
+            "intro 4 · body 1 · outro 7 · dip 3 · handed 6-11"
+        );
+    }
+
+    #[test]
     fn a_bar_reads_as_written() {
         let song = read(SONG);
         let chord = |steps, (pc, quality), notes: &[u8]| Chord {
@@ -1134,6 +1144,16 @@ bass 4-10 = 3
             [
                 "line 38: no strings to strum on 12",
                 "line 39: no strings to strum on 12"
+            ]
+        );
+        assert_eq!(
+            faults(&[
+                ("comp guitar", "comp piano"),
+                ("comp2 piano", "comp2 guitar")
+            ]),
+            [
+                "line 35: no strings to strum on 0",
+                "line 37: no strings to strum on 0"
             ]
         );
     }
