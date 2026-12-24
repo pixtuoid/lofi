@@ -280,7 +280,7 @@ mod tests {
 
     use super::*;
     use crate::audition;
-    use crate::compose::song::tests::{SONG, changed, read};
+    use crate::compose::song::tests::{SONG, read, song};
     use crate::compose::{ANTICIPATION_S, Edge, Form, Lane};
     use crate::dsp::NoiseStream;
     use crate::stream::master::lane_gain;
@@ -771,7 +771,7 @@ mod tests {
             ("intro 2 filter", "intro 2 fade"),
             ("outro 2 fade", "outro 2 filter"),
         ];
-        let runs = [&[][..], &twin].map(|with| Run::Written(Arc::new(read(&changed(with))), 0));
+        let runs = [&[][..], &twin].map(|with| Run::Written(Arc::new(song(with)), 0));
         let edges = runs.each_ref().map(|run| {
             let form = audition::song_form(run.clone(), 0, c);
             (form.intro_edge(), form.dip().is_some(), form.outro_edge())
