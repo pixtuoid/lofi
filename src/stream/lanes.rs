@@ -1367,7 +1367,7 @@ mod tests {
     #[test]
     fn a_voice_sounds_its_note_at_its_level() {
         use crate::audition::loudest_lufs;
-        use crate::compose::{Comp, Instrument};
+        use crate::compose::{Comp, CompPart, Instrument};
         use crate::style::SLEEP;
         use crate::synth::AUDIBLE_STEP_DB;
         // each lane's note, amid those its songs play
@@ -1403,6 +1403,7 @@ mod tests {
             (Lane::Comp, Some(Instrument::EpVel), -14.7),
             (Lane::Comp, Some(Instrument::Guitar), -17.9),
             (Lane::Comp, Some(Instrument::Piano), -17.9),
+            (Lane::Comp, Some(Instrument::Nylon), -14.6),
         ];
         let sleep: &[Row] = &[
             (Lane::Pad, None, -11.2),
@@ -1435,7 +1436,7 @@ mod tests {
                 };
                 strikes.push((Lane::Sparkle, Some(lead_instrument), score));
             }
-            for (instrument, _) in style.writing.comp_instruments() {
+            for instrument in style.writing.every_comp().map(CompPart::instrument) {
                 let mut score = song.clone();
                 score.comps[Chair::First as usize] = Comp {
                     instrument,
