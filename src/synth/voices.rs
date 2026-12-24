@@ -1941,10 +1941,10 @@ mod tests {
         }
     }
 
-    /// Every voice that sounds a pitch, each pooled instrument, each style's
-    /// chord, the bass, the kick and the snare, peaks at a rate above the
-    /// ratified one where it does at the ratified one, finite at both: one
-    /// that kept counting `SAMPLE_RATE` would sound off its pitch.
+    /// Every voice that sounds a pitch, each instrument, each style's chord, the
+    /// bass, the kick and the snare, peaks at a rate above the ratified one
+    /// where it does at the ratified one, finite at both: one that kept
+    /// counting `SAMPLE_RATE` would sound off its pitch.
     #[test]
     fn a_voice_at_48_khz_peaks_where_it_does_at_the_ratified_rate() {
         const RATE: u32 = 48_000;

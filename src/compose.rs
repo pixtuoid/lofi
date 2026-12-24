@@ -226,8 +226,8 @@ pub struct Score {
     pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    /// Its two comps, at each [`Chair`]'s index: the second on another of its
-    /// pool's instruments, with a part of its own. Where the pool holds one
+    /// Its two comps, at each [`Chair`]'s index: the second on another
+    /// instrument, with a part of its own. Where its style's pool holds one
     /// instrument the second is the first again, and where a written song
     /// names one, silent.
     pub(super) comps: [Comp; Chair::ALL.len()],

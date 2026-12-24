@@ -222,7 +222,7 @@ const WORDS: [&str; 13] = [
     // pair its first takes, `8th 57` or `16th 56.5`; the lead and the comps swing
     // by [`SWING_COMP`](super::SWING_COMP) whatever it says
     "swing",
-    // each an instrument of its style's pool
+    // each an instrument of its style
     "lead",
     "comp",
     "comp2",
