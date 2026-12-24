@@ -554,7 +554,7 @@ mod tests {
         type Row = (Lane, Option<Instrument>, f64);
         let hiphop: &[Row] = &[
             (Lane::Pad, None, -8.0),
-            (Lane::Drums, None, -9.3),
+            (Lane::Drums, None, -6.3),
             (Lane::Texture, None, -33.2),
             (Lane::Bass, None, -11.2),
             (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
