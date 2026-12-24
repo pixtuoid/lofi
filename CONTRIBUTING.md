@@ -37,7 +37,7 @@ A song is made in [layers](README.md#how-a-song-is-made), and each has its place
 
 | Layer | Where |
 |---|---|
-| 1 · Instruments: how each one sounds, and how loud beside the others | `src/synth/voices.rs` |
+| 1 · Instruments: how each one sounds, and how loud beside the others | `src/synth/voices.rs`, and a file of its own in `src/synth/voices/` for an instrument that has one |
 | 2 · Playing: the beat, the bass line, how the chords are played | `src/compose.rs`, and a file of its own in `src/compose/` for an instrument that has one |
 | 3 · Chords and melody | the chords: `src/compose/harmony.rs`; the melody: `src/compose.rs` |
 | 4 · The song: how it begins and ends, and who plays when | `src/compose/form.rs`, and what each style does its own way, under `form` in `src/style.rs` |
