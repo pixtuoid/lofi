@@ -639,4 +639,23 @@ pub(super) fn words(s: &Score) -> Vec<u64> {
     words
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x249c_9950_7798_06c8;
+/// A pair's second falls where the swing says, and the notes the swing doesn't
+/// name between or on their neighbours, over a beat of a second.
+#[test]
+fn a_swing_bends_the_notes_it_names() {
+    for (swing, falls) in [
+        (Swing::Straight, [0.0, 0.25, 0.5, 0.75]),
+        (Swing::Eighths(0.6), [0.0, 0.3, 0.6, 0.8]),
+        (Swing::Sixteenths(0.6), [0.0, 0.3, 0.5, 0.8]),
+    ] {
+        for (step, fall) in falls.into_iter().enumerate() {
+            for beat in [0, 5] {
+                let at = swing.at(beat * STEPS_PER_BEAT + step, 1.0);
+                let off = at - beat as f32 - fall;
+                assert!(off.abs() < 1e-6, "{swing:?}: 16th {step} at {at} s");
+            }
+        }
+    }
+}
+
+const EVERY_SEED_GOLDEN: u64 = 0x9420_fd57_79e1_182b;

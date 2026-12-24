@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use super::{
     BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, chance, kicks, kind, swung_at,
+    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Swing, chance, kicks, kind,
 };
 use crate::dsp::NoiseStream;
 
@@ -89,11 +89,8 @@ pub(super) const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 /// over its off-8ths, each range at its middle.
 const SIXTEENTH_SOFTER: f32 = 50.0 / 80.0;
 
-/// A straight song's swing, and a swung one's, as
-/// [`swing_delay`](super::swing_delay) reads them: a swung off-eighth sits at
-/// 0.52 to 0.64 of its beat, as most swung tracks' do.
-pub(super) const STRAIGHT: f32 = 0.5;
-pub(super) const SWUNG: Spread = Spread::between(0.54, 0.78);
+/// Where in its beat a swung song's off-eighth falls, as most swung tracks' do.
+const SWUNG: Spread = Spread::between(0.52, 0.64);
 
 /// How far behind the hats a song's kicks land, in seconds: about hiphop's
 /// tracks' quartiles, which sleep's can't be told from (LOFI-BIBLE §2).
@@ -128,8 +125,8 @@ struct Groove {
 pub(super) struct Touch {
     /// The hats' gain on the beats, and on the off-eighths.
     pub(super) hat_gains: [f32; 2],
-    /// The hats' swing, as [`swing_delay`](super::swing_delay) reads it.
-    pub(super) swing: f32,
+    /// The hats' swing.
+    pub(super) swing: Swing,
     /// How far behind the hats the kicks land, in seconds.
     pub(super) kick_lag: f32,
 }
@@ -165,21 +162,16 @@ impl DrumPart {
     ) -> Hit {
         let (at, jitter, gain) = match kind {
             DrumKind::Kick => {
-                let swing = if self.kick_swings {
-                    touch.swing
-                } else {
-                    STRAIGHT
-                };
                 let gain = if step == 0 {
                     self.downbeat_gain
                 } else {
                     self.kick_gain
                 };
-                let at = swung_at(step, swing, beat_s) + touch.kick_lag;
+                let at = self.kick_swing(touch.swing).at(step, beat_s) + touch.kick_lag;
                 (at, KICK_JITTER, gain)
             }
             DrumKind::Snare => (
-                swung_at(step, STRAIGHT, beat_s),
+                Swing::Straight.at(step, beat_s),
                 SNARE_JITTER,
                 self.snare_gain,
             ),
@@ -190,7 +182,7 @@ impl DrumPart {
                     OFF_EIGHTH => off_eighth,
                     _ => off_eighth * SIXTEENTH_SOFTER,
                 };
-                (swung_at(step, touch.swing, beat_s), HAT_JITTER, gain)
+                (touch.swing.at(step, beat_s), HAT_JITTER, gain)
             }
         };
         Hit {
@@ -198,6 +190,20 @@ impl DrumPart {
             kind,
             gain: gain * wobble * HIT_ACCENT.draw(rng),
         }
+    }
+
+    /// The kicks' swing in a song whose hats keep `swing`.
+    fn kick_swing(&self, swing: Swing) -> Swing {
+        if self.kick_swings {
+            swing
+        } else {
+            Swing::Straight
+        }
+    }
+
+    /// How far past its 16th's start a kick lands at the latest, in seconds.
+    pub(super) fn latest_kick_s(&self, touch: &Touch, beat_s: f32) -> f32 {
+        self.kick_swing(touch.swing).delay_s(beat_s) + touch.kick_lag + KICK_JITTER.hi()
     }
 
     fn groove(&self, rng: &mut NoiseStream) -> Groove {
@@ -209,9 +215,9 @@ impl DrumPart {
         let hats = kind(rng.unit(), self.hat_figures);
         let hat_gains = [0; 2].map(|_| self.snare_gain * HAT_OVER_SNARE.draw(rng));
         let swing = if chance(rng, self.swung_p) {
-            SWUNG.draw(rng)
+            Swing::Eighths(SWUNG.draw(rng))
         } else {
-            STRAIGHT
+            Swing::Straight
         };
         Groove {
             snares,
@@ -297,7 +303,7 @@ impl Groove {
 #[cfg(test)]
 mod tests {
     use super::super::{
-        DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, STATEMENT_BARS, Score, compose, swing_delay,
+        DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, STATEMENT_BARS, Score, Swing, compose,
     };
     use super::{
         BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTH_BEATS,
@@ -405,8 +411,8 @@ mod tests {
         for style in STYLES {
             for bpm in [style.writing.bpm.base, style.writing.bpm.hi()] {
                 let beat_s = 60.0 / bpm;
-                let latest =
-                    swing_delay(SWUNG.hi(), beat_s / 2.0) + KICK_LAG.hi() + KICK_JITTER.hi();
+                let swung = Swing::Eighths(SWUNG.hi()).delay_s(beat_s);
+                let latest = swung + KICK_LAG.hi() + KICK_JITTER.hi();
                 for late in [KICK_LAG.base + KICK_JITTER.base, latest] {
                     let steps = 1..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR;
                     let hits: Vec<Hit> = (steps.clone())

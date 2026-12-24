@@ -380,13 +380,12 @@ impl GuitarPart {
             picked(rng, self.picks)
         };
         let sixteenth = beat_s * SIXTEENTH_BEATS;
-        let eighth = 2.0 * sixteenth;
         let mut out = Vec::new();
         for (Span { steps, .. }, shape) in spans.iter().zip(&hand) {
             let strings: Vec<u8> = sounding(shape).iter().map(|s| s.1).collect();
             let mut notes: Vec<Note> = Vec::new();
             for (step, stroke) in figure.strokes_in(steps) {
-                let at = comp_onset(rng, step as f32 * sixteenth, figure.swung(step), eighth);
+                let at = comp_onset(rng, step as f32 * sixteenth, figure.swung(step), beat_s);
                 let vel = self.velocity.draw(rng);
                 let single = |midi| Note {
                     at,

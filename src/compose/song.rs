@@ -19,10 +19,13 @@ use std::fmt;
 use std::ops::Range;
 use std::str::FromStr;
 
-use super::drums::{HAT_OVER_SNARE, KICK_LAG, STRAIGHT, SWUNG, Touch};
+use super::drums::Touch;
 use super::form::Form;
 use super::guitar::Way;
-use super::{Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTHS_PER_BAR, Spread};
+use super::{
+    Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
+    Swing,
+};
 use crate::style::Style;
 
 /// A song as its file has it, each stroke on the grid and none struck yet.
@@ -121,26 +124,48 @@ enum WrittenPart {
     Bass,
     Kick,
     Snare,
+    /// A closed hat.
     Hat,
-    /// The 16ths whose hat opens.
+    /// An open one.
     Open,
 }
 
 impl WrittenPart {
-    const ALL: [(&'static str, Self); 9] = [
-        ("pad", Self::Pad),
-        ("lead", Self::Lead),
-        ("comp", Self::Comp),
-        ("comp2", Self::Comp2),
-        ("bass", Self::Bass),
-        ("kick", Self::Kick),
-        ("snare", Self::Snare),
-        ("hat", Self::Hat),
-        ("open", Self::Open),
+    const ALL: [Self; 9] = [
+        Self::Pad,
+        Self::Lead,
+        Self::Comp,
+        Self::Comp2,
+        Self::Bass,
+        Self::Kick,
+        Self::Snare,
+        Self::Hat,
+        Self::Open,
     ];
 
     fn name(self) -> &'static str {
-        Self::ALL[self as usize].0
+        match self {
+            Self::Pad => "pad",
+            Self::Lead => "lead",
+            Self::Comp => "comp",
+            Self::Comp2 => "comp2",
+            Self::Bass => "bass",
+            Self::Kick => "kick",
+            Self::Snare => "snare",
+            Self::Hat => "hat",
+            Self::Open => "open",
+        }
+    }
+
+    /// The drum it strikes, or none for a part of notes.
+    fn drum(self) -> Option<DrumKind> {
+        match self {
+            Self::Kick => Some(DrumKind::Kick),
+            Self::Snare => Some(DrumKind::Snare),
+            Self::Hat => Some(DrumKind::Hat),
+            Self::Open => Some(DrumKind::OpenHat),
+            Self::Pad | Self::Lead | Self::Comp | Self::Comp2 | Self::Bass => None,
+        }
     }
 
     /// What a bar of the part writes in `text`, in the order struck.
@@ -193,8 +218,9 @@ const WORDS: [&str; 13] = [
     "key",
     // beats a minute
     "tempo",
-    // the drums', in hundredths as [`Touch`] reads it; the lead and the comps
-    // swing by [`SWING_COMP`](super::SWING_COMP) whatever it says
+    // the drums': `none`, or the note whose pairs swing and the percent of a
+    // pair its first takes, `8th 57` or `16th 56.5`; the lead and the comps swing
+    // by [`SWING_COMP`](super::SWING_COMP) whatever it says
     "swing",
     // each an instrument of its style's pool
     "lead",
@@ -260,7 +286,8 @@ impl<'t> Page<'t> {
     /// `PART BAR: STROKES`, or `PART BARS = BAR` for a copy from that bar on.
     fn bar_line(&mut self, n: usize, head: &str, tail: &str) -> Result<(), String> {
         let (name, bars) = head.split_once(char::is_whitespace).unwrap_or((head, ""));
-        let part = one_of("part", name, WrittenPart::ALL)?;
+        let parts = WrittenPart::ALL.map(|part| (part.name(), part));
+        let part = one_of("part", name, parts)?;
         let bars = bars.trim();
         if let Some(text) = tail.strip_prefix(':') {
             let bar = number(bars)?;
@@ -335,15 +362,11 @@ impl<'t> Page<'t> {
     fn song(&mut self, style: &'static Style) -> Option<WrittenSong> {
         let writing = &style.writing;
         let tonic_pc = self.word("key", key);
-        // each number stays between the least and the most a style's songs draw,
-        // which is as far as a test holds the drums and the bass to what is
-        // written: a kick read on its own 16th, a hat under the drums' low-pass
-        let bpm = self.word("tempo", |says| {
-            within(says, 1.0, writing.bpm.base, writing.bpm.hi())
-        });
-        let swing = self.word("swing", |says| {
-            within(says, HUNDREDTHS, STRAIGHT, SWUNG.hi())
-        });
+        // a number is refused where the song could not play, never where its
+        // style's own songs wouldn't have drawn it: those spreads are fitted
+        // again, and a song that read once must read after
+        let bpm = self.word("tempo", |says| over_zero(says, 1.0));
+        let swing = self.word("swing", swing);
         let lead = self.word("lead", |says| {
             let pool = writing.lead.instruments.iter();
             one_of("lead", says, pool.map(|&(on, _)| (on.name(), on)))
@@ -365,15 +388,29 @@ impl<'t> Page<'t> {
             let [on_beat, off_beat] = levels[..] else {
                 return Err(format!("not two levels, on the beat and off it: {says}"));
             };
-            Ok([
-                drawn(on_beat, HAT_OVER_SNARE)?,
-                drawn(off_beat, HAT_OVER_SNARE)?,
-            ])
+            Ok([count(on_beat, HUNDREDTHS)?, count(off_beat, HUNDREDTHS)?])
         });
-        let kick_lag = self.word("kick-late", |says| {
-            within(says, MS_PER_S, KICK_LAG.base, KICK_LAG.hi())
-        });
-        let kit = self.word("kit", |says| kit(says, &writing.kit));
+        let kick_lag = self.word("kick-late", |says| count(says, MS_PER_S));
+        let snare = writing.drums.snare_gain;
+        let touch = match (hats, swing, kick_lag) {
+            (Some(hats), Some(swing), Some(kick_lag)) => Some(Touch {
+                hat_gains: hats.map(|over_snare| snare * over_snare),
+                swing,
+                kick_lag,
+            }),
+            _ => None,
+        };
+        if let (Some(touch), Some(bpm)) = (&touch, bpm) {
+            let beat_s = 60.0 / bpm;
+            let latest = writing.drums.latest_kick_s(touch, beat_s) + writing.bass.lag.span;
+            // the bass follows its kick, and would play two notes out of order
+            if latest >= beat_s * SIXTEENTH_BEATS {
+                self.word("kick-late", |says| {
+                    Err::<(), _>(format!("{says} ms puts a kick on the next 16th"))
+                });
+            }
+        }
+        let kit = self.word("kit", kit);
         let intro = self.word("intro", end);
         let outro = self.word("outro", end);
         let bars = self.word("bars", number::<usize>);
@@ -408,7 +445,6 @@ impl<'t> Page<'t> {
         if !self.faults.is_empty() {
             return None;
         }
-        let snare = writing.drums.snare_gain;
         Some(WrittenSong {
             style,
             form: Form::written(
@@ -432,11 +468,7 @@ impl<'t> Page<'t> {
             comps: [WrittenPart::Comp, WrittenPart::Comp2].map(|comp| self.strokes(comp).collect()),
             bass: self.strokes(WrittenPart::Bass).collect(),
             hits: self.hits(),
-            touch: Touch {
-                hat_gains: hats?.map(|over_snare| snare * over_snare),
-                swing: swing?,
-                kick_lag: kick_lag?,
-            },
+            touch: touch?,
             kit: kit?,
         })
     }
@@ -470,20 +502,9 @@ impl<'t> Page<'t> {
 
     /// What the drums strike, in order.
     fn hits(&self) -> Vec<(usize, DrumKind)> {
-        let steps = |part| self.strokes(part).map(|stroke| stroke.step);
-        let open: Vec<usize> = steps(WrittenPart::Open).collect();
-        let mut hits: Vec<(usize, DrumKind)> = (steps(WrittenPart::Hat))
-            .map(|step| {
-                let opens = open.contains(&step);
-                let kind = if opens {
-                    DrumKind::OpenHat
-                } else {
-                    DrumKind::Hat
-                };
-                (step, kind)
-            })
-            .chain(steps(WrittenPart::Kick).map(|step| (step, DrumKind::Kick)))
-            .chain(steps(WrittenPart::Snare).map(|step| (step, DrumKind::Snare)))
+        let mut hits: Vec<(usize, DrumKind)> = (WrittenPart::ALL.into_iter())
+            .filter_map(|part| Some((part, part.drum()?)))
+            .flat_map(|(part, drum)| self.strokes(part).map(move |stroke| (stroke.step, drum)))
             .collect();
         hits.sort_by_key(|&(step, _)| step);
         hits
@@ -500,13 +521,12 @@ impl<'t> Page<'t> {
             }
             let fits = match part {
                 WrittenPart::Open => {
-                    let hats = self
-                        .bars
-                        .get(&(WrittenPart::Hat, bar))
-                        .map(|(_, hats)| hats);
-                    let struck = |step| hats.is_some_and(|h| h.iter().any(|h| h.step == step));
-                    match strokes.iter().find(|open| !struck(open.step)) {
-                        Some(open) => Err(format!("no hat on {} to open", open.step)),
+                    let closed = self.bars.get(&(WrittenPart::Hat, bar));
+                    let closed: Vec<usize> = (closed.into_iter())
+                        .flat_map(|(_, hats)| hats.iter().map(|hat| hat.step))
+                        .collect();
+                    match strokes.iter().find(|open| closed.contains(&open.step)) {
+                        Some(hat) => Err(format!("a hat both open and closed on {}", hat.step)),
                         None => Ok(()),
                     }
                 }
@@ -573,19 +593,38 @@ fn number<T: FromStr>(says: &str) -> Result<T, String> {
 const HUNDREDTHS: f32 = 100.0;
 const MS_PER_S: f32 = 1000.0;
 
-/// The hundredths `says` counts, within what `spread` draws.
-fn drawn(says: &str, spread: Spread) -> Result<f32, String> {
-    within(says, HUNDREDTHS, spread.base, spread.hi())
+/// What `says` counts, `per` of them to the unit.
+fn count(says: &str, per: f32) -> Result<f32, String> {
+    Ok(f32::from(number::<u16>(says)?) / per)
 }
 
-/// What `says` counts, `per` one of them to the unit, from `lo` to `hi` units.
-fn within(says: &str, per: f32, lo: f32, hi: f32) -> Result<f32, String> {
-    let count = f32::from(number::<u16>(says)?);
-    let [lo, hi] = [lo, hi].map(|end| (end * per).round());
-    if (lo..=hi).contains(&count) {
-        Ok(count / per)
+/// [`count`], of a number the voices divide by.
+fn over_zero(says: &str, per: f32) -> Result<f32, String> {
+    match count(says, per)? {
+        0.0 => Err(format!("not over 0: {says}")),
+        over => Ok(over),
+    }
+}
+
+/// `none`, `8th PERCENT` or `16th PERCENT`.
+fn swing(says: &str) -> Result<Swing, String> {
+    let (note, percent) = says.split_once(' ').unwrap_or((says, ""));
+    let swung = match note {
+        "none" if percent.is_empty() => return Ok(Swing::Straight),
+        "8th" => Swing::Eighths,
+        "16th" => Swing::Sixteenths,
+        _ => {
+            return Err(format!(
+                "not `none`, `8th PERCENT` or `16th PERCENT`: {says}"
+            ));
+        }
+    };
+    let first = number::<f32>(percent)? / HUNDREDTHS;
+    // half is `none`, and the whole pair leaves its second no time
+    if 0.5 < first && first < 1.0 {
+        Ok(swung(first))
     } else {
-        Err(format!("{count} is not from {lo} to {hi}"))
+        Err(format!("not over 50 and under 100: {percent}"))
     }
 }
 
@@ -610,7 +649,7 @@ fn key(says: &str) -> Result<u8, String> {
 
 /// `kick FALL, snare FALL BAND, hat FALL BAND`, in hundredths of the voices'
 /// own.
-fn kit(says: &str, draws: &Kit<Spread>) -> Result<Kit, String> {
+fn kit(says: &str) -> Result<Kit, String> {
     let words: Vec<&str> = (says.split([' ', ',']))
         .filter(|word| !word.is_empty())
         .collect();
@@ -630,11 +669,11 @@ fn kit(says: &str, draws: &Kit<Spread>) -> Result<Kit, String> {
         ));
     };
     Ok(Kit {
-        kick_fall: drawn(kick_fall, draws.kick_fall)?,
-        snare_fall: drawn(snare_fall, draws.snare_fall)?,
-        snare_band: drawn(snare_band, draws.snare_band)?,
-        hat_fall: drawn(hat_fall, draws.hat_fall)?,
-        hat_band: drawn(hat_band, draws.hat_band)?,
+        kick_fall: over_zero(kick_fall, HUNDREDTHS)?,
+        snare_fall: over_zero(snare_fall, HUNDREDTHS)?,
+        snare_band: over_zero(snare_band, HUNDREDTHS)?,
+        hat_fall: over_zero(hat_fall, HUNDREDTHS)?,
+        hat_band: over_zero(hat_band, HUNDREDTHS)?,
     })
 }
 
@@ -774,7 +813,7 @@ pub(crate) mod tests {
 // a comment, then the header
 key F# minor
 tempo 80
-swing 60
+swing 8th 55
 lead kalimba
 comp guitar
 comp2 piano
@@ -792,7 +831,7 @@ pad 3-11 = 1     // a loop: the copy runs over what it has just written
 pad 12: 0 F#m    // the chord alone, with no pad
 
 hat 3: 0 2 4 6 8 10 12 14
-hat 4: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+hat 4: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 15
 hat 5-10 = 3
 open 4: 14
 snare 3: 4 12
@@ -856,7 +895,10 @@ bass 4-10 = 3
         );
         let snare = HIPHOP.writing.drums.snare_gain;
         assert_eq!(song.touch.hat_gains, [snare * 0.8, snare * 0.4]);
-        assert_eq!((song.touch.swing, song.touch.kick_lag), (0.6, 0.005));
+        assert_eq!(
+            (song.touch.swing, song.touch.kick_lag),
+            (Swing::Eighths(0.55), 0.005)
+        );
         assert_eq!(song.kit.factors(), [1.1, 0.9, 1.0, 1.2, 0.95]);
         assert_eq!(
             song.form().to_string(),
@@ -940,6 +982,62 @@ bass 4-10 = 3
     }
 
     #[test]
+    fn a_swing_reads_as_the_note_it_bends_and_where_that_falls() {
+        for (says, swing) in [
+            ("none", Swing::Straight),
+            ("8th 56.5", Swing::Eighths(0.565)),
+            ("16th 58", Swing::Sixteenths(0.58)),
+        ] {
+            let song = read(&SONG.replace("8th 55", says));
+            assert_eq!(song.touch.swing, swing, "{says}");
+        }
+    }
+
+    /// A style's spreads are fitted to its playlist again and again, and a song
+    /// must read after as before.
+    #[test]
+    fn a_song_may_play_what_its_style_never_draws() {
+        for (from, to) in [
+            ("tempo 80", "tempo 40"),
+            ("tempo 80", "tempo 180"),
+            ("hats 80 40", "hats 130 0"),
+            ("kick 110, snare 90 100", "kick 900, snare 10 900"),
+            ("hat 120 95", "hat 10 10"),
+        ] {
+            assert_eq!(faults(&[(from, to)]), [""; 0], "{to:?}");
+        }
+    }
+
+    /// The bass follows its kick, so its note on a kick as late as the next 16th
+    /// would sound after the next one's.
+    #[test]
+    fn a_kick_keeps_its_16th_however_it_swings_and_lags() {
+        for (swing, latest) in [("none", 165), ("8th 56", 120), ("8th 70", 15)] {
+            let late = |ms: u32| {
+                SONG.replace("8th 55", swing)
+                    .replace("kick-late 5", &format!("kick-late {ms}"))
+                    .replace("kick 3: 0 10", "kick 3: 2")
+                    .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 2 F#1 | 3 F#1")
+            };
+            let song = read(&late(latest));
+            for seed in 0..64 {
+                let bass = song.strike(seed).bass;
+                assert!(
+                    bass.is_sorted_by(|a, b| a.at < b.at),
+                    "{swing}, seed {seed}"
+                );
+            }
+            let refused = WrittenSong::read(&HIPHOP, &late(latest + 1)).err();
+            let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();
+            let ms = latest + 1;
+            assert_eq!(
+                faults,
+                [format!("line 9: {ms} ms puts a kick on the next 16th")]
+            );
+        }
+    }
+
+    #[test]
     fn a_copied_stretch_plays_its_source_from_the_front() {
         let song = read(SONG);
         let bar = |n: usize| -> Vec<(usize, Vec<u8>)> {
@@ -973,7 +1071,7 @@ bass 4-10 = 3
     fn each_fault_names_its_line() {
         for (from, to, fault) in [
             ("tempo 80\n", "", "no `tempo`"),
-            ("tempo 80", "tempo 180", "line 3: 180 is not from 62 to 85"),
+            ("tempo 80", "tempo 0", "line 3: not over 0: 0"),
             ("tempo 80", "tempo fast", "line 3: not a number: fast"),
             (
                 "tempo 80",
@@ -981,7 +1079,7 @@ bass 4-10 = 3
                 "no `tempo`; line 3: no such word: temp (key, tempo, swing, lead, comp, comp2, hats, kick-late, kit, intro, outro, dip, bars)",
             ),
             (
-                "swing 60",
+                "swing 8th 55",
                 "tempo 60",
                 "no `swing`; line 4: a second `tempo`, after line 3's",
             ),
@@ -1042,44 +1140,33 @@ bass 4-10 = 3
                 "dip 10",
                 "line 13: a dip takes a bar of the body before its last: 10",
             ),
-            ("swing 60", "swing 6", "line 4: 6 is not from 50 to 78"),
-            ("swing 60", "swing 79", "line 4: 79 is not from 50 to 78"),
             (
-                "kick-late 5",
-                "kick-late 14",
-                "line 9: 14 is not from 0 to 13",
+                "swing 8th 55",
+                "swing 55",
+                "line 4: not `none`, `8th PERCENT` or `16th PERCENT`: 55",
             ),
             (
-                "hats 80 40",
-                "hats 89 40",
-                "line 8: 89 is not from 24 to 88",
+                "swing 8th 55",
+                "swing none 55",
+                "line 4: not `none`, `8th PERCENT` or `16th PERCENT`: none 55",
+            ),
+            ("swing 8th 55", "swing 8th", "line 4: not a number: "),
+            (
+                "swing 8th 55",
+                "swing 8th 50",
+                "line 4: not over 50 and under 100: 50",
             ),
             (
-                "hats 80 40",
-                "hats 80 23",
-                "line 8: 23 is not from 24 to 88",
+                "swing 8th 55",
+                "swing 16th 100",
+                "line 4: not over 50 and under 100: 100",
             ),
-            ("kick 110", "kick 0", "line 10: 0 is not from 106 to 143"),
-            (
-                "snare 90 100",
-                "snare 135 100",
-                "line 10: 135 is not from 63 to 134",
-            ),
-            (
-                "snare 90 100",
-                "snare 90 72",
-                "line 10: 72 is not from 73 to 110",
-            ),
-            (
-                "hat 120 95",
-                "hat 172 95",
-                "line 10: 172 is not from 95 to 171",
-            ),
-            (
-                "hat 120 95",
-                "hat 120 950",
-                "line 10: 950 is not from 84 to 165",
-            ),
+            ("hats 80 40", "hats 80 low", "line 8: not a number: low"),
+            ("kick 110", "kick 0", "line 10: not over 0: 0"),
+            ("snare 90 100", "snare 0 100", "line 10: not over 0: 0"),
+            ("snare 90 100", "snare 90 0", "line 10: not over 0: 0"),
+            ("hat 120 95", "hat 0 95", "line 10: not over 0: 0"),
+            ("hat 120 95", "hat 120 0", "line 10: not over 0: 0"),
             ("pad 12: 0 F#m ", "pad 0: 0 F#m", "line 19: no bar 0"),
             (
                 "pad 12: 0 F#m ",
@@ -1118,7 +1205,11 @@ bass 4-10 = 3
                 "line 27: no 16th 16 in a bar",
             ),
             ("kick 3: 0 10", "kick 3: 0 0", "line 27: two strokes on 0"),
-            ("open 4: 14", "open 3: 13", "line 24: no hat on 13 to open"),
+            (
+                "open 4: 14",
+                "open 4: 13",
+                "line 24: a hat both open and closed on 13",
+            ),
             ("13 Cb5", "13 Cb", "line 31: no such note: Cb"),
             ("13 Cb5", "13 Cb10", "line 31: no such note: Cb10"),
             ("13 Cb5", "13", "line 31: no note on 13"),
