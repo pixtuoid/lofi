@@ -17,9 +17,7 @@ pub(crate) struct Sound {
     pub(crate) sparkle: Recipe,
     pub(crate) comp: Recipe,
     pub(crate) bass: Recipe,
-    /// Its gains bring the kit toward LOFI-BIBLE.md §3's stem share, as far as
-    /// a take at [`TARGET_LUFS`](crate::audition::TARGET_LUFS) keeps from
-    /// clipping.
+    /// Its gains bring the kit toward LOFI-BIBLE.md §3's stem share.
     pub(crate) drums: Recipe,
 }
 
