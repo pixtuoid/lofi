@@ -83,7 +83,7 @@ const KICK_ANEW_P: f32 = 0.5;
 /// two playlists' hats sit about as far under their snares (LOFI-BIBLE §2). The
 /// range is opinion: it keeps the hats near the share of the kit their voice
 /// was fitted at.
-const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
+pub(super) const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 
 /// An odd 16th's hat's gain under its off-eighths': LOFI-BIBLE §2's fill-16ths
 /// over its off-8ths, each range at its middle.

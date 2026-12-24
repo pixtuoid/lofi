@@ -26,8 +26,9 @@ fn leant(spread: Spread, peak: f32, lean: i8) -> f32 {
     spread.base + spread.span / 2.0 + reach * f32::from(lean) / 2.0
 }
 
-/// What strikes a stroke. Each stroke draws from a stream of its own, so a
-/// writer who mends one redraws no other.
+/// What strikes a stroke. Each 16th a hand strikes draws from a stream of its
+/// own, so strokes written on one land together, and a writer who mends one
+/// redraws no other's.
 #[derive(Clone, Copy)]
 enum Hand {
     Lead = 1,
@@ -51,7 +52,7 @@ impl Hand {
 }
 
 impl WrittenSong {
-    /// The song struck as `seed` draws each stroke's unevenness.
+    /// The song struck, as unevenly as `seed` draws.
     pub(crate) fn strike(&self, seed: u64) -> Score {
         let beat_s = 60.0 / self.bpm;
         let drums = self.drums(seed, beat_s);
@@ -287,6 +288,29 @@ mod tests {
                 assert!(pair[1].vel <= notes[0].vel * ROLLED_SOFTER);
             }
         }
+    }
+
+    /// An uneven hand's strongest and softest strokes stop where the parts'
+    /// voices were fitted.
+    #[test]
+    fn a_mark_and_an_uneven_hand_stay_within_the_parts_velocities() {
+        let song =
+            with_bars("lead 3: 0 C5\ncomp 1: 0++ E3\ncomp2 2: 0 E3\nbass 3: 0++ F#1 | 7-- F#1\n");
+        let hardest = [
+            song.comp_parts[0].velocity().hi(),
+            DOWNBEAT_VELOCITY.hi(),
+            -LATER_VELOCITY.base,
+        ];
+        let mut reached = [f32::MIN; 3];
+        for seed in SEEDS {
+            let score = song.strike(seed);
+            let comp = score.comps[0].notes[0].vel;
+            let struck = [comp, score.bass[0].vel, -score.bass[1].vel];
+            for (reached, vel) in reached.iter_mut().zip(struck) {
+                *reached = reached.max(vel);
+            }
+        }
+        assert_eq!(reached, hardest);
     }
 
     #[test]

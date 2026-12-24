@@ -19,10 +19,10 @@ use std::fmt;
 use std::ops::Range;
 use std::str::FromStr;
 
-use super::drums::{KICK_LAG, STRAIGHT, SWUNG, Touch};
+use super::drums::{HAT_OVER_SNARE, KICK_LAG, STRAIGHT, SWUNG, Touch};
 use super::form::Form;
 use super::guitar::Way;
-use super::{Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTHS_PER_BAR};
+use super::{Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTHS_PER_BAR, Spread};
 use crate::style::Style;
 
 /// A song as its file has it, each stroke on the grid and none struck yet.
@@ -335,8 +335,9 @@ impl<'t> Page<'t> {
     fn song(&mut self, style: &'static Style) -> Option<WrittenSong> {
         let writing = &style.writing;
         let tonic_pc = self.word("key", key);
-        // over the tempos, the swings and the lags a style's songs draw, a kick is
-        // read on its own 16th and the bass struck with it (`kicks_by_step`)
+        // each number stays between the least and the most a style's songs draw,
+        // which is as far as a test holds the drums and the bass to what is
+        // written: a kick read on its own 16th, a hat under the drums' low-pass
         let bpm = self.word("tempo", |says| {
             within(says, 1.0, writing.bpm.base, writing.bpm.hi())
         });
@@ -364,12 +365,15 @@ impl<'t> Page<'t> {
             let [on_beat, off_beat] = levels[..] else {
                 return Err(format!("not two levels, on the beat and off it: {says}"));
             };
-            Ok([hundredths(on_beat)?, hundredths(off_beat)?])
+            Ok([
+                drawn(on_beat, HAT_OVER_SNARE)?,
+                drawn(off_beat, HAT_OVER_SNARE)?,
+            ])
         });
         let kick_lag = self.word("kick-late", |says| {
             within(says, MS_PER_S, KICK_LAG.base, KICK_LAG.hi())
         });
-        let kit = self.word("kit", kit);
+        let kit = self.word("kit", |says| kit(says, &writing.kit));
         let intro = self.word("intro", end);
         let outro = self.word("outro", end);
         let bars = self.word("bars", number::<usize>);
@@ -564,8 +568,9 @@ fn number<T: FromStr>(says: &str) -> Result<T, String> {
 const HUNDREDTHS: f32 = 100.0;
 const MS_PER_S: f32 = 1000.0;
 
-fn hundredths(says: &str) -> Result<f32, String> {
-    Ok(f32::from(number::<u16>(says)?) / HUNDREDTHS)
+/// The hundredths `says` counts, within what `spread` draws.
+fn drawn(says: &str, spread: Spread) -> Result<f32, String> {
+    within(says, HUNDREDTHS, spread.base, spread.hi())
 }
 
 /// What `says` counts, `per` one of them to the unit, from `lo` to `hi` units.
@@ -600,7 +605,7 @@ fn key(says: &str) -> Result<u8, String> {
 
 /// `kick FALL, snare FALL BAND, hat FALL BAND`, in hundredths of the voices'
 /// own.
-fn kit(says: &str) -> Result<Kit, String> {
+fn kit(says: &str, draws: &Kit<Spread>) -> Result<Kit, String> {
     let words: Vec<&str> = (says.split([' ', ',']))
         .filter(|word| !word.is_empty())
         .collect();
@@ -619,16 +624,12 @@ fn kit(says: &str) -> Result<Kit, String> {
             "not `kick FALL, snare FALL BAND, hat FALL BAND`: {says}"
         ));
     };
-    let factor = |says| match hundredths(says)? {
-        0.0 => Err("a fall or a band of 0".to_owned()),
-        factor => Ok(factor),
-    };
     Ok(Kit {
-        kick_fall: factor(kick_fall)?,
-        snare_fall: factor(snare_fall)?,
-        snare_band: factor(snare_band)?,
-        hat_fall: factor(hat_fall)?,
-        hat_band: factor(hat_band)?,
+        kick_fall: drawn(kick_fall, draws.kick_fall)?,
+        snare_fall: drawn(snare_fall, draws.snare_fall)?,
+        snare_band: drawn(snare_band, draws.snare_band)?,
+        hat_fall: drawn(hat_fall, draws.hat_fall)?,
+        hat_band: drawn(hat_band, draws.hat_band)?,
     })
 }
 
@@ -1033,8 +1034,37 @@ bass 4-10 = 3
                 "kick-late 14",
                 "line 9: 14 is not from 0 to 13",
             ),
-            ("hat 120 95", "hat 120 0", "line 10: a fall or a band of 0"),
-            ("kick 110", "kick 0", "line 10: a fall or a band of 0"),
+            (
+                "hats 80 40",
+                "hats 89 40",
+                "line 8: 89 is not from 24 to 88",
+            ),
+            (
+                "hats 80 40",
+                "hats 80 23",
+                "line 8: 23 is not from 24 to 88",
+            ),
+            ("kick 110", "kick 0", "line 10: 0 is not from 106 to 143"),
+            (
+                "snare 90 100",
+                "snare 135 100",
+                "line 10: 135 is not from 63 to 134",
+            ),
+            (
+                "snare 90 100",
+                "snare 90 72",
+                "line 10: 72 is not from 73 to 110",
+            ),
+            (
+                "hat 120 95",
+                "hat 172 95",
+                "line 10: 172 is not from 95 to 171",
+            ),
+            (
+                "hat 120 95",
+                "hat 120 950",
+                "line 10: 950 is not from 84 to 165",
+            ),
             ("pad 12: 0 F#m ", "pad 0: 0 F#m", "line 19: no bar 0"),
             (
                 "pad 12: 0 F#m ",

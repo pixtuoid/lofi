@@ -15,9 +15,10 @@
 //! (`lofi_audition`, in `tools/`), and the generator as a whole passes or regresses.
 //! The frozen takes are `#[cfg(test)]` fingerprint anchors, not a fallback.
 //!
-//! The seed fully determines the song, so generation is DETERMINISTIC — a
-//! caller that wants a new song picks a new seed; the same seed composes the same
-//! score everywhere.
+//! The seed fully determines the song it composes, so generation is
+//! DETERMINISTIC: the same seed composes the same score everywhere, and a caller
+//! that wants a new song picks a new seed. A written song's notes are its
+//! file's, and its seed only strikes them afresh.
 
 use std::ops::{Range, RangeInclusive};
 
