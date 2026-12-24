@@ -37,7 +37,7 @@ kick 10: 0 10
 kick 11-16 = 9
 kick 25-32 = 9
 
-// INTRO: the electric piano says the three notes on the chord, twice; then one slow line of its own: C Eb D, Ab C Bb, G Bb C, D C D
+// INTRO: the electric piano says the three notes on the chord, twice; then one slow line of its own
 comp 1: 0:7 Ab2 Eb3 | 4-:2 C4 | 6+:2 Eb4 | 8:8 Eb3 G3 D4
 comp 2: 0:10 F2 C3 Ab3 C4
 comp 3: 0:7 Ab2 Eb3 | 4-:2 C4 | 6+:2 Eb4 | 8:4 Eb3 G3 D4 | 12-:4 Bb3
@@ -70,7 +70,7 @@ bass 14: 0:9 F2 | 10:5 C2
 bass 15: 0:5 Ab1 | 6:7 Eb2 | 14-:2 C2
 bass 16: 0:9 Bb1 | 10:5 F1
 
-// THE REST: the electric piano has only the tune's tail (Bb C, then Bb C D); then the three notes come back, and once more lower
+// THE REST: the electric piano has only the tune's tail; then the three notes come back, and once more lower
 comp 17: 0:7 Eb3 G3 C4 | 8-:4 Eb3 G3 | 12-:2 Bb3 | 14:8 C4
 comp 18: 0-:12 C3 Eb3 Ab3
 comp 19: 0-:7 C3 Eb3 G3 | 8-:4 Bb2 Eb3 G3 | 12-:2 Bb3 | 14:2 C4

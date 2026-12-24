@@ -14,7 +14,7 @@ intro 8 filter
 outro 8 fade
 bars 56
 
-// ---- the pad: every voice stays or moves a step, but into the top and out of it
+// ---- the pad: every voice stays or moves a step, but into the song's top and out of it
 pad 1: 0 Dbmaj7 Db3 F3 Ab3 C4
 pad 2 = 1
 pad 3: 0 Gb Db3 Gb3 Bb3 Db4

@@ -149,7 +149,7 @@ bass 38: 0:9 Ab1 | 10:5 Ab1
 bass 39: 0:9 Bb1 | 10:5 F1
 bass 40: 0:7 Gb1 | 8:2 Gb1 | 10:3 Gb1 | 14:2 Ab1
 
-// ---- it climbs, opens widest at the end of 44, and closes stair by stair
+// ---- it climbs, opens widest, and closes stair by stair
 lead 41: 4:2 Bb4 | 6-:1 Bb4 | 7+:7 Eb5 | 14-:2 F5
 lead 42: 0:7 C5
 lead 43: 4:2 Db5 | 6-:1 Db5 | 7+:5 F5 | 12:2 Eb5 | 14:2 F5

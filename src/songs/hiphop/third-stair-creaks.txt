@@ -88,7 +88,7 @@ comp 21: 0:3 F3 Bb3 D4 | 4-:2 F4 | 6:2 G4 | 8+:4 Bb3 D4 Bb4
 comp 22: 0:5 G3 Bb3 Eb4 | 8:2 Bb4 | 10:2 G4 | 12-:4 Bb3 F4
 comp 23: 0:4 G3 C4 Eb4 | 12-:3 G3 C4 Eb4
 comp 24: 0:6 F3 Bb3 D4 | 12-:2 C4 | 14:2 D4
-// the song's rest: the way home's long-short-long, no knocks until bar 31
+// the song's rest: the way home's long-short-long, no knocks until its end
 comp 25: 0:6 F3 Bb3 F4 | 6-:2 G4 | 8:3 F4 | 11-:5 F3 Bb3 D4
 comp 26: 0:9 G3 Bb3 Eb4
 comp 27: 0:6 Bb3 Eb4 G4 | 6-:2 F4 | 8:3 Eb4 | 11-:5 G3 C4

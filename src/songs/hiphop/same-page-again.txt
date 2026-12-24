@@ -1,6 +1,6 @@
 // Somebody keeps losing their place in a book: each line picks up the note the last one stopped on,
 // says it three times over, leaps, and runs down to stop on the note the next will need.
-// The piano takes the note over at bar 21 and hands it back at bar 29.
+// The piano takes the note over in the rest and hands it back.
 
 key D major
 tempo 64
@@ -55,7 +55,7 @@ kick 37-40 = 35
 // one shape on many notes: a step down, a fifth up. On D it starts from B and stops on A; on G, the other way
 lead 1: 8-:2 B4 | 10-:1 B4 | 11:2 B4 | 13-:2 A4 | 15+:3 E5
 lead 2: 2:1 D5 | 3+:2 D5 | 5:1 A4 | 6:3 B4 | 10-:1 B4 | 11--:1 B4 | 12-:5 A4
-// the place lost after three words; with the band, in bar 7, it goes on
+// the place lost after three words; with the band it goes on
 lead 3: 8-:2 A4 | 10-:1 A4 | 11-:6 A4
 lead 4: 10-:1 A4 | 11--:1 A4 | 12-:5 B4
 lead 5 = 1

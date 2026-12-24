@@ -118,7 +118,7 @@ lead 30: 0:10 G5
 comp2 30: 0:8 E3 B3 D4 | 9:3 B3 E4 | 12:2 B3 G4 | 14-:1 D4 | 15-:1 B3
 bass 30: 0:9 E1 | 10:4 E1 | 14-:2 G1
 
-// the climb of bar 19, shorter
+// the climb once more, shorter
 lead 31: 6-:1 B4 | 7:1 B4 | 8:2 A4 | 10:2 C5 | 12:4 E5
 comp2 31: 0:6 E3 C4 E4
 bass 31: 0:9 A1 | 10:4 A1 | 14-:2 G1

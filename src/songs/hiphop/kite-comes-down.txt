@@ -1,6 +1,6 @@
 // One falling step said twice: F#-E, then G#-F# most of an octave lower, so that the
 // figure starts and stops on the same note an octave apart. The guitar takes the step
-// in sixths. The low F# is given its A twice: in bar 30, and in the last bar.
+// in sixths. The low F# is given its A twice, the second time in the last bar.
 
 key A major
 tempo 81

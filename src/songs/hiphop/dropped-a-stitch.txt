@@ -90,7 +90,7 @@ bass 18: 0 C2 | 8 B1 | 14 G1
 bass 19: 0 A1 | 8 D2
 bass 20: 0 E1 | 10 B1 | 14 D2
 
-// ---- 21-24: the rest; the electric piano lifts, a fourth at a time
+// ---- 21-24: the rest; the electric piano lifts
 comp2 21: 0-:6 G3 B3 D4 | 8-:5 F#3 A3 F#4 | 14:2 D4
 comp2 22: 0:7 G3 B3 G4 | 8-:5 F#3 B3 F#4 | 14:2 E4
 comp2 23: 0+:7 G3 C4 A4 | 8-:7 F#3 A3 | 10-:2 F#4 | 12:6 D4

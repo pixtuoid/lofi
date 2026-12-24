@@ -49,7 +49,7 @@ lead 29: 2-:2 E5 | 4:2 F#5 | 6+:7 G#5
 lead 30: 3:2 F#5 | 5-:1 E5 | 6-:5 D#5
 lead 31: 2-:2 E5 | 4:2 F#5 | 6+:7 A5
 lead 32: 3:3 G#5 | 6-:5 E5 | 14-:2 E5
-// a beat early; then the steps turned over, late in 35, falling onto the 1 while the bass climbs
+// a beat early; then the steps turned over, falling onto the 1 while the bass climbs
 lead 33: 0:2 F#5 | 2:2 G#5 | 4+:7 B5
 lead 34: 3:2 G#5 | 5-:1 F#5 | 6-:5 D#5
 lead 35: 10:2 A5 | 12-:2 G#5 | 14-:2 F#5
@@ -65,7 +65,7 @@ lead 42: 3-:3 F#5 | 6--:8 D#5
 lead 43: 8-:4 A4 | 12-:4 B4
 lead 44: 0-:16 C#5
 
-// 1-4 hints at the ask, 5-8 is the comp's own: three steps up in 6, the same three down in 8
+// 1-4 hints at the ask, 5-8 is the comp's own: three steps up, then the same three down
 comp 1: 0-:12 A2 E3 | 2:2 B3 | 4:2 C#4 | 6+:7 E4
 comp 2: 0-:12 G#2 F#3 | 3:3 D#4 | 6:7 B3
 comp 3: 0-:12 F#2 E3 | 2:2 A3 | 4:2 B3 | 6+:7 C#4

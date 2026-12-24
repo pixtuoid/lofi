@@ -1,6 +1,6 @@
 // The lead holds one G# while the chord turns from E to A under it, then flicks C#-B.
 // The piano says it backwards, B-C# and a long note, but stops on F#, a step short:
-// the lead's next G# is the note it was reaching for. In bar 41 the piano gets there,
+// the lead's next G# is the note it was reaching for. Later the piano gets there,
 // and the lead goes on up.
 
 key A major
@@ -16,7 +16,7 @@ outro 8
 dip 24
 bars 56
 
-// ---- pad: every voice holds or moves a step; bar 7 is home, a plain A
+// ---- pad: every voice holds or moves a step; home is a plain A
 pad 1: 0 E E3 G#3 B3 | 8 Amaj7 E3 G#3 C#4
 pad 2: 0 Dmaj7 F#3 A3 C#4
 pad 3-6 = 1

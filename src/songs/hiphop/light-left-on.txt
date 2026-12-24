@@ -78,7 +78,7 @@ comp 15: 0> F3 A3 C4 E4
 comp 16: 6:4 C4 E4 | 10:4 A3 C4 | 14-:2 G3
 lead 17: 6+:2 A5 | 8:3 F5 | 11-:3 C5 | 14:6 D5
 comp 17: 0> D3 A3 D4
-// D G, then bar 19's B A: the call again, slow, on the G chord
+// the call again, slow, on the G chord
 lead 18: 8:3 D5 | 11+:7 G5
 comp 18: 4-:2 E4 | 6-:8 C4
 lead 19: 8+:3 B5 | 11:6 A5
