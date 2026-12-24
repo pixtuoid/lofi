@@ -130,16 +130,15 @@ impl WrittenSong {
         self.pad_misvoiced(&mut found);
         self.lead_rubbed(&mut found);
         self.comp_over_the_lead(&mut found);
-        (self.undrawn().chain(self.unplayed()))
+        (self.unlike_its_style().chain(self.unplayed()))
             .chain(found.lines())
             .chain(self.marked_through())
             .collect()
     }
 
-    /// The header's tempo, 8th swing and drums' numbers outside what a seed draws
-    /// in the style, as a slipped digit is. No style draws a 16th swing, so none is
-    /// held to a range.
-    pub(super) fn undrawn(&self) -> impl Iterator<Item = String> {
+    /// The header's tempo, 8th swing and drums' numbers outside what its style
+    /// plays, as a slipped digit is. No style gives a 16th swing a range.
+    pub(super) fn unlike_its_style(&self) -> impl Iterator<Item = String> {
         let (playing, touch) = (&self.style.playing, &self.touch);
         let swing = match touch.swing {
             Swing::Eighths(first) => Some(first),
@@ -156,7 +155,7 @@ impl WrittenSong {
                 let said = to_a_tenth(said * per);
                 let [low, high] = [spread.base, spread.hi()].map(|end| (end * per).round());
                 (!(low..=high).contains(&said)).then(|| {
-                    format!("{word}: {said} is not from {low} to {high}, what its style draws")
+                    format!("{word}: {said} is not from {low} to {high}, what its style plays")
                 })
             },
         )
@@ -727,31 +726,31 @@ mod tests {
             (
                 "tempo 80",
                 "tempo 61",
-                "tempo: 61 is not from 62 to 85, what its style draws",
+                "tempo: 61 is not from 62 to 85, what its style plays",
             ),
             ("8th 55", "none", ""),
             ("8th 55", "8th 64", ""),
             (
                 "8th 55",
                 "8th 64.1",
-                "swing: 64.1 is not from 52 to 64, what its style draws",
+                "swing: 64.1 is not from 52 to 64, what its style plays",
             ),
             ("8th 55", "16th 66", ""),
             (
                 "hats 80 40",
                 "hats 89 23",
-                "hats: 89 is not from 24 to 88, what its style draws; \
-                 hats: 23 is not from 24 to 88, what its style draws",
+                "hats: 89 is not from 24 to 88, what its style plays; \
+                 hats: 23 is not from 24 to 88, what its style plays",
             ),
             (
                 "kick-late 5",
                 "kick-late 14",
-                "kick-late: 14 is not from 0 to 13, what its style draws",
+                "kick-late: 14 is not from 0 to 13, what its style plays",
             ),
             (
                 "hat 120 95",
                 "hat 120 950",
-                "kit: 950 is not from 84 to 165, what its style draws",
+                "kit: 950 is not from 84 to 165, what its style plays",
             ),
         ] {
             assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to:?}");
