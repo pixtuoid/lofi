@@ -11,7 +11,7 @@ use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use pixtuoid_lofi::audition::{Lane, Run, STYLES, Score, Stems};
-use pixtuoid_lofi::audition::{perform, song_score, written_songs};
+use pixtuoid_lofi::audition::{performance, song_score, written_songs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame};
 
@@ -56,7 +56,7 @@ fn render(c: &mut Criterion) {
                     assert!(unheard.is_empty(), "{style} goes unmeasured on {unheard:?}");
                 }
                 b.iter_batched_ref(
-                    || (perform(run.clone(), controls), silence()),
+                    || (performance(run.clone(), controls), silence()),
                     |(music, buf)| {
                         for _ in 0..CHUNKS {
                             music.render(buf);
@@ -86,7 +86,7 @@ fn runs(controls: Controls) -> Vec<(String, Run)> {
 /// lane can play.
 fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
     let opening = |(_, run): &(String, Run)| {
-        let (mut music, mut stems) = (perform(run.clone(), controls), Stems::default());
+        let (mut music, mut stems) = (performance(run.clone(), controls), Stems::default());
         let mut buf = silence();
         for _ in 0..CHUNKS {
             stems.render(&mut music, &mut buf);

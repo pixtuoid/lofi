@@ -20,11 +20,13 @@ pad 1: 0 D D3 A3 F#4
 pad 2 = 1
 pad 3: 0 Gmaj7 D3 B3 F#4
 pad 4 = 3
+
 pad 5: 0 D F#3 A3 D4
 pad 6 = 5
 // the G is the lead's root in its second line, so F# is left to the comp
 pad 7: 0 Gmaj7 G3 B3 D4
 pad 8 = 7
+
 pad 9: 0 D F#3 A3 D4 F#4
 pad 10 = 9
 pad 11-12 = 7
@@ -35,6 +37,7 @@ pad 22 = 21
 pad 23: 0 Gmaj7 D3 F#3 B3
 pad 24 = 23
 pad 25-28 = 21
+
 pad 29-36 = 13
 pad 37-40 = 29
 
