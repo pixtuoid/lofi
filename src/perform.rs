@@ -5,7 +5,7 @@ use std::fmt;
 
 use crate::dsp::SAMPLE_RATE;
 use crate::stream::master::{Ceiling, TIER_INTENSITIES};
-use crate::stream::schedule::Schedule;
+use crate::stream::schedule::{Run, Schedule};
 use crate::stream::{BLOCK, LANES};
 
 /// One stereo frame, `[left, right]`, each from -1 to 1, at [`SAMPLE_RATE`].
@@ -191,12 +191,12 @@ impl Performance {
         performance
     }
 
-    /// A performance of `seed`'s run from song `first` on.
-    pub(crate) fn from_song(seed: u64, first: u64, controls: Controls) -> Self {
+    /// A performance of `run` from song `first` on.
+    pub(crate) fn from_song(run: impl Into<Run>, first: u64, controls: Controls) -> Self {
         Self {
             asked: controls,
             position: 0,
-            schedule: Schedule::new(seed, first, SAMPLE_RATE),
+            schedule: Schedule::new(run, first, SAMPLE_RATE),
             mix: Vec::with_capacity(BLOCK),
             ceiling: Ceiling::new(SAMPLE_RATE),
         }
@@ -278,11 +278,12 @@ mod tests {
 
     use super::*;
     use crate::audition;
+    use crate::compose::ANTICIPATION_S;
     use crate::compose::Lane;
     use crate::compose::{Edge, Form};
     use crate::dsp::NoiseStream;
     use crate::stream::master::lane_gain;
-    use crate::stream::schedule::{ANTICIPATION_S, bars_and_len, controls_of};
+    use crate::stream::schedule::{bars_and_len, controls_of};
     use crate::style::{HIPHOP, SLEEP, Style};
 
     /// The bars' first frames of song `k` of `seed`'s run under `c` playing

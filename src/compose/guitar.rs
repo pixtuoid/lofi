@@ -18,7 +18,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// A guitar's part.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct GuitarPart {
     /// The share of its songs that strum; the rest pick.
     pub(crate) strum_share: f32,
@@ -249,11 +249,8 @@ fn hand<'a>(chords: impl IntoIterator<Item = &'a Chord>) -> Vec<Shape> {
 /// What a stroke of a figure sounds.
 #[derive(Clone, Copy)]
 enum Stroke {
-    /// A strum down the shape, its strings low to high, or up it, high to
-    /// low: "An upstrum generally produces a descending arpeggiated chord"
-    /// (<https://patents.google.com/patent/US7420114B1/en>).
-    Down,
-    Up,
+    /// A strum across the shape.
+    Strum(Way),
     /// The thumb on beat `n` of the bar.
     Thumb(usize),
     /// The `n`th finger stroke in its beat.
@@ -272,11 +269,38 @@ const _: () = assert!(FEWEST_STRINGS > THUMB_STRINGS);
 /// The share of a strum's period between one string and the next: "2.2% of
 /// the total period" (<https://patents.google.com/patent/US7420114B1/en>),
 /// its period a down and an up stroke, here a beat.
-const STRING_GAP: f32 = 0.022;
+pub(super) const STRING_GAP: f32 = 0.022;
 
 /// An upstroke's velocity under a downstroke's: the strum's downstrokes fall
 /// on the beat (opinion).
 const UPSTROKE_SOFTER: f32 = 0.8;
+
+/// Which way a strum crosses the strings: down them, low to high, or up, high
+/// to low: "An upstrum generally produces a descending arpeggiated chord"
+/// (<https://patents.google.com/patent/US7420114B1/en>).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Way {
+    Down,
+    Up,
+}
+
+/// `strings`, low to high, strummed `way` from `at`, their holds yet to be set.
+pub(super) fn strum(at: f32, strings: &[u8], way: Way, vel: f32, beat_s: f32) -> Vec<Note> {
+    let string = |(k, &midi): (usize, &u8), vel| Note {
+        at: at + k as f32 * STRING_GAP * beat_s,
+        midi,
+        vel,
+        dur: 0.0,
+    };
+    match way {
+        Way::Down => (strings.iter().enumerate())
+            .map(|s| string(s, vel))
+            .collect(),
+        Way::Up => (strings.iter().rev().enumerate())
+            .map(|s| string(s, vel * UPSTROKE_SOFTER))
+            .collect(),
+    }
+}
 
 /// One bar's figure, which a song keeps for every bar: each stroke and the
 /// sixteenth it falls on, and how many sixteenths its swing pairs span, a
@@ -302,7 +326,7 @@ impl Figure {
             .filter(|(step, _)| steps.contains(step))
             .collect();
         if strokes.first().is_none_or(|&(step, _)| step != steps.start) {
-            strokes.insert(0, (steps.start, Stroke::Down));
+            strokes.insert(0, (steps.start, Stroke::Strum(Way::Down)));
         }
         strokes
     }
@@ -316,7 +340,10 @@ fn strummed(rng: &mut NoiseStream, strums: Spread) -> Figure {
     let p = strums.draw(rng);
     let strokes = (0..EIGHTHS_PER_BAR)
         .filter(|&e| e == 0 || chance(rng, p))
-        .map(|e| (2 * e, if e % 2 == 0 { Stroke::Down } else { Stroke::Up }))
+        .map(|e| {
+            let way = if e % 2 == 0 { Way::Down } else { Way::Up };
+            (2 * e, Stroke::Strum(way))
+        })
         .collect();
     Figure {
         strokes,
@@ -353,41 +380,25 @@ impl GuitarPart {
             picked(rng, self.picks)
         };
         let sixteenth = beat_s * SIXTEENTH_BEATS;
-        let eighth = 2.0 * sixteenth;
         let mut out = Vec::new();
         for (Span { steps, .. }, shape) in spans.iter().zip(&hand) {
-            let strings = sounding(shape);
+            let strings: Vec<u8> = sounding(shape).iter().map(|s| s.1).collect();
             let mut notes: Vec<Note> = Vec::new();
             for (step, stroke) in figure.strokes_in(steps) {
-                let at = comp_onset(rng, step as f32 * sixteenth, figure.swung(step), eighth);
+                let at = comp_onset(rng, step as f32 * sixteenth, figure.swung(step), beat_s);
                 let vel = self.velocity.draw(rng);
-                let mut strike = |at, (_, midi): (usize, u8), vel| {
-                    notes.push(Note {
-                        at,
-                        midi,
-                        vel,
-                        dur: 0.0,
-                    });
+                let single = |midi| Note {
+                    at,
+                    midi,
+                    vel,
+                    dur: 0.0,
                 };
                 match stroke {
-                    Stroke::Down => {
-                        for (k, &string) in strings.iter().enumerate() {
-                            strike(at + k as f32 * STRING_GAP * beat_s, string, vel);
-                        }
-                    }
-                    Stroke::Up => {
-                        for (k, &string) in strings.iter().rev().enumerate() {
-                            strike(
-                                at + k as f32 * STRING_GAP * beat_s,
-                                string,
-                                vel * UPSTROKE_SOFTER,
-                            );
-                        }
-                    }
-                    Stroke::Thumb(beat) => strike(at, strings[beat % THUMB_STRINGS], vel),
+                    Stroke::Strum(way) => notes.extend(strum(at, &strings, way, vel, beat_s)),
+                    Stroke::Thumb(beat) => notes.push(single(strings[beat % THUMB_STRINGS])),
                     Stroke::Finger(n) => {
                         let trebles = &strings[THUMB_STRINGS..];
-                        strike(at, trebles[n % trebles.len()], vel);
+                        notes.push(single(trebles[n % trebles.len()]));
                     }
                 }
             }
