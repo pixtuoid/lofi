@@ -642,10 +642,14 @@ fn over_zero(says: &str, per: f32) -> Result<f32, String> {
     }
 }
 
+/// `number` as finely as a header says one.
+pub(super) fn to_a_tenth(number: f32) -> f32 {
+    (number * 10.0).round() / 10.0
+}
+
 impl fmt::Display for Swing {
-    /// As a header says it, to a tenth of a percent.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let percent = |first: f32| (first * HUNDREDTHS * 10.0).round() / 10.0;
+        let percent = |first: f32| to_a_tenth(first * HUNDREDTHS);
         match *self {
             Self::Straight => f.write_str("none"),
             Self::Eighths(first) => write!(f, "8th {}", percent(first)),
