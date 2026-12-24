@@ -372,7 +372,7 @@ impl<'t> Page<'t> {
         let writing = &style.writing;
         let key = self.word("key", key);
         // no number is refused for lying outside what its style's own songs
-        // draw: those spreads are fitted again, and would refuse a song that read
+        // draw: a style fitted again would refuse a song that read before
         let bpm = self.word("tempo", |says| over_zero(says, 1.0));
         let swing = self.word("swing", swing);
         let lead = self.word("lead", |says| {
@@ -565,9 +565,9 @@ impl<'t> Page<'t> {
         }
     }
 
-    /// Finds each bass note that may start past its own end, and not sound: a
-    /// late kick holds back the bass on it. The bass's lag is its style's, so
-    /// this alone may refuse a song that read before the style was fitted again.
+    /// Finds each bass note that may start past its own end, and not sound, as
+    /// one on a late kick can. The bass's lag is its style's, so this limit moves
+    /// when the style is fitted again.
     fn basses_with_no_time(&mut self, style: &Style, touch: &Touch, beat_s: f32) {
         let (drums, lag) = (&style.writing.drums, style.writing.bass.lag);
         let (chords, kicks) = (self.chords(), self.strokes(WrittenPart::Kick));
@@ -1173,8 +1173,8 @@ bass 4-10 = 3
         }
     }
 
-    /// A style's spreads are fitted to its playlist again and again, and a song
-    /// must read after as before.
+    /// A style's spreads are fitted to its playlist again and again, so no number
+    /// is refused for lying outside them.
     #[test]
     fn a_song_may_play_what_its_style_never_draws() {
         for (from, to) in [
@@ -1227,6 +1227,10 @@ bass 4-10 = 3
             .replace("kick 3: 0 10", "kick 3: 7")
             .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 7:2 F#1");
         assert!(read(&held).strike(0).bass.iter().all(|n| n.dur > 0.0));
+        // a fast song's 16th may be no longer than the bass's own lag
+        let fast = (SONG.replace("tempo 80", "tempo 320"))
+            .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 7 F#1");
+        assert!(WrittenSong::read(&HIPHOP, &fast).is_err());
         // no kick holds back a bass it doesn't share a 16th with
         let apart = (SONG.replace("kick-late 5", "kick-late 1000"))
             .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 2 F#1 | 3 F#1");

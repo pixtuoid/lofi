@@ -315,7 +315,7 @@ mod tests {
     };
     use super::{
         BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTH_BEATS,
-        SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, SWUNG, kicks_by_step,
+        SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, SWUNG, Touch, kicks_by_step,
     };
     use crate::dsp::NoiseStream;
     use crate::style::{HIPHOP, SLEEP, STYLES};
@@ -887,6 +887,34 @@ mod tests {
                 told_apart > 0,
                 "{style:?}: no kick under hats swung past its lag"
             );
+        }
+    }
+
+    /// A written song is read by where a kick may land, so that is where the
+    /// drummer strikes it, whether or not its style's kick swings.
+    #[test]
+    fn a_kick_lands_as_late_as_its_drummer_says() {
+        const ROUNDING_S: f32 = 1e-6;
+        let (bar_at, beat_s) = (3.0, 0.75);
+        let touch = Touch {
+            hat_gains: [1.0; 2],
+            swing: Swing::Eighths(0.7),
+            kick_lag: 0.01,
+        };
+        for style in STYLES {
+            let part = &style.writing.drums;
+            for step in 0..SIXTEENTHS_PER_BAR {
+                let late = part.kick_late_s(&touch, step, beat_s);
+                let late = late.base - ROUNDING_S..=late.hi() + ROUNDING_S;
+                let on_grid = bar_at + step as f32 * SIXTEENTH_BEATS * beat_s;
+                for seed in 0..32 {
+                    let rng = &mut NoiseStream::new(seed);
+                    let kick = DrumKind::Kick;
+                    let hit = part.strike(rng, &touch, kick, step, (bar_at, 1.0), beat_s);
+                    let past = hit.at - on_grid;
+                    assert!(late.contains(&past), "{style:?} on {step}: {past} s past");
+                }
+            }
         }
     }
 
