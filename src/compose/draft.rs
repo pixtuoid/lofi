@@ -290,11 +290,7 @@ mod tests {
                     first(groove.touch.swing),
                     0.001
                 ));
-                assert_eq!(
-                    song.unlike_its_style().collect::<Vec<_>>(),
-                    [""; 0],
-                    "{seed}"
-                );
+                assert_eq!(song.unlike_its_style(), [""; 0], "{seed}");
                 assert!(near(song.touch.kick_lag, groove.touch.kick_lag, 0.001));
                 for (read, drawn) in
                     (song.touch.hats_over_snare.iter()).zip(groove.touch.hats_over_snare)
