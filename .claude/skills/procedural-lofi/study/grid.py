@@ -81,7 +81,7 @@ MIN_KIT_SHARE = 0.01
 # what each part keeps without a grid: where its notes sit and how they move,
 # and a chord's quality and root, which the fixed grid only segments; never a
 # count a bar, a place on the grid or a drum hit
-UNGRIDDED_BASS = ("register", "legato", "median_note_ms")
+UNGRIDDED_BASS = ("legato",)
 UNGRIDDED_MELODY = ("register", "pentatonic_share", "step_share")
 UNGRIDDED_HARMONY = ("qualities", "roots")
 
@@ -100,7 +100,7 @@ def without_grid(row):
 
     return {
         **row,
-        **dict.fromkeys(("tempo", "beats", "downbeat", "four_four", "grid_from", "drums", "kick", "snare", "hat")),
+        **dict.fromkeys(("tempo", "four_four", "grid_from", "drums", "kick", "snare", "hat")),
         "harmony": keep(row["harmony"], UNGRIDDED_HARMONY),
         "bass": keep(row["bass"], UNGRIDDED_BASS),
         "melody": keep(row["melody"], UNGRIDDED_MELODY),
