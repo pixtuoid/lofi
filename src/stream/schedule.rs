@@ -1805,11 +1805,13 @@ mod tests {
     #[test]
     fn every_onset_a_bar_anticipates_lies_at_or_after_its_latch_frame() {
         let anticipation = samples_at(ANTICIPATION_S, SAMPLE_RATE);
+        let (day, night) = (Controls::default(), Controls::default().with_daylight(0.0));
         let mut early = Vec::new();
         for seed in 0..64 {
-            for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
-                let song = Song::new(seed, 0, c, SAMPLE_RATE);
-                // nearer a bar line than any onset the bar before plays late
+            for (run, c) in [(written(seed), day), (seed.into(), night)] {
+                let song = Song::new(run, 0, c, SAMPLE_RATE);
+                // nearer a bar line than any onset the bar before plays late,
+                // which a library's song may strum or swing up to
                 let window = samples_at(song.score.beat_s() / 8.0, SAMPLE_RATE);
                 for (lane, cues) in Lane::ALL.iter().zip(&song.cues) {
                     for &Cue { at, .. } in &cues.order {
@@ -2239,15 +2241,16 @@ mod tests {
     #[test]
     fn a_song_starts_on_the_bar_its_form_names() {
         let mut inside = 0;
+        // a composed song's pad plays every bar, and a written one starts on its
+        // first
+        let c = Controls::default().with_daylight(0.0);
         for seed in 0..32 {
-            for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
-                let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
-                let first = song.cues[index(Lane::Pad)].order[0];
-                let chord_at = song.score.chords[first.event].at;
-                let bar = (chord_at / song.score.bar_s()).round() as usize;
-                assert_eq!((first.at, bar), (0, form.starts_on()), "seed {seed}");
-                inside += usize::from(form.starts_on() > 0);
-            }
+            let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
+            let first = song.cues[index(Lane::Pad)].order[0];
+            let chord_at = song.score.chords[first.event].at;
+            let bar = (chord_at / song.score.bar_s()).round() as usize;
+            assert_eq!((first.at, bar), (0, form.starts_on()), "seed {seed}");
+            inside += usize::from(form.starts_on() > 0);
         }
         assert!(inside > 0, "no song starts inside its loop");
     }
@@ -2353,9 +2356,13 @@ mod tests {
     #[test]
     fn the_wet_lanes_returns_at_their_sends_sum_to_the_songs_plate() {
         let sr = SAMPLE_RATE;
-        let c = Controls::default().with_intensity(TIER_INTENSITIES[0]);
-        for seed in 0..4 {
-            let mut song = Song::new(seed, 0, c, sr);
+        let quiet = Controls::default().with_intensity(TIER_INTENSITIES[0]);
+        for (run, c) in [
+            (written(0), quiet),
+            (0.into(), quiet.with_daylight(0.0)),
+            (1.into(), quiet.with_daylight(0.0)),
+        ] {
+            let mut song = Song::new(run.clone(), 0, c, sr);
             let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
             let (mut lanes, mut plate): ([Vec<f64>; LANES], Vec<f64>) = Default::default();
             let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
@@ -2369,22 +2376,17 @@ mod tests {
                 plate.extend_from_slice(&buses.plates);
             }
             let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
-            assert!(peak > 0.0, "seed {seed}: a plate that sounds");
+            assert!(peak > 0.0, "{run:?}: a plate that sounds");
             let mut summed = vec![0.0; to];
             for WetLane {
                 lane,
                 dry,
                 returned,
-            } in wet_lanes(&Run::Seed(seed), c, to)
+            } in wet_lanes(&run, c, to)
             {
                 let send = plate::send(lane).expect("a wet lane sends");
                 let played: Vec<f32> = lanes[index(lane)].iter().map(|&x| x as f32).collect();
-                assert_eq!(
-                    dry,
-                    played,
-                    "seed {seed}: {} as the song plays it",
-                    lane.name()
-                );
+                assert_eq!(dry, played, "{run:?}: {} as the song plays it", lane.name());
                 for (sum, x) in summed.iter_mut().zip(returned) {
                     *sum += send * f64::from(x);
                 }
@@ -2393,7 +2395,7 @@ mod tests {
             for (n, (s, t)) in plate.iter().zip(&summed).enumerate() {
                 assert!(
                     (s - t).abs() < 1e-5 * peak,
-                    "seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
+                    "{run:?}, frame {n}: the song's plate {s}, the returns' {t}"
                 );
             }
         }

@@ -1,6 +1,7 @@
 //! The frozen takes' fingerprints, whose pins prove the stream still renders
 //! the ratified sound, but for what has replaced a ratified voice: the drums'
-//! kit, and the electric piano day 1's lead and comp play.
+//! kit, whose rows are its own, and the electric piano every lead and comp plays,
+//! which still meets the ratified one's.
 
 use super::lanes::ROLLOFF_HZ;
 use super::schedule::lane_alone;
