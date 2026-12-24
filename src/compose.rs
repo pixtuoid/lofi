@@ -316,19 +316,17 @@ impl Score {
         (second.instrument != first.instrument).then(|| second.instrument.name())
     }
 
-    /// Display names of the instruments this score's style draws its lead
-    /// from, every one its pool holds, drawn or not.
+    /// Display names of the instruments a lead of this score's style can play.
     pub fn lead_pool_names(&self) -> Vec<&'static str> {
         (self.style.playing.lead.instruments.iter())
             .map(|&(instrument, _)| instrument.name())
             .collect()
     }
 
-    /// Display names of the instruments this score's style draws its comp
-    /// from, every one its pool holds, drawn or not.
+    /// Display names of the instruments a comp of this score's style can play.
     pub fn comp_pool_names(&self) -> Vec<&'static str> {
-        (self.style.playing.comp.iter())
-            .map(|(part, _)| part.instrument.name())
+        (self.style.playing.every_comp())
+            .map(|part| part.instrument.name())
             .collect()
     }
 
@@ -367,8 +365,6 @@ pub(crate) struct Playing {
     pub(crate) comp: &'static [(CompPart, u32)],
     /// The parts only a song's writer picks.
     pub(crate) written_comp: &'static [CompPart],
-    /// The swing the comps play in, and a written song's lead.
-    pub(crate) hands_swing: PartSwing,
     pub(crate) drums: DrumPart,
     /// How far behind its kick, or its place on the grid, each of the bass's
     /// notes lands, in seconds: about its tracks' median, its spread opinion.
@@ -376,7 +372,8 @@ pub(crate) struct Playing {
 }
 
 /// What a seed draws of a style's song before a note of it is chosen, which a
-/// writer is given as a draft and the desk holds a written song's header to.
+/// writer is given as a draft and the desk holds a written song's header to; but
+/// for its instruments, whose weights stand beside them in [`Playing`].
 pub(crate) struct Writing {
     pub(crate) harmony: HarmonyStyle,
     /// What LOFI-BIBLE's tempo row says the style draws, in beats per minute,
@@ -390,7 +387,7 @@ pub(crate) struct Writing {
 
 impl Playing {
     /// Every part a comp of the style can play, drawn or picked.
-    pub(crate) fn every_comp(&self) -> impl Iterator<Item = CompPart> {
+    pub(crate) fn every_comp(&self) -> impl Iterator<Item = CompPart> + Clone {
         (self.comp.iter().map(|&(part, _)| part)).chain(self.written_comp.iter().copied())
     }
 }
@@ -444,12 +441,31 @@ pub(crate) struct LeadChances {
     pub(crate) note_p: f32,
 }
 
+/// The most any song has of what `said` reads off a written one, or `drawn` off
+/// the spread its style's are drawn over.
+#[cfg(test)]
+fn most(said: fn(&song::WrittenSong) -> f32, drawn: fn(&Writing) -> Spread) -> f32 {
+    use super::style::{STYLES, Songs};
+    let of = |style: &'static Style| match style.songs {
+        Songs::Written(library) => (library.iter())
+            .map(|file| song::WrittenSong::read(style, file.text).expect("a song reads"))
+            .map(|song| said(&song))
+            .fold(0.0, f32::max),
+        Songs::Composed(_) => drawn(&style.writing).hi(),
+    };
+    STYLES.into_iter().map(of).fold(0.0, f32::max)
+}
+
 /// The fastest any song plays, in beats per minute.
 #[cfg(test)]
 pub(crate) fn fastest_bpm() -> f32 {
-    (crate::style::STYLES.iter())
-        .map(|style| style.writing.bpm.hi())
-        .fold(0.0, f32::max)
+    most(|song| song.bpm, |writing| writing.bpm)
+}
+
+/// The highest any song's kit raises the hats' band.
+#[cfg(test)]
+pub(crate) fn highest_hat_band() -> f32 {
+    most(|song| song.kit.hat_band, |writing| writing.kit.hat_band)
 }
 
 /// A uniform draw from `base` up to `base + span`.
@@ -998,56 +1014,20 @@ impl Swing {
     }
 }
 
-/// The swing a part plays in.
-#[derive(Clone, Copy)]
-pub(crate) enum PartSwing {
-    /// Its song's, as the hats do.
-    Songs,
-    /// Its own, whatever its song's is.
-    Own(Swing),
-}
-
-impl PartSwing {
-    /// The part's swing in a song of `swing`.
-    fn within(self, swing: Swing) -> Swing {
-        match self {
-            Self::Songs => swing,
-            Self::Own(own) => own,
-        }
-    }
-}
+/// The comp's swing, and a written lead's: the median of hiphop's tracks'
+/// comps, apart from the drums', since over those tracks the two show no link,
+/// and sleep's are too few to tell (LOFI-BIBLE §2).
+const SWING_COMP: Swing = Swing::Eighths(0.515);
 
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
 const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
 
-/// The comp's lag behind the grid, its roll from one voice to the next, both in
-/// seconds, and a rolled voice's softer velocity.
+/// The comp's lag behind the grid, in seconds.
 const COMP_LAG: Spread = Spread {
     base: 0.010,
     span: 0.020,
 };
-const ROLL: Spread = Spread {
-    base: 0.012,
-    span: 0.008,
-};
-const ROLLED_SOFTER: f32 = 0.9;
-
-/// `keys`, low to high, struck by a hand from `at`: each [`ROLL`] after the one
-/// under it, and softer than the lowest, as a hand rolls a chord a sequencer
-/// stamps.
-fn rolled(rng: &mut NoiseStream, at: f32, keys: &[u8], vel: f32, dur: f32) -> Vec<Note> {
-    let mut at = at;
-    (keys.iter().enumerate())
-        .map(|(k, &midi)| {
-            if k > 0 {
-                at = ROLL.after(at, rng);
-            }
-            let vel = if k > 0 { vel * ROLLED_SOFTER } else { vel };
-            Note { at, midi, vel, dur }
-        })
-        .collect()
-}
 
 /// Holds each of a chord's `notes`, in the order struck, until its pitch is
 /// struck again or the chord ends at `end`.
@@ -1080,15 +1060,9 @@ fn struck_on(note: &Note, beat_s: f32) -> usize {
     (note.at / (beat_s * SIXTEENTH_BEATS)) as usize
 }
 
-/// The comp stage: `part` in `swing` over each of the loop's chords, one of its
-/// tones on each eighth the chance `p` strikes.
-fn comp(
-    rng: &mut NoiseStream,
-    spans: &[Span],
-    (part, swing): (CompPart, Swing),
-    p: f32,
-    beat_s: f32,
-) -> Vec<Note> {
+/// The comp stage: `part` over each of the loop's chords, one of its tones on
+/// each eighth the chance `p` strikes.
+fn comp(rng: &mut NoiseStream, spans: &[Span], part: CompPart, p: f32, beat_s: f32) -> Vec<Note> {
     let sixteenth = beat_s * SIXTEENTH_BEATS;
     let mut out = Vec::new();
     for Span { steps, chord } in spans {
@@ -1097,7 +1071,7 @@ fn comp(
             if !chance(rng, p) {
                 continue;
             }
-            let at = swing.at(step, beat_s) + COMP_LAG.draw(rng);
+            let at = SWING_COMP.at(step, beat_s) + COMP_LAG.draw(rng);
             let tones = chord.notes();
             notes.push(Note {
                 at,
@@ -1174,7 +1148,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
         notes: comp(
             &mut stream(Stage::Comp),
             &harmony.spans,
-            (part, playing.hands_swing.within(groove.touch.swing)),
+            part,
             composer.comp_p,
             beat_s,
         ),

@@ -1,5 +1,6 @@
-//! A drummer's part, written as a rhythm machine's is: a bar's figure for each
-//! piece of the kit, repeated through the song. The kick's alone varies, over
+//! A drummer's part: how each stroke of it is struck, and what a seed draws for
+//! one, written as a rhythm machine's is, a bar's figure for each piece of the
+//! kit, repeated through the song. The kick's alone varies, over
 //! [`STATEMENT_BARS`], as a TR-808 plays its basic rhythm as "A / AB / B" and
 //! its "AUTO FILL IN" can come every 4 measures
 //! (<https://www.sweetwater.com/sweetcare/articles/roland-tr-808-technical-specifications/>).
@@ -8,16 +9,16 @@
 use std::collections::BTreeMap;
 
 use super::{
-    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, PartSwing, SIXTEENTH_BEATS,
-    SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Swing, chance,
-    kicks, kind,
+    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
+    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Swing, chance, kicks, kind,
 };
 use crate::dsp::NoiseStream;
 
 /// How a style's drums are struck: its hats in their song's swing and its snare
 /// straight.
 pub(crate) struct DrumPart {
-    pub(crate) kick_swing: PartSwing,
+    /// Whether the kick swings with the hats or stays straight.
+    pub(crate) kick_swings: bool,
     /// The gain of a kick on the downbeat, and of any other: the accent is
     /// opinion, where a track's kicks all keep one level.
     pub(crate) downbeat_gain: f32,
@@ -26,7 +27,7 @@ pub(crate) struct DrumPart {
     pub(crate) snare_gain: f32,
 }
 
-/// How a style's songs draw their drums. Its shares and chances are its
+/// How a seed draws a song's drums in a style. Its shares and chances are its
 /// playlist's drum stems' (the PR that added the part holds their measures),
 /// but for the downbeat's kick, and `open_hat_p` where it is 0, sleep's
 /// register.
@@ -167,7 +168,7 @@ impl DrumPart {
                 } else {
                     self.kick_gain
                 };
-                let at = self.kick_swing.within(touch.swing).at(step, beat_s) + touch.kick_lag;
+                let at = self.kick_swing(touch.swing).at(step, beat_s) + touch.kick_lag;
                 (at, KICK_JITTER, gain)
             }
             DrumKind::Snare => (
@@ -193,9 +194,18 @@ impl DrumPart {
         }
     }
 
+    /// The kicks' swing in a song whose hats keep `swing`.
+    fn kick_swing(&self, swing: Swing) -> Swing {
+        if self.kick_swings {
+            swing
+        } else {
+            Swing::Straight
+        }
+    }
+
     /// How far past the grid a kick on 16th `step` lands, in seconds.
     pub(super) fn kick_late_s(&self, touch: &Touch, step: usize, beat_s: f32) -> Spread {
-        let swing = self.kick_swing.within(touch.swing).late_s(step, beat_s);
+        let swing = self.kick_swing(touch.swing).late_s(step, beat_s);
         Spread {
             base: swing + touch.kick_lag + KICK_JITTER.base,
             ..KICK_JITTER

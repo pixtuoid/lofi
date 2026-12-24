@@ -1,7 +1,7 @@
 //! What both listening tools select and play: a batch's flags, and the list of
-//! takes they name, each the first songs of a seed's run, heard in one of
-//! pixtuoid's office tiers or under a sweep; and a written song's take, which
-//! `lofi_audition` plays.
+//! takes they name, each a song written for a style or the first songs of a
+//! seed's run, heard in one of pixtuoid's office tiers or under a sweep; and the
+//! take of a song in a file, which `lofi_audition` plays.
 
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
@@ -237,7 +237,7 @@ pub struct Batch {
     /// How many songs each take plays [default: the sweep's, or 1]
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
     songs: Option<u64>,
-    /// A set of takes that picks its own styles, tiers and seeds
+    /// A set of takes that picks its own styles, tiers and songs
     #[arg(
         long = "batch",
         value_name = "BATCH",
@@ -282,7 +282,7 @@ impl Batch {
     /// so more ask for seeds' runs.
     fn over(&self, setting: Setting) -> Vec<Take> {
         let songs = self.songs.unwrap_or(setting.songs());
-        let seeded = self.seeds.is_some() || self.start.is_some() || self.songs.is_some();
+        let seeded = self.seeds.is_some() || self.start.is_some();
         if !seeded
             && songs == 1
             && let Some(written) = setting.written()
@@ -1052,6 +1052,19 @@ mod tests {
             .map(|take| (seed_of(take), take.songs))
             .collect();
         assert_eq!(played, [(2, 4), (3, 4), (4, 4)]);
+    }
+
+    #[test]
+    fn a_written_styles_takes_are_its_songs_unless_the_flags_ask_for_runs() {
+        let named = |flags: &[&str]| -> Vec<String> {
+            takes(flags).iter().map(|t| t.name().to_owned()).collect()
+        };
+        let songs = library(&takes(&[])[0]).expect("hiphop's songs are written");
+        assert_eq!(named(&[]), songs);
+        assert_eq!(named(&["--songs", "1"]), songs);
+        assert_eq!(named(&["--start", "3", "--seeds", "2"]), ["003", "004"]);
+        assert_eq!(named(&["--songs", "2", "--seeds", "1"]), ["000"]);
+        assert_eq!(named(&["--songs", "2"]).len() as u64, DEFAULT_SEEDS);
     }
 
     /// Every take each sweep renders.

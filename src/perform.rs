@@ -176,8 +176,9 @@ impl Performance {
 
     /// Starts at the first of `seed`'s songs.
     ///
-    /// The seed picks every song that follows. lofi reads no clock, so for
-    /// other songs each time, pass a seed that changes, such as the time.
+    /// The seed picks every song that follows, or where a style's songs are
+    /// written, the order they come in. lofi reads no clock, so for another run
+    /// each time, pass a seed that changes, such as the time.
     pub fn new(seed: u64, controls: Controls) -> Self {
         Self::from_song(seed, 0, controls)
     }
@@ -185,9 +186,10 @@ impl Performance {
     /// [`new`](Self::new), every song playing each of its loop's lanes in
     /// every bar: what a test of a mechanism a form would mute plays.
     #[cfg(test)]
-    pub(crate) fn plain(seed: u64, controls: Controls) -> Self {
-        let mut performance = Self::new(seed, controls);
-        performance.schedule = Schedule::plain(seed, 0, SAMPLE_RATE);
+    pub(crate) fn plain(run: impl Into<Run>, controls: Controls) -> Self {
+        let run = run.into();
+        let mut performance = Self::from_song(run.clone(), 0, controls);
+        performance.schedule = Schedule::plain(run, 0, SAMPLE_RATE);
         performance
     }
 
@@ -278,7 +280,7 @@ mod tests {
 
     use super::*;
     use crate::audition;
-    use crate::compose::song::tests::{changed, read};
+    use crate::compose::song::tests::{SONG, changed, read};
     use crate::compose::{Edge, Form, Lane};
     use crate::dsp::NoiseStream;
     use crate::stream::master::lane_gain;
@@ -295,8 +297,8 @@ mod tests {
     }
 
     /// A phrase of song `k` under `c`, in frames.
-    fn phrase_frames(seed: u64, k: u64, c: Controls) -> usize {
-        audition::samples_at(audition::song_score(seed, k, c).phrase_secs(), SAMPLE_RATE)
+    fn phrase_frames(run: impl Into<Run>, k: u64, c: Controls) -> usize {
+        audition::samples_at(audition::song_score(run, k, c).phrase_secs(), SAMPLE_RATE)
     }
 
     /// Asserts `songs`, `(seed, k, the controls k's first bar latches)`, span
@@ -381,9 +383,9 @@ mod tests {
             (0.5, [0.45, 0.50, 0.60, 0.65, 0.84, 0.70]),
             (1.0, [0.40, 0.55, 0.70, 0.80, 0.78, 0.75]),
         ];
-        let seed = 2;
-        // the first phrase, before any song but the first plays
-        let frames = phrase_frames(seed, 0, Controls::default());
+        // a phrase that strikes every lane, before any song but the first plays
+        let run = Run::Written(Arc::new(read(SONG)), 2);
+        let frames = phrase_frames(run.clone(), 0, Controls::default());
         for (intensity, gains) in tiers {
             assert_eq!(
                 Lane::ALL.map(|lane| lane_gain(lane, intensity)),
@@ -393,7 +395,7 @@ mod tests {
             let c = Controls::default().with_intensity(intensity);
             // only the lanes this tier plays, since a lane ducks only under a
             // kick that sounds
-            let mut whole = Schedule::plain(seed, 0, SAMPLE_RATE);
+            let mut whole = Schedule::plain(run.clone(), 0, SAMPLE_RATE);
             whole.start_song_at(c, gains.map(|gain| f64::from(u8::from(gain > 0.0))));
             let mut unity = vec![Vec::with_capacity(frames); Lane::ALL.len()];
             while unity[0].len() < frames {
@@ -402,7 +404,12 @@ mod tests {
                     lane.extend_from_slice(sum);
                 }
             }
-            let (_, Parts { dry: got, .. }) = mixed(&mut Performance::plain(seed, c), frames);
+            for ((lane, sum), gain) in Lane::ALL.iter().zip(&unity).zip(gains) {
+                let sounds = sum.iter().any(|&x| x != 0.0);
+                assert_eq!(sounds, gain > 0.0, "{lane:?} at intensity {intensity}");
+            }
+            let (_, Parts { dry: got, .. }) =
+                mixed(&mut Performance::plain(run.clone(), c), frames);
             let first_diff = (0..frames).position(|i| {
                 let lanes: f64 = (unity.iter().zip(gains))
                     .map(|(lane, gain)| f64::from(gain) * lane[i])
@@ -589,10 +596,11 @@ mod tests {
 
     #[test]
     fn render_plays_the_mid_and_side_limited_and_clamped() {
-        let (seed, c) = (8, Controls::default().with_intensity(1.0));
+        let c = Controls::default().with_intensity(1.0);
+        let playing = || Performance::from_song(Run::Written(Arc::new(read(SONG)), 8), 0, c);
         let frames = 10 * SAMPLE_RATE as usize;
-        let got = next(&mut Performance::new(seed, c), frames);
-        let (mut mix, Parts { dry, side, plate }) = mixed(&mut Performance::new(seed, c), frames);
+        let got = next(&mut playing(), frames);
+        let (mut mix, Parts { dry, side, plate }) = mixed(&mut playing(), frames);
         // the dry lanes and the plates as the mid, the side added left and
         // taken right
         let apart = (0..frames).position(|i| {

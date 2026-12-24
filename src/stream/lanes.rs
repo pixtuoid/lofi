@@ -637,7 +637,9 @@ mod tests {
     use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note, spans_a_form};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::BLOCK;
-    use crate::stream::schedule::{Schedule, UNITY, controls_of, lane_alone, song_form};
+    use crate::stream::schedule::{
+        Schedule, UNITY, controls_of, lane_alone, song_form, song_score,
+    };
     use crate::style::{HIPHOP, Style};
     use crate::synth::{FLUTTER_PEAK, Sound};
 
@@ -1266,8 +1268,10 @@ mod tests {
     /// low end, and the bass owns the sub.
     #[test]
     fn a_songs_lanes_keep_to_their_registers() {
-        for style in crate::style::STYLES {
-            let score = test_score(style);
+        let night = Controls::default().with_daylight(0.0);
+        let scores = crate::style::STYLES.map(test_score).into_iter();
+        for score in scores.chain([song_score(7, 0, night)]) {
+            let style = score.style;
             let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
             let stem = |lane| lane_alone(&score, lane, phrase);
             let [pad, lead] = [Lane::Pad, Lane::Sparkle].map(|lane| centroid_hz(&stem(lane)));
