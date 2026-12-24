@@ -21,7 +21,7 @@ use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 /// What `lane`'s solo take renders at instead of [`TARGET_LUFS`], at which a
 /// lane alone can peak past full scale. The crackle's loudest pops stand so far
 /// over the rest that at its level an instrument would play too soft to judge.
-/// Both are opinion, about a dB under what the lanes' takes reach.
+/// Both are opinion.
 fn solo_target_lufs(lane: Lane) -> f64 {
     match lane {
         Lane::Pad | Lane::Sparkle | Lane::Comp | Lane::Drums | Lane::Bass => -18.0,
@@ -49,8 +49,11 @@ fn main() -> anyhow::Result<()> {
     order.sort_by_key(|&(file, _)| file);
     args.each(&order, |&(file, take)| {
         let (frames, short_db) = args.render(&take.run, take.seed);
-        if short_db > 0.0 {
-            eprintln!("  {file} stops {short_db:.1} dB under the others' level, at full scale");
+        if let Some(short_db) = short_db {
+            let target = args.target_lufs();
+            eprintln!(
+                "  {file} plays {short_db:.1} dB under its {target} LUFS: its peak is at full scale"
+            );
         }
         write_wav(&args.out.join(file), &frames)
     })?;
@@ -135,7 +138,7 @@ impl Args {
     }
 
     /// `seed`'s take in `run`, [`levelled`] to its target loudness.
-    fn render(&self, run: &Batch, seed: u64) -> (Vec<Frame>, f64) {
+    fn render(&self, run: &Batch, seed: u64) -> (Vec<Frame>, Option<f64>) {
         let take = match self.solo {
             Some(lane) => std::mem::take(&mut run.solos(seed)[lane as usize]),
             None => run.take(seed),
@@ -157,7 +160,7 @@ impl Args {
         }
     }
 
-    /// The gated loudness every take of the run renders at.
+    /// The gated loudness every take of the run aims at.
     fn target_lufs(&self) -> f64 {
         match self.solo {
             Some(lane) => solo_target_lufs(lane),
@@ -180,9 +183,9 @@ fn distinct(takes: Vec<Take>) -> anyhow::Result<Vec<Take>> {
 /// `take` turned to `target` LUFS, or only as far as full scale: a normalizer
 /// weighs a track's headroom against its target
 /// (<https://support.spotify.com/us/artists/article/loudness-normalization/>),
-/// and a clipped take would be a different take. With it, how many dB full scale
-/// holds it under `target`.
-fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, f64) {
+/// and a clipped take would be a different take. Also returns how many dB under
+/// `target` that leaves it, if it does.
+fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
     let [left, right] = channels(&take);
     let lufs_at = |gain: f64| {
         let scaled =
@@ -204,8 +207,9 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, f64) {
     for v in take.iter_mut().flatten() {
         *v *= gain;
     }
-    let short_db = 20.0 * (to_target * f64::from(peak)).log10();
-    (take, short_db.max(0.0))
+    let peak_at_target = to_target * f64::from(peak);
+    let short_db = (peak_at_target > 1.0).then(|| 20.0 * peak_at_target.log10());
+    (take, short_db)
 }
 
 /// `count` opaque file names in a random order.
@@ -378,15 +382,15 @@ mod tests {
             "{}",
             lufs(&reached)
         );
-        assert_eq!(short_db, 0.0);
+        assert_eq!(short_db, None);
         let mut spiked = tone;
         spiked[second] = [0.5; 2];
         let (held, short_db) = levelled(spiked, TARGET_LUFS);
         assert!((0.999..=1.001).contains(&peak(&held)), "{}", peak(&held));
         let short = TARGET_LUFS - lufs(&held);
         assert!(
-            short > 1.0 && (short - short_db).abs() < 0.1,
-            "{short} dB short, said to be {short_db}"
+            short > 1.0 && short_db.is_some_and(|db| (short - db).abs() < 0.1),
+            "{short} dB short, said to be {short_db:?}"
         );
     }
 
@@ -500,8 +504,8 @@ mod tests {
         assert!(rendered(&["--solo", "texture"], 0) == want);
     }
 
-    /// [`solo_target_lufs`] keeps every lane's peak under full scale: a solo
-    /// stopped short of it would compare at another level.
+    /// Seed 0's solos all reach [`solo_target_lufs`] before full scale: one
+    /// stopped short would compare at another level.
     #[test]
     fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {
