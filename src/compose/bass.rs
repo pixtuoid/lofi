@@ -45,10 +45,10 @@ fn bass_pitch(pc: u8) -> u8 {
 }
 
 /// A downbeat's note's velocity (opinion).
-const DOWNBEAT_VELOCITY: Spread = Spread::between(0.55, 0.75);
+pub(super) const DOWNBEAT_VELOCITY: Spread = Spread::between(0.55, 0.75);
 
 /// How far under a downbeat's a later note's velocity is (opinion).
-const LATER_SOFTER: f32 = 0.2;
+pub(super) const LATER_SOFTER: f32 = 0.2;
 
 /// How often a note after a chord's first that leaves the root plays the
 /// chord's third, its fifth, and its 7th where it has one: one table for both

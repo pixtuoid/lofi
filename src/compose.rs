@@ -28,6 +28,7 @@ mod guitar;
 mod hands;
 mod harmony;
 mod piano;
+mod song;
 
 pub use bass::BASS_LOW;
 pub(crate) use bass::BassPart;
@@ -390,6 +391,24 @@ impl CompPart {
         }
     }
 
+    /// The velocities the part strikes at.
+    const fn velocity(self) -> Spread {
+        match self {
+            CompPart::Keys(keys) => keys.velocity,
+            CompPart::Guitar(guitar) => guitar.velocity,
+            CompPart::Piano(piano) => piano.velocity,
+        }
+    }
+
+    /// How long each note is held, in seconds, or none where it rings until its
+    /// pitch is struck again or its chord ends.
+    const fn dur(self) -> Option<f32> {
+        match self {
+            CompPart::Keys(keys) => Some(keys.dur),
+            CompPart::Guitar(_) | CompPart::Piano(_) => None,
+        }
+    }
+
     /// The part over each of the loop's chords, drawn from its chair's stream.
     fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
         match self {
@@ -457,7 +476,6 @@ impl Spread {
     }
 
     /// The draw's top end.
-    #[cfg(test)]
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
     }
@@ -714,13 +732,14 @@ const SKIP_P: f32 = 0.3;
 /// The peak note's velocity over its draw.
 const PEAK_ACCENT: f32 = 0.06;
 
-/// How far behind the grid a lead note sounds, in seconds, and how its
-/// velocity swells or softens as played.
+/// How far behind the grid a lead note sounds, in seconds, and how a hand's
+/// velocity swells or softens as it plays: the lead's, and all of a written
+/// song's.
 const LEAD_LAG: Spread = Spread {
     base: 0.008,
     span: 0.014,
 };
-const LEAD_ACCENT: Spread = Spread {
+const HAND_ACCENT: Spread = Spread {
     base: 0.92,
     span: 0.16,
 };
@@ -766,7 +785,7 @@ fn lead(rng: &mut NoiseStream, harmony: &Harmony, style: &LeadStyle, beat_s: f32
             Note {
                 at,
                 midi: n.note,
-                vel: n.vel * LEAD_ACCENT.draw(rng),
+                vel: n.vel * HAND_ACCENT.draw(rng),
                 dur: style.dur,
             }
         })
@@ -942,7 +961,7 @@ fn melody(
     out
 }
 
-/// The comp's swing as [`swing_delay`] reads it, the median of hiphop's tracks'
+/// The comp's swing, and a written lead's, as [`swing_delay`] reads it, the median of hiphop's tracks'
 /// comps, apart from the drums': over those tracks the two show no link, and
 /// sleep's are too few to tell (LOFI-BIBLE §2).
 const SWING_COMP: f32 = 0.53;

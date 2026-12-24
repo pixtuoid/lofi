@@ -191,6 +191,29 @@ pub struct Form {
 }
 
 impl Form {
+    /// The form of a song written out bar by bar, the comp of each in its
+    /// `chairs`, its intro and its outro each a count of bars and what moves
+    /// them. A written part rests where nothing is written, so it mutes none.
+    pub(super) fn written(
+        intro: (usize, Option<Edge>),
+        outro: (usize, Option<Edge>),
+        dip: Option<usize>,
+        chairs: impl Iterator<Item = Chair>,
+    ) -> Self {
+        Self {
+            starts_on: 0,
+            intro: End::new(intro.0, intro.1),
+            outro: Outro::Ends(End::new(outro.0, outro.1)),
+            dip,
+            plays: chairs
+                .map(|chair| Plays {
+                    chair,
+                    ..Plays::ALL
+                })
+                .collect(),
+        }
+    }
+
     /// Bars in the song.
     pub fn bars(&self) -> usize {
         self.plays.len()
