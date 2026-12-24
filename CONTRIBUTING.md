@@ -79,7 +79,7 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
 
 The chords play under the tune for most of a song, and often pass from one instrument to another partway. So how they are played matters as much as how they sound.
 
-- In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompPart`: the instrument, how hard it is played, and how long a note rings. A hip-hop song names it on the line that says `comp`.
+- In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompPart`: the instrument, how hard it is played, and how long a note rings. Under `SLEEP` add the instrument to `comps` too, with its number. A hip-hop song names it on the line that says `comp`.
 - In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays the chords alone, on whichever has them.
 - In step 5, the chords should sound as loud as they do on the first instrument in the style's list.
 - In step 6, `a_plain_form_plays_every_cue_where_it_did` can fail too for a sleepy instrument, because songs choose differently now.

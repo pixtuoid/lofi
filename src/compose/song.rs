@@ -379,7 +379,7 @@ impl<'t> Page<'t> {
     fn song(&mut self, style: &'static Style) -> Option<WrittenSong> {
         let playing = &style.playing;
         let key = self.word("key", key);
-        // no number is refused for lying outside what its style draws: a style
+        // no number is refused for lying outside what its style plays: a style
         // fitted again would refuse a song that read before
         let bpm = self.word("tempo", |says| over_zero(says, 1.0));
         let swing = self.word("swing", swing);

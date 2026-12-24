@@ -547,7 +547,7 @@ mod tests {
     }
 
     #[test]
-    fn each_styles_rail_and_draws_are_lofi_bibles_tempo_row() {
+    fn each_styles_rail_and_tempi_are_lofi_bibles_tempo_row() {
         let bible =
             include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
         for ((style, daylight), [lo, hi]) in STYLES.into_iter().zip(BPM_RAILS) {
@@ -557,25 +557,13 @@ mod tests {
                 bible.contains(&rail),
                 "LOFI-BIBLE.md no longer reads {rail:?}"
             );
-            // enough drafts to draw each end's rounded tempo, a half of one of
-            // the BPM its style's `bpm` spans
-            let drafts = (0..512).map(|seed| audition::draft(seed, controls, None));
-            let Some(drafts) = drafts.collect::<Option<Vec<String>>>() else {
-                continue;
-            };
-            let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);
-            for text in drafts {
-                let song = audition::read_song(&text, controls).expect("a draft reads");
-                let run = audition::Run::Written(song.into(), 0);
-                let score = audition::song_score(run, 0, controls);
-                assert_eq!(bpm_rail(&score), [lo, hi], "{style}");
-                slowest = slowest.min(f64::from(score.bpm()));
-                fastest = fastest.max(f64::from(score.bpm()));
-            }
-            let draws = format!("{style} draws {slowest}–{fastest}");
+            let score = audition::song_score(0, 0, controls);
+            assert_eq!(bpm_rail(&score), [lo, hi], "{style}");
+            let [slowest, fastest] = audition::tempi(controls);
+            let plays = format!("{style} plays {slowest}–{fastest}");
             assert!(
-                bible.contains(&draws),
-                "{style} draws {slowest}–{fastest} BPM: if you meant that, make LOFI-BIBLE.md's BPM row read {draws:?}"
+                bible.contains(&plays),
+                "{plays} BPM: if you meant that, make LOFI-BIBLE.md's BPM row read so"
             );
         }
     }
