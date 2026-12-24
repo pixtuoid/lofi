@@ -145,14 +145,11 @@ pub(crate) static HIPHOP: Style = Style {
                 }),
                 32,
             ),
-            (
-                CompPart::Guitar(GuitarPart {
-                    instrument: Instrument::Nylon,
-                    ..HIPHOP_GUITAR
-                }),
-                0,
-            ),
         ],
+        written_comp: &[CompPart::Guitar(GuitarPart {
+            instrument: Instrument::Nylon,
+            ..HIPHOP_GUITAR
+        })],
         drums: DrumPart {
             half_time_p: 0.1,
             kick_p: [
@@ -301,6 +298,7 @@ pub(crate) static SLEEP: Style = Style {
             }),
             1,
         )],
+        written_comp: &[],
         drums: DrumPart {
             half_time_p: 0.15,
             kick_p: [

@@ -36,8 +36,7 @@ pub(super) struct Plucked {
     pub(super) level: f32,
 }
 
-/// The velocity [`Plucked::body`] is fitted at: about the middle of what a
-/// part plays (opinion).
+/// The velocity [`Plucked::body`] is fitted at.
 const FIT_VEL: f32 = 0.7;
 /// The least a pluck's comb leaves of a partial with a node where the finger
 /// is, as an amplitude: a finger is no point (opinion).

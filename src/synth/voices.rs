@@ -329,7 +329,7 @@ const PLUCK_PICK: Strike = Strike {
     level: 0.10,
 };
 
-/// The plucked-string instrument.
+/// The lead's pluck, [`Instrument::Pluck`].
 fn pluck_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
@@ -1036,6 +1036,7 @@ mod tests {
     use std::ops::RangeInclusive;
 
     use super::*;
+    use crate::compose::CompPart;
     use crate::dsp::{band_energy_share, centroid_hz, hann, power};
     use crate::stream::lanes::ROLLOFF_HZ;
     use crate::style::HIPHOP;
@@ -1606,19 +1607,19 @@ mod tests {
         }
     }
 
-    /// Every instrument a style's lead or comp draws, each once, read off the
-    /// pools so an instrument a pool gains is held where it can sound.
-    fn drawn_instruments() -> Vec<Instrument> {
-        let mut drawn = Vec::new();
+    /// Every instrument a style's lead or comp can play, each once, read off the
+    /// style so an instrument it gains is held where it can sound.
+    fn played_instruments() -> Vec<Instrument> {
+        let mut played = Vec::new();
         for style in crate::style::STYLES {
-            let lead = style.writing.lead.instruments.iter().copied();
-            for (instrument, _) in lead.chain(style.writing.comp_instruments()) {
-                if !drawn.contains(&instrument) {
-                    drawn.push(instrument);
+            let lead = (style.writing.lead.instruments.iter()).map(|&(instrument, _)| instrument);
+            for instrument in lead.chain(style.writing.every_comp().map(CompPart::instrument)) {
+                if !played.contains(&instrument) {
+                    played.push(instrument);
                 }
             }
         }
-        drawn
+        played
     }
 
     #[test]
@@ -1628,7 +1629,7 @@ mod tests {
             let q = b.len() / 4;
             rms(&b[b.len() - q..]) / rms(&b[..q]).max(1e-9)
         };
-        for instrument in drawn_instruments() {
+        for instrument in played_instruments() {
             let voice = instrument.voice();
             let buf = voice(72, 2.0, 0.5, SAMPLE_RATE);
             assert_eq!(
@@ -1941,10 +1942,10 @@ mod tests {
         }
     }
 
-    /// Every voice that sounds a pitch, each pooled instrument, each style's
-    /// chord, the bass, the kick and the snare, peaks at a rate above the
-    /// ratified one where it does at the ratified one, finite at both: one
-    /// that kept counting `SAMPLE_RATE` would sound off its pitch.
+    /// Every voice that sounds a pitch, each instrument, each style's chord, the
+    /// bass, the kick and the snare, peaks at a rate above the ratified one
+    /// where it does at the ratified one, finite at both: one that kept
+    /// counting `SAMPLE_RATE` would sound off its pitch.
     #[test]
     fn a_voice_at_48_khz_peaks_where_it_does_at_the_ratified_rate() {
         const RATE: u32 = 48_000;
@@ -1961,7 +1962,7 @@ mod tests {
         type Render = Box<dyn Fn(u32) -> Vec<f32>>;
         let mut voices: Vec<(String, Render, (f64, f64))> = Vec::new();
         let note = |voice: NoteVoice| -> Render { Box::new(move |sr| voice(69, 1.0, 0.8, sr)) };
-        for instrument in drawn_instruments() {
+        for instrument in played_instruments() {
             voices.push((format!("{instrument:?}"), note(instrument.voice()), a4));
         }
         for style in crate::style::STYLES {
@@ -1997,8 +1998,8 @@ mod tests {
         }
     }
 
-    /// Every instrument a pool draws plays each note as loud at a rate above
-    /// the ratified one as at the ratified one.
+    /// Every instrument plays each note as loud at a rate above the ratified one
+    /// as at the ratified one.
     #[test]
     fn a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate() {
         const RATE: u32 = 96_000;
@@ -2006,7 +2007,7 @@ mod tests {
         // under `AUDIBLE_STEP_DB` (opinion)
         const STRAY_DB: f64 = 0.2;
         let mut off = Vec::new();
-        for instrument in drawn_instruments() {
+        for instrument in played_instruments() {
             let voice = instrument.voice();
             for midi in sweep() {
                 let [ratified, at] =

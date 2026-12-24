@@ -229,8 +229,8 @@ pub struct Score {
     pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    /// Its two comps, at each [`Chair`]'s index: the second on another of its
-    /// pool's instruments, with a part of its own. Where the pool holds one
+    /// Its two comps, at each [`Chair`]'s index: the second on another
+    /// instrument, with a part of its own. Where its style's pool holds one
     /// instrument the second is the first again, and where a written song
     /// names one, silent.
     pub(super) comps: [Comp; Chair::ALL.len()],
@@ -319,10 +319,9 @@ impl Score {
     }
 
     /// Display names of the instruments this score's style draws its comp
-    /// from, every one its pool gives a weight, drawn or not.
+    /// from, every one its pool holds, drawn or not.
     pub fn comp_pool_names(&self) -> Vec<&'static str> {
         (self.style.writing.comp_instruments())
-            .filter(|&(_, weight)| weight > 0)
             .map(|(instrument, _)| instrument.name())
             .collect()
     }
@@ -362,10 +361,11 @@ pub(crate) struct Writing {
     /// once a song and rounded.
     pub(crate) bpm: Spread,
     pub(crate) lead: LeadStyle,
-    /// The parts its songs' comps draw from, each with its weight, 0 where
-    /// only a written song plays it: a comp's part is written for the
-    /// instrument it plays on.
+    /// The parts its songs' comps draw from, each with its weight: a comp's
+    /// part is written for the instrument it plays on.
     pub(crate) comp: &'static [(CompPart, u32)],
+    /// The parts only a written song's comp plays.
+    pub(crate) written_comp: &'static [CompPart],
     pub(crate) drums: DrumPart,
     pub(crate) bass: BassPart,
     /// The spread its songs' kits are drawn over.
@@ -377,6 +377,11 @@ impl Writing {
     /// The instrument each part of the comp's pool plays on, with its weight.
     pub(crate) fn comp_instruments(&self) -> impl Iterator<Item = (Instrument, u32)> {
         (self.comp.iter()).map(|&(part, weight)| (part.instrument(), weight))
+    }
+
+    /// Every part a comp of the style can play, drawn or written.
+    pub(crate) fn every_comp(&self) -> impl Iterator<Item = CompPart> {
+        (self.comp.iter().map(|&(part, _)| part)).chain(self.written_comp.iter().copied())
     }
 }
 

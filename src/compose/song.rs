@@ -231,7 +231,7 @@ const WORDS: [&str; 13] = [
     // pair its first takes, `8th 57` or `16th 56.5`; the lead and the comps swing
     // by [`SWING_COMP`](super::SWING_COMP) whatever it says
     "swing",
-    // each an instrument of its style's pool
+    // each an instrument of its style
     "lead",
     "comp",
     "comp2",
@@ -381,8 +381,12 @@ impl<'t> Page<'t> {
             one_of("lead", says, pool.map(|&(on, _)| (on.name(), on)))
         });
         let comp = |says: &str| {
-            let pool = writing.comp.iter();
-            one_of("comp", says, pool.map(|&(p, _)| (p.instrument().name(), p)))
+            let parts = writing.every_comp();
+            one_of(
+                "comp",
+                says,
+                parts.map(|part| (part.instrument().name(), part)),
+            )
         };
         let first = self.word("comp", comp);
         let second = self.word_if_said("comp2", |says| {
