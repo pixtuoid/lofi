@@ -1244,8 +1244,8 @@ mod tests {
 
     /// A guitar's string sounds its note: the tuning takes the damping filter's
     /// delay and the allpass's fraction out of the loop, so its fundamental
-    /// peaks within a cent of the note (opinion: the allpass's own error at
-    /// these pitches is far under that).
+    /// peaks within [`NEAR_CENTS`] of the note, which the allpass's own error at
+    /// these pitches is far under.
     #[test]
     fn a_guitar_string_sounds_its_note() {
         const NOTES: [u8; 2] = [48, 72];
@@ -1358,8 +1358,8 @@ mod tests {
     }
 
     /// A piano's strings are stiff, so its partials stretch sharp of the
-    /// harmonics, as [`PIANO_B`] sets: its 6th peaks within a cent of there,
-    /// and not at the harmonic.
+    /// harmonics, as [`PIANO_B`] sets: its 6th peaks within [`NEAR_CENTS`] of
+    /// there, and not at the harmonic.
     #[test]
     fn a_piano_partial_sounds_stretched_by_its_strings_stiffness() {
         const C3: u8 = 48;
@@ -1645,6 +1645,15 @@ mod tests {
             EP_REF_MIDI,
             EP_RATE,
             &[(2.0, h2, 2.0 * EP_RATE), (3.0, EP_H3_LEVEL, 3.0 * EP_RATE)],
+        );
+        // up the keys its harmonics fall faster with it
+        let (octave_up, fall) = (EP_REF_MIDI + 12.0, EP_RATE * EP_PITCH_POW.exp2());
+        check(
+            "the EP an octave up",
+            &play(Instrument::EpVel, octave_up, VEL),
+            octave_up,
+            fall,
+            &[(2.0, h2, 2.0 * fall), (3.0, EP_H3_LEVEL, 3.0 * fall)],
         );
         let vel = mid_breath(PLUCK_BREATH_MIX);
         let fall = PLUCK_DECAY * (PLUCK_BREATH_BASE + PLUCK_BREATH_SPAN / 2.0);

@@ -224,7 +224,7 @@ pub(crate) static HIPHOP: Style = Style {
                 out: 0.7424,
             },
             // at Moderate by the owner's ear: louder, it fills the gaps the
-            // beat leaves; at Busy the same cut, which is opinion
+            // beat leaves; Busy keeps sleep's ratio to it, which is opinion
             tier_gains: [0.75, 0.225, 0.20],
         },
         chord: ChordTone {
