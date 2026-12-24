@@ -9,7 +9,10 @@ refs-lofigirl/
 # Python.gitignore names it, so a judge run leaves the tree a batch renders from clean
 __pycache__/
 # Reference recordings are copyrighted and rendered takes are local auditions:
-# no audio file is ever committed (CI fails on a tracked file this ignores).
+# no audio or video file is ever committed (CI fails on a tracked file this
+# ignores). The videos are the containers yt-dlp's --merge-output-format names
+# (https://github.com/yt-dlp/yt-dlp#video-format-options), and .part is what it
+# leaves of a download cut short.
 *.wav
 *.mp3
 *.flac
@@ -19,3 +22,10 @@ __pycache__/
 *.ogg
 *.opus
 *.aac
+*.avi
+*.flv
+*.mkv
+*.mov
+*.mp4
+*.webm
+*.part
