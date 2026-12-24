@@ -322,10 +322,10 @@ def row(quartile, values):
 
 
 def card(target, sources):
-    """`(layer, label, quartiles, ours, counted)` a row of each source in
+    """`(layer, label, quartiles, ours, (counted, of))` a row of each source in
     `sources`, `quartiles` None where the style's tracks hold no such measure,
-    `ours` None where the takes don't, and `counted` how many takes the row was
-    read on, of how many."""
+    `ours` None where the takes don't, and `counted` of all `of` takes the ones
+    the row was read on."""
     for layer, rows in LAYERS:
         for label, source, read in rows:
             if label in target.get(layer, {}) and source in sources:
@@ -338,12 +338,12 @@ def card(target, sources):
 def show(lines):
     held = total = lacked = 0
     shown = None
-    for layer, label, quartile, ours, (counted, takes) in lines:
+    for layer, label, quartile, ours, (counted, of) in lines:
         if layer != shown:
             print(f"\n{layer}\n{'':24}{'P25':>9}{'P50':>9}{'P75':>9}{'ours':>9}")
             shown = layer
         # a median over a few of the takes reads like one over them all
-        short = f"  read on {counted} of {takes} takes" if counted < takes else ""
+        short = f"  read on {counted} of {of} takes" if counted < of else ""
         if quartile is None:
             lacked += ours is not None
             print(f"{label:24}{'':27}{'' if ours is None else f'{ours[0]:9.2f}'}  not in the style's tracks{short}")
