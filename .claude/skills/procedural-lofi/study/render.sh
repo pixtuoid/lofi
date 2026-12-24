@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
 # Renders BATCH, a `lofi_audition --batch`, at COMMIT of TREE's repository,
-# once, and prints the directory: OUT/g<sha>/BATCH, which no other commit's
-# takes share. It builds the commit's own files, as `git archive` writes them,
-# so what renders is the commit whatever TREE holds; a render that stopped
+# unless the take store still holds that render, and prints its takes' directory
+# there, which the store can drop once the run this is part of ends
+# (`takestore.py`). It builds the commit's own files, as `git archive` writes
+# them, so what renders is the commit whatever TREE holds; a render that stopped
 # short is never read as one.
 #
-#   render.sh TREE COMMIT BATCH OUT
+#   takestore.py run render.sh TREE COMMIT BATCH
 set -euo pipefail
 
-tree=$1 batch=$3 out=$4
+tree=$1 batch=$3
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 sha=$(git -C "$tree" rev-parse --verify "$2^{commit}")
-mkdir -p "$out"
-dir="$(cd "$out" && pwd)/g${sha:0:12}"
-takes="$dir/$batch"
-lock="$dir/$batch.flock"
-mkdir -p "$dir"
+dir=$(python3 -I "$here/../judge/takestore.py" directory "renders/${sha:0:12}-$batch")
+takes="$dir/takes"
+lock="$dir/lock"
 
-# one run per commit and batch at a time, so a second reads the first's render.
-# The kernel drops the lock once nothing holds the descriptor open, as after a
-# kill, and the file stays (lockf(1)). What outlives a run closes it (`9>&-`): a
-# killed run's render, or a compiler cache's server its build started
+# one `render.sh` per commit and batch at a time, so a second reads the first's
+# render. The kernel drops the lock once nothing holds the descriptor open, as
+# after a kill, and the file stays (lockf(1)). What outlives this closes it
+# (`9>&-`): the render of one killed, or a compiler cache's server its build started
 exec 9>"$lock"
 if ! lockf -s -t 0 9; then
     echo "render.sh: waiting on $lock" >&2
@@ -37,7 +37,7 @@ if [ ! -f "$takes/COMMIT" ]; then
     # last build (https://github.com/rust-lang/cargo/blob/master/src/compiler/fingerprint/mod.rs,
     # "Mtime comparison"), so a shared target rendered another commit's binary
     (cd "$src" && cargo build --locked --release -p pixtuoid-lofi-tools --bin lofi_audition) 9>&-
-    log="$dir/$batch.log"
+    log="$dir/log"
     if ! "$src/target/release/lofi_audition" --batch "$batch" --out "$stage/$batch" \
         >"$log" 2>&1 9>&-; then
         echo "render.sh: the $batch render at ${sha:0:12} failed; see $log" >&2

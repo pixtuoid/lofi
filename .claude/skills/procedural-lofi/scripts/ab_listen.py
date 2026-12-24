@@ -106,7 +106,7 @@ def offset(base, cand, rng):
 def cut(params, data, at, path):
     """Writes `CLIP_S` of `data` from second `at` to `path`, faded in from
     silence and out to it under a raised cosine over `EDGE_FADE_S`, as
-    batch.rs's `fade_edges` fades a take."""
+    batch.rs's `faded` fades a take."""
     second = params.framerate * params.nchannels * params.sampwidth
     clip = array.array("h", data[at * second : (at + CLIP_S) * second])
     n, last = edge_frames(params), len(clip) // params.nchannels - 1
