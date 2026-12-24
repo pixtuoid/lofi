@@ -69,7 +69,6 @@ from hearing import (
     against,
     channels,
     clap,
-    corpus_frames,
     embedded,
     heard,
     mono,
@@ -108,6 +107,11 @@ STEPS = 1 << 15
 # two takes that sound alike part by under this many of those steps: a cut takes
 # less than one off a channel, so less than one off the mono of each
 ROUNDING_STEPS = 2
+
+# reference tracks left out of a corpus's frames, so their own per-song FAD
+# shows what real lofi scores (opinion): those of the lowest sha256s, a choice
+# no manifest order moves
+HOLDOUT = 12
 
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
 # a batch's takes arrive at
@@ -188,8 +192,8 @@ def quietest_file(caches, manifest_sha):
 
 
 def corpus_file(caches, manifest_sha, lufs):
-    # the corpus, the hearing (`hearing.corpus_frames`) and the level; the level
-    # is one any batch louder than the quietest reference shares
+    # the corpus, the hearing and the level, which any batch louder than the
+    # quietest reference shares
     return caches / f"{manifest_sha}-{key(DIGEST)}-{lufs:.2f}.npz"
 
 
@@ -216,40 +220,36 @@ class Fad:
         # judges that need one corpus at once hear it once: the rest wait, then
         # read what the first kept
         with locked(lock_file(caches, self.manifest_sha)):
-            frames = self.corpus(tracks, takes_lufs, caches)
-        self.distance = against(frames)
+            self.lufs = self.level(tracks, takes_lufs, caches)
+            frames = self.corpus(tracks, caches)
+        held = [path.name for path, _ in sorted(tracks, key=lambda t: t[1])[:HOLDOUT]]
+        self.distance = against(np.concatenate([f for track, f in frames.items() if track not in held]))
+        self.calibration = {track: self.distance(frames[track]) for track in sorted(held)}
 
-    def corpus(self, tracks, takes_lufs, caches):
-        """The corpus's frames, its level and held-out references' FADs set,
-        for takes at `takes_lufs`, as `caches` keeps them, else heard and kept
-        there."""
-        cached = quietest_file(caches, self.manifest_sha)
-        if cached.exists():
-            lowest = json.loads(cached.read_text())["lufs"]
-        else:
-            lowest = quietest(path for path, _ in tracks)
-            written(cached, lambda f: f.write_text(json.dumps({"lufs": lowest}) + "\n"))
-        # one level for every input, the takes' unless a reference is
-        # quieter, so no reference is ever raised and clipped
-        self.lufs = min(takes_lufs, lowest)
-        cache = corpus_file(caches, self.manifest_sha, self.lufs)
-        if cache.exists():
-            with np.load(cache) as kept:
-                self.calibration = dict(zip(kept["held"].tolist(), kept["held_fad"].tolist()))
-                return kept["frames"]
-        frames, self.calibration = corpus_frames(self.model, tracks, self.lufs)
+    def level(self, tracks, takes_lufs, caches):
+        """The one level every input is heard at: the takes', unless a
+        reference is quieter, so no reference is ever raised and clipped. The
+        quietest's loudness is kept in `caches`."""
+        kept = quietest_file(caches, self.manifest_sha)
+        if not kept.exists():
+            lufs = quietest(path for path, _ in tracks)
+            written(kept, lambda f: f.write_text(json.dumps({"lufs": lufs}) + "\n"))
+        return min(takes_lufs, json.loads(kept.read_text())["lufs"])
 
-        def save(partial):
-            with partial.open("wb") as f:
-                np.savez(
-                    f,
-                    frames=frames,
-                    held=np.array(list(self.calibration)),
-                    held_fad=np.array(list(self.calibration.values())),
-                )
+    def corpus(self, tracks, caches):
+        """Each of the corpus's tracks' frames, by file name, heard at the one
+        level and kept in `caches` by the track's sha256."""
+        kept = corpus_file(caches, self.manifest_sha, self.lufs)
+        if not kept.exists():
+            frames = {sha: heard(self.model, *read(path), self.lufs) for path, sha in tracks}
 
-        written(cache, save)
-        return frames
+            def save(partial):
+                with partial.open("wb") as f:
+                    np.savez(f, **frames)
+
+            written(kept, save)
+        with np.load(kept) as frames:
+            return {path.name: frames[sha] for path, sha in tracks}
 
     def embed(self, x, sr):
         """`x`'s frames of the embedding, at the one level every input shares,
