@@ -24,7 +24,7 @@ def tone(hz, power):
 
 
 def read(stem):
-    # what only one side holds, which the two together cancel
+    # held by the two sides in opposite phase, so the mono mix cancels it
     side = tone(300, 5)
     with tempfile.TemporaryDirectory() as tmp:
         sf.write(Path(tmp) / "bass.flac", np.stack([stem + side, stem - side], axis=1), RATE)
@@ -33,13 +33,13 @@ def read(stem):
 
 class BassTone(unittest.TestCase):
     def test_power_is_shared_by_where_its_partials_sit(self):
-        # one on each side of every edge the readings share
+        # a tone on each side of where the fundamentals and the overtones start and end
         below, fundamentals, overtones, above = {25: 1}, {37: 1, 75: 4, 110: 2}, {150: 2, 1700: 3}, {2300: 3}
         powers = below | fundamentals | overtones | above
         got = read(sum(tone(hz, power) for hz, power in powers.items()))
         total = sum(powers.values())
-        self.assertAlmostEqual(got["shares"]["20-45"], 100 * (1 + 1) / total, delta=0.2)
-        self.assertAlmostEqual(got["shares"]["62-90"], 100 * 4 / total, delta=0.2)
+        self.assertAlmostEqual(got["shares"]["20-45"], 100 * (powers[25] + powers[37]) / total, delta=0.2)
+        self.assertAlmostEqual(got["shares"]["62-90"], 100 * powers[75] / total, delta=0.2)
         self.assertAlmostEqual(got["centroid_hz"], sum(hz * power for hz, power in powers.items()) / total, delta=1)
         self.assertAlmostEqual(got["overtone_db"], 10 * np.log10(sum(overtones.values()) / sum(fundamentals.values())), delta=0.1)
         self.assertEqual(got["split_id"], "a split")

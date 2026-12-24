@@ -25,10 +25,10 @@ def tone(hz, seconds=SECONDS):
     return np.sin(2 * np.pi * hz * np.arange(int(seconds * SR)) / SR)
 
 
-def leveled(hz, levels):
-    """A tone at `hz`, a second at each of `levels`, dB, None for silence."""
-    gains = [0.0 if level is None else 10 ** (level / 20) for level in levels]
-    return tone(hz, len(levels)) * np.repeat(gains, SR)
+def stepped(*steps):
+    """A second of each of `steps`: its tone's frequency and level, dB, or None
+    for silence."""
+    return np.concatenate([np.zeros(SR) if step is None else 10 ** (step[1] / 20) * tone(step[0], 1) for step in steps])
 
 
 def clicks(per_s):
@@ -57,8 +57,10 @@ class Timbre(unittest.TestCase):
         bands = {"<125": (30, 95, 0), "125-500": (165, 380, -3), "500-2k": (660, 1500, -6), "2k-8k": (2650, 6000, -9)}
         narrow, wide = -30, -12
         tones = [(tone(hz), db + width) for *edges, db in bands.values() for hz, width in zip(edges, (narrow, wide))]
+        # wide past either end, where no band should hear it
+        past = tone(14) + tone(11000)
         mid = 0.05 * sum(sine for sine, _ in tones)
-        side = 0.05 * sum(10 ** (db / 20) * sine for sine, db in tones)
+        side = 0.05 * (past + sum(10 ** (db / 20) * sine for sine, db in tones))
         got = self.read(mid + side, mid - side)
         for name, (*_, db) in bands.items():
             want = db + 10 * np.log10((10 ** (narrow / 10) + 10 ** (wide / 10)) / 2)
@@ -71,15 +73,20 @@ class Timbre(unittest.TestCase):
 
     def test_a_peak_is_read_over_the_mids_rms(self):
         mid, side = 0.3 * tone(300), 0.2 * tone(400)
-        self.assertAlmostEqual(self.read(mid + side, mid - side)["peak_rms_db"], SINE_DB, places=1)
+        # one sample, below zero, which no percentile and no positive peak reads
+        mid[SR] = -0.6
+        want = 20 * np.log10(0.6 / np.sqrt(np.mean(mid**2)))
+        self.assertAlmostEqual(self.read(mid + side, mid - side)["peak_rms_db"], want, places=1)
 
     def test_a_punch_and_a_swing_are_read_where_their_band_sounds(self):
         # the low's top twentieth over its middle, the body's top tenth over its
-        # bottom one, either read otherwise were its silence counted
-        low = leveled(60, [None] * 6 + [-9] * 3 + [0])
-        body = leveled(700, [None] * 2 + [-12] + [-6] * 6 + [0])
+        # bottom one, either read otherwise were its silence counted; the loud by
+        # one edge of its band and the quiet by the other, so an edge moved over
+        # either moves the reading
+        low = stepped(*[None] * 6, *[(90, -9)] * 3, (56, 0))
+        body = stepped(*[None] * 2, (1250, -12), *[(700, -6)] * 6, (400, 0))
         # what lies past each band's edges, loud where it would close both gaps
-        past = sum(leveled(hz, [None] * 2 + [0] + [None] * 3 + [0] * 3 + [None]) for hz in (22, 180, 3600))
+        past = sum(stepped(*[None] * 2, (hz, 0), *[None] * 3, *[(hz, 0)] * 3, None) for hz in (22, 180, 3600))
         track = 0.15 * (low + body + past)
         got = self.read(track, track)
         self.assertAlmostEqual(got["low_punch_db"], 9, delta=0.3)

@@ -367,9 +367,10 @@ def chords_of(path, edges):
 
 
 def harmony(chords, tonic, per_bar=BEATS_PER_BAR):
-    """The chords' share by kind, by root and, bar by bar, by both, relative to
-    the tonic; how long a chord lasts, and the shortest cycle the bars repeat
-    on."""
+    """How many beats each kind of chord holds, and each root; how many bars each
+    chord starts, its root and kind together; how many beats a chord lasts, and
+    the shortest cycle of bars the roots repeat on. Roots are relative to the
+    tonic."""
     sounding = [c for c in chords if c]
     bars = [chords[i] for i in range(0, len(chords), per_bar)]
     tokens = [f"{(c[0] - tonic) % PITCH_CLASSES}:{c[1]}" if c else "N" for c in bars]
