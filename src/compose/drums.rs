@@ -113,14 +113,14 @@ const HIT_ACCENT: Spread = Spread::between(0.95, 1.05);
 type KickFigure = [bool; SIXTEENTHS_PER_BAR];
 
 /// What a song's drums strike, drawn once and kept through it.
-struct Groove {
+pub(super) struct Groove {
     /// Each bar of a statement's kicks.
     kicks: [KickFigure; STATEMENT_BARS],
     snares: &'static [usize],
     hats: HatFigure,
     /// The 16th of the loop's last bar whose hat opens.
     open_hat: Option<usize>,
-    touch: Touch,
+    pub(super) touch: Touch,
 }
 
 /// How a song's drums are struck, all through it.
@@ -196,7 +196,7 @@ impl DrumPart {
         }
     }
 
-    fn groove(&self, rng: &mut NoiseStream) -> Groove {
+    pub(super) fn groove(&self, rng: &mut NoiseStream) -> Groove {
         let snares = if chance(rng, self.half_time_p) {
             HALF_TIME
         } else {
@@ -260,6 +260,24 @@ impl DrumPart {
 }
 
 impl Groove {
+    /// What strikes on the 16th `step` of the loop's bar `bar`, in the order a
+    /// hand's draws are made.
+    pub(super) fn strikes(&self, bar: usize, step: usize) -> impl Iterator<Item = DrumKind> {
+        let opens = bar == GEN_LOOP_BARS - 1 && self.open_hat == Some(step);
+        let hat = if opens {
+            DrumKind::OpenHat
+        } else {
+            DrumKind::Hat
+        };
+        [
+            (self.kicks[bar % STATEMENT_BARS][step], DrumKind::Kick),
+            (self.snares.contains(&step), DrumKind::Snare),
+            (self.hats.strikes(step), hat),
+        ]
+        .into_iter()
+        .filter_map(|(strikes, kind)| strikes.then_some(kind))
+    }
+
     /// The groove over the loop.
     fn lay(&self, rng: &mut NoiseStream, part: &DrumPart, beat_s: f32) -> Vec<Hit> {
         let mut out = Vec::new();
@@ -267,22 +285,8 @@ impl Groove {
             let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
             let wobble = WOBBLE.draw(rng);
             for step in 0..SIXTEENTHS_PER_BAR {
-                let mut hit = |kind| {
+                for kind in self.strikes(bar, step) {
                     out.push(part.strike(rng, &self.touch, kind, step, (bar_at, wobble), beat_s));
-                };
-                if self.kicks[bar % STATEMENT_BARS][step] {
-                    hit(DrumKind::Kick);
-                }
-                if self.snares.contains(&step) {
-                    hit(DrumKind::Snare);
-                }
-                if self.hats.strikes(step) {
-                    let opens = bar == GEN_LOOP_BARS - 1 && self.open_hat == Some(step);
-                    hit(if opens {
-                        DrumKind::OpenHat
-                    } else {
-                        DrumKind::Hat
-                    });
                 }
             }
         }

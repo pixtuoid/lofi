@@ -3,7 +3,7 @@
 //! rule reads the notes on the grid they are written on, so no draw of the
 //! hands moves a verdict.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::ops::{Range, RangeInclusive};
 
 use super::bass::BASS_LOW;
@@ -40,10 +40,6 @@ const MOST_RUBBED: usize = 2;
 /// The most of a part's strokes marked harder, or marked softer, in thirds: a
 /// mark says a stroke stands out of its part (opinion).
 const MOST_MARKED_THIRDS: usize = 2;
-
-/// The sixteenths from one lead note to the next that end a phrase between
-/// them: a beat and a half (opinion).
-const PHRASE_GAP: usize = 6;
 
 /// The semitones past which two notes are too far apart to clash (opinion).
 const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
@@ -124,7 +120,7 @@ fn cells_row(part: &str, cells: impl Iterator<Item = Option<String>>) -> Option<
 }
 
 /// `bar 3`, or `bars 1, 3, 5 to 8`.
-fn bars_named(bars: Vec<usize>) -> String {
+pub(super) fn bars_named(bars: Vec<usize>) -> String {
     let bar = if bars.len() == 1 { "bar" } else { "bars" };
     format!("{bar} {}", runs(bars))
 }
@@ -348,66 +344,37 @@ impl Song {
         found.lines().collect()
     }
 
-    /// What a writer listens for that no rule draws a line under: how alike the
-    /// lead's bars and phrases are, where the comp sits, and how long the pad
-    /// is left alone.
+    /// What a writer listens for that no rule draws a line under: where the
+    /// comp sits, and how long the pad is left alone.
     pub fn habits(&self) -> Vec<String> {
-        let mut rhythms: BTreeMap<Vec<usize>, Vec<usize>> = BTreeMap::new();
-        for sung in self.lead.chunk_by(|a, b| bar_of(a.step) == bar_of(b.step)) {
-            let rhythm = sung.iter().map(|s| s.step % SIXTEENTHS_PER_BAR).collect();
-            rhythms
-                .entry(rhythm)
-                .or_default()
-                .push(bar_of(sung[0].step));
-        }
-        let sings: usize = rhythms.values().map(Vec::len).sum();
-        let shared = (rhythms.into_iter())
-            // a note alone is no rhythm, nor is a bar alone alike
-            .filter(|(rhythm, bars)| rhythm.len() > 1 && bars.len() > 1)
-            .max_by_key(|(_, bars)| bars.len())
-            .map_or("no two of them".into(), |(_, bars)| {
-                format!("{} of them ({})", bars.len(), runs(bars))
-            });
-        let phrases = self.lead.chunk_by(|a, b| b.step - a.step < PHRASE_GAP);
-        let closes: Vec<bool> = phrases
-            .map(|phrase| match phrase {
-                [.., a, b, c] => [(a, b), (b, c)].iter().all(|(from, to)| {
-                    (1..=2).contains(&(from.notes[0].saturating_sub(to.notes[0])))
-                }),
-                _ => false,
-            })
-            .collect();
-        let falls = closes.iter().filter(|&&falls| falls).count();
         let mut comp: Vec<u8> = (self.comps.iter().flatten())
             .flat_map(|stroke| stroke.notes.clone())
             .collect();
         comp.sort_unstable();
-        let middle = comp
-            .get(comp.len() / 2)
-            .map(|&midi| note_name(midi, self.flats));
+        let middle = comp.get(comp.len() / 2);
+        let middle = middle.map(|&midi| {
+            let middle = note_name(midi, self.flats);
+            format!("the comp's middle note is {middle}")
+        });
         let strokes = [&self.lead, &self.comps[0], &self.comps[1], &self.bass];
         let alone = self.bars_without(strokes.into_iter().flatten().map(|stroke| stroke.step));
-        // the last of the longest
         let alone = alone.into_iter().max_by_key(Vec::len);
         let alone = alone.map_or("never alone for a bar".into(), |bars| {
             format!("alone at the longest in {}", bars_named(bars))
         });
-        [
-            Some(format!(
-                "the lead sings {sings} bars, {shared} in one rhythm"
-            )),
-            Some(format!(
-                "{falls} of the lead's {} phrases close on a fall of two steps",
-                closes.len()
-            )),
-            middle.map(|middle| format!("the comp's middle note is {middle}")),
-            Some(format!(
-                "in an empty room, whose drums are silent, the pad is {alone}"
-            )),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
+        let alone = format!("in an empty room, whose drums are silent, the pad is {alone}");
+        middle.into_iter().chain([alone]).collect()
+    }
+
+    /// Every note but the drums', a line each: its part, its bar, the 16th of
+    /// the bar it is struck on, its MIDI number and the 16ths it is heard for.
+    pub fn notes(&self) -> Vec<String> {
+        let line = |note: Heard| {
+            let Heard { part, steps, midi } = &note;
+            let (part, bar, on) = (part.name(), bar_of(steps.start), note.on());
+            format!("{part} {bar} {on} {midi} {}", steps.len())
+        };
+        self.heard().into_iter().map(line).collect()
     }
 
     /// `bars` of the song, counted from 1, drawn on their sixteenths.
@@ -701,6 +668,12 @@ mod tests {
                 "0>:9 D2 A3",
                 "bars 1, 3, 5: the comp's D2 on 0 is outside E2 to A#4",
             ),
+            // said once of a note two strokes share
+            (
+                "0>:9 F#2 C#3 A3 | 0:4 C#4",
+                "0>:9 D2 A3 | 0:4 D2",
+                "bars 1, 3, 5: the comp's D2 on 0 is outside E2 to A#4",
+            ),
             (
                 "0>:9 F#2 C#3 A3",
                 "0>:9 F#2 A2 A3",
@@ -847,30 +820,34 @@ mod tests {
     }
 
     #[test]
-    fn a_songs_habits_are_counted_from_its_strokes() {
+    fn a_songs_habits_are_read_off_its_strokes() {
         assert_eq!(
             song(&[]).habits(),
             [
-                "the lead sings 4 bars, 2 of them (3, 7) in one rhythm",
-                "0 of the lead's 4 phrases close on a fall of two steps",
                 "the comp's middle note is A3",
                 "in an empty room, whose drums are silent, the pad is never alone for a bar",
             ]
         );
-        let falls = song(&[
-            ("3-:3 C#5", "3-:3 B4"),
-            ("6++:6 E5", "6++:6 A4"),
-            ("comp2 8-12 = 7", ""),
-        ]);
         assert_eq!(
-            falls.habits()[1..],
+            song(&[("comp2 8-12 = 7", "")]).habits(),
             [
-                "2 of the lead's 4 phrases close on a fall of two steps",
                 "the comp's middle note is G#3",
                 "in an empty room, whose drums are silent, the pad is alone at the longest in \
                  bars 11, 12",
             ]
         );
+    }
+
+    #[test]
+    fn a_note_is_listed_by_its_bar() {
+        let notes = song(&[]).notes();
+        let of = |part: &str| -> Vec<&String> {
+            notes.iter().filter(|line| line.starts_with(part)).collect()
+        };
+        assert_eq!(of("pad ")[..2], ["pad 1 0 49 8", "pad 1 0 54 8"]);
+        assert_eq!(of("lead ")[3..5], ["lead 3 13 71 10", "lead 4 2 69 4"]);
+        assert_eq!(of("comp2 ")[0], "comp2 7 0 49 8");
+        assert_eq!(of("bass ")[1], "bass 3 10 38 4");
     }
 
     #[test]

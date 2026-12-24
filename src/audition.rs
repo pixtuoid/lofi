@@ -34,7 +34,7 @@ use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
-use crate::stream::schedule::{WetLane, song_style, wet_lanes};
+use crate::stream::schedule::{WetLane, song_seed, song_style, wet_lanes};
 use crate::{Controls, Frame, Performance};
 
 /// The song `text` writes in the style `controls` play, or what is wrong with
@@ -45,6 +45,12 @@ use crate::{Controls, Frame, Performance};
 /// If a line of it doesn't read, or it lacks one.
 pub fn read_song(text: &str, controls: Controls) -> Result<Song, Vec<Fault>> {
     Song::read(song_style(controls), text)
+}
+
+/// The first song of `seed`'s run, in the style `controls` play, as its writer
+/// is given it: a file [`read_song`] reads once they have written its notes.
+pub fn draft(seed: u64, controls: Controls) -> String {
+    crate::compose::draft::draft(song_style(controls), song_seed(seed, 0))
 }
 
 /// A performance of `run`, from its first song.

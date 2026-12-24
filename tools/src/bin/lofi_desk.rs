@@ -1,6 +1,6 @@
-//! A song writer's desk: holds a song's file to the rules every song is held
-//! to, and draws it on its sixteenths for a reader. The rules are lofi's own,
-//! which its tests hold the songs it plays to.
+//! A song writer's desk: drafts the file a writer fills in, holds it to the
+//! rules every song is held to, and draws it on its sixteenths for a reader.
+//! The rules are lofi's own, one copy for the writers and its tests.
 
 use std::fs;
 use std::ops::RangeInclusive;
@@ -10,7 +10,7 @@ use anyhow::{Context as _, anyhow, ensure};
 use clap::builder::TypedValueParser as _;
 use clap::{Parser, Subcommand};
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, STYLES};
+use pixtuoid_lofi::audition::{self, STYLES, Song};
 use pixtuoid_lofi_tools::batch;
 
 fn main() -> anyhow::Result<()> {
@@ -26,8 +26,7 @@ fn main() -> anyhow::Result<()> {
             ensure!(faulty == 0, "{faulty} of {} songs have faults", files.len());
         }
         Ask::Sheet { file, bars } => {
-            let song = audition::read_song(&text(file)?, args.style)
-                .map_err(|faults| anyhow!("{}:\n{}", file.display(), listed(&faults)))?;
+            let song = args.song(file)?;
             let last = song.bars();
             let bars = bars.clone().unwrap_or(1..=last);
             ensure!(
@@ -36,11 +35,13 @@ fn main() -> anyhow::Result<()> {
             );
             print!("{}", song.sheet(bars));
         }
+        Ask::Notes { file } => print!("{}", lines("", &args.song(file)?.notes())),
+        Ask::Draft { seed } => print!("{}", audition::draft(*seed, args.style)),
     }
     Ok(())
 }
 
-/// Checks and draws songs written in files.
+/// Drafts, checks and draws songs written in files.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
@@ -72,6 +73,19 @@ enum Ask {
         #[arg(value_name = "FIRST-LAST", value_parser = bars)]
         bars: Option<RangeInclusive<usize>>,
     },
+    /// List a song's notes for a script: PART BAR SIXTEENTH MIDI SIXTEENTHS-HELD
+    Notes { file: PathBuf },
+    /// Print the file a writer fills in: a seed's chords and drums, and who
+    /// plays when
+    Draft { seed: u64 },
+}
+
+impl Args {
+    /// The song written in `file`.
+    fn song(&self, file: &Path) -> anyhow::Result<Song> {
+        audition::read_song(&text(file)?, self.style)
+            .map_err(|faults| anyhow!("{}:\n{}", file.display(), lines("  ", &faults)))
+    }
 }
 
 /// `13-20`, or `13`.
@@ -114,18 +128,18 @@ fn check(text: &str, style: Controls) -> Checked {
     }
 }
 
-/// `lines` under `head`.
-fn headed(head: &str, lines: &[impl ToString]) -> String {
-    match lines {
+/// Each of `what` under `head`.
+fn headed(head: &str, what: &[impl ToString]) -> String {
+    match what {
         [] => format!("{head}: none\n"),
-        lines => format!("{head}:\n{}", listed(lines)),
+        some => format!("{head}:\n{}", lines("  ", some)),
     }
 }
 
-/// `lines`, each on one of its own.
-fn listed(lines: &[impl ToString]) -> String {
-    (lines.iter())
-        .map(|line| format!("  {}\n", line.to_string()))
+/// Each of `what` on a line of its own, after `margin`.
+fn lines(margin: &str, what: &[impl ToString]) -> String {
+    (what.iter())
+        .map(|line| format!("{margin}{}\n", line.to_string()))
         .collect()
 }
 
@@ -133,7 +147,8 @@ fn listed(lines: &[impl ToString]) -> String {
 mod tests {
     use super::*;
 
-    const SONG: &str = "\
+    /// A song with little more than a file must say.
+    const TEXT: &str = "\
 key C major
 tempo 80
 swing 55
@@ -156,7 +171,7 @@ comp 1: 0 E3 G3
 
     #[test]
     fn a_song_stands_until_a_fault_is_found() {
-        let song = checked(SONG);
+        let song = checked(TEXT);
         assert!(song.stands, "{}", song.says);
         assert!(
             song.says.starts_with("faults: none\nclashes"),
@@ -172,7 +187,7 @@ comp 1: 0 E3 G3
             ),
             ("tempo 80", "tempo", "  line 2: "),
         ] {
-            let song = checked(&SONG.replace(from, to));
+            let song = checked(&TEXT.replace(from, to));
             assert!(!song.stands);
             assert!(song.says.contains(fault), "{}", song.says);
         }

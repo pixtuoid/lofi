@@ -23,6 +23,7 @@ use super::style::Style;
 
 mod bass;
 pub(crate) mod desk;
+pub(crate) mod draft;
 mod drums;
 mod form;
 mod guitar;

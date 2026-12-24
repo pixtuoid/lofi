@@ -571,21 +571,34 @@ fn sixteenth(says: &str) -> Result<usize, String> {
 /// `NOTE major`, or `NOTE minor`: its tonic's pitch class, and whether its
 /// signature is in flats.
 fn key(says: &str) -> Result<(u8, bool), String> {
-    let (tonic, to_major) = match says.split_once(' ') {
-        Some((tonic, "major")) => (tonic, 0),
-        Some((tonic, "minor")) => (tonic, harmony::MINOR_THIRD),
+    let (tonic, minor) = match says.split_once(' ') {
+        Some((tonic, "major")) => (tonic, false),
+        Some((tonic, "minor")) => (tonic, true),
         _ => return Err(format!("not a key: {says}")),
     };
     let (pc, _) = pitch_class(tonic)
         .filter(|(_, rest)| rest.is_empty())
         .ok_or_else(|| format!("no such note: {tonic}"))?;
-    // a fifth up adds a sharp, and past six the fewer flats say the same key
-    let sharps = (pc + to_major) * harmony::FIFTH % OCTAVE;
-    Ok((pc, sharps > 6 || sharps == 6 && tonic.ends_with('b')))
+    let sharps = sharps(pc, minor);
+    Ok((
+        pc,
+        sharps > MOST_SHARPS || sharps == MOST_SHARPS && tonic.ends_with('b'),
+    ))
+}
+
+/// The sharps past which the fewer flats say the same key: as many sharps as
+/// flats say it at this one.
+pub(super) const MOST_SHARPS: u8 = 6;
+
+/// The sharps in the signature of the key on `pc`, each a fifth up from the
+/// key with one fewer.
+pub(super) fn sharps(pc: u8, minor: bool) -> u8 {
+    let major = if minor { pc + harmony::MINOR_THIRD } else { pc };
+    major * harmony::FIFTH % OCTAVE
 }
 
 /// A pitch class's name, in flats or in sharps.
-fn pitch_name(pc: u8, flats: bool) -> &'static str {
+pub(super) fn pitch_name(pc: u8, flats: bool) -> &'static str {
     const SHARPS: [&str; OCTAVE as usize] = [
         "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
     ];
