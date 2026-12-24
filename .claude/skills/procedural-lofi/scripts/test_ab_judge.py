@@ -387,6 +387,7 @@ class Judging(unittest.TestCase):
         gone.unlink()
         self.run_judge()
         self.assert_said("UNCHANGED", fails=False)
+        self.assertNotIn("\nmoved: ", self.printed)
         # the pairs stay the same, so a verdict kept under them alone answers
         shutil.copyfile(self.batch / "base" / self.NAMES[0], gone.with_name("gen_hiphop_empty_hiphop_999.wav"))
         self.run_judge()
@@ -428,8 +429,8 @@ class Judging(unittest.TestCase):
             np.testing.assert_allclose(moved, 0, atol=0.01)
 
     @staticmethod
-    def with_noise(db, seconds=1.0):
-        """A take with noise on top over its first `seconds`, as loud in its
+    def with_noise(db, seconds=1.0, at=0.0):
+        """A take with noise on top for `seconds` from `at`, as loud in its
         loudest `BLOCK_S` as `db` over the judge's floor."""
         n = int(seconds * SR)
         noise = np.random.default_rng(9).standard_normal(n)
@@ -437,7 +438,7 @@ class Judging(unittest.TestCase):
 
         def made(x):
             y = x.copy()
-            y[:n] += (noise * 10 ** ((mono_lufs(x, SR) + FLOOR_RE_TAKE_DB + db) / 20))[:, None]
+            y[int(at * SR) :][:n] += (noise * 10 ** ((mono_lufs(x, SR) + FLOOR_RE_TAKE_DB + db) / 20))[:, None]
             return y
 
         return made
@@ -445,7 +446,7 @@ class Judging(unittest.TestCase):
     def scored(self):
         return ["gain" in p for p in self.pairs()]
 
-    def test_a_pair_that_moves_by_less_than_the_floor_is_unscored(self):
+    def test_a_pair_that_moves_by_less_than_the_floor_is_unheard(self):
         for name, db in zip(self.NAMES, (-1, 1, -1), strict=True):
             self.cand(name, self.with_noise(db))
         self.assertEqual(self.scored(), [False, True, False])
@@ -455,7 +456,12 @@ class Judging(unittest.TestCase):
             self.cand(name, self.with_noise(db, seconds=BLOCK_S / 4))
         self.assertEqual(self.scored(), [False, True, True])
 
-    def test_a_pair_that_moves_in_width_and_level_alone_is_unscored(self):
+    def test_a_short_sound_is_read_whole_wherever_it_starts(self):
+        for name, at in zip(self.NAMES, (0, BLOCK_S * 7 / 8, 1 - BLOCK_S / 4), strict=True):
+            self.cand(name, self.with_noise(1, seconds=BLOCK_S / 4, at=at))
+        self.assertEqual(self.scored(), [True] * len(self.NAMES))
+
+    def test_a_pair_that_moves_in_width_and_level_alone_is_unheard(self):
         def wider(x):
             mid, side = x.mean(axis=1), (x[:, 0] - x[:, 1]) / 2
             return 0.7 * np.stack([mid + 2 * side, mid - 2 * side], axis=1)
@@ -464,12 +470,17 @@ class Judging(unittest.TestCase):
             self.cand(name, wider)
         self.assertEqual(self.scored(), [False, False, True])
 
-    def test_a_pair_of_two_lengths_is_scored(self):
-        for name in self.NAMES:
-            self.cand(name, lambda x: np.concatenate([x, x[:1]]))
+    def test_a_pair_whose_move_has_no_reading_is_scored(self):
+        # a take a sample longer than its base, a silent one, and one whose
+        # sides cancel, which the mono hears as silent
+        self.cand(self.NAMES[0], lambda x: np.concatenate([x, x[:1]]))
+        self.cand(self.NAMES[1], np.zeros_like)
+        self.cand(self.NAMES[2], lambda x: x[:, :1] * [1, -1])
+        self.pair_fads = (1.0, 1.5)
         self.assertEqual(self.scored(), [True] * len(self.NAMES))
+        self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_001 +\+0\.500 +none ")
 
-    def test_an_unscored_pair_still_names_the_bands_it_moved(self):
+    def test_an_unheard_pair_still_names_the_bands_it_moved(self):
         # a tone far under the take, in a band the take leaves empty
         low, high = (np.sin(2 * np.pi * BANDS_HZ[k] * np.arange(SR) / SR)[:, None] for k in (10, 28))
         for side, x in (("base", low), ("cand", low + 10 ** ((FLOOR_RE_TAKE_DB - 3) / 20) * high)):
@@ -477,11 +488,14 @@ class Judging(unittest.TestCase):
         for name in self.NAMES[1:]:
             shutil.copyfile(self.batch / "base" / name, self.batch / "cand" / name)
         self.assertEqual(self.scored(), [False] * len(self.NAMES))
-        self.assert_said("UNCHANGED", fails=False)
+        self.assert_said("UNHEARD", fails=False)
         self.assertRegex(self.printed, rf"TO-EXPLAIN hiphop: {round(BANDS_HZ[28])} Hz, 1 of 1 pairs")
         self.assertNotIn("TO-EXPLAIN sleep", self.printed)
-        self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_000 +unheard ")
+        self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_000 +unheard +-5[4-6]\.\d ")
         self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_001 +identical")
+        self.assertRegex(self.printed, r"\nhiphop +0 +1 +1 +UNHEARD")
+        self.assertRegex(self.printed, r"\nsleep +0 +0 +1 +UNCHANGED")
+        self.assertIn("\nmoved: ", self.printed)
 
     def test_pairs_the_judge_hears_no_move_in_dont_outvote_those_that_got_worse(self):
         for name in self.NAMES[:2]:
@@ -494,7 +508,7 @@ class Judging(unittest.TestCase):
         self.run_judge()
         self.assert_said("REGRESSION", fails=True)
         hiphop = json.loads((self.batch / RECORD).read_text())["verdict"]["hiphop"]
-        self.assertEqual((hiphop["pairs"], hiphop["unscored"]), (MIN_UNTIED, 2 * MIN_UNTIED + 2))
+        self.assertEqual([hiphop[k] for k in ("scored", "unheard", "identical")], [MIN_UNTIED, 2 * MIN_UNTIED, 2])
 
     def test_a_cand_farther_from_its_corpus_loses(self):
         self.pair_fads = (1.0, 1.5)

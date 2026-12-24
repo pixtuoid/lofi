@@ -25,8 +25,8 @@ SUMMARY = "summary.md"
 DISSENT = "FAD significantly favours base there, with too few takes past the guard's margin to show a regression."
 
 # what a judge batch can't hear, so its verdict is silent on it
-UNSCORED = (
-    "Unscored: the judge hears neither a take's width nor its level, and no take renders a song seam"
+UNJUDGED = (
+    "The judge hears neither a take's width nor its level, and no take renders a song seam"
     " or a mid-song daylight or intensity change."
 )
 
@@ -122,5 +122,5 @@ def summary(record):
     for side in ("new", "gone"):
         if record[side]:
             lines += ["", f"{side.capitalize()} at cand, unscored: {' '.join(f'`{n}`' for n in record[side])}"]
-    lines += ["", UNSCORED]
+    lines += ["", UNJUDGED]
     return "\n".join(lines) + "\n"

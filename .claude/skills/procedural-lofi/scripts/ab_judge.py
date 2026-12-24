@@ -4,7 +4,7 @@ baseline batch and a candidate batch share by name (rendered as SKILL.md's
 "Judging a change" says, which also sets up the venv this runs in),
 scores both sides by their distance from real lofi, describes each pair,
 and writes the verdict. A pair that moved by less than the floor both sides
-are scored over (`moved`) is described and unscored.
+are scored over (`moved`) is described and not scored.
 
 Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
@@ -142,16 +142,18 @@ def floored(x, name, lufs):
 def moved(base, cand, sr):
     """How far `cand` is from `base`, takes at `sr`, as the embedding hears them,
     each its mono at one loudness: their difference in its loudest `BLOCK_S`, in
-    dB from the take's loudness. Under `FLOOR_RE_TAKE_DB` it lies under the noise
-    `floored` puts under both, so the pair's scores hardly part, which the guard
-    counts as a win: scored, such pairs outvote those a change did move. None for
-    takes of two lengths, which pair no frame."""
-    if len(base) != len(cand):
+    dB from the take's loudness. Under `FLOOR_RE_TAKE_DB` it is quieter than the
+    noise `floored` puts under both, and the pair's scores hardly part (opinion),
+    which the guard counts as a win: scored, such pairs outvote those a change
+    did move. None where there is no such reading: for takes of two lengths,
+    whose samples don't line up, and beside a silent one, which has no loudness."""
+    levels = [mono_lufs(x, sr) for x in (base, cand)]
+    if len(base) != len(cand) or not np.isfinite(levels).all():
         return None
-    base, cand = (mono(x).astype(np.float64) * 10 ** (-mono_lufs(x, sr) / 20) for x in (base, cand))
+    base, cand = (mono(x).astype(np.float64) * 10 ** (-lufs / 20) for x, lufs in zip((base, cand), levels))
     block = round(BLOCK_S * sr)
-    powers = np.add.reduceat((cand - base) ** 2, np.arange(0, len(base), block)) / block
-    return float(10 * np.log10(powers.max() + POWER_EPS))
+    energy = np.concatenate([[0], np.cumsum((cand - base) ** 2)])
+    return float(10 * np.log10((energy[block:] - energy[:-block]).max() / block + POWER_EPS))
 
 
 def describe(x, sr):
@@ -159,7 +161,7 @@ def describe(x, sr):
     which `lofi_audition` sets, lower where the take's peak would pass full
     scale."""
     left, right = channels(x)
-    mid = (left + right) / 2
+    mid = mono(x)
     lufs = mono_lufs(x, sr)
     f, psd = signal.welch(mid, sr, nperseg=WELCH_NPERSEG)
     df = f[1] - f[0]
@@ -317,7 +319,7 @@ def read_commit(side):
     return commit.read_text().strip()
 
 
-def described(name, sides):
+def pair_row(name, sides):
     """The row of the pair `name`: each side as rendered, and what moved."""
     takes = {side: read(d / name) for side, d in sides}
     (base, sr), (cand, _) = takes["base"], takes["cand"]
@@ -375,9 +377,9 @@ def score(args, rows, sides):
 def record_of(args, takes, sides):
     """The record of a run over `takes`, which scores each pair the judge hears
     move: its seat, pairs, verdicts and table, with nothing of the commits."""
-    rows = {n: described(n, sides) for n in takes.differ}
-    heard = {n: row for n, row in rows.items() if heard_to_move(row)}
-    seat = score(args, heard, sides) if heard else {}
+    rows = {n: pair_row(n, sides) for n in takes.differ}
+    scored = {n: row for n, row in rows.items() if heard_to_move(row)}
+    seat = score(args, scored, sides) if scored else {}
     pairs = [
         {"take": take_of(n), **NAME.fullmatch(n).groupdict(), "identical": n not in rows, **rows.get(n, {})}
         for n in takes.paired
@@ -389,10 +391,15 @@ def record_of(args, takes, sides):
     result = judged(pairs, held, replaced(takes))
     verdict = {}
     for group, g in result["groups"].items():
-        scored = g["scored"]
-        v = {"pairs": len(scored), "unscored": g["unscored"], "gates": group != "all", "verdict": g["verdict"]}
-        if scored:
-            v["fad_test"] = {**g["fad_test"], "mean_delta": float(np.mean([p["delta"] for p in scored]))}
+        v = {
+            "scored": len(g["scored"]),
+            "unheard": g["unheard"],
+            "identical": g["identical"],
+            "gates": group != "all",
+            "verdict": g["verdict"],
+        }
+        if g["scored"]:
+            v["fad_test"] = {**g["fad_test"], "mean_delta": float(np.mean([p["delta"] for p in g["scored"]]))}
             v["guard"] = g["guard"]
         # a band's move counts however far under the take the band is
         v["to_explain"] = to_explain([p for p in pairs if not p["identical"] and group in (p["group"], "all")])
@@ -419,7 +426,7 @@ def record_of(args, takes, sides):
         b, c = p["base"], p["cand"]
         worst = int(np.argmax(np.abs(p["bands_delta_db"])))
         delta = f"{p['delta']:+.3f}" if "delta" in p else "unheard"
-        moved_db = "length" if p["moved_db"] is None else f"{p['moved_db']:+.1f}"
+        moved_db = "none" if p["moved_db"] is None else f"{p['moved_db']:.1f}"
         table.append(
             f"{p['take'].removeprefix('gen_'):<{width}}"
             + f" {delta:>7} {moved_db:>6} {p['bands_delta_db'][worst]:+8.1f} {round(BANDS_HZ[worst]):>6}"
@@ -427,25 +434,29 @@ def record_of(args, takes, sides):
             f" {b['crest_db']:5.1f}/{c['crest_db']:<5.1f}"
             f" {b['lr_corr']:5.2f}/{c['lr_corr']:<5.2f}"
         )
-    table.append(f"\n{'group':<8} {'pairs':>5} {'unscored':>8}  {'FAD w/l':>7} {'mean dFAD':>9}  {'guard w/l':>9} {'p':>7}  verdict")
+    if rows:
+        table.append(
+            f"\nmoved: the loudest {BLOCK_S} s of the difference between the pair's monos at one loudness, in dB from the take's."
+            f"\nUnder the judge's floor, {FLOOR_RE_TAKE_DB:g}, the pair is unheard and not scored. One of two lengths, or with a silent take, reads none and is scored."
+        )
+    table.append(
+        f"\n{'group':<8} {'scored':>6} {'unheard':>7} {'identical':>9}"
+        f"  {'FAD w/l':>7} {'mean dFAD':>9}  {'guard w/l':>9} {'p':>7}  verdict"
+    )
     for group, v in verdict.items():
         label = v["verdict"] if v["gates"] else f"({v['verdict']}, not gating)"
-        if not v["pairs"]:
-            table.append(f"{group:<8} {0:>5} {v['unscored']:>8}  {label}")
+        counts = f"{group:<8} {v['scored']:>6} {v['unheard']:>7} {v['identical']:>9}"
+        if not v["scored"]:
+            table.append(f"{counts}  {label}")
             continue
         fad_test, guard = v["fad_test"], v["guard"]
         table.append(
-            f"{group:<8} {v['pairs']:>5} {v['unscored']:>8}  {fad_test['wins']:>3}/{fad_test['losses']:<3} {fad_test['mean_delta']:+9.4f}"
+            f"{counts}  {fad_test['wins']:>3}/{fad_test['losses']:<3} {fad_test['mean_delta']:+9.4f}"
             f"  {guard['wins']:>5}/{guard['losses']:<3} {guard['p']:7.4f}  {label}"
-        )
-    if unheard := len(rows) - len(heard):
-        table.append(
-            f"{unheard} unheard: in the mono at one loudness, no {BLOCK_S} s of the pair's difference"
-            f" reaches the judge's floor, {-FLOOR_RE_TAKE_DB:g} dB under the take"
         )
     for group in result["dissent"]:
         table.append(f"DISSENT {group}: {DISSENT}")
-    if heard:
+    if scored:
         table.append(f"alpha {result['alpha']:.4g} a test, so one needs {result['min_untied']} untied pairs to ever reject\n")
     for style, fads in held.items():
         mine = [p for p in pairs if p["style"] == style and "gain" in p]

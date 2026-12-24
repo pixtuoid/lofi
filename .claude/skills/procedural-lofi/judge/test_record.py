@@ -11,7 +11,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from record import (
-    UNSCORED,
+    UNJUDGED,
     batch_key,
     identity,
     summary,
@@ -120,9 +120,9 @@ class Summary(unittest.TestCase):
         self.assertIn(f"cand `{CAND}` · base `{BASE}`", text)
         self.assertIn("judged on cpu: transformers 5.27.1, torch 2.15.0", text)
         self.assertIn("```\ntake dFAD\nhiphop_empty_hiphop_000 +0.01\n```", text)
-        self.assertIn(UNSCORED, text)
+        self.assertIn(UNJUDGED, text)
         for unheard in ("width", "level"):
-            self.assertIn(unheard, UNSCORED)
+            self.assertIn(unheard, UNJUDGED)
         self.assertNotIn("Some-Artist", text)
         self.assertNotIn("/refs", text)
         self.assertNotIn("DISSENT", text)
