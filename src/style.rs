@@ -214,6 +214,7 @@ pub(crate) static HIPHOP: Style = Style {
         },
     },
     sound: Sound {
+        grade_ends: [&SLEEP.sound, &HIPHOP.sound],
         pad: PadTone {
             cutoff_hz: 2600.0,
             swell_hz: 0.22,
@@ -349,6 +350,7 @@ pub(crate) static SLEEP: Style = Style {
         },
     },
     sound: Sound {
+        grade_ends: [&SLEEP.sound, &HIPHOP.sound],
         pad: PadTone {
             cutoff_hz: 2200.0,
             swell_hz: 0.15,
