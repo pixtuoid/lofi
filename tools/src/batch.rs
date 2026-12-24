@@ -800,9 +800,9 @@ mod tests {
     /// are the library's, and its drums' are the songs a working room plays.
     #[test]
     fn the_judge_batch_gives_every_instrument_its_floor_and_no_more() {
-        /// The instruments fewer written songs play: whether a change to one of
-        /// them alone is better rests on the owner's ear.
-        const FEW_SONGS: [&str; 1] = ["nylon"];
+        /// Each written style's instruments that fewer of its songs play: whether
+        /// a change to one of them alone is better rests on the owner's ear.
+        const FEW_SONGS: [(&str, &str); 1] = [("hiphop", "nylon")];
         /// A part's name, the instrument a score draws for it, and its pool.
         type Part = (
             &'static str,
@@ -830,6 +830,7 @@ mod tests {
                 &WORKING_ROOMS,
             ),
         ];
+        let mut few: Vec<(&str, &str)> = Vec::new();
         for (style, (name, _)) in STYLES.iter().enumerate() {
             let group: Vec<(Tier, Take)> = judged_in_rooms()
                 .filter(|&(of, ..)| of == style)
@@ -844,10 +845,9 @@ mod tests {
                 }
                 let takes: Vec<Take> = group.into_iter().map(|(_, take)| take).collect();
                 assert_eq!(takes.iter().map(Take::name).collect::<Vec<_>>(), songs);
-                let few: Vec<&str> = (parts.iter())
-                    .flat_map(|&(part, _)| short(&takes, part))
-                    .collect();
-                assert_eq!(few, FEW_SONGS, "{name}'s: if you meant that, list it");
+                for (part, _) in parts {
+                    few.extend(short(&takes, part).into_iter().map(|on| (*name, on)));
+                }
                 continue;
             }
             for (part @ (part_name, ..), rooms) in parts {
@@ -864,6 +864,10 @@ mod tests {
                 );
             }
         }
+        assert_eq!(
+            few, FEW_SONGS,
+            "if you meant that, list what few songs play"
+        );
         for takes in judged_in_sweeps() {
             let setting = takes[0].setting;
             // the whole library again, whose floors its style's group holds
