@@ -995,7 +995,7 @@ mod tests {
 
     /// What [`partial_db`] reads of a partial that starts at `level` and falls
     /// at `rate`.
-    fn set_db(level: f32, rate: f32, from_s: f32) -> f64 {
+    fn want_partial_db(level: f32, rate: f32, from_s: f32) -> f64 {
         let fall: Vec<f64> = (onset(from_s, SAMPLE_RATE)..onset(from_s + WINDOW_S, SAMPLE_RATE))
             .map(|i| (-f64::from(rate) * i as f64 / f64::from(SAMPLE_RATE)).exp())
             .collect();
@@ -1029,15 +1029,12 @@ mod tests {
             .unwrap()
     }
 
-    /// How far a string's fall may sit from its set rate unheard, as a share
-    /// of it (opinion: how far a plucked string's decay may move unheard is
-    /// what Järveläinen and Tolonen's listening tests measured, J. Audio Eng.
-    /// Soc. 49(11), 2001, listed at
+    /// How far a note's fall may sit from its set rate unheard, as a share of
+    /// it (opinion, for a tine and a bar too: how far a plucked string's decay
+    /// may move unheard is what Järveläinen and Tolonen's listening tests
+    /// measured, J. Audio Eng. Soc. 49(11), 2001, listed at
     /// <https://www.aalto.fi/en/department-of-signal-processing-and-acoustics/perception-of-musical-instrument-sounds>).
     const FALL_HEARD: f64 = 0.25;
-
-    /// What a voice's fall rate of 1 a second, an `e`-fold, is in dB.
-    const DB_PER_NEPER: f64 = 20.0 / std::f64::consts::LN_10;
 
     /// How near a noise burst's energy, over the many [`burst_db`] draws, sits
     /// to its set one: over what its filter's edges and its draws move it
@@ -1061,7 +1058,7 @@ mod tests {
 
     /// What [`burst_db`] reads of unit white noise in the band `(lo, hi)` that
     /// starts at `level` and falls at `rate`.
-    fn set_burst_db(level: f32, rate: f32, (lo, hi): (f32, f32), span_s: f32) -> [f64; 2] {
+    fn want_burst_db(level: f32, rate: f32, (lo, hi): (f32, f32), span_s: f32) -> [f64; 2] {
         let span = samples_at(span_s, SAMPLE_RATE);
         let share = f64::from(2.0 * (hi - lo)) / f64::from(SAMPLE_RATE);
         [0, span].map(|from| {
@@ -1446,11 +1443,11 @@ mod tests {
     fn a_piano_fundamental_sounds_at_its_velocity_whatever_its_key() {
         const NOTES: [u8; 2] = [48, 79];
         const VELS: [f32; 2] = [0.4, 0.9];
-        const WINDOW_S: f32 = 0.1;
+        const DUR_S: f32 = 0.1;
         let level = |midi: u8, vel: f32| {
-            let note = piano_note(midi, WINDOW_S, vel, SAMPLE_RATE);
+            let note = piano_note(midi, DUR_S, vel, SAMPLE_RATE);
             let f = f64::from(midi_freq(f32::from(midi)));
-            10.0 * power(&note, SAMPLE_RATE, f).log10() - 20.0 * f64::from(vel).log10()
+            partial_db(&note, f, 0.0) - 20.0 * f64::from(vel).log10()
         };
         let levels: Vec<(u8, f32, f64)> = (NOTES.iter())
             .flat_map(|&midi| VELS.map(|vel| (midi, vel, level(midi, vel))))
@@ -1573,10 +1570,11 @@ mod tests {
         );
     }
 
-    /// Every partial a voice sums over its fundamental sounds at its set ratio,
-    /// level and fall, both read against the fundamental's, whose attack and
-    /// fan it shares: one off its pitch, or that never falls, leaves the
-    /// note's peak and its level where they were.
+    /// Every partial the EP, the pluck, the kalimba, the vibraphone and a pad's
+    /// chord sum over the fundamental sounds at its set ratio, level and fall,
+    /// both read against the fundamental's, whose attack and fan it shares: one
+    /// off its pitch, or that never falls, leaves the note's peak and its level
+    /// where they were.
     #[test]
     fn a_voices_partials_ring_as_they_are_set() {
         const VEL: f32 = 0.6;
@@ -1585,21 +1583,23 @@ mod tests {
         let mut off = Vec::new();
         // `note`'s partials, each `(ratio, level, rate)`, over a fundamental
         // falling at `fall`
-        let mut ring = |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)]| {
-            let f = f64::from(midi_freq(midi));
-            for &(ratio, level, rate) in partials {
-                for from in FROM_S {
-                    let want = set_db(level, rate, from) - set_db(1.0, fall, from);
-                    let got =
-                        partial_db(note, f64::from(ratio) * f, from) - partial_db(note, f, from);
-                    if (got - want).abs() > AUDIBLE_STEP_DB {
-                        off.push(format!(
-                            "{name}'s {ratio}, {from} s in: {got:.1} dB, set to {want:.1}"
-                        ));
+        let mut check =
+            |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)]| {
+                let f = f64::from(midi_freq(midi));
+                for &(ratio, level, rate) in partials {
+                    for from in FROM_S {
+                        let want =
+                            want_partial_db(level, rate, from) - want_partial_db(1.0, fall, from);
+                        let got = partial_db(note, f64::from(ratio) * f, from)
+                            - partial_db(note, f, from);
+                        if (got - want).abs() > AUDIBLE_STEP_DB {
+                            off.push(format!(
+                                "{name}'s {ratio}, {from} s in: {got:.1} dB, set to {want:.1}"
+                            ));
+                        }
                     }
                 }
-            }
-        };
+            };
         // a note at its voice's reference, where its fall is the set one
         let play = |instrument: Instrument, midi: f32, vel| {
             instrument.voice()(midi as u8, 0.5, vel, SAMPLE_RATE)
@@ -1610,7 +1610,7 @@ mod tests {
 
         const A4: f32 = 69.0;
         let h2 = EP_VEL_H2_BASE + EP_VEL_H2_GAIN * VEL * VEL;
-        ring(
+        check(
             "the EP",
             &play(Instrument::EpVel, A4, VEL),
             A4,
@@ -1623,7 +1623,7 @@ mod tests {
         let vel = mid_breath(PLUCK_BREATH_MIX);
         let fall = PLUCK_DECAY * (PLUCK_BREATH_BASE + PLUCK_BREATH_SPAN / 2.0);
         let h2 = PLUCK_H2_BASE + PLUCK_H2_VEL * vel;
-        ring(
+        check(
             "the pluck",
             &play(Instrument::Pluck, PLUCK_REF_MIDI, vel),
             PLUCK_REF_MIDI,
@@ -1637,7 +1637,7 @@ mod tests {
         let vel = mid_breath(KALIMBA_BREATH_MIX);
         let fall = KALIMBA_DECAY * (KALIMBA_BREATH_BASE + KALIMBA_BREATH_SPAN / 2.0);
         let h2_rate = fall * KALIMBA_H2_DECAY_K + KALIMBA_H2_DECAY_ADD;
-        ring(
+        check(
             "the kalimba",
             &play(Instrument::Kalimba, KALIMBA_REF_MIDI, vel),
             KALIMBA_REF_MIDI,
@@ -1649,7 +1649,7 @@ mod tests {
         );
         let h2 = VIBE_H2_BASE + VIBE_H2_VEL * VEL;
         let h2_rate = VIBE_DECAY * VIBE_H2_DECAY_K + VIBE_H2_DECAY_ADD;
-        ring(
+        check(
             "the vibraphone",
             &play(Instrument::Vibraphone, VIBE_REF_MIDI, VEL),
             VIBE_REF_MIDI,
@@ -1661,7 +1661,7 @@ mod tests {
         );
         for style in crate::style::STYLES {
             let tone = style.sound.chord;
-            ring(
+            check(
                 &format!("{style:?}'s chord"),
                 &chord(tone, &[A4 as u8; 4], 1.0, SAMPLE_RATE),
                 A4,
@@ -1703,20 +1703,21 @@ mod tests {
                 VIBE_DECAY,
             ),
         ] {
-            let want = DB_PER_NEPER * f64::from(decay);
-            let want_up = f64::from(1.0 + 12.0 * pitch_k);
+            let want = want_partial_db(1.0, decay, 0.0) - want_partial_db(1.0, decay, 1.0);
+            let want_up = 1.0 + 12.0 * pitch_k;
             for vel in VELS {
-                let read = |midi: f32| {
+                let read = |midi: f32, decay: f32| {
                     let f = f64::from(midi_freq(midi));
                     let note = instrument.voice()(midi as u8, SPAN_S.1, vel, SAMPLE_RATE);
-                    let start = partial_db(&note, f, 0.0) - 20.0 * f64::from(vel).log10();
+                    let start = partial_db(&note, f, 0.0) - want_partial_db(vel, decay, 0.0);
                     (start, -fall_db_s(&note, f, SPAN_S))
                 };
-                let ((start, fall), (start_up, fall_up)) = (read(midi), read(midi + 12.0));
+                let ((start, fall), (start_up, fall_up)) =
+                    (read(midi, decay), read(midi + 12.0, decay * want_up));
                 let up = fall_up / fall;
                 if start.abs().max(start_up.abs()) > AUDIBLE_STEP_DB
                     || (fall / want - 1.0).abs() > FALL_HEARD
-                    || (up / want_up - 1.0).abs() > SHARE_NEAR
+                    || (up / f64::from(want_up) - 1.0).abs() > SHARE_NEAR
                 {
                     off.push(format!(
                         "{instrument:?} at {vel}: {start:+.1} dB re its velocity, {start_up:+.1} \
@@ -1734,23 +1735,25 @@ mod tests {
     #[test]
     fn a_vibraphones_fan_turns_within_its_set_rates() {
         const DUR_S: f32 = 4.0;
-        const READS: u32 = 50;
+        const READS_HZ: u32 = 50;
         const STEP_HZ: f64 = 0.1;
         let f = f64::from(midi_freq(VIBE_REF_MIDI));
         let set = f64::from(VIBE_TREM_BASE_HZ)..f64::from(VIBE_TREM_BASE_HZ + VIBE_TREM_SPAN_HZ);
         for vel in [0.3, 0.5, 0.6, 0.9] {
             let note = vibe_note(VIBE_REF_MIDI as u8, DUR_S, vel, SAMPLE_RATE);
             // the fundamental's level over its set fall, about its mean
-            let mut ripple: Vec<f64> = (0..((DUR_S - WINDOW_S) * READS as f32) as u32)
-                .map(|k| k as f32 / READS as f32)
-                .map(|t| partial_db(&note, f, t) - set_db(1.0, VIBE_DECAY, t))
+            let mut ripple: Vec<f64> = (0..((DUR_S - WINDOW_S) * READS_HZ as f32) as u32)
+                .map(|k| k as f32 / READS_HZ as f32)
+                .map(|t| partial_db(&note, f, t) - want_partial_db(1.0, VIBE_DECAY, t))
                 .collect();
             let mean = ripple.iter().sum::<f64>() / ripple.len() as f64;
             ripple.iter_mut().for_each(|db| *db -= mean);
             let ripple = hann(&ripple);
-            let rate = (1..(f64::from(READS / 2) / STEP_HZ) as u32)
+            let rate = (1..(f64::from(READS_HZ / 2) / STEP_HZ) as u32)
                 .map(|k| f64::from(k) * STEP_HZ)
-                .max_by(|&a, &b| power(&ripple, READS, a).total_cmp(&power(&ripple, READS, b)))
+                .max_by(|&a, &b| {
+                    power(&ripple, READS_HZ, a).total_cmp(&power(&ripple, READS_HZ, b))
+                })
                 .unwrap();
             assert!(
                 rate > set.start - STEP_HZ && rate < set.end + STEP_HZ,
@@ -1776,7 +1779,7 @@ mod tests {
                 strike(&mut buf, set, i as u8, VEL, SAMPLE_RATE);
                 buf
             });
-            let want = set_burst_db(set.level * VEL, set.decay, set.band, half_s);
+            let want = want_burst_db(set.level * VEL, set.decay, set.band, half_s);
             assert!(
                 (got.iter().zip(want)).all(|(got, want)| (got - want).abs() < BURST_NEAR_DB),
                 "the {name} holds {got:.1?} dB over each {half_s} s, set to {want:.1?}"
@@ -1784,10 +1787,10 @@ mod tests {
         }
     }
 
-    /// A pad's chord enters note by note, each note's attack a step longer
-    /// than the last's: a note with no attack enters on a click.
+    /// A pad's chord fades in, each note's attack a step longer than the
+    /// last's: a note with no attack enters on a click.
     #[test]
-    fn a_pads_chord_enters_note_by_note() {
+    fn a_pads_chord_fades_in_each_note_slower_than_the_last() {
         // no two of their first three harmonics sound within a window's reach
         const CHORD: [u8; 4] = [57, 62, 66, 71];
         for style in crate::style::STYLES {
@@ -2033,12 +2036,13 @@ mod tests {
         let mut hit = vec![1.0f32; 2 * len];
         choke(&mut hit, SAMPLE_RATE);
         assert!(hit[..len].iter().all(|&v| v == 1.0), "faded before its end");
+        // f32's rounding of the cosine (opinion)
+        const ROUNDING: f32 = 1e-6;
         let steepest = std::f32::consts::FRAC_PI_2 / len as f32;
         for (i, two) in hit.windows(2).enumerate() {
             let step = two[0] - two[1];
-            // f32's rounding (opinion)
             assert!(
-                (-1e-6..steepest + 1e-6).contains(&step),
+                (-ROUNDING..steepest + ROUNDING).contains(&step),
                 "a step of {step} at {i}"
             );
         }
@@ -2070,7 +2074,7 @@ mod tests {
             let level = gain_of_db(f64::from(mode.db)) as f32 * body.level;
             for from in [FROM_S, FROM_S + WINDOW_S] {
                 let got = partial_db(&hit, hz, from);
-                let want = set_db(level, mode.rate * body.pace, from);
+                let want = want_partial_db(level, mode.rate * body.pace, from);
                 assert!(
                     (got - want).abs() < AUDIBLE_STEP_DB,
                     "the {hz:.0} Hz mode, {from} s in: {got:.1} dB, set to {want:.1}"
@@ -2234,7 +2238,7 @@ mod tests {
         });
         // two clicks, each its own noise, add in power
         let level = KICK_CLICK_LEVEL * std::f32::consts::SQRT_2;
-        let want = set_burst_db(level, KICK_CLICK_RATE, (0.0, KICK_CLICK_HZ), SPAN_S);
+        let want = want_burst_db(level, KICK_CLICK_RATE, (0.0, KICK_CLICK_HZ), SPAN_S);
         assert!(
             (got.iter().zip(want)).all(|(got, want)| (got - want).abs() < BURST_NEAR_DB),
             "a click holds {got:.1?} dB over each {SPAN_S} s, set to {want:.1?}"
