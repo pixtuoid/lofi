@@ -536,8 +536,8 @@ impl Kit {
     };
 }
 
-#[cfg(test)]
 impl<T: Copy> Kit<T> {
+    /// Its factors, as a written song's file lists them.
     pub(crate) fn factors(self) -> [T; 5] {
         [
             self.kick_fall,
@@ -983,34 +983,51 @@ fn melody(
     out
 }
 
-/// The comp's swing, and a written lead's, as [`swing_delay`] reads it: the
-/// median of hiphop's tracks' comps, apart from the drums', since over those
-/// tracks the two show no link, and sleep's are too few to tell
-/// (LOFI-BIBLE §2).
-const SWING_COMP: f32 = 0.53;
-
-/// The delay of a pair's second note at swing `s`: the BIBLE's
-/// `(s − 0.5) × 8th`, which it gives for a 16th pair. An eighth pair spans a
-/// quarter, so an off-eighth delayed by this sits at `0.5 + (s − 0.5) / 2` of
-/// its pair.
-fn swing_delay(s: f32, eighth_s: f32) -> f32 {
-    (s - 0.5) * eighth_s
+/// Which notes of a pair fall late, and where in its pair the second falls: the
+/// share of it the first takes, which Roger Linn's drum machines count in
+/// percent, 50 straight and 66 a triplet's
+/// (<https://www.attackmagazine.com/features/interview/roger-linn-swing-groove-magic-mpc-timing/>).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Swing {
+    Straight,
+    /// Each off-eighth at this share of its beat, and each odd 16th still
+    /// halfway between its neighbours.
+    Eighths(f32),
+    /// Each odd 16th at this share of its eighth.
+    Sixteenths(f32),
 }
+
+impl Swing {
+    /// How late the second of a pair falls.
+    fn delay_s(self, beat_s: f32) -> f32 {
+        match self {
+            Self::Straight => 0.0,
+            Self::Eighths(at) => (at - 0.5) * beat_s,
+            Self::Sixteenths(at) => (at - 0.5) * beat_s / 2.0,
+        }
+    }
+
+    /// When 16th `step` falls.
+    fn at(self, step: usize, beat_s: f32) -> f32 {
+        // how much of the delay each 16th of a beat takes
+        let shares: [f32; STEPS_PER_BEAT] = match self {
+            Self::Straight => [0.0; STEPS_PER_BEAT],
+            Self::Eighths(_) => [0.0, 0.5, 1.0, 0.5],
+            Self::Sixteenths(_) => [0.0, 1.0, 0.0, 1.0],
+        };
+        let late = shares[step % STEPS_PER_BEAT] * self.delay_s(beat_s);
+        step as f32 * SIXTEENTH_BEATS * beat_s + late
+    }
+}
+
+/// The comp's swing, and a written lead's: the median of hiphop's tracks'
+/// comps, apart from the drums', since over those tracks the two show no link,
+/// and sleep's are too few to tell (LOFI-BIBLE §2).
+const SWING_COMP: Swing = Swing::Eighths(0.515);
 
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
 const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
-
-/// How much of the off-eighth's swing each 16th of a beat takes, so an odd
-/// one stays halfway between its neighbours.
-const SWING_SHARE: [f32; STEPS_PER_BEAT] = [0.0, 0.5, 1.0, 0.5];
-
-/// When 16th `step` falls at swing `s`.
-fn swung_at(step: usize, s: f32, beat_s: f32) -> f32 {
-    let sixteenth = beat_s * SIXTEENTH_BEATS;
-    let delay = swing_delay(s, STEPS_PER_EIGHTH as f32 * sixteenth);
-    step as f32 * sixteenth + SWING_SHARE[step % STEPS_PER_BEAT] * delay
-}
 
 /// The comp's lag behind the grid, its roll from one voice to the next, both in
 /// seconds, and a rolled voice's softer velocity.
@@ -1027,9 +1044,9 @@ const ROLLED_SOFTER: f32 = 0.9;
 /// When a comp stroke set on the grid at `at` sounds: a pair's second
 /// `swung` late by the comp's swing, and every stroke late by a drawn
 /// [`COMP_LAG`].
-fn comp_onset(rng: &mut NoiseStream, at: f32, swung: bool, eighth_s: f32) -> f32 {
+fn comp_onset(rng: &mut NoiseStream, at: f32, swung: bool, beat_s: f32) -> f32 {
     let swing = if swung {
-        swing_delay(SWING_COMP, eighth_s)
+        SWING_COMP.delay_s(beat_s)
     } else {
         0.0
     };
@@ -1098,7 +1115,6 @@ impl KeysPart {
     /// The part over each of the loop's chords.
     fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
         let sixteenth = beat_s * SIXTEENTH_BEATS;
-        let eighth = 2.0 * sixteenth;
         let density = match self.density {
             Density::Drawn(spread) => spread.draw(rng),
             Density::Fixed(p) => p,
@@ -1110,7 +1126,7 @@ impl KeysPart {
                     continue;
                 }
                 let off_beat = !step.is_multiple_of(STEPS_PER_BEAT);
-                let at = comp_onset(rng, step as f32 * sixteenth, off_beat, eighth);
+                let at = comp_onset(rng, step as f32 * sixteenth, off_beat, beat_s);
                 match self.voicing {
                     Voicing::Shell => {
                         let (third, mut upper) = chord.shell();

@@ -26,6 +26,16 @@ const MIDDLE_TOUCH: i8 = 3;
 /// another (opinion).
 const RESTS_AFTER: usize = STATEMENT_BARS;
 
+/// A strike of `drum` on a sheet.
+fn mark(drum: DrumKind) -> &'static str {
+    match drum {
+        DrumKind::Kick => "K",
+        DrumKind::Snare => "S",
+        DrumKind::Hat => "x",
+        DrumKind::OpenHat => "o",
+    }
+}
+
 /// A sheet's row of `part`.
 fn row(part: &str, what: &str) -> String {
     format!("  {part:<6} {what}")
@@ -168,20 +178,9 @@ impl WrittenSong {
         }
 
         let first = (bar - 1) * SIXTEENTHS_PER_BAR;
-        let drums: [(WrittenPart, &[(DrumKind, &str)]); 3] = [
-            (
-                WrittenPart::Hat,
-                &[(DrumKind::Hat, "x"), (DrumKind::OpenHat, "o")],
-            ),
-            (WrittenPart::Snare, &[(DrumKind::Snare, "S")]),
-            (WrittenPart::Kick, &[(DrumKind::Kick, "K")]),
-        ];
-        let drums = drums.map(|(part, marks)| {
-            let cells: Cells = array::from_fn(|step| {
-                let struck = |kind| self.hits.contains(&(first + step, kind));
-                let mark = marks.iter().find(|&&(kind, _)| struck(kind));
-                mark.map(|&(_, mark)| mark.to_owned())
-            });
+        let drums = WrittenPart::drums().map(|(part, drum)| {
+            let struck = |step| self.hits.contains(&(first + step, drum));
+            let cells: Cells = array::from_fn(|step| struck(step).then(|| mark(drum).to_owned()));
             (part.name(), cells)
         });
         let parts = [
@@ -206,7 +205,8 @@ impl WrittenSong {
             });
             (part.name(), cells)
         });
-        let rows: Vec<(&str, Cells)> = (drums.into_iter().chain(parts))
+        let rows: Vec<(&str, Cells)> = drums
+            .chain(parts)
             .filter(|(_, cells)| cells.iter().any(Option::is_some))
             .collect();
         lines.extend(grid(&rows));
@@ -289,18 +289,19 @@ mod tests {
                 "",
                 "bar 3   0 F#m | 8 Dmaj7",
                 "  pad    C#3/F#3/A3 | D3/F#3/A3/C#4",
-                "  hat    x                  . x .     | x . x    . | x . x           . | x .    x .",
-                "  snare  .                  . . .     | S . .    . | . . .           . | S .    . .",
                 "  kick   K                  . . .     | . . .    . | . . K           . | . .    . .",
+                "  snare  .                  . . .     | S . .    . | . . .           . | S .    . .",
+                "  hat    x                  . x .     | x . x    . | x . x           . | x .    x .",
                 "  bass   F#1:3              - - -     | - - .    . | . . D2:3        - | - -    . .",
                 "  comp   F#2/C#3/A3:3/C#4:3 - - -     | - - -    - | - . D3/F#3/A3:4 - | - -    - -",
                 "  lead   C#5:3              - - C#5:2 | - - E5:5 - | - - -           - | . B4:3 - -",
                 "",
                 "bar 4   0 E",
                 "  pad    E3/G#3/B3",
-                "  hat    x           x x    x | x x x    x | x x x    x | x x o x",
-                "  snare  .           . .    . | S . .    . | . . .    . | S . . .",
                 "  kick   K           . .    . | . . .    K | . . K    . | . . . .",
+                "  snare  .           . .    . | S . .    . | . . .    . | S . . .",
+                "  hat    x           x x    x | x x x    x | x x x    x | x x . x",
+                "  open   .           . .    . | . . .    . | . . .    . | . . o .",
                 "  bass   F#1:3       - -    - | - - .    . | . . D2:3 - | - - . .",
                 "  comp   E3/G#3/B3:3 - -    - | - - B3:3 - | - - -    - | - - - -",
                 "  lead   -           - A4:1 - | - - -    - | . . .    . | . . . .",

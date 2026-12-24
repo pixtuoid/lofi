@@ -68,7 +68,7 @@ fn header(score: &Score, form: &Form, groove: &Groove) -> Vec<String> {
     };
     let mut lines = vec![
         format!("tempo {}", score.bpm),
-        format!("swing {}", hundredths(groove.touch.swing)),
+        format!("swing {}", groove.touch.swing),
         format!("lead {}", score.lead_instrument_name()),
         format!("comp {}", score.comp_instrument_name()),
     ];
@@ -96,16 +96,10 @@ fn header(score: &Score, form: &Form, groove: &Groove) -> Vec<String> {
 
 /// The drums, bar by bar where the song plays them.
 fn beat(form: &Form, groove: &Groove) -> Vec<String> {
-    let kinds: [(WrittenPart, &[DrumKind]); 4] = [
-        (WrittenPart::Hat, &[DrumKind::Hat, DrumKind::OpenHat]),
-        (WrittenPart::Open, &[DrumKind::OpenHat]),
-        (WrittenPart::Snare, &[DrumKind::Snare]),
-        (WrittenPart::Kick, &[DrumKind::Kick]),
-    ];
-    let part = |(part, kinds): (WrittenPart, &[DrumKind])| {
+    let part = |(part, drum): (WrittenPart, DrumKind)| {
         let struck = |bar: usize| {
             let strikes = |&step: &usize| {
-                (groove.strikes(loop_bar(form, bar), step)).any(|kind| kinds.contains(&kind))
+                (groove.strikes(loop_bar(form, bar), step)).any(|kind| kind == drum)
             };
             let steps: Vec<String> = (0..SIXTEENTHS_PER_BAR)
                 .filter(strikes)
@@ -116,7 +110,7 @@ fn beat(form: &Form, groove: &Groove) -> Vec<String> {
         };
         written(part, (0..form.bars()).map(struck))
     };
-    kinds.into_iter().flat_map(part).collect()
+    WrittenPart::drums().flat_map(part).collect()
 }
 
 /// Who plays when, a comment for each part the song has.
@@ -180,6 +174,7 @@ fn written(part: WrittenPart, bars: impl Iterator<Item = Option<String>>) -> Vec
 
 #[cfg(test)]
 mod tests {
+    use super::super::Swing;
     use super::super::harmony::MINOR_THIRD;
     use super::super::song::{WrittenSong, key_note};
     use super::*;
@@ -276,7 +271,17 @@ mod tests {
                 assert_eq!(song.form.intro_edge(), form.intro_edge());
                 assert_eq!(song.form.outro_edge(), form.outro_edge());
                 let near = |a: f32, b: f32, by: f32| (a - b).abs() <= by / 2.0 + 1e-4;
-                assert!(near(song.touch.swing, groove.touch.swing, 0.01));
+                let first = |swing| match swing {
+                    Swing::Straight => 0.5,
+                    Swing::Eighths(first) => first,
+                    Swing::Sixteenths(_) => panic!("no style draws one"),
+                };
+                assert!(near(
+                    first(song.touch.swing),
+                    first(groove.touch.swing),
+                    0.001
+                ));
+                assert_eq!(song.undrawn().collect::<Vec<_>>(), [""; 0], "{seed}");
                 assert!(near(song.touch.kick_lag, groove.touch.kick_lag, 0.001));
                 for (read, drawn) in song.touch.hat_gains.iter().zip(groove.touch.hat_gains) {
                     assert!(near(*read, drawn, 0.01 * style.writing.drums.snare_gain));
