@@ -176,10 +176,17 @@ fn working_room(start: u64) -> Tier {
 /// listener can judge, which no closed-form test pins.
 const JUDGE_SWEEPS: [Sweep; 2] = [Sweep::Twilight, Sweep::Rain];
 
-/// The loudest gated level at which every lane's solo take, both styles and
+/// The loudest gated level at which each of `lane`'s solo takes, both styles and
 /// the seeds `lofi_measure --pins` reads it over, keeps its peak under full
-/// scale, rounded down.
-pub const SOLO_SAFE_LUFS: f64 = -33.6;
+/// scale, rounded down. The instruments share the lowest of theirs; the
+/// crackle's few loudest pops stand so far over the rest that its own would
+/// play an instrument too soft to judge.
+pub fn solo_safe_lufs(lane: Lane) -> f64 {
+    match lane {
+        Lane::Pad | Lane::Sparkle | Lane::Comp | Lane::Drums | Lane::Bass => -16.9,
+        Lane::Texture => -42.8,
+    }
+}
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a run that plays on, it ends mid-waveform, and a click there could

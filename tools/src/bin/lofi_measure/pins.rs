@@ -1,12 +1,12 @@
 //! The constants the source pins to a run's measurement, measured again: the
-//! solo's safe level and the plate's sends, each printed beside the value the
+//! solos' safe levels and the plate's sends, each printed beside the value the
 //! source holds. A sound change moves them.
 
 use std::ops::Range;
 
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{self, Lane, STYLES, median};
-use pixtuoid_lofi_tools::batch::{Batch, SOLO_SAFE_LUFS};
+use pixtuoid_lofi_tools::batch::{Batch, solo_safe_lufs};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 
 use crate::frames_lufs;
@@ -17,31 +17,34 @@ pub(crate) fn print() {
     plate();
 }
 
-/// The seeds [`SOLO_SAFE_LUFS`] is read over, each seed's first song.
+/// The seeds [`solo_safe_lufs`] is read over, each seed's first song.
 const SOLO_SEEDS: Range<u64> = 0..24;
 
-/// [`SOLO_SAFE_LUFS`]: the quietest of every solo take's safe level, both
+/// [`solo_safe_lufs`]: the quietest of each lane's solo takes' safe levels, both
 /// styles and [`SOLO_SEEDS`], as `lofi_audition --solo` renders them.
 fn solo() {
-    let mut safest: Option<(f64, String)> = None;
+    let mut safest = [const { (f64::INFINITY, String::new()) }; Lane::ALL.len()];
     for (style, _) in STYLES {
         let batch = Batch::from_flags(&["--style", style]).expect("a solo's flags parse");
         let safe: Vec<_> = (SOLO_SEEDS.into_par_iter())
             .map(|seed| batch.solos(seed).map(|take| safe_lufs(&take)))
             .collect();
         for (seed, lanes) in SOLO_SEEDS.zip(safe) {
-            for (lane, safe) in Lane::NAMES.into_iter().zip(lanes) {
-                if safest.as_ref().is_none_or(|&(s, _)| safe < s) {
-                    safest = Some((safe, format!("{style} {lane}, seed {seed}")));
+            for (least, safe) in safest.iter_mut().zip(lanes) {
+                if safe < least.0 {
+                    *least = (safe, format!("{style}, seed {seed}"));
                 }
             }
         }
     }
-    let (safe, take) = safest.expect("a solo take");
-    println!(
-        "SOLO_SAFE_LUFS: {:.1}, // held {SOLO_SAFE_LUFS:.1}; the loudest safe solo reads {safe:.2} ({take})",
-        (safe * 10.0).floor() / 10.0
-    );
+    println!("// solo_safe_lufs, the instruments' the lowest of theirs");
+    for (lane, (safe, take)) in Lane::ALL.into_iter().zip(safest) {
+        println!(
+            "Lane::{lane:?} => {:.1}, // held {:.1}; its loudest safe solo reads {safe:.2} ({take})",
+            (safe * 10.0).floor() / 10.0,
+            solo_safe_lufs(lane)
+        );
+    }
 }
 
 /// The gated level at which `take` peaks at full scale, read there: a gain
