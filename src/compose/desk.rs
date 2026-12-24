@@ -276,7 +276,7 @@ impl WrittenSong {
     /// Notes a semitone apart, or one and up to two octaves, that sound
     /// together, but two of the pad's: a writer means each or mends it.
     pub fn clashes(&self) -> Vec<String> {
-        let loud = (CLASHES_FOR_S / self.sixteenth_s()) as usize;
+        let loud = (CLASHES_FOR_S / self.sixteenth_s()).round() as usize;
         let mut notes = self.heard();
         for note in &mut notes {
             // the pad and the bass hold their notes up
@@ -755,6 +755,19 @@ mod tests {
         // the bass's E1 is three octaves and a semitone under
         let far = song(&[("13 Cb5", "13:3 F4"), ("10:4 D2", "10:6 E1")]).clashes();
         assert!(!far.concat().contains("the bass's"), "{far:#?}");
+        // of the lead's 1.2 loud seconds, .8 of a 16th is left when the comp strikes
+        // at 85 to the minute, and .4 at 80
+        let late = |tempo: &str| {
+            let found = song(&[
+                ("tempo 80", tempo),
+                ("2--:4 A4", "0:12 F5"),
+                ("6 B3", "6 E4"),
+            ]);
+            let what = "bar 4: the comp's E4 on 6 is a semitone from the lead's F5, struck on 0, \
+                        for 1 sixteenth";
+            found.clashes().contains(&what.to_owned())
+        };
+        assert!(late("tempo 85") && !late("tempo 80"));
         // held from bar 3 into the chord of bar 4
         let held = song(&[
             ("13 Cb5", "13:5 F5"),
