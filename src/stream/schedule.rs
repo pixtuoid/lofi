@@ -1804,11 +1804,13 @@ mod tests {
     #[test]
     fn every_onset_a_bar_anticipates_lies_at_or_after_its_latch_frame() {
         let anticipation = samples_at(ANTICIPATION_S, SAMPLE_RATE);
+        let (day, night) = (Controls::default(), Controls::default().with_daylight(0.0));
         let mut early = Vec::new();
         for seed in 0..64 {
-            for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
-                let song = Song::new(seed, 0, c, SAMPLE_RATE);
-                // nearer a bar line than any onset the bar before plays late
+            for (run, c) in [(written(seed), day), (seed.into(), night)] {
+                let song = Song::new(run, 0, c, SAMPLE_RATE);
+                // nearer a bar line than any onset the bar before plays late,
+                // which a library's song may strum or swing up to
                 let window = samples_at(song.score.beat_s() / 8.0, SAMPLE_RATE);
                 for (lane, cues) in Lane::ALL.iter().zip(&song.cues) {
                     for &Cue { at, .. } in &cues.order {
@@ -2238,15 +2240,16 @@ mod tests {
     #[test]
     fn a_song_starts_on_the_bar_its_form_names() {
         let mut inside = 0;
+        // a composed song's pad plays every bar, and a written one starts on its
+        // first
+        let c = Controls::default().with_daylight(0.0);
         for seed in 0..32 {
-            for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
-                let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
-                let first = song.cues[index(Lane::Pad)].order[0];
-                let chord_at = song.score.chords[first.event].at;
-                let bar = (chord_at / song.score.bar_s()).round() as usize;
-                assert_eq!((first.at, bar), (0, form.starts_on()), "seed {seed}");
-                inside += usize::from(form.starts_on() > 0);
-            }
+            let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
+            let first = song.cues[index(Lane::Pad)].order[0];
+            let chord_at = song.score.chords[first.event].at;
+            let bar = (chord_at / song.score.bar_s()).round() as usize;
+            assert_eq!((first.at, bar), (0, form.starts_on()), "seed {seed}");
+            inside += usize::from(form.starts_on() > 0);
         }
         assert!(inside > 0, "no song starts inside its loop");
     }
