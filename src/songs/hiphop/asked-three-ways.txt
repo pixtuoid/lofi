@@ -34,7 +34,7 @@ kick 9: 0 9 10
 kick 10: 0 3 9 10
 kick 11-40 = 9
 
-// first time: each ask a step higher, and home
+// first time: each ask ends a step higher, and home
 lead 17: 2-:2 E5 | 4:2 F#5 | 6+:7 G#5
 lead 18: 3:3 F#5 | 6-:5 D#5
 lead 19: 2-:2 E5 | 4:2 F#5 | 6+:7 A5
@@ -97,6 +97,7 @@ comp 25: 0:9 A2 E3 C#4 | 10:6 A3
 comp 26: 0-:8 G#2 F#3 B3 | 10+:2 D#4 | 12:2 C#4 | 14:2 B3
 comp 27: 0-:8 F#2 E3 A3 | 10+:2 C#4 | 12:2 B3 | 14:2 A3
 comp 28: 0-:8 C#3 E3 G#3 | 10:2 B3 | 12:2 C#4 | 14+:2 D#4
+
 comp 29: 0:8 C#3 E3 B3
 comp 30: 0-:7 D#3 F#3 B3 | 12:2 C#4 | 14:2 B3
 comp 31: 0-:7 C#3 E3 A3 | 10:2 C#4 | 12:2 B3 | 14-:2 A3

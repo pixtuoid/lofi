@@ -97,6 +97,7 @@ comp 29: 0:6 Bb3 D4 F4 | 6:2 G4 | 8+:7 Bb3 D4 Bb4
 comp 30: 0:7 Bb3 Eb4 G4 | 8-:6 Bb3 F4
 comp 31: 0:9 G3 C4 Eb4 | 12-:2 C4 | 14:2 C4
 comp 32: 0:6 F3 Bb3 D4 | 8:2 F4 | 10:2 F4 | 12-:4 F3 Bb3 D4
+
 comp 33: 0:7 F3 Bb3 D4
 comp 34: 0:5 G3 Bb3 Eb4 | 12:2 Bb4 | 14:2 G4
 comp 35: 0:4 G3 C4 Eb4 | 8:3 Bb3 Eb4 G4

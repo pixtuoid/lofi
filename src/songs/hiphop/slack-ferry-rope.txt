@@ -48,7 +48,7 @@ lead 9 = 1
 lead 10 = 2
 lead 11: 8+:3 D5 | 11-:1 C5 | 12:5 G4
 lead 12: 3-:1 G4 | 4:4 A4 | 8+:6 C5
-// the guitar's bar
+// the lead leaves a bar to the guitar
 lead 14: 2+:5 F5 | 8+:2 F5 | 10:1 D5 | 11-:1 C5 | 12:4 C5
 lead 15 = 1
 lead 16: 2:5 D5 | 8:3 A4 | 11-:1 F4 | 12-:4 F4

@@ -42,7 +42,7 @@ kick 13-24 = 9
 kick 29-40 = 13
 kick 41-56 = 37
 
-// ---- intro: the guitar alone has the knock, and opens it a little wider each time
+// ---- intro: the guitar alone has the knock, and opens it, then a little wider
 comp 1: 0 Db3 Ab3 Db4 | 4:2 F4 | 6-:1 F4 | 7:8 Ab4
 comp 2: 0:10 Ab2 Eb3 C4 | 10:4 Eb4 | 14-:2 C4
 comp 3: 0 Bb2 F3 Db4 | 4:2 F4 | 6-:1 F4 | 7+:7 Bb4 | 14-:2 Ab4

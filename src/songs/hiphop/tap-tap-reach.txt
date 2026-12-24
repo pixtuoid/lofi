@@ -78,7 +78,7 @@ bass 14: 0 E1 | 14- G#1
 bass 15: 0 F#1 | 10 C#2
 bass 16: 0+ D2 | 12 E2
 
-// ---- second time: the taps come early, the reach is a fifth;
+// ---- second time: the taps come early, and the last reach is a fifth;
 // the guitar stays put, off the 1 under the lead and on it where it answers
 lead 17: 0:3 C#5 | 3+:8 E5
 lead 18: 13-:3 C#5
