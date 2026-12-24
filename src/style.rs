@@ -328,14 +328,14 @@ pub(crate) static SLEEP: Style = Style {
             drive: DRIVE,
             gains: Gains {
                 into_tape: 1.1510,
-                out: 0.5543,
+                out: 0.4403,
             },
         },
         comp: Recipe {
             cutoff_hz: 2000.0,
             gains: Gains {
-                // back with the pad, which covers its notes
-                // (`no_note_of_sleeps_comp_lifts_its_mix`)
+                // back with the pad, as the lead is: each covers the others'
+                // notes (`no_note_lifts_sleeps_mix`)
                 out: 0.5652,
                 ..COMP.gains
             },

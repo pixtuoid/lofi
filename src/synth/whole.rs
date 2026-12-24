@@ -567,8 +567,8 @@ mod tests {
             (Lane::Drums, None, -7.5),
             (Lane::Texture, None, -33.2),
             (Lane::Bass, None, -11.2),
-            (Lane::Sparkle, Some(Instrument::Vibraphone), -11.8),
-            (Lane::Sparkle, Some(Instrument::EpVel), -14.3),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
+            (Lane::Sparkle, Some(Instrument::EpVel), -16.3),
             (Lane::Comp, Some(Instrument::EpVel), -18.0),
         ];
         let mut off = Vec::new();

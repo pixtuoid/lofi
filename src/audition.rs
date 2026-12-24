@@ -358,17 +358,18 @@ mod tests {
         assert_eq!(stems.plate()[late], heard(2.0));
     }
 
-    /// No note of sleep's comp lifts the whole of its mix, as the owner heard
-    /// one do: what covers the comp's notes is the rest of the mix, so another
-    /// lane turned down brings them out as surely as the comp turned up.
+    /// No note of sleep's comp or lead lifts the whole of its mix, as the owner
+    /// heard one do: what covers a note is the rest of the mix, so another lane
+    /// turned down brings it out as surely as its own turned up.
     #[test]
-    fn no_note_of_sleeps_comp_lifts_its_mix() {
-        const SONGS: u64 = 6;
-        // what counts as lifted, in dB: by the comp, and over the song's median
+    fn no_note_lifts_sleeps_mix() {
+        const SONGS: u64 = 4;
+        // what counts as lifted, in dB: by the note's lane, and over the song's
+        // median
         const LIFTED_DB: f64 = 3.0;
-        // the owner heard it where 1.6% of these windows were lifted, and no
-        // longer where 0.14% were (the PR that added this holds the readings)
-        const MOST: f64 = 0.002;
+        // the owner heard it where 0.74% of these windows were lifted, and no
+        // longer where 0.05% were (the PR that added this holds the readings)
+        const MOST: f64 = 0.0015;
         let sr = SAMPLE_RATE as usize;
         let (window, step) = (sr / 5, sr / 50);
         let levels = |x: &[f32]| -> Vec<f64> {
@@ -385,36 +386,40 @@ mod tests {
                 .collect()
         };
         let night = Controls::default().with_daylight(0.0);
+        // the comp is silent in the empty room, and the lead least covered
+        let [empty, moderate, _] = TIER_INTENSITIES;
         let (mut lifted, mut windows) = (0, 0);
-        for seed in 0..SONGS {
+        for (seed, room) in (0..SONGS).flat_map(|seed| [(seed, empty), (seed, moderate)]) {
             let mut stems = Stems::default();
             stems.render(
-                &mut Performance::new(seed, night),
+                &mut Performance::new(seed, night.with_intensity(room)),
                 &mut vec![Frame::default(); 80 * sr],
             );
             // past the intro, which the comp may sit out
             let from = 20 * sr;
-            let mut rest = stems.plate()[from..].to_vec();
-            let mut mix = rest.clone();
-            for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
-                for (i, &x) in stem[from..].iter().enumerate() {
-                    mix[i] += x;
-                    if lane != Lane::Comp {
-                        rest[i] += x;
-                    }
+            let mut mix = stems.plate()[from..].to_vec();
+            for stem in stems.lanes() {
+                for (sum, x) in mix.iter_mut().zip(&stem[from..]) {
+                    *sum += x;
                 }
             }
-            let (mix, rest) = (levels(&mix), levels(&rest));
-            let over = median(mix.clone()) + LIFTED_DB;
-            lifted += (mix.iter().zip(&rest))
-                .filter(|&(&mix, &rest)| mix >= over && mix - rest >= LIFTED_DB)
-                .count();
-            windows += mix.len();
+            let level = levels(&mix);
+            let over = median(level.clone()) + LIFTED_DB;
+            for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
+                if !matches!(lane, Lane::Comp | Lane::Sparkle) {
+                    continue;
+                }
+                let rest: Vec<f32> = mix.iter().zip(&stem[from..]).map(|(m, x)| m - x).collect();
+                lifted += (level.iter().zip(levels(&rest)))
+                    .filter(|&(&mix, rest)| mix >= over && mix - rest >= LIFTED_DB)
+                    .count();
+            }
+            windows += level.len();
         }
         let share = lifted as f64 / windows as f64;
         assert!(
             share <= MOST,
-            "sleep's comp lifts its mix in {:.2}% of windows",
+            "a note lifts sleep's mix in {:.2}% of windows",
             100.0 * share
         );
     }
