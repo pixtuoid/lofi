@@ -39,7 +39,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "judge"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from record import RECORD, judged_pairs
-from takestore import held
 from validate_batch import NAME, Invalid, take_of, validate
 from verdict import tail_p
 
@@ -226,8 +225,7 @@ def listen(args):
         stage = Path(tempfile.mkdtemp(prefix=f".{args.out.name}.", dir=args.out.parent))
         try:
             try:
-                with held():
-                    pairs = planned(args.dir, stage, args.pairs, random.SystemRandom(), beside(args.out, batch))
+                pairs = planned(args.dir, stage, args.pairs, random.SystemRandom(), beside(args.out, batch))
             except Invalid as e:
                 sys.exit(f"invalid batch: {e}")
             if not pairs:

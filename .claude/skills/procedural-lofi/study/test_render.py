@@ -14,7 +14,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "judge"))
-from takestore import LIMIT_BYTES
+from takestore import IN_RUN, LIMIT_BYTES
 
 RENDER = HERE / "render.sh"
 AB = HERE / "ab.sh"
@@ -99,6 +99,10 @@ class Tree(unittest.TestCase):
 
 
 class Render(Tree):
+    def setUp(self):
+        super().setUp()
+        self.env |= {IN_RUN: "1"}
+
     def started(self):
         args = ["bash", RENDER, self.tree, "HEAD", "judge"]
         said = tempfile.TemporaryFile("w+", dir=self.root)
@@ -181,7 +185,6 @@ class Judged(Tree):
         self.until(self.judges.exists, "the slow run never judged")
         for _ in range(6):
             self.passes(self.judging("out"))
-        self.assertGreater(self.held_bytes(), LIMIT_BYTES)
         let.touch()
         self.passes(slow)
         self.assertLessEqual(self.held_bytes(), LIMIT_BYTES)

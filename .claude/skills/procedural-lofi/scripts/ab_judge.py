@@ -54,7 +54,6 @@ import contextlib
 import fcntl
 import hashlib
 import json
-import os
 import sys
 from importlib.metadata import version
 from pathlib import Path
@@ -67,6 +66,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 JUDGE = HERE.parent / "judge"
 sys.path[:0] = [str(HERE), str(JUDGE)]
+import takestore
 from corpus import MANIFEST, digest, verified
 from hearing import (
     DIGEST,
@@ -91,13 +91,8 @@ from record import (
     verdict_key,
     written,
 )
-from takestore import ROOT, held
 from validate_batch import NAME, Invalid, take_of, validate
 from verdict import exit_message, judged
-
-# where a take's frames are kept, since a base's come back with every candidate
-# judged against it
-FRAMES = ROOT / "frames"
 
 # the floor every take gets before anything scores it: white noise over both
 # engines' numerical floors, which the embedding hears (6fee79e's gain proof)
@@ -191,7 +186,7 @@ def corpus_file(caches, manifest_sha, lufs):
 def frames_file(x, sr, lufs):
     # all that a take's frames are heard from: the samples the embedding gets,
     # their rate, the level and the hearing
-    return FRAMES / f"{hashlib.sha256(x.tobytes()).hexdigest()}-{key(DIGEST, sr, lufs)}-frames.npy"
+    return takestore.ROOT / "frames" / f"{hashlib.sha256(x.tobytes()).hexdigest()}-{key(DIGEST, sr, lufs)}-frames.npy"
 
 
 def lock_file(caches, manifest_sha):
@@ -258,18 +253,18 @@ class Fad:
 
     def embed(self, x, sr):
         """`x`'s frames of the embedding, at the one level every input shares,
-        as `FRAMES` keeps them, else heard and kept there."""
+        kept, since a base's takes come back with every candidate judged
+        against it."""
         kept = frames_file(x, sr, self.lufs)
-        if not kept.exists():
+        if not takestore.use(kept):
             frames = heard(self.model, x, sr, self.lufs)
 
             def save(partial):
                 with partial.open("wb") as f:
                     np.save(f, frames)
 
-            FRAMES.mkdir(parents=True, exist_ok=True)
+            kept.parent.mkdir(exist_ok=True)
             written(kept, save)
-        os.utime(kept)
         return np.load(kept)
 
     def score_pair(self, base, cand):
@@ -496,5 +491,5 @@ def main():
 
 
 if __name__ == "__main__":
-    with held():
+    with takestore.run():
         main()

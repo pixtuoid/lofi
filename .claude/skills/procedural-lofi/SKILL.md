@@ -219,10 +219,14 @@ judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of eith
 beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
 over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
 judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
-expected, and `agreement` reads each pair's gain alone. Once the store has dropped the batch's takes, the same `ab.sh`
-renders them again and reads the kept verdict:
+expected, and `agreement` reads each pair's gain alone:
 ```bash
 python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
 $J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS
 python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
+```
+DIR's `base` and `cand` are links into the take store. A sitting that says one is no directory needs its takes,
+which the store has dropped, rendered again, at the commit DIR's name gives that side (`ab-BASE-CAND`):
+```bash
+python3 -I $S/judge/takestore.py run $S/study/render.sh TREE COMMIT judge
 ```

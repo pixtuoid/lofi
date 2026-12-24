@@ -7,6 +7,7 @@ import fcntl
 import hashlib
 import io
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -33,6 +34,7 @@ from ab_judge import (
 )
 from hearing import HOLDOUT, corpus_frames, windows
 from record import RECORD, SUMMARY, environment, system
+from takestore import run
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -162,7 +164,8 @@ class KeptFrames(unittest.TestCase):
     def embed(self, x, sr=SR, lufs=LUFS):
         """`x`'s frames, as a judge started anew at `lufs` reads them."""
         with (
-            mock.patch("ab_judge.FRAMES", self.caches / "frames"),
+            mock.patch("takestore.ROOT", self.caches / "takes"),
+            run(),
             mock.patch("ab_judge.clap"),
             mock.patch("ab_judge.verified"),
             mock.patch("ab_judge.digest", return_value="c" * 64),
@@ -176,6 +179,13 @@ class KeptFrames(unittest.TestCase):
         for frames in (self.embed(take(1)), self.embed(take(1))):
             np.testing.assert_array_equal(frames, self.heard[0], strict=True)
         self.assertEqual(len(self.heard), 1)
+
+    def test_a_take_read_is_used_so_the_store_drops_it_last(self):
+        self.embed(take(1))
+        [kept] = (self.caches / "takes" / "frames").iterdir()
+        os.utime(kept, (1, 1))
+        self.embed(take(1))
+        self.assertGreater(kept.stat().st_mtime, 1)
 
     def test_other_samples_or_another_rate_or_level_are_heard(self):
         self.embed(take(1))

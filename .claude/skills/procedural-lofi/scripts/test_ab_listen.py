@@ -204,14 +204,6 @@ class Listening(Batch):
     # so a `listen` that ignores the slot it recorded fails the slot tests
     SEED = 3
 
-    def setUp(self):
-        super().setUp()
-        store = tempfile.TemporaryDirectory()
-        self.addCleanup(store.cleanup)
-        own = mock.patch("takestore.ROOT", Path(store.name))
-        own.start()
-        self.addCleanup(own.stop)
-
     def sit(self, *answers, batch=None, pairs=5):
         """`listen` over the batch into `self.out`, drawing from `SEED`, each
         prompt answered in turn and each clip played kept in `self.played` by

@@ -2,7 +2,9 @@
 """The take store: `python3 -I test_takestore.py`, with no venv."""
 
 import contextlib
+import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -28,7 +30,7 @@ class Store(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def entry(self, name, used, share=0.4):
-        """An entry of `share` of the limit, last used at `used`."""
+        """An entry of `share` of the limit, last used at `used`, long ago."""
         entry = self.root / name
         (entry / "takes").mkdir(parents=True)
         (entry / "takes" / "a.wav").write_bytes(bytes(int(share * LIMIT)))
@@ -38,55 +40,110 @@ class Store(unittest.TestCase):
     def left(self):
         return sorted(f"{e.parent.name}/{e.name}" for e in self.root.glob("*/*"))
 
+    def ran(self):
+        """A run of another process, from its start to its end."""
+        with mock.patch.dict(os.environ):
+            os.environ.pop(takestore.IN_RUN, None)
+            with takestore.run():
+                pass
+
     def test_past_its_limit_a_run_drops_what_was_used_longest_ago_whatever_its_kind(self):
         self.entry("renders/a", 3)
         self.entry("stems/b", 1)
         self.entry("renders/c", 2)
-        with takestore.held():
+        with takestore.run():
             self.assertEqual(len(self.left()), 3)
         self.assertEqual(self.left(), ["renders/a", "renders/c"])
 
     def test_within_its_limit_nothing_is_dropped(self):
         self.entry("renders/a", 1)
         self.entry("renders/b", 2)
-        with takestore.held():
-            pass
+        self.ran()
         self.assertEqual(self.left(), ["renders/a", "renders/b"])
 
     def test_an_entry_that_is_one_file_counts_and_goes(self):
         frames = self.root / "frames" / "a.npy"
         frames.parent.mkdir()
         frames.write_bytes(bytes(LIMIT + 1))
-        with takestore.held():
-            pass
+        os.utime(frames, (1, 1))
+        self.ran()
         self.assertEqual(self.left(), [])
 
-    def test_nothing_is_dropped_while_a_run_holds_the_store_and_the_last_to_end_drops(self):
-        self.entry("renders/a", 1, share=2)
-        with takestore.held():
-            with takestore.held():
+    def test_a_use_puts_an_entry_last_to_go(self):
+        first = self.entry("renders/a", 1)
+        self.entry("renders/b", 2)
+        self.entry("renders/c", 3)
+        with takestore.run():
+            self.assertTrue(takestore.use(first))
+        self.assertEqual(self.left(), ["renders/a", "renders/c"])
+
+    def test_no_entry_is_no_use_and_makes_none(self):
+        with takestore.run():
+            self.assertFalse(takestore.use(self.root / "renders" / "a"))
+        self.assertEqual(self.left(), [])
+
+    def test_an_entry_is_used_only_in_a_run_which_keeps_it(self):
+        entry = self.entry("renders/a", 1)
+        with self.assertRaisesRegex(RuntimeError, "no run"):
+            takestore.use(entry)
+
+    def test_a_command_a_run_starts_is_in_it(self):
+        command = [sys.executable, "-I", takestore.__file__, "run", "sh", "-c", f'[ -n "${takestore.IN_RUN}" ] && exit 7']
+        env = {**os.environ, "HOME": str(self.root)}
+        self.assertEqual(subprocess.run(command, env=env).returncode, 7)
+
+    def test_a_run_that_ends_drops_only_what_none_still_running_has_used(self):
+        used = self.entry("renders/a", 1, share=2)
+        self.entry("renders/b", 2, share=2)
+        with takestore.run():
+            takestore.use(used)
+            self.ran()
+            self.assertEqual(self.left(), ["renders/a"])
+            # a script of the run's own is no run that ends
+            with takestore.run():
                 pass
+            self.ran()
             self.assertEqual(self.left(), ["renders/a"])
         self.assertEqual(self.left(), [])
 
+    def test_a_killed_runs_entries_go_as_any(self):
+        killed = "import sys, os; sys.path.insert(0, sys.argv[1]); import takestore; from pathlib import Path\n"
+        killed += "takestore.ROOT = Path(sys.argv[2])\nwith takestore.run(): os._exit(9)"
+        judge = str(Path(takestore.__file__).parent)
+        self.assertEqual(subprocess.run([sys.executable, "-I", "-c", killed, judge, str(self.root)]).returncode, 9)
+        self.assertEqual(len(list(self.root.glob("*.run"))), 1)
+        entry = self.entry("renders/a", 1, share=2)
+        # used since the killed run began
+        os.utime(entry)
+        self.ran()
+        self.assertEqual(self.left(), [])
+        self.assertEqual(list(self.root.glob("*.run")), [])
+
     def test_a_run_that_fails_drops_too_and_still_fails(self):
         self.entry("renders/a", 1, share=2)
-        with self.assertRaisesRegex(ValueError, "its own"), takestore.held():
+        with self.assertRaisesRegex(ValueError, "its own"), takestore.run():
             raise ValueError("its own")
         self.assertEqual(self.left(), [])
 
-    def test_a_run_killed_as_it_drops_leaves_no_half_an_entry_and_the_next_clears_it(self):
+    def test_a_drop_that_fails_says_so_and_leaves_the_runs_own_end(self):
         self.entry("renders/a", 1, share=2)
-        def never_cleared(dir):
-            return contextlib.nullcontext(tempfile.mkdtemp(dir=dir))
+        said = io.StringIO()
+        with mock.patch("takestore._size", side_effect=FileNotFoundError("gone")), contextlib.redirect_stderr(said):
+            self.ran()
+        self.assertIn("gone", said.getvalue())
 
-        with mock.patch("takestore.tempfile.TemporaryDirectory", never_cleared), takestore.held():
-            pass
+    def test_a_run_killed_as_it_drops_leaves_no_half_an_entry_and_the_next_clears_it(self):
+        self.entry("renders/a", 1, share=0.8)
+        self.entry("renders/b", 2, share=0.8)
+        with (
+            mock.patch("takestore.shutil.rmtree", side_effect=[None, KeyboardInterrupt]),
+            contextlib.suppress(KeyboardInterrupt),
+        ):
+            self.ran()
         self.assertFalse((self.root / "renders" / "a").exists())
-        self.assertEqual(len(self.left()), 1)
-        with takestore.held():
-            pass
-        self.assertEqual(self.left(), [])
+        self.assertEqual(len(self.left()), 2)
+        self.ran()
+        self.assertEqual(self.left(), ["renders/b"])
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@
 
 import hashlib
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -19,9 +20,9 @@ from record import identity
 from stemsplit import (
     ID,
     INDEX,
-    REFERENCES,
+    REFERENCE_STEMS,
     SOURCES,
-    TAKES,
+    TAKE_STEMS,
     corpus_tracks,
     indexed,
     indexed_provenance,
@@ -48,27 +49,39 @@ class Identity(unittest.TestCase):
         self.assertEqual(len(seen), len(SOURCES) + 1)
 
     def test_each_kind_of_track_keeps_its_stems_under_the_ids_own_name(self):
-        self.assertEqual(REFERENCES.name, ID)
-        self.assertIn(ID, TAKES.name)
+        self.assertEqual(REFERENCE_STEMS.name, ID)
+        self.assertIn(ID, TAKE_STEMS.name)
 
     def test_the_take_store_drops_takes_and_never_references(self):
-        self.assertEqual(TAKES.parent, takestore.ROOT)
-        self.assertFalse(REFERENCES.is_relative_to(takestore.ROOT))
+        self.assertEqual(TAKE_STEMS.parent, takestore.ROOT)
+        self.assertFalse(REFERENCE_STEMS.is_relative_to(takestore.ROOT))
 
 
 class Pending(unittest.TestCase):
-    def test_a_track_whose_bytes_the_store_holds_is_not_split_again(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            store = Path(tmp)
-            (store / "aa").mkdir()
-            tracks = {"take-g1-card_a": (Path("a.wav"), store / "aa"), "take-g2-card_b": (Path("b.wav"), store / "bb")}
-            self.assertEqual(pending(tracks), {store / "bb": ("take-g2-card_b", Path("b.wav"))})
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = Path(tmp.name)
+        own = mock.patch("takestore.ROOT", self.store)
+        own.start()
+        self.addCleanup(own.stop)
+
+    def pending(self, tracks):
+        with takestore.run():
+            return pending(tracks)
+
+    def test_a_track_whose_bytes_the_store_holds_is_used_and_not_split_again(self):
+        held, missing = self.store / "stems" / "aa", self.store / "stems" / "bb"
+        held.mkdir(parents=True)
+        os.utime(held, (1, 1))
+        tracks = {"take-g1-card_a": (Path("a.wav"), held), "take-g2-card_b": (Path("b.wav"), missing)}
+        self.assertEqual(self.pending(tracks), {missing: ("take-g2-card_b", Path("b.wav"))})
+        self.assertGreater(held.stat().st_mtime, 1)
 
     def test_tracks_of_identical_bytes_split_once(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp, "aa")
-            tracks = {"take-g1-card_a": (Path("a.wav"), root), "take-g1-card_b": (Path("b.wav"), root)}
-            self.assertEqual(list(pending(tracks)), [root])
+        root = self.store / "stems" / "aa"
+        tracks = {"take-g1-card_a": (Path("a.wav"), root), "take-g1-card_b": (Path("b.wav"), root)}
+        self.assertEqual(list(self.pending(tracks)), [root])
 
 
 class Index(unittest.TestCase):
@@ -142,8 +155,8 @@ class Requested(unittest.TestCase):
         self.assertEqual(pin, pins["sleep"])
         self.assertIsNone(alone)
         self.assertEqual(tracks, {
-            "sleep-000": (corpus / "audio" / "a.flac", REFERENCES / hashlib.sha256(b"a").hexdigest()),
-            "take-t": (take, TAKES / hashlib.sha256(b"t").hexdigest()),
+            "sleep-000": (corpus / "audio" / "a.flac", REFERENCE_STEMS / hashlib.sha256(b"a").hexdigest()),
+            "take-t": (take, TAKE_STEMS / hashlib.sha256(b"t").hexdigest()),
         })
 
     def test_a_take_that_is_no_file_is_refused(self):

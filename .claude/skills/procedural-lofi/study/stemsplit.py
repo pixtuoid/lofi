@@ -28,12 +28,11 @@ SOURCES = (HERE / "separate.py", SKILL / "venvs" / "split" / "uv.lock")
 
 # a measure records the ID its stems came from
 ID = identity(SOURCES)
-# a track's stems, under the split's ID and its audio's sha256, so a checkout
-# reads only stems split its own way: a reference's, which nothing drops, and a
-# take's, which a take that renders as it did at another commit reads, in the
-# store that drops it
-REFERENCES = Path.home() / ".cache" / "lofi-stems" / ID
-TAKES = takestore.ROOT / f"stems-{ID}"
+# a track's stems, by its audio's sha256 under the split's ID, so a checkout
+# reads only stems split its own way. A reference's nothing drops; a take's, which
+# a take that renders as it did at another commit reads, the take store does
+REFERENCE_STEMS = Path.home() / ".cache" / "lofi-stems" / ID
+TAKE_STEMS = takestore.ROOT / f"stems-{ID}"
 # what `split.py` writes into the directory it is given, the one each reader
 # of the stems is given: the split's ID, what the run measures under
 # (`provenance`), and each track's stems by key, a reference's `STYLE-NNN`,
@@ -110,20 +109,20 @@ def requested(argv):
     # (https://docs.python.org/3/library/argparse.html#intermixed-parsing)
     args = ap.parse_intermixed_args(argv)
     references = corpus_tracks(args.corpus) if args.corpus else {}
-    tracks = {key: (path, REFERENCES / sha) for key, (path, sha) in references.items()}
+    tracks = {key: (path, REFERENCE_STEMS / sha) for key, (path, sha) in references.items()}
     for take in args.takes:
         key, _, path = take.partition("=")
         if (sha := digest(Path(path))) is None:
             sys.exit(f"split.py: {key}'s {path} is no file")
-        tracks[key] = (Path(path), TAKES / sha)
+        tracks[key] = (Path(path), TAKE_STEMS / sha)
     return args.dir, MANIFESTS[args.corpus.name] if args.corpus else None, tracks
 
 
 def pending(tracks):
     """The tracks to split, `tracks` holding each key's audio and its stems'
-    directory: one for each directory there isn't, keyed by it, with a key of
-    its own and its audio."""
-    return {root: (key, path) for key, (path, root) in sorted(tracks.items()) if not root.is_dir()}
+    directory, which the run then uses: one for each directory there isn't,
+    keyed by it, with a key of its own and its audio."""
+    return {root: (key, path) for key, (path, root) in sorted(tracks.items()) if not takestore.use(root)}
 
 
 @contextlib.contextmanager
