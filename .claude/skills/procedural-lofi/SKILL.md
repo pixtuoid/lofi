@@ -114,7 +114,7 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 - **Keep the sub band clear.** The sub-bass register must belong to the bass alone or the
   low end turns to mud. Two ways to get there: the textbook one is to high-pass every
   non-bass stem ~140 Hz (LOFI-BIBLE §4); the cheaper one this project used is to *voice the
-  other stems out of that register in the first place* (mid-register EP plucks; the sub
+  other stems out of that register in the first place* (mid-register EP notes; the sub
   register belongs to the bass lane alone) so there's nothing to filter. Either way, any
   "medium" noise goes in ONE texture stem — per-stem hiss *stacks* (every musical stem
   adding a little sums to real mud) — 25–35 dB below the music. This crate's holds its

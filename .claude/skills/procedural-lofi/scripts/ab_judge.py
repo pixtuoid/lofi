@@ -19,9 +19,9 @@ Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   too, read their verdict instead of scoring again.
 
 The verdict is the controller's proposal (opinion), `verdict.judged`'s, and
-this exits non-zero on REGRESSION or INSUFFICIENT. The owner's blind listen,
-when given, overrides it. Every third-octave band whose difference passes
-TO_EXPLAIN_DB is listed TO-EXPLAIN: a PR names its cause, but it fails
+this exits non-zero on those `verdict.exit_message` names. The owner's blind
+listen, when given, overrides it. Every third-octave band whose difference
+passes TO_EXPLAIN_DB is listed TO-EXPLAIN: a PR names its cause, but it fails
 nothing.
 
 A score is a guard against regression from a base batch to a candidate,
@@ -90,7 +90,7 @@ from record import (
     verdict_key,
     written,
 )
-from validate_batch import NAME, Invalid, take_of, validate
+from validate_batch import NAME, Invalid, replaced, take_of, validate
 from verdict import exit_message, judged
 
 # the floor every take gets before anything scores it: white noise over the
@@ -364,7 +364,7 @@ def record_of(args, takes, changed, sides):
     corpora = seat.get("corpora", {})
     held = {style: list(corpus["fad_calibration"].values()) for style, corpus in corpora.items()}
 
-    result = judged(pairs, held)
+    result = judged(pairs, held, replaced(takes))
     verdict = {}
     for group, g in result["groups"].items():
         members = g["changed"]
@@ -459,10 +459,10 @@ def main():
     except Invalid as e:
         sys.exit(f"invalid batch: {e}")
     if takes.new or takes.gone:
-        print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
+        print(f"unpaired, unscored: {', '.join(takes.new + takes.gone)}")
     changed = takes.differ
     commits = {side: read_commit(d) for side, d in sides}
-    kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes.paired, changed, (HERE, JUDGE)), environment())}.json"
+    kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes, (HERE, JUDGE)), environment())}.json"
     if kept.is_file():
         record = json.loads(kept.read_text())
         print(f"kept: these bytes were judged under this judge, these corpora and this environment ({kept.name}); nothing scored")
@@ -476,7 +476,11 @@ def main():
     print(record["table"])
     print(f"\nverdict: {record['overall']}  ({args.dir / SUMMARY})")
     if failure := exit_message(record):
-        sys.exit(failure)
+        # beside the verdict: `sys.exit` would write it to stderr, which a file
+        # that takes both gets before the block-buffered stdout
+        # (https://docs.python.org/3/library/sys.html#sys.stdout)
+        print(failure)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
