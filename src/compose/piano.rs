@@ -30,7 +30,6 @@ impl PianoPart {
     pub(super) fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
         let fills = self.fills.draw(rng);
         let sixteenth = beat_s * SIXTEENTH_BEATS;
-        let eighth = 2.0 * sixteenth;
         let mut out = Vec::new();
         for Span { steps, chord } in spans {
             let shell = <[u8; 2]>::from(chord.shell());
@@ -43,7 +42,7 @@ impl PianoPart {
                     continue;
                 }
                 // LOFI-BIBLE's swing delays "every even 16th", a pair's second
-                let at = comp_onset(rng, step as f32 * sixteenth, step % 2 == 1, eighth);
+                let at = comp_onset(rng, step as f32 * sixteenth, step % 2 == 1, beat_s);
                 let vel = self.velocity.draw(rng);
                 if on_beat {
                     notes.extend(rolled(rng, at, &shell, vel, 0.0));
