@@ -20,7 +20,7 @@ use crate::compose::{
     song,
 };
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw, splitmix64};
-use crate::songs::NamedSong;
+use crate::songs::SongFile;
 use crate::style::{HIPHOP, SLEEP, Songs, Style};
 use crate::synth::{Part, WowFlutter, bar_onset, crackle_pop, part, samples_at};
 
@@ -58,14 +58,14 @@ fn order(seed: u64, n: usize) -> Vec<usize> {
 }
 
 /// The song of `library` that song `k` of `seed`'s run plays.
-fn listed(seed: u64, k: u64, library: &[NamedSong]) -> NamedSong {
+fn listed(seed: u64, k: u64, library: &'static [SongFile]) -> &'static SongFile {
     let place = k % library.len() as u64;
-    library[order(seed, library.len())[place as usize]]
+    &library[order(seed, library.len())[place as usize]]
 }
 
-/// The song a style's library lists as `text`.
-fn read_listed(style: &'static Style, text: &str) -> Arc<song::WrittenSong> {
-    let song = song::WrittenSong::read(style, text);
+/// The song `file` of `style`'s library holds.
+fn read_listed(style: &'static Style, file: &SongFile) -> Arc<song::WrittenSong> {
+    let song = song::WrittenSong::read(style, file.text);
     Arc::new(song.expect("a test reads every song listed"))
 }
 
@@ -73,7 +73,7 @@ fn read_listed(style: &'static Style, text: &str) -> Arc<song::WrittenSong> {
 /// it alone, or `None` in a style whose songs are composed.
 pub fn written_songs(controls: Controls) -> Option<Vec<(&'static str, Run)>> {
     let style = song_style(controls);
-    let run = |&(name, text): &NamedSong| (name, Run::Written(read_listed(style, text), 0));
+    let run = |file: &SongFile| (file.name, Run::Written(read_listed(style, file), 0));
     match style.songs {
         Songs::Written(library) => Some(library.iter().map(run).collect()),
         Songs::Composed(_) => None,
@@ -84,7 +84,7 @@ pub fn written_songs(controls: Controls) -> Option<Vec<(&'static str, Run)>> {
 /// `controls`, or `None` in a style whose songs are composed.
 pub fn song_name(seed: u64, k: u64, controls: Controls) -> Option<&'static str> {
     match song_style(controls).songs {
-        Songs::Written(library) => Some(listed(seed, k, library).0),
+        Songs::Written(library) => Some(listed(seed, k, library).name),
         Songs::Composed(_) => None,
     }
 }
@@ -121,7 +121,7 @@ impl Run {
         let style = song_style(controls);
         match &style.songs {
             Songs::Written(library) => {
-                Source::Written(read_listed(style, listed(seed, k, library).1))
+                Source::Written(read_listed(style, listed(seed, k, library)))
             }
             Songs::Composed(composer) => Source::Composed(style, composer),
         }

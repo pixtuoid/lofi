@@ -10,7 +10,7 @@ use crate::compose::{
     HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
     PHRASE_BARS, PartSwing, Playing, Spread, Swing, Writing,
 };
-use crate::songs::{HIPHOP_SONGS, NamedSong};
+use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
@@ -32,7 +32,7 @@ pub(crate) struct Style {
 /// from both.
 pub(crate) enum Songs {
     /// Files, each a whole song.
-    Written(&'static [NamedSong]),
+    Written(&'static [SongFile]),
     /// A seed, by these chances.
     Composed(Composer),
 }
@@ -92,7 +92,7 @@ const HIPHOP_COMP: Spread = Spread {
 
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
-    songs: Songs::Written(HIPHOP_SONGS),
+    songs: Songs::Written(songs::HIPHOP),
     playing: Playing {
         lead: LeadStyle {
             // F4 to D6 (opinion, the song writers')
