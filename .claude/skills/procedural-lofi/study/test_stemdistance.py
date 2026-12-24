@@ -50,12 +50,6 @@ class Distances(unittest.TestCase):
         train = len(refs) - len(held)
         self.assertEqual(report["bass"]["held"], (train * 2 * 100 + 4, len(held)))
 
-    def test_a_stem_no_reference_holds_reads_as_none(self):
-        frames = self.REFS | {"take-a": {"drums": [[0.0]]}}
-        by_track, report = distances(frames, list(self.REFS), ["take-a"], by_count)
-        self.assertIsNone(report["drums"])
-        self.assertNotIn("take-a", by_track)
-
     def test_a_track_named_neither_a_reference_nor_a_take_is_not_read(self):
         frames = self.REFS | {"take-a": {"bass": [[0.0]]}, "take-b": {"bass": [[0.0]]}}
         by_track, report = distances(frames, list(self.REFS), ["take-a"], by_count)

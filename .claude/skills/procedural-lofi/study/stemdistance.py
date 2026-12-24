@@ -56,15 +56,11 @@ def distances(frames, refs, takes, against):
     the training references', `frames` holding each track's frames by stem
     and `against(known)` giving a track's distance from the frames `known`;
     and, by stem, the median and count of the held-out references' and of
-    the takes', or None for a stem no training reference holds."""
+    the takes'."""
     held, train = held_out(refs)
     by_track, report = {}, {}
     for name in STEMS:
-        known = [frames[k][name] for k in train if name in frames[k]]
-        if not known:
-            report[name] = None
-            continue
-        distance = against(known)
+        distance = against([frames[k][name] for k in train if name in frames[k]])
         rows = {k: distance(frames[k][name]) for k in [*held, *takes] if name in frames[k]}
         for key, value in rows.items():
             by_track.setdefault(key, {})[name] = value
@@ -76,4 +72,4 @@ def distances(frames, refs, takes, against):
 def printed(report):
     """`report`, as `distances` gives it, a line a stem."""
     for name, groups in report.items():
-        print(name, "no reference holds it" if groups is None else groups)
+        print(name, groups)
