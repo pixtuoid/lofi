@@ -10,15 +10,18 @@ use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
 use super::form::{in_a_row, runs};
 use super::harmony::{MAJOR_SEVENTH, VOICING_FLOOR, muddy};
 use super::song::{
-    HUNDREDTHS, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, bar_of,
-    marks, note_name, symbol, to_a_tenth,
+    HUNDREDTHS, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke,
+    bar_of, marks, note_name, symbol, to_a_tenth,
 };
-use super::{LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
+use super::{LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Spread, Swing};
 
 /// The notes a comp is written between: E2, a guitar's lowest string
 /// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
 /// writers').
 const COMP: RangeInclusive<u8> = 40..=70;
+
+/// The highest note of a bass, F2 (opinion, the song writers').
+const BASS_HIGH: u8 = 41;
 
 /// The notes a part is written between (opinion, the song writers'), the lead's
 /// its style's, or none for a drum.
@@ -26,8 +29,7 @@ fn register(part: WrittenPart, lead: &LeadStyle) -> Option<RangeInclusive<u8>> {
     Some(match part {
         WrittenPart::Lead => lead.lo..=lead.hi,
         WrittenPart::Comp | WrittenPart::Comp2 => COMP,
-        // its window, and a step over it into the next chord's root
-        WrittenPart::Bass => BASS_LOW..=BASS_LOW + OCTAVE + 1,
+        WrittenPart::Bass => BASS_LOW..=BASS_HIGH,
         // to the major 7th over the highest root
         WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + (OCTAVE - 1) + MAJOR_SEVENTH,
         WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
@@ -116,14 +118,14 @@ fn named(part: WrittenPart, midi: u8, flats: bool) -> String {
     format!("the {}'s {}", part.name(), note_name(midi, flats))
 }
 
-/// The header's words for a kit's [`factors`](super::Kit::factors).
-const KIT_WORDS: [&str; 5] = [
-    "kit's kick FALL",
-    "kit's snare FALL",
-    "kit's snare BAND",
-    "kit's hat FALL",
-    "kit's hat BAND",
-];
+/// What a header's `kit` line calls each of its numbers, in the line's order.
+fn kit_words() -> impl Iterator<Item = String> {
+    KIT.split(", ").flat_map(|drum| {
+        let mut words = drum.split(' ');
+        let name = words.next().unwrap_or_default();
+        words.map(move |number| format!("kit's {name} {number}"))
+    })
+}
 
 impl WrittenSong {
     /// Bars in the song.
@@ -139,7 +141,8 @@ impl WrittenSong {
         self.pad_misvoiced(&mut found);
         self.lead_rubbed(&mut found);
         self.comp_over_the_lead(&mut found);
-        (self.unlike_its_style().chain(self.unplayed()))
+        (self.unlike_its_style().into_iter())
+            .chain(self.unplayed())
             .chain(found.lines())
             .chain(self.marked_through())
             .collect()
@@ -147,29 +150,32 @@ impl WrittenSong {
 
     /// The header's tempo, 8th swing and drums' numbers outside what its style
     /// plays, as a slipped digit is. No style gives a 16th swing a range.
-    pub(super) fn unlike_its_style(&self) -> impl Iterator<Item = String> {
+    pub(super) fn unlike_its_style(&self) -> Vec<String> {
         let (playing, touch) = (&self.style.playing, &self.touch);
-        let tempo = [("tempo", self.bpm, playing.bpm, 1.0)].into_iter();
-        let swing = match touch.swing {
-            Swing::Eighths(first) => Some(("swing", first, SWUNG, HUNDREDTHS)),
-            Swing::Straight | Swing::Sixteenths(_) => None,
+        let mut unlike = Vec::new();
+        let mut hold = |word: &str, said: f32, spread: Spread, per: f32| {
+            let said = to_a_tenth(said * per);
+            let [low, high] = [spread.base, spread.hi()].map(|end| (end * per).round());
+            if !(low..=high).contains(&said) {
+                unlike.push(format!(
+                    "{word}: {said} is not from {low} to {high}, what its style plays"
+                ));
+            }
         };
-        let levels = ["hats on the beats", "hats on the off-eighths"].into_iter();
-        let hats = (levels.zip(touch.hats_over_snare))
-            .map(|(word, level)| (word, level, HAT_OVER_SNARE, HUNDREDTHS));
-        let kick = [("kick-late", touch.kick_lag, KICK_LAG, MS_PER_S)];
+        hold("tempo", self.bpm, playing.bpm, 1.0);
+        if let Swing::Eighths(first) = touch.swing {
+            hold("swing", first, SWUNG, HUNDREDTHS);
+        }
+        let levels = ["hats on the beats", "hats on the off-eighths"];
+        for (word, level) in levels.into_iter().zip(touch.hats_over_snare) {
+            hold(word, level, HAT_OVER_SNARE, HUNDREDTHS);
+        }
+        hold("kick-late", touch.kick_lag, KICK_LAG, MS_PER_S);
         let factors = self.kit.factors().into_iter().zip(playing.kit.factors());
-        let kit = (KIT_WORDS.into_iter().zip(factors))
-            .map(|(word, (factor, spread))| (word, factor, spread, HUNDREDTHS));
-        (tempo.chain(swing).chain(hats).chain(kick).chain(kit)).filter_map(
-            |(word, said, spread, per)| {
-                let said = to_a_tenth(said * per);
-                let [low, high] = [spread.base, spread.hi()].map(|end| (end * per).round());
-                (!(low..=high).contains(&said)).then(|| {
-                    format!("{word}: {said} is not from {low} to {high}, what its style plays")
-                })
-            },
-        )
+        for (word, (factor, spread)) in kit_words().zip(factors) {
+            hold(&word, factor, spread, HUNDREDTHS);
+        }
+        unlike
     }
 
     /// Whether the header names a second comp.

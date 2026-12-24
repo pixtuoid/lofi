@@ -260,6 +260,22 @@ mod tests {
     }
 
     #[test]
+    fn a_song_is_read_in_the_style_asked_for() {
+        // only sleep's songs lead with the vibes
+        let file = written(
+            "style",
+            &TEXT.replace("kalimba", "vibe").replace("guitar", "ep"),
+        );
+        for (style, reads) in [("sleep", true), ("hiphop", false)] {
+            let asked = |ask| asked(&[ask, &file, "--style", style]);
+            let checked = asked("check").0;
+            assert_eq!(!checked.contains("no such lead: vibe"), reads, "{checked}");
+            assert_eq!([asked("sheet").1, asked("list").1], [reads; 2], "{style}");
+        }
+        fs::remove_file(&file).expect("the song is removed");
+    }
+
+    #[test]
     fn a_draft_is_in_the_style_and_the_key_asked_for() {
         // a minor song, whose key on Eb would else be spelled D#
         let (moved, _) = asked(&["draft", "5053", "--key", "Eb"]);
