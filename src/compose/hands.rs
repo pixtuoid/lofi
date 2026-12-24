@@ -57,8 +57,8 @@ impl CompPart {
     /// [`WrittenSong::comp`] strikes it.
     pub(super) fn late_s(self, stroke: &WrittenStroke, midi: u8, beat_s: f32) -> Spread {
         let gap = match (self, stroke.way) {
-            (_, Some(_)) => Spread::between(STRING_GAP * beat_s, STRING_GAP * beat_s),
-            (CompPart::Guitar(_), None) => Spread::between(0.0, 0.0),
+            (_, Some(_)) => Spread::only(STRING_GAP * beat_s),
+            (CompPart::Guitar(_), None) => Spread::only(0.0),
             (CompPart::Keys(_) | CompPart::Piano(_), None) => ROLL,
         };
         let struck_before = |&&other: &&u8| match stroke.way {
