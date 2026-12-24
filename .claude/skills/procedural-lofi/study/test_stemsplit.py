@@ -76,7 +76,7 @@ class Pending(unittest.TestCase):
             self.used = Path(os.environ[takestore.TAKE_RUN_FILE]).read_text().split()
             return found
 
-    def test_a_track_is_used_and_split_only_where_its_stems_directory_is_missing(self):
+    def test_every_track_is_used_and_only_one_with_no_stems_directory_is_split(self):
         held, missing = self.store / "stems" / "aa", self.store / "stems" / "bb"
         held.mkdir(parents=True)
         os.utime(held, (1, 1))
