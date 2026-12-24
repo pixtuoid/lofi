@@ -327,6 +327,14 @@ mod tests {
                         plays.strikes(lane) && chair.is_none_or(|chair| chair == sits)
                     };
                     let bars: Vec<usize> = (0..form.bars()).filter(|&bar| sits(bar)).collect();
+                    if let Some(chair) = chair {
+                        let on = [first, second][chair as usize].name();
+                        assert_eq!(
+                            (draft.lines()).find_map(|line| line.strip_prefix(&format!("{part} "))),
+                            (!bars.is_empty()).then_some(on),
+                            "{seed}"
+                        );
+                    }
                     let said =
                         (draft.lines()).find(|line| line.starts_with(&format!("// plays {part} ")));
                     let named = (!bars.is_empty()).then(|| {
