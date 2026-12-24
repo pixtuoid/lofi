@@ -626,8 +626,8 @@ mod tests {
         Controls::default().with_daylight(daylight)
     }
 
-    /// A tape's wow and flutter, for a chain outside a song: off the whole
-    /// lanes' seed, so a tape that bends by theirs and not its song's strays.
+    /// A tape's wow and flutter, for a chain outside a song: on another seed
+    /// than `lofi_post`'s, so a tape that bends by that wow, not its own, fails.
     fn wow_flutter() -> WowFlutter {
         WowFlutter::new(&mut NoiseStream::new(1))
     }
