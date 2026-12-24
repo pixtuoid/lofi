@@ -22,6 +22,7 @@ from record import (
     written,
 )
 from test_validate_batch import write_wav
+from validate_batch import Takes
 
 PAIRS = ["gen_hiphop_empty_hiphop_000.wav", "gen_sleep_busy_sleep_001.wav"]
 BASE, CAND = "a" * 40, "b" * 40
@@ -48,15 +49,18 @@ class Keys(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def key(self, batch=None, paired=PAIRS, sent=PAIRS):
-        return batch_key(batch or self.batch, paired, sent, self.code)
+    def key(self, batch=None, **other):
+        """The key of `PAIRS`, each a pair that differs, but for what `other`
+        says of them."""
+        takes = Takes(PAIRS, [], [], PAIRS)._replace(**other)
+        return batch_key(batch or self.batch, takes, self.code)
 
     def test_the_same_bytes_anywhere_keep_one_key(self):
         moved = self.dir / "moved"
         shutil.copytree(self.batch, moved)
         self.assertEqual(self.key(), self.key(moved))
 
-    def test_a_byte_of_either_side_of_a_sent_take_moves_the_key(self):
+    def test_a_byte_of_either_side_of_a_pair_that_differs_moves_the_key(self):
         before = self.key()
         for side in ("base", "cand"):
             take = self.batch / side / PAIRS[1]
@@ -70,10 +74,11 @@ class Keys(unittest.TestCase):
         (self.batch / "cand" / "COMMIT").write_text("c" * 40 + "\n")
         self.assertEqual(self.key(), before)
 
-    def test_another_pairing_or_another_set_sent_moves_the_key(self):
+    def test_another_pairing_or_a_take_on_one_side_moves_the_key(self):
         before = self.key()
-        self.assertNotEqual(self.key(paired=[*PAIRS, "gen_rain_busy_hiphop_002.wav"]), before)
-        self.assertNotEqual(self.key(sent=PAIRS[1:]), before)
+        other = ["gen_rain_busy_hiphop_002.wav"]
+        for changed in ({"paired": PAIRS + other}, {"differ": PAIRS[1:]}, {"new": other}, {"gone": other}):
+            self.assertNotEqual(self.key(**changed), before, changed)
 
     def test_an_edit_to_the_judge_moves_the_key_and_its_bytecode_doesnt(self):
         before = self.key()

@@ -83,7 +83,7 @@ const KICK_ANEW_P: f32 = 0.5;
 /// two playlists' hats sit about as far under their snares (LOFI-BIBLE §2). The
 /// range is opinion: it keeps the hats near the share of the kit their voice
 /// was fitted at.
-pub(super) const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
+const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 
 /// An odd 16th's hat's gain under its off-eighths': LOFI-BIBLE §2's fill-16ths
 /// over its off-8ths, each range at its middle.
@@ -94,7 +94,7 @@ const SWUNG: Spread = Spread::between(0.52, 0.64);
 
 /// How far behind the hats a song's kicks land, in seconds: about hiphop's
 /// tracks' quartiles, which sleep's can't be told from (LOFI-BIBLE §2).
-pub(super) const KICK_LAG: Spread = Spread::between(0.0, 0.013);
+const KICK_LAG: Spread = Spread::between(0.0, 0.013);
 
 /// How far each hit lands from its slot, in seconds, the kick and snare
 /// mostly late.
@@ -201,9 +201,11 @@ impl DrumPart {
         }
     }
 
-    /// How far past its 16th's start a kick lands at the latest, in seconds.
-    pub(super) fn latest_kick_s(&self, touch: &Touch, beat_s: f32) -> f32 {
-        self.kick_swing(touch.swing).delay_s(beat_s) + touch.kick_lag + KICK_JITTER.hi()
+    /// How far past the grid a kick on 16th `step` lands at the latest, in
+    /// seconds.
+    pub(super) fn latest_kick_s(&self, touch: &Touch, step: usize, beat_s: f32) -> f32 {
+        let swing = self.kick_swing(touch.swing).late_s(step, beat_s);
+        swing + touch.kick_lag + KICK_JITTER.hi()
     }
 
     fn groove(&self, rng: &mut NoiseStream) -> Groove {
