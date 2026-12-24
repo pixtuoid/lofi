@@ -60,7 +60,7 @@ pub enum Sweep {
     /// Asks for daylight from day to night across the first song, a step
     /// every bar, and night for the songs after it.
     Dusk,
-    /// Daylight held between night and day, a take in each style.
+    /// Daylight held between night and day, a start in each style.
     Twilight,
     /// Asks for rain over the take's middle half, dry around it, at full day
     /// and a moderate room.
@@ -76,8 +76,8 @@ const DUSK_SONGS: u64 = 2;
 const TWILIGHT: [(&str, f32); 2] = [("quarter", 0.25), ("threequarters", 0.75)];
 
 impl Sweep {
-    /// Each take's controls to start under, named for what the sweep holds
-    /// still in it.
+    /// Each of its starts: the controls its takes begin under, named for what
+    /// the sweep holds still in them.
     fn starts(self) -> Vec<(String, Controls)> {
         let (day, moderate) = (STYLES[0], Tier::Moderate);
         let at_day = Controls::default().with_daylight(day.1);
@@ -311,11 +311,10 @@ fn room_takes(style: usize) -> Vec<Take> {
 /// among them, whose daylight picks the style.
 fn swept_takes(sweep: Sweep, start: usize) -> Vec<Take> {
     let setting = Setting::Swept { sweep, start };
-    // the take plays its style's lead and comp, so it plays the larger of
-    // their floors, from a seed of its own that no pool's weights move: a
-    // floor's change adds or drops songs at its own take's end alone, renaming
-    // no other take, and as a floor never passes POOL_SEEDS its group holds
-    // each seed once
+    // these takes play their style's lead and comp, so they cover the larger of
+    // the two floors, from a first seed no pool's weights move: a floor's change
+    // adds or drops takes at their end alone, renaming none, and as a floor
+    // never passes POOL_SEEDS the group holds each seed once
     let first = start as u64 * POOL_SEEDS;
     let floor = |part| setting.floor_seeds(first, part).end;
     let end = floor(Score::lead_instrument_name).max(floor(Score::comp_instrument_name));
@@ -540,7 +539,7 @@ impl Take {
 
     /// The take as `lofi_audition` writes it before it levels it, faded at its
     /// edges.
-    pub fn mix(&self) -> Vec<Frame> {
+    pub fn faded(&self) -> Vec<Frame> {
         faded(self.perform())
     }
 }
@@ -655,7 +654,7 @@ mod tests {
     }
 
     /// The lead's floor is counted at empty and the comp's in the working rooms;
-    /// a sweep's take plays both, as many seeds as the part that needs more.
+    /// a sweep's takes play both, over as many seeds as the part that needs more.
     #[test]
     fn the_judge_batch_gives_every_instrument_its_floor_and_no_more() {
         /// A part's name, the instrument a score draws for it, and its pool.

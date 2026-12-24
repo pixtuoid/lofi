@@ -111,7 +111,7 @@ impl Args {
     fn render(&self, take: &Take) -> (Vec<Frame>, Option<f64>) {
         let frames = match self.solo {
             Some(lane) => batch::solo(&take.stems().lanes()[lane as usize]),
-            None => take.mix(),
+            None => take.faded(),
         };
         levelled(frames, self.target_lufs())
     }

@@ -106,12 +106,12 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(result["overall"], "UNCHANGED")
         self.assertIsNone(exit_message(result))
 
-    def test_a_batch_whose_sides_each_lack_the_others_takes_never_passes(self):
+    def test_a_batch_whose_takes_were_replaced_never_passes(self):
         # takes in place of others leave no pair of theirs, so the pairs left
         # can read as nothing changed
         for left in ([pair("sleep")], pairs("sleep", [1.0] * MIN_UNTIED), pairs("sleep", [1.0])):
             result = judged(left, HELD, True)
-            self.assertEqual(result["overall"], "UNPAIRED")
+            self.assertEqual(result["overall"], "REPLACED")
             self.assertIsNotNone(exit_message(result))
         self.assertEqual(judged(pairs("sleep", losses(MIN_UNTIED)), HELD, True)["overall"], "REGRESSION")
 

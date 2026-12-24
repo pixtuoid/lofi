@@ -19,7 +19,7 @@ Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   too, read their verdict instead of scoring again.
 
 The verdict is the controller's proposal (opinion), `verdict.judged`'s, and
-this exits non-zero on REGRESSION, UNPAIRED or INSUFFICIENT. The owner's
+this exits non-zero on REGRESSION, REPLACED or INSUFFICIENT. The owner's
 blind listen, when given, overrides it. Every third-octave band whose
 difference passes TO_EXPLAIN_DB is listed TO-EXPLAIN: a PR names its cause,
 but it fails nothing.
@@ -90,7 +90,7 @@ from record import (
     verdict_key,
     written,
 )
-from validate_batch import NAME, Invalid, take_of, validate
+from validate_batch import NAME, Invalid, replaced, take_of, validate
 from verdict import exit_message, judged
 
 # the floor every take gets before anything scores it: white noise over the
@@ -364,7 +364,7 @@ def record_of(args, takes, changed, sides):
     corpora = seat.get("corpora", {})
     held = {style: list(corpus["fad_calibration"].values()) for style, corpus in corpora.items()}
 
-    result = judged(pairs, held, bool(takes.new and takes.gone))
+    result = judged(pairs, held, replaced(takes))
     verdict = {}
     for group, g in result["groups"].items():
         members = g["changed"]

@@ -85,7 +85,7 @@ fn measure(batch: &Batch) {
         bands.iter().map(|&(lo, hi)| cell(lo, hi)).collect()
     };
     let pct = |share: f64| format!("{:.2}%", 100.0 * share);
-    let mut mix_lufs: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    let mut mixes = Vec::new();
     for take in batch.takes() {
         let seed = take.seed();
         let score = take.score();
@@ -124,9 +124,7 @@ fn measure(batch: &Batch) {
                 "-",
             );
         }
-        (mix_lufs.entry(format!("{} {}", take.group_name(), take.mix_name())))
-            .or_default()
-            .push(lufs);
+        mixes.push((format!("{} {}", take.group_name(), take.mix_name()), lufs));
         print_row(
             "mix",
             &format!("{lufs:.1}"),
@@ -155,15 +153,8 @@ fn measure(batch: &Batch) {
             took.as_secs_f64() / (mix.len() as f64 / SR)
         );
     }
-    for (name, lufs) in mix_lufs {
-        // one take's sample sd divides by zero
-        if lufs.len() > 1 {
-            println!(
-                "{name} mix, {} takes: gated loudness sd {:.4} LU",
-                lufs.len(),
-                lufs_sd(&lufs)
-            );
-        }
+    for line in spread_lines(&mixes) {
+        println!("{line}");
     }
 }
 
@@ -178,6 +169,26 @@ fn lufs_sd(lufs: &[f64]) -> f64 {
     let n = lufs.len() as f64;
     let mean = lufs.iter().sum::<f64>() / n;
     (lufs.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
+}
+
+/// How much each mix's takes vary in loudness, a line a mix, `takes` being each
+/// one's mix and gated loudness. One take's sample sd divides by zero, so its
+/// mix has no line.
+fn spread_lines(takes: &[(String, f64)]) -> Vec<String> {
+    let mut mixes: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    for (mix, lufs) in takes {
+        mixes.entry(mix).or_default().push(*lufs);
+    }
+    (mixes.into_iter())
+        .filter(|(_, lufs)| lufs.len() > 1)
+        .map(|(mix, lufs)| {
+            format!(
+                "{mix} mix, {} takes: gated loudness sd {:.4} LU",
+                lufs.len(),
+                lufs_sd(&lufs)
+            )
+        })
+        .collect()
 }
 
 /// The skill's reader of a corpus, which prints a pinned one's tracks and
@@ -466,6 +477,25 @@ mod tests {
 
     /// Three readings two units apart spread by exactly two when their squares
     /// are divided by n − 1, as a sample's are. By n they would read √(8/3).
+    #[test]
+    fn a_mixs_spread_is_over_all_its_takes_and_one_take_has_none() {
+        let takes = [
+            ("sleep moderate", -14.0),
+            ("sleep busy", -20.0),
+            ("sleep moderate", -16.0),
+            ("rain moderate", -14.0),
+            ("sleep moderate", -18.0),
+            ("sleep busy", -20.0),
+        ];
+        assert_eq!(
+            spread_lines(&takes.map(|(mix, lufs)| (mix.to_owned(), lufs))),
+            [
+                "sleep busy mix, 2 takes: gated loudness sd 0.0000 LU",
+                "sleep moderate mix, 3 takes: gated loudness sd 2.0000 LU",
+            ]
+        );
+    }
+
     #[test]
     fn lufs_vary_by_their_sample_standard_deviation() {
         assert_eq!(lufs_sd(&[-22.0, -24.0, -26.0]), 2.0);

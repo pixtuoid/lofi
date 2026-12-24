@@ -22,8 +22,8 @@ STYLES = ("hiphop", "sleep")
 # hold several styles' takes
 GROUPS = STYLES + ("twilight", "rain")
 
-# from worst: a group's verdict, and the batch's, which alone can be UNPAIRED
-RANKS = ("REGRESSION", "UNPAIRED", "INSUFFICIENT", "PASS", "UNCHANGED")
+# from worst: a group's verdict, and the batch's, which alone can be REPLACED
+RANKS = ("REGRESSION", "REPLACED", "INSUFFICIENT", "PASS", "UNCHANGED")
 
 
 def tail_p(losses, untied):
@@ -83,13 +83,13 @@ def grouped(pairs):
     }
 
 
-def judged(pairs, held, unpaired):
+def judged(pairs, held, replaced):
     """The verdict on `pairs`, each a dict of its `group`, its `style`,
     whether it is `identical`, and otherwise its `gain`, its fall in per-song
     FAD to its style's corpus; `held` each style's held-out references' FADs;
-    `unpaired` whether base and cand each hold takes the other lacks. A pair is
-    read in its own style's units, since each style is judged against its own
-    corpus.
+    `replaced` whether cand plays takes in place of base's
+    (`validate_batch.replaced`). A pair is read in its own style's units, since
+    each style is judged against its own corpus.
 
     Each group with a changed pair gets the `guard`'s sign test, at ALPHA
     split Bonferroni over every such group: its gains past its style's
@@ -101,10 +101,8 @@ def judged(pairs, held, unpaired):
     doesn't fail are the `dissent`, which the verdict names but doesn't fail
     on.
 
-    An `unpaired` batch is UNPAIRED unless a group's pairs regress: takes in
-    place of others are a change that no pair shows, however the pairs left
-    read. A batch that only gained takes, or only lost some, is read on its
-    pairs."""
+    A batch whose takes were `replaced` is REPLACED unless a group's pairs
+    regress, since no pair shows that change, however the pairs left read."""
     groups = grouped(pairs)
     gating = [g for g in groups if g != "all"]
     tests = sum(bool(groups[g]["changed"]) for g in gating)
@@ -122,7 +120,7 @@ def judged(pairs, held, unpaired):
         group["verdict"] = (
             "REGRESSION" if guard["significant"] else "INSUFFICIENT" if not guard["decidable"] else "PASS"
         )
-    verdicts = {groups[g]["verdict"] for g in gating} | ({"UNPAIRED"} if unpaired else set())
+    verdicts = {groups[g]["verdict"] for g in gating} | ({"REPLACED"} if replaced else set())
     dissent = [
         g for g in gating if groups[g]["verdict"] in ("PASS", "INSUFFICIENT") and groups[g]["fad_test"]["significant"]
     ]
@@ -141,7 +139,7 @@ def exit_message(result):
     passes or changed nothing."""
     return {
         "REGRESSION": "cand scores worse than base",
-        "UNPAIRED": "base and cand each hold takes the other lacks, so no pair compares what they play there",
+        "REPLACED": "cand plays takes in place of base's, which no pair compares",
         "INSUFFICIENT": f"a group has fewer than {result['min_untied']} untied pairs in its guard's test,"
         f" too few to ever reject at {result['alpha']:.4g}",
     }.get(result["overall"])

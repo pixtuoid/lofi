@@ -339,9 +339,9 @@ class Judging(unittest.TestCase):
         self.run_judge()
         self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], "UNCHANGED")
         # the pairs stay the same, so a verdict kept under them alone answers
-        shutil.copyfile(self.batch / "base" / self.NAMES[0], gone.with_name("gen_hiphop_busy_hiphop_999.wav"))
+        shutil.copyfile(self.batch / "base" / self.NAMES[0], gone.with_name("gen_hiphop_empty_hiphop_999.wav"))
         self.run_judge()
-        self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], "UNPAIRED")
+        self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], "REPLACED")
 
     def test_a_cand_farther_from_its_corpus_loses(self):
         self.pair_fads = (1.0, 1.5)
