@@ -1,9 +1,7 @@
 // The lead holds one G# while the chord turns from E to A under it, then flicks C#-B.
 // The piano says it backwards, B-C# and a long note, but stops on F#, a step short:
-// the lead's next G# is the note it was reaching for. In bar 41 the piano gets there,
+// the lead's next G# is the note it was reaching for. Later the piano gets there,
 // and the lead goes on up.
-
-// ---- pad: every voice holds or moves a step; bar 7 is home, a plain A
 
 key A major
 tempo 83
@@ -18,6 +16,7 @@ outro 8
 dip 24
 bars 56
 
+// ---- pad: every voice holds or moves a step; home is a plain A
 pad 1: 0 E E3 G#3 B3 | 8 Amaj7 E3 G#3 C#4
 pad 2: 0 Dmaj7 F#3 A3 C#4
 pad 3-6 = 1
@@ -44,7 +43,7 @@ kick 11-24 = 9
 kick 33-40 = 17
 kick 41-48 = 39
 
-// ---- 1-8: the piano alone, climbing to F# and falling back
+// ---- the piano climbs and falls back
 comp 1: 0- E2 B2 G#3 E4 | 8- A2 E3 C#4
 comp 2: 0- D3 A3 | 6-:1 B3 | 7:3 C#4 | 10:6 F#4
 comp 3: 0- E2 B2 E4 | 8- A2 E3 C#4
@@ -54,7 +53,7 @@ comp 6: 0- D3 A3 | 6-:1 B3 | 7:3 C#4 | 10:2 F#4 | 12:4 A4
 comp 7: 0- E2 B2 G#3 E4 | 8- A2 E3 C#4
 comp 8: 0- D3 A3 | 6-:1 B3 | 7:3 C#4 | 10:6 F#4
 
-// ---- 9-16: the band comes in, and the piano tries the lead's long note, on F#
+// ---- the band comes in, and the piano tries the lead's long note, on F#
 comp 9: 0- E3 B3 | 0:9 F#4 | 8- C#4 | 10-:1 E4 | 11-:5 C#4
 comp 10: 0- F#3 A3 C#4 | 14-:2 E4
 comp 11: 0- E3 B3 | 0:9 F#4 | 8- C#4 | 10-:1 E4 | 11-:5 B3
@@ -73,7 +72,7 @@ bass 14: 0:9 D2 | 14:2 F#1
 bass 15: 0 E1 | 8:2 A1 | 10:4 A1 | 14:2 C#2
 bass 16: 0 D2 | 14:2 F#1
 
-// ---- 17-24: the tune
+// ---- the tune
 lead 17: 0+:9 G#4 | 10:1 C#5 | 11-:8 B4
 lead 19: 0:9 G#4 | 10:1 C#5 | 11-:2 B4 | 14+:8 E5
 lead 21: 0:5 G#4 | 6-:1 C#5 | 7:2 B4 | 10:1 E5 | 11+:9 F#5
@@ -98,7 +97,7 @@ bass 22: 0 D2
 bass 23: 0 E1 | 8 A1
 bass 24: 0 D2
 
-// ---- 25-32: the rest. The piano has the call, down in the tenor; the lead has the answer
+// ---- the rest. The piano has the call, down in the tenor; the lead has the answer
 comp 25: 0- E2 B2 | 0:9 G#3 | 8- A2 E3 | 10:1 C#4 | 11-:5 B3
 comp 26: 0- D3 A3
 comp 27: 0- E2 B2 | 0:9 G#3 | 8- A2 E3 | 10:1 C#4 | 11-:2 B3 | 14:2 E4
@@ -112,7 +111,7 @@ lead 26: 6-:1 B4 | 7:3 C#5 | 10:9 F#5
 lead 28: 6-:1 B4 | 7:3 C#5 | 10:1 F#5 | 11-:8 E5
 lead 30: 6:1 E5 | 7:3 C#5 | 10-:1 B4 | 11-:5 A4
 
-// ---- 33-40: the tune comes back and reaches a little higher
+// ---- the tune comes back and reaches a little higher
 lead 33 = 17
 lead 35: 0:9 G#4 | 10:1 C#5 | 11-:2 B4 | 14+:8 F#5
 lead 37: 0:5 G#4 | 6-:1 C#5 | 7:2 B4 | 10:1 E5 | 11+:9 A5
@@ -137,7 +136,7 @@ bass 38: 0 D2
 bass 39: 0 E1 | 8:2 A1 | 10 A1
 bass 40: 0:7 D2 | 8:5 A1 | 14:2 F#1
 
-// ---- 41-48: the piano has its G#; the lead's long note climbs B, C#, E and comes home
+// ---- the piano has its G#; the lead's long note climbs and comes home
 lead 41: 0+:9 B4 | 10:1 E5 | 11-:8 C#5
 lead 43: 0:9 C#5 | 10:1 F#5 | 11:9 E5
 lead 44: 10-:1 B4 | 11:4 C#5
@@ -163,7 +162,7 @@ bass 46: 0 D2
 bass 47: 0 E1 | 8 A1
 bass 48: 0 D2
 
-// ---- 49-56: the figure loses a note each time, and the last G# goes home to A
+// ---- the figure loses a note each time, and the last G# goes home to A
 lead 49: 0:9 G#4 | 10-:1 C#5 | 11-:8 B4
 lead 51: 0-:9 G#4 | 11-:9 B4
 lead 53: 0-:14 G#4

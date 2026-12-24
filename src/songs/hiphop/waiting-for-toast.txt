@@ -1,10 +1,8 @@
 // A long note leans over the bar line, a beat early, into the next chord. Three small notes follow
 // it, a step down and struck again, and in a phrase each three lies a step under the last: D C# C#,
 // C# B B, and once, late, B A A. The question climbs back to its long note; the answer goes home to D.
-// The comp turns the three upside down. Twice a long note lands on the 1: when the song comes
-// back, and in the last bar.
-
-// ---- pad
+// The comp says the three too, as often upside down (D E E) as not. Twice a long note lands on the 1:
+// when the song comes back, and in the last bar.
 
 key D major
 tempo 72
@@ -37,7 +35,6 @@ kick 5: 0 3 6 8 10
 kick 6: 0 10
 kick 7-44 = 5
 
-// ---- lead
 // first time: the question, then a long D and the three a step lower over the G
 lead 5: 12+:7 F#5
 lead 6: 3-:1 D5 | 4:2 C#5 | 6-:3 C#5 | 10-:2 E5 | 12:6 F#5
@@ -82,7 +79,6 @@ lead 50: 12:7 F#5
 lead 51: 3-:1 C#5 | 4:2 B4 | 6-:8 B4
 lead 52: 0:14 D5
 
-// ---- comp
 comp 1: 0:11 D3 A3 E4 | 12:6 F#4
 comp 2: 0-:3 A2 E3 A3 | 3-:1 D4 | 4:2 E3 C#4 | 6-:8 E3 C#4
 comp 3: 0:9 B2 F#3 D4 | 10-:2 F#3 A3 | 12:4 D4
@@ -136,7 +132,6 @@ comp 50: 0-:3 A2 E3 A3 | 3-:1 D4 | 4:2 E3 C#4 | 6-:6 E3 C#4
 comp 51: 0-:12 B2 F#3 D4
 comp 52: 0-:15 G2 D3 B3
 
-// ---- bass
 bass 9: 0:9 D2 | 10-:5 B1
 bass 10: 0:9 A1 | 10-:5 A1
 bass 11: 0:7 B1 | 8-:2 A1 | 10:5 A1

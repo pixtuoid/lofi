@@ -1,9 +1,7 @@
 // The idea: one F is held over the bar line and every chord takes it as its own.
-// The note it drops to lies a step lower each time (Db, C, Bb, Ab); what it springs up to
-// climbs meanwhile (Gb, Ab, at last Db6). The comp turns that over: from its F it goes up.
+// The note it drops to lies a step lower each time (Db, C, Bb, Ab), and it springs up from there.
+// The comp turns that over: from its F it goes up.
 // The fourth call stops on its Ab the first time; the last time it walks from there home.
-
-// ---- the pad: three hands that stay or step
 
 key Db major
 tempo 84
@@ -18,6 +16,7 @@ intro 4 fade
 outro 2
 bars 30
 
+// ---- the pad: its voices stay or step
 pad 1: 0 Db Ab3 Db4 F4
 pad 2: 0 Fm7 Ab3 C4 Eb4
 pad 3: 0 Gbmaj7 Bb3 Db4 F4
@@ -45,7 +44,6 @@ kick 8-9 = 7
 kick 10-12 = 6
 kick 21-28 = 5
 
-// ---- the lead
 lead 5: 14:6 F5
 lead 6: 4-:3 Db5 | 7:5 Gb5
 lead 7: 14:6 F5
@@ -64,7 +62,6 @@ lead 26: 4-:3 Bb4 | 7+:3 Eb5 | 10:6 C5
 lead 27: 0-:5 Bb4 | 12:8 F5
 lead 28: 4-:4 Ab4 | 8-:4 Bb4 | 12:2 C5 | 14-:14 Db5
 
-// ---- the comp: piano
 comp 1: 0:13 Db3 Ab3 Db4 | 14:6 F4
 comp 2: 0- F2 C3 Ab3 | 4:3 Bb3 | 7:7 Eb4
 comp 3: 0 Gb2 Db3 Bb3 F4 | 6+:3 Bb4 | 9:5 Ab4
@@ -98,7 +95,6 @@ comp2 26: 0- C3 Ab3 Eb4
 comp2 27: 0 Db3 Bb3 F4 | 6:3 Bb4 | 9-:3 Ab4
 comp2 28: 0-:12 Gb3 C4 Eb4
 
-// ---- the bass
 bass 5: 0:7 Db2 | 8:2 Db2 | 10:5 Ab1
 bass 6: 0:12 Eb2 | 15:1 F1
 bass 7: 0:7 Gb1 | 8:2 Gb1 | 10:5 Ab1

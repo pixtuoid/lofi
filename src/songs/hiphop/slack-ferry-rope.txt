@@ -1,8 +1,6 @@
 // idea: a long note drifts lower each bar (D, Bb) and swings down, and the same small tug,
 // g-A on the backbeat, pulls it back up; at a loop's end the tug lets it go, from A to F.
 
-// --- pad: F3 stays, the hands move a step; the top F4 opens in the middle of the loop
-
 key F major
 tempo 70
 swing 8th 57.5
@@ -16,6 +14,7 @@ outro 4 fade
 dip 24
 bars 44
 
+// ---- the pad: an F stays and the hands move a step
 pad 1: 0 F F3 A3 C4
 pad 2: 0 Bb F3 Bb3 D4
 pad 3 = 1
@@ -36,7 +35,6 @@ kick 9: 0 10
 kick 10-24 = 9
 kick 33-40 = 17
 
-// --- lead
 lead 1: 2+:5 D5 | 8:2 D5 | 10-:1 G4 | 11-:1 A4 | 12:4 A4
 lead 2: 2+:5 Bb4 | 8:3 Bb4 | 11-:1 G4 | 12:4 A4
 lead 3: 8+:3 D5 | 11-:1 C5 | 12:5 C5
@@ -50,7 +48,7 @@ lead 9 = 1
 lead 10 = 2
 lead 11: 8+:3 D5 | 11-:1 C5 | 12:5 G4
 lead 12: 3-:1 G4 | 4:4 A4 | 8+:6 C5
-// 13: the guitar's bar
+// the lead leaves a bar to the guitar
 lead 14: 2+:5 F5 | 8+:2 F5 | 10:1 D5 | 11-:1 C5 | 12:4 C5
 lead 15 = 1
 lead 16: 2:5 D5 | 8:3 A4 | 11-:1 F4 | 12-:4 F4
@@ -78,7 +76,6 @@ lead 42: 2:8 Bb4 | 12-:4 A4
 lead 43: 2:10 G4
 lead 44: 3-:1 A4 | 4-:12 F4
 
-// --- comp
 comp 1: 0 F2 C3 A3 C4 | 6-:4 A3 E4
 comp 2: 0- Bb2 F3 D4 | 6-:4 Bb3 F4
 comp 3: 0 F2 C3 A3 | 2-:2 C4 | 4:2 D4 | 6:4 F4
@@ -129,7 +126,6 @@ comp 42: 0- F3 Bb3 D4
 comp 43: 0 C3 A3 E4 | 12-:4 D4
 comp 44: 0- F3 Bb3 D4
 
-// --- bass
 bass 9: 0:9 F1 | 10:4 F1 | 14-:2 A1
 bass 10: 0:9 Bb1 | 10:6 F1
 bass 11: 0:9 F1 | 10:6 C2
