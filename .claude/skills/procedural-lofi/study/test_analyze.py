@@ -319,8 +319,8 @@ def noise(t):
 
 
 def pumped(t):
-    """The same, that a mix's compressor turns up for an instant at each hit and
-    down after it."""
+    """`noise`, that jumps for an instant at each hit and after it ducks by more
+    than the jump added."""
     import numpy as np
 
     since = np.min([np.where(t < at, np.inf, t - at) for at in HITS_AT_S], axis=0)
