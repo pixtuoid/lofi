@@ -280,9 +280,7 @@ mod tests {
         }
     }
 
-    /// However uneven the hand, a comp's strongest stroke stops at its part's
-    /// hardest, and a bass's there and at its softest: a comp's may fall under
-    /// its part's, as its answers do.
+    /// A comp has no floor: its answers may fall under its part's softest.
     #[test]
     fn a_comp_is_struck_no_harder_than_its_part_and_a_bass_no_softer_either() {
         let song =
