@@ -6,9 +6,9 @@ use super::{Aftersound, Strike};
 /// Its pluck's place, its body and its falls are fitted to the harmonics of
 /// a nylon guitar's notes from E2 to E5, at one velocity, as GeneralUser GS
 /// plays them (<https://github.com/mrbumpy409/GeneralUser-GS>). Its level has
-/// the comps written for it sound as loud as the electric piano's, over
-/// hiphop's written songs (the PR that set it holds the measure). The rest is
-/// opinion.
+/// the comps written for it sound between the electric piano's and the electric
+/// guitar's, over hiphop's written songs (the PR that set it holds the
+/// measure). The rest is opinion.
 pub(super) const NYLON: Plucked = Plucked {
     pluck_at: 0.24,
     body: &[

@@ -5,6 +5,10 @@ name: mutants
 # AGENTS.md's Workflow says what a PR does with one.
 on:
   pull_request:
+    # `closed` beside the default three
+    # (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request):
+    # its run skips the job, and cancels the one still going
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "**.rs"
       - ".cargo/mutants.toml"
@@ -14,13 +18,15 @@ on:
 permissions: {}
 
 concurrency:
-  group: mutants-${{ github.ref }}
+  # not `github.ref`, which is the base branch once a PR has merged
+  # (https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context)
+  group: mutants-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   mutants:
     # the queue's draft PR waits for no result of this one
-    if: ${{ !startsWith(github.head_ref, 'mergify/merge-queue/') }}
+    if: ${{ github.event.action != 'closed' && !startsWith(github.head_ref, 'mergify/merge-queue/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
