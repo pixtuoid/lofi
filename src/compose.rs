@@ -22,6 +22,7 @@ use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
 
 mod bass;
+pub(crate) mod desk;
 mod drums;
 mod form;
 mod guitar;

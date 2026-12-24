@@ -42,7 +42,6 @@ const LOW_INTERVAL_LIMITS: [u8; 17] = [
 
 /// Whether two voices sound muddy together: the lower one under its
 /// interval's floor in [`LOW_INTERVAL_LIMITS`].
-#[cfg(test)]
 pub(super) fn muddy(a: u8, b: u8) -> bool {
     let (lo, hi) = (a.min(b), a.max(b));
     (LOW_INTERVAL_LIMITS.get(usize::from(hi - lo))).is_some_and(|&floor| lo < floor)
@@ -63,6 +62,33 @@ pub(super) struct Chord {
 }
 
 impl Chord {
+    /// The chord a symbol names by its root's pitch class and what it says
+    /// after it, or none where it names none of a third, a fifth and maybe a
+    /// 7th.
+    pub(super) fn named(root_pc: u8, quality: &str) -> Option<Self> {
+        let sevenths = [None, Some(MINOR_SEVENTH), Some(MAJOR_SEVENTH)];
+        ([MAJOR_THIRD, MINOR_THIRD].into_iter())
+            .flat_map(|third| {
+                sevenths.map(|seventh| Self {
+                    root_pc,
+                    third,
+                    seventh,
+                })
+            })
+            .find(|chord| chord.quality() == quality)
+    }
+
+    /// What its symbol says after its root.
+    pub(super) fn quality(&self) -> String {
+        let third = if self.third == MINOR_THIRD { "m" } else { "" };
+        let seventh = match self.seventh {
+            None => "",
+            Some(MAJOR_SEVENTH) => "maj7",
+            Some(_) => "7",
+        };
+        third.to_owned() + seventh
+    }
+
     /// The chord in root position from [`VOICING_FLOOR`], lowest first: its
     /// root, third, fifth and, where it has one, 7th (LOFI-BIBLE R8).
     pub(super) fn notes(&self) -> Vec<u8> {
@@ -443,6 +469,14 @@ mod tests {
 
     /// The chart's own pairs: an interval at its floor sounds clear, a
     /// semitone under muddy, and a unison or an octave at any height clear.
+    #[test]
+    fn every_chord_a_song_can_play_has_a_symbol_of_its_own() {
+        for chord in chords() {
+            assert_eq!(Chord::named(chord.root_pc, &chord.quality()), Some(chord));
+        }
+        assert_eq!(Chord::named(0, "dim"), None);
+    }
+
     #[test]
     fn an_interval_under_its_floor_sounds_muddy() {
         for (lo, hi) in [
