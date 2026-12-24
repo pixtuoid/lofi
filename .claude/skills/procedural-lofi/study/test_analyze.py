@@ -370,9 +370,9 @@ def drum_read_with_hats(voice, hz, length_s, hat_db, hats_after):
     rng = np.random.default_rng(0)
     stem, rows = np.zeros(int(STEM_S * analyze.SR)), []
     for at in HITS_AT_S:
-        for after, struck in ((0, voice), *((after, analyze.HAT) for after in hats_after)):
-            # white noise's difference has twice its power
-            hit = drum if struck == voice else np.diff(rng.normal(0, 10 ** (hat_db / 20) / 2, t.size + 1)) * falls
+        # white noise's difference has twice its power
+        hats = [(after, analyze.HAT, np.diff(rng.normal(0, 10 ** (hat_db / 20) / 2, t.size + 1)) * falls) for after in hats_after]
+        for after, struck, hit in ((0, voice, drum), *hats):
             first = int((at + after) * analyze.SR)
             stem[first : first + t.size] += hit
             rows.append((at + after, struck))
