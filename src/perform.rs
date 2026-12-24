@@ -402,7 +402,7 @@ mod tests {
         for (intensity, gains) in tiers {
             let c = controls.with_intensity(intensity);
             assert_eq!(
-                Lane::ALL.map(|lane| lane_gain(style, lane, intensity)),
+                Lane::ALL.map(|lane| lane_gain(&style.sound, lane, intensity)),
                 gains,
                 "{c:?}"
             );
@@ -429,7 +429,7 @@ mod tests {
         for ((below, low), (above, high)) in tiers.iter().zip(&tiers[1..]) {
             let between = f32::midpoint(*below, *above);
             assert_eq!(
-                Lane::ALL.map(|lane| lane_gain(style, lane, between)),
+                Lane::ALL.map(|lane| lane_gain(&style.sound, lane, between)),
                 std::array::from_fn(|i| f32::midpoint(low[i], high[i])),
                 "intensity {between} isn't halfway between its anchors' gains"
             );

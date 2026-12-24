@@ -59,7 +59,7 @@ pub fn song_score(seed: u64, k: u64, controls: Controls) -> Score {
 pub fn song_form(seed: u64, k: u64, controls: Controls) -> Form {
     let style = song_style(controls);
     let form = arrange(song_seed(seed, k), &style.writing.form);
-    if lane_gain(style, Lane::Drums, controls.intensity) > 0.0 {
+    if lane_gain(&style.sound, Lane::Drums, controls.intensity) > 0.0 {
         form
     } else {
         form.beatless()
@@ -634,9 +634,10 @@ impl Song {
             WowFlutter::new(&mut noise),
         );
         let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, &kicks, &automation, sr));
-        let present = Lane::ALL.map(|lane| lane_gain(score.style, lane, controls.intensity) > 0.0);
+        let present =
+            Lane::ALL.map(|lane| lane_gain(&score.style.sound, lane, controls.intensity) > 0.0);
         let levels = Lane::ALL.map(|lane| {
-            let resting = resting_gain(score.style, lane, controls.intensity);
+            let resting = resting_gain(&score.style.sound, lane, controls.intensity);
             Ramp::held(f64::from(resting), Shape::Db)
         });
         Self {
@@ -691,7 +692,11 @@ impl Song {
             .zip(&mut self.present)
             .zip(&mut self.levels)
         {
-            let gain = f64::from(lane_gain(self.score.style, *lane, controls.intensity));
+            let gain = f64::from(lane_gain(
+                &self.score.style.sound,
+                *lane,
+                controls.intensity,
+            ));
             *present = gain > 0.0;
             if *present {
                 level.toward(at, gain, self.level_ramp);
@@ -1094,7 +1099,7 @@ mod tests {
 
     /// `lane`'s gain in a song that starts under `controls`.
     fn gain_under(lane: Lane, controls: Controls) -> f32 {
-        lane_gain(song_style(controls), lane, controls.intensity)
+        lane_gain(&song_style(controls).sound, lane, controls.intensity)
     }
 
     /// The frame each bar of [`plain_song`] starts on at [`SAMPLE_RATE`].
