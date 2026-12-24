@@ -212,8 +212,8 @@ pub(crate) static HIPHOP: Style = Style {
                 into_tape: 0.1376,
                 out: 0.7424,
             },
-            // under a beat it was the loudest part, and filled the gaps between
-            // the strokes, until the owner's ear took 6 dB off it there
+            // at the working tiers by the owner's ear: louder, it fills the
+            // gaps the beat leaves
             tier_gains: [0.75, 0.225, 0.20],
         },
         chord: ChordTone {
@@ -335,6 +335,7 @@ pub(crate) static SLEEP: Style = Style {
                 into_tape: 0.1639,
                 out: 0.4942,
             },
+            // at the working tiers to LOFI-BIBLE.md §3's stem shares
             tier_gains: [0.75, 0.45, 0.40],
         },
         chord: ChordTone {

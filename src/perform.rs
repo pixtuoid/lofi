@@ -380,14 +380,14 @@ mod tests {
             (intensity, gains)
         });
         for (daylight, tiers) in [(1.0, hiphop), (0.0, sleep)] {
-            plays_its_tiers(Controls::default().with_daylight(daylight), tiers);
+            assert_plays_its_tiers(Controls::default().with_daylight(daylight), tiers);
         }
     }
 
-    /// Asserts that a song under `controls` plays each lane at `tiers`' gain
-    /// at each of their intensities, and halfway between two halfway between
-    /// theirs.
-    fn plays_its_tiers(controls: Controls, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
+    /// Asserts that a song under `controls` plays each lane at its gain in
+    /// `tiers` at each intensity there, and that [`audition::lane_gain`] is
+    /// midway between two neighbours' at their midpoint.
+    fn assert_plays_its_tiers(controls: Controls, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
         let seed = 2;
         // the first phrase, before any song but the first plays
         let frames = phrase_frames(seed, 0, controls);

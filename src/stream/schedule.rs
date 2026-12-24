@@ -1323,6 +1323,25 @@ mod tests {
         assert_eq!(grading, want);
     }
 
+    /// The daylight picks the next song's style, never the playing one's
+    /// levels.
+    #[test]
+    fn a_song_dusk_or_dawn_falls_in_keeps_its_own_styles_levels() {
+        let (seed, day) = (4, Controls::default());
+        let night = day.with_daylight(0.0);
+        for (own, turned) in [(day, night), (night, day)] {
+            let bars = plain_bars(seed, 0, own);
+            let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
+            let (run, _) = latched(seed, own, &[(bars[2], turned)], latch + 1);
+            let song = run.song.as_ref().expect("a song plays");
+            assert_eq!(
+                Lane::ALL.map(|lane| f64::from(audition::lane_gain(lane, own))),
+                std::array::from_fn(|i| song.levels[i].at(bars[5])),
+                "a song that started under {own:?}"
+            );
+        }
+    }
+
     #[test]
     fn the_last_bars_grade_and_level_ramps_end_within_the_song() {
         for seed in 0..8 {
