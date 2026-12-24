@@ -71,13 +71,13 @@ def margin(held):
 
 def grouped(pairs):
     """Each group's pairs, then every pair as "all": the changed ones, and how
-    many were byte-identical, which the judge doesn't score."""
+    many were the same on both sides, which the judge doesn't score."""
     groups = {name: [p for p in pairs if p["group"] == name] for name in sorted({p["group"] for p in pairs})}
     groups["all"] = pairs
     return {
         group: {
-            "changed": [p for p in members if not p["identical"]],
-            "identical": sum(p["identical"] for p in members),
+            "changed": [p for p in members if not p["same"]],
+            "same": sum(p["same"] for p in members),
         }
         for group, members in groups.items()
     }
@@ -85,11 +85,11 @@ def grouped(pairs):
 
 def judged(pairs, held, replaced):
     """The verdict on `pairs`, each a dict of its `group`, its `style`,
-    whether it is `identical`, and otherwise its `gain`, its fall in per-song
-    FAD to its style's corpus; `held` each style's held-out references' FADs;
-    `replaced` whether cand plays takes in place of base's
-    (`validate_batch.replaced`). A pair is read in its own style's units, since
-    each style is judged against its own corpus.
+    whether it is the `same` to the judge (`ab_judge.unmoved`), and otherwise
+    its `gain`, its fall in per-song FAD to its style's corpus; `held` each
+    style's held-out references' FADs; `replaced` whether cand plays takes in
+    place of base's (`validate_batch.replaced`). A pair is read in its own
+    style's units, since each style is judged against its own corpus.
 
     Each group with a changed pair gets the `guard`'s sign test, at ALPHA
     split Bonferroni over every such group: its gains past its style's

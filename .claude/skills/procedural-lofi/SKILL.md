@@ -202,8 +202,8 @@ Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools -
 tighten or ship. `study/ab.sh TREE REFS OUT` judges it, from a clean tree: it renders the judge's batch at
 the merge-base (`git merge-base origin/main HEAD`) and at the committed head, keeps the verdict in OUT, durable and
 outside the repo, and the takes in the take store, which drops the least recently used past its limit
-(`judge/takestore.py`), and `ab_judge.py` gates the pair (its header holds FAD's blind
-spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
+(`judge/takestore.py`), and `ab_judge.py` gates the pair (`record.UNSCORED` names what it can't hear;
+`verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
 REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
 `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
 beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders

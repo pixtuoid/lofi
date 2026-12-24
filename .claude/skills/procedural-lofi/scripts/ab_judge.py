@@ -3,7 +3,8 @@
 baseline batch and a candidate batch share by name (rendered as SKILL.md's
 "Judging a change" says, which also sets up the venv this runs in),
 scores both sides by their distance from real lofi, describes each pair,
-and writes the verdict.
+and writes the verdict. A pair whose mono moved by less than the floor both
+sides are scored over (`unmoved`) counts as the same, unscored.
 
 Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
@@ -29,12 +30,8 @@ never an objective to maximize: lofi's character is held by LOFI-BIBLE.md,
 its roll-off by the descriptors too. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
 TuneJury, rated a held-out reference with another style's mixed under it no
-worse than the reference itself on more than 15 % of either style's. ITU-R
-BS.1534-3 §4.1.2's post-screening
-(https://www.itu.int/rec/R-REC-BS.1534-3-201510-I) excludes an assessor who
-rates the mid-range anchor over 90 on more than 15 % of the items; that a judge is
-such an assessor, the mixture such an anchor and "no worse" such a rating
-is opinion (the commit that removed them holds the run).
+worse than the reference itself on 3 to 12 of each style's 12 (#168 holds the
+run).
 
 Per-song FAD, the method of https://arxiv.org/abs/2311.01616 (ICASSP 2024) and
 of its toolkit, fadtk:
@@ -75,6 +72,7 @@ from hearing import (
     corpus_frames,
     embedded,
     heard,
+    mono,
     mono_lufs,
     quietest,
     read,
@@ -124,14 +122,6 @@ BANDS_HZ = [1000 * 2 ** (k / 3) for k in range(-17, 13)]
 WELCH_NPERSEG = 1 << 15
 POWER_EPS = 1e-30
 
-# the hat band's flux, frame to frame (the controller's analysis, opinion)
-HAT_HZ = (6000, 12000)
-FLUX_NFFT = 4096
-FLUX_HOP = 1024
-# the flux's peak, as this percentile of its frames over their median
-HAT_FLUX_PERCENTILE = 95
-HAT_FLUX_KEY = f"hat_flux_p{HAT_FLUX_PERCENTILE}_over_median"
-
 
 def floored(x, name, lufs):
     """`x`, whose integrated loudness is `lufs`, over white noise
@@ -144,25 +134,35 @@ def floored(x, name, lufs):
     return x + (noise if x.ndim == 1 else noise[:, None])
 
 
-def describe(x, sr):
+def unmoved(base, cand, lufs):
+    """Whether `cand` differs from `base`, a take whose integrated loudness is
+    `lufs`, by less than the noise `floored` puts under both, in the mono the
+    embedding hears: such a pair's scores part by chance alone, and its vote
+    would drown those of the takes a change did move."""
+    if len(base) != len(cand):
+        return False
+    moved = mono(cand).astype(np.float64) - mono(base)
+    return 10 * np.log10(np.mean(moved**2) + POWER_EPS) < lufs + FLOOR_RE_TAKE_DB
+
+
+def describe(x, sr, lufs):
+    """What the table says of `x`, whose integrated loudness is `lufs`. No
+    entry moves with its level, which `lofi_audition` sets, lower where the
+    take's peak would pass full scale."""
     left, right = channels(x)
     mid = (left + right) / 2
     f, psd = signal.welch(mid, sr, nperseg=WELCH_NPERSEG)
     df = f[1] - f[0]
     bands = [
-        10 * np.log10(psd[(f >= c * 2 ** (-1 / 6)) & (f < c * 2 ** (1 / 6))].sum() * df + POWER_EPS)
+        10 * np.log10(psd[(f >= c * 2 ** (-1 / 6)) & (f < c * 2 ** (1 / 6))].sum() * df + POWER_EPS) - lufs
         for c in BANDS_HZ
     ]
     rms = np.sqrt(np.mean(mid**2))
-    freqs, _, z = signal.stft(mid, sr, nperseg=FLUX_NFFT, noverlap=FLUX_NFFT - FLUX_HOP, boundary=None)
-    hat = np.abs(z[(freqs >= HAT_HZ[0]) & (freqs < HAT_HZ[1])])
-    flux = np.diff(hat, axis=1).clip(min=0).sum(axis=0)
     return {
         "bands_db": bands,
         "centroid_hz": float((f * psd).sum() / psd.sum()),
         "crest_db": float(20 * np.log10(np.abs(mid).max() / rms)),
         "lr_corr": float(np.corrcoef(left, right)[0, 1]),
-        HAT_FLUX_KEY: float(np.percentile(flux, HAT_FLUX_PERCENTILE) / np.median(flux)),
     }
 
 
@@ -305,15 +305,16 @@ def read_commit(side):
     return commit.read_text().strip()
 
 
-def scored_rows(args, names, sides):
-    """The seat a run's judge takes and `names`' rows, each take read
-    against its style's corpus at its style's takes' level."""
+def scored_rows(args, names, sides, lufs):
+    """The seat a run's judge takes and `names`' rows, each take, whose
+    loudness `lufs` holds by its path, read against its style's corpus at its
+    style's takes' level."""
     by_style = {}
     for name in names:
         by_style.setdefault(NAME.fullmatch(name)["style"], []).append(name)
     corpora = {}
     for style, taken in sorted(by_style.items()):
-        takes_lufs = float(np.median([mono_lufs(*read(d / n)) for n in taken for _, d in sides]))
+        takes_lufs = float(np.median([lufs[d / n] for n in taken for _, d in sides]))
         corpora[style] = Fad(args.refs / style, takes_lufs, args.cache)
     seat = {
         "judge": {
@@ -340,8 +341,8 @@ def scored_rows(args, names, sides):
         for side, d in sides:
             x, sr = read(d / name)
             # the descriptors measure the take as rendered, the embedding hears it floored
-            row[side] = describe(x, sr)
-            takes[side] = floored(x, name, mono_lufs(x, sr)), sr
+            row[side] = describe(x, sr, lufs[d / name])
+            takes[side] = floored(x, name, lufs[d / name]), sr
         for (side, _), score in zip(sides, fad.score_pair(takes["base"], takes["cand"]), strict=True):
             row[side]["fad"] = score
         row["bands_delta_db"] = [c - b for b, c in zip(row["base"]["bands_db"], row["cand"]["bands_db"])]
@@ -352,12 +353,15 @@ def scored_rows(args, names, sides):
     return seat, rows
 
 
-def record_of(args, takes, changed, sides):
-    """The record of a run that scores the pairs `changed` of `takes`: its
-    seat, pairs, verdicts and table, with nothing of the commits."""
-    seat, rows = scored_rows(args, changed, sides) if changed else ({}, {})
+def record_of(args, takes, sides):
+    """The record of a run that scores the pairs of `takes` the judge hears
+    move: its seat, pairs, verdicts and table, with nothing of the commits."""
+    lufs = {d / n: mono_lufs(*read(d / n)) for n in takes.differ for _, d in sides}
+    base, cand = (d for _, d in sides)
+    changed = [n for n in takes.differ if not unmoved(read(base / n)[0], read(cand / n)[0], lufs[base / n])]
+    seat, rows = scored_rows(args, changed, sides, lufs) if changed else ({}, {})
     pairs = [
-        {"take": take_of(n), **NAME.fullmatch(n).groupdict(), "identical": n not in changed, **rows.get(n, {})}
+        {"take": take_of(n), **NAME.fullmatch(n).groupdict(), "same": n not in changed, **rows.get(n, {})}
         for n in takes.paired
     ]
     record = {"floor_re_take_db": FLOOR_RE_TAKE_DB, **seat}
@@ -368,7 +372,7 @@ def record_of(args, takes, changed, sides):
     verdict = {}
     for group, g in result["groups"].items():
         members = g["changed"]
-        v = {"pairs": len(members), "identical": g["identical"], "gates": group != "all", "verdict": g["verdict"]}
+        v = {"pairs": len(members), "same": g["same"], "gates": group != "all", "verdict": g["verdict"]}
         if members:
             v["fad_test"] = {**g["fad_test"], "mean_delta": float(np.mean([p["delta"] for p in members]))}
             v["guard"] = g["guard"]
@@ -388,10 +392,10 @@ def record_of(args, takes, changed, sides):
     table = []
     width = max([len("take"), *(len(p["take"].removeprefix("gen_")) for p in pairs)])
     table.append(f"\n{'take':<{width}} {'dFAD':>6} {'max|dB|':>8} {'@Hz':>6}"
-          f" {'centroid b/c':>13} {'crest b/c':>11} {'LR b/c':>11} {'hat b/c':>11}")
+          f" {'centroid b/c':>13} {'crest b/c':>11} {'LR b/c':>11}")
     for p in pairs:
-        if p["identical"]:
-            table.append(f"{p['take'].removeprefix('gen_'):<{width}} identical")
+        if p["same"]:
+            table.append(f"{p['take'].removeprefix('gen_'):<{width}} same")
             continue
         b, c = p["base"], p["cand"]
         worst = int(np.argmax(np.abs(p["bands_delta_db"])))
@@ -401,25 +405,26 @@ def record_of(args, takes, changed, sides):
             f" {b['centroid_hz']:6.0f}/{c['centroid_hz']:<6.0f}"
             f" {b['crest_db']:5.1f}/{c['crest_db']:<5.1f}"
             f" {b['lr_corr']:5.2f}/{c['lr_corr']:<5.2f}"
-            f" {b[HAT_FLUX_KEY]:5.2f}/{c[HAT_FLUX_KEY]:<5.2f}"
         )
     table.append(f"\n{'group':<8} {'pairs':>5} {'same':>4}  {'FAD w/l':>7} {'mean dFAD':>9}  {'guard w/l':>9} {'p':>7}  verdict")
     for group, v in verdict.items():
         label = v["verdict"] if v["gates"] else f"({v['verdict']}, not gating)"
         if not v["pairs"]:
-            table.append(f"{group:<8} {0:>5} {v['identical']:>4}  {label}")
+            table.append(f"{group:<8} {0:>5} {v['same']:>4}  {label}")
             continue
         fad_test, guard = v["fad_test"], v["guard"]
         table.append(
-            f"{group:<8} {v['pairs']:>5} {v['identical']:>4}  {fad_test['wins']:>3}/{fad_test['losses']:<3} {fad_test['mean_delta']:+9.4f}"
+            f"{group:<8} {v['pairs']:>5} {v['same']:>4}  {fad_test['wins']:>3}/{fad_test['losses']:<3} {fad_test['mean_delta']:+9.4f}"
             f"  {guard['wins']:>5}/{guard['losses']:<3} {guard['p']:7.4f}  {label}"
         )
+    if quiet := len(takes.differ) - len(changed):
+        table.append(f"{quiet} of the same moved, by less than the judge's floor, {-FLOOR_RE_TAKE_DB:g} dB under the take")
     for group in result["dissent"]:
         table.append(f"DISSENT {group}: {DISSENT}")
     if changed:
         table.append(f"alpha {result['alpha']:.4g} a test, so one needs {result['min_untied']} untied pairs to ever reject\n")
     for style, fads in held.items():
-        mine = [p for p in pairs if p["style"] == style and not p["identical"]]
+        mine = [p for p in pairs if p["style"] == style and not p["same"]]
         table.append(
             f"FAD calibration, {style}: {len(fads)} held-out references, median {np.median(fads):.4f}"
             f" ({min(fads):.4f}..{max(fads):.4f}), so its guard's margin is {result['margin'][style]:.4f};"
@@ -460,14 +465,13 @@ def main():
         sys.exit(f"invalid batch: {e}")
     if takes.new or takes.gone:
         print(f"unpaired, unscored: {', '.join(takes.new + takes.gone)}")
-    changed = takes.differ
     commits = {side: read_commit(d) for side, d in sides}
     kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes, (HERE, JUDGE)), environment())}.json"
     if kept.is_file():
         record = json.loads(kept.read_text())
         print(f"kept: these bytes were judged under this judge, these corpora and this environment ({kept.name}); nothing scored")
     else:
-        record = record_of(args, takes, changed, sides)
+        record = record_of(args, takes, sides)
         args.verdicts.mkdir(parents=True, exist_ok=True)
         written(kept, lambda f: f.write_text(json.dumps(record) + "\n"))
     record.update(dir=str(args.dir.resolve()), commits=commits, new=takes.new, gone=takes.gone)

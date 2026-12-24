@@ -25,7 +25,10 @@ SUMMARY = "summary.md"
 DISSENT = "FAD significantly favours base there, with too few takes past the guard's margin to show a regression."
 
 # what a judge batch can't hear, so its verdict is silent on it
-UNSCORED = "Unscored: no take renders a song seam or a mid-song daylight or intensity change."
+UNSCORED = (
+    "Unscored: the judge hears neither a take's width nor its level, and no take renders a song seam"
+    " or a mid-song daylight or intensity change."
+)
 
 
 def sha256(data):
