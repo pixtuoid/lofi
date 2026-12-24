@@ -89,9 +89,9 @@ const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 /// over its off-8ths, each range at its middle.
 const SIXTEENTH_SOFTER: f32 = 50.0 / 80.0;
 
-/// A straight song's swing, and a swung one's, as [`swing_delay`] reads them:
-/// a swung off-eighth sits at 0.52 to 0.64 of its beat, as most swung tracks'
-/// do.
+/// A straight song's swing, and a swung one's, as
+/// [`swing_delay`](super::swing_delay) reads them: a swung off-eighth sits at
+/// 0.52 to 0.64 of its beat, as most swung tracks' do.
 const STRAIGHT: f32 = 0.5;
 const SWUNG: Spread = Spread::between(0.54, 0.78);
 

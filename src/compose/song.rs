@@ -23,7 +23,7 @@ use super::hands::Way;
 use super::{Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTHS_PER_BAR};
 use crate::style::Style;
 
-/// A song as its file has it, which [`perform`](Song::perform) strikes.
+/// A song as its file has it, each stroke on the grid and none struck yet.
 #[derive(Debug)]
 pub struct Song {
     pub(super) style: &'static Style,
