@@ -102,10 +102,10 @@ FLOOR_CALIBRATED_DBFS = -70.0
 FLOOR_CALIBRATED_LUFS = -18.0
 FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
-# a full scale of the 16 bits `lofi_audition` cuts a take to, as `read` reads it
-STEPS = 1 << 15
-# two takes that sound alike part by under this many of those steps: a cut takes
-# less than one off a channel, so less than one off the mono of each
+# a full scale of `lofi_audition`'s 16-bit takes, as `read` reads them
+FULL_SCALE_STEPS = 1 << 15
+# two cuts of one sound to 16 bits, each its mono at one loudness, part by under
+# this many steps (the commit that set it measures it)
 ROUNDING_STEPS = 2
 
 # reference tracks left out of the frames a take is read against, so their own
@@ -144,18 +144,18 @@ def floored(x, name, lufs):
     return x + (noise if x.ndim == 1 else noise[:, None])
 
 
-def moved(base, cand, sr):
-    """How far `cand` is from `base`, takes at `sr`, as the embedding hears them,
-    each its mono at one loudness: the most any sample parts by, in `STEPS` at the
-    quieter one's level. Up to `ROUNDING_STEPS` the change left what is heard as it
-    was, and the scores part by less than the margin, which the guard counts as a
-    win: scored, such pairs outvote those the change did move. None for takes of
-    two lengths, whose samples don't line up."""
-    if len(base) != len(cand):
+def moved(takes, lufs):
+    """How far a pair's `takes` lie apart as the embedding hears them, each its
+    mono at one loudness, `lufs` theirs as rendered: the most any sample parts by,
+    in 16-bit steps at the quieter one's level. Up to `ROUNDING_STEPS` the change
+    may have moved nothing but rounding, and the scores part by less than the
+    margin, which the guard counts as a win: scored, such pairs outvote those the
+    change did move. None for takes of two lengths, whose samples don't line up."""
+    if len({len(x) for x in takes}) > 1:
         return None
-    gains = [10 ** (-mono_lufs(x, sr) / 20) for x in (base, cand)]
-    base, cand = (mono(x).astype(np.float64) * gain for x, gain in zip((base, cand), gains))
-    return float(np.abs(cand - base).max() / max(gains) * STEPS)
+    gains = [10 ** (-level / 20) for level in lufs]
+    base, cand = (mono(x).astype(np.float64) * gain for x, gain in zip(takes, gains, strict=True))
+    return float(np.abs(cand - base).max() / max(gains) * FULL_SCALE_STEPS)
 
 
 def describe(x, sr):
@@ -320,14 +320,13 @@ def read_commit(side):
 def pair_row(name, sides):
     """The row of the pair `name`: each side as rendered, and what moved."""
     takes = {side: read(d / name) for side, d in sides}
-    (base, sr), (cand, _) = takes["base"], takes["cand"]
     row = {side: describe(*take) for side, take in takes.items()}
     for side in takes:
         # half a style's takes silent would leave it no level to be heard at,
         # where every take scores alike and the guard passes
         if not np.isfinite(row[side]["lufs"]):
             sys.exit(f"{side}/{name} is silent in mono, all the embedding hears, so no verdict can read it")
-    row["moved_steps"] = moved(base, cand, sr)
+    row["moved_steps"] = moved([x for x, _ in takes.values()], [row[side]["lufs"] for side in takes])
     row["bands_delta_db"] = [c - b for b, c in zip(row["base"]["bands_db"], row["cand"]["bands_db"])]
     return row
 
@@ -439,8 +438,8 @@ def record_of(args, takes, sides):
         )
     if rows:
         table.append(
-            "\nmoved: the most a sample of the pair's monos parts by at one loudness, in steps of 16 bits."
-            f"\nUp to {ROUNDING_STEPS}, which rounding alone makes, the pair is unheard and not scored. A pair whose takes differ in length reads none and is scored."
+            "\nmoved: the most a sample of the pair's monos parts by at one loudness, in 16-bit steps."
+            f"\nUp to {ROUNDING_STEPS}, as much as rounding makes, the pair is unheard and not scored. A pair whose takes differ in length reads none and is scored."
         )
     table.append(
         f"\n{'group':<8} {'scored':>6} {'unheard':>7} {'identical':>9}"
