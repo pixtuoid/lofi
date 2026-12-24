@@ -12,7 +12,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// A piano's part.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct PianoPart {
     /// The share of the sixteenths between the beats the right hand
     /// strikes, drawn once a song.
@@ -30,11 +30,10 @@ impl PianoPart {
     pub(super) fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
         let fills = self.fills.draw(rng);
         let sixteenth = beat_s * SIXTEENTH_BEATS;
-        let eighth = 2.0 * sixteenth;
         let mut out = Vec::new();
         for Span { steps, chord } in spans {
-            let shell = chord.shell();
-            let low = shell.0;
+            let shell = <[u8; 2]>::from(chord.shell());
+            let low = shell[0];
             let tones = chord_tones_in(chord, low + 1, low + REACH);
             let mut notes = Vec::new();
             for step in steps.clone() {
@@ -43,10 +42,10 @@ impl PianoPart {
                     continue;
                 }
                 // LOFI-BIBLE's swing delays "every even 16th", a pair's second
-                let at = comp_onset(rng, step as f32 * sixteenth, step % 2 == 1, eighth);
+                let at = comp_onset(rng, step as f32 * sixteenth, step % 2 == 1, beat_s);
                 let vel = self.velocity.draw(rng);
                 if on_beat {
-                    notes.extend(rolled(rng, at, shell, vel, 0.0));
+                    notes.extend(rolled(rng, at, &shell, vel, 0.0));
                 } else {
                     notes.push(Note {
                         at,
@@ -143,7 +142,7 @@ mod tests {
     fn a_pianos_right_hand_fills_its_share() {
         for share in [1.0, 0.0] {
             for seed in 0..8 {
-                let (notes, spans, beat_s) = part(Spread::between(share, share), seed);
+                let (notes, spans, beat_s) = part(Spread::only(share), seed);
                 for Span { steps, .. } in &spans {
                     let off_beat = steps.len() - steps.len() / STEPS_PER_BEAT;
                     let off = (struck_in(&notes, steps, beat_s).iter())
@@ -163,7 +162,7 @@ mod tests {
     #[test]
     fn no_two_keys_a_piano_holds_sound_muddy() {
         for seed in 0..64 {
-            let (notes, _, _) = part(Spread::between(1.0, 1.0), seed);
+            let (notes, _, _) = part(Spread::only(1.0), seed);
             for (i, a) in notes.iter().enumerate() {
                 for b in &notes[i + 1..] {
                     let together = a.at < b.at + b.dur && b.at < a.at + a.dur;

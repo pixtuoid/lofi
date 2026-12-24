@@ -8,9 +8,9 @@ from collections import namedtuple
 sys.dont_write_bytecode = True
 
 # lofi_audition's unshuffled names, gen_<group>_<tier, sweep start or solo
-# lane>_<style>_<seed>.wav: a --shuffle run draws its own take_XX order, so
-# equal names there would pair two takes
-NAME = re.compile(r"gen_(?P<group>[a-z]+)_(?P<mix>[a-z]+)_(?P<style>[a-z]+)_\d+\.wav")
+# lane>_<style>_<seed or written song>.wav: a --shuffle run draws its own
+# take_XX order, so equal names there would pair two takes
+NAME = re.compile(r"gen_(?P<group>[a-z]+)_(?P<mix>[a-z]+)_(?P<style>[a-z]+)_.+\.wav")
 
 
 def take_of(name):
@@ -20,8 +20,7 @@ def take_of(name):
 
 # a valid batch's take names, each sorted: on both sides, then on cand's or
 # base's alone, as a run of seeds that changed length leaves them, or takes
-# that were `replaced`; then the pairs whose sides differ, which the judge
-# scores, since a byte-identical pair can only tie
+# that were `replaced`; then the pairs whose sides differ
 Takes = namedtuple("Takes", "paired new gone differ")
 
 
