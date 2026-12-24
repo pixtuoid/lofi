@@ -11,15 +11,16 @@
 use std::ops::Range;
 
 use super::{
-    BEATS_PER_BAR, Chord, EIGHTHS_PER_BAR, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STEPS_PER_BEAT, STEPS_PER_EIGHTH, Span, Spread, VOICING_FLOOR, chance, comp_onset,
-    hold_until_restruck,
+    BEATS_PER_BAR, Chord, EIGHTHS_PER_BAR, Instrument, Note, OCTAVE, SIXTEENTH_BEATS,
+    SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Span, Spread, VOICING_FLOOR, chance,
+    comp_onset, hold_until_restruck,
 };
 use crate::dsp::NoiseStream;
 
 /// A guitar's part.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct GuitarPart {
+    pub(crate) instrument: Instrument,
     /// The share of its songs that strum; the rest pick.
     pub(crate) strum_share: f32,
     /// The chance a strumming song strums each of a bar's eighths after its
@@ -554,6 +555,7 @@ mod tests {
             &crate::style::HIPHOP.writing.harmony,
         );
         let guitar = GuitarPart {
+            instrument: Instrument::Guitar,
             strum_share: if strum { 1.0 } else { 0.0 },
             strums: Spread::between(0.7, 1.0),
             picks: Spread::between(0.4, 1.0),

@@ -183,7 +183,7 @@ mod tests {
     /// that chair's notes on its instrument.
     #[test]
     fn a_part_plays_its_songs_instrument() {
-        use crate::compose::{Instrument, compose};
+        use crate::compose::{CompPart, Instrument, compose};
         use crate::dsp::SAMPLE_RATE;
         let plays = |score: &Score, lane, chair, instrument: Instrument| {
             let part = part(score, lane, chair);
@@ -208,8 +208,10 @@ mod tests {
                     );
                 }
             }
-            let pool: Vec<_> = style.writing.comp_instruments().collect();
-            for (&(first, _), &(second, _)) in pool.iter().zip(pool.iter().cycle().skip(1)) {
+            let comps: Vec<_> = (style.writing.every_comp())
+                .map(CompPart::instrument)
+                .collect();
+            for (&first, &second) in comps.iter().zip(comps.iter().cycle().skip(1)) {
                 let mut score = compose(style, 0);
                 for (comp, instrument) in score.comps.iter_mut().zip([first, second]) {
                     comp.instrument = instrument;
