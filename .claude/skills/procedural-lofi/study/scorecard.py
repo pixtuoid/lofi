@@ -322,27 +322,31 @@ def row(quartile, values):
 
 
 def card(target, sources):
-    """`(layer, label, quartiles, ours)` a row of each source in `sources`,
-    `quartiles` None where the style's tracks hold no such measure and `ours`
-    None where the takes don't."""
+    """`(layer, label, quartiles, ours, (counted, of))` a row of each source in
+    `sources`, `quartiles` None where the style's tracks hold no such measure,
+    `ours` None where the takes don't, and `counted` of all `of` takes the ones
+    the row was read on."""
     for layer, rows in LAYERS:
         for label, source, read in rows:
             if label in target.get(layer, {}) and source in sources:
-                values = population(read, sources[source])
+                takes = sources[source]
+                values = population(read, takes)
                 quartile = target[layer][label]
-                yield layer, label, quartile, row(quartile, values) if values else None
+                yield layer, label, quartile, row(quartile, values) if values else None, (len(measures(read, takes)), len(takes))
 
 
 def show(lines):
     held = total = lacked = 0
     shown = None
-    for layer, label, quartile, ours in lines:
+    for layer, label, quartile, ours, (counted, of) in lines:
         if layer != shown:
             print(f"\n{layer}\n{'':24}{'P25':>9}{'P50':>9}{'P75':>9}{'ours':>9}")
             shown = layer
+        # a median over a few of the takes reads like one over them all
+        short = f"  read on {counted} of {of} takes" if counted < of else ""
         if quartile is None:
             lacked += ours is not None
-            print(f"{label:24}{'':27}{'' if ours is None else f'{ours[0]:9.2f}'}  not in the style's tracks")
+            print(f"{label:24}{'':27}{'' if ours is None else f'{ours[0]:9.2f}'}  not in the style's tracks{short}")
             continue
         low, mid, high = quartile
         if ours is None:
@@ -352,7 +356,7 @@ def show(lines):
         total += 1
         held += holds
         width = "flat" if gap is None else f"{gap:4.1f}"
-        print(f"{label:24}{low:9.2f}{mid:9.2f}{high:9.2f}{value:9.2f}  {'ok ' if holds else 'OFF'} {width}")
+        print(f"{label:24}{low:9.2f}{mid:9.2f}{high:9.2f}{value:9.2f}  {'ok ' if holds else 'OFF'} {width}{short}")
     print(f"\n{held} of {total} rows inside the tracks' interquartile range; {lacked} measured that the style's tracks lack")
 
 

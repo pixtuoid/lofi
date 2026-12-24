@@ -20,9 +20,9 @@ def take_of(name):
 
 
 # a valid batch's take names, each sorted: on both sides, then on cand's or
-# base's alone, as a matrix that grew or shrank leaves them; then the pairs
-# whose sides differ, which a judge scores and a listener hears, since a
-# byte-identical pair can only tie
+# base's alone, as a run of seeds that changed length leaves them, or takes
+# that were `replaced`; then the pairs whose sides differ, which a judge scores
+# and a listener hears, since a byte-identical pair can only tie
 Takes = namedtuple("Takes", "paired new gone differ")
 
 
@@ -53,3 +53,18 @@ def validate(batch):
         sorted(base - cand),
         [n for n in paired if (batch / "base" / n).read_bytes() != (batch / "cand" / n).read_bytes()],
     )
+
+
+def replaced(takes):
+    """Whether cand plays `takes` in place of base's, which no pair compares:
+    each side holds some the other lacks, past those a change of length leaves.
+    A group's mix is played over a run of seeds that a pool's weights lengthen
+    or shorten (`tools/src/batch.rs`'s `floor_seeds`), so one that still pairs
+    and only gained takes, or only lost some, replaced none."""
+
+    def mixes(names):
+        return {NAME.fullmatch(n).group("group", "mix") for n in names}
+
+    new, gone = mixes(takes.new), mixes(takes.gone)
+    resized = mixes(takes.paired) & (new ^ gone)
+    return bool(new - resized and gone - resized)

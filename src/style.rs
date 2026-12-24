@@ -360,8 +360,8 @@ pub(crate) static SLEEP: Style = Style {
                 into_tape: 0.1639,
                 out: 0.4942,
             },
-            // at the working tiers to the scorecard's `other %` of the hiphop
-            // playlist
+            // the fall from Empty is set on hiphop's playlist and not read on
+            // sleep's: what holds the pad to sleep's is `gains.out`
             tier_gains: [0.75, 0.45, 0.40],
         },
         chord: ChordTone {
