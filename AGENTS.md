@@ -54,7 +54,7 @@ Beside `src/`, the unpublished members: `play/` plays lofi through the speakers,
 - **The score is bit-identical everywhere; rendered audio is not.** `+ - * /` are exact ([RFC 3514](https://rust-lang.github.io/rfcs/3514-float-semantics.html)) but `sin`/`exp` [are not](https://doc.rust-lang.org/std/primitive.f32.html#method.sin), so tests pin fingerprints, never sample values.
 - **Output is a pure function of the seed and the `(position, Controls)` timeline**: no `render` chunking changes it, and song k's noise comes from `(seed, k)`, never from render history (the chunk-invariance and no-history tests).
 - **The public API is what `src/lib.rs` exports, `#[doc(hidden)]` items aside** ([they promise nothing](https://predr.ag/blog/checking-semver-for-doc-hidden-items/)): every other `pub` is a semver promise. [`api/pixtuoid-lofi.txt`](api/pixtuoid-lofi.txt) lists it, and `just api` rewrites it.
-- **No audio file is ever committed** (`.gitignore`, CI): the references are copyrighted.
+- **No audio or video file is ever committed** (`.gitignore`, CI): the references are copyrighted.
 
 ## Workflow
 

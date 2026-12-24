@@ -111,7 +111,7 @@ ffmpeg -i audio-demos/after/SONG.wav audio-demos/after.mp3
 
 Two things we keep to:
 
-- **Every sound is made by code.** No recordings, not even of a single note, and no audio files in the repository.
+- **Every sound is made by code.** No recordings, not even of a single note, and no audio or video files in the repository.
 - **The library needs no other crates.** The tools and the player may use them.
 
 What happens next:
