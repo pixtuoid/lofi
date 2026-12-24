@@ -40,8 +40,8 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 const MOST_RUBBED: usize = 2;
 
 /// The leans that move a part and not a stroke of it, once over half its strokes
-/// have them, and how a file marks them (opinion). `-` isn't among them: a lead
-/// marked so throughout is about as soft as the softest of a hundred seeds'.
+/// have them (opinion), and how a file marks them. `-` isn't among them: it
+/// leaves a lead as soft as a seed's may be.
 const MOVE_A_PART: [(RangeInclusive<i8>, &str); 2] = [(1..=2, "`+` or `++`"), (-2..=-2, "`--`")];
 
 /// The semitones past which two notes are too far apart to clash (opinion).
@@ -50,8 +50,8 @@ const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
 /// How long a struck note is loud enough to clash, in seconds (opinion).
 const CLASHES_FOR_S: f32 = 1.2;
 
-/// A note as it is heard: the 16ths of the song from the one it is struck on to
-/// the one it stops in.
+/// A note as it is heard: the 16ths of the song from the one it is struck on,
+/// as many as it lasts to the nearest.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Heard {
     pub(super) part: WrittenPart,
@@ -167,7 +167,8 @@ impl WrittenSong {
                         format!("more than {MOST_AT_ONCE} notes at once in the {part} on {on}");
                     found.add(step, what);
                 }
-                let notes: Vec<u8> = struck.iter().map(|note| note.midi).collect();
+                let mut notes: Vec<u8> = struck.iter().map(|note| note.midi).collect();
+                notes.sort_unstable();
                 self.too_low(part, step, &notes, found);
             }
         }
@@ -552,12 +553,13 @@ mod tests {
     #[test]
     fn a_note_is_heard_as_the_hands_strike_it() {
         // a guitar's or a piano's note lasts as long as its chord, an ep's as its
-        // part says, and a bass note until the next
+        // part says, and a bass note until the next or its chord's end
         let slow = ("tempo 80", "tempo 70");
         let first = [
             ("comp guitar", "comp ep"),
             ("0>:9 F#2", "0:9 F#2"),
             ("10<+ D3", "10+ D3"),
+            ("0:6 F#1 | 10:4 D2", "0 F#1 | 10 D2"),
             slow,
         ];
         let second = [
@@ -572,25 +574,41 @@ mod tests {
         {
             let score = song.strike(seed);
             let lanes = [
-                (WrittenPart::Lead, &score.sparkle),
-                (WrittenPart::Comp, &score.comps[0].notes),
-                (WrittenPart::Comp2, &score.comps[1].notes),
-                (WrittenPart::Bass, &score.bass),
+                (
+                    WrittenPart::Lead,
+                    &score.sparkle,
+                    Some(song.style.writing.lead.dur),
+                ),
+                (
+                    WrittenPart::Comp,
+                    &score.comps[0].notes,
+                    song.comp_parts[0].dur(),
+                ),
+                (
+                    WrittenPart::Comp2,
+                    &score.comps[1].notes,
+                    song.comp_parts[1].dur(),
+                ),
+                (WrittenPart::Bass, &score.bass, None),
             ];
-            for (part, struck) in lanes {
-                let mut struck: Vec<(usize, u8, f32)> = (struck.iter())
-                    .map(|n| [n.at, n.dur].map(|seconds| seconds / song.sixteenth_s()))
-                    .zip(struck)
-                    .map(|([at, lasts], n)| (at as usize, n.midi, lasts))
-                    .collect();
+            for (part, struck, part_holds) in lanes {
+                let on_grid = |seconds: f32| seconds / song.sixteenth_s();
+                let mut struck = struck.clone();
                 let mut heard = song.sounded(part);
-                struck.sort_by_key(|&(start, midi, _)| (start, midi));
+                struck.sort_by_key(|n| (on_grid(n.at) as usize, n.midi));
                 heard.sort_by_key(|note| (note.steps.start, note.midi));
                 assert_eq!(struck.len(), heard.len(), "{part:?}");
-                for ((start, midi, lasts), note) in struck.into_iter().zip(heard) {
-                    assert_eq!((start, midi), (note.steps.start, note.midi), "{part:?}");
-                    let off = lasts - note.steps.len() as f32;
-                    assert!(off.abs() <= 0.5, "{note:?} lasts {off} longer");
+                for (n, note) in struck.into_iter().zip(heard) {
+                    let start = on_grid(n.at) as usize;
+                    assert_eq!((start, n.midi), (note.steps.start, note.midi), "{part:?}");
+                    if part_holds == Some(n.dur) {
+                        let longer = on_grid(n.dur) - note.steps.len() as f32;
+                        assert!(longer.abs() <= 0.5, "{note:?} lasts {longer} longer");
+                    } else {
+                        // a hand strikes late within its 16th, and a held note ends as late
+                        let late = on_grid(n.at + n.dur) - note.steps.end as f32;
+                        assert!((-0.01..1.0).contains(&late), "{note:?} ends {late} late");
+                    }
                 }
             }
         }
@@ -630,6 +648,12 @@ mod tests {
                 "bars 1, 3, 5: more than 6 notes at once in the comp on 0",
             ),
             ("6 B3", "6 E3 G#3 B3 D4 E4 G#4", ""),
+            (
+                "0:4 C#4",
+                "0:4 A2",
+                "bars 1, 3, 5: the comp's F#2 with A2 on 0 is too low to be clear; \
+                 bars 1, 3, 5: the comp's A2 with C#3 on 0 is too low to be clear",
+            ),
             (
                 "0:8 C#3 F#3 A3",
                 "0:8 F#2 A2 A3",
