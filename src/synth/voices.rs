@@ -73,9 +73,9 @@ struct Body {
 /// (<https://ccrma.stanford.edu/~jos/sasp/Spectral_Modeling_Synthesis.html>):
 /// its body over its noise, for `len_s`, long enough that all but an open
 /// hat has fallen 35 dB where it ends (opinion). The snare's and the hats'
-/// levels give each piece, amid hiphop's spans of a kit, the share of the
-/// kit's power the playlist's pieces hold, as Logic Pro's split reads six of
-/// its tracks (the PRs that set them hold the measure).
+/// levels give each piece the share of the kit's power the playlist's pieces
+/// hold, as Logic Pro's split reads six of its tracks (the PRs that set them
+/// hold the measure).
 ///
 /// A hit, its body's ring and its noise's fall alike, rises as
 /// `1 - e^(-t / attack_s)`, with `attack_s` fitted to the recorded kit's hits
@@ -2285,10 +2285,9 @@ mod tests {
     /// hats are: a hat with a 6 dB an octave skirt rang into them.
     #[test]
     fn a_closed_hat_is_short_and_clear_of_the_low_mids() {
-        // the hiphop playlist's median hat's fall (LOFI-BIBLE's Drums), and
-        // its hats' level in the low mids, under their whole (the PR that set
-        // the hat holds it)
-        const THEIR_FALL_S: f32 = 0.048;
+        // the playlist's hats' fall and their level in the low mids, under
+        // their whole (the PR that set the hat holds them)
+        const THEIR_FALL_S: f32 = 0.027;
         const THEIR_LOW_MIDS_DB: f32 = -27.5;
         const LOW_MIDS_HZ: (f32, f32) = (500.0, 1000.0);
         let hat = drum_hit(
@@ -2298,8 +2297,9 @@ mod tests {
             SAMPLE_RATE,
         );
         let (fall, low_mids) = (fall_s(&hat), band_db(&hat, LOW_MIDS_HZ));
+        // 10 ms over theirs is a hat that rings (opinion)
         assert!(
-            fall < THEIR_FALL_S,
+            fall < THEIR_FALL_S + 0.01,
             "a closed hat falls 20 dB in {fall:.3} s"
         );
         assert!(

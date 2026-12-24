@@ -164,11 +164,12 @@ pub(crate) static HIPHOP: Style = Style {
             pickup_p: 0.05,
             lag: Spread::between(0.035, 0.05),
         },
-        // the hats' spans play the kit alone at its tracks' P25 and P75 (the
-        // PR that set them holds the measure), but for the band's top, which
-        // the drums' chain low-passes; the kick's and the snare's are as wide
-        // as their rows before the drums were read again on 2026-12-23
-        // (LOFI-BIBLE's Drums)
+        // the hats' spans play the kit alone at its tracks' P25 and P75, but
+        // for the band's top, which the drums' chain low-passes; the kick's
+        // and the snare's are each as wide, assuming its scorecard row scales
+        // with it, as the row's P25 to P75 before the drums were read again on
+        // 2026-12-23 (LOFI-BIBLE's Drums; the PRs that set the spans hold the
+        // measures)
         kit: Kit {
             kick_fall: Spread::between(1.0, 1.57),
             snare_fall: Spread::between(0.77, 1.36),

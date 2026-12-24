@@ -229,6 +229,7 @@ pub(super) fn day_take_drums(take: &score::DayTake, rng: &mut NoiseStream) -> Ve
 mod tests {
     use super::*;
     use crate::dsp::{band_energy_share, centroid_hz};
+    use crate::synth::whole::ROLLOFF_HZ;
 
     /// How far a stem's band share may stray from its pin: over a platform's
     /// last-bit `sin` and `exp`, which move the rendered stems (opinion).
@@ -433,28 +434,40 @@ mod tests {
         }
     }
 
-    /// A frozen take's hats sound in its drums, which hold more of their power
-    /// where the hats sit than with the hats left out.
+    /// Each frozen take's hats sound in its drums, which hold more of their
+    /// power where the hats sit than with the hats struck at no gain, every
+    /// other hit the same to its noise.
     #[test]
-    fn a_frozen_takes_hats_sound_in_its_drums() {
-        // where the hats stand clearest over the rest of the kit, and how much
-        // more they must hold there, over what a change of noise makes of the
-        // rest (the PR that added this holds the measure)
-        const HATS_HZ: (f32, f32) = (4500.0, 8000.0);
+    fn every_frozen_takes_hats_sound_in_its_drums() {
+        // from where the hats stand clearest over the rest of the kit to where
+        // the chain stops, and how much more they must hold there (the PR that
+        // added this holds the measure)
+        const HATS_HZ: (f32, f32) = (4500.0, ROLLOFF_HZ);
         const LEAST_RISE: f32 = 1.5;
         let [day2, day3] = [&score::DAY2, &score::DAY3];
-        for (name, hits, loop_secs) in [
-            ("anchor", anchor_hits(), score::loop_secs()),
-            ("day2", day2.drums.to_vec(), day2.loop_secs()),
-            ("day3", day3.drums.to_vec(), day3.loop_secs()),
+        let [day, night] = [&HIPHOP, &SLEEP].map(|style| style.sound.drums);
+        for (name, hits, loop_secs, recipe) in [
+            ("anchor", anchor_hits(), score::loop_secs(), day),
+            ("day2", day2.drums.to_vec(), day2.loop_secs(), day),
+            ("day3", day3.drums.to_vec(), day3.loop_secs(), day),
+            (
+                "night",
+                score::NIGHT_DRUMS.to_vec(),
+                score::night_loop_secs(),
+                night,
+            ),
         ] {
             let share = |hits: &[Hit]| {
-                let (unit, recipe) = (&Kit::UNIT, HIPHOP.sound.drums);
-                let drums = drums_core(loop_secs, hits, unit, recipe, &mut NoiseStream::new(4));
+                let rng = &mut NoiseStream::new(4);
+                let drums = drums_core(loop_secs, hits, &Kit::UNIT, recipe, rng);
                 band_energy_share(&drums, HATS_HZ.0, HATS_HZ.1)
             };
             let mut rest = hits.clone();
-            rest.retain(|h| !matches!(h.kind, DrumKind::Hat | DrumKind::OpenHat));
+            for h in &mut rest {
+                if matches!(h.kind, DrumKind::Hat | DrumKind::OpenHat) {
+                    h.gain = 0.0;
+                }
+            }
             let rise = share(&hits) / share(&rest);
             assert!(
                 rise > LEAST_RISE,
