@@ -108,6 +108,11 @@ impl WrittenSong {
         })
     }
 
+    /// The style the song is written in.
+    pub(crate) fn style(&self) -> &'static Style {
+        self.style
+    }
+
     /// What of the song sounds in each bar.
     pub(crate) fn form(&self) -> &Form {
         &self.form
