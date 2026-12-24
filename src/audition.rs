@@ -223,10 +223,10 @@ const PLATE_SEEDS: Range<u64> = 0..6;
 /// How much the whole-lane mix's gated loudness varied across
 /// [`LUFS_SEEDS`], as [`lufs_sd`] reads it, at an intensity and a daylight:
 /// `(intensity, daylight, LU)`. A `Performance`'s phrase, unarranged, varies
-/// within [`lufs_sd_bound`] of it, and `lofi_measure --pins` prints today's
-/// beside this. A non-regression, not a target: a run re-pins a row, but not
-/// for a rise the stream's songs don't share, which would only loosen their
-/// bound.
+/// no more than [`lufs_sd_bound`] allows, and `lofi_measure --pins` prints
+/// today's beside this. A non-regression, not a target: a run re-pins a row,
+/// but not for a rise the stream's songs don't share, which would only loosen
+/// their bound.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
     (TIER_INTENSITIES[1], 1.0, 0.4536),
     (TIER_INTENSITIES[1], 0.0, 0.2768),
