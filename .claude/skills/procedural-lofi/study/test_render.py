@@ -41,7 +41,7 @@ cat >"$UV_PROJECT_ENVIRONMENT/bin/python" <<'END'
 #!/bin/sh
 echo judge >>"$JUDGES"
 until [ -e "$JUDGE_LET" ]; do sleep 0.1; done
-cat "$3/base/COMMIT" "$3/cand/COMMIT" && printf '%s\n' "scored a" "group pairs" "DISSENT hiphop: why" "TO-EXPLAIN hiphop: 125 Hz" "verdict: PASS"
+cat "$3/base/COMMIT" "$3/cand/COMMIT" && printf '%s\n' "unpaired: a" "kept: b" "scored c" "group pairs" "DISSENT hiphop: why" "TO-EXPLAIN hiphop: 125 Hz" "verdict: PASS"
 END
 chmod +x "$UV_PROJECT_ENVIRONMENT/bin/python"
 """
@@ -170,10 +170,10 @@ class Judged(Tree):
         self.assertEqual(process.returncode, 0, complaint)
         self.assertIn("verdict: PASS", said)
 
-    def test_what_the_judge_says_of_its_groups_is_printed_but_for_the_bands_to_explain(self):
+    def test_what_the_judge_says_is_printed_but_for_each_take_and_the_bands_to_explain(self):
         self.committed()
         said, _ = self.judging("out").communicate(timeout=SOON_S)
-        self.assertEqual(said.splitlines()[1:], ["group pairs", "DISSENT hiphop: why", "verdict: PASS"])
+        self.assertEqual(said.splitlines()[1:], ["unpaired: a", "kept: b", "group pairs", "DISSENT hiphop: why", "verdict: PASS"])
 
     def held_bytes(self):
         """What the takes under the root hold, each file once however many

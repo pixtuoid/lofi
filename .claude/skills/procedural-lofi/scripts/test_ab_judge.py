@@ -39,6 +39,7 @@ from ab_judge import (
 from hearing import HOLDOUT, corpus_frames, windows
 from record import RECORD, SUMMARY, environment, system
 from takestore import TAKE_RUN_FILE, run
+from verdict import MIN_UNTIED
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -330,7 +331,7 @@ class Judging(unittest.TestCase):
     def run_judge(self):
         """`main` over a fake corpus, each score a function of the take
         alone; returns how many corpora it built, and keeps what it printed
-        and, of a verdict that fails, what it exited with."""
+        and what it exited with."""
         model = mock.Mock()
         model.device = "cpu"
         argv = ["ab_judge", str(self.batch), "--refs", str(self.refs), "--cache", "/cache", "--verdicts", str(self.verdicts)]
@@ -354,7 +355,9 @@ class Judging(unittest.TestCase):
         self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], verdict)
         self.assertIn(f"lofi judge: {verdict}*", (self.batch / SUMMARY).read_text())
         self.assertIn(f"\nverdict: {verdict} ", self.printed)
-        self.assertEqual(self.exited is not None, fails)
+        # one that fails is followed by why
+        self.assertEqual(self.printed.splitlines()[-1].startswith("verdict: "), not fails)
+        self.assertEqual(self.exited, 1 if fails else None)
 
     def test_the_same_bytes_judged_again_read_the_kept_verdict_and_score_nothing(self):
         self.assertEqual(self.run_judge(), len(self.FAD))
@@ -384,6 +387,17 @@ class Judging(unittest.TestCase):
         shutil.copyfile(self.batch / "base" / self.NAMES[0], gone.with_name("gen_hiphop_empty_hiphop_999.wav"))
         self.run_judge()
         self.assert_said("REPLACED", fails=True)
+
+    def test_the_lines_ab_sh_shows_and_leaves_out_start_as_it_reads_them(self):
+        for i in range(MIN_UNTIED):
+            for side in ("base", "cand"):
+                shutil.copyfile(self.batch / side / self.NAMES[0], self.batch / side / f"gen_hiphop_busy_hiphop_{i:03}.wav")
+        # each hiphop pair worse, and under the guard's margin
+        self.pair_fads = (1.0, 1.001)
+        self.run_judge()
+        starts = [line.split(" ")[0] for line in self.printed.splitlines()]
+        shown = [starts.index(start) for start in ("group", "DISSENT", "TO-EXPLAIN", "verdict:")]
+        self.assertEqual(shown, sorted(shown))
 
     def test_a_pair_is_scored_base_then_cand_each_over_its_own_floor(self):
         self.run_judge()

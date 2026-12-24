@@ -476,7 +476,10 @@ def main():
     print(record["table"])
     print(f"\nverdict: {record['overall']}  ({args.dir / SUMMARY})")
     if failure := exit_message(record):
-        sys.exit(failure)
+        # beside the verdict: `sys.exit` would write it to stderr, which a log
+        # of both can hold before the table
+        print(failure)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -38,10 +38,9 @@ status=0
 "$python" -I "$skill/scripts/ab_judge.py" "$work" --refs "$refs" >"$work/judge.log" 2>&1 || status=$?
 
 echo "== ${cand_sha:0:12} exit $status"
-# all the judge says from its groups on, but for the bands a PR explains, so a
-# line it gains there shows
-sed -nE -e '/^(unpaired|kept)/p' -e '/^group /,$ {' -e '/^(TO-EXPLAIN |$)/d' \
-    -e 's/^FAD calibration, ([a-z]+):.*takes: /  \1 /' -e p -e '}' "$work/judge.log" | cut -c1-120
+# all the judge says but for its row a take and the bands a PR explains, so a
+# line it gains shows
+sed -nE -e '/^(unpaired|kept)/p' -e '/^group /,$ {' -e '/^TO-EXPLAIN /d' -e p -e '}' "$work/judge.log"
 # the judge exits 1 for a failing verdict and for a run that stopped before
 # one alike, so a run with no verdict line never scored
 if ! grep -q '^verdict: ' "$work/judge.log"; then
