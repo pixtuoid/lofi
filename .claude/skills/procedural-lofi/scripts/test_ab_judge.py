@@ -37,7 +37,7 @@ from ab_judge import (
     smoke,
     to_explain,
 )
-from hearing import HOLDOUT, corpus_frames, windows
+from hearing import against, windows
 from record import RECORD, SUMMARY, environment, system
 from takestore import TAKE_RUN_FILE, run
 from verdict import MIN_UNTIED
@@ -118,36 +118,86 @@ class Caches(unittest.TestCase):
             elsewhere = self.files()
         self.assertTrue(all(a != b for a, b in zip(here, elsewhere, strict=True)), elsewhere)
 
-    def test_a_judge_waits_for_another_building_its_corpus_then_reads_what_it_kept(self):
-        refs = Path(self.tmp.name) / "refs" / "hiphop"
-        (refs / "audio").mkdir(parents=True)
+
+class Corpus(unittest.TestCase):
+    """A style's references, which `Fad` hears and keeps in its caches."""
+
+    HELD = 2
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.caches, self.refs = Path(tmp.name) / "caches", Path(tmp.name) / "hiphop"
+        (self.refs / "audio").mkdir(parents=True)
+        rng = np.random.default_rng(0)
+        # no two tracks as long or about one middle
+        self.frames = [(rng.standard_normal((6 + i, 3)) + i**2).astype(np.float32) for i in range(4)]
         tracks = []
-        for i in range(HOLDOUT + 2):
-            sf.write(refs / "audio" / f"{i}.wav", take(1), SR, subtype="PCM_16")
-            tracks.append({"file": f"{i}.wav", "sha256": hashlib.sha256((refs / "audio" / f"{i}.wav").read_bytes()).hexdigest()})
-        (refs / "manifest.json").write_text(json.dumps({"tracks": tracks}))
-        sha = hashlib.sha256((refs / "manifest.json").read_bytes()).hexdigest()
-        frames = np.random.default_rng(0).standard_normal((8, 3)).astype(np.float32)
-        built = []
+        for i in range(len(self.frames)):
+            path = self.refs / "audio" / f"{i}.wav"
+            sf.write(path, np.full((SR, 2), self.height(i)) * np.sign(take(1)), SR, subtype="PCM_16")
+            tracks.append({"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+        # the lowest sha256s last, so a choice by the manifest's order takes others
+        tracks.sort(key=lambda track: track["sha256"], reverse=True)
+        (self.refs / "manifest.json").write_text(json.dumps({"tracks": tracks}))
+        self.shas = {track["file"]: track["sha256"] for track in tracks}
+        self.sha = hashlib.sha256((self.refs / "manifest.json").read_bytes()).hexdigest()
+        self.quietest = min(mono_lufs(*sf.read(self.refs / "audio" / track["file"], dtype="float32")) for track in tracks)
+        self.probe = rng.standard_normal((9, 3)).astype(np.float32)
+        self.heard = []
+
+    @staticmethod
+    def height(i):
+        return (i + 1) / 8
+
+    def hear(self, model, x, sr, lufs):
+        self.heard.append(lufs)
+        [frames] = (f for i, f in enumerate(self.frames) if np.abs(x).max() == self.height(i))
+        return frames
+
+    def fad(self, takes_lufs=-40.0):
         with (
             mock.patch("ab_judge.clap"),
-            mock.patch.dict("corpus.MANIFESTS", {"hiphop": sha}),
-            mock.patch("ab_judge.quietest", side_effect=AssertionError("measured again")),
-            mock.patch("ab_judge.corpus_frames", side_effect=AssertionError("heard again")),
-            lock_file(self.caches, sha).open("a") as other,
+            mock.patch.dict("corpus.MANIFESTS", {"hiphop": self.sha}),
+            mock.patch("ab_judge.heard", side_effect=self.hear),
+            mock.patch("ab_judge.HOLDOUT", self.HELD),
         ):
-            fcntl.flock(other, fcntl.LOCK_EX)
-            judge = threading.Thread(target=lambda: built.append(Fad(refs, 0.0, self.caches)))
+            return Fad(self.refs, takes_lufs, self.caches)
+
+    def test_every_track_is_heard_at_the_takes_level_or_at_the_quietest_tracks_where_that_is_under_it(self):
+        for takes, level in ((self.quietest - 3, self.quietest - 3), (self.quietest + 3, self.quietest)):
+            self.heard = []
+            self.assertAlmostEqual(self.fad(takes).lufs, level, places=6)
+            np.testing.assert_allclose(self.heard, [level] * len(self.frames))
+
+    def test_the_tracks_of_the_lowest_sha256s_are_held_out_and_read_against_the_rest_as_a_take_is(self):
+        fad = self.fad()
+        lowest = sorted(self.shas, key=self.shas.get)[: self.HELD]
+        rest = against(np.concatenate([f for i, f in enumerate(self.frames) if f"{i}.wav" not in lowest]))
+        self.assertAlmostEqual(fad.distance(self.probe), rest(self.probe), places=5)
+        self.assertEqual(list(fad.calibration), sorted(lowest))
+        for track, distance in fad.calibration.items():
+            self.assertAlmostEqual(distance, rest(self.frames[int(track[0])]), places=5, msg=track)
+
+    def test_a_judge_waits_for_another_building_its_corpus_then_reads_what_it_kept(self):
+        other = self.fad()
+        kept = self.caches.rename(self.caches.with_name("kept"))
+        self.caches.mkdir()
+        built = []
+        with lock_file(self.caches, self.sha).open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            judge = threading.Thread(target=lambda: built.append(self.fad()))
             judge.start()
             judge.join(timeout=1)
             self.assertTrue(judge.is_alive(), "didn't wait for the other judge's build")
-            quietest_file(self.caches, sha).write_text(json.dumps({"lufs": self.QUIETEST}))
-            with corpus_file(self.caches, sha, self.QUIETEST).open("wb") as f:
-                np.savez(f, frames=frames, held=np.array(["0.wav"]), held_fad=np.array([0.5]))
-            fcntl.flock(other, fcntl.LOCK_UN)
-            judge.join()
-        self.assertAlmostEqual(built[0].distance(frames), 0, places=5)
-        self.assertEqual(built[0].calibration, {"0.wav": 0.5})
+            for file in (quietest_file, lambda *args: corpus_file(*args, other.lufs)):
+                file(kept, self.sha).rename(file(self.caches, self.sha))
+            with mock.patch("ab_judge.quietest", side_effect=AssertionError("measured again")):
+                fcntl.flock(lock, fcntl.LOCK_UN)
+                judge.join()
+        self.assertEqual(len(self.heard), len(self.frames), "heard again")
+        self.assertEqual(built[0].calibration, other.calibration)
+        self.assertEqual(built[0].distance(self.probe), other.distance(self.probe))
 
 
 class KeptFrames(unittest.TestCase):
@@ -178,7 +228,7 @@ class KeptFrames(unittest.TestCase):
             mock.patch("ab_judge.verified"),
             mock.patch("ab_judge.digest", return_value="c" * 64),
             mock.patch("ab_judge.quietest", return_value=0.0),
-            mock.patch("ab_judge.corpus_frames", return_value=(np.eye(4, 3, dtype=np.float32), {"0.wav": 0.5})),
+            mock.patch("ab_judge.Fad.corpus", return_value={i: np.eye(4, 3, dtype=np.float32) for i in range(2)}),
             mock.patch("ab_judge.heard", side_effect=self.hear),
         ):
             frames = Fad(Path("hiphop"), lufs, self.caches).embed(x, sr)
@@ -238,24 +288,6 @@ class Windows(unittest.TestCase):
         step = 1 / 32767
         (got,) = windows(np.array([2, -2, 0.6 * step, -1.6 * step], dtype=np.float32), size=4, hop=4)
         np.testing.assert_allclose(got, [1, -1, 0, -step], rtol=1e-6)
-
-
-class CorpusFrames(unittest.TestCase):
-    def test_the_held_out_references_are_the_lowest_sha256s_whatever_their_order(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tracks = []
-            for i in range(HOLDOUT + 2):
-                path = Path(tmp, f"{i}.wav")
-                sf.write(path, np.random.default_rng(i).standard_normal((SR, 2)) / 8, SR, subtype="PCM_16")
-                tracks.append((path, hashlib.sha256(path.read_bytes()).hexdigest()))
-            model = mock.Mock(sr=SR, frames=lambda wav: np.random.default_rng(int(abs(wav).sum() * 1e3)).standard_normal((4, 3)))
-            frames, calibration = corpus_frames(model, tracks, -20.0)
-            again = corpus_frames(model, list(reversed(tracks)), -20.0)
-        lowest = sorted(tracks, key=lambda t: t[1])[:HOLDOUT]
-        self.assertEqual(list(calibration), sorted(p.name for p, _ in lowest))
-        self.assertEqual(list(again[1]), list(calibration))
-        np.testing.assert_allclose(list(again[1].values()), list(calibration.values()))
-        np.testing.assert_array_equal(np.sort(again[0], axis=0), np.sort(frames, axis=0))
 
 
 class Smoke(unittest.TestCase):

@@ -1,5 +1,6 @@
 //! A song writer's desk: drafts the file a writer fills in, checks it by the
-//! rules a song is written to, and prints it on its sixteenths for a reader.
+//! rules a song is written to, prints it on its sixteenths for a reader, and
+//! lists what it strikes for a script.
 
 use std::fs;
 use std::io::{self, Write};
@@ -27,7 +28,11 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
                 writeln!(out, "{}\n{}", file.display(), checked.says)?;
                 faulty += usize::from(!checked.stands);
             }
-            ensure!(faulty == 0, "{faulty} of {} songs have faults", files.len());
+            ensure!(
+                faulty == 0,
+                "songs with faults: {faulty} of {}",
+                files.len()
+            );
         }
         Ask::Sheet { file, bars } => {
             let song = args.song(file)?;
@@ -47,7 +52,8 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Drafts, checks and prints songs written in files.
+/// Drafts a song's file from a seed, and checks, prints and lists songs written
+/// in files.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
@@ -93,7 +99,6 @@ enum Ask {
 }
 
 impl Args {
-    /// The song written in `file`.
     fn song(&self, file: &Path) -> anyhow::Result<WrittenSong> {
         audition::read_song(&text(file)?, self.style)
             .map_err(|faults| anyhow!("{}:\n{}", file.display(), lines("  ", &faults)))
@@ -232,7 +237,8 @@ mod tests {
         fs::remove_file(&file).expect("the song is removed");
     }
 
-    /// A script reads the lines, so nothing stands before a word or between two.
+    /// A script reads the lines, so none is indented and nothing stands between
+    /// two.
     #[test]
     fn a_list_is_what_the_song_strikes_a_line_each() {
         let file = written("list", TEXT);

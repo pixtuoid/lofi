@@ -263,7 +263,7 @@ pub(super) struct Harmony {
     /// The key's tonic: the major tonic, or over a minor loop its relative
     /// minor's.
     pub(super) tonic_pc: u8,
-    /// Whether that is a minor key's.
+    /// Whether the key is minor.
     pub(super) minor: bool,
 }
 
