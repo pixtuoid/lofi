@@ -46,7 +46,8 @@ fn sidechained(lane: Lane) -> bool {
 
 /// A lane's gain `since` samples into a duck to `floor`.
 fn sidechain_gain(since: usize, floor: f64, attack: usize, release: usize) -> f64 {
-    if since < attack { // trial
+    if since < attack {
+        // trial
         1.0 - (1.0 - floor) * since as f64 / attack as f64 // trial
     } else if since < attack + release {
         floor + (1.0 - floor) * (since - attack) as f64 / release as f64
