@@ -1138,7 +1138,11 @@ bass 4-10 = 3
     /// it: not one of the style's own songs, which may leave any out.
     pub(crate) fn test_score(style: &'static Style) -> Score {
         match &style.songs {
-            Songs::Written { .. } => read(SONG).strike(0),
+            Songs::Written { .. } => WrittenSong {
+                style,
+                ..read(SONG)
+            }
+            .strike(0),
             Songs::Composed(composer) => compose(style, composer, 0),
         }
     }
