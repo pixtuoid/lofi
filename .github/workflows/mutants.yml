@@ -7,12 +7,11 @@ on:
   pull_request:
     # `closed` beside the default three
     # (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request):
-    # its run has no job, and cancels the one still going
+    # its run skips the job, and cancels the one still going
     types: [opened, synchronize, reopened, closed]
     paths:
       - "**.rs"
       - ".cargo/mutants.toml"
-      - ".config/nextest.toml"
       - "justfile"
       - ".github/workflows/mutants.yml"
 
@@ -46,10 +45,9 @@ jobs:
         with:
           tools: just cargo:cargo-mutants aqua:nextest-rs/nextest/cargo-nextest
       - name: just mutants
-        # longer than any PR's run so far needs with the tests in
-        # .config/nextest.toml's order, and the step's rather than the job's, so
-        # what it found by then is still reported
-        timeout-minutes: 150
+        # under a job's 6 hours (https://docs.github.com/en/actions/reference/limits),
+        # so what it found by then is still reported
+        timeout-minutes: 330
         env:
           # nextest starts each test through this
           # (https://nexte.st/docs/features/target-runners/), in 3 GiB of address

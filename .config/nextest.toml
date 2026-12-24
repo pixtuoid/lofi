@@ -1,6 +1,13 @@
-# The tests that play whole songs start last, so a wrong version (mutant) that a
-# quick test catches costs seconds, not the minutes of songs that would start
-# before it (https://nexte.st/docs/configuration/test-priorities/).
+# The order tests start in (https://nexte.st/docs/configuration/test-priorities/),
+# so a wrong version (mutant) that a quick test catches costs seconds, not the
+# minutes of songs that would start before it. `just test` takes as long in any.
+
+# the parts a song is made of
 [[profile.default.overrides]]
-filter = 'package(pixtuoid-lofi-tools) | binary(alloc_budget) | test(/^(audition::tests|perform|stream::frozen)::/)'
+filter = 'package(pixtuoid-lofi) & test(/^(compose|dsp|score|style|synth)::/)'
+priority = 1
+
+# whole songs
+[[profile.default.overrides]]
+filter = 'binary(lofi_audition) | binary(alloc_budget) | test(/^(audition::tests|perform|stream::frozen)::/)'
 priority = -1
