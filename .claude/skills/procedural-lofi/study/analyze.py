@@ -44,8 +44,6 @@ OFF_EIGHTH = (0.40, 0.70)
 # (<https://www.fon.hum.uva.nl/praat/manual/Sound__To_Intensity___.html>); one
 # is enough in the kick's band, as the PR that set it measures
 SOUND_FFT, SOUND_HOP = 512, 32
-# half as long before a hit is too rough a bed to time a hat's fall against, as
-# the PR that set it measures
 BED_LENGTH_S = 0.05
 # a voice's hits add, at the median, at least this many times the power that
 # sounds before them in its band: `drum_hits` picks the moments a steady noise
