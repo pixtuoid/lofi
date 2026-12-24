@@ -7,6 +7,7 @@ import fcntl
 import hashlib
 import io
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -33,6 +34,7 @@ from ab_judge import (
 )
 from hearing import HOLDOUT, corpus_frames, windows
 from record import RECORD, SUMMARY, environment, system
+from takestore import TAKE_RUN_FILE, run
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -78,7 +80,7 @@ class Caches(unittest.TestCase):
         return (
             quietest_file(self.caches, self.SHA),
             corpus_file(self.caches, self.SHA, self.QUIETEST),
-            frames_file(self.caches, take(1), SR, self.QUIETEST),
+            frames_file(take(1), SR, self.QUIETEST),
         )
 
     def test_no_cache_built_under_another_build_of_one_system_version_is_read(self):
@@ -143,7 +145,7 @@ class Caches(unittest.TestCase):
 
 
 class KeptFrames(unittest.TestCase):
-    """A take's frames, which `Fad` keeps beside its corpus's."""
+    """A take's frames, which `Fad` keeps in the take store."""
 
     LUFS = -20.0
 
@@ -162,6 +164,10 @@ class KeptFrames(unittest.TestCase):
     def embed(self, x, sr=SR, lufs=LUFS):
         """`x`'s frames, as a judge started anew at `lufs` reads them."""
         with (
+            mock.patch("takestore.ROOT", self.caches / "takes"),
+            # of no run the tests themselves are started in
+            mock.patch.dict(os.environ, {TAKE_RUN_FILE: ""}),
+            run(),
             mock.patch("ab_judge.clap"),
             mock.patch("ab_judge.verified"),
             mock.patch("ab_judge.digest", return_value="c" * 64),
@@ -169,12 +175,22 @@ class KeptFrames(unittest.TestCase):
             mock.patch("ab_judge.corpus_frames", return_value=(np.eye(4, 3, dtype=np.float32), {"0.wav": 0.5})),
             mock.patch("ab_judge.heard", side_effect=self.hear),
         ):
-            return Fad(Path("hiphop"), lufs, self.caches).embed(x, sr)
+            frames = Fad(Path("hiphop"), lufs, self.caches).embed(x, sr)
+            self.used = Path(os.environ[TAKE_RUN_FILE]).read_text().split()
+            return frames
 
     def test_a_take_heard_before_is_read_and_not_heard_again(self):
         for frames in (self.embed(take(1)), self.embed(take(1))):
             np.testing.assert_array_equal(frames, self.heard[0], strict=True)
         self.assertEqual(len(self.heard), 1)
+
+    def test_a_take_heard_or_read_is_used_so_no_other_run_drops_it_and_it_goes_last(self):
+        self.embed(take(1))
+        [kept] = (self.caches / "takes" / "frames").iterdir()
+        self.assertEqual(self.used, [kept.name])
+        os.utime(kept, (1, 1))
+        self.embed(take(1))
+        self.assertGreater(kept.stat().st_mtime, 1)
 
     def test_other_samples_or_another_rate_or_level_are_heard(self):
         self.embed(take(1))
