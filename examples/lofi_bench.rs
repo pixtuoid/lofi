@@ -263,7 +263,7 @@ fn worst(offs: &[f64]) -> f64 {
 /// `frames`' gated loudness, in LUFS.
 fn lufs(frames: &[Frame]) -> f64 {
     let [left, right] = audition::channels(frames);
-    audition::gated_lufs(&[&left, &right], SAMPLE_RATE)
+    audition::gated_lufs(&[&left, &right])
 }
 
 /// What the host lends the bench: std's clock and stdout natively.

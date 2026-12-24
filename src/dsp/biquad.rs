@@ -80,6 +80,12 @@ impl Biquad {
 pub(crate) struct Cascade(Vec<Biquad>);
 
 impl Cascade {
+    /// `sections` at rest, each its `b0 b1 b2 a0 a1 a2`, as
+    /// [`Biquad::cookbook`] takes them.
+    pub(crate) fn new(sections: impl IntoIterator<Item = [f64; 6]>) -> Self {
+        Self(sections.into_iter().map(Biquad::cookbook).collect())
+    }
+
     pub(crate) fn process(&mut self, buf: &mut [f64]) {
         for s in &mut self.0 {
             s.process(buf);
@@ -166,14 +172,7 @@ pub(crate) fn cookbook_bandpass(lo_hz: f32, hi_hz: f32, sr: u32) -> Cascade {
     let w0 = TAU * (lo * hi).sqrt() / f64::from(sr);
     let (sin, cos) = w0.sin_cos();
     let alpha = sin * (LN_2 / 2.0 * (hi / lo).log2() * w0 / sin).sinh();
-    Cascade(vec![Biquad::cookbook([
-        alpha,
-        0.0,
-        -alpha,
-        1.0 + alpha,
-        -2.0 * cos,
-        1.0 - alpha,
-    ])])
+    Cascade::new([[alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * cos, 1.0 - alpha]])
 }
 
 /// Second-order all-passes `(a² − z⁻²) / (1 − a² z⁻²)`, one for each of
@@ -181,11 +180,7 @@ pub(crate) fn cookbook_bandpass(lo_hz: f32, hi_hz: f32, sr: u32) -> Cascade {
 /// quarter turn across a band, as Niemitalo's do
 /// (<https://yehar.com/blog/hilbert>).
 pub(crate) fn allpass_chain(a: &[f64]) -> Cascade {
-    Cascade(
-        (a.iter())
-            .map(|&a| Biquad::cookbook([a * a, 0.0, -1.0, 1.0, 0.0, -a * a]))
-            .collect(),
-    )
+    Cascade::new(a.iter().map(|&a| [a * a, 0.0, -1.0, 1.0, 0.0, -a * a]))
 }
 
 #[cfg(test)]

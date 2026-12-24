@@ -160,11 +160,11 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
     let lufs_at = |gain: f64| {
         let scaled =
             |channel: &[f32]| -> Vec<f32> { channel.iter().map(|v| v * gain as f32).collect() };
-        gated_lufs(&[&scaled(&left), &scaled(&right)], SAMPLE_RATE)
+        gated_lufs(&[&scaled(&left), &scaled(&right)])
     };
     // the absolute gate counts a block by its level, so a gain moves which
     // blocks count and one pass can land off target
-    let mut to_target = gain_of_db(target - gated_lufs(&[&left, &right], SAMPLE_RATE));
+    let mut to_target = gain_of_db(target - gated_lufs(&[&left, &right]));
     for _ in 1..LEVEL_PASSES {
         let lufs = lufs_at(to_target);
         if (target - lufs).abs() <= LEVEL_TOLERANCE_LU {
@@ -305,7 +305,7 @@ mod tests {
     fn a_take_levels_to_its_target_or_to_full_scale() {
         let lufs = |take: &[Frame]| {
             let [left, right] = channels(take);
-            gated_lufs(&[&left, &right], SAMPLE_RATE)
+            gated_lufs(&[&left, &right])
         };
         let peak = |take: &[Frame]| take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
         let second = usize::try_from(SAMPLE_RATE).expect("a rate fits");
@@ -336,7 +336,7 @@ mod tests {
             .map(|frame| frame.map(|x| f32::from(pcm(x)) / f32::from(i16::MAX)))
             .collect();
         let [left, right] = channels(&written);
-        let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
+        let lufs = gated_lufs(&[&left, &right]);
         assert!((lufs - TARGET_LUFS).abs() <= 0.1, "{lufs:.3} LUFS");
     }
 
@@ -449,7 +449,7 @@ mod tests {
             for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
                 let target = solo_target_lufs(lane);
                 let [left, right] = channels(&levelled(batch::solo(stem), target).0);
-                let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
+                let lufs = gated_lufs(&[&left, &right]);
                 assert!(
                     (lufs - target).abs() <= 0.1,
                     "{style} {lane:?}: {lufs:.3} LUFS, for {target}"
