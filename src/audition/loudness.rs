@@ -19,10 +19,11 @@ const RELATIVE_GATE: f64 = -10.0;
 const OFFSET: f64 = -0.691;
 
 /// The K-weighting pre-filter at `sr` Hz, shelf then high-pass, each as
-/// [`Cascade::new`] takes a section. The standard tabulates it at 48 kHz only;
-/// these are libebur128's analog parameters through its bilinear transform
+/// [`Cascade::new`] takes a section. The standard tabulates it at 48 and 96 kHz,
+/// not at ours; these are libebur128's analog parameters through its bilinear
+/// transform
 /// (<https://github.com/jiixyj/libebur128/blob/67b33abe1558160ed76ada1322329b0e9e058b02/ebur128/ebur128.c#L251-L283>),
-/// which reproduce that table.
+/// which reproduce the 48 kHz tables.
 fn k_filter(sr: f64) -> [[f64; 6]; 2] {
     const SHELF_HZ: f64 = 1681.974450955533;
     const SHELF_GAIN_DB: f64 = 3.999843853973347;
@@ -260,10 +261,10 @@ mod tests {
 
     #[test]
     fn what_ends_inside_a_block_is_not_read() {
-        let whole = 100;
+        let steps = 100;
         let step = SAMPLE_RATE as usize / 10;
         // loud, and a frame short of one more whole block
-        let loud = whole * step..(whole + 1) * step - 1;
+        let loud = steps * step..(steps + 1) * step - 1;
         let sine = sine_997_hz(loud.end, |i| if loud.contains(&i) { 1.0 } else { 0.1 });
         assert_eq!(gated_lufs(&[&sine]), gated_lufs(&[&sine[..loud.start]]));
         assert_eq!(gated_lufs(&[&sine[..3 * step]]), f64::NEG_INFINITY);

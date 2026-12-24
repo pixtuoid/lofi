@@ -1,7 +1,5 @@
-//! The lane chains' and the voices' filters, Butterworth slopes and the
-//! cookbook's band-pass, and the side shifter's all-pass chains:
-//! causal, so nothing rings before an onset. `dsp`'s public brickwalls keep
-//! their output: pixtuoid's foley hears it.
+//! Chains of second-order sections, causal, so nothing rings before an onset.
+//! `dsp`'s public brickwalls keep their output: pixtuoid's foley hears it.
 
 use std::f64::consts::{LN_2, PI, TAU};
 
@@ -20,11 +18,9 @@ struct Biquad {
 }
 
 impl Biquad {
-    /// A section from the [RBJ cookbook](https://www.w3.org/TR/audio-eq-cookbook/)'s
-    /// `b0 b1 b2 a0 a1 a2`, at rest. Its filters are "derived from analog
-    /// prototypes" and "digitized using the Bilinear Transform", prewarped so
-    /// the given frequency stays put.
-    fn cookbook([b0, b1, b2, a0, a1, a2]: [f64; 6]) -> Self {
+    /// A section at rest from its `b0 b1 b2 a0 a1 a2`, in the signs of the
+    /// [RBJ cookbook](https://www.w3.org/TR/audio-eq-cookbook/)'s transfer function.
+    fn new([b0, b1, b2, a0, a1, a2]: [f64; 6]) -> Self {
         Self {
             b0: b0 / a0,
             b1: b1 / a0,
@@ -38,13 +34,15 @@ impl Biquad {
         }
     }
 
-    /// The cookbook's LPF at `hz` at `sr`.
+    /// The cookbook's LPF at `hz` at `sr`. Its filters are "derived from analog
+    /// prototypes" and "digitized using the Bilinear Transform", prewarped so
+    /// the given frequency stays put.
     fn lowpass(hz: f32, q: f64, sr: u32) -> Self {
         let w0 = TAU * f64::from(hz) / f64::from(sr);
         let (sin, cos) = w0.sin_cos();
         let alpha = sin / (2.0 * q);
         let b0 = (1.0 - cos) / 2.0;
-        Self::cookbook([b0, 1.0 - cos, b0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha])
+        Self::new([b0, 1.0 - cos, b0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha])
     }
 
     /// The cookbook's HPF at `hz` at `sr`.
@@ -53,7 +51,7 @@ impl Biquad {
         let (sin, cos) = w0.sin_cos();
         let alpha = sin / (2.0 * q);
         let b0 = f64::midpoint(1.0, cos);
-        Self::cookbook([b0, -(1.0 + cos), b0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha])
+        Self::new([b0, -(1.0 + cos), b0, 1.0 + alpha, -2.0 * cos, 1.0 - alpha])
     }
 
     /// The state is f64: a 60 Hz section's poles sit near enough the unit
@@ -80,10 +78,9 @@ impl Biquad {
 pub(crate) struct Cascade(Vec<Biquad>);
 
 impl Cascade {
-    /// `sections` at rest, each its `b0 b1 b2 a0 a1 a2`, as
-    /// [`Biquad::cookbook`] takes them.
+    /// `sections` at rest, each as the `b0 b1 b2 a0 a1 a2` [`Biquad::new`] takes.
     pub(crate) fn new(sections: impl IntoIterator<Item = [f64; 6]>) -> Self {
-        Self(sections.into_iter().map(Biquad::cookbook).collect())
+        Self(sections.into_iter().map(Biquad::new).collect())
     }
 
     pub(crate) fn process(&mut self, buf: &mut [f64]) {
