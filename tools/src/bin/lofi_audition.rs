@@ -1,14 +1,15 @@
 //! The generator's STATISTICAL gate: render N random-seed takes to wav so
 //! `ab_judge.py` judges the COMPOSER, not one take. A take is the first
 //! `--songs` songs of a seed's run at one of pixtuoid's tiers, or under a named
-//! `--sweep` of control calls, as a `Performance` plays them; with `--solo`,
-//! one lane of that, dry and centred.
+//! `--sweep` of control calls, as a `Performance` plays them; with `--song`, a
+//! song its writer's file holds in place of a seed's; with `--solo`, one lane
+//! of that, dry and centred.
 
 use std::fs::{self, File};
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};
 
-use anyhow::ensure;
+use anyhow::{Context as _, ensure};
 use clap::Parser;
 use clap::builder::TypedValueParser as _;
 use hound::{SampleFormat, WavSpec, WavWriter};
@@ -39,7 +40,7 @@ const LEVEL_TOLERANCE_LU: f64 = 0.01;
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     fs::create_dir_all(&args.out)?;
-    let takes = args.batch.takes();
+    let takes = args.takes()?;
     let names = distinct(takes.iter().map(|t| t.file_name(args.solo)).collect())?;
     let files = match args.shuffle {
         Some(_) => shuffled_names(takes.len()),
@@ -67,16 +68,17 @@ fn main() -> anyhow::Result<()> {
         println!("\nblind-audition:");
     } else {
         for &(file, (_, take)) in &order {
-            let (seed, score) = (take.seed(), take.score());
+            let score = take.score();
             println!(
-                "  seed {seed:3}  {:>3.0} bpm  lead={:7}  comp={:13}  {}",
+                "  {:16}  {:>3.0} bpm  lead={:7}  comp={:13}  {}",
+                take.name(),
                 score.bpm(),
                 score.lead_instrument_name(),
                 batch::comp_names(&score),
                 args.out.join(file).display()
             );
         }
-        println!("\nblind-audition (--shuffle KEYFILE hides the seeds):");
+        println!("\nblind-audition (--shuffle KEYFILE hides which is which):");
     }
     for (file, ..) in &order {
         println!("  afplay {}", args.out.join(file).display());
@@ -84,12 +86,20 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Renders takes to wav files: each the first songs of a seed's run.
+/// Renders takes to wav files: each the first songs of a seed's run, or a song
+/// written in a file.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
     #[command(flatten)]
     batch: Batch,
+    /// Play the song written in this file, in place of seeds' songs
+    #[arg(
+        long = "song",
+        value_name = "FILE",
+        conflicts_with_all = ["seeds", "start", "sweep", "named"]
+    )]
+    written: Vec<PathBuf>,
     /// Where the takes go
     #[arg(long, value_name = "DIR", default_value = "audio-demos")]
     out: PathBuf,
@@ -107,6 +117,19 @@ struct Args {
 }
 
 impl Args {
+    /// The takes asked for, each written song's named for its file.
+    fn takes(&self) -> anyhow::Result<Vec<Take>> {
+        if self.written.is_empty() {
+            return Ok(self.batch.takes());
+        }
+        let take = |file: &PathBuf| {
+            let text = fs::read_to_string(file).with_context(|| file.display().to_string())?;
+            let name = file.file_stem().unwrap_or_default().to_string_lossy();
+            self.batch.written(&name, &text)
+        };
+        self.written.iter().map(take).collect()
+    }
+
     /// `take`, or its solo lane, [`levelled`] to its target loudness.
     fn render(&self, take: &Take) -> (Vec<Frame>, Option<f64>) {
         let frames = match self.solo {
@@ -286,6 +309,29 @@ mod tests {
     }
 
     #[test]
+    fn a_songs_file_names_its_take_and_no_seeds_flag_goes_with_it() {
+        const SONG: [&str; 2] = [
+            "--song",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/two-bars.txt"),
+        ];
+        let takes = parsed(&SONG).takes().expect("the song reads");
+        let names: Vec<String> = takes.iter().map(|take| take.file_name(None)).collect();
+        assert_eq!(names, ["gen_hiphop_moderate_hiphop_two-bars.wav"]);
+        let missing = parsed(&["--song", "no-song.txt"]).takes();
+        assert_eq!(missing.expect_err("no file").to_string(), "no-song.txt");
+
+        for flag in [
+            ["--seeds", "2"],
+            ["--start", "2"],
+            ["--sweep", "rain"],
+            ["--batch", "judge"],
+        ] {
+            let flags = [SONG, flag].concat();
+            assert!(read(&flags).is_err(), "{flags:?} parsed");
+        }
+    }
+
+    #[test]
     fn a_shuffled_run_renders_one_take_after_another() {
         let threads = Mutex::new(Vec::new());
         (parsed(&["--shuffle", "key.txt"]).each(&[(); 64], |()| {
@@ -391,19 +437,19 @@ mod tests {
     /// first phrase the song before rings into: song lengths the timeline got
     /// wrong would end it mid-song, or in the next.
     fn take_len(take: &Take) -> Option<usize> {
-        let (seed, played, timeline) = (take.seed(), take.perform(), take.timeline());
+        let (run, played, timeline) = (take.run(), take.perform(), take.timeline());
         let k = timeline.songs.len() - 1;
         let starts: usize = timeline.songs[..k].iter().map(|&(_, len)| len).sum();
         let calls: Vec<(usize, Controls)> = (timeline.calls.iter())
             .filter(|&&(at, _)| at >= starts)
             .map(|&(at, controls)| (at - starts, controls))
             .collect();
-        let alone = audition::song(seed, k as u64, timeline.songs[k].0, &calls);
+        let alone = audition::song(run.clone(), k as u64, timeline.songs[k].0, &calls);
         let rung = if k == 0 {
             0
         } else {
             audition::samples_at(
-                audition::song_score(seed, k as u64, timeline.songs[k].0).phrase_secs(),
+                audition::song_score(run, k as u64, timeline.songs[k].0).phrase_secs(),
                 SAMPLE_RATE,
             )
         };
