@@ -5,6 +5,8 @@
 //! note is held to the next. Its chances, tones, pickups and lag are the
 //! playlists' bass stems' (LOFI-BIBLE §3).
 
+use std::collections::BTreeMap;
+
 use super::drums::kicks_by_step;
 use super::{
     BEATS_PER_BAR, GEN_LOOP_BARS, Hit, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
@@ -45,10 +47,23 @@ fn bass_pitch(pc: u8) -> u8 {
 }
 
 /// A downbeat's note's velocity (opinion).
-const DOWNBEAT_VELOCITY: Spread = Spread::between(0.55, 0.75);
+pub(super) const DOWNBEAT_VELOCITY: Spread = Spread::between(0.55, 0.75);
 
 /// How far under a downbeat's a later note's velocity is (opinion).
 const LATER_SOFTER: f32 = 0.2;
+pub(super) const LATER_VELOCITY: Spread = Spread {
+    base: DOWNBEAT_VELOCITY.base - LATER_SOFTER,
+    ..DOWNBEAT_VELOCITY
+};
+
+/// The velocity of a note on the sixteenth `step`.
+pub(super) fn velocity(step: usize) -> Spread {
+    if step.is_multiple_of(SIXTEENTHS_PER_BAR) {
+        DOWNBEAT_VELOCITY
+    } else {
+        LATER_VELOCITY
+    }
+}
 
 /// How often a note after a chord's first that leaves the root plays the
 /// chord's third, its fifth, and its 7th where it has one: one table for both
@@ -92,6 +107,21 @@ impl BassFigure {
 }
 
 impl BassPart {
+    /// When a note written on the sixteenth `step` sounds: behind the one of
+    /// `kicks` there, or behind the grid, which without a kick stays straight,
+    /// however the kicks swing (LOFI-BIBLE §3).
+    pub(super) fn onset(
+        &self,
+        rng: &mut NoiseStream,
+        step: usize,
+        kicks: &BTreeMap<usize, f32>,
+        beat_s: f32,
+    ) -> f32 {
+        let on_grid = step as f32 * (SIXTEENTH_BEATS * beat_s);
+        self.lag
+            .after(kicks.get(&step).copied().unwrap_or(on_grid), rng)
+    }
+
     /// The part over the loop, its kicks those of `drums`.
     pub(super) fn write(
         &self,
@@ -100,7 +130,6 @@ impl BassPart {
         drums: &[Hit],
         beat_s: f32,
     ) -> Vec<Note> {
-        let step_s = SIXTEENTH_BEATS * beat_s;
         let kicks = kicks_by_step(drums, beat_s);
         let (on_kick_p, off_kick_p) = (self.on_kick_p.draw(rng), self.off_kick_p.draw(rng));
         let starts_p = |onset: usize| {
@@ -150,28 +179,16 @@ impl BassPart {
                 }
             }
         }
-        let later_velocity = Spread {
-            base: DOWNBEAT_VELOCITY.base - LATER_SOFTER,
-            ..DOWNBEAT_VELOCITY
-        };
         let mut notes: Vec<Note> = Vec::with_capacity(line.len());
         for (onset, midi) in line {
-            // without a kick it stays straight, however the kicks swing
-            // (LOFI-BIBLE §3)
-            let on = (kicks.get(&onset).copied()).unwrap_or(onset as f32 * step_s);
-            let at = self.lag.after(on, rng);
+            let at = self.onset(rng, onset, &kicks, beat_s);
             if let Some(last) = notes.last_mut() {
                 last.dur = at - last.at;
             }
-            let velocity = if onset.is_multiple_of(SIXTEENTHS_PER_BAR) {
-                DOWNBEAT_VELOCITY
-            } else {
-                later_velocity
-            };
             notes.push(Note {
                 at,
                 midi,
-                vel: velocity.draw(rng),
+                vel: velocity(onset).draw(rng),
                 // to the loop's end, unless a note follows
                 dur: beat_s * BEATS_PER_BAR * GEN_LOOP_BARS as f32 - at,
             });
@@ -182,7 +199,7 @@ impl BassPart {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::{BTreeMap, BTreeSet};
+    use std::collections::BTreeSet;
     use std::ops::Range;
 
     use super::super::tests::{BAND_SIGMAS, SHARE_SEEDS, SWEEP, songs};
@@ -218,11 +235,6 @@ mod tests {
         let bars_of = |figure| BASS_FIGURES.iter().filter(|&&f| f == figure).count();
         let shared = a_bar * (0..FIGURE_COUNT).map(bars_of).max().unwrap();
         shared as f64 * n * p * (1.0 - p)
-    }
-
-    /// A chance every song draws alike.
-    fn always(p: f32) -> Spread {
-        Spread { base: p, span: 0.0 }
     }
 
     /// Whether `values`, from a spread as wide as `range`, span more than
@@ -272,8 +284,8 @@ mod tests {
     #[test]
     fn every_kick_and_free_eighth_may_have_a_bass_note() {
         let part = BassPart {
-            on_kick_p: always(1.0),
-            off_kick_p: always(1.0),
+            on_kick_p: Spread::only(1.0),
+            off_kick_p: Spread::only(1.0),
             pickup_p: 0.0,
             ..HIPHOP.writing.bass
         };
@@ -348,12 +360,12 @@ mod tests {
         let parts: [fn(Spread) -> BassPart; 2] = [
             |on_kick_p| BassPart {
                 on_kick_p,
-                off_kick_p: always(0.0),
+                off_kick_p: Spread::only(0.0),
                 pickup_p: 0.0,
                 ..HIPHOP.writing.bass
             },
             |off_kick_p| BassPart {
-                on_kick_p: always(0.0),
+                on_kick_p: Spread::only(0.0),
                 off_kick_p,
                 pickup_p: 0.0,
                 ..HIPHOP.writing.bass
@@ -368,7 +380,7 @@ mod tests {
                 let shares: Vec<f64> = (songs.iter())
                     .filter_map(|(seed, (s, h))| {
                         let later = |p| written(&part(p), *seed, s, h).len() - h.spans.len();
-                        let places = later(always(1.0));
+                        let places = later(Spread::only(1.0));
                         (places > 0).then(|| later(p) as f64 / places as f64)
                     })
                     .collect();
@@ -377,7 +389,7 @@ mod tests {
                 shares.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n
             };
             let own = variance(Spread::between(0.0, 1.0));
-            let shared = variance(always(0.5));
+            let shared = variance(Spread::only(0.5));
             // a variance read off n normal draws has a relative one of 2 / n,
             // and the ratio of two such readings of one variance twice that
             let ratio_sd = (2.0 * 2.0 / SHARE_SEEDS as f64).sqrt();
@@ -398,15 +410,15 @@ mod tests {
         const LEAVES_P: f32 = 0.5;
         let bass = &HIPHOP.writing.bass;
         let tones = BassPart {
-            on_kick_p: always(1.0),
-            off_kick_p: always(1.0),
+            on_kick_p: Spread::only(1.0),
+            off_kick_p: Spread::only(1.0),
             tone_p: LEAVES_P,
             pickup_p: 0.0,
             ..*bass
         };
         let pickups = BassPart {
-            on_kick_p: always(0.0),
-            off_kick_p: always(0.0),
+            on_kick_p: Spread::only(0.0),
+            off_kick_p: Spread::only(0.0),
             pickup_p: LEAVES_P,
             ..*bass
         };
@@ -468,7 +480,7 @@ mod tests {
     #[test]
     fn each_16th_draws_its_own_start_and_its_own_tone() {
         let part = BassPart {
-            on_kick_p: always(0.5),
+            on_kick_p: Spread::only(0.5),
             tone_p: 0.5,
             pickup_p: 0.0,
             ..HIPHOP.writing.bass
@@ -513,14 +525,14 @@ mod tests {
     #[test]
     fn a_figures_pickup_draws_apart_from_its_16ths() {
         let part = BassPart {
-            on_kick_p: always(0.5),
+            on_kick_p: Spread::only(0.5),
             tone_p: 0.5,
             pickup_p: 0.5,
             ..HIPHOP.writing.bass
         };
         // on the same draws, one whose only later notes are the first's pickups
         let pickups = BassPart {
-            on_kick_p: always(0.0),
+            on_kick_p: Spread::only(0.0),
             ..part
         };
         // the 16ths struck after a chord's first, and those struck off the root,
@@ -582,8 +594,8 @@ mod tests {
     #[test]
     fn a_bass_may_pick_up_into_any_new_chord_and_no_other() {
         let part = BassPart {
-            on_kick_p: always(0.0),
-            off_kick_p: always(0.0),
+            on_kick_p: Spread::only(0.0),
+            off_kick_p: Spread::only(0.0),
             pickup_p: 1.0,
             ..HIPHOP.writing.bass
         };
@@ -606,7 +618,7 @@ mod tests {
     #[test]
     fn a_pickup_ends_its_chord() {
         let part = BassPart {
-            on_kick_p: always(1.0),
+            on_kick_p: Spread::only(1.0),
             pickup_p: 1.0,
             ..HIPHOP.writing.bass
         };
@@ -738,8 +750,8 @@ mod tests {
     fn a_bass_repeats_its_figures() {
         // chances that leave each draw as likely one way as the other
         let part = BassPart {
-            on_kick_p: always(0.5),
-            off_kick_p: always(0.5),
+            on_kick_p: Spread::only(0.5),
+            off_kick_p: Spread::only(0.5),
             tone_p: 0.5,
             pickup_p: 0.5,
             ..HIPHOP.writing.bass
@@ -788,20 +800,20 @@ mod tests {
         // bars over the same kicks differ in their tones alone, and one whose
         // only later notes are pickups
         let starts = BassPart {
-            on_kick_p: always(0.5),
-            off_kick_p: always(0.5),
+            on_kick_p: Spread::only(0.5),
+            off_kick_p: Spread::only(0.5),
             tone_p: 0.0,
             ..HIPHOP.writing.bass
         };
         let tones = BassPart {
-            on_kick_p: always(1.0),
-            off_kick_p: always(1.0),
+            on_kick_p: Spread::only(1.0),
+            off_kick_p: Spread::only(1.0),
             tone_p: 0.5,
             ..HIPHOP.writing.bass
         };
         let pickups = BassPart {
-            on_kick_p: always(0.0),
-            off_kick_p: always(0.0),
+            on_kick_p: Spread::only(0.0),
+            off_kick_p: Spread::only(0.0),
             pickup_p: 0.5,
             ..HIPHOP.writing.bass
         };

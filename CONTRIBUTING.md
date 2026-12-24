@@ -42,7 +42,7 @@ A song is made in [layers](README.md#how-a-song-is-made), and each has its place
 | 3 · Chords and melody | the chords: `src/compose/harmony.rs`; the melody: `src/compose.rs` |
 | 4 · The song: how it begins and ends, and who plays when | `src/compose/form.rs`, and what each style does its own way, under `form` in `src/style.rs` |
 | 5 · The style: tempo, which instruments, how much of each, and how loud the tune, the chords, the bass and the drums are | `src/style.rs` |
-| The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/` |
+| The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/`; how loud the pad, the chords held long under the rest, plays then is in `src/style.rs` |
 
 When you know what you want to change but not what it is called, [this table](.claude/skills/procedural-lofi/SKILL.md#the-generator-loop-this-crates-composer--iterate-in-minutes-not-design-cycles) names the exact setting.
 
