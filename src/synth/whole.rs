@@ -25,7 +25,7 @@ const POP_PEAK_SD_DB: f64 = 8.5;
 /// The span each pop draws its low-pass's corner over, evenly in octaves, so
 /// no two pops sound alike: "in reality their timbre is constantly changing"
 /// (Moliner & Välimäki, "Realistic Gramophone Noise Synthesis Using a Diffusion
-/// Model", §2.2, <https://arxiv.org/pdf/2206.06259>).
+/// Model", §2.2, <https://arxiv.org/pdf/2206.06259>). Its ends are opinion.
 const POP_HZ: (f32, f32) = (1200.0, 5000.0);
 
 /// The order of a pop's low-pass, a Butterworth (opinion).
