@@ -5,8 +5,11 @@ test_tool = "nextest"
 # nextest alone waits for the tests still running (https://nexte.st/docs/running/).
 additional_cargo_test_args = ["--max-fail=1:immediate"]
 # A mutant that never ends holds the run for this many times what the changed
-# crates' tests take unchanged, 5 by default (https://mutants.rs/timeouts.html).
-# Much lower, and a slow runner times out a mutant that does end.
+# crates' tests take unchanged, 5 by default, or for 20 s if that is longer
+# (https://mutants.rs/timeouts.html). Much lower, and a slow runner times out a
+# mutant that does end. So would `test_workspace` a small crate's, since it leaves
+# the time taken from the changed crates' tests alone
+# (https://github.com/sourcefrog/cargo-mutants/blob/v27.1.0/src/lab.rs#L179).
 timeout_multiplier = 3
 # beside the build, where .gitignore already covers it
 output = "target"
