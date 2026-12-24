@@ -215,12 +215,14 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
                 })
                 .collect::<Vec<f64>>()
         };
+        // a song a core, since each holds its lanes' phrases and a library grows
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
         let songs: Vec<Vec<f64>> = std::thread::scope(|scope| {
-            let reads: Vec<_> = (runs.iter())
-                .map(|run| scope.spawn(move || read(run)))
+            let reads: Vec<_> = (runs.chunks(runs.len().div_ceil(cores)))
+                .map(|runs| scope.spawn(move || runs.iter().map(read).collect::<Vec<_>>()))
                 .collect();
             (reads.into_iter())
-                .map(|read| read.join().expect("a reading panicked"))
+                .flat_map(|read| read.join().expect("a reading panicked"))
                 .collect()
         });
         move |lane: usize| {
