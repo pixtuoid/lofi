@@ -439,9 +439,9 @@ mod tests {
     /// other hit the same to its noise.
     #[test]
     fn every_frozen_takes_hats_sound_in_its_drums() {
-        // from where the hats stand clearest over the rest of the kit to where
-        // the chain stops, and how much more they must hold there (the PR that
-        // added this holds the measure)
+        // from where the hats stand well clear of the rest of the kit, less so
+        // below, to where the chain stops, and how much more they must hold
+        // there (the PR that added this holds the measure)
         const HATS_HZ: (f32, f32) = (4500.0, ROLLOFF_HZ);
         const LEAST_RISE: f32 = 1.5;
         let [day2, day3] = [&score::DAY2, &score::DAY3];
