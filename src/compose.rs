@@ -1194,7 +1194,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
     let first_notes = parts[0].write(&mut stream(Stage::Comp), &harmony.spans, beat_s);
-    let drums = (writing.drums).write(&mut stream(Stage::Drums), beat_s);
+    let drums = (writing.drums).write(seed, beat_s);
     let bass = (writing.bass).write(&mut stream(Stage::Bass), &harmony.spans, &drums, beat_s);
     let lead_instrument = kind(
         stream(Stage::LeadInstrument).unit(),

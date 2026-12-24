@@ -11,8 +11,8 @@ use super::form::runs;
 use super::guitar::OPEN;
 use super::harmony::{VOICING_FLOOR, muddy};
 use super::song::{
-    HUNDREDTHS, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name, symbol,
-    to_a_tenth,
+    HUNDREDTHS, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, bar_of,
+    note_name, symbol, to_a_tenth,
 };
 use super::{CompPart, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
 
@@ -49,7 +49,10 @@ const MOST_RUBBED: usize = 2;
 /// The leans that move a part and not a stroke of it, once over half its strokes
 /// have them (opinion), and how a file marks them. `-` isn't among them: it
 /// leaves a lead as soft as a seed's may be.
-const MOVE_A_PART: [(RangeInclusive<i8>, &str); 2] = [(1..=2, "`+` or `++`"), (-2..=-2, "`--`")];
+const MOVE_A_PART: [(RangeInclusive<i8>, &str); 2] = [
+    (1..=MOST_LEAN, "`+` or `++`"),
+    (-MOST_LEAN..=-MOST_LEAN, "`--`"),
+];
 
 /// The semitones past which two notes are too far apart to clash (opinion).
 const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
@@ -99,11 +102,6 @@ impl Found {
             format!("{}: {what}", bars_named(&bars))
         })
     }
-}
-
-/// The bar the song's 16th `step` is in, counted from 1.
-pub(super) fn bar_of(step: usize) -> usize {
-    step / SIXTEENTHS_PER_BAR + 1
 }
 
 /// `bar 3`, or `bars 1, 3, 5-8`.
@@ -386,10 +384,13 @@ impl WrittenSong {
         let strokes = [&self.lead, &self.comps[0], &self.comps[1], &self.bass];
         let empty = self.bars_without(strokes.into_iter().flatten().map(|stroke| stroke.step));
         let longest = empty.into_iter().max_by_key(Vec::len);
-        let longest = longest.map_or("something is struck in every bar".into(), |bars| {
-            let bars = bars_named(&bars);
-            format!("the longest stretch with nothing struck is {bars}")
-        });
+        let longest = longest.map_or(
+            "the lead, a comp or the bass strikes in every bar".into(),
+            |bars| {
+                let bars = bars_named(&bars);
+                format!("the longest stretch with no lead, comp or bass struck is {bars}")
+            },
+        );
         let longest = format!("in an empty room, whose drums are silent, {longest}");
         (middle.into_iter().chain(left_out).chain([longest])).collect()
     }
@@ -397,7 +398,7 @@ impl WrittenSong {
     /// What the song strikes, a line each: `chord BAR SIXTEENTH NAME LASTS`,
     /// `PART BAR SIXTEENTH MIDI LASTS` for a note, by the 16ths it is heard for,
     /// and `DRUM BAR SIXTEENTH`.
-    pub fn notes(&self) -> Vec<String> {
+    pub fn listing(&self) -> Vec<String> {
         let at = |step: usize| format!("{} {}", bar_of(step), step % SIXTEENTHS_PER_BAR);
         let chords = self.chords.iter().map(|chord| {
             let (at, name) = (at(chord.steps.start), symbol(chord.name, self.key.flats));
@@ -516,10 +517,6 @@ impl WrittenSong {
             })
         };
         self.chords.iter().flat_map(voices).collect()
-    }
-
-    fn chord_at(&self, step: usize) -> Option<&WrittenChord> {
-        self.chords.iter().find(|chord| chord.steps.contains(&step))
     }
 
     fn sixteenth_s(&self) -> f32 {
@@ -953,7 +950,8 @@ mod tests {
             [
                 "the comp's middle note is A3",
                 "the pad leaves out a chord of bar 12",
-                "in an empty room, whose drums are silent, something is struck in every bar",
+                "in an empty room, whose drums are silent, the lead, a comp or the bass strikes in \
+                 every bar",
             ]
         );
         assert_eq!(
@@ -966,17 +964,19 @@ mod tests {
             [
                 "the comp's middle note is G#3",
                 "the pad leaves out a chord of bars 1, 3, 5, 7, 9, 11",
-                "in an empty room, whose drums are silent, the longest stretch with nothing \
-                 struck is bars 11-12",
+                "in an empty room, whose drums are silent, the longest stretch with no lead, comp \
+                 or bass struck is bars 11-12",
             ]
         );
     }
 
     #[test]
     fn a_note_is_listed_by_its_bar() {
-        let notes = song(&[]).notes();
+        let listing = song(&[]).listing();
         let of = |part: &str| -> Vec<&String> {
-            notes.iter().filter(|line| line.starts_with(part)).collect()
+            (listing.iter())
+                .filter(|line| line.starts_with(part))
+                .collect()
         };
         assert_eq!(of("pad ")[..2], ["pad 1 0 49 8", "pad 1 0 54 8"]);
         assert_eq!(of("lead ")[3..5], ["lead 3 13 71 11", "lead 4 2 69 4"]);

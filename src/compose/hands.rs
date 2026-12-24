@@ -5,7 +5,7 @@
 use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, velocity};
 use super::drums::WOBBLE;
 use super::guitar::{STRING_GAP, Way, strum};
-use super::song::{WrittenSong, WrittenStroke};
+use super::song::{MOST_LEAN, WrittenSong, WrittenStroke};
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompPart, DrumKind, HAND_ACCENT, HeldChord, Hit,
     LEAD_LAG, Note, PEAK_ACCENT, ROLL, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score,
@@ -18,12 +18,12 @@ use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 /// over the mix where the lead rests (opinion).
 const ANSWER_SOFTER: f32 = 0.8;
 
-/// A velocity of `spread` by a stroke's `lean`, -2 to 2: evenly from its softest
-/// to its hardest, and `peak` over that.
+/// A velocity of `spread` by a stroke's `lean`, evenly from its softest to its
+/// hardest, and `peak` over that.
 fn leant(spread: Spread, peak: f32, lean: i8) -> f32 {
     let reach = spread.span / 2.0;
     let reach = if lean > 0 { reach + peak } else { reach };
-    spread.base + spread.span / 2.0 + reach * f32::from(lean) / 2.0
+    spread.base + spread.span / 2.0 + reach * f32::from(lean) / f32::from(MOST_LEAN)
 }
 
 /// What strikes a stroke. Each 16th a hand strikes draws from a stream of its
