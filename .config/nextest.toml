@@ -1,5 +1,6 @@
-# The longest test starts first, so it doesn't end the run alone
+# nextest starts this long test's binary late, so the test goes first, lest it
+# end the run alone
 # (https://nexte.st/docs/configuration/test-priorities/).
 [[profile.default.overrides]]
-filter = 'test(=tests::every_sweep_renders_alike_twice_and_as_long_under_either_engine)'
+filter = 'test(=tests::every_sweeps_take_ends_with_its_last_song)'
 priority = 100

@@ -1,6 +1,5 @@
-//! The tape's wow and flutter, which the whole-lane chain and the stream's both
-//! read: how far the read head strays from where a tape at a steady speed
-//! would hold it.
+//! The tape's wow and flutter: how far the read head strays from where a tape
+//! at a steady speed would hold it.
 
 use std::f64::consts::{SQRT_2, TAU};
 

@@ -1,9 +1,11 @@
 """What the judge decides beside its scores: the record it writes, the key a
 verdict is kept under, what keys a cache (the code that builds it, and the
-`environment` it runs in), the rename each file of theirs lands by, and what
-a PR body carries of it. In the standard library alone, so `test_record.py`
-runs it with no venv."""
+`environment` it runs in), the rename each file of theirs lands by, the lock
+one process at a time works under, and what a PR body carries of it. In the
+standard library alone, so `test_record.py` runs it with no venv."""
 
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -44,6 +46,16 @@ def written(path, write):
     partial = path.with_name(f".{path.name}.{os.getpid()}")
     write(partial)
     os.replace(partial, path)
+
+
+@contextlib.contextmanager
+def locked(path):
+    """An exclusive lock on `path`, which a process holds until it closes the
+    file or exits (https://man7.org/linux/man-pages/man2/flock.2.html), so a
+    killed one leaves none behind."""
+    with path.open("a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def batch_key(root, paired, sent, code):

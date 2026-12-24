@@ -1,10 +1,7 @@
 //! The listening loop's numbers: what a sound change moves in a pixtuoid
 //! tier's mix and in each of its lanes, and where the mix's spectrum sits in
 //! the reference corpus. They locate a change; `ab_judge.py` judges it.
-//! `--engine stream`, the default, measures a `Performance`'s song, its lanes
-//! as the stems its mix sums; `--engine whole` measures the whole-lane
-//! engine's (`batch::Engine`) at the stage where the stream's mix meets its
-//! ceiling, so the two mixes compare.
+//! It measures a `Performance`'s song, its lanes as the stems its mix sums.
 
 mod corpus;
 mod pins;
@@ -22,7 +19,7 @@ use pixtuoid_lofi::audition::{
     self, Lane, STYLES, Score, Stems, channels, fold, gated_lufs, mono_lufs,
 };
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
-use pixtuoid_lofi_tools::batch::{self, Batch, Engine, WholeSong, lane_gains, spelled};
+use pixtuoid_lofi_tools::batch::{self, Batch};
 
 use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percentile, spread};
 
@@ -31,10 +28,6 @@ const SR: f64 = SAMPLE_RATE as f64;
 /// `LOFI-BIBLE.md`'s MEASURED tempo of each of [`STYLES`], printed as a guard
 /// rail beside the take's.
 const BPM_RAILS: [[f64; 2]; STYLES.len()] = [[62.0, 85.0], [56.0, 76.0]];
-
-/// The seam ratio's reference: this quantile of the lane's own second
-/// differences (opinion).
-const SEAM_QUANTILE: f64 = 0.999;
 
 /// Prints each take's numbers, its lanes' and its mix's, beside the reference
 /// corpus's. A take plays one song.
@@ -58,7 +51,6 @@ impl Args {
         line: impl IntoIterator<Item = T>,
     ) -> Result<Self, clap::Error> {
         let args = Self::try_parse_from(line)?;
-        // its rows, the whole-lane engine's included, read a take's one song
         if let Some(run) = args.batch.runs().iter().find(|run| run.songs() > 1) {
             return Err(Self::command().error(
                 ErrorKind::ArgumentConflict,
@@ -96,31 +88,13 @@ fn measure(batch: &Batch) {
         let mut mix_lufs = Vec::new();
         for seed in batch.seeds() {
             let score = batch.score(seed);
-            // the whole-lane chain renders each lane's loop once, then plays it again
-            let (rows, mix, lufs, took, rendered) = match batch.engine {
-                Engine::WholeLane => {
-                    let started = Instant::now();
-                    let song = batch.whole(seed, lane_gains).remove(0);
-                    let took = started.elapsed();
-                    let mix = song.mix();
-                    let lufs = mono_lufs(&mix);
-                    // one loop of each lane, which the song plays again
-                    let rendered = audition::samples_at(score.loop_secs(), SAMPLE_RATE);
-                    (whole_rows(&song), mix, lufs, took, rendered)
-                }
-                Engine::Stream => {
-                    let started = Instant::now();
-                    let frames = batch.perform(seed);
-                    let took = started.elapsed();
-                    let lufs = frames_lufs(&frames);
-                    let mix = fold(&frames);
-                    // rendered again, so the render's time is the shipped one's
-                    let mut stems = Stems::default();
-                    batch.perform_with(seed, |p, out| stems.render(p, out));
-                    let rendered = mix.len();
-                    (stream_rows(&stems), mix, lufs, took, rendered)
-                }
-            };
+            let started = Instant::now();
+            let frames = batch.perform(seed);
+            let took = started.elapsed();
+            let lufs = frames_lufs(&frames);
+            let mix = fold(&frames);
+            // rendered again, so the render's time is the shipped one's
+            let stems = batch.stems(seed);
             let loop_len = audition::samples_at(score.loop_secs(), SAMPLE_RATE);
             println!(
                 "{} seed {seed}: {}; lead {}, comp {}, loop {:.2} s; song {:.1} s: {}",
@@ -133,20 +107,19 @@ fn measure(batch: &Batch) {
                 audition::song_form(seed, 0, batch.controls())
             );
             let header = cells(&|lo, hi| band_label((lo, hi)));
-            print_row("lane", "LUFS", &header, "centroid", "seam", "ms");
+            print_row("lane", "LUFS", &header, "centroid", "ms");
             println!("  stems in shares of the mix's power, which they sum to");
             let transform = Transform::of(&mix);
             let spectrum = Spectrum::cross(&transform, &transform);
-            for row in &rows {
-                let stem_transform = Transform::of(&row.stem);
+            for (name, stem) in rows(&stems) {
+                let stem_transform = Transform::of(stem);
                 let own = Spectrum::cross(&stem_transform, &stem_transform);
                 let shares = shares_of(&Spectrum::cross(&stem_transform, &transform), &spectrum);
                 print_row(
-                    row.name,
-                    &format!("{:.1}", mono_lufs(&row.stem)),
+                    name,
+                    &format!("{:.1}", mono_lufs(stem)),
                     &shares.into_iter().map(pct).collect::<Vec<_>>(),
                     &format!("{:.0}", own.centroid()),
-                    &row.seam.map_or("-".into(), |seam| format!("{seam:.2}")),
                     "-",
                 );
             }
@@ -156,7 +129,6 @@ fn measure(batch: &Batch) {
                 &format!("{lufs:.1}"),
                 &cells(&|lo, hi| pct(spectrum.share(lo, hi))),
                 &format!("{:.0}", spectrum.centroid()),
-                "-",
                 &format!("{:.0}", took.as_secs_f64() * 1e3),
             );
             let spreads = bands.iter().zip(CORPUS.shares_pct);
@@ -168,27 +140,24 @@ fn measure(batch: &Batch) {
                 .collect::<Vec<_>>(),
                 &percentile(spectrum.centroid(), CORPUS.centroid_hz),
                 "",
-                "",
             );
             let slope = spectrum.ltas_slope();
             println!(
-                "  {} mix through {}: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of the corpus); autocorrelation at the loop {:.4}; rendered at {:.4} of real time",
+                "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of the corpus); autocorrelation at the loop {:.4}; rendered at {:.4} of real time",
                 batch.mix_name(),
-                spelled(batch.engine),
                 LTAS_SPAN_HZ[0],
                 LTAS_SPAN_HZ[1],
                 percentile(slope, CORPUS.ltas_db_per_oct),
                 loop_autocorrelation(&mix, loop_len),
-                took.as_secs_f64() / (rendered as f64 / SR)
+                took.as_secs_f64() / (mix.len() as f64 / SR)
             );
         }
         // one seed's sample sd divides by zero
         if mix_lufs.len() > 1 {
             println!(
-                "{} {} mix through {}, seeds {:?}: gated loudness sd {:.4} LU",
+                "{} {} mix, seeds {:?}: gated loudness sd {:.4} LU",
                 batch.group_name(),
                 batch.mix_name(),
-                spelled(batch.engine),
                 batch.seeds(),
                 lufs_sd(&mix_lufs)
             );
@@ -300,42 +269,16 @@ fn decode(path: &Path) -> anyhow::Result<Vec<Frame>> {
     Ok(samples.as_chunks::<2>().0.to_vec())
 }
 
-/// One stem a take's mix sums, by name, as its row reads it: with the seam
-/// of the bed it loops, where the whole-lane engine rendered one.
-struct Row {
-    name: &'static str,
-    stem: Vec<f32>,
-    seam: Option<f32>,
-}
-
-/// A whole-lane song's rows: each lane's stem and its bed's seam.
-fn whole_rows(song: &WholeSong) -> Vec<Row> {
-    (Lane::NAMES.into_iter().zip(song.stems()).zip(&song.beds))
-        .map(|((name, stem), bed)| Row {
-            name,
-            stem,
-            seam: Some(seam_ratio(bed)),
-        })
-        .collect()
-}
-
-/// A stream take's rows: its lanes' stems, then the plate's.
-fn stream_rows(stems: &Stems) -> Vec<Row> {
+/// Each stem a take's mix sums, by name: its lanes', then the plate's.
+fn rows(stems: &Stems) -> impl Iterator<Item = (&'static str, &[f32])> {
     let lanes = stems.lanes().iter().map(Vec::as_slice);
-    (Lane::NAMES.into_iter().zip(lanes))
-        .chain([("plate", stems.plate())])
-        .map(|(name, stem)| Row {
-            name,
-            stem: stem.to_vec(),
-            seam: None,
-        })
-        .collect()
+    (Lane::NAMES.into_iter().zip(lanes)).chain([("plate", stems.plate())])
 }
 
 /// One row of the table: a cell per band between its LUFS and centroid.
-fn print_row(name: &str, lufs: &str, bands: &[String], centroid: &str, seam: &str, ms: &str) {
+fn print_row(name: &str, lufs: &str, bands: &[String], centroid: &str, ms: &str) {
     let bands: String = bands.iter().map(|cell| format!(" {cell:>7}")).collect();
-    println!("  {name:<8} {lufs:>6}{bands} {centroid:>8} {seam:>6} {ms:>6}");
+    println!("  {name:<8} {lufs:>6}{bands} {centroid:>8} {ms:>6}");
 }
 
 /// A stem's part of `mix`'s power in each band, its `cross` with the mix, as
@@ -393,18 +336,6 @@ fn rail(value: f64, [lo, hi]: [f64; 2], unit: &str) -> String {
         "inside"
     };
     format!("{value:.1}{unit} ({side} the MEASURED {lo}-{hi}{unit})")
-}
-
-/// The wrap's second difference over the lane's own [`SEAM_QUANTILE`] one: at
-/// most 1, the seam reads as interior signal.
-fn seam_ratio(buf: &[f32]) -> f32 {
-    let n = buf.len();
-    let d2 = |i: usize| (buf[(i + 1) % n] - 2.0 * buf[i] + buf[(i + n - 1) % n]).abs();
-    let wrap = d2(0).max(d2(n - 1));
-    let mut all: Vec<f32> = (0..n).map(d2).collect();
-    let k = ((n as f64 * SEAM_QUANTILE) as usize).min(n - 1);
-    let (_, reference, _) = all.select_nth_unstable_by(k, f32::total_cmp);
-    wrap / reference.max(f32::MIN_POSITIVE)
 }
 
 /// How alike the soak is to itself a loop later, 1 when every loop repeats.
@@ -540,11 +471,6 @@ mod tests {
 
     fn read(flags: &[&str]) -> Result<Args, clap::Error> {
         Args::read([&["lofi_measure"], flags].concat())
-    }
-
-    /// The batch a run with no flags measures.
-    fn default_batch() -> Batch {
-        read(&[]).expect("no flag parses").batch
     }
 
     #[test]
@@ -718,32 +644,26 @@ mod tests {
     }
 
     #[test]
-    fn a_takes_stem_rows_sum_to_its_mix_row_through_either_engine() {
+    fn a_takes_stem_rows_sum_to_its_mix_row() {
         // f32's rounding, of each stem and of the frame it sums to
         let rounding = 8.0 * f64::from(f32::EPSILON);
-        let (batch, seed) = (default_batch(), 0);
+        let batch = read(&[]).expect("no flag parses").batch;
         let mut frames = vec![Frame::default(); 10 * SAMPLE_RATE as usize];
-        let mut stems = audition::Stems::default();
-        stems.render(&mut Performance::new(seed, batch.controls()), &mut frames);
-        let song = batch.whole(seed, lane_gains).remove(0);
-        for (engine, mix, rows) in [
-            ("stream", fold(&frames), stream_rows(&stems)),
-            ("whole", song.mix(), whole_rows(&song)),
-        ] {
-            let mix = Transform::of(&mix);
-            let spectrum = Spectrum::cross(&mix, &mix);
-            let rows: Vec<Vec<f64>> = (rows.iter())
-                .map(|row| shares_of(&Spectrum::cross(&Transform::of(&row.stem), &mix), &spectrum))
-                .collect();
-            for (k, (lo, hi)) in bands().into_iter().enumerate() {
-                let sum: f64 = rows.iter().map(|row| row[k]).sum();
-                let want = spectrum.share(lo, hi);
-                assert!(
-                    (sum - want).abs() < rounding,
-                    "{engine} {}: the stems sum to {sum}, the mix {want}",
-                    band_label((lo, hi))
-                );
-            }
+        let mut stems = Stems::default();
+        stems.render(&mut Performance::new(0, batch.controls()), &mut frames);
+        let mix = Transform::of(&fold(&frames));
+        let spectrum = Spectrum::cross(&mix, &mix);
+        let shares: Vec<Vec<f64>> = rows(&stems)
+            .map(|(_, stem)| shares_of(&Spectrum::cross(&Transform::of(stem), &mix), &spectrum))
+            .collect();
+        for (k, (lo, hi)) in bands().into_iter().enumerate() {
+            let sum: f64 = shares.iter().map(|row| row[k]).sum();
+            let want = spectrum.share(lo, hi);
+            assert!(
+                (sum - want).abs() < rounding,
+                "{}: the stems sum to {sum}, the mix {want}",
+                band_label((lo, hi))
+            );
         }
     }
 
@@ -774,34 +694,5 @@ mod tests {
             .collect();
         let slope = Spectrum::of(&brown).ltas_slope();
         assert!((slope - (-6.0)).abs() < 0.5, "{slope}");
-    }
-
-    #[test]
-    fn the_whole_lane_mix_reads_at_the_stage_the_streams_does() {
-        let (batch, seed) = (default_batch(), 0);
-        let whole: Vec<f32> = batch
-            .whole(seed, lane_gains)
-            .iter()
-            .flat_map(WholeSong::mix)
-            .collect();
-        let whole = mono_lufs(&whole);
-        let stream = frames_lufs(&batch.perform(seed));
-        // half the master gain in dB, which a mix under it once less or once
-        // more reads past
-        let bound = -10.0 * Performance::MASTER_GAIN.log10();
-        assert!(
-            (whole - stream).abs() < bound,
-            "the whole-lane mix reads {whole:.2} LUFS, the stream's {stream:.2}"
-        );
-    }
-
-    #[test]
-    fn only_a_loop_cut_mid_cycle_reads_a_seam() {
-        let n = 1 << 16;
-        // a whole number of cycles per loop
-        let whole = sine(SR * 64.0 / n as f64, n);
-        let cut = sine(SR * 64.5 / n as f64, n);
-        assert!(seam_ratio(&whole) <= 1.0, "{}", seam_ratio(&whole));
-        assert!(seam_ratio(&cut) > 1.0, "{}", seam_ratio(&cut));
     }
 }

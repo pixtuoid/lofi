@@ -1,32 +1,33 @@
 //! The generator's STATISTICAL gate: render N random-seed takes to wav so
 //! `ab_judge.py` judges the COMPOSER, not one take. A take is the first
 //! `--songs` songs of a seed's run at one of pixtuoid's tiers, or under a named
-//! `--sweep` of control calls, through either engine (`batch::Engine`): a
-//! stream take carries its songs' side, the lanes' and the plate's, on its
-//! two channels, a whole-lane one is dry and centred.
+//! `--sweep` of control calls, as a `Performance` plays them; with `--solo`,
+//! one lane of that, dry and centred.
 
-use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};
 
 use anyhow::ensure;
+use clap::Parser;
 use clap::builder::TypedValueParser as _;
-use clap::error::ErrorKind;
-use clap::{CommandFactory as _, Parser};
 use hound::{SampleFormat, WavSpec, WavWriter};
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{Lane, TARGET_LUFS, channels, gain_of_db, gated_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
-use pixtuoid_lofi_tools::batch::{self, Batch, Engine, SOLO_SAFE_LUFS};
+use pixtuoid_lofi_tools::batch::{self, Batch};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
-/// What a solo take renders at instead of [`TARGET_LUFS`], at which a lane
-/// alone peaks past full scale.
-const SOLO_TARGET_LUFS: f64 = SOLO_SAFE_LUFS - SOLO_MARGIN_DB;
-
-/// Room for a seed past [`SOLO_SAFE_LUFS`]'s sweep to peak higher (opinion).
-const SOLO_MARGIN_DB: f64 = 1.0;
+/// What `lane`'s solo take aims at instead of [`TARGET_LUFS`], at which a
+/// lane alone can peak past full scale. The crackle's loudest pops stand so far
+/// over the rest that at its level an instrument would play too soft to judge.
+/// Both levels are opinion.
+fn solo_target_lufs(lane: Lane) -> f64 {
+    match lane {
+        Lane::Pad | Lane::Sparkle | Lane::Comp | Lane::Drums | Lane::Bass => -18.0,
+        Lane::Texture => -44.0,
+    }
+}
 
 /// The gains a take's levelling tries at most, each moving fewer blocks
 /// across the gate than the last (opinion).
@@ -36,7 +37,7 @@ const LEVEL_PASSES: usize = 4;
 const LEVEL_TOLERANCE_LU: f64 = 0.01;
 
 fn main() -> anyhow::Result<()> {
-    let args = Args::read(std::env::args_os()).unwrap_or_else(|e| e.exit());
+    let args = Args::parse();
     fs::create_dir_all(&args.out)?;
     let takes = args.takes()?;
     let files = match args.shuffle {
@@ -47,7 +48,14 @@ fn main() -> anyhow::Result<()> {
     // rendered in file-name order, so the files' times don't give the seeds away
     order.sort_by_key(|&(file, _)| file);
     args.each(&order, |&(file, take)| {
-        write_wav(&args.out.join(file), &args.render(&take.run, take.seed))
+        let (frames, short_db) = args.render(&take.run, take.seed);
+        if let Some(short_db) = short_db {
+            let target = args.target_lufs();
+            eprintln!(
+                "  {file} plays {short_db:.1} dB under its {target} LUFS: its peak is at full scale"
+            );
+        }
+        write_wav(&args.out.join(file), &frames)
     })?;
     if let Some(key) = &args.shuffle {
         let mut w = BufWriter::new(File::create(key)?);
@@ -92,7 +100,7 @@ struct Args {
     /// Where the takes go
     #[arg(long, value_name = "DIR", default_value = "audio-demos")]
     out: PathBuf,
-    /// Play this lane alone, under `--engine whole`
+    /// Play this lane alone
     #[arg(
         long,
         value_name = "LANE",
@@ -106,24 +114,9 @@ struct Args {
 }
 
 impl Args {
-    /// What `line`, a command line, asks to render.
-    fn read<T: Into<OsString> + Clone>(
-        line: impl IntoIterator<Item = T>,
-    ) -> Result<Self, clap::Error> {
-        let args = Self::try_parse_from(line)?;
-        if args.solo.is_some() && args.batch.engine != Engine::WholeLane {
-            return Err(Self::command().error(
-                ErrorKind::ArgumentConflict,
-                "--solo renders one lane whole, so it takes --engine whole",
-            ));
-        }
-        Ok(args)
-    }
-
     /// Every take of every run, named for its group, its mix, the style its
     /// first song plays, whose corpus the judge reads it against, and its
-    /// seed. No engine changes a name, so `ab_listen.py` pairs a whole-lane
-    /// batch with a stream batch.
+    /// seed.
     fn takes(&self) -> anyhow::Result<Vec<Take>> {
         let runs = self.batch.runs();
         let takes = runs.iter().flat_map(|run| {
@@ -144,10 +137,13 @@ impl Args {
         distinct(takes.collect())
     }
 
-    /// `seed`'s take in `run` at its target loudness, as near as its peak lets
-    /// it.
-    fn render(&self, run: &Batch, seed: u64) -> Vec<Frame> {
-        levelled(run.take(seed, self.solo), self.target_lufs())
+    /// `seed`'s take in `run`, [`levelled`] to its target loudness.
+    fn render(&self, run: &Batch, seed: u64) -> (Vec<Frame>, Option<f64>) {
+        let take = match self.solo {
+            Some(lane) => batch::solo(&run.stems(seed).lanes()[lane as usize]),
+            None => run.take(seed),
+        };
+        levelled(take, self.target_lufs())
     }
 
     /// `write` of each take in `order`, on every core; under `--shuffle` one
@@ -164,10 +160,10 @@ impl Args {
         }
     }
 
-    /// The gated loudness every take of the run renders at.
+    /// The gated loudness every take of the run aims at.
     fn target_lufs(&self) -> f64 {
         match self.solo {
-            Some(_) => SOLO_TARGET_LUFS,
+            Some(lane) => solo_target_lufs(lane),
             None => TARGET_LUFS,
         }
     }
@@ -187,8 +183,9 @@ fn distinct(takes: Vec<Take>) -> anyhow::Result<Vec<Take>> {
 /// `take` turned to `target` LUFS, or only as far as full scale: a normalizer
 /// weighs a track's headroom against its target
 /// (<https://support.spotify.com/us/artists/article/loudness-normalization/>),
-/// and a clipped take would be a different take.
-fn levelled(mut take: Vec<Frame>, target: f64) -> Vec<Frame> {
+/// and a clipped take would be a different take. Also returns how many dB under
+/// `target` that leaves it, if it does.
+fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
     let [left, right] = channels(&take);
     let lufs_at = |gain: f64| {
         let scaled =
@@ -210,7 +207,9 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> Vec<Frame> {
     for v in take.iter_mut().flatten() {
         *v *= gain;
     }
-    take
+    let peak_at_target = to_target * f64::from(peak);
+    let short_db = (peak_at_target > 1.0).then(|| 20.0 * peak_at_target.log10());
+    (take, short_db)
 }
 
 /// `count` opaque file names in a random order.
@@ -303,7 +302,7 @@ mod tests {
     }
 
     fn read(flags: &[&str]) -> Result<Args, clap::Error> {
-        Args::read([&["lofi_audition"], flags].concat())
+        Args::try_parse_from([&["lofi_audition"], flags].concat())
     }
 
     fn parsed(flags: &[&str]) -> Args {
@@ -313,26 +312,7 @@ mod tests {
     /// `seed`'s take in the run's one batch.
     fn rendered(args: &[&str], seed: u64) -> Vec<Frame> {
         let args = parsed(args);
-        args.render(&args.batch, seed)
-    }
-
-    #[test]
-    fn a_take_keeps_its_name_under_either_engine() {
-        let [whole, stream] = ["whole", "stream"].map(|engine| {
-            parsed(&["--engine", engine, "--style", "sleep", "--tier", "empty"])
-                .takes()
-                .expect("the takes' names are distinct")
-        });
-        let names = |takes: Vec<Take>| {
-            takes
-                .into_iter()
-                .map(|t| (t.seed, t.name))
-                .collect::<Vec<_>>()
-        };
-        let (whole, stream) = (names(whole), names(stream));
-        assert_eq!(whole, stream);
-        // the shape `ab_listen.py`'s NAME pairs
-        assert_eq!(whole[0], (0, "gen_sleep_empty_sleep_000.wav".to_owned()));
+        args.render(&args.batch, seed).0
     }
 
     #[test]
@@ -396,92 +376,76 @@ mod tests {
         let tone: Vec<Frame> = (0..4 * second)
             .map(|i| [0.01 * (i as f32 * 0.05).sin(); 2])
             .collect();
-        let reached = levelled(tone.clone(), TARGET_LUFS);
+        let (reached, short_db) = levelled(tone.clone(), TARGET_LUFS);
         assert!(
             (lufs(&reached) - TARGET_LUFS).abs() < 0.1,
             "{}",
             lufs(&reached)
         );
+        assert_eq!(short_db, None);
         let mut spiked = tone;
         spiked[second] = [0.5; 2];
-        let held = levelled(spiked, TARGET_LUFS);
+        let (held, short_db) = levelled(spiked, TARGET_LUFS);
         assert!((0.999..=1.001).contains(&peak(&held)), "{}", peak(&held));
-        assert!(lufs(&held) < TARGET_LUFS - 1.0, "{}", lufs(&held));
+        let short = TARGET_LUFS - lufs(&held);
+        assert!(
+            short > 1.0 && short_db.is_some_and(|db| (short - db).abs() < 0.1),
+            "{short} dB short, said to be {short_db:?}"
+        );
     }
 
     #[test]
-    fn both_engines_write_a_take_as_long_and_at_the_target_loudness() {
-        let seed = 1;
-        let [whole, stream] = ["whole", "stream"].map(|engine| {
-            let take = rendered(&["--engine", engine], seed);
-            let written: Vec<Frame> = (take.iter())
-                .map(|frame| frame.map(|x| f32::from(pcm(x)) / f32::from(i16::MAX)))
-                .collect();
-            let [left, right] = channels(&written);
-            let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
-            assert!(
-                (lufs - TARGET_LUFS).abs() <= 0.1,
-                "{engine} writes {lufs:.3} LUFS"
-            );
-            written.len()
-        });
-        assert_eq!(whole, stream, "the engines' takes last apart");
+    fn a_take_is_written_at_the_target_loudness() {
+        let written: Vec<Frame> = (rendered(&[], 1).iter())
+            .map(|frame| frame.map(|x| f32::from(pcm(x)) / f32::from(i16::MAX)))
+            .collect();
+        let [left, right] = channels(&written);
+        let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
+        assert!((lufs - TARGET_LUFS).abs() <= 0.1, "{lufs:.3} LUFS");
     }
 
     #[test]
-    fn both_engines_write_a_take_from_silence_to_silence() {
-        for engine in ["whole", "stream"] {
-            let take = rendered(&["--engine", engine], 2);
-            let edges = [take[0], take[take.len() - 1]].map(|frame| frame.map(pcm));
-            assert_eq!(edges, [[0; 2]; 2], "{engine}'s first and last frames");
-        }
+    fn a_take_is_written_from_silence_to_silence() {
+        let take = rendered(&[], 2);
+        let edges = [take[0], take[take.len() - 1]].map(|frame| frame.map(pcm));
+        assert_eq!(edges, [[0; 2]; 2], "the first and the last frame");
     }
 
     #[test]
-    fn every_sweep_renders_alike_twice_and_as_long_under_either_engine() {
+    fn every_sweeps_take_ends_with_its_last_song() {
         for &sweep in Sweep::value_variants() {
-            let named = spelled(sweep);
-            let runs = parsed(&["--sweep", &named, "--seeds", "1"]).batch.runs();
-            let lens: Vec<usize> = (runs.iter())
-                .map(|run| take_len(run, 0).unwrap_or_else(|| panic!("{sweep:?} ends mid-song")))
-                .collect();
-            for engine in ["whole", "stream"] {
-                let args = parsed(&["--engine", engine, "--sweep", &named, "--seeds", "1"]);
-                for (run, &len) in args.batch.runs().iter().zip(&lens) {
-                    let take = args.render(run, 0);
-                    let again = args.render(run, 0);
-                    assert!(take == again, "{sweep:?} under {engine} renders apart");
-                    assert_eq!(take.len(), len, "{sweep:?} under {engine}");
-                }
+            for run in parsed(&["--sweep", &spelled(sweep)]).batch.runs() {
+                // the shortest take, since a render costs its frames
+                let seed = (0..16)
+                    .min_by_key(|&seed| {
+                        let songs = run.timeline(seed).songs;
+                        songs.into_iter().map(|(_, len)| len).sum::<usize>()
+                    })
+                    .expect("seeds to pick from");
+                assert!(take_len(&run, seed).is_some(), "{sweep:?} ends mid-song");
             }
         }
     }
 
     #[test]
-    fn the_intensity_sweeps_calls_reach_either_engine() {
+    fn the_intensity_sweep_plays_its_calls() {
         let start = |args: &[&str]| parsed(args).batch.controls();
         assert_eq!(
             start(&["--sweep", "intensity"]),
             start(&["--tier", "empty"])
         );
-        for engine in ["whole", "stream"] {
-            // the second song's first bar latches the busy call under any latch
-            let swept = rendered(
-                &["--engine", engine, "--sweep", "intensity", "--songs", "2"],
-                0,
-            );
-            let held = rendered(&["--engine", engine, "--tier", "empty", "--songs", "2"], 0);
-            assert!(swept != held, "{engine} played no call");
-        }
+        let swept = rendered(&["--sweep", "intensity"], 0);
+        assert!(
+            swept != rendered(&["--tier", "empty"], 0),
+            "the sweep played no call"
+        );
     }
 
     #[test]
-    fn songs_writes_that_many_songs_under_either_engine() {
-        let want = take_len(&parsed(&["--songs", "2"]).batch, 3);
-        for engine in ["whole", "stream"] {
-            let take = rendered(&["--engine", engine, "--songs", "2"], 3);
-            assert_eq!(Some(take.len()), want, "{engine}");
-        }
+    fn songs_writes_that_many_songs() {
+        let two = ["--songs", "2"];
+        let want = take_len(&parsed(&two).batch, 3);
+        assert_eq!(Some(rendered(&two, 3).len()), want);
     }
 
     /// How long `run`'s take of `seed` lasts, if it ends as its last song plays
@@ -509,16 +473,15 @@ mod tests {
     }
 
     #[test]
-    fn a_solo_takes_the_whole_engine_and_no_mix_of_its_own() {
-        let whole = ["--engine", "whole", "--solo", "pad"];
-        assert_eq!(parsed(&whole).solo, Some(Lane::Pad));
-        assert!(read(&["--solo", "pad"]).is_err());
+    fn a_solo_takes_no_mix_of_its_own() {
+        let solo = ["--solo", "pad"];
+        assert_eq!(parsed(&solo).solo, Some(Lane::Pad));
         for mix in [
             ["--tier", "busy"],
             ["--sweep", "twilight"],
             ["--batch", "judge"],
         ] {
-            assert!(read(&[&whole[..], &mix].concat()).is_err(), "{mix:?}");
+            assert!(read(&[solo, mix].concat()).is_err(), "{mix:?}");
         }
     }
 
@@ -534,18 +497,27 @@ mod tests {
         assert!(named(["gen_a_b_c_000.wav", "gen_a_b_c_001.wav"]).is_ok());
     }
 
-    /// [`SOLO_TARGET_LUFS`] sits under every lane's peak: a solo stopped short
-    /// of it would compare at another level.
     #[test]
-    fn every_lane_writes_a_solo_take_at_the_solo_target() {
+    fn a_solo_is_written_as_its_lane_at_its_target() {
+        let stems = parsed(&[]).batch.stems(0);
+        let texture = batch::solo(&stems.lanes()[Lane::Texture as usize]);
+        let (want, _) = levelled(texture, solo_target_lufs(Lane::Texture));
+        assert!(rendered(&["--solo", "texture"], 0) == want);
+    }
+
+    /// Seed 0's solos all reach [`solo_target_lufs`] before full scale: one
+    /// stopped short would compare at another level.
+    #[test]
+    fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {
-            for lane in Lane::NAMES {
-                let take = rendered(&["--engine", "whole", "--style", style, "--solo", lane], 0);
-                let [left, right] = channels(&take);
+            let stems = parsed(&["--style", style]).batch.stems(0);
+            for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
+                let target = solo_target_lufs(lane);
+                let [left, right] = channels(&levelled(batch::solo(stem), target).0);
                 let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
                 assert!(
-                    (lufs - SOLO_TARGET_LUFS).abs() <= 0.1,
-                    "{style} {lane}: {lufs:.3} LUFS"
+                    (lufs - target).abs() <= 0.1,
+                    "{style} {lane:?}: {lufs:.3} LUFS, for {target}"
                 );
             }
         }

@@ -2,9 +2,9 @@
 //! its drums softer. Each map is exact at rain 0, so a dry room plays as it
 //! did before rain existed.
 
+use super::lanes::TILT_LIFT;
 use crate::compose::Lane;
 use crate::dsp::gain_of_db;
-use crate::synth::TILT_LIFT;
 
 /// The tape tilt's lift on the sparkle, comp and drums at rain 1, from
 /// [`TILT_LIFT`] dry: a darker top from the shelf every tape already has.

@@ -6,7 +6,7 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 
 ## Traps: the obvious reading is wrong here
 
-- **The rng draw order is the sound.** A draw added anywhere but the tail of a `compose::Stage`'s stream, or a re-pinned `every_seed_composes_the_score_it_did`, `every_seed_arranges_the_form_it_did` or `day_take_stems_match_the_ratified_fingerprints`, is a sound change, never a test fix: CI goes green on a recomposed office.
+- **The rng draw order is the sound.** A draw added anywhere but the tail of a `compose::Stage`'s stream, or a re-pinned `every_seed_composes_the_score_it_did`, `every_seed_arranges_the_form_it_did` or `every_frozen_take_matches_its_ratified_fingerprint`, is a sound change, never a test fix: CI goes green on a recomposed office.
 - **Semver rides the PR's title**, which the queue's squash makes main's commit title (the org's `.mergify.yml`, `commit_message_format`), and so the changelog line. A change [`AGENTS.md`](AGENTS.md#workflow) says takes `!`, without `!` there, ships a break as a patch.
 
 ## Always check
@@ -23,7 +23,7 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 ## Correctness
 
 - **CI-only gates**: name each `ci.yml` job the diff can turn red that a local `just test` does not run.
-- **Siblings**: a guard added to some of a sibling set (the `HIPHOP` and `SLEEP` style records, the `Lane` arms, the `Instrument` seam, the frozen, whole-lane and streaming chains) or to one caller of a shared fn: check the full set. A new lane joins `generated_beds_are_finite_phase_locked_and_in_the_sound_world`, `every_lane_stays_finite_for_ten_minutes` and `every_lane_plays_at_its_whole_lane_level`.
+- **Siblings**: a guard added to some of a sibling set (the `HIPHOP` and `SLEEP` style records, the `Lane` arms, the `Instrument` seam) or to one caller of a shared fn: check the full set. A new lane joins `a_songs_lanes_keep_to_their_registers`, `every_lane_stays_finite_for_ten_minutes` and `a_voice_sounds_its_note_at_its_level`.
 - **Population**: a list that selects a set (`Cargo.toml`'s `include`, the CI matrix, a test's seed sweep): name the set before and after; a silent shrink is a defect.
 - **Test isolation**: a new or changed test reads no ambient state.
 - **Security**: the trust boundary is CI. On a `.github/` change, report a secret in a command or log, untrusted code in a secret-bearing job, an argument spliced into a shell as code, or a gate the diff loosens, a fork, bot or cancelled run that no longer fails closed included. When the diff touches none, the summary says so.
@@ -31,7 +31,7 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 ## Design
 
 1. **Consumers**: trace each changed `pub` item to its consumers here (`play/`, `tools/`, `bench/`, `examples/`, the README's doctest) and to pixtuoid, whose office plays a `Performance` and whose foley calls `dsp`.
-2. **Load-bearing**: a hand-rolled mechanism `std` already provides is answered "reuse X", never with a new dependency of the library. Its zero dependencies, the chunk-invariant and history-free render, and the frozen chains are load-bearing.
+2. **Load-bearing**: a hand-rolled mechanism `std` already provides is answered "reuse X", never with a new dependency of the library. Its zero dependencies, the chunk-invariant and history-free render, and the frozen takes are load-bearing.
 
 ## Must-run
 
