@@ -1,13 +1,14 @@
 name: mutants
 
 # Names what a PR's lines could get wrong without a test noticing. A mutant that
-# survives is a warning on its line and never fails the job, since some change
-# nothing a test should hold; AGENTS.md's Workflow says what a PR does with one.
+# no test catches never fails the job, since some change nothing a test should
+# hold; AGENTS.md's Workflow says what a PR does with one.
 on:
   pull_request:
     paths:
       - "**.rs"
       - ".cargo/mutants.toml"
+      - "justfile"
       - ".github/workflows/mutants.yml"
 
 permissions: {}
@@ -38,12 +39,15 @@ jobs:
         with:
           tools: just cargo:cargo-mutants aqua:nextest-rs/nextest/cargo-nextest
       - name: just mutants
-        # under the job's 6 hours, so what it found by then is still reported
+        # under a job's 6 hours (https://docs.github.com/en/actions/reference/limits),
+        # so what it found by then is still reported
         timeout-minutes: 330
         env:
-          # Each test in 3 GiB of address space, so a mutant that grows a buffer
-          # without end fails its test and not the runner, whose 16 GiB hold
-          # four at once.
+          # nextest starts each test through this
+          # (https://nexte.st/docs/features/target-runners/), in 3 GiB of address
+          # space, so a mutant that grows a buffer without end fails its test and
+          # not the runner, which runs four at once in 16 GiB
+          # (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=3221225472
         run: |
           set -euo pipefail
@@ -51,18 +55,21 @@ jobs:
           just mutants 'HEAD^1' || status=$?
           # a mutant missed, or timed out; any other failure is the run's own
           case $status in 0 | 2 | 3) ;; *) exit "$status" ;; esac
-      # a diff with no Rust line writes nothing to report
+      # cargo-mutants warns of each one missed on its line
+      # (https://mutants.rs/ci.html), but GitHub shows a step's first ten
+      # (https://docs.github.com/en/rest/checks/runs), and a timed-out one gets
+      # none. A diff that makes no mutant leaves nothing to list.
       - if: ${{ always() && hashFiles('target/mutants.out/mutants.json') != '' }}
-        name: Name the survivors in the job's summary
+        name: List the missed and the timed out in the job's summary
         run: |
           set -euo pipefail
           cd target/mutants.out
-          {
-            echo "### $(wc -l <missed.txt) missed, $(wc -l <timeout.txt) timed out, $(wc -l <caught.txt) caught"
+          for outcome in missed timeout; do
+            echo "### $(wc -l <"$outcome.txt") $outcome"
             echo '```'
-            cat missed.txt timeout.txt
+            cat "$outcome.txt"
             echo '```'
-          } >>"$GITHUB_STEP_SUMMARY"
+          done >>"$GITHUB_STEP_SUMMARY"
       - if: ${{ always() && hashFiles('target/mutants.out/mutants.json') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
