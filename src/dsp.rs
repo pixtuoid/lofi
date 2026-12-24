@@ -440,7 +440,8 @@ pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
 /// of the power, weighed against the other bands'.
 ///
 /// In a [`shaped_noise_loop`], 0.2 and 0.1 play two thirds and one third of the
-/// power. Shares that sum to 1 play as [`band_energy_share`] measures them.
+/// power. Shares that sum to 1 play as [`band_energy_share`] measures them,
+/// less what that loop says a band loses.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {
     lo_hz: f32,
@@ -975,7 +976,8 @@ mod tests {
                 Band::new(2000.0, 8000.0, high_share),
             ]
         };
-        // powers of two, whose scaling is exact, down to a loop under -200 dBFS
+        // powers of four, whose square root scales a gain exactly, down to a loop
+        // under -200 dBFS
         for scale in [0.25, 0.5f32.powi(80)] {
             assert_eq!(play(&of(scale, scale / 2.0)), play(&of(1.0, 0.5)));
         }
