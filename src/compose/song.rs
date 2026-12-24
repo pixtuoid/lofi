@@ -1023,7 +1023,7 @@ pad 3-11 = 1     // a loop: the copy runs over what it has just written
 pad 12: 0 F#m    // the chord alone, with no pad
 
 hat 3: 0 2 4 6 8 10 12 14
-hat 4: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 15
+hat 4: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 15--
 hat 5-10 = 3
 open 4: 14
 snare 3: 4 12

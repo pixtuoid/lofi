@@ -305,7 +305,7 @@ mod tests {
                 "  pad    E3/G#3/B3",
                 "  kick   K           . .    . | . . .    K | . . K    . | . . . .",
                 "  snare  .           . .    . | S . .    . | . . .    . | S . . .",
-                "  hat    x           x x    x | x x x    x | x x x    x | x x . x",
+                "  hat    x           x x    x | x x x    x | x x x    x | x x . x:1",
                 "  open   .           . .    . | . . .    . | . . .    . | . . o .",
                 "  bass   F#1:3       - -    - | - - .    . | . . D2:3 - | - - . .",
                 "  comp   E3/G#3/B3:3 - -    - | - - B3:3 - | - - -    - | - - - -",

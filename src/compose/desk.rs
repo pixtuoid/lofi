@@ -46,10 +46,15 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 /// over a tone of (opinion, the song writers').
 const MOST_RUBBED: usize = 2;
 
+/// Some leans, and how a file marks them.
+type Marks = (RangeInclusive<i8>, &'static str);
+
 /// The leans that move a part and not a stroke of it, once over half its strokes
-/// have them (opinion), and how a file marks them. `-` isn't among them: it
-/// leaves a lead as soft as a seed's may be.
-const MOVE_A_PART: [(RangeInclusive<i8>, &str); 2] = [(1..=2, "`+` or `++`"), (-2..=-2, "`--`")];
+/// have them (opinion). `-` isn't among them: it leaves a lead as soft as a
+/// seed's may be.
+const LOUD: Marks = (1..=2, "`+` or `++`");
+/// A drum's aren't held to it: most of a snare's strokes may be ghosts.
+const FAINT: Marks = (-2..=-2, "`--`");
 
 /// The semitones past which two notes are too far apart to clash (opinion).
 const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
@@ -295,23 +300,30 @@ impl WrittenSong {
     /// Parts marked harder, or as softly as can be, through more than half of
     /// their strokes.
     fn marked_through(&self) -> impl Iterator<Item = String> {
-        let leans = |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
-        let parts = [
-            (WrittenPart::Lead.name(), leans(&self.lead)),
-            (WrittenPart::Comp.name(), leans(&self.comps.concat())),
-            (WrittenPart::Bass.name(), leans(&self.bass)),
-        ];
-        parts.into_iter().flat_map(|(part, leans)| {
-            MOVE_A_PART.into_iter().filter_map(move |(moves, marks)| {
-                let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
-                let count = leans.len();
-                (marked * 2 > count).then(|| {
-                    format!(
-                        "{marked} of the {part}'s {count} strokes are marked {marks}: mark fewer"
-                    )
-                })
+        let through = |part: WrittenPart, leans: &[i8], (moves, marks): Marks| {
+            let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
+            let (part, count) = (part.name(), leans.len());
+            (marked * 2 > count).then(|| {
+                format!("{marked} of the {part}'s {count} strokes are marked {marks}: mark fewer")
             })
-        })
+        };
+        let leans = |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
+        let notes = [
+            (WrittenPart::Lead, leans(&self.lead)),
+            (WrittenPart::Comp, leans(&self.comps.concat())),
+            (WrittenPart::Bass, leans(&self.bass)),
+        ];
+        let drums = WrittenPart::drums().filter_map(move |(part, drum)| {
+            let struck = self.hits.iter().filter(|hit| hit.drum == drum);
+            through(part, &struck.map(|hit| hit.lean).collect::<Vec<_>>(), LOUD)
+        });
+        (notes.into_iter())
+            .flat_map(move |(part, leans)| {
+                [LOUD, FAINT]
+                    .into_iter()
+                    .filter_map(move |marks| through(part, &leans, marks))
+            })
+            .chain(drums)
     }
 
     /// Notes a semitone apart, or one and up to two octaves, that sound
@@ -849,6 +861,12 @@ mod tests {
         assert_eq!(
             song(&[("0:6 F#1 | 10:4 D2", "0+:6 F#1 | 10+:4 D2")]).faults(),
             ["16 of the bass's 16 strokes are marked `+` or `++`: mark fewer"]
+        );
+        let snare = |marked| song(&[("snare 3: 4 12", marked)]).faults();
+        assert_eq!(snare("snare 3: 4-- 12--"), [""; 0]);
+        assert_eq!(
+            snare("snare 3: 4+ 12++"),
+            ["16 of the snare's 16 strokes are marked `+` or `++`: mark fewer"]
         );
     }
 
