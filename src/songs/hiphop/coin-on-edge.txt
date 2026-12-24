@@ -31,7 +31,7 @@ kick 9: 0
 kick 10: 0 10
 kick 11-32 = 9
 
-// piano alone: one note over three chords, held a little longer each time, and it only dips
+// the piano: one note over three chords, held a little longer each time, and it only dips
 comp 1: 0:15 F#2 C#3 | 0:6 A3 C#4 F#4 | 6-:8 E4
 comp 2: 0-:15 B2 F#3 | 0:8 A3 D4 F#4 | 8-:7 E4
 comp 3: 0-:15 D3 A3 | 0:10 C#4 F#4 | 10-:6 E4

@@ -1,8 +1,6 @@
 // idea: a quick run that touches down twice on one note, short then long, as the kick does;
 // most phrases find the second touch somewhere else, and the comp goes up where the tune came down.
 
-// ---- pad
-
 key Bb minor
 tempo 74
 swing 8th 56
@@ -38,7 +36,6 @@ kick 13-24 = 9
 kick 29-40 = 13
 kick 41-48 = 37
 
-// ---- lead
 lead 17: 8:2 Eb5 | 10-:1 C5 | 11:1 Eb5 | 12+:3 Gb5 | 15-:1 F5
 lead 18: 0:2 F5 | 2-:1 Eb5 | 3:3 Db5 | 6-:1 Bb4 | 7:5 Bb4
 lead 19: 2:1 Eb5 | 3:3 Db5 | 6:3 Bb4 | 10-:1 Bb4 | 11:1 Db5 | 12+:3 F5 | 15-:1 Eb5
@@ -62,6 +59,7 @@ lead 38: 0:3 Db5 | 3-:1 C5 | 4:2 Db5 | 6:6 Bb4
 lead 39: 2-:1 Bb4 | 3:3 Db5 | 6-:1 Eb5 | 7+:3 F5 | 10-:2 F5 | 12:4 Eb5
 lead 40: 0:4 Db5 | 8:2 Db5 | 10-:1 Bb4 | 11:1 Db5 | 12+:3 F5 | 15-:1 Eb5
 lead 41: 0:2 Eb5 | 2-:1 Db5 | 3:4 C5 | 8-:1 C5 | 9:4 Ab4
+// ---- the figure a bar later, over the other chords
 lead 42 = 17
 lead 43: 0:2 F5 | 2-:1 Eb5 | 3:3 Db5 | 6:6 Bb4
 lead 44: 10-:1 Db5 | 11:1 Db5 | 12+:3 F5 | 15-:1 Eb5
@@ -124,7 +122,6 @@ comp 37: 0:4 F3 Ab3 Db4 F4 | 4-:2 Eb4 | 6:2 Db4 | 13-:2 Eb3 Ab3 C4
 comp 38: 0:6 Gb3 Bb3 Db4 | 10-:3 Gb3 Bb3 | 14:2 Db4
 comp 39: 0:6 Ab3 Bb3 Db4 F4 | 8-:2 Ab3 Db4
 comp 40: 0:4 F3 Ab3 Db4 F4 | 4-:2 C4 | 6:2 Db4 | 13-:2 F3 Db4
-// ---- the figure a bar later, over the other chords
 comp 41: 0:6 F3 Ab3 Db4 F4 | 8:4 Eb3 Ab3 C4 Eb4 | 14-:2 Eb4
 comp 42: 0:4 Gb3 Bb3 Db4 F4 | 4-:2 Eb4 | 6-:2 Db4 | 13-:2 Gb3 Bb3
 comp 43: 0:6 Ab3 Bb3 Db4 F4 | 10-:2 Bb3 | 12:4 C4
@@ -133,7 +130,6 @@ comp 45: 0:6 F3 Ab3 Db4 F4 | 8:5 Eb3 Ab3 C4 Eb4 | 14-:2 C4
 comp 46: 0:5 Gb3 Bb3 Db4 | 6-:2 Eb4 | 14-:2 Gb3 Bb3
 comp 47: 0:6 Ab3 Bb3 Db4 F4 | 8-:2 Ab3 Db4
 comp 48: 0:6 F3 Ab3 Db4 F4 | 8-:2 Db4 | 10-:2 C4 | 12-:4 F3 Bb3
-// ---- the outro
 comp 49: 0:8 Bb2 F3 Db4 F4 | 8:8 Ab2 Eb3 C4
 comp 50: 0:10 Eb3 Gb3 Db4 | 10-:5 Bb3
 comp 51: 0:13 Gb2 Db3 Bb3 F4
@@ -143,7 +139,6 @@ comp 54: 0:14 Eb3 Gb3 Db4 | 6-:1 Bb3 | 7:7 Bb3
 comp 55: 0-:14 Gb2 Db3 Bb3 F4
 comp 56: 0-:16 Bb2 F3 Db4
 
-// ---- bass
 bass 9: 0:6 Bb1 | 8:5 Ab1 | 14-:2 Db2
 bass 10: 0:5 Eb2 | 6:5 Eb2 | 14-:2 Ab1
 bass 11: 0:7 Gb1 | 8:4 Db2 | 14-:2 Ab1

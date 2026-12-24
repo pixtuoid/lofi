@@ -518,7 +518,7 @@ impl std::ops::Add for Spread {
 
 /// A song's own kit, as multiples of the drum voices' own falls and noise
 /// bands: how long each piece takes to fall, and where its noise's band sits.
-/// A style draws each from a [`Spread`].
+/// A style's record holds a [`Spread`] of each.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Kit<T = f32> {
     pub(crate) kick_fall: T,
