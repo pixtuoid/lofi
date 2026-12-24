@@ -372,8 +372,12 @@ impl<'t> Page<'t> {
             one_of("lead", says, pool.map(|&(on, _)| (on.name(), on)))
         });
         let comp = |says: &str| {
-            let pool = writing.comp.iter();
-            one_of("comp", says, pool.map(|&(p, _)| (p.instrument().name(), p)))
+            let parts = writing.every_comp();
+            one_of(
+                "comp",
+                says,
+                parts.map(|part| (part.instrument().name(), part)),
+            )
         };
         let first = self.word("comp", comp);
         let second = self.word_if_said("comp2", |says| {
