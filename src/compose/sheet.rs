@@ -112,8 +112,8 @@ impl WrittenSong {
         let said: Vec<(usize, String)> = (1..=self.bars()).map(|bar| (bar, said(bar))).collect();
         (said.chunk_by(|(_, a), (_, b)| a == b))
             .map(|stretch| {
-                let bars = stretch.iter().map(|&(bar, _)| bar).collect();
-                format!("  {}: {}", bars_named(bars), stretch[0].1)
+                let bars: Vec<usize> = stretch.iter().map(|&(bar, _)| bar).collect();
+                format!("  {}: {}", bars_named(&bars), stretch[0].1)
             })
             .collect()
     }

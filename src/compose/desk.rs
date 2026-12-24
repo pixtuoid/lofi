@@ -69,20 +69,24 @@ impl Heard {
 
 /// What was found in a song, each thing once, with the bars it is in.
 #[derive(Default)]
-struct Found(Vec<(String, Vec<usize>)>);
+struct Found(Vec<(String, BTreeSet<usize>)>);
 
 impl Found {
     fn add(&mut self, step: usize, what: String) {
         let bar = bar_of(step);
         match self.0.iter_mut().find(|(found, _)| *found == what) {
-            Some((_, bars)) if bars.contains(&bar) => {}
-            Some((_, bars)) => bars.push(bar),
-            None => self.0.push((what, vec![bar])),
+            Some((_, bars)) => {
+                bars.insert(bar);
+            }
+            None => self.0.push((what, BTreeSet::from([bar]))),
         }
     }
 
     fn lines(self) -> impl Iterator<Item = String> {
-        (self.0.into_iter()).map(|(what, bars)| format!("{}: {what}", bars_named(bars)))
+        self.0.into_iter().map(|(what, bars)| {
+            let bars: Vec<usize> = bars.into_iter().collect();
+            format!("{}: {what}", bars_named(&bars))
+        })
     }
 }
 
@@ -92,10 +96,9 @@ pub(super) fn bar_of(step: usize) -> usize {
 }
 
 /// `bar 3`, or `bars 1, 3, 5-8`.
-pub(super) fn bars_named(mut bars: Vec<usize>) -> String {
-    bars.sort_unstable();
+pub(super) fn bars_named(bars: &[usize]) -> String {
     let bar = if bars.len() == 1 { "bar" } else { "bars" };
-    format!("{bar} {}", runs(&bars).join(", "))
+    format!("{bar} {}", runs(bars).join(", "))
 }
 
 fn sixteenths(count: usize) -> String {
@@ -156,19 +159,22 @@ impl WrittenSong {
                         format!("more than {MOST_AT_ONCE} notes at once in the {part} on {on}");
                     found.add(step, what);
                 }
-                for (i, low) in struck.iter().enumerate() {
-                    for high in struck[i + 1..]
-                        .iter()
-                        .filter(|high| muddy(low.midi, high.midi))
-                    {
-                        let with = note_name(high.midi, self.key.flats);
-                        let low = low.name(self.key.flats);
-                        found.add(
-                            step,
-                            format!("{low} with {with} on {on} is too low to be clear"),
-                        );
-                    }
-                }
+                let notes: Vec<u8> = struck.iter().map(|note| note.midi).collect();
+                self.too_low(part, step, &notes, found);
+            }
+        }
+    }
+
+    /// Pairs of the `notes` that `part` strikes on `step`, lowest first, too low
+    /// to tell apart.
+    fn too_low(&self, part: Part, step: usize, notes: &[u8], found: &mut Found) {
+        let on = step % SIXTEENTHS_PER_BAR;
+        for (i, &low) in notes.iter().enumerate() {
+            for &high in notes[i + 1..].iter().filter(|&&high| muddy(low, high)) {
+                let [low, high] = [low, high].map(|midi| note_name(midi, self.key.flats));
+                let part = part.name();
+                let what = format!("the {part}'s {low} with {high} on {on} is too low to be clear");
+                found.add(step, what);
             }
         }
     }
@@ -193,25 +199,12 @@ impl WrittenSong {
                     format!("the pad's {name} on {on} is without its third"),
                 );
             }
-            for (i, &midi) in chord.notes.iter().enumerate() {
+            for &midi in (chord.notes.iter()).filter(|&&midi| !pcs.contains(&(midi % OCTAVE))) {
                 let voice = note_name(midi, self.key.flats);
-                if !pcs.contains(&(midi % OCTAVE)) {
-                    found.add(
-                        step,
-                        format!("the pad's {voice} is not in the {name} on {on}"),
-                    );
-                }
-                for &high in chord.notes[i + 1..]
-                    .iter()
-                    .filter(|&&high| muddy(midi, high))
-                {
-                    let high = note_name(high, self.key.flats);
-                    found.add(
-                        step,
-                        format!("the pad's {voice} with {high} on {on} is too low to be clear"),
-                    );
-                }
+                let what = format!("the pad's {voice} is not in the {name} on {on}");
+                found.add(step, what);
             }
+            self.too_low(Part::Pad, step, &chord.notes, found);
         }
     }
 
@@ -339,7 +332,7 @@ impl WrittenSong {
         let empty = self.bars_without(strokes.into_iter().flatten().map(|stroke| stroke.step));
         let longest = empty.into_iter().max_by_key(Vec::len);
         let longest = longest.map_or("something is struck in every bar".into(), |bars| {
-            let bars = bars_named(bars);
+            let bars = bars_named(&bars);
             format!("the longest stretch with nothing struck is {bars}")
         });
         let longest = format!("in an empty room, whose drums are silent, {longest}");
@@ -532,9 +525,22 @@ mod tests {
     /// The grid's copy of when a note starts and stops is the hands'.
     #[test]
     fn a_note_is_heard_as_the_hands_strike_it() {
-        // a piano's note lasts as long as its chord, an ep's as its part says
-        let ep = [("comp2 piano", "comp2 ep"), ("tempo 80", "tempo 70")];
-        for (song, seed) in [song(&[]), song(&ep)]
+        // a guitar's or a piano's note lasts as long as its chord, an ep's as its
+        // part says, and a bass note until the next
+        let slow = ("tempo 80", "tempo 70");
+        let first = [
+            ("comp guitar", "comp ep"),
+            ("0>:9 F#2", "0:9 F#2"),
+            ("10<+ D3", "10+ D3"),
+            slow,
+        ];
+        let second = [
+            ("comp2 piano", "comp2 ep"),
+            ("12+ A3 C#4", "9+ A3 C#4"),
+            ("0:6 F#1 | 10:4 D2", "8:6 D2 | 10:4 D2"),
+            slow,
+        ];
+        for (song, seed) in [song(&[]), song(&first), song(&second)]
             .iter()
             .flat_map(|s| (0..16).map(move |k| (s, k)))
         {
@@ -597,6 +603,7 @@ mod tests {
                 "0>:9 F#2 C#3 F#3 A3 F#4 A4",
                 "bars 1, 3, 5: more than 6 notes at once in the comp on 0",
             ),
+            ("6 B3", "6 E3 G#3 B3 D4 E4 G#4", ""),
             (
                 "0:8 C#3 F#3 A3",
                 "0:8 F#2 A2 A3",
@@ -651,6 +658,9 @@ mod tests {
             held("6"),
             ["bar 4: the lead's F5, held into the E, rubs on it for 3 sixteenths, not 2 at most"]
         );
+        // one struck on the chord is meant
+        let on = song(&[("2--:4 A4", "0:6 F5"), ("lead 7-8 = 3", "")]);
+        assert_eq!(on.faults(), [""; 0]);
         // the next note ends it
         let cut = song(&[
             ("13 Cb5", "13:6 F5"),

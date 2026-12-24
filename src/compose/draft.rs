@@ -4,7 +4,7 @@
 
 use super::drums::Groove;
 use super::form::{arrange, runs};
-use super::harmony::{Chord, MINOR_THIRD};
+use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, MS_PER_S, symbol};
 use super::{
     Chair, DrumKind, Edge, Form, GEN_LOOP_BARS, Instrument, Lane, OCTAVE, SIXTEENTHS_PER_BAR,
@@ -20,8 +20,8 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic_pc: Option<u8>) -> S
     let groove = (style.writing.drums).groove(&mut Stage::Drums.stream(seed));
 
     let home = score.tonic_pc;
-    let minor = (harmony.spans.iter())
-        .any(|span| span.chord.root_pc == home && span.chord.third == MINOR_THIRD);
+    // the pool starts on the major tonic, which a minor key's is relative to
+    let minor = harmony.melody_pcs[0] != home;
     let key = Key::on(tonic_pc.unwrap_or(home), minor);
     let chords = |bar: usize| {
         let lap = loop_bar(&form, bar) * SIXTEENTHS_PER_BAR;
@@ -184,6 +184,7 @@ fn written(part: &str, bars: impl Iterator<Item = Option<String>>) -> Vec<String
 
 #[cfg(test)]
 mod tests {
+    use super::super::harmony::MINOR_THIRD;
     use super::super::song::WrittenSong;
     use super::*;
     use crate::style::STYLES;
@@ -249,6 +250,10 @@ mod tests {
                 let form = arrange(seed, &style.writing.form);
                 let groove = style.writing.drums.groove(&mut Stage::Drums.stream(seed));
                 assert_eq!((song.bpm, song.key.tonic_pc), (score.bpm, score.tonic_pc));
+                let home = |chord: &Chord| chord.root_pc == score.tonic_pc;
+                let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));
+                let minor = at_home.any(|span| span.chord.third == MINOR_THIRD);
+                assert_eq!(song.key.to_string().ends_with("minor"), minor, "{seed}");
                 assert_eq!(song.lead_instrument, score.lead_instrument);
                 assert_eq!(
                     (song.form.bars(), song.form.parts(), song.form.dip()),
