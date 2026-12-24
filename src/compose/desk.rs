@@ -332,7 +332,7 @@ impl WrittenSong {
             for second in notes[i + 1..].iter().take_while(sounding) {
                 let apart = first.midi.abs_diff(second.midi);
                 let start = second.steps.start;
-                if apart % OCTAVE != 1 || apart > WIDEST_CLASH || self.named(first, second) {
+                if apart % OCTAVE != 1 || apart > WIDEST_CLASH || self.chord_names(first, second) {
                     continue;
                 }
                 let together = first.steps.end.min(second.steps.end) - start;
@@ -359,7 +359,7 @@ impl WrittenSong {
     /// Whether the chord two notes a semitone apart sound over names the pair:
     /// both of them, for one hand's chord, or the upper as what its symbol adds
     /// to the lower, a flat ninth on its root.
-    fn named(&self, first: &Heard, second: &Heard) -> bool {
+    fn chord_names(&self, first: &Heard, second: &Heard) -> bool {
         let (low, high) = (first.midi.min(second.midi), first.midi.max(second.midi));
         (self.chord_at(second.steps.start)).is_some_and(|chord| {
             let of_it = |midi| chord.name.names(midi);
