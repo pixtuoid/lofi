@@ -178,10 +178,9 @@ class Judged(Tree):
         said, _ = self.judging("out", JUDGE_SAYS="\n".join(before + left_out + after)).communicate(timeout=SOON_S)
         self.assertEqual(said.splitlines()[1:], before + after)
 
-    def test_two_commits_named_are_judged_whatever_the_tree_holds(self):
-        for _ in range(2):
+    def test_two_commits_named_are_judged_in_place_of_the_head_and_its_base(self):
+        for _ in range(3):
             self.committed()
-        (self.tree / "edited").touch()
         self.passes(self.judging("out", "HEAD~2", "HEAD~1"))
         (work,) = (self.root / "out").iterdir()
         for side, commit in (("base", "HEAD~2"), ("cand", "HEAD~1")):

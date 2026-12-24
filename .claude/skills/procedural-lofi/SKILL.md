@@ -208,4 +208,7 @@ REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in th
 `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
 beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
 what the last one did costs a render. `study/ab.sh TREE REFS OUT BASE CAND`
-judges two commits of your own choosing.
+judges two commits of your own choosing. To run the judge or its tests by themselves, `$J` is that venv's Python:
+```bash
+S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
+```
