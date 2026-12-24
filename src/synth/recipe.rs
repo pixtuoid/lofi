@@ -17,6 +17,11 @@ pub(crate) struct Sound {
     /// a take at [`TARGET_LUFS`](crate::audition::TARGET_LUFS) keeps from
     /// clipping.
     pub(crate) drums: Recipe,
+    /// The peak of the median pop of the texture's crackle, in dB re full scale
+    /// ahead of the lane's tilt and the mix's gains, set for a take's pops to
+    /// peak as far under its loudness as its playlist's ticks do under their
+    /// track's (LOFI-BIBLE.md §3, Texture).
+    pub(crate) pop_db: f64,
 }
 
 /// A generated pad's tone before the tape: a low-pass, then a slow swell.
@@ -90,8 +95,9 @@ pub(crate) enum Part<'a> {
         recipe: fn(&Sound) -> Recipe,
         sound: &'static Sound,
     },
-    /// The texture's vinyl crackle: no notes, and one sound in every style.
-    Crackle,
+    /// The texture's vinyl crackle: no notes, and one sound in every style, at
+    /// its style's [`pop_db`](Sound::pop_db).
+    Crackle { pop_db: f64 },
 }
 
 /// What `lane` of `score` plays in a bar its form puts in `chair`.
@@ -127,7 +133,9 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
             recipe: |sound| sound.drums,
             sound,
         },
-        Lane::Texture => Part::Crackle,
+        Lane::Texture => Part::Crackle {
+            pop_db: sound.pop_db,
+        },
     }
 }
 
@@ -142,7 +150,7 @@ impl Part<'_> {
                 .collect(),
             Part::Notes { events, .. } => events.iter().map(|n| onset(n.at, sr)).collect(),
             Part::Hits { hits, .. } => hits.iter().map(|h| onset(h.at, sr)).collect(),
-            Part::Crackle => Vec::new(),
+            Part::Crackle { .. } => Vec::new(),
         }
     }
 
@@ -163,7 +171,7 @@ impl Part<'_> {
                 let h = hits[i];
                 (drum_hit(rng, h.kind, &kit, sr), h.gain)
             }
-            Part::Crackle => (Vec::new(), 1.0),
+            Part::Crackle { .. } => (Vec::new(), 1.0),
         }
     }
 }
@@ -263,7 +271,7 @@ mod tests {
                     (Part::Chords { sound, .. }, Part::Chords { sound: its, .. }) => {
                         std::ptr::eq(*sound, *its)
                     }
-                    (Part::Crackle, Part::Crackle) => true,
+                    (Part::Crackle { pop_db }, Part::Crackle { pop_db: its }) => pop_db == its,
                     _ => false,
                 };
                 assert!(
