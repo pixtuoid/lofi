@@ -69,7 +69,8 @@ PRIOR_OCTAVES = 0.5
 STYLE_PRIOR_BPM = {"house": 121.0}
 # who a beat grid is from where the prior overruled Beat This!
 OVERRULED = "form"
-# Krumhansl & Kessler's key profiles
+# Krumhansl & Kessler's key profiles (1982, <https://doi.org/10.1037/0033-295X.89.4.334>),
+# from each key's tonic up, as <https://rnhart.net/articles/key-finding/> tabulates them
 MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
 PENTATONIC = {"major": {0, 2, 4, 7, 9}, "minor": {0, 3, 5, 7, 10}}
@@ -247,9 +248,13 @@ def drum_sound(drums, times, voices, code, length_s):
     length, before = (int(n / SOUND_HOP) for n in (early + length_s * SR, BED_LENGTH_S * SR))
     first = np.round((times * SR - early) / SOUND_HOP).astype(int)
     inside = (first >= before) & (first + length <= power.shape[1])
-    following = np.append(np.diff(times), np.inf)
-    others = times[voices != code]
-    alone = np.array([others.size == 0 or np.abs(others - t).min() > STACK_S for t in times], dtype=bool)
+    # a hat hides neither a kick nor a snare, far under both but for house's
+    # snares, which read high with it (the PR that let it sound with them holds
+    # the measure)
+    hides = (voices != HAT) | (code == HAT)
+    strikes, others = times[hides], times[hides & (voices != code)]
+    following = np.array([(strikes[strikes > t] - t).min(initial=np.inf) for t in times])
+    alone = np.array([np.abs(others - t).min(initial=np.inf) > STACK_S for t in times], dtype=bool)
     picks = np.flatnonzero((voices == code) & (following > length_s) & alone & inside)
     if picks.size < MIN_CLEAR_HITS:
         return None

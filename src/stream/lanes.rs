@@ -3,7 +3,6 @@
 //! song's chains start at rest on its first frame, so how it sounds never
 //! depends on the songs before it.
 
-use std::f64::consts::TAU;
 use std::ops::Range;
 
 use super::delay::DelayLine;
@@ -17,8 +16,8 @@ use crate::dsp::onepole::Tilt;
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{
     DRIVE, Gains, HEAD_BUMP_HZ, HEAD_BUMP_MIX, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S,
-    SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT, WARPS, part, samples_at, sidechain_gain,
-    sidechained,
+    SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT, WowFlutter, part, samples_at,
+    sidechain_gain, sidechained,
 };
 
 /// The order of each slope that stands in for a whole-lane brickwall.
@@ -169,23 +168,25 @@ pub(crate) struct Grade {
 /// as an `AudioParam` "maintains a list of zero or more automation events"
 /// (<https://webaudio.github.io/web-audio-api/>) however many nodes it
 /// moves: the daylight the colours grade to and the form's low-pass sweep,
-/// read once per coefficient block, and the rain the tilts darken by, read
-/// on every frame.
+/// read once per coefficient block, and the rain the tilts darken by and the
+/// wow and flutter of the one tape the song is on, read on every frame.
 #[derive(Clone, Debug)]
 pub(crate) struct Automation {
     daylight: Ramp,
     rain: Ramp,
     sweep: Option<Sweep>,
+    wow_flutter: WowFlutter,
 }
 
 impl Automation {
     /// Holding `controls`' daylight and rain from the song's first frame,
-    /// with the form's `sweep`, if it has one.
-    pub(crate) fn new(controls: Controls, sweep: Option<Sweep>) -> Self {
+    /// with the form's `sweep`, if it has one, on a tape of `wow_flutter`.
+    pub(crate) fn new(controls: Controls, sweep: Option<Sweep>, wow_flutter: WowFlutter) -> Self {
         Self {
             daylight: Ramp::held(f64::from(controls.daylight), Shape::Linear),
             rain: Ramp::held(f64::from(controls.rain), Shape::Linear),
             sweep,
+            wow_flutter,
         }
     }
 
@@ -203,10 +204,16 @@ impl Automation {
         self.rain.toward(at, f64::from(controls.rain), rain_ramp);
     }
 
-    /// Holds every timeline where it is on frame `at`, the song's end.
+    /// Holds the daylight and the rain where they are on frame `at`, the song's
+    /// end.
     pub(crate) fn freeze(&mut self, at: usize) {
         self.daylight.hold(at);
         self.rain.hold(at);
+    }
+
+    /// How far behind the song the tape's head reads at time `t`, in seconds.
+    pub(super) fn lag_s(&self, t: f64) -> f64 {
+        WowFlutter::REACH_S - self.wow_flutter.lead_s(t)
     }
 
     /// The rain, on every frame.
@@ -407,13 +414,9 @@ pub(crate) struct Tape {
     /// The corner the tone is tuned to.
     tuned: f32,
     gains: Gains,
+    /// Reads [`WowFlutter::REACH_S`] late, so the head can lead by as much and
+    /// stay causal.
     warp: DelayLine,
-    /// Wow and flutter, each `(radians per frame, read-head excursion in
-    /// frames)`.
-    warps: [(f64, f64); WARPS.len()],
-    /// The sum of the excursions: `warp_resample` reads that far either side
-    /// of now, so a causal line reads that late, and the tape lags by it.
-    reach: f64,
     bump: Cascade,
     rolloff: Lowpass,
     tilt: Tilt,
@@ -432,13 +435,6 @@ impl Tape {
         sr: u32,
     ) -> Self {
         let (cutoff_hz, _) = own.at(0, automation);
-        let rate = f64::from(sr);
-        // the excursion `warp_resample` gives a `(hz, dev)` pair
-        let warps = WARPS.map(|(hz, dev)| {
-            let w = TAU * f64::from(hz);
-            (w / rate, f64::from(dev) * rate / w)
-        });
-        let reach = warps.iter().map(|&(_, a)| a).sum();
         Self {
             tone: butter_lowpass(cutoff_hz, ORDER, sr),
             own,
@@ -447,9 +443,7 @@ impl Tape {
             pad,
             duck,
             gains,
-            warp: DelayLine::new(2.0 * reach),
-            warps,
-            reach,
+            warp: DelayLine::new(2.0 * WowFlutter::REACH_S * f64::from(sr)),
             bump: cookbook_bandpass(HEAD_BUMP_HZ.0, HEAD_BUMP_HZ.1, sr),
             rolloff: butter_lowpass(ROLLOFF_HZ, ORDER, sr),
             tilt: Tilt::new(TILT_HZ, f64::from(TILT_LIFT), sr),
@@ -491,12 +485,8 @@ impl Tape {
         for (n, x) in (from..).zip(buf.iter_mut()) {
             *x *= self.swell(n) * into_tape;
         }
-        let (warps, reach) = (self.warps, self.reach);
-        self.warp.process(buf, |n| {
-            warps
-                .iter()
-                .fold(reach, |d, &(w, a)| d - a * (w * n as f64).sin())
-        });
+        let rate = f64::from(self.sr);
+        (self.warp).process(buf, |n| automation.lag_s(n as f64 / rate) * rate);
         for (range, n) in pieces(&self.own, automation, from, len) {
             let (_, drive) = self.own.at(n, automation);
             saturate(&mut buf[range], drive);
@@ -612,7 +602,7 @@ impl Duck {
 
 #[cfg(test)]
 mod tests {
-    use std::f64::consts::PI;
+    use std::f64::consts::{PI, TAU};
 
     use super::*;
     use crate::Controls;
@@ -620,7 +610,7 @@ mod tests {
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share};
     use crate::stream::BLOCK;
     use crate::stream::schedule::{Schedule, UNITY, song_form};
-    use crate::synth::WOW;
+    use crate::synth::FLUTTER_PEAK;
 
     /// A tape played at the level it is given.
     const AS_IT_COMES: Gains = Gains {
@@ -634,6 +624,12 @@ mod tests {
             .find(|&(name, _)| name == style.name)
             .expect("a daylight plays every style");
         Controls::default().with_daylight(daylight)
+    }
+
+    /// A tape's wow and flutter, for a chain outside a song: on another seed
+    /// than `lofi_post`'s, so a tape that bends by that wow, not its own, fails.
+    fn wow_flutter() -> WowFlutter {
+        WowFlutter::new(&mut NoiseStream::new(1))
     }
 
     /// `run`'s next `frames` frames, each lane's apart.
@@ -653,10 +649,7 @@ mod tests {
     #[test]
     fn a_kick_never_pre_echoes() {
         let sr = SAMPLE_RATE;
-        // a quarter of the wow's cycle in, where the warp lags least, within
-        // the flutter's swing of a frame: a stage sounding even one frame
-        // early sounds before the kick
-        let onset = samples_at(0.25 / WOW.0, sr);
+        let onset = samples_at(0.5, sr);
         let hits = [Hit {
             at: 0.0,
             kind: DrumKind::Kick,
@@ -675,16 +668,22 @@ mod tests {
             for (slot, &s) in drums[onset..].iter_mut().zip(&kick) {
                 *slot = f64::from(s * gain);
             }
-            let automation = Automation::new(controls(style), None);
+            let automation = Automation::new(controls(style), None, wow_flutter());
             let score = crate::compose::compose(style, 0);
             let mut chain = Chain::new(&score, Lane::Drums, &[], &automation, sr);
             chain.process(&mut drums, 0, &automation, true, &mut Vec::new());
-            // from rest, a causal chain is exactly silent until its input
+            // from rest, a causal chain is exactly silent until the tape's
+            // head reads between the last silent frame and the kick's first
+            let heard = (onset..)
+                .find(|&n| {
+                    let rate = f64::from(sr);
+                    let lag = automation.lag_s(n as f64 / rate) * rate;
+                    n as f64 - lag > onset as f64 - 1.0
+                })
+                .expect("the head reaches the kick");
             let first = drums.iter().position(|&v| v != 0.0);
-            if first.is_none_or(|f| f < onset) {
-                echoes.push(format!(
-                    "{style:?}: first sound at {first:?}, onset {onset}"
-                ));
+            if first.is_none_or(|f| f < heard) {
+                echoes.push(format!("{style:?}: first sound at {first:?}, not {heard}"));
             }
         }
         assert!(echoes.is_empty(), "kick pre-echoes: {echoes:?}");
@@ -718,7 +717,7 @@ mod tests {
     /// `lane`'s tape in a `style` song under `controls`.
     fn tape(style: &'static Style, lane: Lane, controls: Controls) -> Playing {
         let score = crate::compose::compose(style, 0);
-        let automation = Automation::new(controls, None);
+        let automation = Automation::new(controls, None, wow_flutter());
         match Chain::new(&score, lane, &[], &automation, SAMPLE_RATE) {
             Chain::Tape(tape) => Playing {
                 tape: *tape,
@@ -851,7 +850,8 @@ mod tests {
         }
         for lane in [Lane::Pad, Lane::Texture] {
             let score = crate::compose::compose(&HIPHOP, 0);
-            let automation = Automation::new(Controls::default().with_daylight(0.5), None);
+            let automation =
+                Automation::new(Controls::default().with_daylight(0.5), None, wow_flutter());
             let chain = Chain::new(&score, lane, &[], &automation, SAMPLE_RATE);
             assert!(!chain.grades(), "{lane:?} grades");
         }
@@ -954,7 +954,7 @@ mod tests {
     #[test]
     fn a_tapes_out_gain_moves_its_level_alone() {
         let sr = SAMPLE_RATE;
-        let automation = Automation::new(Controls::default(), None);
+        let automation = Automation::new(Controls::default(), None, wow_flutter());
         let play = |out| {
             let own = Tone::Fixed {
                 corner_hz: 2000.0,
@@ -992,7 +992,7 @@ mod tests {
                 corner_hz: cutoff,
                 drive: f64::from(drive),
             };
-            let automation = Automation::new(Controls::default(), None);
+            let automation = Automation::new(Controls::default(), None, wow_flutter());
             let mut tape = Tape::new(own, None, false, AS_IT_COMES, None, &automation, sr);
             let mut buf: Vec<f64> = input.iter().map(|&v| f64::from(v)).collect();
             tape.process(&mut buf, 0, &automation, false, &mut Vec::new());
@@ -1032,23 +1032,22 @@ mod tests {
         assert!(tilt > 1.5, "the tilt must lift the top: {tilt:.2} dB");
     }
 
-    /// Each of [`WARPS`] bends a held tone's pitch by its deviation, at its
-    /// rate.
+    /// A tape bends a held tone's pitch by its song's wow and flutter.
     #[test]
-    fn a_held_tone_wows_and_flutters() {
+    fn a_held_tone_bends_by_its_tapes_wow_and_flutter() {
         // whole periods to a window, so the drive's harmonics cancel out of
         // the phase it reads
         const PERIOD: usize = 20;
         const WINDOW: usize = 20 * PERIOD;
-        // opinion: a sixth of the shallowest pair's deviation, so a tape
-        // without that pair strays past it
-        let shallowest = WARPS.iter().map(|&(_, dev)| dev).fold(f32::MAX, f32::min);
-        let within = f64::from(shallowest) / 6.0;
+        // opinion: a sixth of the flutter's deviation, the shallower of the two
+        // a tape follows
+        const WITHIN: f64 = FLUTTER_PEAK / 6.0;
         let per_frame = TAU / PERIOD as f64;
-        let mut buf: Vec<f64> = (0..samples_at(2.0 / WOW.0, SAMPLE_RATE))
+        let mut buf: Vec<f64> = (0..samples_at(4.0, SAMPLE_RATE))
             .map(|n| 0.1 * (per_frame * n as f64).sin())
             .collect();
-        tape(&HIPHOP, Lane::Drums, Controls::default()).process(&mut buf);
+        let mut playing = tape(&HIPHOP, Lane::Drums, Controls::default());
+        playing.process(&mut buf);
         // how far the tone's phase leads the input's over each window
         let phases: Vec<f64> = (buf.as_chunks::<WINDOW>().0.iter())
             .map(|window| {
@@ -1059,17 +1058,21 @@ mod tests {
                 f64::atan2(cos, sin)
             })
             .collect();
+        let rate = f64::from(SAMPLE_RATE);
+        let lag = |k: usize| {
+            let middle = (k * WINDOW) as f64 + WINDOW as f64 / 2.0;
+            playing.automation.lag_s(middle / rate) * rate
+        };
         // past the first window, where the filters are still filling
         let off: Vec<String> = (phases.windows(2).enumerate().skip(1))
             .filter_map(|(k, pair)| {
                 let step = (pair[1] - pair[0] + PI).rem_euclid(TAU) - PI;
                 let bend = step / (per_frame * WINDOW as f64);
-                let t = ((k + 1) * WINDOW) as f64 / f64::from(SAMPLE_RATE);
-                let want: f64 = (WARPS.iter())
-                    .map(|&(hz, dev)| f64::from(dev) * (TAU * f64::from(hz) * t).cos())
-                    .sum();
-                ((bend - want).abs() >= within)
-                    .then(|| format!("{t:.3} s: bent {bend:.5}, not {want:.5}"))
+                let want = (lag(k) - lag(k + 1)) / WINDOW as f64;
+                ((bend - want).abs() >= WITHIN).then(|| {
+                    let t = ((k + 1) * WINDOW) as f64 / rate;
+                    format!("{t:.3} s: bent {bend:.5}, not {want:.5}")
+                })
             })
             .collect();
         assert!(off.is_empty(), "the tape's pitch strays: {off:#?}");
@@ -1087,7 +1090,7 @@ mod tests {
             corner_hz: pad.cutoff_hz,
             drive: f64::from(DRIVE),
         };
-        let automation = Automation::new(Controls::default(), None);
+        let automation = Automation::new(Controls::default(), None, wow_flutter());
         let tape = Tape::new(own, Some(pad), false, AS_IT_COMES, None, &automation, sr);
         // a step and a half of f32 near 1, so a phase that rounds the other
         // way still passes

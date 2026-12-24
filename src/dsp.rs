@@ -117,6 +117,11 @@ pub(crate) fn splitmix_draw(seed: u64, n: u64) -> u64 {
     splitmix64(seed.wrapping_add(n.wrapping_mul(GOLDEN_GAMMA)))
 }
 
+/// A splitmix64 draw as a uniform one in [0, 1).
+pub(crate) fn unit_of(draw: u64) -> f32 {
+    (draw >> 40) as f32 / (1u64 << 24) as f32
+}
+
 /// Random numbers from a seed: a sound made from the same seed comes out the
 /// same every time.
 ///
@@ -135,7 +140,7 @@ impl NoiseStream {
         Self { seed, counter: 0 }
     }
 
-    fn next_u64(&mut self) -> u64 {
+    pub(crate) fn next_u64(&mut self) -> u64 {
         self.counter = self.counter.wrapping_add(1);
         splitmix_draw(self.seed, self.counter)
     }
@@ -148,7 +153,7 @@ impl NoiseStream {
 
     /// Uniform in [0, 1).
     pub fn unit(&mut self) -> f32 {
-        (self.next_u64() >> 40) as f32 / (1u64 << 24) as f32
+        unit_of(self.next_u64())
     }
 
     /// Approximately standard-normal (Irwin–Hall n=4, unit variance).
@@ -431,32 +436,17 @@ pub fn lowpass(buf: &[f32], cutoff_hz: f32) -> Vec<f32> {
     bandpass(buf, 0.0, cutoff_hz)
 }
 
-/// Tape wow/flutter — resample `buf` along a sinusoidally warped time axis
-/// (linear interpolation, edge-clamped). Each `(hz, dev)` pair contributes a
-/// pitch deviation of ±`dev` (fractional) by displacing the read head
-/// `dev·SR/(2π·hz)·sin(2π·hz·t)` samples at time `t`.
-pub(crate) fn warp_resample(buf: &[f32], warps: &[(f32, f32)]) -> Vec<f32> {
-    let n = buf.len();
-    let amp: Vec<(f32, f32)> = warps
-        .iter()
-        .map(|&(hz, dev)| {
-            (
-                hz,
-                dev * SAMPLE_RATE as f32 / (2.0 * std::f32::consts::PI * hz),
-            )
-        })
-        .collect();
-    (0..n)
+/// `buf` read along a warped time axis: each sample from `lead(t)` seconds
+/// past its own time `t`, linearly interpolated, held at `buf`'s two ends.
+pub(crate) fn warp_resample(buf: &[f32], lead: impl Fn(f64) -> f64) -> Vec<f32> {
+    let rate = f64::from(SAMPLE_RATE);
+    let last = buf.len().saturating_sub(1);
+    (0..buf.len())
         .map(|i| {
-            let mut p = i as f32;
-            for &(hz, a) in &amp {
-                p += a * (2.0 * std::f32::consts::PI * hz * i as f32 / SAMPLE_RATE as f32).sin();
-            }
-            let p = p.clamp(0.0, (n - 1) as f32);
-            let lo = p.floor() as usize;
-            let hi = (lo + 1).min(n - 1);
-            let frac = p - lo as f32;
-            buf[lo] * (1.0 - frac) + buf[hi] * frac
+            let head = (i as f64 + lead(i as f64 / rate) * rate).clamp(0.0, last as f64);
+            let lo = head.floor() as usize;
+            let frac = (head - lo as f64) as f32;
+            buf[lo] * (1.0 - frac) + buf[(lo + 1).min(last)] * frac
         })
         .collect()
 }
@@ -861,37 +851,29 @@ mod tests {
     }
 
     #[test]
-    fn warp_resample_is_identity_at_zero_dev() {
+    fn warp_resample_is_identity_at_no_lead() {
         let tone: Vec<f32> = (0..44_100)
             .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / SAMPLE_RATE as f32).sin())
             .collect();
         // bit-exact: the read head never moves
-        assert_eq!(warp_resample(&tone, &[(0.7, 0.0)]), tone);
+        assert_eq!(warp_resample(&tone, |_| 0.0), tone);
     }
 
     /// The read head moves as [`warp_resample`]'s doc says: a ramp read back
     /// is the head's own position, since linear interpolation is exact on a
     /// line.
     #[test]
-    fn warp_resample_moves_the_read_head_by_each_pairs_excursion() {
+    fn warp_resample_reads_at_its_lead_held_at_both_ends() {
         let n = SAMPLE_RATE as usize;
         let ramp: Vec<f32> = (0..n).map(|i| i as f32).collect();
-        let warps = [(0.7, 0.0025), (8.0, 0.0006)];
-        let read = warp_resample(&ramp, &warps);
+        // 1 ms outside the buffer at either end, so both ends hold
+        let lead = |t: f64| 0.001 * (2.0 * t - 1.0);
+        let read = warp_resample(&ramp, lead);
         let sr = f64::from(SAMPLE_RATE);
-        // a step at the ramp's top and a third more: the head's two f32 sums
-        // round by half a step each, the third covers the excursion's own f32
-        // roundings, and a ramp reads back exactly
+        // the last step of an f32 at the ramp's top
         let within = f64::from(f32::EPSILON) * n as f64;
         for (i, &got) in read.iter().enumerate() {
-            let head = i as f64
-                + (warps.iter())
-                    .map(|&(hz, dev)| {
-                        let (hz, dev) = (f64::from(hz), f64::from(dev));
-                        let tau = std::f64::consts::TAU;
-                        dev * sr / (tau * hz) * (tau * hz * i as f64 / sr).sin()
-                    })
-                    .sum::<f64>();
+            let head = i as f64 + lead(i as f64 / sr) * sr;
             let want = head.clamp(0.0, (n - 1) as f64);
             assert!(
                 (f64::from(got) - want).abs() < within,
