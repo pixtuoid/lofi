@@ -11,16 +11,19 @@ apart two songs are.
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
 stems came from, the `stemsplit.provenance` its run recorded (the pin of the
-corpus it split, and the sha256 of every lock the skill holds), and each
+corpus it split, the sha256 of every lock the skill holds, and the digest of the
+code that measured), the digest of this file, which makes the rows, and each
 row's quartiles, nothing else, so no track is in this public repo. It refuses a
-row none of the tracks measures. `score` reads the takes whose keys start with PREFIX, as
-`score.sh` leaves them in DIR, against STYLE's, and refuses targets whose
-stems were split another way than the takes'. Every card refuses targets
-measured under other than this checkout's `pinned`. A row is off when our median leaves the tracks' interquartile range,
-and its gap counts those ranges from their median. `mix` prints only the rows
-the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
-split decides. `fad` prints only the stems' FAD rows, from DIR's
-stemfad.json alone.
+row none of the tracks measures.
+
+`score` reads the takes whose keys start with PREFIX, as `score.sh` leaves them
+in DIR, against STYLE's, and refuses targets whose stems were split another way
+than the takes'. Every card refuses targets made under other than this
+checkout's `pinned`. A row is off when our median leaves the tracks'
+interquartile range, and its gap counts those ranges from their median. `mix`
+prints only the rows the takes' mixes measure, from DIR's timbre.json alone,
+which no stem and so no split decides. `fad` prints only the stems' FAD rows,
+from DIR's stemfad.json alone.
 
 The lead's rows read the notes `lead.py` picks. It misses some and picks some of
 the comp's, most where the two share a sound and a register, so a small gap on
@@ -54,11 +57,12 @@ from typing import Any, NamedTuple
 
 # `-I` keeps the script's own directory off the path
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
-# analyze.py, grid.py and stemsplit.py, and the judge's corpus.py, are put on it
+# modules and the judge's are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
 from analyze import PITCH_CLASSES, REGISTER_PERCENTILES, REPEAT_LAGS
 from corpus import MANIFESTS
 from grid import STEPS, STEPS_PER_BEAT
+from record import identity
 from stemsplit import indexed_provenance, provenance
 
 HERE = Path(__file__).resolve().parent
@@ -374,18 +378,27 @@ def split_id(found):
     return ids.pop() if len(ids) == 1 else None
 
 
+def rows_code():
+    """This file's digest, as an entry of `targets.json` keeps it: apart from
+    the readers', since an edit here moves no measure a run left in its DIR."""
+    return {"rows": identity([Path(__file__)])}
+
+
 def pinned(style):
-    """The `provenance` this checkout's cards hold `style`'s targets to: the
-    corpus it pins, and its locks, whose venvs measure the takes."""
-    return provenance(MANIFESTS[style])
+    """What this checkout's cards hold `style`'s targets to: the `provenance` of
+    a run here, and the code that makes the rows."""
+    return {**provenance(MANIFESTS[style]), **rows_code()}
 
 
 def target(style):
-    """`style`'s entry in `targets.json`, refused when its tracks were measured
-    under other than this checkout's `pinned`."""
+    """`style`'s entry in `targets.json`, refused when it was made under other
+    than this checkout's `pinned`."""
     entry = load(TARGETS)[style]
-    if any(entry.get(key) != value for key, value in pinned(style).items()):
-        sys.exit(f"{style}'s tracks were measured under other locks or from another corpus than this checkout's: targets.sh measures them anew")
+    if other := [key for key, value in pinned(style).items() if entry.get(key) != value]:
+        sys.exit(
+            f"{style}'s targets and this checkout differ in {', '.join(other)}: targets.sh measures its tracks anew,"
+            " or, where only rows differ, scorecard.py targets reads the OUT that targets.sh last left"
+        )
     return entry
 
 
@@ -396,7 +409,7 @@ def main(args):
         if split_id(found) is None:
             sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), "layers": targets(found)}
+        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), **rows_code(), "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]

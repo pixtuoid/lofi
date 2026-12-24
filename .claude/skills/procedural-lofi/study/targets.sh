@@ -6,8 +6,9 @@
 #   targets.sh STYLE REFS OUT
 #
 # REFS holds each style's corpus at REFS/STYLE, its audio/ and manifest.json,
-# never committed; OUT stays outside the repo, and two runs at once need two,
-# since each writes the same files there.
+# never committed; OUT stays outside the repo, each style's its own, since a run
+# writes the same files whatever its style. Keep it: after an edit of
+# scorecard.py alone, `scorecard.py targets STYLE OUT` makes the quartiles anew.
 set -euo pipefail
 
 style=$1 corpus=$(cd "$2/$1" && pwd) out=$3

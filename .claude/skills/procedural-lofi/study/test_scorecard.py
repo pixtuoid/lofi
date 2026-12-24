@@ -311,7 +311,7 @@ class Scorecard(unittest.TestCase):
             files = {STUDY: "study-sleep.json", TIMBRE: "timbre.json", BASS: "basstone.json", STEMFAD: "stemfad.json", FORM: "form.json"}
             for source, name in files.items():
                 Path(refs, name).write_text(json.dumps(found[source]))
-            with mock.patch("stemsplit.locks", return_value={"lock": "its run's"}):
+            with mock.patch("stemsplit.locks", return_value={"lock": "its run's"}), mock.patch("stemsplit.identity", return_value="its run's"):
                 written_index(refs, "split's", {})
             with mock.patch.object(scorecard, "TARGETS", committed):
                 main(["targets", "sleep", str(refs)])
@@ -320,6 +320,8 @@ class Scorecard(unittest.TestCase):
         self.assertEqual(made["sleep"]["split_id"], "s")
         self.assertEqual(made["sleep"]["locks"], {"lock": "its run's"})
         self.assertEqual(made["sleep"]["corpus"], "split's")
+        self.assertEqual(made["sleep"]["readers"], "its run's")
+        self.assertEqual(made["sleep"]["rows"], pinned("sleep")["rows"])
         self.assertEqual(made["sleep"]["layers"]["2 rhythm"]["tempo bpm"], [73.75, 77.5, 81.25])
 
     def test_targets_refuse_tracks_whose_measures_come_from_stems_split_more_than_one_way(self):
@@ -363,7 +365,7 @@ class Scorecard(unittest.TestCase):
                 with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "score.sh"):
                     main(["score", tmp, "take-", "sleep"])
 
-    def test_every_card_refuses_targets_measured_under_other_locks_or_from_another_corpus(self):
+    def test_every_card_refuses_targets_that_another_corpus_lock_or_code_made_and_names_which(self):
         files = {
             "study-take.json": {"take-0": {"split_id": "s"}},
             "timbre.json": {},
@@ -373,6 +375,7 @@ class Scorecard(unittest.TestCase):
         }
         held = {"split_id": "s", **pinned("sleep")}
         others = {f"lock {name}": {"locks": {**locks(), name: "t"}} for name in locks()} | {key: {key: "t"} for key in pinned("sleep")}
+        self.assertEqual(set(pinned("sleep")), {"corpus", "locks", "readers", "rows"})
         for case, other in others.items():
             for args in (["score", "take-"], ["mix"], ["fad", "take-"]):
                 with self.subTest(case, card=args[0]), tempfile.TemporaryDirectory() as tmp:
@@ -381,7 +384,7 @@ class Scorecard(unittest.TestCase):
                     committed.write_text(json.dumps({"sleep": entry}))
                     for file, rows in files.items():
                         Path(tmp, file).write_text(json.dumps(rows))
-                    with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "targets.sh"):
+                    with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, f"differ in {next(iter(other))}: .*targets.sh"):
                         main([args[0], tmp, *args[1:], "sleep"])
 
     def test_a_row_read_on_fewer_than_every_take_says_on_how_many(self):
