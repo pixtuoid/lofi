@@ -396,7 +396,7 @@ class Scorecard(unittest.TestCase):
 
     def test_a_card_reads_only_the_prefixs_takes(self):
         def take(tempo, fad):
-            return {"tempo": tempo, "split_id": ID}, {"drums": fad, "split_id": ID}
+            return {**FIXTURE[STUDY], "tempo": tempo, "split_id": ID}, {"drums": fad, "split_id": ID}
 
         with tempfile.TemporaryDirectory() as tmp:
             mine, other = take(77.0, 0.4), take(500.0, 9.0)

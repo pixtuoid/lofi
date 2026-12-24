@@ -107,19 +107,19 @@ def percent_of(counts, picked):
 
 def quality_share(*names):
     def read(row):
-        return percent_of((row.get("harmony") or {}).get("qualities") or {}, lambda k: k in names)
+        return percent_of(row["harmony"]["qualities"], lambda k: k in names)
 
     return read
 
 
 def outside_key(row):
     scale = MAJOR_SCALE if row.get("mode") == "major" else MINOR_SCALE
-    return percent_of((row.get("harmony") or {}).get("roots") or {}, lambda k: int(k) not in scale)
+    return percent_of(row["harmony"]["roots"], lambda k: int(k) not in scale)
 
 
 def stem_share(name):
     def read(row):
-        return percent_of(row.get("powers") or {}, lambda k: k == name)
+        return percent_of(row["powers"], lambda k: k == name)
 
     return read
 
@@ -143,7 +143,7 @@ def chords(row):
     alike."""
     shift = RELATIVE_MINOR if row.get("mode") == "minor" else 0
     held = Counter()
-    for token, bars in ((row.get("harmony") or {}).get("bar_tokens") or {}).items():
+    for token, bars in row["harmony"]["bar_tokens"].items():
         root, _, quality = token.partition(":")
         # `analyze.py`'s `N`, a bar without a chord, has none
         if quality:
@@ -155,9 +155,8 @@ def kicks_and_snares(row):
     """The kick's and the snare's hits on each step of a bar. The hat's are
     left out: too many of our own takes' are missed for two songs' to compare,
     as the commit that left them out records."""
-    drums = row.get("drums")
-    hits = drums and {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(drums[voice]["steps"])}
-    return hits if hits and any(hits.values()) else None
+    hits = {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(row["drums"][voice]["steps"])}
+    return hits if any(hits.values()) else None
 
 
 def ratio_apart(a, b):
