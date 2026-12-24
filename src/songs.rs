@@ -28,6 +28,7 @@ macro_rules! songs {
 pub(crate) static HIPHOP: &[SongFile] = songs!("hiphop":
     "a-moment-early",
     "asked-three-ways",
+    "borrowed-bicycle-bell",
     "coin-on-edge",
     "cup-turned-over",
     "dropped-a-stitch",
@@ -38,6 +39,7 @@ pub(crate) static HIPHOP: &[SongFile] = songs!("hiphop":
     "heron-standing-still",
     "kite-comes-down",
     "lamp-between-rooms",
+    "left-shoe-untied",
     "light-left-on",
     "nearly-said",
     "pencil-rolls-off",
@@ -45,6 +47,7 @@ pub(crate) static HIPHOP: &[SongFile] = songs!("hiphop":
     "same-page-again",
     "saved-a-seat",
     "seesaw-after-rain",
+    "slack-ferry-rope",
     "tap-tap-reach",
     "third-stair-creaks",
     "two-small-knocks",
