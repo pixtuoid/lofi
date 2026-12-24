@@ -1,9 +1,8 @@
-//! The generator's STATISTICAL gate: render N random-seed takes to wav so
-//! `ab_judge.py` judges the COMPOSER, not one take. A take is the first
-//! `--songs` songs of a seed's run at one of pixtuoid's tiers, or under a named
-//! `--sweep` of control calls, as a `Performance` plays them; with `--song`, a
-//! song its writer's file holds in place of a seed's; with `--solo`, one lane
-//! of that, dry and centred.
+//! Renders takes to wav: what `ab_judge.py` scores a sound change on, and what
+//! a listener hears one by. A take is a written song, or the first `--songs`
+//! songs of a seed's run, at one of pixtuoid's tiers or under a named `--sweep`
+//! of control calls, as a `Performance` plays them; with `--song`, a song its
+//! writer's file holds; with `--solo`, one lane of that, dry and centred.
 
 use std::fs::{self, File};
 use std::io::{BufWriter, Write as _};
@@ -14,7 +13,7 @@ use clap::Parser;
 use clap::builder::TypedValueParser as _;
 use hound::{SampleFormat, WavSpec, WavWriter};
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{Lane, TARGET_LUFS, channels, gain_of_db, gated_lufs};
+use pixtuoid_lofi::audition::{self, Lane, TARGET_LUFS, channels, gain_of_db, gated_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
@@ -68,15 +67,10 @@ fn main() -> anyhow::Result<()> {
         println!("\nblind-audition:");
     } else {
         for &(file, (_, take)) in &order {
-            let score = take.score();
-            println!(
-                "  {:16}  {:>3.0} bpm  lead={:7}  comp={:13}  {}",
-                take.name(),
-                score.bpm(),
-                score.lead_instrument_name(),
-                batch::comp_names(&score),
-                args.out.join(file).display()
-            );
+            println!("  {}", args.out.join(file).display());
+            for line in listed(take) {
+                println!("    {line}");
+            }
         }
         println!("\nblind-audition (--shuffle KEYFILE hides which is which):");
     }
@@ -86,14 +80,37 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Renders takes to wav files: each the first songs of a seed's run, or a song
-/// written in a file.
+/// `take`'s songs, a line each: when it starts in the take, to the second, its
+/// name, and what it plays on.
+fn listed(take: &Take) -> Vec<String> {
+    let mut start = 0;
+    (0..)
+        .zip(take.timeline().songs)
+        .map(|(k, (controls, len))| {
+            let at = start / SAMPLE_RATE as usize;
+            start += len;
+            let score = audition::song_score(take.run(), k, controls);
+            format!(
+                "{:2}:{:02}  {:24}  {:>3.0} bpm  lead={:7}  comp={}",
+                at / 60,
+                at % 60,
+                take.song_name(k, controls),
+                score.bpm(),
+                score.lead_instrument_name(),
+                batch::comp_names(&score),
+            )
+        })
+        .collect()
+}
+
+/// Renders takes to wav files: each a written song, or the first songs of a
+/// seed's run.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
     #[command(flatten)]
     batch: Batch,
-    /// Play the song written in this file, in place of seeds' songs
+    /// Play the song written in this file alone
     #[arg(
         long = "song",
         value_name = "FILE",
@@ -256,7 +273,7 @@ mod tests {
     use clap::ValueEnum as _;
     use hound::WavReader;
     use pixtuoid_lofi::Controls;
-    use pixtuoid_lofi::audition::{self, STYLES};
+    use pixtuoid_lofi::audition::STYLES;
     use pixtuoid_lofi_tools::batch::{Sweep, spelled};
 
     use super::*;
@@ -328,6 +345,26 @@ mod tests {
         ] {
             let flags = [SONG, flag].concat();
             assert!(read(&flags).is_err(), "{flags:?} parsed");
+        }
+    }
+
+    /// Whoever tires of a song a player played names it off this list, by the
+    /// time it was heard at.
+    #[test]
+    fn a_runs_list_names_each_song_at_its_start() {
+        let take = &parsed(&["--seeds", "1", "--songs", "3"]).batch.takes()[0];
+        let mut start = 0;
+        let mut want = Vec::new();
+        for k in 0..3 {
+            let secs = start / SAMPLE_RATE as usize;
+            let name = audition::song_name(0, k, take.controls()).expect("a written song");
+            want.push(format!("{:2}:{:02}  {name} ", secs / 60, secs % 60));
+            start += audition::song_len(0, k, take.controls());
+        }
+        let lines = listed(take);
+        assert_eq!(lines.len(), want.len());
+        for (line, want) in lines.iter().zip(&want) {
+            assert!(line.starts_with(want), "{line:?} isn't {want:?}");
         }
     }
 

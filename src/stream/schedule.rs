@@ -70,19 +70,18 @@ fn read_listed(style: &'static Style, text: &str) -> Arc<song::WrittenSong> {
 }
 
 /// Every song written for the style `controls` play, by name, each as a run of
-/// it alone: none in a style whose songs are composed.
-pub fn written_songs(controls: Controls) -> Vec<(&'static str, Run)> {
+/// it alone, or `None` in a style whose songs are composed.
+pub fn written_songs(controls: Controls) -> Option<Vec<(&'static str, Run)>> {
     let style = song_style(controls);
+    let run = |&(name, text): &NamedSong| (name, Run::Written(read_listed(style, text), 0));
     match style.songs {
-        Songs::Written(library) => (library.iter())
-            .map(|&(name, text)| (name, Run::Written(read_listed(style, text), 0)))
-            .collect(),
-        Songs::Composed(_) => Vec::new(),
+        Songs::Written(library) => Some(library.iter().map(run).collect()),
+        Songs::Composed(_) => None,
     }
 }
 
 /// The name of the written song that song `k` of `seed`'s run plays under
-/// `controls`, or none in a style whose songs are composed.
+/// `controls`, or `None` in a style whose songs are composed.
 pub fn song_name(seed: u64, k: u64, controls: Controls) -> Option<&'static str> {
     match song_style(controls).songs {
         Songs::Written(library) => Some(listed(seed, k, library).0),
@@ -1319,7 +1318,7 @@ mod tests {
     #[test]
     fn a_run_plays_its_whole_library_before_it_repeats_a_song() {
         let c = Controls::default();
-        let n = written_songs(c).len() as u64;
+        let n = written_songs(c).expect("the day's are written").len() as u64;
         let names = |seed: u64, from: u64| -> Vec<&str> {
             (from..from + n)
                 .map(|k| song_name(seed, k, c).expect("a written song has a name"))

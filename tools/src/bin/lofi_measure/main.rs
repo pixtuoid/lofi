@@ -142,13 +142,18 @@ fn measure(batch: &Batch) {
             "",
         );
         let slope = spectrum.ltas_slope();
+        // a written song is no longer than its loop, which never comes round
+        let repeats = (loop_len < mix.len()).then(|| {
+            let alike = loop_autocorrelation(&mix, loop_len);
+            format!("; autocorrelation at the loop {alike:.4}")
+        });
         println!(
-            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of the corpus); autocorrelation at the loop {:.4}; rendered at {:.4} of real time",
+            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of the corpus){}; rendered at {:.4} of real time",
             take.mix_name(),
             LTAS_SPAN_HZ[0],
             LTAS_SPAN_HZ[1],
             percentile(slope, CORPUS.ltas_db_per_oct),
-            loop_autocorrelation(&mix, loop_len),
+            repeats.unwrap_or_default(),
             took.as_secs_f64() / (mix.len() as f64 / SR)
         );
         loudness.push((take, lufs));

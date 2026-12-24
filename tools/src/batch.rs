@@ -38,15 +38,16 @@ impl Tier {
     }
 }
 
-/// A batch `--batch` names, which picks its own styles, tiers and seeds.
+/// A batch `--batch` names, which picks its own styles, tiers and songs.
 #[derive(Clone, Copy, Debug, ValueEnum)]
 enum Named {
     /// What `ab_judge.py` scores a sound change on.
     Judge,
-    /// What `study/score.sh`'s scorecard reads: each style's rooms where every
-    /// lane plays, a take on each tonic. A song's key sets where its bass's
-    /// few roots fall among the band rows, so a sample short of a tonic reads
-    /// its draw, not where the style's register sits.
+    /// What `study/score.sh`'s scorecard reads, in the rooms where every lane
+    /// plays: each song written for a style, or a composed style's first on each
+    /// tonic. A song's key sets where its bass's few roots fall among the band
+    /// rows, so a sample short of a tonic reads its draw, not where the style's
+    /// register sits.
     Card,
 }
 
@@ -168,6 +169,13 @@ const POOL_SEEDS: u64 = 256;
 /// The rooms where every lane plays, as every lane does in the tracks' stems.
 const WORKING_ROOMS: [Tier; 2] = [Tier::Moderate, Tier::Busy];
 
+/// The one of `rooms` a batch plays the written song `name` in, by the sum of
+/// its letters: a song's room is its name's alone, so a song that joins the
+/// library or leaves it moves no other's and the judge still pairs them.
+fn room_of<const N: usize>(name: &str, rooms: [Tier; N]) -> Tier {
+    rooms[name.bytes().map(usize::from).sum::<usize>() % N]
+}
+
 /// The working room the judge batch's `seed`, from [`POOL_SEEDS`], plays in,
 /// the rooms taking turns: a seed's room is its seed's alone, never the floor's
 /// size, since the judge pairs takes by name, and a pool's change that moved a
@@ -206,20 +214,19 @@ pub fn index_in<const N: usize>(names: [&'static str; N]) -> impl TypedValuePars
     })
 }
 
-/// The flags that name a run's takes: `--seeds` seeds from `--start`, each
-/// `--songs` songs from the run's first, of one `--style` heard at `--tier` or
-/// under a `--sweep`; or the `--batch` named.
+/// The flags that name a run's takes, of one `--style` heard at `--tier` or
+/// under a `--sweep`: each song written for it, or `--seeds` seeds from
+/// `--start`, each `--songs` songs from its run's first; or the `--batch` named.
 #[derive(Args, Clone, Copy, Debug)]
 pub struct Batch {
     /// The style each take plays
     #[arg(long, default_value = STYLES[0].0, value_parser = index_in(STYLES.map(|(name, _)| name)))]
     style: usize,
-    /// How many seeds to play
-    #[arg(long, value_name = "N", default_value_t = DEFAULT_SEEDS, value_parser = clap::value_parser!(u64).range(1..))]
-    seeds: u64,
-    /// The first seed
-    #[arg(long, value_name = "SEED", default_value_t = 0)]
-    start: u64,
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default in a style with none: {DEFAULT_SEEDS}]"))]
+    seeds: Option<u64>,
+    /// The first seed, in place of each song written for the style
+    #[arg(long, value_name = "SEED")]
+    start: Option<u64>,
     /// How busy the office is
     #[arg(long, value_enum, default_value_t)]
     tier: Tier,
@@ -257,27 +264,37 @@ impl Batch {
 
     /// The takes the flags name.
     pub fn takes(&self) -> Vec<Take> {
-        let seeds = self.start..self.start + self.seeds;
         match (self.named, self.sweep) {
             (Some(Named::Judge), _) => judge_takes(),
             (Some(Named::Card), _) => card_takes(),
             (None, Some(sweep)) => (Setting::starts_of(sweep))
-                .flat_map(|setting| self.over(seeds.clone(), setting))
+                .flat_map(|setting| self.over(setting))
                 .collect(),
             (None, None) => {
                 let (style, tier) = (self.style, self.tier);
-                self.over(seeds, Setting::Room { style, tier }).collect()
+                self.over(Setting::Room { style, tier })
             }
         }
     }
 
-    /// A take of each of `seeds` under `setting`, as long as `--songs` asks.
-    fn over(&self, seeds: Range<u64>, setting: Setting) -> impl Iterator<Item = Take> {
+    /// The takes the flags name under `setting`: a written song's lasts one song,
+    /// so more ask for seeds' runs.
+    fn over(&self, setting: Setting) -> Vec<Take> {
         let songs = self.songs.unwrap_or(setting.songs());
-        seeds.map(move |seed| Take {
-            songs,
-            ..Take::new(seed, setting)
-        })
+        let seeded = self.seeds.is_some() || self.start.is_some() || self.songs.is_some();
+        if !seeded
+            && songs == 1
+            && let Some(written) = setting.written()
+        {
+            return written;
+        }
+        let start = self.start.unwrap_or(0);
+        (start..start + self.seeds.unwrap_or(DEFAULT_SEEDS))
+            .map(|seed| Take {
+                songs,
+                ..Take::new(seed, setting)
+            })
+            .collect()
     }
 
     /// The take of the song `text` writes in `--style`, heard at `--tier` as
@@ -298,11 +315,10 @@ impl Batch {
             let faults: Vec<String> = faults.iter().map(ToString::to_string).collect();
             anyhow!("{name}:\n{}", faults.join("\n"))
         })?;
+        let run = Run::Written(Arc::new(song), 0);
         Ok(Take {
-            run: Run::Written(Arc::new(song), 0),
-            name: name.to_owned(),
-            setting,
             songs: self.songs.unwrap_or(setting.songs()),
+            ..Take::of_song(name, run, setting)
         })
     }
 }
@@ -321,6 +337,9 @@ fn judge_takes() -> Vec<Take> {
 fn room_takes(style: usize) -> Vec<Take> {
     let room = |tier| Setting::Room { style, tier };
     let empty = room(Tier::Empty);
+    if let Some(written) = library_takes(style, [Tier::Empty, Tier::Moderate, Tier::Busy]) {
+        return written;
+    }
     // the lead's floor is counted at empty, where no beat covers it
     let lead = empty.floor_seeds(0, Score::lead_instrument_name);
     // the comp's is in the working rooms, where it is louder, and its
@@ -334,10 +353,28 @@ fn room_takes(style: usize) -> Vec<Take> {
         .collect()
 }
 
+/// Each song written for `style`, in the one of `rooms` its name picks, or
+/// `None` where a seed composes them.
+fn library_takes<const N: usize>(style: usize, rooms: [Tier; N]) -> Option<Vec<Take>> {
+    let mut takes = Setting::Room {
+        style,
+        tier: rooms[0],
+    }
+    .written()?;
+    for take in &mut takes {
+        let tier = room_of(&take.name, rooms);
+        take.setting = Setting::Room { style, tier };
+    }
+    Some(takes)
+}
+
 /// The judge batch's takes under `sweep` from one of its starts, by its place
-/// among them, whose daylight picks the style.
+/// among them, whose daylight picks the style: each song written for it.
 fn swept_takes(sweep: Sweep, sweep_start: usize) -> Vec<Take> {
     let setting = Setting::Swept { sweep, sweep_start };
+    if let Some(written) = setting.written() {
+        return written;
+    }
     // these takes play their style's lead and comp, so they cover the larger of
     // the two floors, from a first seed no pool's weights move: a floor's change
     // adds or drops takes at their end alone, renaming none, and as a floor
@@ -348,13 +385,19 @@ fn swept_takes(sweep: Sweep, sweep_start: usize) -> Vec<Take> {
     (first..end).map(|seed| Take::new(seed, setting)).collect()
 }
 
-/// The takes the scorecard reads: each style's on every tonic, the working
-/// rooms in turn, half the takes each, as the judge batch splits them.
+/// The takes the scorecard reads: each song written for a style, in the working
+/// room its name picks; or a composed style's on every tonic, the working rooms
+/// in turn, half the takes each, as the judge batch splits them.
 fn card_takes() -> Vec<Take> {
     let of = |style| {
+        if let Some(written) = library_takes(style, WORKING_ROOMS) {
+            return written;
+        }
         let rooms = WORKING_ROOMS.map(|tier| Setting::Room { style, tier });
         let seeds = rooms[0].tonic_seeds().into_iter();
-        (seeds.zip(rooms.into_iter().cycle())).map(|(seed, room)| Take::new(seed, room))
+        (seeds.zip(rooms.into_iter().cycle()))
+            .map(|(seed, room)| Take::new(seed, room))
+            .collect()
     };
     (0..STYLES.len()).flat_map(of).collect()
 }
@@ -391,6 +434,14 @@ impl Setting {
             Self::Room { .. } => 1,
             Self::Swept { sweep, .. } => sweep.songs(),
         }
+    }
+
+    /// A take of each song written for the style it plays, or `None` where a seed
+    /// composes them.
+    fn written(self) -> Option<Vec<Take>> {
+        let songs = audition::written_songs(self.controls())?;
+        let take = |(name, run)| Take::of_song(name, run, self);
+        Some(songs.into_iter().map(take).collect())
     }
 
     /// The first song of `seed`'s run, as it plays here.
@@ -447,6 +498,16 @@ impl Take {
         }
     }
 
+    /// The written song `name`'s take under `setting`, as `run` plays it.
+    fn of_song(name: &str, run: Run, setting: Setting) -> Self {
+        Self {
+            run,
+            name: name.to_owned(),
+            setting,
+            songs: 1,
+        }
+    }
+
     /// The run it plays.
     pub fn run(&self) -> Run {
         self.run.clone()
@@ -496,6 +557,15 @@ impl Take {
     /// What it starts under.
     pub fn controls(&self) -> Controls {
         self.setting.controls()
+    }
+
+    /// The song of its run that it plays `k`th under `controls`: a written one's
+    /// name, or its own where a seed composes it.
+    pub fn song_name(&self, k: u64, controls: Controls) -> &str {
+        match self.run {
+            Run::Seed(seed) => audition::song_name(seed, k, controls).unwrap_or(&self.name),
+            Run::Written(..) => &self.name,
+        }
     }
 
     /// Its first song's score.
@@ -620,12 +690,19 @@ mod tests {
         Batch::from_flags(flags).expect("the flags parse").takes()
     }
 
-    /// The seed whose run `take` plays, one of a batch's flags.
+    /// The seed whose run `take` plays, a take of a style a seed composes.
     fn seed_of(take: &Take) -> u64 {
         match take.run {
             Run::Seed(seed) => seed,
             Run::Written(..) => panic!("{} is written", take.name),
         }
+    }
+
+    /// The names of the songs written for the style `take` plays, or `None` where
+    /// a seed composes them.
+    fn library(take: &Take) -> Option<Vec<&'static str>> {
+        let songs = audition::written_songs(take.controls())?;
+        Some(songs.into_iter().map(|(name, _)| name).collect())
     }
 
     #[test]
@@ -716,8 +793,10 @@ mod tests {
         assert!(Batch::from_flags(&["--style", "day"]).is_err());
     }
 
-    /// The lead's floor is counted at empty and the comp's in the working rooms;
-    /// a sweep's takes play both, over as many seeds as the part that needs more.
+    /// A composed style's lead's floor is counted at empty and its comp's in the
+    /// working rooms; a sweep's takes play both, over as many seeds as the part
+    /// that needs more. A written style's group plays every song, so its floors
+    /// are the library's, and its drums' are the songs a working room plays.
     #[test]
     fn the_judge_batch_gives_every_instrument_its_floor_and_no_more() {
         /// A part's name, the instrument a score draws for it, and its pool.
@@ -745,6 +824,24 @@ mod tests {
             ),
         ];
         for (style, (name, _)) in STYLES.iter().enumerate() {
+            let group: Vec<(Tier, Take)> = judged_in_rooms()
+                .filter(|&(of, ..)| of == style)
+                .map(|(_, tier, take)| (tier, take))
+                .collect();
+            if let Some(songs) = library(&group[0].1) {
+                let heard = |tier| group.iter().filter(|&&(of, _)| of == tier).count();
+                let working: usize = WORKING_ROOMS.map(heard).iter().sum();
+                assert!(working >= JUDGE_MIN_UNTIED, "{name}'s drums");
+                for &tier in Tier::value_variants() {
+                    assert_ne!(heard(tier), 0, "{name} never plays the {tier:?} room");
+                }
+                let takes: Vec<Take> = group.into_iter().map(|(_, take)| take).collect();
+                assert_eq!(takes.iter().map(Take::name).collect::<Vec<_>>(), songs);
+                for (part @ (part_name, ..), _) in parts {
+                    assert_eq!(short(&takes, part), None, "{name}'s {part_name}");
+                }
+                continue;
+            }
             for (part @ (part_name, ..), rooms) in parts {
                 let mut takes: Vec<Take> = judged_in_rooms()
                     .filter(|(of, tier, _)| *of == style && rooms.contains(tier))
@@ -764,6 +861,10 @@ mod tests {
             for (part @ (part_name, ..), _) in parts {
                 assert_eq!(short(&takes, part), None, "{setting:?}'s {part_name}");
             }
+            if let Some(songs) = library(&takes[0]) {
+                assert_eq!(takes.iter().map(Take::name).collect::<Vec<_>>(), songs);
+                continue;
+            }
             assert!(
                 (parts.iter()).any(|&(part, _)| short(&takes[..takes.len() - 1], part).is_some()),
                 "{setting:?} has spare seeds"
@@ -779,7 +880,7 @@ mod tests {
             let mut rooms: BTreeMap<String, usize> =
                 WORKING_ROOMS.map(|room| (spelled(room), 0)).into();
             for (of, tier, take) in judged_in_rooms() {
-                if of == style && tier != Tier::Empty {
+                if of == style && tier != Tier::Empty && library(&take).is_none() {
                     assert_eq!(tier, working_room(seed_of(&take)), "seed {}", take.name);
                     *rooms.entry(spelled(tier)).or_default() += 1;
                 }
@@ -791,9 +892,18 @@ mod tests {
     }
 
     #[test]
-    fn the_card_batch_plays_each_tonic_once_a_style_in_its_working_rooms() {
+    fn the_card_batch_plays_each_song_or_each_tonic_once_in_the_working_rooms() {
         let card = takes(&["--batch", "card"]);
         for (style, (name, _)) in STYLES.iter().enumerate() {
+            let of_style = |take: &&Take| take.score().style_name() == *name;
+            let played: Vec<&Take> = card.iter().filter(of_style).collect();
+            if let Some(songs) = library(played[0]) {
+                let names: Vec<&str> = played.iter().map(|take| take.name()).collect();
+                assert_eq!(names, songs, "{name}'s songs");
+                let works = |take: &&Take| matches!(take.setting, Setting::Room { tier, .. } if WORKING_ROOMS.contains(&tier));
+                assert!(played.iter().all(works), "{name} plays an empty room");
+                continue;
+            }
             let mut tonics = Vec::new();
             let mut rooms = BTreeMap::new();
             for take in &card {
@@ -850,30 +960,30 @@ mod tests {
     /// (https://en.wikipedia.org/wiki/Sign_test), and one song's takes at two
     /// tiers or two starts move together.
     #[test]
-    fn every_group_of_the_judge_batch_plays_a_seed_once() {
+    fn every_group_of_the_judge_batch_plays_a_song_once() {
         let mut heard = BTreeSet::new();
         for take in takes(&["--batch", "judge"]) {
-            let (group, seed) = (take.group_name(), seed_of(&take));
+            let (group, name) = (take.group_name(), take.name().to_owned());
             assert!(
-                heard.insert((group.clone(), seed)),
-                "{group} plays seed {seed} twice"
+                heard.insert((group.clone(), name.clone())),
+                "{group} plays {name} twice"
             );
         }
     }
 
     #[test]
-    fn the_judge_batch_names_each_take_by_its_group_mix_style_and_seed() {
+    fn the_judge_batch_names_each_take_by_its_group_mix_style_and_song() {
         // `ab_judge.py` groups a take by its name's first word, reads it
         // against its style's corpus, and pairs it by the whole name
         let mut named: Vec<[String; 3]> = (takes(&["--batch", "judge"]).iter())
             .map(|take| {
                 let name = take.file_name(None);
-                let [group, mix, style, seed] = (name.strip_prefix("gen_"))
+                let [group, mix, style, song] = (name.strip_prefix("gen_"))
                     .and_then(|n| n.strip_suffix(".wav"))
                     .map(|n| n.splitn(4, '_').collect::<Vec<_>>())
                     .and_then(|parts| parts.try_into().ok())
-                    .expect("gen_GROUP_MIX_STYLE_SEED.wav");
-                assert_eq!(seed, format!("{:03}", seed_of(take)), "{name}");
+                    .expect("gen_GROUP_MIX_STYLE_SONG.wav");
+                assert_eq!(song, take.name(), "{name}");
                 [group, mix, style].map(str::to_owned)
             })
             .collect();
@@ -976,13 +1086,13 @@ mod tests {
     }
 
     #[test]
-    fn every_sweep_calls_in_the_middle_of_a_bar_for_every_seed() {
+    fn every_sweep_calls_in_the_middle_of_a_bar() {
         for (sweep, take) in sweep_takes() {
-            let (seed, timeline) = (seed_of(&take), take.timeline());
+            let (name, timeline) = (take.name(), take.timeline());
             let mut song_start = 0;
             let mut calls = timeline.calls.iter().peekable();
             for (k, &(controls, len)) in timeline.songs.iter().enumerate() {
-                let bars = audition::bar_frames(seed, k as u64, controls);
+                let bars = audition::bar_frames(take.run(), k as u64, controls);
                 while let Some(&&(at, _)) = calls.peek()
                     && at < song_start + len
                 {
@@ -994,21 +1104,17 @@ mod tests {
                     let end = bars.get(bar + 1).copied().unwrap_or(len);
                     assert!(
                         bars[bar] < at,
-                        "{sweep:?} seed {seed}: a call on bar {bar}'s line"
+                        "{sweep:?} {name}: a call on bar {bar}'s line"
                     );
                     assert!(
                         (at - bars[bar]).abs_diff(end - at) <= 1,
-                        "{sweep:?} seed {seed}: a call off bar {bar}'s middle"
+                        "{sweep:?} {name}: a call off bar {bar}'s middle"
                     );
                     calls.next();
                 }
                 song_start += len;
             }
-            assert_eq!(
-                calls.next(),
-                None,
-                "{sweep:?} seed {seed}: a call past the take"
-            );
+            assert_eq!(calls.next(), None, "{sweep:?} {name}: a call past the take");
         }
     }
 
@@ -1017,7 +1123,7 @@ mod tests {
         let [(_, day), (_, night)] = STYLES;
         let [empty, _, busy] = TIER_INTENSITIES;
         for (sweep, take) in sweep_takes() {
-            let (seed, timeline) = (seed_of(&take), take.timeline());
+            let (name, timeline) = (take.name(), take.timeline());
             let asked: Vec<Controls> = timeline.calls.iter().map(|&(_, c)| c).collect();
             match sweep {
                 Sweep::Intensity => {
@@ -1026,8 +1132,8 @@ mod tests {
                         Controls::default().with_daylight(day).with_intensity(empty)
                     );
                     let tiers: Vec<f32> = asked.iter().map(|c| c.intensity).collect();
-                    assert_eq!(tiers, [busy, empty], "seed {seed}");
-                    assert!(asked.iter().all(|c| c.daylight == day), "seed {seed}");
+                    assert_eq!(tiers, [busy, empty], "{name}");
+                    assert!(asked.iter().all(|c| c.daylight == day), "{name}");
                 }
                 Sweep::Dusk => {
                     assert_eq!(take.controls().daylight, day);
@@ -1036,22 +1142,22 @@ mod tests {
                     assert_eq!(
                         latched,
                         [day, night],
-                        "seed {seed}: a day song, then a night one"
+                        "{name}: a day song, then a night one"
                     );
                     let daylights: Vec<f32> = asked.iter().map(|c| c.daylight).collect();
                     assert!(
                         daylights.windows(2).all(|w| w[1] < w[0]),
-                        "seed {seed}: dusk turns back"
+                        "{name}: dusk turns back"
                     );
-                    assert_eq!(daylights.last(), Some(&night), "seed {seed}");
+                    assert_eq!(daylights.last(), Some(&night), "{name}");
                 }
                 Sweep::Rain => {
                     assert_eq!(take.controls().rain, 0.0, "the rain sweep starts dry");
                     let rains: Vec<f32> = asked.iter().map(|c| c.rain).collect();
-                    assert_eq!(rains, [1.0, 0.0], "seed {seed}");
+                    assert_eq!(rains, [1.0, 0.0], "{name}");
                     assert!(
                         asked.iter().all(|c| c.with_rain(0.0) == take.controls()),
-                        "seed {seed}: rain moved another control"
+                        "{name}: rain moved another control"
                     );
                 }
                 Sweep::Twilight => {

@@ -200,11 +200,9 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
         let controls = Controls::default()
             .with_daylight(daylight)
             .with_intensity(TIER_INTENSITIES[0]);
-        let written = written_songs(controls);
-        let runs: Vec<Run> = if written.is_empty() {
-            PLATE_SEEDS.map(Run::from).collect()
-        } else {
-            written.into_iter().map(|(_, run)| run).collect()
+        let runs: Vec<Run> = match written_songs(controls) {
+            Some(songs) => songs.into_iter().map(|(_, run)| run).collect(),
+            None => PLATE_SEEDS.map(Run::from).collect(),
         };
         let read = |run: &Run| {
             // over the song's second phrase, the first its own tails ring into
