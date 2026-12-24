@@ -37,7 +37,7 @@ kick 10: 0 10
 kick 11-16 = 9
 kick 25-32 = 9
 
-// INTRO: the electric piano says the three notes on the chord, twice; then one slow line of its own
+// INTRO: the electric piano says the three notes on the chord, twice; then a slow line that starts from them
 comp 1: 0:7 Ab2 Eb3 | 4-:2 C4 | 6+:2 Eb4 | 8:8 Eb3 G3 D4
 comp 2: 0:10 F2 C3 Ab3 C4
 comp 3: 0:7 Ab2 Eb3 | 4-:2 C4 | 6+:2 Eb4 | 8:4 Eb3 G3 D4 | 12-:4 Bb3

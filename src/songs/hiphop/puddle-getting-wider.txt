@@ -1,6 +1,6 @@
 // A note waits over the bar line; the chord changes under it, it is struck again and jumps, lands a step
-// back, drops, and steps up to where it waited. The jump widens: a fourth, a fifth, a sixth,
-// an octave; then it dries up: a fifth, a fourth, a third.
+// back, drops, and steps up to where it waited. The jump widens from a fourth to an octave,
+// and by the end has dried up to a third.
 // The comp answers with the same shape upside down: drops, steps back, reaches over, comes home.
 
 key C major

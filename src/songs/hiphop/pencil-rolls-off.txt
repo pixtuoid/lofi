@@ -136,7 +136,7 @@ bass 35: 0:9 B1 | 10-:6 F#1
 bass 36: 0:3 G#1 | 3-:7 G#1 | 10:6 B1
 
 // ---- third time: they swap. The guitar has the roll, the lead the answer's jump and step back, a bar to each note,
-// and the guitar climbs from there to the top
+// and the guitar climbs into the lead's highest place
 lead 37: 8:8 B4
 lead 38: 4+:9 E5
 lead 39: 4:12 D#5
