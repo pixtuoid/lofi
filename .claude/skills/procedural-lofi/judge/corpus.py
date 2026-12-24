@@ -40,7 +40,7 @@ def verified(corpus):
     once the manifest is its style's and each file matches it; refuses the
     corpus otherwise."""
     if corpus.name not in MANIFESTS or digest(corpus / MANIFEST) != MANIFESTS[corpus.name]:
-        sys.exit(f"{corpus.name}'s manifest isn't the one corpus.MANIFESTS pins; refusing the corpus")
+        sys.exit(f"{corpus.name}'s manifest isn't there, or isn't the one corpus.MANIFESTS pins; refusing the corpus")
     found = []
     for i, track in enumerate(json.loads((corpus / MANIFEST).read_text())["tracks"]):
         path = corpus / "audio" / track["file"]
