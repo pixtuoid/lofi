@@ -146,7 +146,7 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(result["groups"]["sleep"]["verdict"], "INSUFFICIENT")
         self.assertEqual(result["overall"], "REGRESSION")
 
-    def test_only_regression_and_insufficient_exit_non_zero(self):
+    def test_a_regression_and_too_few_pairs_exit_non_zero_and_a_pass_doesnt(self):
         self.assertIsNotNone(exit_message(judged(pairs("hiphop", losses(MIN_UNTIED)), HELD, False)))
         self.assertIsNotNone(exit_message(judged(pairs("hiphop", [1.0]), HELD, False)))
         self.assertIsNone(exit_message(judged(pairs("hiphop", [1.0] * MIN_UNTIED), HELD, False)))

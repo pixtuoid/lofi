@@ -283,57 +283,43 @@ impl Batch {
 /// The takes the judge scores: each style's in the office's rooms, then each
 /// start of its sweeps'.
 fn judge_takes() -> Vec<Take> {
-    let rooms = (0..STYLES.len()).map(|style| Part::Rooms { style });
-    let sweeps = (JUDGE_SWEEPS.into_iter())
-        .flat_map(|sweep| (0..sweep.starts().len()).map(move |start| Part::Swept { sweep, start }));
-    rooms.chain(sweeps).flat_map(Part::takes).collect()
+    let rooms = (0..STYLES.len()).flat_map(room_takes);
+    let sweeps = (JUDGE_SWEEPS.into_iter()).flat_map(|sweep| {
+        (0..sweep.starts().len()).flat_map(move |start| swept_takes(sweep, start))
+    });
+    rooms.chain(sweeps).collect()
 }
 
-/// What one style plays in one group of the judge batch.
-#[derive(Clone, Copy, Debug)]
-enum Part {
-    /// Its own group's, in the office's rooms.
-    Rooms { style: usize },
-    /// A sweep's from one of its starts, by its place among them, whose
-    /// daylight picks the style.
-    Swept { sweep: Sweep, start: usize },
+/// The judge batch's takes of `style` in the office's rooms.
+fn room_takes(style: usize) -> Vec<Take> {
+    let room = |tier| Setting::Room { style, tier };
+    let empty = room(Tier::Empty);
+    // the lead's floor is counted at empty, where no beat covers it
+    let lead = empty.floor_seeds(0, Score::lead_instrument_name);
+    // the comp's is in the working rooms, where it is louder, and its
+    // JUDGE_MIN_UNTIED seeds or more there also carry a change to any lane
+    // empty mutes. They start at POOL_SEEDS, past the songs the lead's floor is
+    // counted over, so the style's group holds each seed once: not at the
+    // lead's floor's end, which a lead's weight moves, renaming them all
+    let comp = empty.floor_seeds(POOL_SEEDS, Score::comp_instrument_name);
+    (lead.map(|seed| Take::new(seed, empty)))
+        .chain(comp.map(|seed| Take::new(seed, room(working_room(seed)))))
+        .collect()
 }
 
-impl Part {
-    /// The takes, chosen here alone.
-    fn takes(self) -> Vec<Take> {
-        match self {
-            Self::Rooms { style } => {
-                let room = |tier| Setting::Room { style, tier };
-                let empty = room(Tier::Empty);
-                // the lead's floor is counted at empty, where no beat covers it
-                let lead = empty.floor_seeds(0, Score::lead_instrument_name);
-                // the comp's is in the working rooms, where it is louder, and
-                // its JUDGE_MIN_UNTIED seeds or more there also carry a change
-                // to any lane empty mutes. They start at POOL_SEEDS, past the
-                // songs the lead's floor is counted over, so the style's group
-                // holds each seed once: not at the lead's floor's end, which a
-                // lead's weight moves, renaming them all
-                let comp = empty.floor_seeds(POOL_SEEDS, Score::comp_instrument_name);
-                (lead.map(|seed| Take::new(seed, empty)))
-                    .chain(comp.map(|seed| Take::new(seed, room(working_room(seed)))))
-                    .collect()
-            }
-            Self::Swept { sweep, start } => {
-                let setting = Setting::Swept { sweep, start };
-                // the take plays its style's lead and comp, so it plays the
-                // larger of their floors, from a seed of its own that no pool's
-                // weights move: a floor's change adds or drops songs at its own
-                // take's end alone, renaming no other take, and as a floor
-                // never passes POOL_SEEDS its group holds each seed once
-                let first = start as u64 * POOL_SEEDS;
-                let floor = |part| setting.floor_seeds(first, part).end;
-                let end =
-                    floor(Score::lead_instrument_name).max(floor(Score::comp_instrument_name));
-                (first..end).map(|seed| Take::new(seed, setting)).collect()
-            }
-        }
-    }
+/// The judge batch's takes under `sweep` from one of its starts, by its place
+/// among them, whose daylight picks the style.
+fn swept_takes(sweep: Sweep, start: usize) -> Vec<Take> {
+    let setting = Setting::Swept { sweep, start };
+    // the take plays its style's lead and comp, so it plays the larger of
+    // their floors, from a seed of its own that no pool's weights move: a
+    // floor's change adds or drops songs at its own take's end alone, renaming
+    // no other take, and as a floor never passes POOL_SEEDS its group holds
+    // each seed once
+    let first = start as u64 * POOL_SEEDS;
+    let floor = |part| setting.floor_seeds(first, part).end;
+    let end = floor(Score::lead_instrument_name).max(floor(Score::comp_instrument_name));
+    (first..end).map(|seed| Take::new(seed, setting)).collect()
 }
 
 /// The takes the scorecard reads: each style's on every tonic, the working
