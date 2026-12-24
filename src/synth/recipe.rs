@@ -1,8 +1,8 @@
 //! The lane recipe both chains read.
 
 use super::voices::{ChordTone, bass_note, chord, drum_hit};
-use super::{NoteVoice, SR, bar_onset, onset};
-use crate::compose::{Chair, Hit, Kit, Lane, Note, Score};
+use super::{NoteVoice, SR, onset};
+use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score};
 use crate::dsp::NoiseStream;
 
 /// Every recipe a style's lanes sound with: the ONE authority
@@ -69,10 +69,9 @@ pub(crate) struct Gains {
 /// and voice, read by [`render_lane`](super::render_lane) and by the stream
 /// alike, each lane in the `sound` of its song's style.
 pub(crate) enum Part<'a> {
-    /// A chord a bar, each held through the bar and its ring.
+    /// Chords, each held its length and its ring.
     Chords {
-        chords: &'a [[u8; 4]],
-        bar_s: f32,
+        chords: &'a [HeldChord],
         sound: &'static Sound,
     },
     /// Notes, played through `voice` as `recipe` reads a style's sound,
@@ -99,8 +98,7 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
     let sound = &score.style.sound;
     match lane {
         Lane::Pad => Part::Chords {
-            chords: &score.bar_chords,
-            bar_s: score.bar_s(),
+            chords: &score.chords,
             sound,
         },
         Lane::Sparkle => Part::Notes {
@@ -137,9 +135,7 @@ impl Part<'_> {
     /// [`SAMPLE_RATE`](crate::dsp::SAMPLE_RATE).
     pub(crate) fn onsets(&self, sr: u32) -> Vec<usize> {
         match *self {
-            Part::Chords { chords, bar_s, .. } => (0..chords.len())
-                .map(|bar| bar_onset(bar, bar_s, sr))
-                .collect(),
+            Part::Chords { chords, .. } => chords.iter().map(|c| onset(c.at, sr)).collect(),
             Part::Notes { events, .. } => events.iter().map(|n| onset(n.at, sr)).collect(),
             Part::Hits { hits, .. } => hits.iter().map(|h| onset(h.at, sr)).collect(),
             Part::Crackle => Vec::new(),
@@ -150,11 +146,10 @@ impl Part<'_> {
     /// at; a hit draws its noise from `rng`.
     pub(crate) fn note(&self, i: usize, rng: &mut NoiseStream, sr: u32) -> (Vec<f32>, f32) {
         match *self {
-            Part::Chords {
-                chords,
-                bar_s,
-                sound,
-            } => (chord(sound.chord, &chords[i], bar_s, sr), 1.0),
+            Part::Chords { chords, sound } => {
+                let c = &chords[i];
+                (chord(sound.chord, &c.notes, c.dur, sr), 1.0)
+            }
             Part::Notes { events, voice, .. } => {
                 let n = events[i];
                 (voice(n.midi, n.dur, n.vel, sr), 1.0)

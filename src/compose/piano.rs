@@ -1,13 +1,13 @@
 //! A piano's comp part, written for two hands: the left hand strikes the
 //! chord's shell on every beat (opinion), the right hand fills a share of the
 //! sixteenths between with the chord's tones over it, one at a time, and the
-//! pedal holds each bar's chord. Its strikes a beat, register and leaps are
+//! pedal holds each chord. Its strikes a beat, register and leaps are
 //! fitted to the hiphop references' piano stems' (the PR that added the
 //! piano holds their measures).
 
 use super::{
-    BEATS_PER_BAR, Chord, GEN_LOOP_BARS, Note, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, STEPS_PER_BEAT,
-    Spread, chance, chord_tones_in, comp_onset, hold_until_restruck, pick, rolled, shell_of,
+    Note, SIXTEENTH_BEATS, STEPS_PER_BEAT, Span, Spread, chance, chord_tones_in, comp_onset,
+    hold_until_restruck, pick, rolled,
 };
 use crate::dsp::NoiseStream;
 
@@ -26,34 +26,27 @@ pub(crate) struct PianoPart {
 const REACH: u8 = 21;
 
 impl PianoPart {
-    /// The part over each bar's chord.
-    pub(super) fn write(
-        self,
-        rng: &mut NoiseStream,
-        bars: &[Chord; GEN_LOOP_BARS],
-        beat_s: f32,
-    ) -> Vec<Note> {
+    /// The part over each of the loop's chords.
+    pub(super) fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
         let fills = self.fills.draw(rng);
-        let bar_s = beat_s * BEATS_PER_BAR;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let eighth = 2.0 * sixteenth;
         let mut out = Vec::new();
-        for (bar, chord) in bars.iter().enumerate() {
-            let start = bar as f32 * bar_s;
-            let (third, seventh) = shell_of(chord);
-            let low = third.min(seventh);
-            let tones = chord_tones_in(&chord.notes, low + 1, low + REACH);
+        for Span { steps, chord } in spans {
+            let shell = chord.shell();
+            let low = shell.0;
+            let tones = chord_tones_in(chord, low + 1, low + REACH);
             let mut notes = Vec::new();
-            for slot in 0..SIXTEENTHS_PER_BAR {
-                let on_beat = slot % STEPS_PER_BEAT == 0;
+            for step in steps.clone() {
+                let on_beat = step.is_multiple_of(STEPS_PER_BEAT);
                 if !on_beat && !chance(rng, fills) {
                     continue;
                 }
                 // LOFI-BIBLE's swing delays "every even 16th", a pair's second
-                let at = comp_onset(rng, start + slot as f32 * sixteenth, slot % 2 == 1, eighth);
+                let at = comp_onset(rng, step as f32 * sixteenth, step % 2 == 1, eighth);
                 let vel = self.velocity.draw(rng);
                 if on_beat {
-                    notes.extend(rolled(rng, at, (third, seventh), vel, 0.0));
+                    notes.extend(rolled(rng, at, shell, vel, 0.0));
                 } else {
                     notes.push(Note {
                         at,
@@ -64,9 +57,8 @@ impl PianoPart {
                 }
             }
             // a key rings until it is struck again or the pedal lifts for the
-            // next bar's chord (opinion: the pedal changes with the harmony)
-            let end = start + bar_s;
-            hold_until_restruck(&mut notes, end);
+            // next chord (opinion: the pedal changes with the harmony)
+            hold_until_restruck(&mut notes, steps.end as f32 * sixteenth);
             out.extend(notes);
         }
         out
@@ -75,13 +67,14 @@ impl PianoPart {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{OCTAVE, held_until_restruck, in_bar, muddy};
+    use super::super::harmony::muddy;
+    use super::super::{Harmony, OCTAVE, held_until_restruck, struck_in, struck_on};
     use super::*;
 
-    /// A song's piano part over a loop at `fills`, its bars' chords and its
+    /// A song's piano part over a loop at `fills`, the loop's chords and its
     /// beat.
-    fn part(fills: Spread, seed: u64) -> (Vec<Note>, Vec<Chord>, f32) {
-        let harmony = super::super::harmony(
+    fn part(fills: Spread, seed: u64) -> (Vec<Note>, Vec<Span>, f32) {
+        let harmony = Harmony::draw(
             &mut NoiseStream::new(seed),
             &crate::style::HIPHOP.writing.harmony,
         );
@@ -90,39 +83,24 @@ mod tests {
             velocity: Spread::between(0.4, 0.7),
         };
         let beat_s = 60.0 / 75.0;
-        let notes = piano.write(&mut NoiseStream::new(seed), &harmony.bars, beat_s);
-        (notes, harmony.bars.to_vec(), beat_s)
-    }
-
-    /// The notes of bar `bar`, each with the sixteenth it is struck on.
-    fn slotted(notes: &[Note], bar: usize, beat_s: f32) -> Vec<(usize, Note)> {
-        let start = bar as f32 * beat_s * BEATS_PER_BAR;
-        let sixteenth = beat_s * SIXTEENTH_BEATS;
-        (in_bar(notes, bar, beat_s).into_iter())
-            .map(|n| (((n.at - start) / sixteenth) as usize, n))
-            .collect()
+        let notes = piano.write(&mut NoiseStream::new(seed), &harmony.spans, beat_s);
+        (notes, harmony.spans, beat_s)
     }
 
     const SOME: Spread = Spread::between(0.4, 0.65);
 
-    /// The left hand strikes each beat's shell, the chord's 3rd and 7th, and
-    /// only there.
+    /// The left hand strikes each beat's shell, its chord's, and only there.
     #[test]
     fn a_pianos_left_hand_strikes_the_shell_on_every_beat() {
         for seed in 0..16 {
-            let (notes, bars, beat_s) = part(SOME, seed);
-            for (bar, chord) in bars.iter().enumerate() {
-                let (third, seventh) = shell_of(chord);
-                let played = slotted(&notes, bar, beat_s);
-                for beat in 0..SIXTEENTHS_PER_BAR / STEPS_PER_BEAT {
-                    let mut struck: Vec<u8> = (played.iter())
-                        .filter(|(slot, _)| *slot == beat * STEPS_PER_BEAT)
-                        .map(|(_, n)| n.midi)
+            let (notes, spans, beat_s) = part(SOME, seed);
+            for Span { steps, chord } in &spans {
+                for beat in steps.clone().step_by(STEPS_PER_BEAT) {
+                    let struck: Vec<u8> = (notes.iter())
+                        .filter(|n| struck_on(n, beat_s) == beat)
+                        .map(|n| n.midi)
                         .collect();
-                    struck.sort_unstable();
-                    let mut shell = vec![third, seventh];
-                    shell.sort_unstable();
-                    assert_eq!(struck, shell, "seed {seed} bar {bar} beat {beat}");
+                    assert_eq!(struck, <[u8; 2]>::from(chord.shell()), "seed {seed} {beat}");
                 }
             }
         }
@@ -134,25 +112,23 @@ mod tests {
     fn a_pianos_right_hand_plays_the_chord_over_the_shell() {
         let mut struck = 0;
         for seed in 0..16 {
-            let (notes, bars, beat_s) = part(SOME, seed);
-            for (bar, chord) in bars.iter().enumerate() {
-                let (third, seventh) = shell_of(chord);
-                let low = third.min(seventh);
-                let pcs = chord.notes.map(|n| n % OCTAVE);
-                let right: Vec<(usize, Note)> = (slotted(&notes, bar, beat_s).into_iter())
-                    .filter(|(slot, _)| slot % STEPS_PER_BEAT != 0)
+            let (notes, spans, beat_s) = part(SOME, seed);
+            for Span { steps, chord } in &spans {
+                let low = chord.shell().0;
+                let right: Vec<(usize, u8)> = (struck_in(&notes, steps, beat_s).into_iter())
+                    .map(|n| (struck_on(&n, beat_s), n.midi))
+                    .filter(|(step, _)| !step.is_multiple_of(STEPS_PER_BEAT))
                     .collect();
-                for (slot, n) in &right {
+                for (step, midi) in &right {
                     assert!(
-                        (low + 1..=low + REACH).contains(&n.midi)
-                            && pcs.contains(&(n.midi % OCTAVE)),
-                        "seed {seed} bar {bar}: {} over {chord:?}",
-                        n.midi
+                        (low + 1..=low + REACH).contains(midi)
+                            && chord.pcs().contains(&(midi % OCTAVE)),
+                        "seed {seed} on {step}: {midi} over {chord:?}"
                     );
                     assert_eq!(
-                        right.iter().filter(|(s, _)| s == slot).count(),
+                        right.iter().filter(|(s, _)| s == step).count(),
                         1,
-                        "seed {seed} bar {bar}: two at once"
+                        "seed {seed} on {step}: two at once"
                     );
                 }
                 struck += right.len();
@@ -165,15 +141,16 @@ mod tests {
     /// all at a share of one, none at nought.
     #[test]
     fn a_pianos_right_hand_fills_its_share() {
-        const OFF_BEAT: usize = SIXTEENTHS_PER_BAR - SIXTEENTHS_PER_BAR / STEPS_PER_BEAT;
-        for (share, want) in [(1.0, OFF_BEAT), (0.0, 0)] {
+        for share in [1.0, 0.0] {
             for seed in 0..8 {
-                let (notes, _, beat_s) = part(Spread::between(share, share), seed);
-                for bar in 0..GEN_LOOP_BARS {
-                    let off = (slotted(&notes, bar, beat_s).into_iter())
-                        .filter(|(slot, _)| slot % STEPS_PER_BEAT != 0)
+                let (notes, spans, beat_s) = part(Spread::between(share, share), seed);
+                for Span { steps, .. } in &spans {
+                    let off_beat = steps.len() - steps.len() / STEPS_PER_BEAT;
+                    let off = (struck_in(&notes, steps, beat_s).iter())
+                        .filter(|n| !struck_on(n, beat_s).is_multiple_of(STEPS_PER_BEAT))
                         .count();
-                    assert_eq!(off, want, "seed {seed} bar {bar} at {share}");
+                    let want = if share > 0.0 { off_beat } else { 0 };
+                    assert_eq!(off, want, "seed {seed} over {steps:?} at {share}");
                 }
             }
         }
@@ -202,16 +179,18 @@ mod tests {
         }
     }
 
-    /// A key rings until it is struck again or its bar ends, where the pedal
-    /// lifts for the next chord.
+    /// A key rings until it is struck again or its chord ends, where the pedal
+    /// lifts for the next.
     #[test]
-    fn a_piano_key_rings_until_struck_again_or_its_bar_ends() {
+    fn a_piano_key_rings_until_struck_again_or_its_chord_ends() {
         for seed in 0..16 {
-            let (notes, _, beat_s) = part(SOME, seed);
-            for bar in 0..GEN_LOOP_BARS {
-                let played = in_bar(&notes, bar, beat_s);
-                let end = (bar + 1) as f32 * beat_s * BEATS_PER_BAR;
-                assert!(held_until_restruck(&played, end), "seed {seed} bar {bar}");
+            let (notes, spans, beat_s) = part(SOME, seed);
+            for Span { steps, .. } in &spans {
+                let end = steps.end as f32 * beat_s * SIXTEENTH_BEATS;
+                assert!(
+                    held_until_restruck(&struck_in(&notes, steps, beat_s), end),
+                    "seed {seed} over {steps:?}"
+                );
             }
         }
     }

@@ -846,7 +846,7 @@ mod tests {
     }
 
     #[test]
-    fn songs_vary_in_loudness_no_more_than_the_whole_lane_mix() {
+    fn songs_vary_in_loudness_within_the_whole_lane_mixs_bound() {
         let off: Vec<String> = (audition::WHOLE_LANE_LUFS_SD.iter())
             .filter_map(|&(intensity, daylight, whole_lane)| {
                 let c = Controls::default()
