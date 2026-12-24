@@ -1,7 +1,7 @@
 //! The note and hit voices.
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
-use crate::compose::{DrumKind, Instrument, Kit, Spread};
+use crate::compose::{DrumKind, Instrument, Kit};
 use crate::dsp::biquad::butter_lowpass;
 use crate::dsp::{
     NoiseStream, SAMPLE_RATE, bandpass_at, gain_of_db, soft_bandpass_at, white_noise_gain,
@@ -932,22 +932,40 @@ pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, kit: &Kit, sr: u32
     }
 }
 
-/// What each pop draws its length and its level from, and how fast its noise
-/// falls, a second.
-const POP_S: Spread = Spread::between(0.003, 0.007);
-const POP_LEVEL: Spread = Spread::between(0.056, 0.168);
-const POP_DECAY: f32 = 800.0;
+/// The standard deviation of the pops' peaks, in dB, as the hiphop references'
+/// ticks spread (LOFI-BIBLE.md §3, Texture).
+const POP_PEAK_SD_DB: f64 = 8.5;
 
-/// One vinyl-crackle pop at `sr`, at its level.
-pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
-    let len = samples_at(POP_S.draw(rng), sr);
-    let white = white_noise_gain(sr);
-    let mut pop: Vec<f32> = (0..len)
-        .map(|i| rng.norm() * white * (-(i as f32 / sr as f32) * POP_DECAY).exp())
+/// The span each pop draws its low-pass's corner over, evenly in octaves, so
+/// no two pops sound alike: "in reality their timbre is constantly changing"
+/// (Moliner & Välimäki, "Realistic Gramophone Noise Synthesis Using a Diffusion
+/// Model", §2.2, <https://arxiv.org/pdf/2206.06259>). Its ends are opinion.
+const POP_HZ: (f32, f32) = (1200.0, 5000.0);
+
+/// The order of a pop's low-pass, a Butterworth (opinion).
+const POP_ORDER: usize = 2;
+
+/// How fast a pop falls, a second, as the hiphop references' ticks do
+/// (LOFI-BIBLE.md §3, Texture).
+const POP_DECAY: f64 = 800.0;
+
+/// How long a pop runs, long enough to fall silent (opinion).
+const POP_S: f32 = 0.007;
+
+/// One vinyl-crackle pop at `sr`, its peak drawn about
+/// [`pop_peak_db`](super::Sound::pop_peak_db). Its noise is a stream of its
+/// own, so a pop draws as much from `rng` at every rate.
+pub(crate) fn crackle_pop(rng: &mut NoiseStream, pop_peak_db: f64, sr: u32) -> Vec<f32> {
+    let (lo, hi) = POP_HZ;
+    let corner = lo * (hi / lo).powf(rng.unit());
+    let level = gain_of_db(pop_peak_db + POP_PEAK_SD_DB * f64::from(rng.norm()));
+    let mut noise = rng.fork();
+    let mut pop: Vec<f64> = (0..samples_at(POP_S, sr))
+        .map(|i| f64::from(noise.norm()) * (-POP_DECAY * i as f64 / f64::from(sr)).exp())
         .collect();
-    let level = POP_LEVEL.draw(rng);
-    pop.iter_mut().for_each(|v| *v *= level);
-    pop
+    butter_lowpass(corner, POP_ORDER, sr).process(&mut pop);
+    let peak = pop.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    pop.iter().map(|v| (v * level / peak) as f32).collect()
 }
 
 impl Instrument {
@@ -967,8 +985,9 @@ impl Instrument {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dsp::{hann, power};
+    use crate::dsp::{band_energy_share, centroid_hz, hann, power};
     use crate::stream::lanes::ROLLOFF_HZ;
+    use crate::style::HIPHOP;
     use crate::synth::{AUDIBLE_STEP_DB, onset};
 
     /// A guitar's low open string.
@@ -2344,5 +2363,66 @@ mod tests {
         let Noise { lo_hz, hi_hz, .. } = HAT.noise;
         let center = (lo_hz * hi_hz).sqrt() * raise;
         assert!(center < corner, "{center} Hz under {corner} Hz");
+    }
+
+    /// Pops spread in level as the ticks in the hiphop references' bare
+    /// openings do (LOFI-BIBLE.md §3, Texture), fall as fast, hold most of
+    /// their power about the octave those are loudest in, and part in timbre.
+    #[test]
+    fn a_pop_is_a_tracks_tick() {
+        let mut rng = NoiseStream::new(6);
+        let pops: Vec<Vec<f32>> = (0..4000)
+            .map(|_| crackle_pop(&mut rng, HIPHOP.sound.pop_peak_db, SAMPLE_RATE))
+            .collect();
+        let mut peaks: Vec<f64> = (pops.iter())
+            .map(|pop| pop.iter().fold(0.0f32, |m, v| m.max(v.abs())))
+            .map(|peak| 20.0 * f64::from(peak).log10())
+            .collect();
+        peaks.sort_by(f64::total_cmp);
+        let at = |share: f64| peaks[(share * peaks.len() as f64) as usize];
+        // the ticks' 10th and 90th percentiles over their median
+        let spread = [0.1, 0.9].map(|share| at(share) - at(0.5));
+        for (got, want) in spread.into_iter().zip([-13.0, 11.0]) {
+            // opinion: how far they may part
+            assert!((got - want).abs() < 3.0, "{spread:.1?} dB about the median");
+        }
+        let power: Vec<f64> = (0..pops[0].len())
+            .map(|i| pops.iter().map(|pop| f64::from(pop[i]).powi(2)).sum())
+            .collect();
+        let loudest = power.iter().fold(0.0f64, |m, &p| m.max(p));
+        let peak = power.iter().position(|&p| p == loudest).expect("a peak");
+        let fallen = power.iter().rposition(|&p| p > loudest / 100.0);
+        let ms = (fallen.expect("a peak") - peak) as f64 / f64::from(SAMPLE_RATE) * 1000.0;
+        // opinion: how far they may part
+        assert!((ms - 3.0).abs() < 1.0, "a pop falls 20 dB in {ms:.1} ms");
+        // opinion: pops of one corner part by less than twice, by their noise
+        let mut centroids: Vec<f32> = pops.iter().map(|pop| centroid_hz(pop)).collect();
+        centroids.sort_by(f32::total_cmp);
+        let [dark, bright] =
+            [0.1, 0.9].map(|share| centroids[(share * centroids.len() as f64) as usize]);
+        assert!(bright > 2.5 * dark, "{dark:.0} to {bright:.0} Hz");
+        // just past what the pops hold (opinion): over 8 kHz the ticks hold
+        // less still
+        let all = pops.concat();
+        let (mid, top) = (
+            band_energy_share(&all, 1000.0, 4000.0),
+            band_energy_share(&all, 8000.0, 16_000.0),
+        );
+        assert!(
+            mid > 0.5 && top < 0.015,
+            "1-4 kHz {mid:.2}, 8-16 kHz {top:.3}"
+        );
+    }
+
+    /// A pop draws as much at every rate, so the pops after it fall at the same
+    /// times.
+    #[test]
+    fn a_pop_draws_as_much_at_every_rate() {
+        let [ratified, at_96_khz] = [SAMPLE_RATE, 96_000].map(|sr| {
+            let mut rng = NoiseStream::new(6);
+            crackle_pop(&mut rng, HIPHOP.sound.pop_peak_db, sr);
+            rng.unit()
+        });
+        assert_eq!(ratified, at_96_khz);
     }
 }
