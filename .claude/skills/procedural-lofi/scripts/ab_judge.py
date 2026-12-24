@@ -29,9 +29,9 @@ A score is a guard against regression from a base batch to a candidate,
 never an objective to maximize: lofi's character is held by LOFI-BIBLE.md,
 its roll-off by the descriptors too. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
-TuneJury, rated a held-out reference with another style's mixed under it no
-worse than the reference itself on 3 to 12 of each style's 12, which unseats
-them (opinion; #168 holds the run).
+TuneJury, too often rated a held-out reference with another style's mixed
+under it no worse than the reference itself to be seated (opinion; #168 holds
+the run).
 
 Per-song FAD, the method of https://arxiv.org/abs/2311.01616 (ICASSP 2024) and
 of its toolkit, fadtk:
