@@ -273,7 +273,7 @@ impl GrooveChances {
 impl Groove {
     /// What strikes on the 16th `step` of the loop's bar `bar`, in the order
     /// [`lay`](Self::lay) draws for them from its one stream.
-    pub(super) fn struck_on(&self, bar: usize, step: usize) -> impl Iterator<Item = DrumKind> {
+    pub(super) fn drums_on(&self, bar: usize, step: usize) -> impl Iterator<Item = DrumKind> {
         let opens = bar == GEN_LOOP_BARS - 1 && self.open_hat == Some(step);
         let hat = if opens {
             DrumKind::OpenHat
@@ -296,7 +296,7 @@ impl Groove {
             let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
             let wobble = WOBBLE.draw(rng);
             for step in 0..SIXTEENTHS_PER_BAR {
-                for kind in self.struck_on(bar, step) {
+                for kind in self.drums_on(bar, step) {
                     out.push(part.strike(rng, &self.touch, kind, step, (bar_at, wobble), beat_s));
                 }
             }

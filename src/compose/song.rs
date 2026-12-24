@@ -882,7 +882,7 @@ pub fn key_note(name: &str) -> Result<KeyNote, String> {
             pc,
             flat: name.ends_with('b'),
         })
-        .ok_or_else(|| format!("not a note without its octave, `F#` say: {name}"))
+        .ok_or_else(|| format!("not a note's name alone, `F#` say: {name}"))
 }
 
 /// The most sharps a key is spelled with before its flats are fewer, twelve
@@ -1610,7 +1610,12 @@ bass 4-10 = 3
             (
                 "key F# minor",
                 "key F#3 minor",
-                "line 2: not a note without its octave, `F#` say: F#3",
+                "line 2: not a note's name alone, `F#` say: F#3",
+            ),
+            (
+                "key F# minor",
+                "key H minor",
+                "line 2: not a note's name alone, `F#` say: H",
             ),
             (
                 "comp2 piano",
