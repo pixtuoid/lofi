@@ -139,7 +139,7 @@ fn open_speakers() -> Result<MixerDeviceSink, DeviceSinkError> {
 /// Ends the player when its speakers stop, unplugged for one, and says so.
 fn on_speaker_error(error: CpalError) {
     use CpalErrorKind::{DeviceChanged, RealtimeDenied, Xrun};
-    // the music plays on after these
+    // the music plays on after each of these
     // (https://docs.rs/cpal/0.18.2/cpal/enum.ErrorKind.html)
     if matches!(error.kind(), DeviceChanged | RealtimeDenied | Xrun) {
         return;
@@ -176,7 +176,7 @@ fn next_second(music: &mut Performance, channels: ChannelCount) -> Vec<f32> {
     let mut frames = vec![Frame::default(); SAMPLE_RATE as usize];
     music.render(&mut frames);
     if channels == nz!(1) {
-        // both sides, since one channel gets the left sample alone
+        // both of its sides, since one channel gets the left sample alone
         // (https://github.com/RustAudio/rodio/blob/v0.23.0/src/conversions/channels.rs#L59-L83)
         for [left, right] in &mut frames {
             *left = left.midpoint(*right);
