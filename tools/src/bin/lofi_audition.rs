@@ -15,16 +15,18 @@ use hound::{SampleFormat, WavSpec, WavWriter};
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{Lane, TARGET_LUFS, channels, gain_of_db, gated_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
-use pixtuoid_lofi_tools::batch::{self, Batch, solo_safe_lufs};
+use pixtuoid_lofi_tools::batch::{self, Batch};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
-/// Room for a seed past [`solo_safe_lufs`]' sweep to peak higher (opinion).
-const SOLO_MARGIN_DB: f64 = 1.0;
-
-/// What `lane`'s solo take renders at instead of [`TARGET_LUFS`], at which the
-/// drums and the crackle alone peak past full scale.
+/// What `lane`'s solo take aims at instead of [`TARGET_LUFS`], at which a
+/// lane alone can peak past full scale. The crackle's loudest pops stand so far
+/// over the rest that at its level an instrument would play too soft to judge.
+/// Both levels are opinion.
 fn solo_target_lufs(lane: Lane) -> f64 {
-    solo_safe_lufs(lane) - SOLO_MARGIN_DB
+    match lane {
+        Lane::Pad | Lane::Sparkle | Lane::Comp | Lane::Drums | Lane::Bass => -18.0,
+        Lane::Texture => -44.0,
+    }
 }
 
 /// The gains a take's levelling tries at most, each moving fewer blocks
@@ -46,7 +48,14 @@ fn main() -> anyhow::Result<()> {
     // rendered in file-name order, so the files' times don't give the seeds away
     order.sort_by_key(|&(file, _)| file);
     args.each(&order, |&(file, take)| {
-        write_wav(&args.out.join(file), &args.render(&take.run, take.seed))
+        let (frames, short_db) = args.render(&take.run, take.seed);
+        if let Some(short_db) = short_db {
+            let target = args.target_lufs();
+            eprintln!(
+                "  {file} plays {short_db:.1} dB under its {target} LUFS: its peak is at full scale"
+            );
+        }
+        write_wav(&args.out.join(file), &frames)
     })?;
     if let Some(key) = &args.shuffle {
         let mut w = BufWriter::new(File::create(key)?);
@@ -128,11 +137,10 @@ impl Args {
         distinct(takes.collect())
     }
 
-    /// `seed`'s take in `run` at its target loudness, as near as its peak lets
-    /// it.
-    fn render(&self, run: &Batch, seed: u64) -> Vec<Frame> {
+    /// `seed`'s take in `run`, [`levelled`] to its target loudness.
+    fn render(&self, run: &Batch, seed: u64) -> (Vec<Frame>, Option<f64>) {
         let take = match self.solo {
-            Some(lane) => std::mem::take(&mut run.solos(seed)[lane as usize]),
+            Some(lane) => batch::solo(&run.stems(seed).lanes()[lane as usize]),
             None => run.take(seed),
         };
         levelled(take, self.target_lufs())
@@ -152,7 +160,7 @@ impl Args {
         }
     }
 
-    /// The gated loudness every take of the run renders at.
+    /// The gated loudness every take of the run aims at.
     fn target_lufs(&self) -> f64 {
         match self.solo {
             Some(lane) => solo_target_lufs(lane),
@@ -175,8 +183,9 @@ fn distinct(takes: Vec<Take>) -> anyhow::Result<Vec<Take>> {
 /// `take` turned to `target` LUFS, or only as far as full scale: a normalizer
 /// weighs a track's headroom against its target
 /// (<https://support.spotify.com/us/artists/article/loudness-normalization/>),
-/// and a clipped take would be a different take.
-fn levelled(mut take: Vec<Frame>, target: f64) -> Vec<Frame> {
+/// and a clipped take would be a different take. Also returns how many dB under
+/// `target` that leaves it, if it does.
+fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
     let [left, right] = channels(&take);
     let lufs_at = |gain: f64| {
         let scaled =
@@ -198,7 +207,9 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> Vec<Frame> {
     for v in take.iter_mut().flatten() {
         *v *= gain;
     }
-    take
+    let peak_at_target = to_target * f64::from(peak);
+    let short_db = (peak_at_target > 1.0).then(|| 20.0 * peak_at_target.log10());
+    (take, short_db)
 }
 
 /// `count` opaque file names in a random order.
@@ -301,7 +312,7 @@ mod tests {
     /// `seed`'s take in the run's one batch.
     fn rendered(args: &[&str], seed: u64) -> Vec<Frame> {
         let args = parsed(args);
-        args.render(&args.batch, seed)
+        args.render(&args.batch, seed).0
     }
 
     #[test]
@@ -365,17 +376,22 @@ mod tests {
         let tone: Vec<Frame> = (0..4 * second)
             .map(|i| [0.01 * (i as f32 * 0.05).sin(); 2])
             .collect();
-        let reached = levelled(tone.clone(), TARGET_LUFS);
+        let (reached, short_db) = levelled(tone.clone(), TARGET_LUFS);
         assert!(
             (lufs(&reached) - TARGET_LUFS).abs() < 0.1,
             "{}",
             lufs(&reached)
         );
+        assert_eq!(short_db, None);
         let mut spiked = tone;
         spiked[second] = [0.5; 2];
-        let held = levelled(spiked, TARGET_LUFS);
+        let (held, short_db) = levelled(spiked, TARGET_LUFS);
         assert!((0.999..=1.001).contains(&peak(&held)), "{}", peak(&held));
-        assert!(lufs(&held) < TARGET_LUFS - 1.0, "{}", lufs(&held));
+        let short = TARGET_LUFS - lufs(&held);
+        assert!(
+            short > 1.0 && short_db.is_some_and(|db| (short - db).abs() < 0.1),
+            "{short} dB short, said to be {short_db:?}"
+        );
     }
 
     #[test]
@@ -483,20 +499,21 @@ mod tests {
 
     #[test]
     fn a_solo_is_written_as_its_lane_at_its_target() {
-        let [.., bass] = parsed(&[]).batch.solos(0);
-        let want = levelled(bass, solo_target_lufs(Lane::Bass));
-        assert!(rendered(&["--solo", "bass"], 0) == want);
+        let stems = parsed(&[]).batch.stems(0);
+        let texture = batch::solo(&stems.lanes()[Lane::Texture as usize]);
+        let (want, _) = levelled(texture, solo_target_lufs(Lane::Texture));
+        assert!(rendered(&["--solo", "texture"], 0) == want);
     }
 
-    /// [`solo_target_lufs`] keeps every lane's peak under full scale: a solo
-    /// stopped short of it would compare at another level.
+    /// Seed 0's solos all reach [`solo_target_lufs`] before full scale: one
+    /// stopped short would compare at another level.
     #[test]
     fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {
-            let solos = parsed(&["--style", style]).batch.solos(0);
-            for (lane, solo) in Lane::ALL.into_iter().zip(solos) {
+            let stems = parsed(&["--style", style]).batch.stems(0);
+            for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
                 let target = solo_target_lufs(lane);
-                let [left, right] = channels(&levelled(solo, target));
+                let [left, right] = channels(&levelled(batch::solo(stem), target).0);
                 let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
                 assert!(
                     (lufs - target).abs() <= 0.1,
