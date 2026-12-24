@@ -13,7 +13,6 @@ import platform
 import subprocess
 import sys
 from importlib.metadata import distributions
-from pathlib import Path
 
 sys.dont_write_bytecode = True
 
@@ -23,7 +22,7 @@ RECORD = "judge.json"
 SUMMARY = "summary.md"
 
 # what a DISSENT means, beside the groups it names
-DISSENT = "FAD significantly favours base on its own test in each group named, under the guard's margin, so none fails."
+DISSENT = "FAD significantly favours base there, with too few takes past the guard's margin to show a regression."
 
 # what a judge batch can't hear, so its verdict is silent on it
 UNSCORED = "Unscored: no take renders a song seam or a mid-song daylight or intensity change."
@@ -122,11 +121,3 @@ def summary(record):
             lines += ["", f"{side.capitalize()} at cand, unscored: {' '.join(f'`{n}`' for n in record[side])}"]
     lines += ["", UNSCORED]
     return "\n".join(lines) + "\n"
-
-
-def judged_pairs(batch):
-    """The pairs of the record `ab_judge.py` wrote into `batch`."""
-    record = Path(batch) / RECORD
-    if not record.is_file():
-        raise SystemExit(f"{record} is missing: judge {batch} first")
-    return json.loads(record.read_text())["pairs"]
