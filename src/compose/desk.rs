@@ -13,7 +13,7 @@ use super::song::{
     Ends, HUNDREDTHS, Hold, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke,
     note_name, symbol, to_a_tenth,
 };
-use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
+use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTHS_PER_BAR, Swing};
 
 /// The notes a comp is written between: E2, a guitar's lowest string
 /// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
@@ -467,7 +467,7 @@ impl WrittenSong {
                 Hold::Rings(seconds) => stroke.step + self.in_sixteenths(seconds),
                 Hold::Chord(end) => end,
             };
-            let end = cut.map_or(end, |(step, _)| end.min(step));
+            let end = cut.map_or(end, |(by, _)| end.min(by.step));
             Heard {
                 part,
                 steps: stroke.step..end,
@@ -490,10 +490,6 @@ impl WrittenSong {
             })
         };
         self.chords.iter().flat_map(voices).collect()
-    }
-
-    fn sixteenth_s(&self) -> f32 {
-        60.0 / self.bpm * SIXTEENTH_BEATS
     }
 }
 

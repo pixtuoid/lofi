@@ -180,7 +180,9 @@ impl WrittenSong {
                     Hold::Rings(seconds) => seconds,
                     Hold::Chord(end) => end as f32 * sixteenth - note.at,
                 };
-                let cuts = |(by, next): &&(&WrittenStroke, Note)| Some((by.step, next.midi)) == cut;
+                let cuts = |(by, next): &&(&WrittenStroke, Note)| {
+                    cut.is_some_and(|(cut, midi)| (by.step, next.midi) == (cut.step, midi))
+                };
                 let next = struck[i + 1..].iter().find(cuts);
                 let dur = next.map_or(hold, |(_, next)| hold.min(next.at - note.at));
                 Note { dur, ..note }
