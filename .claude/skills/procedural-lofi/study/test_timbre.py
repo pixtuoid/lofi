@@ -13,12 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 import soundfile as sf
-from timbre import EDGE_S, SR, features
+from timbre import EDGE_S, EDGES_MIN, SR, features
 from workers import pool
 
 SECONDS = 10
-# a sine's peak over its RMS
-SINE_DB = 20 * np.log10(np.sqrt(2))
+SINE_PEAK_RMS_DB = 20 * np.log10(np.sqrt(2))
 
 
 def tone(hz, seconds=SECONDS):
@@ -101,15 +100,15 @@ class Timbre(unittest.TestCase):
 
     def test_onsets_are_counted_a_second(self):
         for per_s in (1, 2, 4):
-            # one at the track's end may go unheard
+            # one click may go unheard
             self.assertAlmostEqual(self.read(clicks(per_s), clicks(per_s))["onsets_per_s"], per_s, delta=1.5 / SECONDS)
 
     def test_a_long_tracks_fades_are_left_out(self):
         faded = np.random.default_rng(0).normal(0, 0.3, int(EDGE_S * SR))
-        held = 0.3 * tone(300, 2 * EDGE_S)
+        held = 0.3 * tone(300, EDGES_MIN * EDGE_S)
         got = self.read(np.concatenate([faded, held, faded]), np.concatenate([-faded, held, -faded]))
         self.assertAlmostEqual(got["lr_correlation"], 1, places=3)
-        self.assertAlmostEqual(got["peak_rms_db"], SINE_DB, places=1)
+        self.assertAlmostEqual(got["peak_rms_db"], SINE_PEAK_RMS_DB, places=1)
 
 
 if __name__ == "__main__":
