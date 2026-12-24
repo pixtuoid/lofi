@@ -2,6 +2,7 @@
 
 use super::recipe::{Gains, PadTone, Part, Recipe, part};
 use super::voices::{chord, drum_hit};
+use super::wow_flutter::WowFlutter;
 use super::{NoteVoice, n_samples, place, samples_at};
 use crate::compose::kicks;
 use crate::compose::{Chair, Hit, Kit, Lane, Note, Score, Spread};
@@ -45,14 +46,6 @@ pub(super) fn crackle(secs: f32, rng: &mut NoiseStream) -> Vec<f32> {
     buf
 }
 
-/// Tape wow and flutter, `(rate_hz, pitch deviation)` pairs as
-/// [`warp_resample`](crate::dsp::warp_resample) takes them.
-pub(crate) const WARPS: [(f32, f32); 2] = [WOW, (8.0, 0.0006)];
-
-/// The slow, deep warp of [`WARPS`], named apart so what leans on it finds
-/// it by name, not by place.
-pub(crate) const WOW: (f32, f32) = (0.7, 0.0025);
-
 /// The tape drive of the pad, and of every lane whose
 /// [`Recipe`] keeps it.
 pub(crate) const DRIVE: f32 = 1.6;
@@ -69,7 +62,9 @@ pub(crate) const ROLLOFF_HZ: f32 = 6500.0;
 /// The lofi master chain, applied per MUSICAL stem: the crackle skips it, the
 /// record's own noise and not the music on it.
 fn lofi_post(buf: &[f32], drive: f32) -> Vec<f32> {
-    let warped = crate::dsp::warp_resample(buf, &WARPS);
+    // every whole lane on one tape, so a take's lanes bend together
+    let wow_flutter = WowFlutter::new(&mut NoiseStream::new(0));
+    let warped = crate::dsp::warp_resample(buf, |t| wow_flutter.lead_s(t));
     let t = drive.tanh();
     let sat: Vec<f32> = warped.iter().map(|&x| (x * drive).tanh() / t).collect();
     let bump = bandpass(&sat, HEAD_BUMP_HZ.0, HEAD_BUMP_HZ.1);
