@@ -32,14 +32,24 @@ KICK, SNARE, HAT = 0, 1, 2
 NMF_FFT, NMF_ITER = 1024, 120
 # where each voice may sit: a kick's click and a snare's rattle overlap the
 # hat's floor, but a hat holds nothing under it
-NMF_BANDS = ((20, 200), (150, 6000), (3000, 11025))
+VOICE_BANDS = ((20, 200), (150, 6000), (3000, 11025))
 HIT_DELTA = 0.12
 WAIT_FRAMES = 6
 STACK_S = 0.03
 NEAR_S = 0.05
 OFF_EIGHTH = (0.40, 0.70)
-HITS_AVERAGED = 32
-ENV_N = 220
+# a drum's sound is read by frames long enough that a 50 Hz kick's level doesn't
+# ripple with its wave, and short enough not to smear a hat's: Praat names both
+# sides and takes 3.2 periods of the lowest pitch
+# (<https://www.fon.hum.uva.nl/praat/manual/Sound__To_Intensity___.html>); one
+# is enough in the kick's band, as the PR that set it measures
+SOUND_FFT, SOUND_HOP = 512, 32
+BED_LENGTH_S = 0.05
+# a voice's hits add, at the median, at least this many times the power that
+# sounds before them in its band: `drum_hits` picks the moments a steady noise
+# rises, so the false kicks it finds in a rumble add nearly as much, and the
+# playlists' faintest hats little more
+CLEAR_RISE = 4.0
 DECAY_DB = 20.0
 PITCH = {
     "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6,
@@ -49,9 +59,9 @@ TEMPO_AGREES = 0.08
 # the tempo prior a beat grid is checked against: `librosa.feature.tempo`'s
 # default, log-normal over log2 of the tempo
 # (https://github.com/librosa/librosa/blob/1.1.0/librosa/feature/rhythm.py#L527),
-# so its width is in octaves, centred on LOFI-BIBLE.md's BPM centre; the width
-# is the one that agreed most with the hand hints it replaced, as the commit
-# that set it records
+# so its width is in octaves, centred on the literature's sweet spot in
+# LOFI-BIBLE.md's BPM row; the width is the one that agreed most with the hand
+# hints it replaced, as the commit that set it records
 PRIOR_BPM = 77.0
 PRIOR_OCTAVES = 0.5
 # a style whose tracks that centre reads at a half or two thirds of their tempo,
@@ -75,7 +85,6 @@ PEAK_MAX_FRAMES = 3
 PEAK_AVG_FRAMES = 10
 HIT_LEVEL_FRAMES = 4
 LEVEL_FLOOR = 1e-6
-LOG_FLOOR = 1e-12
 MIN_CLEAR_HITS = 4
 BEAT_TIGHTNESS = 400.0
 ON_BEAT_EARLY, ON_BEAT_LATE = 0.12, 0.88
@@ -137,9 +146,9 @@ def drum_hits(drums):
     spec = np.abs(librosa.stft(drums, n_fft=NMF_FFT, hop_length=HOP))
     freqs = librosa.fft_frequencies(sr=SR, n_fft=NMF_FFT)
     rng = np.random.default_rng(0)
-    templates = np.stack([((freqs >= lo) & (freqs < hi)) * rng.uniform(NMF_INIT_LO, NMF_INIT_HI, freqs.size) for lo, hi in NMF_BANDS])
-    gains = rng.uniform(NMF_INIT_LO, NMF_INIT_HI, (spec.shape[1], len(NMF_BANDS))) * spec.mean()
-    model = NMF(n_components=len(NMF_BANDS), init="custom", solver="mu", beta_loss="kullback-leibler", max_iter=NMF_ITER)
+    templates = np.stack([((freqs >= lo) & (freqs < hi)) * rng.uniform(NMF_INIT_LO, NMF_INIT_HI, freqs.size) for lo, hi in VOICE_BANDS])
+    gains = rng.uniform(NMF_INIT_LO, NMF_INIT_HI, (spec.shape[1], len(VOICE_BANDS))) * spec.mean()
+    model = NMF(n_components=len(VOICE_BANDS), init="custom", solver="mu", beta_loss="kullback-leibler", max_iter=NMF_ITER)
     active = model.fit_transform((spec.T + NMF_FLOOR).astype(np.float64), W=gains, H=templates)
     rows = []
     for voice, track in zip((KICK, SNARE, HAT), active.T):
@@ -221,32 +230,46 @@ def drum_grid(times, voices, levels, beats, downbeat):
     return out
 
 
-def drum_sound(drums, times, voices, levels, code, length_s):
-    """A voice's loudest clear hits, averaged: where its power sits, and how
-    long its level takes to fall `DECAY_DB`."""
+def drum_sound(drums, times, voices, code, length_s):
+    """The power a voice's clear hits each add to what sounds just before them,
+    the median over all of them, since a record's pops, found as hats, can be
+    the loudest: where it sits, and how long it takes to fall `DECAY_DB` in the
+    voice's band, `length_s` where the reading ends before it has, so that a
+    style's long hits still count among its quartiles. A separated stem keeps
+    some of the other parts, on throughout or under a few hits, which a mean
+    over the hits themselves reads as the drum's."""
     import librosa
     import numpy as np
 
-    length = int(length_s * SR)
+    power = np.abs(librosa.stft(drums, n_fft=SOUND_FFT, hop_length=SOUND_HOP)) ** 2
+    # the first frame ends before the hit starts, a time known to the nearest `HOP`
+    early = (SOUND_FFT + HOP) // 2
+    length, before = (int(n / SOUND_HOP) for n in (early + length_s * SR, BED_LENGTH_S * SR))
+    first = np.round((times * SR - early) / SOUND_HOP).astype(int)
+    inside = (first >= before) & (first + length <= power.shape[1])
     following = np.append(np.diff(times), np.inf)
     others = times[voices != code]
     alone = np.array([others.size == 0 or np.abs(others - t).min() > STACK_S for t in times], dtype=bool)
-    picks = np.flatnonzero((voices == code) & (following > length_s) & alone)
-    picks = picks[np.argsort(-levels[picks])][:HITS_AVERAGED]
+    picks = np.flatnonzero((voices == code) & (following > length_s) & alone & inside)
     if picks.size < MIN_CLEAR_HITS:
         return None
-    takes = np.array([drums[int(times[i] * SR) :][:length] for i in picks if int(times[i] * SR) + length < drums.size])
-    if not takes.size:
+    beds = [power[:, first[i] - before : first[i]].mean(axis=1, keepdims=True) for i in picks]
+    added = np.median([power[:, first[i] : first[i] + length] - bed for i, bed in zip(picks, beds)], axis=0)
+    freqs = librosa.fft_frequencies(sr=SR, n_fft=SOUND_FFT)
+    lo, hi = VOICE_BANDS[code]
+    band = (freqs >= lo) & (freqs < hi)
+    in_band = added[band].sum(axis=0)
+    spectrum = np.maximum(added.sum(axis=1), 0)
+    # no spectrum is left where what sounds beside the hits ducks by more than they add
+    if in_band.max() < CLEAR_RISE * np.median([bed[band].sum() for bed in beds]) or not spectrum.any():
         return None
-    spectrum = (np.abs(np.fft.rfft(takes * np.hanning(length), axis=1)) ** 2).mean(axis=0)
-    freqs = np.fft.rfftfreq(length, 1 / SR)
-    env = librosa.power_to_db(np.convolve((takes**2).mean(axis=0), np.ones(ENV_N) / ENV_N, "same") + LOG_FLOOR)
-    top = int(env.argmax())
-    below = np.flatnonzero(env[top:] < env[top] - DECAY_DB)
+    level = librosa.power_to_db(in_band)
+    top = int(level.argmax())
+    below = np.flatnonzero(level[top:] < level[top] - DECAY_DB)
+    decay_s = min([*below[:1] * SOUND_HOP / SR, length_s])
     return {
-        "centroid_hz": round(float((freqs * spectrum).sum() / spectrum.sum()), 1),
-        "peak_hz": round(float(freqs[spectrum.argmax()]), 1),
-        "decay_ms": round(float(below[0]) / SR * 1000, 1) if below.size else None,
+        "centroid_hz": round(float(np.average(freqs, weights=spectrum)), 1),
+        "decay_ms": round(float(decay_s) * 1000, 1),
     }
 
 
@@ -461,9 +484,9 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "four_four": four_four,
         "grid_from": grid_from,
         "drums": drum_grid(times, voices, levels, beats, downbeat),
-        "kick": drum_sound(drums, times, voices, levels, KICK, KICK_LENGTH_S),
-        "snare": drum_sound(drums, times, voices, levels, SNARE, SNARE_LENGTH_S),
-        "hat": drum_sound(drums, times, voices, levels, HAT, HAT_LENGTH_S),
+        "kick": drum_sound(drums, times, voices, KICK, KICK_LENGTH_S),
+        "snare": drum_sound(drums, times, voices, SNARE, SNARE_LENGTH_S),
+        "hat": drum_sound(drums, times, voices, HAT, HAT_LENGTH_S),
         "bass": bass_line(bass, bar_times, times[voices == KICK]),
         "mode": mode,
         "tonic": tonic,
