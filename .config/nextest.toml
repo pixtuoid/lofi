@@ -1,4 +1,5 @@
-# The longest test starts first, so it doesn't end the run alone
+# A long test of the binary that runs last starts first, so it doesn't end the
+# run alone
 # (https://nexte.st/docs/configuration/test-priorities/).
 [[profile.default.overrides]]
 filter = 'test(=tests::every_sweeps_take_ends_with_its_last_song)'

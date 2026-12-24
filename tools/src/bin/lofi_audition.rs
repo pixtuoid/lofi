@@ -18,10 +18,10 @@ use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
-/// What `lane`'s solo take renders at instead of [`TARGET_LUFS`], at which a
+/// What `lane`'s solo take aims at instead of [`TARGET_LUFS`], at which a
 /// lane alone can peak past full scale. The crackle's loudest pops stand so far
 /// over the rest that at its level an instrument would play too soft to judge.
-/// Both are opinion.
+/// Both levels are opinion.
 fn solo_target_lufs(lane: Lane) -> f64 {
     match lane {
         Lane::Pad | Lane::Sparkle | Lane::Comp | Lane::Drums | Lane::Bass => -18.0,
