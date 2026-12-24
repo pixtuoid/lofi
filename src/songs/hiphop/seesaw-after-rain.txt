@@ -55,7 +55,7 @@ lead 21: 0:7 D5 | 14-:2 D5
 lead 22: 0:5 C#5 | 6-:2 C#5 | 8+:3 F#5 | 11:3 E5 | 14-:2 C#5
 lead 23: 0:5 D5 | 6-:4 B4 | 14:2 D5
 lead 24: 0+:5 E5 | 6-:2 C#5 | 8:2 E5 | 10+:4 A5 | 14:2 F#5
-// by two notes; the figure falls lower, to B, and the answer climbs from it to F#
+// the figure, led in by two notes, falls lower, to B, and the answer climbs from it to F#
 lead 25: 0:7 D5 | 12-:2 E5 | 14:2 D5
 lead 26: 0:5 C#5 | 6-:2 C#5 | 8+:4 F#5 | 12:2 C#5 | 14-:2 A4
 lead 27: 0:7 B4 | 12-:2 C#5 | 14:2 D5
