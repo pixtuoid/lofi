@@ -7,9 +7,9 @@ use std::ops::Range;
 
 mod loudness;
 
-#[cfg(test)]
-pub(crate) use loudness::loudest_lufs;
 pub use loudness::{channels, fold, gated_lufs, mono_lufs};
+#[cfg(test)]
+pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
@@ -358,69 +358,46 @@ mod tests {
         assert_eq!(stems.plate()[late], heard(2.0));
     }
 
-    /// No note of sleep's comp or lead lifts the whole of its mix, as the owner
-    /// heard one do: what covers a note is the rest of the mix, so another lane
-    /// turned down brings it out as surely as its own turned up.
+    /// A note of sleep's comp or lead seldom lifts the whole of its mix, as the
+    /// owner heard one do: what covers a note is the rest of the mix, so another
+    /// lane turned down brings it out as surely as its own turned up.
     #[test]
-    fn no_note_lifts_sleeps_mix() {
-        const SONGS: u64 = 4;
-        // what counts as lifted, in dB: by the note's lane, and over the song's
-        // median
-        const LIFTED_DB: f64 = 3.0;
-        // the owner heard it where 0.74% of these windows were lifted, and no
-        // longer where 0.05% were (the PR that added this holds the readings)
-        const MOST: f64 = 0.0015;
-        let sr = SAMPLE_RATE as usize;
-        let (window, step) = (sr / 5, sr / 50);
-        let levels = |x: &[f32]| -> Vec<f64> {
-            // the bass's fundamentals would hide what the ear hears stand out
-            let sums: Vec<f64> = std::iter::once(0.0)
-                .chain(bandpass(x, 100.0, 20_000.0).iter().scan(0.0, |sum, &v| {
-                    *sum += f64::from(v * v);
-                    Some(*sum)
-                }))
-                .collect();
-            (0..x.len() - window)
-                .step_by(step)
-                .map(|i| 10.0 * ((sums[i + window] - sums[i]) / window as f64 + 1e-12).log10())
-                .collect()
-        };
+    fn sleeps_notes_seldom_lift_its_mix() {
+        const SONGS: u64 = 3;
+        const BODY_S: usize = 60;
+        // what counts as lifted, in LU: by the note's lane, and over the song's
+        // median (opinion)
+        const LIFTED_LU: f64 = 3.0;
+        // the share of the blocks that may be, between what the mix the owner
+        // heard cleared of it reads and what any reads with a lane out of its
+        // place (the PR that added this holds the readings)
+        const MOST: f64 = 0.001;
+        // with the bass's fundamentals in, the mix they heard it in reads steady
+        let level = |x: &[f32]| momentary_lufs(&bandpass(x, 100.0, 20_000.0));
         let night = Controls::default().with_daylight(0.0);
-        // the comp is silent in the empty room, and the lead least covered
-        let [empty, moderate, _] = TIER_INTENSITIES;
-        let (mut lifted, mut windows) = (0, 0);
-        for (seed, room) in (0..SONGS).flat_map(|seed| [(seed, empty), (seed, moderate)]) {
-            let mut stems = Stems::default();
-            stems.render(
-                &mut Performance::new(seed, night.with_intensity(room)),
-                &mut vec![Frame::default(); 80 * sr],
-            );
-            // past the intro, which the comp may sit out
-            let from = 20 * sr;
-            let mut mix = stems.plate()[from..].to_vec();
-            for stem in stems.lanes() {
-                for (sum, x) in mix.iter_mut().zip(&stem[from..]) {
-                    *sum += x;
+        let (mut lifted, mut blocks) = (0, 0);
+        for controls in TIER_INTENSITIES.map(|intensity| night.with_intensity(intensity)) {
+            for seed in 0..SONGS {
+                let body = bar_frames(seed, 0, controls)[song_form(seed, 0, controls).intro()];
+                let mut out = vec![Frame::default(); body + BODY_S * SAMPLE_RATE as usize];
+                let mut stems = Stems::default();
+                stems.render(&mut Performance::new(seed, controls), &mut out);
+                let mix = fold(&out[body..]);
+                let mix_level = level(&mix);
+                let over = median(mix_level.clone()) + LIFTED_LU;
+                blocks += mix_level.len();
+                for lane in [Lane::Comp, Lane::Sparkle] {
+                    let stem = &stems.lanes()[lane as usize][body..];
+                    let rest: Vec<f32> = mix.iter().zip(stem).map(|(m, x)| m - x).collect();
+                    lifted += (mix_level.iter().zip(level(&rest)))
+                        .filter(|&(&mix, rest)| mix >= over && mix - rest >= LIFTED_LU)
+                        .count();
                 }
             }
-            let level = levels(&mix);
-            let over = median(level.clone()) + LIFTED_DB;
-            for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
-                if !matches!(lane, Lane::Comp | Lane::Sparkle) {
-                    continue;
-                }
-                let rest: Vec<f32> = mix.iter().zip(&stem[from..]).map(|(m, x)| m - x).collect();
-                lifted += (level.iter().zip(levels(&rest)))
-                    .filter(|&(&mix, rest)| mix >= over && mix - rest >= LIFTED_DB)
-                    .count();
-            }
-            windows += level.len();
         }
-        let share = lifted as f64 / windows as f64;
         assert!(
-            share <= MOST,
-            "a note lifts sleep's mix in {:.2}% of windows",
-            100.0 * share
+            lifted as f64 <= MOST * blocks as f64,
+            "a note lifts sleep's mix in {lifted} of {blocks} blocks: a lane turned up, or one that covers it turned down"
         );
     }
 

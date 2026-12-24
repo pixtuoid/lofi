@@ -335,7 +335,7 @@ pub(crate) static SLEEP: Style = Style {
             cutoff_hz: 2000.0,
             gains: Gains {
                 // back with the pad, as the lead is: each covers the others'
-                // notes (`no_note_lifts_sleeps_mix`)
+                // notes (`sleeps_notes_seldom_lift_its_mix`)
                 out: 0.5652,
                 ..COMP.gains
             },
