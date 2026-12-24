@@ -234,10 +234,10 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+    use crate::compose::ANTICIPATION_S;
     use crate::compose::song::tests::SONG;
     use crate::dsp::bandpass;
     use crate::stream::plate;
-    use crate::stream::schedule::ANTICIPATION_S;
     use crate::synth::AUDIBLE_STEP_DB;
 
     /// A writer hears the song they write to by its seed.
