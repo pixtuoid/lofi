@@ -311,15 +311,6 @@ impl Score {
         self.tonic_pc
     }
 
-    /// This score with its drums gone: what a room whose drums don't sound
-    /// plays, so no lane ducks under a kick nobody hears.
-    pub(crate) fn unbeaten(&self) -> Self {
-        Self {
-            drums: Vec::new(),
-            ..self.clone()
-        }
-    }
-
     /// Every kick's time in the loop, in order.
     #[cfg(test)]
     pub(super) fn kicks(&self) -> impl Iterator<Item = f32> {
@@ -463,6 +454,7 @@ impl Spread {
     }
 
     /// The draw's top end.
+    #[cfg(test)]
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
     }
@@ -1098,8 +1090,7 @@ impl KeysPart {
 }
 
 /// Compose one full take from a seed — deterministic, no clock and no I/O.
-/// A [`Performance`](crate::Performance) plays it;
-/// [`render_lane`](super::synth::render_lane) renders one lane whole.
+/// A [`Performance`](crate::Performance) plays it.
 pub(crate) fn compose(style: &'static Style, seed: u64) -> Score {
     composed(style, seed).0
 }

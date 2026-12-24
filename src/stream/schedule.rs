@@ -20,9 +20,7 @@ use crate::compose::{
 use crate::compose::{Lane, kicks};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
 use crate::style::{HIPHOP, SLEEP, Style};
-use crate::synth::{
-    CRACKLE_POPS_PER_SEC, Part, WowFlutter, bar_onset, crackle_pop, part, samples_at,
-};
+use crate::synth::{Part, WowFlutter, bar_onset, crackle_pop, part, samples_at};
 
 /// How long before its bar line a bar latches the controls asked for: the
 /// composer's earliest anticipation, a downbeat hat's half of
@@ -129,7 +127,7 @@ pub(crate) fn lane_and_return(
 }
 
 /// The frame bar `k` of the endless tiling of a loop `loop_len` long starts
-/// on: each loop's bars where `render_lane` places them, loop after loop.
+/// on: each loop's bars, loop after loop.
 fn tiled(k: usize, bar_s: f32, loop_len: usize, sr: u32) -> usize {
     (k / GEN_LOOP_BARS) * loop_len + bar_onset(k % GEN_LOOP_BARS, bar_s, sr)
 }
@@ -601,8 +599,8 @@ impl Song {
         let cues = Lane::ALL.map(|lane| Cues::new(&score, &form, lane, &window, noise.fork(), sr));
         // forked after every lane's, so it moves none of their draws
         let crackle = Crackle::new(noise.fork(), sr);
-        // where the whole-lane lanes duck, rounded as they round them: under
-        // each kick the form strikes, since the duck is the groove's
+        // the lanes duck under each kick the form strikes, since the duck is
+        // the groove's
         let onsets: Vec<usize> = (kicks(&score.drums).into_iter())
             .map(|at| samples_at(at, sr))
             .collect();
@@ -940,6 +938,9 @@ impl Cues {
     }
 }
 
+/// How often the vinyl's crackle pops a second, on average.
+const CRACKLE_POPS_PER_SEC: f32 = 0.18;
+
 /// The texture's vinyl crackle over one song: pops at Poisson times, drawn
 /// from a stream of their own, so when a step strikes a pop moves no other
 /// draw.
@@ -981,8 +982,7 @@ impl Crackle {
 struct Ring(VecDeque<f32>);
 
 impl Ring {
-    /// Mixes `snippet` in at `gain`, `offset` frames on, as `render_lane`
-    /// places a note.
+    /// Mixes `snippet` in at `gain`, `offset` frames on.
     fn add(&mut self, offset: usize, snippet: &[f32], gain: f32) {
         let end = offset + snippet.len();
         if self.0.len() < end {
@@ -1004,7 +1004,7 @@ impl Ring {
     }
 }
 
-/// Every lane at full level, as `render_lane` renders it.
+/// Every lane at full level.
 #[cfg(test)]
 pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
 
@@ -1043,9 +1043,10 @@ mod tests {
 
     use super::*;
     use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
+    use crate::stream::lanes::SIDECHAIN_ATTACK_S;
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
-    use crate::synth::{AUDIBLE_STEP_DB, SIDECHAIN_ATTACK_S, render_lane};
+    use crate::synth::AUDIBLE_STEP_DB;
 
     /// Song `k` of `seed`'s run under `c` at `sr`, playing [`Form::plain`].
     fn plain_song(seed: u64, k: u64, c: Controls, sr: u32) -> Song {
@@ -2521,31 +2522,6 @@ mod tests {
         assert!(
             (got - LEVEL_DB).abs() < AUDIBLE_STEP_DB,
             "an hour's pops play at {got:.2} dB, for {LEVEL_DB}"
-        );
-    }
-
-    /// The stream's crackle and the whole lane's draw pops of their own, a few a
-    /// phrase, so they are as loud only over many: an hour of each, the whole
-    /// lane's over songs whose loops differ in length.
-    #[test]
-    fn the_crackle_plays_at_its_whole_lane_level() {
-        let secs = 3600.0;
-        let energy = |buf: &[f32]| buf.iter().map(|&v| f64::from(v).powi(2)).sum::<f64>();
-        let stream = energy(&crackle_over(secs, SAMPLE_RATE).1) / f64::from(secs);
-        let (mut whole, mut played) = (0.0, 0.0);
-        for seed in 0.. {
-            if played >= secs {
-                break;
-            }
-            let score = compose(&HIPHOP, seed);
-            let mut noise = NoiseStream::new(seed);
-            whole += energy(&render_lane(&score, Lane::Texture, &mut noise));
-            played += score.loop_secs();
-        }
-        let off = 10.0 * (stream / (whole / f64::from(played))).log10();
-        assert!(
-            off.abs() < AUDIBLE_STEP_DB,
-            "the stream's crackle plays {off:+.2} dB off"
         );
     }
 

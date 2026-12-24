@@ -1,15 +1,12 @@
 //! What both listening tools select and play: a batch of takes, each the first
-//! song of a seed's run, heard at one of pixtuoid's office tiers through either
-//! engine.
+//! song of a seed's run, heard at one of pixtuoid's office tiers.
 
 use std::f64::consts::PI;
 use std::ops::Range;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Command, FromArgMatches, ValueEnum};
-use pixtuoid_lofi::audition::{
-    self, Lane, STYLES, Score, TIER_INTENSITIES, lane_gain, render_lane,
-};
+use pixtuoid_lofi::audition::{self, Lane, STYLES, Score, Stems, TIER_INTENSITIES};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
@@ -35,21 +32,6 @@ impl Tier {
             Tier::Busy => busy,
         }
     }
-}
-
-/// Which engine renders a take. Both play the same score for as long, the
-/// whole-lane engine its loop unarranged, so a batch from each is a blind A/B
-/// of the stream and its song's form against the bare loop.
-#[derive(Clone, Copy, Debug, Default, PartialEq, ValueEnum)]
-pub enum Engine {
-    /// The lanes rendered whole as one loop each, then looped and mixed as long
-    /// as the song.
-    #[value(name = "whole")]
-    WholeLane,
-    /// A `Performance`, which is what lofi ships, so a sound change is heard
-    /// as its listeners will hear it.
-    #[default]
-    Stream,
 }
 
 /// A batch `--batch` names, which picks its own styles, tiers and seeds.
@@ -194,19 +176,14 @@ fn working_room(start: u64) -> Tier {
 /// listener can judge, which no closed-form test pins.
 const JUDGE_SWEEPS: [Sweep; 2] = [Sweep::Twilight, Sweep::Rain];
 
-/// The lanes' noise seed: any fixed value, so a take renders alike on every run
-/// and a base and a candidate render differ only by their change.
-const LANE_SEED: u64 = 9;
-
 /// The loudest gated level at which every lane's solo take, both styles and
 /// the seeds `lofi_measure --pins` reads it over, keeps its peak under full
 /// scale, rounded down.
-pub const SOLO_SAFE_LUFS: f64 = -28.3;
+pub const SOLO_SAFE_LUFS: f64 = -33.0;
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
-/// from a stream or a loop, it starts and ends mid-waveform, and the click
-/// there differs by engine, so it could tell a blind A/B's sides apart. The
-/// length is opinion.
+/// from a run that plays on, it ends mid-waveform, and a click there could
+/// tell a blind A/B's sides apart. The length is opinion.
 const EDGE_FADE_S: f64 = 0.01;
 
 /// `value` as its flag spells it, which its takes' names carry too.
@@ -232,12 +209,9 @@ pub fn index_in<const N: usize>(names: [&'static str; N]) -> impl TypedValuePars
 
 /// The takes a run selects: `--seeds` seeds from `--start`, each `--songs`
 /// songs from the run's first, of one `--style` heard at `--tier` or under a
-/// `--sweep`, through `--engine`; or the `--batch` named.
+/// `--sweep`; or the `--batch` named.
 #[derive(Args, Clone, Copy, Debug)]
 pub struct Batch {
-    /// What renders each take
-    #[arg(long, value_enum, default_value_t)]
-    pub engine: Engine,
     /// The style each take plays
     #[arg(long, default_value = STYLES[0].0, value_parser = index_in(STYLES.map(|(name, _)| name)))]
     style: usize,
@@ -286,7 +260,7 @@ impl Batch {
     }
 
     /// The batches the run plays: one per start of its sweep, each of its
-    /// named batch's, or this one, through its engine.
+    /// named batch's, or this one.
     pub fn runs(&self) -> Vec<Batch> {
         if let Some(sweep) = self.sweep {
             return (0..sweep.starts().len())
@@ -441,8 +415,7 @@ impl Batch {
         (self.songs.or(self.sweep.map(Sweep::songs))).unwrap_or(1)
     }
 
-    /// The score of `seed`'s take's first song, the run's first, whichever
-    /// engine renders it.
+    /// The score of `seed`'s take's first song, the run's first.
     pub fn score(&self, seed: u64) -> Score {
         audition::song_score(seed, 0, self.controls())
     }
@@ -486,17 +459,18 @@ impl Batch {
     /// `seed`'s take as a `Performance` plays it, each call made at its
     /// frame.
     pub fn perform(&self, seed: u64) -> Vec<Frame> {
-        self.perform_with(seed, |performance, out| performance.render(out))
+        self.play(seed, &self.timeline(seed), |performance, out| {
+            performance.render(out);
+        })
     }
 
-    /// [`perform`](Self::perform), each stretch between its calls played by
-    /// `render`.
-    pub fn perform_with(
-        &self,
-        seed: u64,
-        render: impl FnMut(&mut Performance, &mut [Frame]),
-    ) -> Vec<Frame> {
-        self.play(seed, &self.timeline(seed), render)
+    /// The stems of `seed`'s take, as [`perform`](Self::perform) plays it.
+    pub fn stems(&self, seed: u64) -> Stems {
+        let mut stems = Stems::default();
+        self.play(seed, &self.timeline(seed), |performance, out| {
+            stems.render(performance, out);
+        });
+        stems
     }
 
     /// `seed`'s `timeline` as a `Performance` plays it, each stretch between
@@ -519,97 +493,18 @@ impl Batch {
         frames
     }
 
-    /// `seed`'s take through the whole-lane engine: each song of its
-    /// [`timeline`](Self::timeline) rendered whole under the controls its
-    /// first bar latches, and mixed at `gains` of them, so it lasts as long
-    /// as the take a `Performance` plays.
-    pub fn whole(
-        &self,
-        seed: u64,
-        gains: impl Fn(Controls) -> [f32; Lane::ALL.len()],
-    ) -> Vec<WholeSong> {
-        (0..)
-            .zip(self.timeline(seed).songs)
-            .map(|(k, (controls, len))| WholeSong {
-                beds: render_take(&heard_score(seed, k, controls)),
-                gains: gains(controls),
-                len,
-            })
-            .collect()
-    }
-
     /// `seed`'s take as `lofi_audition` writes it before it levels it, faded
-    /// at its edges: the mix, or with `solo` that lane alone, which only the
-    /// whole-lane engine renders.
-    pub fn take(&self, seed: u64, solo: Option<Lane>) -> Vec<Frame> {
-        let mut take = match self.engine {
-            Engine::WholeLane => {
-                let gains = |controls| match solo {
-                    Some(lane) => Lane::ALL.map(|l| f32::from(u8::from(l == lane))),
-                    None => lane_gains(controls),
-                };
-                (self.whole(seed, gains).into_iter())
-                    .flat_map(|song| song.mix())
-                    .map(|x| [x; 2])
-                    .collect()
-            }
-            Engine::Stream => self.perform(seed),
-        };
-        fade_edges(&mut take);
-        take
-    }
-}
-
-/// One song of a whole-lane take.
-#[derive(Debug)]
-pub struct WholeSong {
-    /// Each lane rendered whole, in [`Lane::ALL`] order.
-    pub beds: [Vec<f32>; Lane::ALL.len()],
-    /// Each lane's gain in the mix, and the song's length in frames.
-    gains: [f32; Lane::ALL.len()],
-    len: usize,
-}
-
-impl WholeSong {
-    /// Each lane's loop, repeated over the song, at its gain and
-    /// [`Performance::MASTER_GAIN`]: the stage where the engine's own mix
-    /// meets its ceiling, and the stems the mix sums.
-    pub fn stems(&self) -> [Vec<f32>; Lane::ALL.len()] {
-        std::array::from_fn(|i| {
-            let (bed, gain) = (
-                &self.beds[i],
-                self.gains[i] * Performance::MASTER_GAIN as f32,
-            );
-            (0..self.len).map(|n| bed[n % bed.len()] * gain).collect()
-        })
+    /// at its edges.
+    pub fn take(&self, seed: u64) -> Vec<Frame> {
+        faded(self.perform(seed))
     }
 
-    /// The song's mix: its stems summed in [`Lane::ALL`] order.
-    pub fn mix(&self) -> Vec<f32> {
-        let mut mix = vec![0.0f32; self.len];
-        for stem in self.stems() {
-            for (slot, x) in mix.iter_mut().zip(stem) {
-                *slot += x;
-            }
-        }
-        mix
-    }
-}
-
-/// Each lane's gain under `controls`, in [`Lane::ALL`] order: lofi's, at the
-/// intensity a `Performance` mixes it at.
-pub fn lane_gains(controls: Controls) -> [f32; Lane::ALL.len()] {
-    Lane::ALL.map(|lane| lane_gain(lane, controls.intensity))
-}
-
-/// Song `k` of `seed`'s run as `controls` hear it: with no drums sounding, no
-/// kick for a lane to duck under, as a stream song has none.
-fn heard_score(seed: u64, k: u64, controls: Controls) -> Score {
-    let score = audition::song_score(seed, k, controls);
-    if lane_gain(Lane::Drums, controls.intensity) > 0.0 {
-        score
-    } else {
-        audition::unbeaten(&score)
+    /// Each lane of `seed`'s take alone, in [`Lane::ALL`] order, as
+    /// `lofi_audition --solo` writes it before it levels it: its stem, dry and
+    /// centred, faded as the take is.
+    pub fn solos(&self, seed: u64) -> [Vec<Frame>; Lane::ALL.len()] {
+        (self.stems(seed).lanes().each_ref())
+            .map(|stem| faded(stem.iter().map(|&x| [x; 2]).collect()))
     }
 }
 
@@ -624,7 +519,7 @@ pub fn comp_names(score: &Score) -> String {
 }
 
 /// `take` faded in from silence and out to it over [`EDGE_FADE_S`].
-fn fade_edges(take: &mut [Frame]) {
+fn faded(mut take: Vec<Frame>) -> Vec<Frame> {
     let n = (EDGE_FADE_S * f64::from(SAMPLE_RATE)) as usize;
     let last = take.len() - 1;
     for i in 0..n {
@@ -633,13 +528,7 @@ fn fade_edges(take: &mut [Frame]) {
             take[at] = take[at].map(|v| v * w);
         }
     }
-}
-
-/// Every lane of `score` in [`Lane::ALL`] order, each drawing its own fork of
-/// [`LANE_SEED`]'s noise, as a stream song's lanes do.
-fn render_take(score: &Score) -> [Vec<f32>; Lane::ALL.len()] {
-    let mut noise = audition::lane_noise(LANE_SEED);
-    std::array::from_fn(|i| render_lane(score, Lane::ALL[i], &mut noise[i]))
+    take
 }
 
 #[cfg(test)]
@@ -647,72 +536,6 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-
-    /// Inverted, a take would duck under kicks nobody hears, and lose the ones
-    /// a room does.
-    #[test]
-    fn a_room_hears_its_drums_only_while_they_sound() {
-        for (tier, drums_sound) in [(Tier::Empty, false), (Tier::Moderate, true)] {
-            let batch = Batch {
-                tier,
-                ..parsed(&[])
-            };
-            let controls = batch.controls();
-            let score = audition::song_score(0, 0, controls);
-            let expected = if drums_sound {
-                score
-            } else {
-                audition::unbeaten(&score)
-            };
-            assert_eq!(heard_score(0, 0, controls), expected, "{tier:?}");
-        }
-    }
-
-    /// A room whose drums don't sound ducks no lane, as a stream song's
-    /// doesn't: its take renders the score with no drums, by day and by night.
-    #[test]
-    fn a_whole_take_with_no_beat_ducks_no_lane() {
-        let pad = Lane::Pad as usize;
-        for style in 0..STYLES.len() {
-            let batch = Batch {
-                style,
-                tier: Tier::Empty,
-                ..parsed(&[])
-            };
-            let seed = 0;
-            let song = batch.whole(seed, lane_gains).remove(0);
-            let (controls, _) = batch.timeline(seed).songs[0];
-            let score = audition::song_score(seed, 0, controls);
-            assert!(
-                song.beds == render_take(&audition::unbeaten(&score)),
-                "style {style}: the take isn't the unbeaten score"
-            );
-            assert!(
-                song.beds[pad] != render_take(&score)[pad],
-                "style {style}: the pad would duck no differently under the drums"
-            );
-        }
-    }
-
-    /// The texture draws its own fork whatever the lanes before it draw: on
-    /// one stream for every lane, its pops would follow theirs.
-    #[test]
-    fn a_takes_texture_draws_from_its_own_fork() {
-        let texture = Lane::ALL
-            .iter()
-            .position(|&lane| lane == Lane::Texture)
-            .expect("a texture lane");
-        let score = audition::song_score(0, 0, pixtuoid_lofi::Controls::default());
-        let alone = render_lane(
-            &score,
-            Lane::Texture,
-            &mut audition::lane_noise(LANE_SEED)[texture],
-        );
-        assert!(
-            render_take(&score)[texture] == alone,
-            "the take's texture drew another lane's noise"
-        );
-    }
 
     /// The batch `flags` select.
     fn parsed(flags: &[&str]) -> Batch {
@@ -942,7 +765,6 @@ mod tests {
                 assert!(Batch::from_flags(&order).is_err(), "{order:?} parsed");
             }
         }
-        parsed(&["--batch", "judge", "--engine", "whole"]);
         parsed(&[
             "--sweep", "dusk", "--seeds", "3", "--start", "2", "--songs", "4",
         ]);

@@ -1,7 +1,7 @@
-//! Each lane's chain for one song: the whole-lane recipe (`synth`'s lane
-//! recipes, `lofi_post`, `master` and `brighten`) over causal filters. A
-//! song's chains start at rest on its first frame, so how it sounds never
-//! depends on the songs before it.
+//! Each lane's chain for one song: its recipe from `synth`, then the tape and
+//! the tilt every musical lane shares, over causal filters. A song's chains
+//! start at rest on its first frame, so how it sounds never depends on the
+//! songs before it.
 
 use std::ops::Range;
 
@@ -13,14 +13,47 @@ use crate::compose::{Chair, Lane, Score};
 use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use crate::dsp::gain_of_db;
 use crate::dsp::onepole::Tilt;
-use crate::synth::{
-    DRIVE, Gains, HEAD_BUMP_HZ, HEAD_BUMP_MIX, PadTone, Part, ROLLOFF_HZ, SIDECHAIN_ATTACK_S,
-    SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT, WowFlutter, part, samples_at,
-    sidechain_gain, sidechained,
-};
+use crate::synth::{DRIVE, Gains, PadTone, Part, WowFlutter, part, samples_at};
 
-/// The order of each slope that stands in for a whole-lane brickwall.
+/// The order of a lane's tone and of the tape's rolloff: 24 dB an octave.
 const ORDER: usize = 4;
+
+/// The tape's head bump: the band it lifts, low enough to catch the bass
+/// fundamentals (`.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md`
+/// §4), and how much of that band adds back.
+const HEAD_BUMP_HZ: (f32, f32) = (60.0, 120.0);
+const HEAD_BUMP_MIX: f32 = 0.35;
+
+/// Where the tape's top rolls off.
+pub(crate) const ROLLOFF_HZ: f32 = 6500.0;
+
+/// The bright master's one-pole tilt shelf, on every lane: its corner, and how
+/// far above it the top lifts, which [`rain::lift`] moves.
+const TILT_HZ: f32 = 1200.0;
+pub(super) const TILT_LIFT: f32 = 0.8;
+
+/// The sidechain every lane but the drums and the crackle sits under: what
+/// Lofi Girl's stems do around a kick (LOFI-BIBLE.md §2, measured in the commit
+/// that set these). Its attack keeps a held chord from clicking.
+const SIDECHAIN_DB: f32 = -6.0;
+pub(crate) const SIDECHAIN_ATTACK_S: f32 = 0.01;
+const SIDECHAIN_RELEASE_S: f32 = 0.19;
+
+/// Whether `lane` plays under the kicks' sidechain.
+fn sidechained(lane: Lane) -> bool {
+    matches!(lane, Lane::Pad | Lane::Sparkle | Lane::Comp | Lane::Bass)
+}
+
+/// A lane's gain `since` samples into a duck to `floor`.
+fn sidechain_gain(since: usize, floor: f64, attack: usize, release: usize) -> f64 {
+    if since < attack {
+        1.0 - (1.0 - floor) * since as f64 / attack as f64
+    } else if since < attack + release {
+        floor + (1.0 - floor) * (since - attack) as f64 / release as f64
+    } else {
+        1.0
+    }
+}
 
 /// How often, in frames from the song's first, a grading lane recomputes its
 /// tone's coefficients and its drive: each step moves the corner a small
@@ -53,10 +86,9 @@ pub(crate) enum Chain {
 }
 
 impl Chain {
-    /// `lane`'s chain in a song of `score`'s at `sr`, picked by its [`part`]
-    /// as `render_lane` picks its whole-lane core, at the gains its part
-    /// names, playing under `automation` from its first frame; the sidechained
-    /// lanes duck under each onset in `kicks`.
+    /// `lane`'s chain in a song of `score`'s at `sr`, picked by its [`part`],
+    /// at the gains its part names, playing under `automation` from its first
+    /// frame; the sidechained lanes duck under each onset in `kicks`.
     pub(crate) fn new(
         score: &Score,
         lane: Lane,
@@ -393,8 +425,8 @@ impl Grade {
     }
 }
 
-/// A musical lane's chain: its own low-pass, then `lofi_post`'s tape, then
-/// the tilt.
+/// A musical lane's chain: its own low-pass, then the tape's drive, head bump
+/// and rolloff, then the tilt.
 #[derive(Debug)]
 pub(crate) struct Tape {
     tone: Lowpass,
@@ -575,7 +607,7 @@ impl Duck {
     }
 
     /// The gain on frame `n`: each sounded kick's dip, multiplied where they
-    /// overlap, as the whole-lane lanes duck.
+    /// overlap.
     pub(crate) fn gain(&mut self, n: usize) -> f64 {
         let span = self.attack + self.release;
         while self
@@ -614,24 +646,9 @@ mod tests {
         out: 1.0,
     };
 
-    /// A tape's wow and flutter, for a chain outside a song: on another seed
-    /// than `lofi_post`'s, so a tape that bends by that wow, not its own, fails.
+    /// A tape's wow and flutter, for a chain outside a song.
     fn wow_flutter() -> WowFlutter {
         WowFlutter::new(&mut NoiseStream::new(1))
-    }
-
-    /// `run`'s next `frames` frames, each lane's apart.
-    fn lanes(run: &mut Schedule, frames: usize) -> Vec<Vec<f32>> {
-        let mut out = vec![Vec::with_capacity(frames); Lane::ALL.len()];
-        let mut left = frames;
-        while left > 0 {
-            let n = left.min(BLOCK);
-            for (lane, sum) in out.iter_mut().zip(run.play(n)) {
-                lane.extend(sum.iter().map(|&v| v as f32));
-            }
-            left -= n;
-        }
-        out
     }
 
     #[test]
@@ -943,7 +960,7 @@ mod tests {
     }
 
     /// Taken before the tape instead, `out` moves no lane by as much as
-    /// `every_lane_plays_at_its_whole_lane_level` lets it.
+    /// `a_voice_sounds_its_note_at_its_level` lets it.
     #[test]
     fn a_tapes_out_gain_moves_its_level_alone() {
         let sr = SAMPLE_RATE;
@@ -1224,45 +1241,21 @@ mod tests {
         }
     }
 
-    /// A song's stream and its whole-lane render play one recipe, so each
-    /// lane's first phrase, which no earlier one rings into, reads as loud as
-    /// its whole loop.
     #[test]
-    fn every_lane_plays_at_its_whole_lane_level() {
-        // opinion: causal filters in place of brickwalls move a phrase by
-        // less, a bass's the most, at the head bump's edges, and the pad's and
-        // comp's gains missed or taken twice move theirs by more
-        const TOLERANCE_LU: f64 = 1.5;
-        let sr = SAMPLE_RATE;
-        let mut off = Vec::new();
-        for style in crate::style::STYLES {
-            for seed in 0..6 {
-                let mut run = Schedule::plain(seed, 0, sr);
-                run.start_song_at(controls_of(style), UNITY);
-                let score = run.playing().expect("a song plays").clone();
-                let phrase = samples_at(score.phrase_secs(), sr);
-                for (lane, stream) in Lane::ALL.into_iter().zip(lanes(&mut run, phrase)) {
-                    // a few pops, which each engine draws for itself
-                    // (`the_crackle_plays_at_its_whole_lane_level`)
-                    if lane == Lane::Texture {
-                        continue;
-                    }
-                    let mut noise = NoiseStream::new(seed);
-                    let whole = crate::synth::render_lane(&score, lane, &mut noise);
-                    let [stream, whole] =
-                        [stream, whole].map(|b| crate::audition::gated_lufs(&[&b], sr));
-                    // a silent phrase reads −∞ and a broken one NaN, neither of
-                    // which a bound alone fails
-                    let gap = (stream - whole).abs();
-                    if !gap.is_finite() || gap > TOLERANCE_LU {
-                        off.push(format!(
-                            "{style:?} seed {seed} {lane:?}: {stream:.2} for {whole:.2}"
-                        ));
-                    }
-                }
-            }
-        }
-        assert!(off.is_empty(), "lanes off their whole-lane level: {off:#?}");
+    fn a_sidechain_falls_to_its_floor_and_comes_back_whole() {
+        let (floor, attack, release) = (0.5, 10, 100);
+        assert_eq!(sidechain_gain(0, floor, attack, release), 1.0);
+        assert_eq!(sidechain_gain(attack / 2, floor, attack, release), 0.75);
+        assert_eq!(sidechain_gain(attack, floor, attack, release), floor);
+        assert_eq!(
+            sidechain_gain(attack + release / 2, floor, attack, release),
+            0.75
+        );
+        assert_eq!(
+            sidechain_gain(attack + release, floor, attack, release),
+            1.0
+        );
+        assert_eq!(sidechain_gain(0, floor, 0, release), floor);
     }
 
     /// The lead sounds over the pad it sings over, the kick holds the drums'

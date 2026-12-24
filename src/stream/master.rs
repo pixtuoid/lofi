@@ -42,7 +42,7 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
 
 /// `lane`'s gain at `intensity`: its tier's at each of
 /// [`TIER_INTENSITIES`], linear between them, which is opinion.
-pub fn lane_gain(lane: Lane, intensity: f32) -> f32 {
+pub(crate) fn lane_gain(lane: Lane, intensity: f32) -> f32 {
     let gains = tier_gains(lane);
     let k = usize::from(intensity >= TIER_INTENSITIES[1]);
     let (lo, hi) = (TIER_INTENSITIES[k], TIER_INTENSITIES[k + 1]);

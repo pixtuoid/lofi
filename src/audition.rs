@@ -1,4 +1,4 @@
-//! Score access and per-lane renders for lofi's own tools (`tools/`, `bench/`
+//! Score access and per-lane stems for lofi's own tools (`tools/`, `bench/`
 //! and `examples/`) to solo, mute and measure. Not a contract: any release may
 //! change it.
 
@@ -13,10 +13,10 @@ pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
-pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
+pub use crate::stream::master::TIER_INTENSITIES;
 pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{bar_frames, song_form, song_score};
-pub use crate::synth::{render_lane, samples_at};
+pub use crate::synth::samples_at;
 
 use crate::style::{HIPHOP, SLEEP};
 
@@ -24,22 +24,9 @@ use crate::style::{HIPHOP, SLEEP};
 /// that plays it.
 pub const STYLES: [(&str, f32); 2] = [(HIPHOP.name, 1.0), (SLEEP.name, 0.0)];
 
-/// Each lane's noise for a whole-lane take seeded at `seed`: one fork of the
-/// seed's stream a lane, in [`Lane::ALL`] order, as a stream song gives each
-/// lane's cues one, so what one lane draws moves no other lane's draws.
-pub fn lane_noise(seed: u64) -> [crate::dsp::NoiseStream; Lane::ALL.len()] {
-    let mut noise = crate::dsp::NoiseStream::new(seed);
-    Lane::ALL.map(|_| noise.fork())
-}
-
 /// `db` decibels as an amplitude gain, as the engine converts them.
 pub fn gain_of_db(db: f64) -> f64 {
     crate::dsp::gain_of_db(db)
-}
-
-/// `score` as a room whose drums don't sound plays it.
-pub fn unbeaten(score: &Score) -> Score {
-    score.unbeaten()
 }
 
 use crate::dsp::SAMPLE_RATE;
@@ -227,17 +214,6 @@ mod tests {
     fn the_tools_name_every_style() {
         let named = STYLES.map(|(name, _)| name);
         assert_eq!(named, crate::style::STYLES.map(|style| style.name));
-    }
-
-    #[test]
-    fn every_lane_draws_its_own_noise() {
-        let firsts: Vec<f32> = lane_noise(9).iter_mut().map(|noise| noise.unit()).collect();
-        for (i, a) in firsts.iter().enumerate() {
-            assert!(
-                firsts[i + 1..].iter().all(|b| a != b),
-                "two lanes share a stream: {firsts:?}"
-            );
-        }
     }
 
     #[test]

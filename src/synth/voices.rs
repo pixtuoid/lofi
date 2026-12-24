@@ -1,15 +1,14 @@
 //! The note and hit voices.
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
-use crate::compose::{DrumKind, Instrument, Kit};
+use crate::compose::{DrumKind, Instrument, Kit, Spread};
 use crate::dsp::biquad::butter_lowpass;
 use crate::dsp::{
     NoiseStream, SAMPLE_RATE, bandpass_at, gain_of_db, soft_bandpass_at, white_noise_gain,
 };
 
 /// An electric piano's three partials: each one's fall rate; the 3rd's weight
-/// and its ratio to the note, slightly sharp of a harmonic. The 2nd's weight is
-/// the caller's `h2`.
+/// and its ratio to the note, slightly sharp of a harmonic.
 const EP_RATE: f32 = 5.5;
 const EP_H2_RATE: f32 = 9.0;
 const EP_H3_LEVEL: f32 = 0.12;
@@ -20,10 +19,10 @@ const EP_H3_RATE: f32 = 14.0;
 const EP_VEL_H2_BASE: f32 = 0.18;
 const EP_VEL_H2_GAIN: f32 = 0.45;
 
-/// One soft electric-piano note; `h2` is the 2nd-harmonic weight — the one axis
-/// Phase 0's anchor EP, which fixes it, and the EP that ships, which keys it to
-/// the velocity, differ on.
-pub(super) fn ep_pluck_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> Vec<f32> {
+/// One soft electric-piano note, its 2nd harmonic keyed to the velocity: the
+/// Rhodes' "bell vs bark".
+pub(super) fn ep_pluck_vel(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+    let h2 = EP_VEL_H2_BASE + EP_VEL_H2_GAIN * vel * vel;
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let tau = std::f32::consts::TAU;
@@ -289,18 +288,6 @@ const OPEN_HAT: Drum = Drum {
     },
     ..HAT
 };
-
-/// The velocity-keyed 2nd-harmonic EP voice (the Rhodes "bell vs bark"), shared
-/// by the night events AND the day takes' sparkle/comp.
-pub(super) fn ep_pluck_vel(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
-    ep_pluck_h2(
-        midi,
-        dur_s,
-        vel,
-        EP_VEL_H2_BASE + EP_VEL_H2_GAIN * vel * vel,
-        sr,
-    )
-}
 
 /// The plucked string's 2nd harmonic: its weight at rest and what velocity adds.
 const PLUCK_H2_BASE: f32 = 0.30;
@@ -945,6 +932,24 @@ pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, kit: &Kit, sr: u32
     }
 }
 
+/// What each pop draws its length and its level from, and how fast its noise
+/// falls, a second.
+const POP_S: Spread = Spread::between(0.003, 0.007);
+const POP_LEVEL: Spread = Spread::between(0.056, 0.168);
+const POP_DECAY: f32 = 800.0;
+
+/// One vinyl-crackle pop at `sr`, at its level.
+pub(crate) fn crackle_pop(rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
+    let len = samples_at(POP_S.draw(rng), sr);
+    let white = white_noise_gain(sr);
+    let mut pop: Vec<f32> = (0..len)
+        .map(|i| rng.norm() * white * (-(i as f32 / sr as f32) * POP_DECAY).exp())
+        .collect();
+    let level = POP_LEVEL.draw(rng);
+    pop.iter_mut().for_each(|v| *v *= level);
+    pop
+}
+
 impl Instrument {
     /// The voice fn that sounds the instrument's notes.
     pub(super) fn voice(self) -> NoteVoice {
@@ -963,7 +968,8 @@ impl Instrument {
 mod tests {
     use super::*;
     use crate::dsp::{hann, power};
-    use crate::synth::{AUDIBLE_STEP_DB, ROLLOFF_HZ, n_samples, onset};
+    use crate::stream::lanes::ROLLOFF_HZ;
+    use crate::synth::{AUDIBLE_STEP_DB, onset};
 
     /// A guitar's low open string.
     const E2: u8 = 40;
@@ -1542,7 +1548,7 @@ mod tests {
             let buf = voice(72, 2.0, 0.5, SAMPLE_RATE);
             assert_eq!(
                 buf.len(),
-                n_samples(2.0),
+                samples_at(2.0, SAMPLE_RATE),
                 "{instrument:?}: wrong note length"
             );
             assert!(

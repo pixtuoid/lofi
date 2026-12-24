@@ -1,6 +1,7 @@
 //! The frozen takes' fingerprints, whose pins prove the stream still renders
 //! the ratified sound, the drums' rows the kit that replaced the ratified one.
 
+use super::lanes::ROLLOFF_HZ;
 use super::schedule::lane_alone;
 use crate::compose::{
     BEATS_PER_BAR, Comp, DrumKind, HeldChord, Hit, Instrument, Kit, Lane, Note, Score, compose,
@@ -8,7 +9,7 @@ use crate::compose::{
 use crate::dsp::{SAMPLE_RATE, band_energy_share, centroid_hz};
 use crate::score::{self, DAY2, DAY3, DayTake};
 use crate::style::{HIPHOP, SLEEP, Style};
-use crate::synth::{ROLLOFF_HZ, samples_at};
+use crate::synth::samples_at;
 
 /// A take as the score of a `style` song: `chords` a bar each, its lead and
 /// its comp both on the electric piano, its drums on the voices' own kit.

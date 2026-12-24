@@ -1,12 +1,12 @@
-//! The lane recipe both chains read.
+//! What each lane plays, and the recipe `stream`'s chain for it reads.
 
 use super::voices::{ChordTone, bass_note, chord, drum_hit};
-use super::{NoteVoice, SR, onset};
+use super::{NoteVoice, onset};
 use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score};
 use crate::dsp::NoiseStream;
 
-/// Every recipe a style's lanes sound with: the ONE authority
-/// [`render_lane`](super::render_lane) and the lane chains read.
+/// Every recipe a style's lanes sound with: the ONE authority the lane chains
+/// read.
 pub(crate) struct Sound {
     /// The sounds the stream grades its note and hit lanes' corners and drives
     /// between, at no daylight and at full: itself at the end its songs start
@@ -34,17 +34,14 @@ pub(crate) struct PadTone {
 
 impl PadTone {
     /// The swell's gain at its phase in radians: the caller keeps the clock,
-    /// since [`bed_swell`](Self::bed_swell)'s f32 clock is ratified and a
-    /// song's outruns f32.
+    /// since a song's outruns f32.
     pub(crate) fn swell(self, phase: f32) -> f32 {
         1.0 + self.swell_depth * phase.sin()
     }
-
-    /// The swell's gain on sample `i` of a whole-lane pad.
-    pub(super) fn bed_swell(self, i: usize) -> f32 {
-        self.swell(std::f32::consts::TAU * self.swell_hz * i as f32 / SR)
-    }
 }
+
+/// The tape drive of the pad, and of every lane whose [`Recipe`] keeps it.
+pub(crate) const DRIVE: f32 = 1.6;
 
 /// A note or a hit lane's recipe: its low-pass corner, the tape's drive and
 /// its gains.
@@ -70,8 +67,7 @@ pub(crate) struct Gains {
 }
 
 /// What one lane of a score plays: the ONE mapping from a lane to its events
-/// and voice, read by [`render_lane`](super::render_lane) and by the stream
-/// alike, each lane in the `sound` of its song's style.
+/// and voice, each lane in the `sound` of its song's style.
 pub(crate) enum Part<'a> {
     /// Chords, each held its length and its ring.
     Chords {
@@ -134,9 +130,7 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
 }
 
 impl Part<'_> {
-    /// Each note's first sample in the loop at `sr`, in event order: where
-    /// [`render_lane`](super::render_lane) places it at
-    /// [`SAMPLE_RATE`](crate::dsp::SAMPLE_RATE).
+    /// Each note's first sample in the loop at `sr`, in event order.
     pub(crate) fn onsets(&self, sr: u32) -> Vec<usize> {
         match *self {
             Part::Chords { chords, .. } => chords.iter().map(|c| onset(c.at, sr)).collect(),
@@ -273,32 +267,9 @@ mod tests {
         }
     }
 
-    /// A whole-lane pad swells by its depth once each turn of its rate: up a
-    /// quarter of the way through, down three quarters.
+    /// Each hit plays on its song's kit, not the voices' own.
     #[test]
-    fn a_whole_pad_swells_at_its_rate_and_depth() {
-        // f32's rounding (opinion)
-        const ROUNDING: f32 = 1e-5;
-        for style in crate::style::STYLES {
-            let tone = style.sound.pad;
-            let at = |turns: f32| tone.bed_swell((turns / tone.swell_hz * SR) as usize);
-            for (turns, want) in [
-                (0.0, 1.0),
-                (0.25, 1.0 + tone.swell_depth),
-                (0.75, 1.0 - tone.swell_depth),
-            ] {
-                let got = at(turns);
-                assert!(
-                    (got - want).abs() < ROUNDING,
-                    "{style:?}, {turns} of a turn in: {got}, not {want}"
-                );
-            }
-        }
-    }
-
-    /// The stream plays each hit with its song's kit, not the voices' own.
-    #[test]
-    fn a_streamed_hit_plays_its_songs_kit() {
+    fn a_hit_plays_its_songs_kit() {
         use crate::dsp::SAMPLE_RATE;
         let score = crate::compose::compose(&crate::style::HIPHOP, 0);
         assert_ne!(score.kit, Kit::UNIT, "seed 0 draws the voices' own kit");

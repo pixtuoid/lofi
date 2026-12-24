@@ -279,6 +279,7 @@ mod tests {
     use crate::compose::Lane;
     use crate::compose::{Edge, Form};
     use crate::dsp::NoiseStream;
+    use crate::stream::master::lane_gain;
     use crate::stream::schedule::{ANTICIPATION_S, bars_and_len};
 
     /// The bars' first frames of song `k` of `seed`'s run under `c` playing
@@ -378,7 +379,7 @@ mod tests {
         let frames = phrase_frames(seed, 0, Controls::default());
         for (intensity, gains) in tiers {
             assert_eq!(
-                Lane::ALL.map(|lane| audition::lane_gain(lane, intensity)),
+                Lane::ALL.map(|lane| lane_gain(lane, intensity)),
                 gains,
                 "intensity {intensity}"
             );
@@ -409,7 +410,7 @@ mod tests {
         for ((below, low), (above, high)) in tiers.iter().zip(&tiers[1..]) {
             let between = f32::midpoint(*below, *above);
             assert_eq!(
-                Lane::ALL.map(|lane| audition::lane_gain(lane, between)),
+                Lane::ALL.map(|lane| lane_gain(lane, between)),
                 std::array::from_fn(|i| f32::midpoint(low[i], high[i])),
                 "intensity {between} isn't halfway between its anchors' gains"
             );

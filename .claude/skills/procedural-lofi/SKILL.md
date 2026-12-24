@@ -184,8 +184,8 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums' part (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; its shares, chances and gains: `style.rs`'s `DrumPart`s |
 | the bass's part (figures, tones, pickups, register, velocity) | `compose::bass`' consts; its chances and lag: `style.rs`'s `BassPart`s |
-| the tape (drive, head bump, roll-off; wow and flutter) | `synth::whole`'s consts, a lane's own drive in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
-| the crackle                | `synth::whole`'s `CRACKLE_POPS_PER_SEC` and `POP_*` consts |
+| the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
+| the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts |
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
@@ -197,7 +197,7 @@ a song draws for it.
 
 ### Judging a change
 
-Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --engine whole
+Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition --
 --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
 scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
 or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at

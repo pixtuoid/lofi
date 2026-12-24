@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{self, Lane, STYLES, median};
-use pixtuoid_lofi_tools::batch::{Batch, Engine, SOLO_SAFE_LUFS, spelled};
+use pixtuoid_lofi_tools::batch::{Batch, SOLO_SAFE_LUFS};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 
 use crate::frames_lufs;
@@ -23,18 +23,16 @@ const SOLO_SEEDS: Range<u64> = 0..24;
 /// [`SOLO_SAFE_LUFS`]: the quietest of every solo take's safe level, both
 /// styles and [`SOLO_SEEDS`], as `lofi_audition --solo` renders them.
 fn solo() {
-    let engine = spelled(Engine::WholeLane);
     let mut safest: Option<(f64, String)> = None;
     for (style, _) in STYLES {
-        let batch = Batch::from_flags(&["--engine", &engine, "--style", style])
-            .expect("a solo's flags parse");
-        for lane in Lane::ALL {
-            let safe: Vec<f64> = (SOLO_SEEDS.into_par_iter())
-                .map(|seed| safe_lufs(&batch.take(seed, Some(lane))))
-                .collect();
-            for (seed, safe) in SOLO_SEEDS.zip(safe) {
+        let batch = Batch::from_flags(&["--style", style]).expect("a solo's flags parse");
+        let safe: Vec<_> = (SOLO_SEEDS.into_par_iter())
+            .map(|seed| batch.solos(seed).map(|take| safe_lufs(&take)))
+            .collect();
+        for (seed, lanes) in SOLO_SEEDS.zip(safe) {
+            for (lane, safe) in Lane::NAMES.into_iter().zip(lanes) {
                 if safest.as_ref().is_none_or(|&(s, _)| safe < s) {
-                    safest = Some((safe, format!("{style} {}, seed {seed}", lane.name())));
+                    safest = Some((safe, format!("{style} {lane}, seed {seed}")));
                 }
             }
         }

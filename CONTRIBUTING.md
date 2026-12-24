@@ -74,7 +74,7 @@ If your instrument is for the sleepy style, put `--style sleep` at the end of ev
    To hear the tune, which this tool calls `sparkle`, with nothing else playing:
 
    ```sh
-   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 12 --engine whole --solo sparkle
+   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 12 --solo sparkle
    ```
 
 5. **Set how loud it is.** Pick a song whose `lead` is your instrument, and play it from `before` beside the same one from `after`. The tune should sit as well in the mix as it did. If it's too loud or too soft, multiply every number your function returns by a constant of its own, as `PIANO_LEVEL` does for the piano, then save the songs again with step 4's first command and listen again. Nothing else evens it out. If you aren't sure, leave it as it is and tell us.
@@ -86,7 +86,7 @@ The chords play under the tune for most of a song, and often pass from one instr
 
 - In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompPart`: the instrument, and how its part is written.
 - `CompPart::Keys` plays any instrument the way the electric piano is played. For a way of playing of its own, copy `src/compose/piano.rs`, add a `mod` line for your file beside the others in `src/compose.rs`, and add your part to `CompPart` there. The compiler then asks you for the rest.
-- In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays only the first.
+- In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays the chords alone, on whichever has them.
 - In step 5, the chords should sound as loud as they do on the first instrument in the style's list.
 - In step 6, `a_plain_form_plays_every_cue_where_it_did` can fail too, because songs choose differently now.
 
