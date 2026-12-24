@@ -198,8 +198,8 @@ a song draws for it.
 ### Judging a change
 
 Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition --
---solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then judge it, and tighten
-or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the judge's batch at
+--solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then judge the change, and
+tighten or ship. `study/ab.sh TREE REFS OUT` judges it, from a clean tree: it renders the judge's batch at
 the merge-base (`git merge-base origin/main HEAD`) and at the committed head, keeps the verdict in OUT, durable and
 outside the repo, and the takes in the take store, which drops the least recently used past its limit
 (`judge/takestore.py`), and `ab_judge.py` gates the pair (its header holds FAD's blind
@@ -207,10 +207,12 @@ spots; `verdict.judged` holds the verdict rule) against REFS, which holds each s
 REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
 `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
 beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
-what the last one did costs a render. Two commits of your own choosing are judged the same way:
-`render.sh` prints the directory that holds a commit's takes, and DIR/base and DIR/cand each link to one:
+what the last one did costs a render. To judge two commits of your own choosing, BASE and CAND, link the
+directory `render.sh` prints for each into DIR, and judge DIR:
 ```bash
 S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
-python3 -I $S/judge/takestore.py run $S/study/render.sh TREE COMMIT judge
+mkdir -p DIR
+ln -sfn "$(python3 -I $S/judge/takestore.py run $S/study/render.sh TREE BASE judge)" DIR/base
+ln -sfn "$(python3 -I $S/judge/takestore.py run $S/study/render.sh TREE CAND judge)" DIR/cand
 $J -I $S/scripts/ab_judge.py DIR --refs REFS
 ```
