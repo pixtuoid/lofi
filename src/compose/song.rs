@@ -8,8 +8,9 @@
 //! pad 9-39 = 1                   bar 9 plays bar 1, bar 10 bar 2, and on
 //! kick 9: 0 10                   the 16ths a drum strikes
 //! comp 1: 0>:9 A2 E3 | 10+ C#4   strokes: a 16th, a strum down (`>`) or up
-//!                                (`<`), how hard (`--` to `++`), how many
-//!                                16ths it is held, its notes
+//!                                (`<`), how much harder (each `+`) or softer
+//!                                (each `-`), how many 16ths it is held, its
+//!                                notes
 //! ```
 //!
 //! A `//` starts a comment, to its line's end.
@@ -17,6 +18,7 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::iter;
 use std::ops::Range;
 
 use super::drums::Touch;
@@ -132,6 +134,10 @@ impl WrittenSong {
         &self.form
     }
 
+    pub(super) fn beat_s(&self) -> f32 {
+        60.0 / self.bpm
+    }
+
     /// The chord written over the song's 16th `step`.
     pub(super) fn chord_at(&self, step: usize) -> Option<&WrittenChord> {
         self.chords.iter().find(|chord| chord.steps.contains(&step))
@@ -143,7 +149,7 @@ impl WrittenSong {
     /// play the next. How far the bass lags and whether the kick swings are the
     /// style's, so their limits move when it is fitted again.
     fn too_late(&self) -> Vec<(WrittenPart, usize)> {
-        let beat_s = 60.0 / self.bpm;
+        let beat_s = self.beat_s();
         let after_s = |from: usize, to: usize| (to - from) as f32 * SIXTEENTH_BEATS * beat_s;
         let song_ends = self.form.bars() * SIXTEENTHS_PER_BAR;
         let chord_ends = |step: usize| self.chord_at(step).map(|chord| chord.steps.end);
@@ -520,12 +526,12 @@ impl<'t> Page<'t> {
         });
         let hats = self.word("hats", |says| {
             let levels: Vec<&str> = says.split_whitespace().collect();
-            let [on_beat, off_beat] = levels[..] else {
+            let [on_beat, off_eighth] = levels[..] else {
                 return Err(format!(
                     "not two levels, on the beats and on the off-eighths: {says}"
                 ));
             };
-            Ok([count(on_beat, HUNDREDTHS)?, count(off_beat, HUNDREDTHS)?])
+            Ok([count(on_beat, HUNDREDTHS)?, count(off_eighth, HUNDREDTHS)?])
         });
         let kick_lag = self.word("kick-late", |says| count(says, MS_PER_S));
         let touch = match (hats, swing, kick_lag) {
@@ -758,7 +764,7 @@ fn over_zero(says: &str, per: f32) -> Result<f32, String> {
     }
 }
 
-/// `number` as finely as a header may say one.
+/// `number` to a tenth: no word of a header says one finer.
 pub(super) fn to_a_tenth(number: f32) -> f32 {
     (number * 10.0).round() / 10.0
 }
@@ -787,14 +793,14 @@ fn swing(says: &str) -> Result<Swing, String> {
             ));
         }
     };
-    let says: f32 = (percent.parse()).map_err(|_| format!("not a number: {percent}"))?;
-    let first = says / HUNDREDTHS;
+    let said: f32 = (percent.parse()).map_err(|_| format!("not a number: {percent}"))?;
+    let first = said / HUNDREDTHS;
     // the scale starts at half the pair, which is `none`, and the whole of it
     // leaves the second note no time
     let bends = 0.5 < first && first < 1.0;
     if !bends {
         Err(format!("not over 50 and under 100: {percent}"))
-    } else if to_a_tenth(says) != says {
+    } else if to_a_tenth(said) != said {
         Err(format!("finer than a tenth: {percent}"))
     } else {
         Ok(swung(first))
@@ -819,13 +825,13 @@ pub(super) fn bar_of(step: usize) -> usize {
 pub(super) struct Key {
     pub(super) tonic_pc: u8,
     minor: bool,
-    /// Whether its signature is in flats, or else in sharps.
+    /// Whether its notes are spelled in flats, or else in sharps.
     pub(super) flats: bool,
 }
 
 impl Key {
-    /// The key on `tonic`, spelled with the fewer of the two, and as `tonic` is
-    /// where there are as many.
+    /// The key on `tonic`, spelled in sharps or in flats, whichever it has fewer
+    /// of, and as `tonic` is where it has as many.
     pub(super) fn on(tonic: KeyNote, minor: bool) -> Self {
         Self {
             tonic_pc: tonic.pc,
@@ -852,7 +858,7 @@ fn key(says: &str) -> Result<Key, String> {
     let (tonic, minor) = match first_word(says) {
         (tonic, "major") => (tonic, false),
         (tonic, "minor") => (tonic, true),
-        _ => return Err(format!("not a key: {says}")),
+        _ => return Err(format!("not `NOTE major` or `NOTE minor`: {says}")),
     };
     Ok(Key::on(key_note(tonic)?, minor))
 }
@@ -876,7 +882,7 @@ pub fn key_note(name: &str) -> Result<KeyNote, String> {
             pc,
             flat: name.ends_with('b'),
         })
-        .ok_or_else(|| format!("no such note: {name}"))
+        .ok_or_else(|| format!("not a note's name alone, `F#` say: {name}"))
 }
 
 /// The most sharps a key is spelled with before its flats are fewer, twelve
@@ -908,7 +914,6 @@ pub(super) fn note_name(midi: u8, flats: bool) -> String {
     format!("{}{octave}", pitch_name(midi, flats))
 }
 
-/// `chord`'s symbol.
 pub(super) fn symbol(chord: harmony::Chord, flats: bool) -> String {
     pitch_name(chord.root_pc, flats).to_owned() + &chord.quality()
 }
@@ -1026,18 +1031,16 @@ fn chord(text: &str) -> Result<WrittenStroke, String> {
     })
 }
 
-/// How far `marks` lean a stroke: over the middle by each `+`, or under it by
-/// each `-`.
-fn lean(marks: &str) -> Option<i8> {
-    let by = i8::try_from(marks.len())
-        .ok()
-        .filter(|&by| by <= MOST_LEAN)?;
-    let all = |mark: char| marks.chars().all(|of| of == mark);
-    if all('+') {
-        Some(by)
-    } else {
-        all('-').then_some(-by)
-    }
+/// How a file marks a stroke that leans by `lean`: a `+` for each step over the
+/// middle, or a `-` for each under it.
+pub(super) fn marks(lean: i8) -> impl Iterator<Item = char> {
+    let mark = if lean.is_negative() { '-' } else { '+' };
+    iter::repeat_n(mark, lean.unsigned_abs().into())
+}
+
+/// The lean whose [`marks`] are `says`, or none where a file has no such marks.
+fn lean(says: &str) -> Option<i8> {
+    (-MOST_LEAN..=MOST_LEAN).find(|&lean| marks(lean).eq(says.chars()))
 }
 
 /// `STEP[WAY][LEAN][:HELD] NOTES`.
@@ -1166,11 +1169,16 @@ bass 4-10 = 3
     }
 
     /// [`SONG`] once each of `changes` has put one text in place of another.
-    pub(crate) fn changed(changes: &[(&str, &str)]) -> String {
+    pub(in crate::compose) fn changed(changes: &[(&str, &str)]) -> String {
         (changes.iter()).fold(SONG.to_owned(), |text, (from, to)| {
             assert_eq!(text.matches(from).count(), 1, "{from:?}");
             text.replace(from, to)
         })
+    }
+
+    /// [`changed`]'s song, which has no fault.
+    pub(crate) fn song(changes: &[(&str, &str)]) -> WrittenSong {
+        read(&changed(changes))
     }
 
     /// What is wrong with [`changed`]'s song.
@@ -1599,8 +1607,21 @@ bass 4-10 = 3
                 "tempo 60",
                 "no `swing`; line 4: a second `tempo`, after line 3's",
             ),
-            ("key F# minor", "key F#", "line 2: not a key: F#"),
-            ("key F# minor", "key H minor", "line 2: no such note: H"),
+            (
+                "key F# minor",
+                "key F#",
+                "line 2: not `NOTE major` or `NOTE minor`: F#",
+            ),
+            (
+                "key F# minor",
+                "key F#3 minor",
+                "line 2: not a note's name alone, `F#` say: F#3",
+            ),
+            (
+                "key F# minor",
+                "key H minor",
+                "line 2: not a note's name alone, `F#` say: H",
+            ),
             (
                 "comp2 piano",
                 "comp2 guitar",

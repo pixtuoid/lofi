@@ -16,8 +16,8 @@ use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 /// over the mix where the lead rests (opinion).
 const ANSWER_SOFTER: f32 = 0.8;
 
-/// A velocity of `spread` by a stroke's `lean`, evenly from its softest to its
-/// hardest, and `peak` over that.
+/// A velocity of `spread` by a stroke's `lean`: from its middle, evenly down to
+/// its softest, and evenly up to `peak` over its hardest.
 fn leant(spread: Spread, peak: f32, lean: i8) -> f32 {
     let reach = spread.span / 2.0;
     let reach = if lean > 0 { reach + peak } else { reach };
@@ -129,7 +129,7 @@ impl CompPart {
 impl WrittenSong {
     /// The song struck, as unevenly as `seed` draws.
     pub(crate) fn strike(&self, seed: u64) -> Score {
-        let beat_s = 60.0 / self.bpm;
+        let beat_s = self.beat_s();
         let drums = self.drums(seed, beat_s);
         Score {
             style: self.style,
