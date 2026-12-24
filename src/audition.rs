@@ -239,6 +239,17 @@ mod tests {
         assert_eq!(named, crate::style::STYLES.map(|style| style.name));
     }
 
+    #[test]
+    fn a_song_is_read_in_the_style_its_controls_play() {
+        let night = Controls::default().with_daylight(Controls::DUSK.next_down());
+        let said = |faults: Vec<Fault>| faults.iter().map(Fault::to_string).collect::<Vec<_>>();
+        let asleep = WrittenSong::read(&crate::style::SLEEP, SONG).expect_err("it is hiphop's");
+        assert_eq!(
+            read_song(SONG, night).map_err(said).err(),
+            Some(said(asleep))
+        );
+    }
+
     /// A lane of a written song is silent until its first stroke's bar, and
     /// sounds in it.
     #[test]

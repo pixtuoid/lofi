@@ -1,11 +1,14 @@
 //! A song's FORM: which layers strike in each bar of the window a song cuts
 //! from its tiled loop, which of its song's two comps plays there, and how its
-//! edges fade or filter. Its plan is one a listener can follow, the playlists'
-//! own (LOFI-BIBLE R11): the keys alone, the band, a rest two phrases in, or
-//! one in a three-phrase body, the band back, the keys alone. The weights are
-//! their tracks' counts, but where a const or a style says otherwise; a layer
-//! only ever drops out over the loop, and a hand-off only picks which of its
-//! score's comps plays, so a form adds nothing to the music.
+//! edges fade or filter. A layer only ever drops out over the loop, and a
+//! hand-off only picks which of its score's comps plays, so a form adds nothing
+//! to the music.
+//!
+//! A written song's plan is its file's. The one [`arrange`] draws for any other
+//! is one a listener can follow, the playlists' own (LOFI-BIBLE R11): the keys
+//! alone, the band, a rest two phrases in, or one in a three-phrase body, the
+//! band back, the keys alone. Its weights are their tracks' counts, but where a
+//! const or a style says otherwise.
 
 use std::fmt;
 use std::ops::Range;
@@ -627,8 +630,12 @@ mod tests {
         start..start + PHRASE_BARS
     }
 
-    /// The runs `(first, len)` of `form`'s bars where `out` holds, within `range`.
-    fn runs(form: &Form, range: Range<usize>, out: impl Fn(&Plays) -> bool) -> Vec<(usize, usize)> {
+    /// The stretches `(first, len)` of `form`'s bars where `out` holds, within `range`.
+    fn stretches(
+        form: &Form,
+        range: Range<usize>,
+        out: impl Fn(&Plays) -> bool,
+    ) -> Vec<(usize, usize)> {
         let mut runs: Vec<(usize, usize)> = Vec::new();
         for bar in range {
             if out(form.plays(bar)) {
@@ -695,7 +702,7 @@ mod tests {
         let mut bass_enters = BTreeSet::new();
         for (name, form) in forms() {
             let [intro, body, outro] = form.parts();
-            let out = |layer: Layer, bars: Range<usize>| runs(&form, bars, |p| !p.has(layer));
+            let out = |layer: Layer, bars: Range<usize>| stretches(&form, bars, |p| !p.has(layer));
             assert!(
                 intro.clone().all(|bar| !form.plays(bar).has(Layer::Drums)),
                 "a kit in the intro: {name}"
@@ -814,7 +821,7 @@ mod tests {
                 (0..body.end).all(|bar| form.plays(bar).has(Layer::Comp)),
                 "the comp out before the outro: {name}"
             );
-            let sung = runs(&form, 0..form.bars(), |p| p.has(Layer::Lead));
+            let sung = stretches(&form, 0..form.bars(), |p| p.has(Layer::Lead));
             let enters = sung.first().expect("a lead sings").0;
             with_intro += usize::from(!intro.is_empty() && enters == 0);
             late += usize::from(enters > body.start);
@@ -824,12 +831,12 @@ mod tests {
                     || ends.contains(&enters),
                 "the lead enters at {enters}: {name}"
             );
-            for &(first, len) in &runs(&form, enters..body.end, |p| !p.has(Layer::Lead)) {
+            for &(first, len) in &stretches(&form, enters..body.end, |p| !p.has(Layer::Lead)) {
                 assert_eq!(first, place.start, "the lead leaves off the rest: {name}");
                 assert!(ends.contains(&(first + len)), "{len} bars: {name}");
                 rests += 1;
             }
-            let second = runs(&form, 0..form.bars(), |p| p.chair() == Chair::Second);
+            let second = stretches(&form, 0..form.bars(), |p| p.chair() == Chair::Second);
             assert!(second.len() <= 1, "the comp passes twice: {name}");
             if let Some(&(first, len)) = second.first() {
                 let end = first + len;

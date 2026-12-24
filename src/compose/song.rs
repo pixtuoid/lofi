@@ -113,7 +113,7 @@ impl WrittenSong {
 
 /// A part the lines of a file's bars name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Part {
+enum WrittenPart {
     Pad,
     Lead,
     Comp,
@@ -126,7 +126,7 @@ enum Part {
     Open,
 }
 
-impl Part {
+impl WrittenPart {
     const ALL: [(&'static str, Self); 9] = [
         ("pad", Self::Pad),
         ("lead", Self::Lead),
@@ -221,7 +221,7 @@ struct Page<'t> {
     /// What the header says of each word, and on which line.
     words: BTreeMap<&'t str, (usize, &'t str)>,
     /// What each part strikes in each bar, counted from 1, and on which line.
-    bars: BTreeMap<(Part, usize), (usize, Vec<WrittenStroke>)>,
+    bars: BTreeMap<(WrittenPart, usize), (usize, Vec<WrittenStroke>)>,
     faults: Vec<Fault>,
 }
 
@@ -260,7 +260,7 @@ impl<'t> Page<'t> {
     /// `PART BAR: STROKES`, or `PART BARS = BAR` for a copy from that bar on.
     fn bar_line(&mut self, n: usize, head: &str, tail: &str) -> Result<(), String> {
         let (name, bars) = head.split_once(char::is_whitespace).unwrap_or((head, ""));
-        let part = one_of("part", name, Part::ALL)?;
+        let part = one_of("part", name, WrittenPart::ALL)?;
         let bars = bars.trim();
         if let Some(text) = tail.strip_prefix(':') {
             let bar = number(bars)?;
@@ -297,7 +297,7 @@ impl<'t> Page<'t> {
     fn write(
         &mut self,
         n: usize,
-        part: Part,
+        part: WrittenPart,
         bar: usize,
         strokes: Vec<WrittenStroke>,
     ) -> Result<(), String> {
@@ -416,7 +416,7 @@ impl<'t> Page<'t> {
                 outro?,
                 dip.map(|bar| bar - 1),
                 (1..=bars).map(|bar| {
-                    if self.bars.contains_key(&(Part::Comp2, bar)) {
+                    if self.bars.contains_key(&(WrittenPart::Comp2, bar)) {
                         Chair::Second
                     } else {
                         Chair::First
@@ -427,10 +427,10 @@ impl<'t> Page<'t> {
             bpm: bpm?,
             chords: self.chords(),
             lead_instrument: lead?,
-            lead: self.strokes(Part::Lead).collect(),
+            lead: self.strokes(WrittenPart::Lead).collect(),
             comp_parts: [first, second.unwrap_or(first)],
-            comps: [Part::Comp, Part::Comp2].map(|comp| self.strokes(comp).collect()),
-            bass: self.strokes(Part::Bass).collect(),
+            comps: [WrittenPart::Comp, WrittenPart::Comp2].map(|comp| self.strokes(comp).collect()),
+            bass: self.strokes(WrittenPart::Bass).collect(),
             hits: self.hits(),
             touch: Touch {
                 hat_gains: hats?.map(|over_snare| snare * over_snare),
@@ -442,7 +442,7 @@ impl<'t> Page<'t> {
     }
 
     /// `part`'s strokes in the song, each on its 16th of it.
-    fn strokes(&self, part: Part) -> impl Iterator<Item = WrittenStroke> {
+    fn strokes(&self, part: WrittenPart) -> impl Iterator<Item = WrittenStroke> {
         (self.bars.iter())
             .filter(move |((p, _), _)| *p == part)
             .flat_map(|((_, bar), (_, strokes))| {
@@ -457,7 +457,7 @@ impl<'t> Page<'t> {
     /// The song's chords, each until the next or its bar's end.
     fn chords(&self) -> Vec<WrittenChord> {
         let mut chords: Vec<WrittenChord> = Vec::new();
-        for WrittenStroke { step, notes, .. } in self.strokes(Part::Pad) {
+        for WrittenStroke { step, notes, .. } in self.strokes(WrittenPart::Pad) {
             if let Some(last) = chords.last_mut() {
                 last.steps.end = last.steps.end.min(step);
             }
@@ -471,8 +471,8 @@ impl<'t> Page<'t> {
     /// What the drums strike, in order.
     fn hits(&self) -> Vec<(usize, DrumKind)> {
         let steps = |part| self.strokes(part).map(|stroke| stroke.step);
-        let open: Vec<usize> = steps(Part::Open).collect();
-        let mut hits: Vec<(usize, DrumKind)> = (steps(Part::Hat))
+        let open: Vec<usize> = steps(WrittenPart::Open).collect();
+        let mut hits: Vec<(usize, DrumKind)> = (steps(WrittenPart::Hat))
             .map(|step| {
                 let opens = open.contains(&step);
                 let kind = if opens {
@@ -482,8 +482,8 @@ impl<'t> Page<'t> {
                 };
                 (step, kind)
             })
-            .chain(steps(Part::Kick).map(|step| (step, DrumKind::Kick)))
-            .chain(steps(Part::Snare).map(|step| (step, DrumKind::Snare)))
+            .chain(steps(WrittenPart::Kick).map(|step| (step, DrumKind::Kick)))
+            .chain(steps(WrittenPart::Snare).map(|step| (step, DrumKind::Snare)))
             .collect();
         hits.sort_by_key(|&(step, _)| step);
         hits
@@ -499,15 +499,18 @@ impl<'t> Page<'t> {
                 continue;
             }
             let fits = match part {
-                Part::Open => {
-                    let hats = self.bars.get(&(Part::Hat, bar)).map(|(_, hats)| hats);
+                WrittenPart::Open => {
+                    let hats = self
+                        .bars
+                        .get(&(WrittenPart::Hat, bar))
+                        .map(|(_, hats)| hats);
                     let struck = |step| hats.is_some_and(|h| h.iter().any(|h| h.step == step));
                     match strokes.iter().find(|open| !struck(open.step)) {
                         Some(open) => Err(format!("no hat on {} to open", open.step)),
                         None => Ok(()),
                     }
                 }
-                Part::Lead | Part::Comp | Part::Comp2 | Part::Bass => {
+                WrittenPart::Lead | WrittenPart::Comp | WrittenPart::Comp2 | WrittenPart::Bass => {
                     let from = (bar - 1) * SIXTEENTHS_PER_BAR;
                     let held = |step| chords.iter().any(|c| c.steps.contains(&(from + step)));
                     match strokes.iter().find(|stroke| !held(stroke.step)) {
@@ -515,15 +518,17 @@ impl<'t> Page<'t> {
                         None => Ok(()),
                     }
                 }
-                Part::Pad | Part::Kick | Part::Snare | Part::Hat => Ok(()),
+                WrittenPart::Pad | WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat => {
+                    Ok(())
+                }
             };
             let fits = fits.and_then(|()| {
                 let on = match part {
-                    Part::Comp => first,
-                    Part::Comp2 if self.bars.contains_key(&(Part::Comp, bar)) => {
+                    WrittenPart::Comp => first,
+                    WrittenPart::Comp2 if self.bars.contains_key(&(WrittenPart::Comp, bar)) => {
                         return Err(format!("the comp plays bar {bar} too"));
                     }
-                    Part::Comp2 => second.ok_or("a comp2 with no instrument")?,
+                    WrittenPart::Comp2 => second.ok_or("a comp2 with no instrument")?,
                     _ => return Ok(()),
                 };
                 let strung = matches!(on, CompPart::Guitar(_));
@@ -816,6 +821,16 @@ bass 4-10 = 3
             Ok(song) => song,
             Err(faults) => panic!("{faults:#?}"),
         }
+    }
+
+    /// The song [`SONG`] is with its lead, comp and bass bars those of `bars`
+    /// alone.
+    pub(in crate::compose) fn with_bars(bars: &str) -> WrittenSong {
+        let kept = (SONG.lines()).filter(|line| {
+            let part = line.split(' ').next().unwrap_or_default();
+            !(["lead", "comp", "comp2", "bass"].contains(&part) && line.contains([':', '=']))
+        });
+        read(&(kept.chain(bars.lines()).collect::<Vec<_>>()).join("\n"))
     }
 
     /// What is wrong with [`SONG`] once each of `changes` has put one text in
@@ -1150,12 +1165,7 @@ bass 4-10 = 3
 
     #[test]
     fn a_song_reads_before_its_notes_are_written() {
-        let strokes = |line: &&str| {
-            let part = line.split(' ').next().unwrap_or_default();
-            line.contains([':', '=']) && ["lead", "comp", "comp2", "bass"].contains(&part)
-        };
-        let text: Vec<&str> = SONG.lines().filter(|line| !strokes(line)).collect();
-        let (blank, whole) = (read(&text.join("\n")), read(SONG));
+        let (blank, whole) = (with_bars(""), read(SONG));
         assert!(blank.lead.is_empty() && blank.bass.is_empty());
         assert_eq!(blank.comps, [vec![], vec![]]);
         assert_eq!((blank.chords, blank.hits), (whole.chords, whole.hits));
