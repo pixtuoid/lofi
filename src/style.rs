@@ -165,7 +165,8 @@ pub(crate) static HIPHOP: Style = Style {
             lag: Spread::between(0.035, 0.05),
         },
         // each factor's span is as wide, assuming its scorecard row scales
-        // with it, as the row's P25 to P75, and the voices are fitted so the
+        // with it, as the row's P25 to P75 before the drums were read again on
+        // 2026-12-23 (LOFI-BIBLE's Drums), and the voices are fitted so the
         // songs' median piece sits at the tracks' (the PRs that set the spans
         // and the voices hold the measures)
         kit: Some(Kit {
