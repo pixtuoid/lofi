@@ -196,6 +196,11 @@ fn distinct(names: Vec<String>) -> anyhow::Result<Vec<String>> {
 /// and a clipped take would be a different take. Also returns how many dB under
 /// `target` that leaves it, if it does.
 fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
+    let peak = take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
+    // no gain lifts silence
+    if peak == 0.0 {
+        return (take, None);
+    }
     let [left, right] = channels(&take);
     let lufs_at = |gain: f64| {
         let scaled =
@@ -212,7 +217,6 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
         }
         to_target *= gain_of_db(target - lufs);
     }
-    let peak = take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
     let gain = (to_target as f32).min(peak.recip());
     for v in take.iter_mut().flatten() {
         *v *= gain;
@@ -413,9 +417,16 @@ mod tests {
         );
     }
 
+    /// A written song may leave the lane soloed out.
+    #[test]
+    fn a_silent_take_stays_silent() {
+        let silent = vec![[0.0; 2]; SAMPLE_RATE as usize];
+        assert_eq!(levelled(silent.clone(), TARGET_LUFS), (silent, None));
+    }
+
     #[test]
     fn a_take_is_written_at_the_target_loudness() {
-        let written: Vec<Frame> = (rendered(&["--start", "1"]).iter())
+        let written: Vec<Frame> = (rendered(&["--style", "sleep", "--start", "1"]).iter())
             .map(|frame| frame.map(|x| f32::from(pcm(x)) / f32::from(i16::MAX)))
             .collect();
         let [left, right] = channels(&written);
@@ -529,7 +540,9 @@ mod tests {
     fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {
             let stems = parsed(&["--style", style]).batch.takes()[0].stems();
-            for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
+            let lanes = Lane::ALL.into_iter().zip(stems.lanes());
+            // a written song may leave a lane out
+            for (lane, stem) in lanes.filter(|(_, stem)| stem.iter().any(|&x| x != 0.0)) {
                 let target = solo_target_lufs(lane);
                 let [left, right] = channels(&levelled(batch::solo(stem), target).0);
                 let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);

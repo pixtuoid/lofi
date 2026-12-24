@@ -172,7 +172,7 @@ class Judged(Tree):
 
     def test_all_the_judge_says_is_printed_whole_but_its_takes_and_the_bands_to_explain(self):
         before = ["unpaired, unscored: a", "kept: b", "a note it gains", "a_b_c_d it gains", "a_module.AnError: it stopped"]
-        left_out = ["scored gen_a_b_c_0.wav", "take dFAD", "a_b_c_0 +0.1", "TO-EXPLAIN a: 125 Hz"]
+        left_out = ["scored gen_a_b_c_0.wav", "take dFAD", "a_b_c_0 +0.1", "a_b_c_take-2-bows +0.1", "TO-EXPLAIN a: 125 Hz"]
         after = ["group pairs", "DISSENT a: why", "FAD calibration, c: " + "a margin, " * 20 + "takes: d", "verdict: REGRESSION", "why it fails"]
         self.committed()
         said, _ = self.judging("out", JUDGE_SAYS="\n".join(before + left_out + after)).communicate(timeout=SOON_S)

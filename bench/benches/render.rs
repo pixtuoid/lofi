@@ -104,10 +104,10 @@ fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
     let lanes = (Lane::ALL.into_iter())
         .filter(|&lane| heard(lane).is_empty())
         .map(|lane| format!("{lane:?}"));
-    let missing = |lane, drawn: fn(&Score) -> &'static str, playable: Vec<&'static str>| {
-        let drawn: Vec<&str> = heard(lane).into_iter().map(drawn).collect();
+    let missing = |lane, instrument: fn(&Score) -> &'static str, playable: Vec<&'static str>| {
+        let played: Vec<&str> = heard(lane).into_iter().map(instrument).collect();
         (playable.into_iter())
-            .filter(move |name| !drawn.contains(name))
+            .filter(move |name| !played.contains(name))
             .map(move |name| format!("{lane:?} on {name}"))
     };
     let (score, _) = &openings[0];
