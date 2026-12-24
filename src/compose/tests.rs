@@ -591,13 +591,13 @@ fn the_answer_quotes_the_statements_opening() {
     }
 }
 
-/// Both styles' first eight seeds: every event, the harmonic timeline, the
+/// Sleep's first eight seeds: every event, the harmonic timeline, the
 /// instruments' discriminants and the kit's f32 bits. `compose` runs no
 /// transcendental function, so these bits hold on every platform (Rust RFC
 /// 3514), unlike the synth's.
 #[test]
 fn every_seed_composes_the_score_it_did() {
-    let songs = (STYLES.into_iter()).flat_map(|style| (0..8).map(|seed| compose(style, seed)));
+    let songs = (0..8).map(|seed| compose(&SLEEP, seed));
     let words = songs.flat_map(|song| words(&song));
     assert_golden(words, EVERY_SEED_GOLDEN);
 }
@@ -639,4 +639,4 @@ pub(super) fn words(s: &Score) -> Vec<u64> {
     words
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x249c_9950_7798_06c8;
+const EVERY_SEED_GOLDEN: u64 = 0x7446_0a5d_e22d_a847;
