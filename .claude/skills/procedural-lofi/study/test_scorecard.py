@@ -220,7 +220,7 @@ class Scorecard(unittest.TestCase):
         made = targets({STUDY: rows, TIMBRE: {}, BASS: {}, STEMFAD: {}, FORM: {}})
         self.assertEqual(made["9 two songs apart"]["tempo apart %"], [100, 100, 200])
         lines = card({"9 two songs apart": {"tempo apart %": [1, 2, 3]}}, {STUDY: {"a": {"tempo": 50}}})
-        self.assertEqual(list(lines), [("9 two songs apart", "tempo apart %", [1, 2, 3], None)])
+        self.assertEqual(list(lines), [("9 two songs apart", "tempo apart %", [1, 2, 3], None, (1, 1))])
 
     def test_a_median_on_either_edge_of_the_range_holds(self):
         self.assertTrue(row([1, 2, 3], [1])[1])
@@ -236,7 +236,7 @@ class Scorecard(unittest.TestCase):
     def test_a_row_the_takes_never_measured_says_so(self):
         target = {"2 rhythm": {"tempo bpm": [73, 77, 81]}}
         lines = list(card(target, {STUDY: {"a": {}}}))
-        self.assertEqual(lines, [("2 rhythm", "tempo bpm", [73, 77, 81], None)])
+        self.assertEqual(lines, [("2 rhythm", "tempo bpm", [73, 77, 81], None, (0, 1))])
 
     def test_a_chord_root_outside_a_tracks_mode_counts_against_that_mode(self):
         harmony = {"roots": {"0": 3, "3": 1}}
@@ -276,7 +276,7 @@ class Scorecard(unittest.TestCase):
         self.assertEqual(made["9 two songs apart"]["tempo apart %"], [14.286, 14.286, 14.286])
         self.assertIsNone(made["7 space"]["LR correlation"])
         lines = list(card({"2 rhythm": {"tempo bpm": [70, 75, 80]}}, {STUDY: {"a": {"tempo": float("inf")}}}))
-        self.assertEqual(lines, [("2 rhythm", "tempo bpm", [70, 75, 80], None)])
+        self.assertEqual(lines, [("2 rhythm", "tempo bpm", [70, 75, 80], None, (0, 1))])
 
     def test_a_style_mostly_with_a_kit_keeps_a_row_few_tracks_measure(self):
         kits = {f"s-{i}": {"powers": KIT, "snare": {"centroid_hz": None}} for i in range(3)}
@@ -401,13 +401,23 @@ class Scorecard(unittest.TestCase):
     def test_a_row_its_styles_tracks_never_measure_says_so(self):
         target = {"2 rhythm": {"kicks /bar": None}}
         lines = list(card(target, {STUDY: {"a": {"drums": {"kick": {"per_bar": 2.0}}}}}))
-        self.assertEqual(lines, [("2 rhythm", "kicks /bar", None, (2.0, False, None))])
+        self.assertEqual(lines, [("2 rhythm", "kicks /bar", None, (2.0, False, None), (1, 1))])
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
             scorecard.show(lines)
         self.assertRegex(printed.getvalue(), r"kicks /bar\s+.*not in the style's tracks")
         # a row with no range is no row in range or out of it, but a gap of its own
         self.assertIn("0 of 0 rows inside the tracks' interquartile range; 1 measured that the style's tracks lack", printed.getvalue())
+
+    def test_a_row_read_on_fewer_than_every_take_says_on_how_many(self):
+        target = {"2 rhythm": {"tempo bpm": [73, 77, 81], "kicks /bar": [1, 2, 3], "snares /bar": None}, "9 two songs apart": {"tempo apart %": [1, 2, 3]}}
+        full = {"tempo": 75, "drums": {"kick": {"per_bar": 2.0}, "snare": {"per_bar": 2.0}}}
+        takes = {"a": full, "b": full, "c": {"tempo": None, "drums": {"kick": {"per_bar": 2.0}}}}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            scorecard.show(card(target, {STUDY: takes}))
+        counts = {line[:24].strip(): line.partition("  read on ")[2] for line in printed.getvalue().splitlines() if "  read on " in line}
+        self.assertEqual(counts, dict.fromkeys(("tempo bpm", "snares /bar", "tempo apart %"), "2 of 3 takes"))
 
     def test_a_card_reads_only_the_prefixs_takes(self):
         def take(tempo, fad):
