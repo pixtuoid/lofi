@@ -80,7 +80,7 @@ pub(super) fn beat_s() -> f32 {
 }
 
 /// Dm7 – Gm7 – B♭maj7 – Am7, one bar each (MIDI), cycled over `LOOP_BARS`.
-pub(super) const CHORDS: [[u8; 4]; 4] = [
+const CHORDS: [[u8; 4]; 4] = [
     [50, 53, 57, 60],
     [55, 58, 62, 65],
     [58, 62, 65, 69],
@@ -193,12 +193,12 @@ mod tests {
 
 pub(super) const NIGHT_BPM: f32 = 68.0;
 
-pub(super) fn night_beat_s() -> f32 {
+fn night_beat_s() -> f32 {
     60.0 / NIGHT_BPM
 }
 
 /// Am7 – F – Cmaj7 – Em7, one bar each, cycled over the 8 bars.
-pub(super) const NIGHT_CHORDS: [[u8; 4]; 4] = [
+const NIGHT_CHORDS: [[u8; 4]; 4] = [
     [57, 60, 64, 67],
     [53, 57, 60, 65],
     [48, 52, 55, 59],
@@ -304,8 +304,8 @@ mod night_tests {
 }
 
 // TEST ANCHORS, not dead code: the library is all-generative and never plays
-// these frozen takes, but their tables + the pins over them are what prove the
-// SHARED cores (pad/events/drums renderers) still produce the ratified sound.
+// these frozen takes, but their tables + the pins over them (`stream::frozen`)
+// are what prove the stream still renders the ratified sound.
 // Their humanization is baked into the at-seconds timestamps, as the night's
 // is. Day 2 "morning": royal-road IV-V-iii-vi in C, boom-bap backbeats on 2&4,
 // a hand-written lead motif. Day 3 "golden hour": I-vi-ii-V turnaround with
@@ -319,22 +319,22 @@ pub(super) struct DayTake {
     /// The take's key as pitch classes (0 = C) — the invariant home of the
     /// HAND-WRITTEN lead (`sparkle`), which uses diatonic color beyond the
     /// bar's chord tones.
-    pub(super) scale_pcs: [u8; 7],
+    scale_pcs: [u8; 7],
     pub(super) sparkle: &'static [Note],
     pub(super) comp: &'static [Note],
     pub(super) drums: &'static [Hit],
 }
 
 impl DayTake {
-    pub(super) fn beat_s(&self) -> f32 {
+    fn beat_s(&self) -> f32 {
         60.0 / self.bpm
     }
 
-    pub(super) fn bar_s(&self) -> f32 {
+    fn bar_s(&self) -> f32 {
         self.beat_s() * BEATS_PER_BAR
     }
 
-    pub(super) fn loop_secs(&self) -> f32 {
+    fn loop_secs(&self) -> f32 {
         self.bar_s() * LOOP_BARS as f32
     }
 

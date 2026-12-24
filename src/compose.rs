@@ -38,9 +38,9 @@ use harmony::{Chord, FIFTH, Harmony, MAJOR_THIRD, Span, VOICING_FLOOR};
 pub(crate) use harmony::{Degree, HarmonyStyle};
 pub(crate) use piano::PianoPart;
 
-/// One lane of a generated take. A take's lanes render in [`Lane::ALL`] order
-/// from one rng stream, so that order is part of the sound; a song's form
-/// names which of their layers strike in each bar.
+/// One lane of a song. A song forks each lane's noise in [`Lane::ALL`] order,
+/// so that order is part of the sound; its form names which of their layers
+/// strike in each bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Lane {
     /// Sustained chord bed.

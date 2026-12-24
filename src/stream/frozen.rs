@@ -141,8 +141,9 @@ const CENTROID_TOLERANCE: f32 = 0.20;
 fn every_frozen_take_matches_its_ratified_fingerprint() {
     // reference = the owner-LISTEN-passed takes, each measured on its FLOAT
     // chain, never a played wav, whose interleaved stereo and soft clip once
-    // poisoned these numbers; but for the day drums, read through the stream's
-    // tilt, which lifts a kit's top and which the ratified takes had none of
+    // poisoned these numbers; but for the drums, which play the kit that
+    // replaced the ratified one, the day takes' read through the stream's tilt,
+    // which lifts their top
     let day1: &[Row] = &[
         (
             Lane::Pad,

@@ -789,9 +789,12 @@ mod tests {
         for (name, closes) in closes {
             let (seed, k) = (0..64)
                 .flat_map(|seed| (0..6).map(move |k| (seed, k)))
-                .find(|&(seed, k)| {
+                .filter(|&(seed, k)| {
                     closes(&audition::song_form(seed, k, c))
                         && audition::song_form(seed, k + 1, c).intro() == 0
+                })
+                .min_by_key(|&(seed, k)| {
+                    audition::song_len(seed, k, c) + audition::song_len(seed, k + 1, c)
                 })
                 .expect("a seed plays the pair");
             let mut playing = Performance::from_song(seed, k, c);

@@ -33,7 +33,7 @@ use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
-use crate::stream::schedule::{Returned, wet_lanes};
+use crate::stream::schedule::{WetLane, wet_lanes};
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played
@@ -174,8 +174,8 @@ pub fn returns_under() -> Vec<(Lane, Vec<f64>)> {
             // over the song's second phrase, the first its own tails ring into
             let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
             let wet = wet_lanes(seed, 0, controls, 2 * phrase);
-            for ((_, gaps), Returned { dry, wet, .. }) in read.iter_mut().zip(wet) {
-                gaps.push(mono_lufs(&dry[phrase..]) - mono_lufs(&wet[phrase..]));
+            for ((_, gaps), WetLane { dry, returned, .. }) in read.iter_mut().zip(wet) {
+                gaps.push(mono_lufs(&dry[phrase..]) - mono_lufs(&returned[phrase..]));
             }
         }
     }

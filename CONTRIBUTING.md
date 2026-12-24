@@ -77,6 +77,8 @@ If your instrument is for the sleepy style, put `--style sleep` at the end of ev
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 12 --solo sparkle
    ```
 
+   The tune plays where its song brings it in, which can be about a minute from the start, so a silent start doesn't mean your instrument is broken.
+
 5. **Set how loud it is.** Pick a song whose `lead` is your instrument, and play it from `before` beside the same one from `after`. The tune should sit as well in the mix as it did. If it's too loud or too soft, multiply every number your function returns by a constant of its own, as `PIANO_LEVEL` does for the piano, then save the songs again with step 4's first command and listen again. Nothing else evens it out. If you aren't sure, leave it as it is and tell us.
 6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do: `every_seed_composes_the_score_it_did`, because some songs now choose your instrument, and `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet.
 

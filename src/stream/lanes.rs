@@ -27,8 +27,8 @@ const HEAD_BUMP_MIX: f32 = 0.35;
 /// Where the tape's top rolls off.
 pub(crate) const ROLLOFF_HZ: f32 = 6500.0;
 
-/// The bright master's one-pole tilt shelf, on every lane: its corner, and how
-/// far above it the top lifts, which [`rain::lift`] moves.
+/// The one-pole tilt shelf every lane plays through: its corner, and how far
+/// above it the top lifts, which [`rain::lift`] moves.
 const TILT_HZ: f32 = 1200.0;
 pub(super) const TILT_LIFT: f32 = 0.8;
 
@@ -36,7 +36,7 @@ pub(super) const TILT_LIFT: f32 = 0.8;
 /// Lofi Girl's stems do around a kick (LOFI-BIBLE.md §2, measured in the commit
 /// that set these). Its attack keeps a held chord from clicking.
 const SIDECHAIN_DB: f32 = -6.0;
-pub(crate) const SIDECHAIN_ATTACK_S: f32 = 0.01;
+pub(super) const SIDECHAIN_ATTACK_S: f32 = 0.01;
 const SIDECHAIN_RELEASE_S: f32 = 0.19;
 
 /// Whether `lane` plays under the kicks' sidechain.
@@ -1028,14 +1028,17 @@ mod tests {
                 |b: &[f32]| band_energy_share(b, hi.0, hi.1) / band_energy_share(b, lo.0, lo.1);
             10.0 * (ratio(&out) / ratio(&noise)).log10()
         };
-        let bump = lift((60.0, 120.0), (300.0, 500.0));
-        assert!(
-            bump > 0.6,
-            "the head bump must lift 60-120 Hz: {bump:.2} dB"
-        );
+        // each end of the band: the whole band's lift holds with either moved in
+        for end in [(60.0, 80.0), (100.0, 120.0)] {
+            let bump = lift(end, (300.0, 500.0));
+            assert!(
+                bump > 0.6,
+                "the head bump must lift {end:?} Hz: {bump:.2} dB"
+            );
+        }
         let top = lift((8000.0, 12000.0), (1000.0, 2000.0));
         assert!(
-            top < -18.0,
+            top < -25.0,
             "the top must roll off past the corner: {top:.2} dB"
         );
         let tilt = lift((2000.0, 4000.0), (300.0, 500.0));

@@ -23,7 +23,7 @@ pub(crate) struct Sound {
     pub(crate) drums: Recipe,
 }
 
-/// A generated pad's tone before the tape: a low-pass, then a slow swell.
+/// A pad's tone before the tape: a low-pass, then a slow swell.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PadTone {
     pub(crate) cutoff_hz: f32,
