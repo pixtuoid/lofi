@@ -385,13 +385,14 @@ impl WrittenSong {
             format!("the comp's middle note is {middle}")
         });
         let strokes = [&self.lead, &self.comps[0], &self.comps[1], &self.bass];
-        let alone = self.bars_without(strokes.into_iter().flatten().map(|stroke| stroke.step));
-        let alone = alone.into_iter().max_by_key(Vec::len);
-        let alone = alone.map_or("never alone for a bar".into(), |bars| {
-            format!("alone at the longest in {}", bars_named(bars))
+        let empty = self.bars_without(strokes.into_iter().flatten().map(|stroke| stroke.step));
+        let longest = empty.into_iter().max_by_key(Vec::len);
+        let longest = longest.map_or("something is struck in every bar".into(), |bars| {
+            let bars = bars_named(bars);
+            format!("the longest stretch with nothing struck is {bars}")
         });
-        let alone = format!("in an empty room, whose drums are silent, the pad is {alone}");
-        middle.into_iter().chain([alone]).collect()
+        let longest = format!("in an empty room, whose drums are silent, {longest}");
+        middle.into_iter().chain([longest]).collect()
     }
 
     /// What the song strikes, a line each: `chord BAR SIXTEENTH NAME LASTS`,
@@ -466,9 +467,12 @@ impl WrittenSong {
                 .filter(|(_, rests)| !rests.contains(&bar))
                 .map(|(part, _)| part)
                 .collect();
+            let playing = match &playing[..] {
+                [] => "nobody".to_owned(),
+                parts => parts.join(", "),
+            };
             let words = self.words(bar);
-            let words = words.map_or(String::new(), |words| format!(" [{words}]"));
-            playing.join(", ") + &words
+            playing + &words.map_or(String::new(), |words| format!(" [{words}]"))
         };
         let said: Vec<(usize, String)> = (1..=self.bars()).map(|bar| (bar, said(bar))).collect();
         (said.chunk_by(|(_, a), (_, b)| a == b))
@@ -929,15 +933,15 @@ mod tests {
             song(&[]).habits(),
             [
                 "the comp's middle note is A3",
-                "in an empty room, whose drums are silent, the pad is never alone for a bar",
+                "in an empty room, whose drums are silent, something is struck in every bar",
             ]
         );
         assert_eq!(
             song(&[("comp2 8-12 = 7", "")]).habits(),
             [
                 "the comp's middle note is G#3",
-                "in an empty room, whose drums are silent, the pad is alone at the longest in \
-                 bars 11-12",
+                "in an empty room, whose drums are silent, the longest stretch with nothing \
+                 struck is bars 11-12",
             ]
         );
     }
@@ -998,6 +1002,11 @@ mod tests {
                 "  bar 11: pad, comp2 [outro, fading]",
                 "  bar 12: comp2 [outro, fading]",
             ]
+        );
+        let silent = form(&[("comp2 8-12 = 7", "comp2 8-11 = 7")]);
+        assert_eq!(
+            silent.last().expect("a form"),
+            "  bar 12: nobody [outro, fading]"
         );
         // four empty bars and it plays on, five and it rests
         let rests = |returns: RangeInclusive<usize>| {
