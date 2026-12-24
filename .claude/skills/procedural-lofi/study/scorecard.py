@@ -239,7 +239,7 @@ LAYERS = [
         ("bass centroid Hz", BASS, path("centroid_hz")),
         ("bass overtones dB", BASS, path("overtone_db")),
         ("bass under 45 Hz %", BASS, path("shares", "20-45")),
-        ("bass 62-90 Hz %", BASS, path("shares", "62-90")),
+        ("bass 63.5-90 Hz %", BASS, path("shares", "63.5-90")),
         ("bass occupancy", BASS, path("occupancy")),
     ]),
     ("5 balance", [
