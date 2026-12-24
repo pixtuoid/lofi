@@ -27,7 +27,7 @@ const MIDDLE_TOUCH: i8 = 3;
 const RESTS_AFTER: usize = STATEMENT_BARS;
 
 /// A strike of `drum` on a sheet.
-fn mark(drum: DrumKind) -> &'static str {
+fn letter(drum: DrumKind) -> &'static str {
     match drum {
         DrumKind::Kick => "K",
         DrumKind::Snare => "S",
@@ -180,7 +180,7 @@ impl WrittenSong {
         let first = (bar - 1) * SIXTEENTHS_PER_BAR;
         let drums = WrittenPart::drums().map(|(part, drum)| {
             let struck = |step| self.hits.contains(&(first + step, drum));
-            let cells: Cells = array::from_fn(|step| struck(step).then(|| mark(drum).to_owned()));
+            let cells: Cells = array::from_fn(|step| struck(step).then(|| letter(drum).to_owned()));
             (part.name(), cells)
         });
         let parts = [

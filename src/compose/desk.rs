@@ -11,6 +11,7 @@ use super::form::runs;
 use super::harmony::{VOICING_FLOOR, muddy};
 use super::song::{
     HUNDREDTHS, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name, symbol,
+    to_a_tenth,
 };
 use super::{LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
 
@@ -135,13 +136,14 @@ impl WrittenSong {
             .collect()
     }
 
-    /// Numbers of the song's header outside what its style's songs draw, as a
-    /// slipped digit is.
+    /// The header's tempo, swing and drums' numbers outside what the style's
+    /// songs draw, as a slipped digit is. No style draws a 16th swing, so none is
+    /// held to a range.
     pub(super) fn undrawn(&self) -> impl Iterator<Item = String> {
         let (writing, touch) = (&self.style.writing, &self.touch);
         let swing = match touch.swing {
-            Swing::Straight => None,
-            Swing::Eighths(first) | Swing::Sixteenths(first) => Some(first),
+            Swing::Eighths(first) => Some(first),
+            Swing::Straight | Swing::Sixteenths(_) => None,
         };
         let numbers = [("tempo", self.bpm, writing.bpm, 1.0)].into_iter();
         let swing = swing.map(|first| ("swing", first, SWUNG, HUNDREDTHS));
@@ -151,8 +153,7 @@ impl WrittenSong {
             .map(|(factor, spread)| ("kit", factor, spread, HUNDREDTHS));
         (numbers.chain(swing).chain(hats).chain(kick).chain(kit)).filter_map(
             |(word, said, spread, per)| {
-                // as a header counts them, a swing to a tenth
-                let said = (said * per * 10.0).round() / 10.0;
+                let said = to_a_tenth(said * per);
                 let [low, high] = [spread.base, spread.hi()].map(|end| (end * per).round());
                 (!(low..=high).contains(&said)).then(|| {
                     format!("{word}: {said} is not from {low} to {high}, what its style draws")
@@ -422,7 +423,6 @@ impl WrittenSong {
     /// order struck.
     pub(super) fn heard(&self) -> Vec<Heard> {
         (WrittenPart::ALL.into_iter())
-            .filter(|part| part.drum().is_none())
             .flat_map(|part| self.sounded(part))
             .collect()
     }
@@ -736,11 +736,7 @@ mod tests {
                 "8th 64.1",
                 "swing: 64.1 is not from 52 to 64, what its style draws",
             ),
-            (
-                "8th 55",
-                "16th 51.5",
-                "swing: 51.5 is not from 52 to 64, what its style draws",
-            ),
+            ("8th 55", "16th 66", ""),
             (
                 "hats 80 40",
                 "hats 89 23",

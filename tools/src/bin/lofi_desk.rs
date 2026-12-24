@@ -159,23 +159,7 @@ fn lines(margin: &str, what: &[impl ToString]) -> String {
 mod tests {
     use super::*;
 
-    /// A song with little more than a file must say.
-    const TEXT: &str = "\
-key C major
-tempo 80
-swing 8th 57
-lead kalimba
-comp guitar
-hats 80 40
-kick-late 5
-kit kick 110, snare 100 100, hat 100 100
-intro 0
-outro 0
-bars 1
-pad 1: 0 C C3 E3 G3
-lead 1: 0:4 E5
-comp 1: 0 E3 G3
-";
+    const TEXT: &str = include_str!("../../testdata/two-bars.txt");
 
     fn checked(text: &str) -> Checked {
         check(text, Controls::default())
@@ -197,7 +181,7 @@ comp 1: 0 E3 G3
                 "E6",
                 "  bar 1: the lead's E6 on 0 is outside F4 to D6\n",
             ),
-            ("tempo 80", "tempo", "  line 2: "),
+            ("tempo 80", "tempo", "  line 3: "),
         ] {
             let song = checked(&TEXT.replace(from, to));
             assert!(!song.stands);
@@ -239,7 +223,7 @@ comp 1: 0 E3 G3
         let file = written("sheet", TEXT);
         let sheet = |bars| asked(&["sheet", &file, bars]);
         assert!(sheet("1").0.contains("\nbar 1 ") && sheet("1").1);
-        assert!(!sheet("0").1 && !sheet("0-1").1 && !sheet("1-2").1);
+        assert!(!sheet("0").1 && !sheet("0-1").1 && !sheet("1-3").1);
         fs::remove_file(&file).expect("the song is removed");
     }
 
