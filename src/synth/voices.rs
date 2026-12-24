@@ -7,33 +7,40 @@ use crate::dsp::{
     NoiseStream, SAMPLE_RATE, bandpass_at, gain_of_db, soft_bandpass_at, white_noise_gain,
 };
 
-/// An electric piano's three partials: each one's fall rate; the 3rd's weight
-/// and its ratio to the note, slightly sharp of a harmonic. The 2nd's weight is
-/// the caller's `h2`.
-const EP_RATE: f32 = 5.5;
-const EP_H2_RATE: f32 = 9.0;
+/// How fast an electric piano's fundamental falls, in nepers a second: a
+/// Rhodes' tine takes 1.419 s to fall to 1/e, the median of the five notes from
+/// B3 to E♭4 its Table 1 reads
+/// (<https://vhosts.eecs.umich.edu/nime2012/Proceedings/papers/284_Final_Manuscript.pdf>).
+/// The pickup makes its harmonics by bending the tine's one swing, so to lowest
+/// order the nth goes as the swing's nth power, and falls n times as fast.
+const EP_RATE: f32 = 1.0 / 1.419;
+/// The 3rd harmonic's weight, and its ratio to the note, slightly sharp. The
+/// 2nd's weight is the caller's `h2`.
 const EP_H3_LEVEL: f32 = 0.12;
 const EP_H3_RATIO: f32 = 3.01;
-const EP_H3_RATE: f32 = 14.0;
+/// The electric piano's level: its parts sound as loud as when its notes fell
+/// faster, the loudness the guitar's and the piano's levels were set against
+/// (the PR that set `EP_RATE`).
+const EP_LEVEL: f32 = 0.5;
 /// The velocity-keyed 2nd harmonic: its weight at rest and what velocity
 /// squared adds.
 const EP_VEL_H2_BASE: f32 = 0.18;
 const EP_VEL_H2_GAIN: f32 = 0.45;
 
-/// One soft electric-piano note; `h2` is the 2nd-harmonic weight — the one axis
-/// Phase 0's anchor EP, which fixes it, and the EP that ships, which keys it to
-/// the velocity, differ on.
-pub(super) fn ep_pluck_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> Vec<f32> {
+/// One soft electric-piano note; `h2` is the 2nd harmonic's weight, which Phase
+/// 0's anchor fixes and the voice that ships keys to the velocity.
+pub(super) fn ep_note_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let tau = std::f32::consts::TAU;
+    let damper = env_ar(n, 0.0, DAMPER_S, sr);
     (0..n)
         .map(|i| {
             let t = i as f32 / sr as f32;
             let sig = (tau * f * t).sin() * (-t * EP_RATE).exp()
-                + h2 * (tau * 2.0 * f * t).sin() * (-t * EP_H2_RATE).exp()
-                + EP_H3_LEVEL * (tau * EP_H3_RATIO * f * t).sin() * (-t * EP_H3_RATE).exp();
-            sig * vel
+                + h2 * (tau * 2.0 * f * t).sin() * (-t * 2.0 * EP_RATE).exp()
+                + EP_H3_LEVEL * (tau * EP_H3_RATIO * f * t).sin() * (-t * 3.0 * EP_RATE).exp();
+            sig * damper(i) * vel * EP_LEVEL
         })
         .collect()
 }
@@ -292,8 +299,8 @@ const OPEN_HAT: Drum = Drum {
 
 /// The velocity-keyed 2nd-harmonic EP voice (the Rhodes "bell vs bark"), shared
 /// by the night events AND the day takes' sparkle/comp.
-pub(super) fn ep_pluck_vel(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
-    ep_pluck_h2(
+pub(super) fn ep_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+    ep_note_h2(
         midi,
         dur_s,
         vel,
@@ -621,9 +628,9 @@ const PIANO_FALL_DB_S: f32 = -12.5;
 const PIANO_AFTERSOUND_DB: f32 = -12.0;
 const PIANO_AFTERSOUND_FALL: f32 = 0.25;
 const PIANO_UNISON_CENTS: f32 = 2.0;
-/// How long before its note's end the damper falls on the strings, which it
-/// has stopped by then (opinion).
-const PIANO_DAMPER_S: f32 = 0.1;
+/// How long before its note's end a key's damper falls on the piano's strings
+/// or the electric piano's tine, which it has stopped by then (opinion).
+const DAMPER_S: f32 = 0.1;
 /// The piano's level: its part, as first written, sounded as loud as the keys'
 /// on the EP (the PR that added the piano).
 const PIANO_LEVEL: f32 = 0.84;
@@ -651,7 +658,7 @@ pub(super) fn piano_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
             sr,
         );
     }
-    let damper = env_ar(n, 0.0, PIANO_DAMPER_S, sr);
+    let damper = env_ar(n, 0.0, DAMPER_S, sr);
     (note.into_iter().enumerate())
         .map(|(i, v)| v as f32 * damper(i) * vel * PIANO_LEVEL)
         .collect()
@@ -949,7 +956,7 @@ impl Instrument {
     /// The voice fn that sounds the instrument's notes.
     pub(super) fn voice(self) -> NoteVoice {
         match self {
-            Self::EpVel => ep_pluck_vel,
+            Self::EpVel => ep_note,
             Self::Pluck => pluck_note,
             Self::Kalimba => kalimba_note,
             Self::Vibraphone => vibe_note,
@@ -1147,18 +1154,19 @@ mod tests {
         }
     }
 
-    /// A stopped string stops by its note's end, the guitarist's hand muting
-    /// it or the piano's damper: the note's last millisecond peaks under the
-    /// note's peak times what the stop leaves of it there.
+    /// A stopped note stops by its end, the guitarist's hand muting its string
+    /// or a key's damper: its last millisecond peaks under its peak times what
+    /// the stop leaves of it there.
     #[test]
-    fn a_stopped_string_ends_with_its_note() {
+    fn a_stopped_note_is_silent_by_its_end() {
         const NOTES: [u8; 3] = [48, 60, 72];
         const DUR_S: f32 = 0.9;
         let ms = samples_at(0.001, SAMPLE_RATE);
         let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
         for (instrument, stop_s) in [
             (Instrument::Guitar, GUITAR_MUTE_S),
-            (Instrument::Piano, PIANO_DAMPER_S),
+            (Instrument::Piano, DAMPER_S),
+            (Instrument::EpVel, DAMPER_S),
         ] {
             let left = ms as f32 / samples_at(stop_s, SAMPLE_RATE) as f32;
             for midi in NOTES {
@@ -1416,7 +1424,7 @@ mod tests {
         const PROMPT_S: (f32, f32) = (0.05, 0.5);
         const AFTER_S: (f32, f32) = (5.0, 7.0);
         // the damper only acts at the note's end
-        assert!(AFTER_S.1 < DUR_S - PIANO_DAMPER_S);
+        assert!(AFTER_S.1 < DUR_S - DAMPER_S);
         let note = piano_note(C4, DUR_S, 0.6, SAMPLE_RATE);
         let f = f64::from(midi_freq(f32::from(C4)));
         for (stage, span_s, want) in [
@@ -1618,8 +1626,8 @@ mod tests {
             A4,
             EP_RATE,
             &[
-                (2.0, h2, EP_H2_RATE),
-                (EP_H3_RATIO, EP_H3_LEVEL, EP_H3_RATE),
+                (2.0, h2, 2.0 * EP_RATE),
+                (EP_H3_RATIO, EP_H3_LEVEL, 3.0 * EP_RATE),
             ],
         );
         let vel = mid_breath(PLUCK_BREATH_MIX);
@@ -1674,44 +1682,52 @@ mod tests {
         assert!(off.is_empty(), "partials off as they are set: {off:#?}");
     }
 
-    /// A plucked or struck note's fundamental starts at its velocity and falls
-    /// at its voice's set rate, within [`FALL_HEARD`] of it whatever breath its
+    /// A plucked or struck note's fundamental starts at its velocity times its
+    /// voice's level and falls at its voice's set rate, within [`FALL_HEARD`] of it whatever breath its
     /// velocity draws, and faster by the set share an octave up.
     #[test]
-    fn a_struck_note_starts_at_its_velocity_and_falls_at_its_set_rate() {
+    fn a_struck_note_starts_at_its_set_level_and_falls_at_its_set_rate() {
         const VELS: [f32; 3] = [0.3, 0.6, 0.9];
         const SPAN_S: (f32, f32) = (0.05, 1.5);
         // over how far a fan's ripple moves a slope, under an octave's share
         // (opinion)
         const SHARE_NEAR: f64 = 0.05;
         let mut off = Vec::new();
-        for (instrument, midi, pitch_k, decay) in [
+        for (instrument, midi, level, pitch_k, decay) in [
             (
                 Instrument::Pluck,
                 PLUCK_REF_MIDI,
+                1.0,
                 PLUCK_PITCH_K,
                 PLUCK_DECAY,
             ),
             (
                 Instrument::Kalimba,
                 KALIMBA_REF_MIDI,
+                1.0,
                 KALIMBA_PITCH_K,
                 KALIMBA_DECAY,
             ),
             (
                 Instrument::Vibraphone,
                 VIBE_REF_MIDI,
+                1.0,
                 VIBE_PITCH_K,
                 VIBE_DECAY,
             ),
+            // it falls alike up the keys
+            (Instrument::EpVel, 60.0, EP_LEVEL, 0.0, EP_RATE),
         ] {
             let want = want_partial_db(1.0, decay, 0.0) - want_partial_db(1.0, decay, 1.0);
             let want_up = 1.0 + 12.0 * pitch_k;
             for vel in VELS {
                 let read = |midi: f32, decay: f32| {
                     let f = f64::from(midi_freq(midi));
-                    let note = instrument.voice()(midi as u8, SPAN_S.1, vel, SAMPLE_RATE);
-                    let start = partial_db(&note, f, 0.0) - want_partial_db(vel, decay, 0.0);
+                    // held past the span, so a damper falls outside it
+                    let note =
+                        instrument.voice()(midi as u8, SPAN_S.1 + DAMPER_S, vel, SAMPLE_RATE);
+                    let start =
+                        partial_db(&note, f, 0.0) - want_partial_db(vel * level, decay, 0.0);
                     (start, -fall_db_s(&note, f, SPAN_S))
                 };
                 let ((start, fall), (start_up, fall_up)) =
@@ -1723,7 +1739,7 @@ mod tests {
                     && (up / f64::from(want_up) - 1.0).abs() < SHARE_NEAR;
                 if !near {
                     off.push(format!(
-                        "{instrument:?} at {vel}: {start:+.1} dB re its velocity, {start_up:+.1} \
+                        "{instrument:?} at {vel}: {start:+.1} dB re its set level, {start_up:+.1} \
                          an octave up, falling {fall:.1} dB/s for {want:.1}, x{up:.2} an octave \
                          up for x{want_up:.2}"
                     ));
