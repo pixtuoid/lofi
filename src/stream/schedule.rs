@@ -18,7 +18,7 @@ use crate::compose::{
     Chair, Edge, Form, GEN_LOOP_BARS, HAT_JITTER_S, Layer, Score, arrange, compose,
 };
 use crate::compose::{Lane, kicks};
-use crate::dsp::{NoiseStream, SAMPLE_RATE, gain_of_db, splitmix_draw};
+use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{CRACKLE_POPS_PER_SEC, Part, bar_onset, crackle_pop, part, samples_at};
 
@@ -26,10 +26,6 @@ use crate::synth::{CRACKLE_POPS_PER_SEC, Part, bar_onset, crackle_pop, part, sam
 /// composer's earliest anticipation, a downbeat hat's half of
 /// [`HAT_JITTER_S`], so an anticipated downbeat joins the bar it anticipates.
 pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0;
-
-/// The level a fading edge starts a music lane from or ends it at, in dB:
-/// silence a `Shape::Db` ramp can start from. Opinion.
-pub(crate) const FADE_FLOOR_DB: f64 = -36.0;
 
 /// How long, in beats, a lane's level takes to reach the one a latch asks
 /// for: no longer than a beat, which gated lanes fade over at most. Opinion.
@@ -98,12 +94,6 @@ pub(crate) fn song_len(seed: u64, k: u64, controls: Controls, sr: u32) -> usize 
 pub(crate) fn bars_and_len(score: &Score, form: &Form, sr: u32) -> (Vec<usize>, usize) {
     let window = Window::new(score, form, sr);
     (window.bars, window.len)
-}
-
-/// How many bars song `k` of `seed`'s run lasts, under any controls: a
-/// style's form moves only its lead, and a `beatless` form keeps its parts.
-pub fn song_bars(seed: u64, k: u64) -> usize {
-    song_form(seed, k, Controls::default()).bars()
 }
 
 /// Song `k` of `seed`'s `lane` under `controls` over its first `frames`
@@ -545,19 +535,18 @@ fn fades(lane: Lane) -> bool {
 }
 
 /// The level of `form`'s music lanes through its edges in `window`: a fade
-/// rises from [`FADE_FLOOR_DB`] across the intro, or falls to it across the
-/// outro, linear in dB.
+/// rises from silence across the intro, or falls to it across the outro,
+/// linear in level as the playlists' are (LOFI-BIBLE R11).
 fn edges(form: &Form, window: &Window) -> [Ramp; 2] {
-    let floor = gain_of_db(FADE_FLOOR_DB);
     let [intro, _, outro] = window.parts.clone();
-    let mut entry = Ramp::held(1.0, Shape::Db);
-    if form.entry() == Some(Edge::Fade) {
-        entry = Ramp::held(floor, Shape::Db);
+    let mut entry = Ramp::held(1.0, Shape::Linear);
+    if form.intro_edge() == Some(Edge::Fade) {
+        entry = Ramp::held(0.0, Shape::Linear);
         entry.toward(intro.start, 1.0, intro.len());
     }
-    let mut exit = Ramp::held(1.0, Shape::Db);
-    if form.exit() == Some(Edge::Fade) {
-        exit.toward(outro.start, floor, outro.len());
+    let mut exit = Ramp::held(1.0, Shape::Linear);
+    if form.outro_edge() == Some(Edge::Fade) {
+        exit.toward(outro.start, 0.0, outro.len());
     }
     [entry, exit]
 }
@@ -569,7 +558,7 @@ fn edges(form: &Form, window: &Window) -> [Ramp; 2] {
 fn sweep(form: &Form, window: &Window, ramp: usize) -> Option<Sweep> {
     let [intro, _, outro] = window.parts.clone();
     let mut points = Vec::new();
-    if form.entry() == Some(Edge::Filter) {
+    if form.intro_edge() == Some(Edge::Filter) {
         points.extend([(intro.start, 0.0), (intro.end, 1.0)]);
     }
     if let Some(Range {
@@ -584,7 +573,7 @@ fn sweep(form: &Form, window: &Window, ramp: usize) -> Option<Sweep> {
             (next + ramp, 1.0),
         ]);
     }
-    if form.exit() == Some(Edge::Filter) {
+    if form.outro_edge() == Some(Edge::Filter) {
         points.extend([(outro.start, 1.0), (outro.end, 0.0)]);
     }
     (!points.is_empty()).then(|| Sweep::new(points))
@@ -1056,20 +1045,20 @@ mod tests {
     fn a_song_that_starts_with_no_beat_plays_its_body_whole_and_moves_no_edge() {
         let empty = Controls::default().with_intensity(TIER_INTENSITIES[0]);
         assert_eq!(lane_gain(Lane::Drums, empty.intensity), 0.0);
-        let (mut entries, mut exits, mut dips, mut thinned) = (0, 0, 0, 0);
+        let (mut intro_edges, mut outro_edges, mut dips, mut thinned) = (0, 0, 0, 0);
         for seed in 0..512 {
             let (drawn, beatless) = (
                 song_form(seed, 0, Controls::default()),
                 song_form(seed, 0, empty),
             );
             let at = |what: &str| format!("seed {seed}: {what}: {drawn} / {beatless}");
-            entries += usize::from(drawn.entry().is_some());
-            exits += usize::from(drawn.exit().is_some());
+            intro_edges += usize::from(drawn.intro_edge().is_some());
+            outro_edges += usize::from(drawn.outro_edge().is_some());
             dips += usize::from(drawn.dip().is_some());
             let [_, body, outro] = drawn.parts();
             assert_eq!(beatless.parts(), drawn.parts(), "{}", at("parts"));
             assert_eq!(
-                (beatless.entry(), beatless.exit(), beatless.dip()),
+                (beatless.intro_edge(), beatless.outro_edge(), beatless.dip()),
                 (None, None, None),
                 "{}",
                 at("an edge")
@@ -1091,8 +1080,10 @@ mod tests {
         }
         // the seeds draw every edge and a thinned body, so each clear is proven
         assert!(
-            [entries, exits, dips, thinned].iter().all(|&n| n > 0),
-            "{entries} entries, {exits} exits, {dips} dips, {thinned} thinned bodies"
+            [intro_edges, outro_edges, dips, thinned]
+                .iter()
+                .all(|&n| n > 0),
+            "{intro_edges} edged intros, {outro_edges} edged outros, {dips} dips, {thinned} thinned bodies"
         );
     }
 
@@ -1699,7 +1690,7 @@ mod tests {
     /// platform.
     #[test]
     fn a_plain_form_plays_every_cue_where_it_did() {
-        const PLAIN_FRAMES_GOLDEN: u64 = 0x18dc_bdb6_fc73_0bdd;
+        const PLAIN_FRAMES_GOLDEN: u64 = 0x2a87_43ef_1ff5_9455;
         let mut words: Vec<u64> = Vec::new();
         for daylight in [1.0, 0.0] {
             for seed in 0..4 {
@@ -1968,25 +1959,25 @@ mod tests {
     }
 
     #[test]
-    fn a_break_ducks_no_lane() {
+    fn a_rest_ducks_no_lane() {
         let (seed, night) = (4, Controls::default().with_daylight(0.0));
         let mut form = Form::plain();
         let (from, to) = (20, 24);
         for bar in from..to {
             form.plays_mut(bar).set(Layer::Drums, false);
         }
-        let mut broken = Song::with_form(seed, 0, night, form, SAMPLE_RATE).at_levels(UNITY);
+        let mut rested = Song::with_form(seed, 0, night, form, SAMPLE_RATE).at_levels(UNITY);
         let mut whole = plain_song(seed, 0, night, SAMPLE_RATE).at_levels(UNITY);
-        let end = broken.window.bars[to];
-        let [got, want] = [&mut broken, &mut whole].map(|song| play_to(song, end).clone());
-        let start = broken.window.bars[from];
+        let end = rested.window.bars[to];
+        let [got, want] = [&mut rested, &mut whole].map(|song| play_to(song, end).clone());
+        let start = rested.window.bars[from];
         for lane in [Lane::Pad, Lane::Bass] {
             let (got, want) = (&got[index(lane)], &want[index(lane)]);
-            // the lane before the break, past any kick's release, plays alike
+            // the lane before the rest, past any kick's release, plays alike
             assert_eq!(got[..start / 2], want[..start / 2], "{lane:?}");
             assert!(
                 energy(&got[start..end]) > energy(&want[start..end]),
-                "{lane:?} ducked under kicks the break never struck"
+                "{lane:?} ducked under kicks the rest never struck"
             );
         }
     }
@@ -2147,19 +2138,19 @@ mod tests {
         }
     }
 
-    /// The first seed whose song 0 under the default controls has a form
-    /// `want` holds.
-    fn seed_where(want: impl Fn(&Form) -> bool) -> u64 {
+    /// The first seed whose song 0 under `c` has a form `want` holds.
+    fn seed_where(c: Controls, want: impl Fn(&Form) -> bool) -> u64 {
         (0..512)
-            .find(|&seed| want(&song_form(seed, 0, Controls::default())))
+            .find(|&seed| want(&song_form(seed, 0, c)))
             .expect("a seed draws the form")
     }
 
     #[test]
-    fn an_edge_fades_monotonically_between_its_ends() {
+    fn an_edge_fades_between_silence_and_the_body_in_even_steps_of_level() {
         let c = Controls::default();
-        let floor = gain_of_db(FADE_FLOOR_DB);
-        let seed = seed_where(|f| f.entry() == Some(Edge::Fade) && f.exit() == Some(Edge::Fade));
+        let seed = seed_where(c, |f| {
+            f.intro_edge() == Some(Edge::Fade) && f.outro_edge() == Some(Edge::Fade)
+        });
         let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
         let (body, outro) = (
             song.window.bars[form.intro()],
@@ -2177,16 +2168,21 @@ mod tests {
                 );
                 continue;
             }
-            assert_eq!(at(0), floor, "{lane:?} enters off the floor");
-            assert_eq!(at(outro), 1.0, "{lane:?} leaves the body below it");
-            assert_eq!(at(song.window.len), floor, "{lane:?} ends off the floor");
-            let rising: Vec<f64> = (0..=body).step_by(97).map(at).collect();
-            let falling: Vec<f64> = (outro..=song.window.len).step_by(97).map(at).collect();
-            assert!(rising.is_sorted(), "{lane:?}'s fade-in falls somewhere");
-            assert!(
-                falling.is_sorted_by(|a, b| a >= b),
-                "{lane:?}'s fade-out rises somewhere"
-            );
+            for (edge, at_start, at_end) in
+                [(0..body, 0.0, 1.0), (outro..song.window.len, 1.0, 0.0)]
+            {
+                for quarter in 0..=4 {
+                    let x = f64::from(quarter) / 4.0;
+                    let n = edge.start + (x * edge.len() as f64).round() as usize;
+                    let want = at_start + (at_end - at_start) * x;
+                    // a frame's step is under 1e-5 of the whole
+                    assert!(
+                        (at(n) - want).abs() < 1e-5,
+                        "{lane:?} at {n}: {} for {want}",
+                        at(n)
+                    );
+                }
+            }
         }
     }
 
@@ -2223,9 +2219,9 @@ mod tests {
     /// its twin with a plain one, both latching as a `Performance` does, and
     /// the frame the body starts on.
     fn filtered_and_open(c: Controls) -> (Song, Song, usize) {
-        let seed = seed_where(|f| f.entry() == Some(Edge::Filter));
+        let seed = seed_where(c, |f| f.intro_edge() == Some(Edge::Filter));
         let form = song_form(seed, 0, c);
-        let open = form.clone().with_edges(None, form.exit());
+        let open = form.clone().with_edges(None, form.outro_edge());
         let filtered = Song::new(seed, 0, c, SAMPLE_RATE);
         let body = filtered.window.line(form.intro());
         (
@@ -2268,7 +2264,7 @@ mod tests {
     #[test]
     fn a_filtered_outro_shuts_the_music_lanes_evenly_to_the_songs_end() {
         let c = Controls::default();
-        let seed = seed_where(|f| f.exit() == Some(Edge::Filter));
+        let seed = seed_where(c, |f| f.outro_edge() == Some(Edge::Filter));
         let mut song = Song::new(seed, 0, c, SAMPLE_RATE);
         let [_, _, outro] = song.window.parts.clone();
         let path = corners(&mut song, outro.end + COEFF_BLOCK, c);
@@ -2329,7 +2325,7 @@ mod tests {
     #[test]
     fn the_dip_closes_and_reopens_within_a_beat() {
         let c = Controls::default();
-        let seed = seed_where(|f| f.dip().is_some());
+        let seed = seed_where(c, |f| f.dip().is_some());
         let mut song = Song::new(seed, 0, c, SAMPLE_RATE);
         let dip = song_form(seed, 0, c).dip().expect("a dip");
         let beat = samples_at(song.score.beat_s(), SAMPLE_RATE);
@@ -2352,7 +2348,9 @@ mod tests {
     #[test]
     fn every_lane_plays_through_the_edges_but_the_crackle() {
         let c = Controls::default();
-        let seed = seed_where(|f| f.entry() == Some(Edge::Fade) && f.exit() == Some(Edge::Fade));
+        let seed = seed_where(c, |f| {
+            f.intro_edge() == Some(Edge::Fade) && f.outro_edge() == Some(Edge::Fade)
+        });
         let form = song_form(seed, 0, c);
         let mut faded = Song::new(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
         let plain = form.with_edges(None, None);
@@ -2376,13 +2374,12 @@ mod tests {
     }
 
     #[test]
-    fn a_fade_out_leaves_its_tails_at_its_floor() {
+    fn a_fade_out_leaves_its_tails_silent() {
         let c = Controls::default();
-        let floor = gain_of_db(FADE_FLOOR_DB);
-        let seed = seed_where(|f| f.exit() == Some(Edge::Fade));
+        let seed = seed_where(c, |f| f.outro_edge() == Some(Edge::Fade));
         let form = song_form(seed, 0, c);
         let mut faded = Song::new(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
-        let plain_exit = form.clone().with_edges(form.entry(), None);
+        let plain_exit = form.clone().with_edges(form.intro_edge(), None);
         let mut twin = Song::with_form(seed, 0, c, plain_exit, SAMPLE_RATE).at_levels(UNITY);
         let (len, tail) = (faded.window.len, SAMPLE_RATE as usize);
         let [got, want] = [&mut faded, &mut twin].map(|song| play_to(song, len + tail));
@@ -2395,11 +2392,7 @@ mod tests {
             let (got, want) = (&got[i][len..], &want[i][len..]);
             // a lane whose last note died before the end rings nothing past it
             ringing += usize::from(energy(want) > 0.0);
-            let off = got
-                .iter()
-                .zip(want)
-                .position(|(g, w)| g.to_bits() != (w * floor).to_bits());
-            assert_eq!(off, None, "{lane:?}'s tail plays off the fade's floor");
+            assert_eq!(energy(got), 0.0, "{lane:?}'s tail sounds past the fade");
         }
         assert!(ringing > 0, "no lane rings a tail to fade");
     }
