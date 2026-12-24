@@ -6,13 +6,13 @@ stem against the style's references'.
 
 DIR holds `split.py`'s index of STYLE's references, `STYLE-NNN`, and of the
 takes PREFIX picks, none for an empty PREFIX. It runs in the judge's venv and
-writes DIR's stemfad.json: the held-out references' distances and the
-takes', each track's beside the ID of the split its stems came from.
+writes DIR's stemfad.json, each track's distances beside the ID of the split
+its stems came from: the takes', or, with none, each reference's from all the
+others, which says what a real track scores. A take reads against that and not
+against a number on its own.
 
-Held-out references say what a real track scores, stem by stem, so a take's
-distance reads against that and not against a number on its own. The
-references' embeddings are kept in the venv under the key of what decided them,
-so a card embeds only its takes.
+The references' embeddings are kept in the venv under the key of what decided
+them, so a card embeds only its takes.
 """
 
 import json

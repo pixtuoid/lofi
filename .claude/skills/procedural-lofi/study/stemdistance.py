@@ -9,7 +9,6 @@ STEMS = ("drums", "bass", "other")
 # track's embedding cost
 MIDDLE_S = 60
 LEVEL_LUFS = -23.0
-HOLDOUT_EVERY = 9
 
 
 def middle(x, sr):
@@ -42,34 +41,28 @@ def heard(model, hearing, read):
     return frames
 
 
-def held_out(keys):
-    """The references `keys` split into the held-out tracks, which say what a
-    real track scores, and the rest, whose frames the distances read
-    against."""
-    keys = sorted(keys)
-    held = keys[::HOLDOUT_EVERY]
-    return held, [k for k in keys if k not in held]
-
-
 def distances(frames, refs, takes, against):
-    """Each held-out reference's and each take's distance, stem by stem, from
-    the training references', `frames` holding each track's frames by stem
-    and `against(known)` giving a track's distance from the frames `known`;
-    and, by stem, the median and count of the held-out references' and of
-    the takes'."""
-    held, train = held_out(refs)
+    """Each take's distance, stem by stem, from all the references', or, with
+    no takes, each reference's from all the others', which is what a real track
+    scores: `frames` holds each track's frames by stem, and `against(known)`
+    gives a track's distance from the frames `known`. And, by stem, the median
+    of those distances and their count."""
     by_track, report = {}, {}
     for name in STEMS:
-        distance = against([frames[k][name] for k in train if name in frames[k]])
-        rows = {k: distance(frames[k][name]) for k in [*held, *takes] if name in frames[k]}
+        known = {k: frames[k][name] for k in refs if name in frames[k]}
+        if takes:
+            distance = against(list(known.values()))
+            rows = {k: distance(frames[k][name]) for k in takes if name in frames[k]}
+        else:
+            rows = {k: against([known[other] for other in known if other != k])(known[k]) for k in known}
         for key, value in rows.items():
             by_track.setdefault(key, {})[name] = value
-        groups = {"held": [rows[k] for k in held if k in rows], "takes": [rows[k] for k in takes if k in rows]}
-        report[name] = {g: (round(median(v), 3), len(v)) for g, v in groups.items() if v}
+        if rows:
+            report[name] = (round(median(rows.values()), 3), len(rows))
     return by_track, report
 
 
 def printed(report):
     """`report`, as `distances` gives it, a line a stem."""
-    for name, groups in report.items():
-        print(name, groups)
+    for name, (typical, count) in report.items():
+        print(f"{name}: median {typical} over {count}")
