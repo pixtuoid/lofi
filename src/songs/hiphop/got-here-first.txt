@@ -1,6 +1,6 @@
 // The kalimba reaches each chord before it comes and waits there: short, long, down a
 // fourth (F G - D). The guitar turns the figure over (D C - F) and lands it on the one.
-// The kalimba never plays on a bar's 1 until bar 63, where they land together.
+// The kalimba never plays on a bar's 1 until the very end, where they land together.
 
 key F major
 tempo 81
@@ -27,7 +27,7 @@ snare 10-56 = 9
 kick 9: 0 6 10
 kick 10-56 = 9
 
-// ---- 1-8, the intro: the figure, and a climb that finds it again
+// ---- the intro: the figure, and a climb that finds it again
 lead 1: 10-:2 F5 | 12+:6 G5
 lead 2: 2:7 D5 | 10-:2 C5 | 12:5 A4
 lead 3: 2:5 G4 | 8-:9 C5
@@ -44,7 +44,7 @@ comp 6: 0- A2 G3 C4 E4 | 10- G2 F3 Bb3 D4
 comp 7: 0- F2 A3 C4
 comp 8: 0 C3 G3 E4 | 8 D3 A3 C4 F4 | 14:2 D4
 
-// ---- 9-16: the figure, then again a fourth lower; the tapping one, up to the top
+// ---- the figure, then again a fourth lower; the tapping one, up to the top
 lead 9: 10:2 F5 | 12+:6 G5
 lead 10: 2:5 D5 | 8-:2 D5 | 10-:2 C5 | 12:5 A4
 lead 11: 10:2 C5 | 12:6 D5
@@ -70,7 +70,7 @@ bass 14: 0 A1 | 8 G1
 bass 15: 0:9 F1 | 10:5 A1
 bass 16: 0 C2 | 8 D2 | 14:2 C2
 
-// ---- 17-24: the note that waits is tapped; the figure up a step; down to rest
+// ---- the note that waits is tapped; the figure up a step; down to rest
 lead 17: 10:2 F5 | 12+:6 G5
 lead 18: 2:2 D5 | 4-:6 D5 | 12-:5 C5
 lead 19: 2:2 D5 | 4-:5 D5 | 10:2 G5 | 12+:6 A5
@@ -97,7 +97,7 @@ bass 22: 0 A1 | 8 G1
 bass 23: 0:9 F1 | 14:2 Bb1
 bass 24: 0 C2 | 8 D2 | 14:2 C2
 
-// ---- 25-32, the rest: the guitar has the kalimba's figure, on time: on G, on D, on A
+// ---- the rest: the guitar has the kalimba's figure, on time
 comp 25: 0+:6 A3 C4 G4 | 6:8 D4
 comp 26: 0 G3 C4 E4 | 8:6 F3 Bb3 D4 | 14-:2 C4
 comp 27: 0:6 F3 A3 D4 | 6:4 A3 | 10-:5 C4
@@ -116,7 +116,7 @@ bass 30: 0 A1 | 8 G1
 bass 31: 0:9 F1 | 10:4 A1 | 14:2 Bb1
 bass 32: 0 C2 | 8:6 D2 | 14:2 C2
 
-// ---- 33-40: as it was, the guitar's answer, the figure a step up; the low one
+// ---- as it was, the guitar's answer, the figure a step up; the low one
 lead 33: 10:2 F5 | 12+:6 G5
 lead 34: 2:9 D5
 lead 35: 10:2 G5 | 12+:6 A5
@@ -143,7 +143,7 @@ bass 38: 0 A1 | 8 G1
 bass 39: 0:9 F1 | 14:2 Bb1
 bass 40: 0 C2 | 8 D2 | 14:2 C2
 
-// ---- 41-48: only the waiting notes, and their reply; then the low figure climbs to the high one
+// ---- only the waiting notes, and their reply; then the low figure climbs to the high one
 lead 41: 12:6 E5
 lead 42: 2:5 D5 | 8-:3 D5 | 12-:5 A4
 lead 43: 2:7 C5 | 10-:2 C5 | 12:5 E5
@@ -171,7 +171,7 @@ bass 46: 0 A1 | 8 G1
 bass 47: 0:9 F1 | 14:2 Bb1
 bass 48: 0 C2 | 8 D2 | 14:2 C2
 
-// ---- 49-56: as it was once more; the climb that turns and comes home
+// ---- as it was once more; the climb that turns and comes home
 lead 49: 10:2 F5 | 12+:6 G5
 lead 50: 2:5 D5 | 8-:2 D5 | 10-:2 C5 | 12:5 A4
 lead 51: 2-:2 G4 | 4:3 G4 | 8:9 C5
@@ -198,7 +198,7 @@ bass 54: 0 A1 | 8 G1
 bass 55: 0:9 F1 | 14:2 Bb1
 bass 56: 0 C2 | 8 D2
 
-// ---- 57-64, the outro: the figure as it was; and at last on the one
+// ---- the outro: the figure as it was; and at last on the one
 lead 57: 10-:2 F5 | 12:6 G5
 lead 58: 2-:9 D5
 lead 61: 10-:2 D5 | 12:6 E5

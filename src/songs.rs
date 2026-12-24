@@ -81,6 +81,8 @@ mod tests {
                 .expect("the style has a folder")
                 .map(|file| file.expect("the folder lists").file_name())
                 .map(|file| file.into_string().expect("a file's name is text"))
+                // the system's own, such as macOS's .DS_Store
+                .filter(|file| !file.starts_with('.'))
                 .collect();
             files.sort_unstable();
             let mut listed: Vec<String> = songs

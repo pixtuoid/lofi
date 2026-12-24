@@ -5,8 +5,6 @@
 // third down and up again, and it drops into the next chord. The piano opens the
 // song on the figure at half speed, and the lead closes it so.
 
-// ---- pad: close hands, each voice held or a step away
-
 key G major
 tempo 73
 swing 8th 62
@@ -21,6 +19,7 @@ outro 4 fade
 dip 24
 bars 44
 
+// ---- pad: close hands, each voice held or a step away
 pad 1: 0 Gmaj7 D3 F#3 B3 D4
 pad 2: 0 Em E3 G3 B3 E4
 pad 3: 0 Am E3 A3 C4 E4
@@ -45,7 +44,7 @@ kick 12: 0 3 6 10
 kick 13-24 = 9
 kick 29-40 = 13
 
-// ---- intro: the piano alone, the call at half speed, then its low reply
+// ---- intro: the piano has the call at half speed, then its low reply
 comp 1: 0:16 G2 D3 | 2-:2 B3 | 4:2 B3 | 6:4 A3 | 10+:6 E4
 comp 2: 0:12 E2 B2 G3 D4 | 12--:4 B3
 comp 3: 0:7 A2 E3 C4 E4 | 8-:2 E4 | 10-:2 E4 | 12--:4 D4
@@ -119,7 +118,7 @@ lead 30: 0:10 G5
 comp2 30: 0:8 E3 B3 D4 | 9:3 B3 E4 | 12:2 B3 G4 | 14-:1 D4 | 15-:1 B3
 bass 30: 0:9 E1 | 10:4 E1 | 14-:2 G1
 
-// the climb of bar 19, shorter
+// the climb once more, shorter
 lead 31: 6-:1 B4 | 7:1 B4 | 8:2 A4 | 10:2 C5 | 12:4 E5
 comp2 31: 0:6 E3 C4 E4
 bass 31: 0:9 A1 | 10:4 A1 | 14-:2 G1
