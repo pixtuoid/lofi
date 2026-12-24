@@ -162,7 +162,7 @@ def chords(row):
 def kicks_and_snares(row):
     """The kick's and the snare's hits on each step of a bar. The hat's are
     left out: too many of our own takes' are missed for two songs' to compare,
-    as the commit that left them out records."""
+    as the PR that left them out, #228, records."""
     hits = {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(row["drums"][voice]["steps"])}
     return hits if any(hits.values()) else None
 
