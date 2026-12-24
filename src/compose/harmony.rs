@@ -19,8 +19,8 @@ pub(crate) struct HarmonyStyle {
     /// playlist's do (LOFI-BIBLE R3).
     pub(crate) split_share: f32,
     /// The chance a song's chords on a degree are triads, without their 7th:
-    /// the degree's share in its playlist, or 0 where that isn't known
-    /// (LOFI-BIBLE R1).
+    /// the degree's share in its playlist, the 7ths its reader misses put
+    /// back, or 0 where they leave it unknown (LOFI-BIBLE R1).
     pub(crate) triad_p: fn(Degree) -> f32,
 }
 
