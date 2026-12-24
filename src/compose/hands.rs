@@ -344,8 +344,7 @@ mod tests {
         assert!(held_until_restruck(&second.notes, 4.0 * half));
     }
 
-    /// An electric piano's notes are held as long as its part's, whose voice
-    /// fades by then.
+    /// An electric piano's notes are held as long as its part's.
     #[test]
     fn an_eps_note_is_held_as_its_parts() {
         let text = SONG.replace("comp2 piano", "comp2 ep");
