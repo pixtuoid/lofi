@@ -73,8 +73,9 @@ class Timbre(unittest.TestCase):
 
     def test_a_peak_is_read_over_the_mids_rms(self):
         mid, side = 0.3 * tone(300), 0.2 * tone(400)
-        # one sample, below zero, which no percentile and no positive peak reads
-        mid[SR] = -0.6
+        # one sample, below zero, which no percentile and no positive peak reads,
+        # and at another height in each side
+        mid[SR], side[SR] = -0.6, 0.2
         want = 20 * np.log10(0.6 / np.sqrt(np.mean(mid**2)))
         self.assertAlmostEqual(self.read(mid + side, mid - side)["peak_rms_db"], want, places=1)
 
