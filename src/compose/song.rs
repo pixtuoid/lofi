@@ -209,9 +209,9 @@ impl WrittenSong {
         Ends { hold, cut }
     }
 
-    /// The soonest what stops `midi`, a note of `part`'s `stroke`, may, in seconds
-    /// past that stroke's 16th, or none where nothing does before its own length
-    /// runs out. `late_s` is how far past its own 16th each of the part's notes may
+    /// The soonest its chord's end and the note that cuts it may stop `midi`, a note
+    /// of `part`'s `stroke`, in seconds past that stroke's 16th, each none where it
+    /// doesn't. `late_s` is how far past its own 16th each of the part's notes may
     /// start.
     fn stops_s(
         &self,
@@ -219,7 +219,7 @@ impl WrittenSong {
         stroke: &WrittenStroke,
         midi: u8,
         late_s: impl Fn(&WrittenStroke, u8) -> Spread,
-    ) -> Option<f32> {
+    ) -> [Option<f32>; 2] {
         let Ends { hold, cut } = self.ends(part, stroke, midi);
         // the note that cuts it is late too, and the chord's end isn't
         let next = cut.and_then(|(step, midi)| {
@@ -231,7 +231,7 @@ impl WrittenSong {
             Hold::Chord(end) => Some(self.apart_s(stroke.step, end)),
             Hold::Written(_) | Hold::Rings(_) => None,
         };
-        next.into_iter().chain(chord).reduce(f32::min)
+        [chord, next]
     }
 
     /// The seconds from 16th `from` of the song to `to`.
@@ -242,31 +242,54 @@ impl WrittenSong {
     /// The strokes that may start too late to sound, each its part and its 16th. A
     /// note has to start before what stops it, and any stroke before its song's
     /// end latches, or a comp's before its bar's does, since the other comp may
-    /// play the next. A style's lags are its own, so these limits move when it is
-    /// fitted again.
+    /// play the next. How far the bass lags and whether the kick swings are the
+    /// style's, so their limits move when it is fitted again.
     fn too_late(&self) -> Vec<(WrittenPart, usize)> {
         let beat_s = 60.0 / self.bpm;
         let song_ends = self.form.bars() * SIXTEENTHS_PER_BAR;
         let mut late = Vec::new();
-        // all in seconds past the stroke's 16th but the line it starts before
-        let mut judge = |part, step, starts_s: f32, line, stops_s: Option<f32>| {
+        // when it starts at the latest and what may stop it does at the soonest, in
+        // seconds past its 16th, and the 16th of the line it has to start before
+        let mut judge = |part, step, starts_s: f32, stops_s: [Option<f32>; 2], line| {
             let latches_s = self.apart_s(step, line) - ANTICIPATION_S;
-            if starts_s >= stops_s.map_or(latches_s, |stops_s| stops_s.min(latches_s)) {
+            if starts_s >= stops_s.into_iter().flatten().fold(latches_s, f32::min) {
                 late.push((part, step));
             }
         };
+
+        for chord in self.chords.iter().filter(|chord| !chord.notes.is_empty()) {
+            judge(
+                WrittenPart::Pad,
+                chord.steps.start,
+                0.0,
+                [None; 2],
+                song_ends,
+            );
+        }
 
         let drums = &self.style.playing.drums;
         let drum_late_s = |kind, step| drums.late_s(&self.touch, kind, step, beat_s);
         for (part, kind) in WrittenPart::drums() {
             for &WrittenHit { step, .. } in self.hits.iter().filter(|hit| hit.drum == kind) {
-                judge(part, step, drum_late_s(kind, step).hi(), song_ends, None);
+                judge(
+                    part,
+                    step,
+                    drum_late_s(kind, step).hi(),
+                    [None; 2],
+                    song_ends,
+                );
             }
         }
 
         for stroke in &self.lead {
             let late_s = Spread::only(SWING_COMP.late_s(stroke.step, beat_s)) + LEAD_LAG;
-            judge(WrittenPart::Lead, stroke.step, late_s.hi(), song_ends, None);
+            judge(
+                WrittenPart::Lead,
+                stroke.step,
+                late_s.hi(),
+                [None; 2],
+                song_ends,
+            );
         }
 
         for chair in Chair::ALL {
@@ -280,8 +303,8 @@ impl WrittenSong {
                         part,
                         stroke.step,
                         late_s(stroke, midi).hi(),
-                        bar_ends,
                         stops_s,
+                        bar_ends,
                     );
                 }
             }
@@ -299,7 +322,7 @@ impl WrittenSong {
             for &midi in &stroke.notes {
                 let stops_s = self.stops_s(WrittenPart::Bass, stroke, midi, bass_late_s);
                 let starts_s = bass_late_s(stroke, midi).hi();
-                judge(WrittenPart::Bass, stroke.step, starts_s, song_ends, stops_s);
+                judge(WrittenPart::Bass, stroke.step, starts_s, stops_s, song_ends);
             }
         }
         late
@@ -1502,6 +1525,15 @@ bass 4-10 = 3
             (piano, "15 A3 C#4 E4 A4", "comp2 on 15", 151, [38, 39]),
             // one whose chord ends on 8
             (piano, "7 A3 C#4 E4 A4", "comp2 on 7", 161, [38, 39]),
+            // the top of a roll, whose chord ends before it is struck again: that
+            // stroke has a length of its own, so its chord doesn't end it
+            (
+                piano,
+                "6 C#3 F#3 A3 C#4 E4 A4 | 7:4 C#3 F#3 A3 C#4 E4 A4",
+                "comp2 on 6",
+                223,
+                [38, 39],
+            ),
             // its lowest string, which it strikes last, struck again
             (
                 guitar,
@@ -1553,11 +1585,15 @@ bass 4-10 = 3
     /// What would start from its song's last latch on plays in no bar.
     #[test]
     fn a_songs_last_16th_is_heard() {
-        // the song's header and chords alone
-        let bare = |line: &&str| line.starts_with("pad") || !line.contains([':', '=']);
-        let bare: Vec<&str> = SONG.lines().filter(bare).collect();
+        // the song's header and chords alone, its last bar's till its last 16th
+        let bare = |line: &&str| {
+            line.starts_with("pad") && !line.starts_with("pad 12") || !line.contains([':', '='])
+        };
+        let bare = SONG.lines().filter(bare);
+        let bare: Vec<&str> = bare.chain(["pad 12: 0 F#m C#3 | 15 F#m C#3"]).collect();
         // each at the most of a word of the header that leaves it time
         for (part, last_bar, says, more, latest) in [
+            ("pad", "", "tempo 80", "tempo", 2499),
             ("kick", "kick 12: 15", "kick-late 5", "kick-late", 155),
             ("snare", "snare 12: 15", "tempo 80", "tempo", 1293),
             ("hat", "hat 12: 15", "swing 8th 55", "swing 16th", 96),
@@ -1589,7 +1625,8 @@ bass 4-10 = 3
                 let score = song.strike(seed);
                 let hits = score.drums.iter().map(|hit| hit.at);
                 let notes = score.sparkle.iter().chain(&score.bass).map(|note| note.at);
-                let last = hits.chain(notes).fold(0.0, f32::max);
+                let chords = score.chords.iter().map(|chord| chord.at);
+                let last = hits.chain(notes).chain(chords).fold(0.0, f32::max);
                 assert!(
                     last < score.loop_secs() - ANTICIPATION_S,
                     "{part}, seed {seed}"
