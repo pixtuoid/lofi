@@ -1,0 +1,13 @@
+# What `just mutants` runs with.
+test_tool = "nextest"
+# Every member's tests, as `just test` runs, since one of `tools/` can be the
+# one that catches a wrong version of the library.
+test_workspace = true
+# Ends a suite at its first failure, which has already caught the mutant, where
+# nextest alone waits for the tests still running (https://nexte.st/docs/running/).
+additional_cargo_test_args = ["--max-fail=1:immediate"]
+# A mutant that never ends holds the run for this many suites, 5 by default
+# (https://mutants.rs/timeouts.html); one that ends takes about one.
+timeout_multiplier = 3
+# beside the build, where .gitignore already covers it
+output = "target"

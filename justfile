@@ -76,6 +76,19 @@ test:
     cargo test --workspace --doc || failed=1
     exit "$failed"
 
+# Changes each line this branch changed since BASE as cargo-mutants can, one
+# mutant at a time, and tests it. It exits 2 on a mutant the tests pass and 3 on
+# one they never finish (https://mutants.rs/exit-codes.html), and leaves each
+# one's diff and log in target/mutants.out.
+[doc("Name each wrong version of this branch's lines that the tests don't catch")]
+mutants base="origin/main":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    changed=$(mktemp)
+    trap 'rm -f "$changed"' EXIT
+    git diff --merge-base "{{ base }}" > "$changed"
+    cargo mutants --in-diff "$changed"
+
 # Cargo.toml's rust-version, checked as the Cargo book's CI guide checks it
 # (https://doc.rust-lang.org/cargo/guide/continuous-integration.html#verifying-rust-version)
 [doc("Check the build at Cargo.toml's rust-version")]

@@ -1,0 +1,70 @@
+name: mutants
+
+# Names what a PR's lines could get wrong without a test noticing. A mutant that
+# survives is a warning on its line and never fails the job, since some change
+# nothing a test should hold; AGENTS.md's Workflow says what a PR does with one.
+on:
+  pull_request:
+    paths:
+      - "**.rs"
+      - ".cargo/mutants.toml"
+      - ".github/workflows/mutants.yml"
+
+permissions: {}
+
+concurrency:
+  group: mutants-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutants:
+    # the queue's draft PR waits for no result of this one
+    if: ${{ !startsWith(github.head_ref, 'mergify/merge-queue/') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the PR's merge commit and its first parent, the base it is compared with
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: pixtuoid/.github/.github/actions/setup-rust@main
+      # as ci.yml's test job, whose tests these are
+      - uses: pixtuoid/pixtuoid/.github/actions/apt-install@ccaa950790989d11db170d06e826c3990f8501dd # v0.24.0
+        with:
+          packages: libasound2-dev
+      - uses: pixtuoid/.github/.github/actions/setup-tools@main
+        with:
+          tools: just cargo:cargo-mutants aqua:nextest-rs/nextest/cargo-nextest
+      - name: just mutants
+        # under the job's 6 hours, so what it found by then is still reported
+        timeout-minutes: 330
+        env:
+          # Each test in 3 GiB of address space, so a mutant that grows a buffer
+          # without end fails its test and not the runner, whose 16 GiB hold
+          # four at once.
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=3221225472
+        run: |
+          set -euo pipefail
+          status=0
+          just mutants 'HEAD^1' || status=$?
+          # a mutant missed, or timed out; any other failure is the run's own
+          case $status in 0 | 2 | 3) ;; *) exit "$status" ;; esac
+      # a diff with no Rust line writes nothing to report
+      - if: ${{ always() && hashFiles('target/mutants.out/mutants.json') != '' }}
+        name: Name the survivors in the job's summary
+        run: |
+          set -euo pipefail
+          cd target/mutants.out
+          {
+            echo "### $(wc -l <missed.txt) missed, $(wc -l <timeout.txt) timed out, $(wc -l <caught.txt) caught"
+            echo '```'
+            cat missed.txt timeout.txt
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+      - if: ${{ always() && hashFiles('target/mutants.out/mutants.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants.out
+          path: target/mutants.out
