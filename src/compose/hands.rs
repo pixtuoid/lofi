@@ -18,8 +18,8 @@ use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 /// over the mix where the lead rests (opinion).
 const ANSWER_SOFTER: f32 = 0.8;
 
-/// A velocity of `spread` by a stroke's `lean`, evenly from its softest to its
-/// hardest, and `peak` over that.
+/// A velocity of `spread` by a stroke's `lean`: from its middle, evenly down to
+/// its softest, and evenly up to `peak` over its hardest.
 fn leant(spread: Spread, peak: f32, lean: i8) -> f32 {
     let reach = spread.span / 2.0;
     let reach = if lean > 0 { reach + peak } else { reach };
