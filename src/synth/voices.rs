@@ -1606,9 +1606,9 @@ mod tests {
     #[test]
     fn a_voices_partials_ring_as_they_are_set() {
         const VEL: f32 = 0.6;
-        // past every voice's strike, and the latest a held note is read
+        // past every voice's strike, then the span its fall is read in
         const STRUCK_S: f32 = 0.01;
-        const LATEST_S: f32 = 0.8;
+        const FALLEN_S: (f32, f32) = (0.11, 0.8);
         let mut off = Vec::new();
         // `note`'s partials, each `(ratio, level, rate)`, over a fundamental
         // falling at `fall`
@@ -1616,8 +1616,9 @@ mod tests {
             |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)]| {
                 let f = f64::from(midi_freq(midi));
                 for &(ratio, level, rate) in partials {
-                    // struck, then fallen to 1/e, where a wrong rate shows
-                    for from in [STRUCK_S, rate.recip().min(LATEST_S)] {
+                    // struck, then where in that span it nears 1/e and a wrong
+                    // rate shows
+                    for from in [STRUCK_S, rate.recip().clamp(FALLEN_S.0, FALLEN_S.1)] {
                         let want =
                             want_partial_db(level, rate, from) - want_partial_db(1.0, fall, from);
                         let got = partial_db(note, f64::from(ratio) * f, from)
