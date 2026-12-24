@@ -218,8 +218,8 @@ pub const LUFS_SEEDS: Range<u64> = 0..24;
 const PLATE_SEEDS: Range<u64> = 0..6;
 
 /// Each wet lane and the intensity its return is read at: the pad and comp at
-/// pixtuoid's Moderate, and the lead at its Empty, where the comp and drums
-/// rest.
+/// pixtuoid's Moderate, and the lead at its Empty, where no kick dips its
+/// return.
 const PLATE_TIERS: [(Lane, f32); 3] = [
     (Lane::Pad, TIER_INTENSITIES[1]),
     (Lane::Comp, TIER_INTENSITIES[1]),

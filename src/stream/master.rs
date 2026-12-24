@@ -13,9 +13,9 @@ pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 /// Each lane's gain at each of [`TIER_INTENSITIES`]: pixtuoid's `TierGain`s,
 /// moved here from
 /// <https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mod.rs#L98-L107>,
-/// but the lead's at the working tiers, and the pad's and drums' there to
-/// LOFI-BIBLE.md §3's stem shares. They say how a lane's level moves with the
-/// intensity. How loud a style sounds the lane is its recipe's
+/// but the comp's at Empty, the lead's at the working tiers, and the pad's and
+/// drums' there to LOFI-BIBLE.md §3's stem shares. They say how a lane's level
+/// moves with the intensity. How loud a style sounds the lane is its recipe's
 /// [`Gains`](crate::synth::Gains), or the level each of the crackle's pops
 /// ([`crackle_pop`](crate::synth::crackle_pop)) draws.
 fn tier_gains(lane: Lane) -> [f32; 3] {
@@ -26,7 +26,10 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
         // that it plays at every tier, and how loud, is opinion, but for more
         // at Busy than at Moderate: "busy adds" (docs/phase0-ratification.md)
         Lane::Sparkle => [0.70, 0.50, 0.55],
-        Lane::Comp => [0.0, 0.60, 0.70],
+        // at Empty too, as the playlists' tracks play keys where no kit does
+        // (LOFI-BIBLE.md R11), and softest there, so it still rises with the
+        // intensity
+        Lane::Comp => [0.40, 0.60, 0.70],
         Lane::Drums => [0.0, 0.65, 0.80],
         // far past the Phase-0 ratification: at its ratified level the crackle
         // was inaudible
@@ -225,7 +228,6 @@ mod tests {
         let [empty, moderate, busy] = TIER_INTENSITIES;
         for (lane, intensity, want) in [
             (Lane::Drums, empty, lane_gain(Lane::Drums, moderate)),
-            (Lane::Comp, empty, lane_gain(Lane::Comp, moderate)),
             (Lane::Pad, busy, lane_gain(Lane::Pad, busy)),
         ] {
             assert_eq!(
