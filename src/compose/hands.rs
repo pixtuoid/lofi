@@ -106,16 +106,23 @@ impl Hand {
 }
 
 impl CompPart {
-    /// How far past its 16th the last note of a comp's `stroke` may start, as
+    /// How far past its 16th `midi`, a note of a comp's `stroke`, may start, as
     /// [`WrittenSong::comp`] strikes it.
-    pub(super) fn late_s(self, stroke: &WrittenStroke, beat_s: f32) -> f32 {
+    pub(super) fn late_s(self, stroke: &WrittenStroke, midi: u8, beat_s: f32) -> Spread {
         let gap = match stroke.way {
-            Some(_) => STRING_GAP * beat_s,
-            None if self.instrument.strums() => 0.0,
-            None => ROLL.hi(),
+            Some(_) => Spread::between(STRING_GAP * beat_s, STRING_GAP * beat_s),
+            None if self.instrument.strums() => Spread::between(0.0, 0.0),
+            None => ROLL,
         };
-        let gaps = stroke.notes.len().saturating_sub(1);
-        SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.hi() + gaps as f32 * gap
+        let struck_before = |&&other: &&u8| match stroke.way {
+            Some(Way::Up) => other > midi,
+            Some(Way::Down) | None => other < midi,
+        };
+        let gaps = stroke.notes.iter().filter(struck_before).count() as f32;
+        Spread {
+            base: SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.base + gaps * gap.base,
+            span: COMP_LAG.span + gaps * gap.span,
+        }
     }
 }
 
@@ -387,8 +394,8 @@ mod tests {
         assert!(held_until_restruck(&second.notes, 4.0 * half));
     }
 
-    /// An electric piano's notes are held as long as its part's, whose voice
-    /// fades by then.
+    /// An electric piano's notes are held as long as its part's, where the song
+    /// doesn't say.
     #[test]
     fn an_eps_note_is_held_as_its_parts() {
         let text = SONG.replace("comp2 piano", "comp2 ep");
