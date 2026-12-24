@@ -33,7 +33,7 @@ FIXTURE = {
         "tempo": 101.0,
         "powers": {"drums": 2, "bass": 3, "other": 5},
         "harmony": {
-            "qualities": {"maj": 2, "min": 1, "maj7": 3, "min7": 4, "7": 10},
+            "qualities": {"maj": 2, "min": 1, "maj7": 3, "maj9": 5, "min7": 4, "min9": 8, "7": 10, "9": 17},
             "roots": {"0": 3, "3": 1},
             "bar_tokens": {"0:maj7": 3, "9:min7": 1},
             "beats_per_chord": 102.0,
@@ -92,10 +92,10 @@ FIXTURE = {
     FORM: {"length_s": 501.0, "kit_pct": 502.0, "kit_enters_s": 503.0, "bass_pct": 504.0},
 }
 WANT = {
-    "triads %": 15.0,
-    "maj7 %": 15.0,
-    "min7 %": 20.0,
-    "dom7 %": 50.0,
+    "triads %": 6.0,
+    "maj7 %": 16.0,
+    "min7 %": 24.0,
+    "dom7 %": 54.0,
     "roots off the key %": 25.0,
     "beats a chord": 102.0,
     "loop bars": 103.0,
@@ -183,6 +183,17 @@ class Scorecard(unittest.TestCase):
         for label, value in want.items():
             self.assertEqual(len(got[label]), 1, label)
             self.assertAlmostEqual(got[label][0], value, msg=label)
+
+    def test_a_loop_is_the_shortest_its_roots_come_round_in(self):
+        # the second time round with a 7th on one chord, a change of color alone
+        first = [(0, "maj"), (9, "min"), (5, "maj"), (7, "7")]
+        bars = first + [(0, "maj7")] + first[1:]
+        beats = [chord for chord in bars * 2 for _ in range(4)]
+        read = analyze.harmony(beats, 0)
+        self.assertEqual((read["cycle_bars"], read["beats_per_chord"]), (4, 4.0))
+        # two chords a bar
+        read = analyze.harmony([chord for chord in first * 4 for _ in range(2)], 0)
+        self.assertEqual((read["cycle_bars"], read["beats_per_chord"]), (2, 2.0))
 
     def test_two_chords_are_one_only_with_both_a_root_and_a_quality_in_common(self):
         def held(chord):
@@ -296,7 +307,7 @@ class Scorecard(unittest.TestCase):
         for style, entry in committed.items():
             self.assertEqual({key: entry[key] for key in pinned(style)}, pinned(style), style)
 
-    def test_every_styles_committed_targets_cover_every_row_in_order(self):
+    def test_every_styles_committed_targets_cover_every_row(self):
         committed = json.loads(TARGETS.read_text())
         self.assertTrue(committed)
         for style, layers in ((style, entry["layers"]) for style, entry in committed.items()):

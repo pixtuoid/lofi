@@ -104,8 +104,8 @@ FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
 # a full scale of `lofi_audition`'s 16-bit takes, as `read` reads them
 FULL_SCALE_STEPS = 1 << 15
-# two cuts of one sound to 16 bits, each its mono at one loudness, part by under
-# this many steps (the commit that set it measures it)
+# the cut to 16 bits takes under a step off a side's mono, so two cuts of one
+# sound part by under two
 ROUNDING_STEPS = 2
 
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
@@ -139,18 +139,18 @@ def floored(x, name, lufs):
     return x + (noise if x.ndim == 1 else noise[:, None])
 
 
-def moved(takes, lufs):
-    """How far a pair's `takes` lie apart as the embedding hears them, each its
-    mono at one loudness, `lufs` theirs as rendered: the most any sample parts by,
-    in 16-bit steps at the quieter one's level. Up to `ROUNDING_STEPS` the change
-    may have moved nothing but rounding, and the scores part by less than the
-    margin, which the guard counts as a win: scored, such pairs outvote those the
-    change did move. None for takes of two lengths, whose samples don't line up."""
-    if len({len(x) for x in takes}) > 1:
+def moved(base, cand):
+    """The most any sample of a pair's monos parts by, in 16-bit steps at the
+    quieter one's level, with `cand` at the gain that lays it nearest `base`: the
+    two loudnesses won't do, since rounding can tip a block over their gate. Up to
+    `ROUNDING_STEPS` the change may have moved nothing but rounding, which the
+    guard would count as a win: scored, such pairs outvote those the change did
+    move. None for takes of two lengths, whose samples don't line up."""
+    if len(base) != len(cand):
         return None
-    gains = [10 ** (-level / 20) for level in lufs]
-    base, cand = (mono(x).astype(np.float64) * gain for x, gain in zip(takes, gains, strict=True))
-    return float(np.abs(cand - base).max() / max(gains) * FULL_SCALE_STEPS)
+    base, cand = (mono(x).astype(np.float64) for x in (base, cand))
+    gain = (base @ cand) / (cand @ cand)
+    return float(np.abs(base - gain * cand).max() / max(1, gain) * FULL_SCALE_STEPS)
 
 
 def describe(x, sr):
@@ -327,7 +327,7 @@ def pair_row(name, sides):
         # where every take scores alike and the guard passes
         if not np.isfinite(row[side]["lufs"]):
             sys.exit(f"{side}/{name} is silent in mono, all the embedding hears, so no verdict can read it")
-    row["moved_steps"] = moved([x for x, _ in takes.values()], [row[side]["lufs"] for side in takes])
+    row["moved_steps"] = moved(*(x for x, _ in takes.values()))
     row["bands_delta_db"] = [c - b for b, c in zip(row["base"]["bands_db"], row["cand"]["bands_db"])]
     return row
 
@@ -439,7 +439,7 @@ def record_of(args, takes, sides):
         )
     if rows:
         table.append(
-            "\nmoved: the most a sample of the pair's monos parts by at one loudness, in 16-bit steps."
+            "\nmoved: the most a sample of the pair's monos parts by, cand at the gain that lays it nearest base, in 16-bit steps."
             f"\nUp to {ROUNDING_STEPS}, as much as rounding makes, the pair is unheard and not scored. A pair whose takes differ in length reads none and is scored."
         )
     table.append(

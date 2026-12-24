@@ -481,6 +481,25 @@ class Judging(unittest.TestCase):
             self.cand(name, moved)
         self.assertEqual(self.scored(), [False, False, True])
 
+    def test_a_take_turned_down_is_unheard_though_its_loudness_leaves_out_what_it_counted(self):
+        noise = np.random.default_rng(0).standard_normal(SR) / 8
+        tone = np.sin(2 * np.pi * BANDS_HZ[20] * np.arange(SR) / SR)
+
+        def take(quiet):
+            return np.trunc(np.concatenate([noise, quiet * tone]) * FULL_SCALE_STEPS) / FULL_SCALE_STEPS
+
+        # the least of a tone that counts towards the loudness, which it brings
+        # down: a cut to 16 bits at a lower level takes more off it
+        without = mono_lufs(take(0), SR)
+        out, counted = 0, 1 / 8
+        while counted - out > 0.1 / FULL_SCALE_STEPS:
+            middle = (out + counted) / 2
+            out, counted = (out, middle) if mono_lufs(take(middle), SR) < without - 1 else (middle, counted)
+        name = self.NAMES[0]
+        sf.write(self.batch / "base" / name, np.stack([take(counted)] * 2, axis=1), SR, subtype="PCM_16")
+        self.cand(name, lambda x: x * 0.7)
+        self.assertEqual(self.scored()[0], False)
+
     def test_a_pair_of_two_lengths_is_scored(self):
         self.cand(self.NAMES[0], lambda x: np.concatenate([x, x[:1]]))
         self.pair_fads = (1.0, 1.5)
