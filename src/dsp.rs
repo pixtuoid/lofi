@@ -464,7 +464,7 @@ impl Band {
         );
         assert!(
             0.0 <= share && share <= 1.0,
-            "a band's share is a fraction of the power"
+            "a band's share is from 0 to 1"
         );
         Self {
             lo_hz,
@@ -494,7 +494,8 @@ impl Band {
 
 /// The span a [`shaped_noise_loop`]'s envelope is smoothed over, so the stairs
 /// between bands don't ring: the 201 bins pixtuoid's rain was ratified with,
-/// at its loop of 2^19 samples, in Hz, so a loop of any length smooths as much.
+/// at its loop of 2^19 samples, in Hz, so a loop of 8192 or more smooths as
+/// much. One of 4096 smooths over twice that, and a shorter one not at all.
 const EDGE_SMOOTHING_HZ: f32 = 201.0 * SAMPLE_RATE as f32 / (1 << 19) as f32;
 
 /// A loop of noise, `n_pow2` samples long, with its power spread over `bands`
@@ -506,9 +507,9 @@ const EDGE_SMOOTHING_HZ: f32 = 201.0 * SAMPLE_RATE as f32 / (1 << 19) as f32;
 /// left with no band to play is all zeros. Where two bands overlap, the later
 /// one holds, and the earlier loses the share it had there.
 ///
-/// The steps between bands are smoothed over about 17 Hz, or 32 Hz in a loop of
-/// 4096 samples, and not at all in a shorter one. So a band that no other
-/// touches needs to be about 100 Hz wide to play nearly its whole share.
+/// In a loop of 4096 samples or more the steps between bands are smoothed, so a
+/// band that no other touches needs to be about 100 Hz wide to play nearly its
+/// whole share.
 ///
 /// ```
 /// use pixtuoid_lofi::dsp::{Band, NoiseStream, band_energy_share, shaped_noise_loop};
@@ -659,7 +660,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a band's share is a fraction of the power")]
+    #[should_panic(expected = "a band's share is from 0 to 1")]
     fn a_band_s_share_in_percent_is_refused() {
         let _ = Band::new(100.0, 200.0, 25.0);
     }
@@ -689,13 +690,13 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "a band's share is a fraction of the power")]
+    #[should_panic(expected = "a band's share is from 0 to 1")]
     fn a_band_with_a_nan_share_is_refused() {
         let _ = Band::new(10.0, 100.0, f32::NAN);
     }
 
     #[test]
-    #[should_panic(expected = "a band's share is a fraction of the power")]
+    #[should_panic(expected = "a band's share is from 0 to 1")]
     fn a_band_with_a_negative_share_is_refused() {
         let _ = Band::new(100.0, 200.0, -0.1);
     }
