@@ -191,9 +191,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 
-Mix LANES stay instrument-blind (`stream::master::lane_gain` sees a style's lanes, never voices; a
-consumer sets `Controls` and receives `Frame`s) — a lane is a busy-ness ROLE, whatever instrument
-a song draws for it.
+Mix LANES stay instrument-blind (`stream::master::lane_gain` takes a lane and its song's `Sound`,
+never the instrument the song draws; a consumer sets `Controls` and receives `Frame`s) — a lane is a
+busy-ness ROLE, whatever instrument a song draws for it.
 
 ### Judging a change
 

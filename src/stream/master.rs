@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use crate::compose::Lane;
 use crate::dsp::gain_of_db;
-use crate::style::Style;
+use crate::synth::Sound;
 
 /// The intensities at which the mix plays pixtuoid's Empty, Moderate and Busy
 /// offices.
@@ -20,9 +20,9 @@ pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 /// How loud a style sounds the lane is its recipe's
 /// [`Gains`](crate::synth::Gains), or the crackle's
 /// [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
-fn tier_gains(style: &Style, lane: Lane) -> [f32; 3] {
+fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
     match lane {
-        Lane::Pad => style.sound.pad.tier_gains,
+        Lane::Pad => sound.pad.tier_gains,
         // melody is one of a lofi track's layers (Fields-Meyer 2025, p.115);
         // that it plays at every tier, and how loud, is opinion, but for more
         // at Busy than at Moderate: "busy adds" (docs/phase0-ratification.md)
@@ -40,10 +40,10 @@ fn tier_gains(style: &Style, lane: Lane) -> [f32; 3] {
     }
 }
 
-/// `lane`'s gain at `intensity` in a song of `style`: its tier's at each of
+/// `lane`'s gain at `intensity` in a song of this `sound`: its tier's at each of
 /// [`TIER_INTENSITIES`], linear between them, which is opinion.
-pub(crate) fn lane_gain(style: &Style, lane: Lane, intensity: f32) -> f32 {
-    let gains = tier_gains(style, lane);
+pub(crate) fn lane_gain(sound: &Sound, lane: Lane, intensity: f32) -> f32 {
+    let gains = tier_gains(sound, lane);
     let k = usize::from(intensity >= TIER_INTENSITIES[1]);
     let (lo, hi) = (TIER_INTENSITIES[k], TIER_INTENSITIES[k + 1]);
     let t = (intensity - lo) / (hi - lo);
@@ -51,16 +51,16 @@ pub(crate) fn lane_gain(style: &Style, lane: Lane, intensity: f32) -> f32 {
     gains[k] * (1.0 - t) + gains[k + 1] * t
 }
 
-/// `lane`'s level at `intensity` where a song of `style` plays no note of it:
-/// its gain at the nearest of [`TIER_INTENSITIES`] at which it plays, so the
-/// tails it rings out, and the entry it next makes, sound at a level it plays
-/// at.
-pub(crate) fn resting_gain(style: &Style, lane: Lane, intensity: f32) -> f32 {
-    let gain = lane_gain(style, lane, intensity);
+/// `lane`'s level at `intensity` where a song of this `sound` plays no note of
+/// it: its gain there, or where that is 0 its gain at the nearest of
+/// [`TIER_INTENSITIES`] at which it plays, so the tails it rings out, and the
+/// entry it next makes, sound at a level it plays at.
+pub(crate) fn resting_gain(sound: &Sound, lane: Lane, intensity: f32) -> f32 {
+    let gain = lane_gain(sound, lane, intensity);
     if gain > 0.0 {
         return gain;
     }
-    (TIER_INTENSITIES.iter().zip(tier_gains(style, lane)))
+    (TIER_INTENSITIES.iter().zip(tier_gains(sound, lane)))
         .filter(|&(_, gain)| gain > 0.0)
         .min_by(|a, b| (a.0 - intensity).abs().total_cmp(&(b.0 - intensity).abs()))
         .map_or(gain, |(_, gain)| gain)
@@ -226,14 +226,17 @@ mod tests {
     use crate::style::STYLES;
 
     #[test]
-    fn a_lane_rests_at_its_nearest_playing_tier() {
+    fn a_lane_rests_at_its_gain_or_else_its_nearest_playing_tiers() {
         let [empty, moderate, busy] = TIER_INTENSITIES;
-        for (lane, intensity, rests_at) in [(Lane::Drums, empty, moderate), (Lane::Pad, busy, busy)]
-        {
+        let between = f32::midpoint(moderate, busy);
+        for (lane, intensity, rests_at) in [
+            (Lane::Drums, empty, moderate),
+            (Lane::Pad, between, between),
+        ] {
             for style in STYLES {
                 assert_eq!(
-                    resting_gain(style, lane, intensity),
-                    lane_gain(style, lane, rests_at),
+                    resting_gain(&style.sound, lane, intensity),
+                    lane_gain(&style.sound, lane, rests_at),
                     "{style:?}'s {lane:?} at {intensity}"
                 );
             }
