@@ -39,12 +39,10 @@ def losses(n):
     return [-1.0] * n
 
 
-def pair(group, gain=None, style=None):
-    """A pair whose FAD gain is `gain`, or an identical one, of `style`, or
-    of the style `group` names."""
-    if gain is None:
-        return {"group": group, "style": style or group, "identical": True}
-    return {"group": group, "style": style or group, "identical": False, "gain": gain}
+def pair(group, gain=None, style=None, identical=False):
+    """A pair whose FAD gain is `gain`, or one the judge didn't score, of
+    `style`, or of the style `group` names."""
+    return {"group": group, "style": style or group, "identical": identical} | ({} if gain is None else {"gain": gain})
 
 
 def pairs(group, gains):
@@ -85,26 +83,30 @@ class SignTest(unittest.TestCase):
 
 
 class Grouping(unittest.TestCase):
-    def test_groups_then_all_with_identical_pairs_counted_apart(self):
-        batch = [pair("sleep", 1.0), pair("hiphop"), pair("hiphop", -1.0), pair("sleep")]
+    def test_groups_then_all_each_pair_scored_unheard_or_identical(self):
+        batch = [pair("sleep", 1.0), pair("hiphop"), pair("hiphop", -1.0), pair("sleep", identical=True)]
         groups = grouped(batch)
         self.assertEqual(list(groups), ["hiphop", "sleep", "all"])
-        self.assertEqual([len(g["changed"]) for g in groups.values()], [1, 1, 2])
-        self.assertEqual([g["identical"] for g in groups.values()], [1, 1, 2])
+        self.assertEqual([len(g["scored"]) for g in groups.values()], [1, 1, 2])
+        self.assertEqual([g["unheard"] for g in groups.values()], [1, 0, 1])
+        self.assertEqual([g["identical"] for g in groups.values()], [0, 1, 1])
 
 
 class Verdicts(unittest.TestCase):
-    def test_a_group_of_only_identical_pairs_is_unchanged_and_ranks_below_pass(self):
-        batch = [pair("hiphop")] * 12 + pairs("sleep", [1.0] * MIN_UNTIED)
-        result = judged(batch, HELD, False)
-        self.assertEqual(result["groups"]["hiphop"]["verdict"], "UNCHANGED")
-        self.assertEqual(result["groups"]["sleep"]["verdict"], "PASS")
-        self.assertEqual(result["overall"], "PASS")
+    def test_a_group_with_no_scored_pair_ranks_below_pass(self):
+        for identical, verdict in ((False, "UNHEARD"), (True, "UNCHANGED")):
+            batch = [pair("hiphop", identical=identical)] * 12 + pairs("sleep", [1.0] * MIN_UNTIED)
+            result = judged(batch, HELD, False)
+            self.assertEqual(result["groups"]["hiphop"]["verdict"], verdict)
+            self.assertEqual(result["groups"]["sleep"]["verdict"], "PASS")
+            self.assertEqual(result["overall"], "PASS")
 
-    def test_a_batch_of_only_identical_pairs_is_unchanged_and_exits_zero(self):
-        result = judged([pair("hiphop")] * 3 + [pair("sleep")] * 3, HELD, False)
-        self.assertEqual(result["overall"], "UNCHANGED")
-        self.assertIsNone(exit_message(result))
+    def test_only_the_same_bytes_in_every_pair_read_unchanged_and_neither_that_nor_unheard_fails(self):
+        same = [pair(g, identical=True) for g in ("hiphop", "sleep") for _ in range(3)]
+        for batch, verdict in ((same, "UNCHANGED"), ([*same, pair("sleep")], "UNHEARD")):
+            result = judged(batch, HELD, False)
+            self.assertEqual(result["overall"], verdict)
+            self.assertIsNone(exit_message(result))
 
     def test_a_batch_whose_takes_were_replaced_never_passes(self):
         # takes in place of others leave no pair of theirs, so the pairs left
@@ -115,12 +117,12 @@ class Verdicts(unittest.TestCase):
             self.assertIsNotNone(exit_message(result))
         self.assertEqual(judged(pairs("sleep", losses(MIN_UNTIED)), HELD, True)["overall"], "REGRESSION")
 
-    def test_alpha_splits_over_the_groups_that_changed(self):
-        # one changed group is tested alone
+    def test_alpha_splits_over_the_groups_with_a_scored_pair(self):
+        # one such group is tested alone, one without beside it
         one = min_untied(ALPHA)
-        self.assertEqual(judged(pairs("hiphop", losses(one)), HELD, False)["overall"], "REGRESSION")
+        self.assertEqual(judged(pairs("hiphop", losses(one)) + [pair("sleep")], HELD, False)["overall"], "REGRESSION")
         self.assertEqual(judged(pairs("hiphop", losses(one - 1)), HELD, False)["overall"], "INSUFFICIENT")
-        # two changed groups test twice as many, which a group's one-fewer
+        # two such groups test twice as many, which a group's one-fewer
         # losses can't reach
         both = pairs("hiphop", losses(one)) + pairs("sleep", [1.0] * MIN_UNTIED)
         self.assertEqual(judged(both, HELD, False)["groups"]["hiphop"]["verdict"], "INSUFFICIENT")
@@ -166,6 +168,16 @@ class Guard(unittest.TestCase):
         result = self.guarded(-margin(HELD_ONE) / 2)
         self.assertEqual(result["overall"], "PASS")
         self.assertEqual(result["dissent"], ["hiphop"])
+
+    def test_each_group_that_dissents_at_the_split_alpha_is_named(self):
+        under = -margin(HELD_ONE) / 2
+        lost = [under] * self.N
+        batch = pairs("hiphop", lost) + pairs("sleep", lost)
+        self.assertEqual(judged(batch, HELD, False)["dissent"], ["hiphop", "sleep"])
+        # 7 of 8 lost: p is 0.035, under one test's alpha and over each of two's
+        most = [under] * 7 + [1.0]
+        self.assertEqual(judged(pairs("hiphop", most), HELD, False)["dissent"], ["hiphop"])
+        self.assertEqual(judged(pairs("hiphop", most) + pairs("sleep", lost), HELD, False)["dissent"], ["sleep"])
 
     def test_a_move_past_the_margin_is_a_regression_and_no_dissent(self):
         result = self.guarded(-2 * margin(HELD_ONE))

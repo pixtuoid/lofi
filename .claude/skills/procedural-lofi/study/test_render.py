@@ -33,15 +33,15 @@ dd if=/dev/null of="$4/gen_a_b_c_0.wav" bs=1 count=0 seek="$TAKE_BYTES" 2>/dev/n
 END
 chmod +x target/release/lofi_audition
 """
-# `uv sync`, of a venv whose Python is a judge that says it judges, waits to be
-# let through, then reads both sides
+# `uv sync`, of a venv whose Python is a judge that notes that it judges, waits
+# to be let through, reads both sides, then says JUDGE_SAYS
 UV = """#!/bin/sh
 mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"
 cat >"$UV_PROJECT_ENVIRONMENT/bin/python" <<'END'
 #!/bin/sh
 echo judge >>"$JUDGES"
 until [ -e "$JUDGE_LET" ]; do sleep 0.1; done
-cat "$3/base/COMMIT" "$3/cand/COMMIT" && echo "verdict: PASS"
+cat "$3/base/COMMIT" "$3/cand/COMMIT" >/dev/null && printf '%s\n' "$JUDGE_SAYS"
 END
 chmod +x "$UV_PROJECT_ENVIRONMENT/bin/python"
 """
@@ -155,12 +155,14 @@ class Judged(Tree):
         self.committed()
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.let.touch()
+        self.refs = self.root / "refs"
+        self.refs.mkdir()
         self.judges = self.root / "judges"
-        self.env |= {"JUDGES": str(self.judges), "JUDGE_LET": str(self.let)}
+        self.env |= {"JUDGES": str(self.judges), "JUDGE_LET": str(self.let), "JUDGE_SAYS": "verdict: PASS"}
 
-    def judging(self, out, **env):
-        """`ab.sh` over the tree's head, into the OUT `out`."""
-        args = ["bash", AB, self.tree, self.root / "refs", self.root / out]
+    def judging(self, out, *commits, **env):
+        """`ab.sh` over the tree's head, or over `commits`, into the OUT `out`."""
+        args = ["bash", AB, self.tree, self.refs, self.root / out, *commits]
         process = subprocess.Popen(args, env={**self.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
         self.addCleanup(self.killed, process)
         return process
@@ -169,6 +171,30 @@ class Judged(Tree):
         said, complaint = process.communicate(timeout=SOON_S)
         self.assertEqual(process.returncode, 0, complaint)
         self.assertIn("verdict: PASS", said)
+
+    def test_all_the_judge_says_is_printed_whole_but_its_takes_and_the_bands_to_explain(self):
+        before = ["unpaired, unscored: a", "kept: b", "a note it gains", "a_b_c_d it gains", "a_module.AnError: it stopped"]
+        left_out = ["scored gen_a_b_c_0.wav", "take dFAD", "a_b_c_0 +0.1", "TO-EXPLAIN a: 125 Hz"]
+        after = ["group pairs", "DISSENT a: why", "FAD calibration, c: " + "a margin, " * 20 + "takes: d", "verdict: REGRESSION", "why it fails"]
+        self.committed()
+        said, _ = self.judging("out", JUDGE_SAYS="\n".join(before + left_out + after)).communicate(timeout=SOON_S)
+        self.assertEqual(said.splitlines()[1:], before + after)
+
+    def test_a_refs_that_isnt_there_stops_it_before_it_renders(self):
+        self.refs.rmdir()
+        process = self.judging("out")
+        process.communicate(timeout=SOON_S)
+        self.assertNotEqual(process.returncode, 0)
+        self.assertFalse(self.renders.exists())
+
+    def test_two_commits_named_are_judged_in_place_of_the_head_and_its_base(self):
+        for _ in range(3):
+            self.committed()
+        self.passes(self.judging("out", "HEAD~2", "HEAD~1"))
+        (work,) = (self.root / "out").iterdir()
+        for side, commit in (("base", "HEAD~2"), ("cand", "HEAD~1")):
+            sha = subprocess.run(["git", "-C", self.tree, "rev-parse", commit], check=True, env=self.env, capture_output=True, text=True).stdout
+            self.assertEqual((work / side / "COMMIT").read_text(), sha)
 
     def held_bytes(self):
         """What the takes under the root hold, each file once however many
