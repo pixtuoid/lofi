@@ -48,11 +48,11 @@ const MOST_RUBBED: usize = 2;
 
 /// Leans that move a part and not a stroke of it, once over half its strokes
 /// have them (opinion), and how a file writes them.
-type Leans = (RangeInclusive<i8>, &'static str);
+type Extreme = (RangeInclusive<i8>, &'static str);
 
-const LOUD: Leans = (1..=2, "`+` or `++`");
+const LOUD: Extreme = (1..=2, "`+` or `++`");
 /// Not `-`, which leaves a lead as soft as a seed's may be.
-const FAINT: Leans = (-2..=-2, "`--`");
+const FAINT: Extreme = (-2..=-2, "`--`");
 
 /// The semitones past which two notes are too far apart to clash (opinion).
 const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
@@ -296,11 +296,10 @@ impl WrittenSong {
     }
 
     /// Parts marked harder, or as softly as can be, through more than half of
-    /// their strokes, one hand's strokes being one part's: both comps', and the
-    /// open hat's among the closed ones.
+    /// their strokes: both comps are one part, and both hats, which one hand plays.
     fn marked_through(&self) -> impl Iterator<Item = String> {
-        let through = |part: WrittenPart, leans: &[i8], (moves, marks): Leans| {
-            let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
+        let through = |part: WrittenPart, leans: &[i8], (range, marks): Extreme| {
+            let marked = leans.iter().filter(|lean| range.contains(lean)).count();
             let (part, count) = (part.name(), leans.len());
             (marked * 2 > count).then(|| {
                 format!("{marked} of the {part}'s {count} strokes are marked {marks}: mark fewer")
@@ -312,24 +311,22 @@ impl WrittenSong {
             (WrittenPart::Comp, leans(&self.comps.concat())),
             (WrittenPart::Bass, leans(&self.bass)),
         ];
-        let hats = [DrumKind::Hat, DrumKind::OpenHat];
+        let part_of = |drum| match drum {
+            DrumKind::OpenHat => DrumKind::Hat,
+            drum => drum,
+        };
         // not held to `FAINT`: most of a snare's strokes may be ghosts
-        let drums = [
-            (WrittenPart::Kick, &[DrumKind::Kick][..]),
-            (WrittenPart::Snare, &[DrumKind::Snare]),
-            (WrittenPart::Hat, &hats),
-        ]
-        .map(|(part, drums)| {
-            let struck = self.hits.iter().filter(|hit| drums.contains(&hit.drum));
+        let drums = WrittenPart::drums().filter_map(move |(part, drum)| {
+            let struck = self.hits.iter().filter(|hit| part_of(hit.drum) == drum);
             through(part, &struck.map(|hit| hit.lean).collect::<Vec<_>>(), LOUD)
         });
         (notes.into_iter())
             .flat_map(move |(part, leans)| {
                 [LOUD, FAINT]
                     .into_iter()
-                    .filter_map(move |marks| through(part, &leans, marks))
+                    .filter_map(move |extreme| through(part, &leans, extreme))
             })
-            .chain(drums.into_iter().flatten())
+            .chain(drums)
     }
 
     /// Notes a semitone apart, or one and up to two octaves, that sound
@@ -868,14 +865,28 @@ mod tests {
             song(&[("0:6 F#1 | 10:4 D2", "0+:6 F#1 | 10+:4 D2")]).faults(),
             ["16 of the bass's 16 strokes are marked `+` or `++`: mark fewer"]
         );
-        let snare = |marked| song(&[("snare 3: 4 12", marked)]).faults();
-        assert_eq!(snare("snare 3: 4-- 12--"), [""; 0]);
-        assert_eq!(
-            snare("snare 3: 4+ 12++"),
-            ["16 of the snare's 16 strokes are marked `+` or `++`: mark fewer"]
-        );
-        // an open hat is one of the hats' strokes, so it may be the one accent
-        assert_eq!(song(&[("open 4: 14", "open 4: 14+")]).faults(), [""; 0]);
+        for (from, to, faults) in [
+            ("snare 3: 4 12", "snare 3: 4-- 12--", ""),
+            (
+                "snare 3: 4 12",
+                "snare 3: 4+ 12++",
+                "16 of the snare's 16 strokes are marked `+` or `++`: mark fewer",
+            ),
+            (
+                "kick 4: 0 7 10++",
+                "kick 4: 0+ 7+ 10++",
+                "12 of the kick's 20 strokes are marked `+` or `++`: mark fewer",
+            ),
+            // an open hat is one of the hats' strokes, so it may be the one accent
+            ("open 4: 14", "open 4: 14+", ""),
+            (
+                "hat 4: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 15--",
+                "hat 4: 0+ 1+ 2+ 3+ 4+ 5+ 6+ 7+ 8+ 9+ 10+ 11+ 12+ 13+",
+                "56 of the hat's 89 strokes are marked `+` or `++`: mark fewer",
+            ),
+        ] {
+            assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to}");
+        }
     }
 
     #[test]
