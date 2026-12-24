@@ -10,10 +10,9 @@ writes DIR's stemfad.json: the held-out references' distances and the
 takes', each track's beside the ID of the split its stems came from.
 
 Held-out references say what a real track scores, stem by stem, so a take's
-distance reads against that and not against a number on its own. A track
-without a kit (`grid.has_kit`) has no drums to measure, in the references'
-statistics or as a distance. The references' embeddings are kept in the venv
-under the key of what decided them, so a card embeds only its takes.
+distance reads against that and not against a number on its own. The
+references' embeddings are kept in the venv under the key of what decided them,
+so a card embeds only its takes.
 """
 
 import json
@@ -30,8 +29,8 @@ import hearing
 import stemdistance
 from embedded import flattened, nested
 from record import identity, written
-from stemdistance import distances, heard, printed, without_kitless_drums
-from stemsplit import indexed, picked, powers
+from stemdistance import distances, heard, printed
+from stemsplit import indexed, picked
 
 # the references' embeddings, as `ab_judge.corpus_file` keeps a corpus's frames:
 # in the venv, whose packages compute them as much as the model
@@ -86,7 +85,7 @@ def main(directory, style, prefix):
     refs = picked(stems, f"{style}-")
     takes = picked(stems, prefix) if prefix else []
     frames = references(split_id, {key: stems[key] for key in refs}) | embedded_frames({key: stems[key] for key in takes})
-    by_track, report = distances(without_kitless_drums(frames, lambda key: powers(stems[key])), refs, takes, against)
+    by_track, report = distances(frames, refs, takes, against)
     printed(report)
     for row in by_track.values():
         row["split_id"] = split_id
