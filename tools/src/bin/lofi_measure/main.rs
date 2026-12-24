@@ -190,7 +190,7 @@ fn measure(batch: &Batch) {
                 batch.mix_name(),
                 spelled(batch.engine),
                 batch.seeds(),
-                audition::lufs_sd(&mix_lufs)
+                lufs_sd(&mix_lufs)
             );
         }
     }
@@ -200,6 +200,13 @@ fn measure(batch: &Batch) {
 fn frames_lufs(frames: &[Frame]) -> f64 {
     let [left, right] = channels(frames);
     gated_lufs(&[&left, &right], SAMPLE_RATE)
+}
+
+/// How much `lufs` vary: their sample standard deviation, in LU.
+fn lufs_sd(lufs: &[f64]) -> f64 {
+    let n = lufs.len() as f64;
+    let mean = lufs.iter().sum::<f64>() / n;
+    (lufs.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
 }
 
 /// The skill's reader of a corpus, which prints a pinned one's tracks and
@@ -522,6 +529,13 @@ mod tests {
         (0..n)
             .map(|i| (std::f64::consts::TAU * hz * i as f64 / SR).sin() as f32)
             .collect()
+    }
+
+    /// Three readings a unit apart spread by exactly one over n − 1, the
+    /// sample's divisor, where the population's would read √(2/3).
+    #[test]
+    fn lufs_vary_by_their_sample_standard_deviation() {
+        assert_eq!(lufs_sd(&[-23.0, -24.0, -25.0]), 1.0);
     }
 
     fn read(flags: &[&str]) -> Result<Args, clap::Error> {
