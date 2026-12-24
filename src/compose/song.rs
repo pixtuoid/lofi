@@ -1082,7 +1082,7 @@ open 4: 14
 snare 3: 4 12
 snare 4-10 = 3
 kick 3: 0 10
-kick 4: 0 7 10
+kick 4: 0 7 10++
 kick 5-10 = 3
 
 lead 3: 0:3 C#5 | 3-:3 C#5 | 6++:6 E5 | 13 Cb5

@@ -13,7 +13,7 @@ use super::song::{
     HUNDREDTHS, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name, symbol,
     to_a_tenth,
 };
-use super::{LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
+use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
 
 /// The notes a comp is written between: E2, a guitar's lowest string
 /// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
@@ -46,15 +46,13 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 /// over a tone of (opinion, the song writers').
 const MOST_RUBBED: usize = 2;
 
-/// Some leans, and how a file marks them.
-type Marks = (RangeInclusive<i8>, &'static str);
+/// Leans that move a part and not a stroke of it, once over half its strokes
+/// have them (opinion), and how a file writes them.
+type Leans = (RangeInclusive<i8>, &'static str);
 
-/// The leans that move a part and not a stroke of it, once over half its strokes
-/// have them (opinion). `-` isn't among them: it leaves a lead as soft as a
-/// seed's may be.
-const LOUD: Marks = (1..=2, "`+` or `++`");
-/// A drum's aren't held to it: most of a snare's strokes may be ghosts.
-const FAINT: Marks = (-2..=-2, "`--`");
+const LOUD: Leans = (1..=2, "`+` or `++`");
+/// Not `-`, which leaves a lead as soft as a seed's may be.
+const FAINT: Leans = (-2..=-2, "`--`");
 
 /// The semitones past which two notes are too far apart to clash (opinion).
 const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
@@ -298,9 +296,10 @@ impl WrittenSong {
     }
 
     /// Parts marked harder, or as softly as can be, through more than half of
-    /// their strokes.
+    /// their strokes, one hand's strokes being one part's: both comps', and the
+    /// open hat's among the closed ones.
     fn marked_through(&self) -> impl Iterator<Item = String> {
-        let through = |part: WrittenPart, leans: &[i8], (moves, marks): Marks| {
+        let through = |part: WrittenPart, leans: &[i8], (moves, marks): Leans| {
             let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
             let (part, count) = (part.name(), leans.len());
             (marked * 2 > count).then(|| {
@@ -313,8 +312,15 @@ impl WrittenSong {
             (WrittenPart::Comp, leans(&self.comps.concat())),
             (WrittenPart::Bass, leans(&self.bass)),
         ];
-        let drums = WrittenPart::drums().filter_map(move |(part, drum)| {
-            let struck = self.hits.iter().filter(|hit| hit.drum == drum);
+        let hats = [DrumKind::Hat, DrumKind::OpenHat];
+        // not held to `FAINT`: most of a snare's strokes may be ghosts
+        let drums = [
+            (WrittenPart::Kick, &[DrumKind::Kick][..]),
+            (WrittenPart::Snare, &[DrumKind::Snare]),
+            (WrittenPart::Hat, &hats),
+        ]
+        .map(|(part, drums)| {
+            let struck = self.hits.iter().filter(|hit| drums.contains(&hit.drum));
             through(part, &struck.map(|hit| hit.lean).collect::<Vec<_>>(), LOUD)
         });
         (notes.into_iter())
@@ -323,7 +329,7 @@ impl WrittenSong {
                     .into_iter()
                     .filter_map(move |marks| through(part, &leans, marks))
             })
-            .chain(drums)
+            .chain(drums.into_iter().flatten())
     }
 
     /// Notes a semitone apart, or one and up to two octaves, that sound
@@ -868,6 +874,8 @@ mod tests {
             snare("snare 3: 4+ 12++"),
             ["16 of the snare's 16 strokes are marked `+` or `++`: mark fewer"]
         );
+        // an open hat is one of the hats' strokes, so it may be the one accent
+        assert_eq!(song(&[("open 4: 14", "open 4: 14+")]).faults(), [""; 0]);
     }
 
     #[test]
