@@ -219,23 +219,28 @@ mod tests {
         }
     }
 
-    /// No note rings a partial past its body's last point, or under the floor:
-    /// each costs the render as much as one that is heard.
+    /// A note rings its partials down to the floor, up to its body's last point,
+    /// and no other: one under it costs the render as much as one that is heard,
+    /// and a floor set higher takes a low note's top.
     #[test]
-    fn a_string_rings_no_partial_too_quiet_to_hear() {
+    fn a_string_rings_its_partials_down_to_the_floor() {
         for (name, record, _) in PLAYED {
             let top = record.body[record.body.len() - 1].0;
-            for midi in NOTES {
+            let quietest = NOTES.map(|midi| {
                 let partials = record.partials(midi_freq(f32::from(midi)), FIT_VEL);
-                let loudest = partials.iter().fold(f32::MIN, |a, &(_, db)| a.max(db));
-                for (hz, db) in partials {
-                    assert!(
-                        hz <= top && db > loudest + FLOOR_DB,
-                        "{name}, MIDI {midi}: {hz:.0} Hz at {:.1} dB re the loudest",
-                        db - loudest
-                    );
-                }
-            }
+                assert!(partials.iter().all(|&(hz, _)| hz <= top), "{name}: {midi}");
+                let levels = partials.iter().map(|&(_, db)| db);
+                levels.clone().fold(f32::MAX, f32::min) - levels.fold(f32::MIN, f32::max)
+            });
+            assert!(
+                quietest.iter().all(|&db| db > FLOOR_DB),
+                "{name}: {quietest:.1?} dB re each note's loudest"
+            );
+            // the lowest note's partials alone are close enough to reach it
+            assert!(
+                f64::from(quietest[0] - FLOOR_DB) < AUDIBLE_STEP_DB,
+                "{name}: {quietest:.1?} dB re each note's loudest"
+            );
         }
     }
 
