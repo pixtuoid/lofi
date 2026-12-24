@@ -58,7 +58,7 @@ impl WrittenSong {
     /// The song for a reader: what it is, who plays when, and `bars` of it,
     /// counted from 1, on their sixteenths.
     pub fn sheet(&self, bars: RangeInclusive<usize>) -> String {
-        let [first, second] = self.comp_parts.map(|part| part.instrument().name());
+        let [first, second] = self.comp_parts.map(|part| part.instrument.name());
         let comp = if second == first {
             format!("Comp: {first}.")
         } else {

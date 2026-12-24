@@ -7,21 +7,21 @@ use std::ops::{Range, RangeInclusive};
 
 use super::bass::BASS_LOW;
 use super::form::runs;
-use super::guitar::OPEN;
 use super::harmony::{VOICING_FLOOR, muddy};
 use super::song::{WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name, symbol};
-use super::{CompPart, DrumKind, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR};
+use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR};
 
-/// The highest note of a comp, A#4 (opinion, the song writers').
-const COMP_HIGH: u8 = 70;
+/// The notes a comp is written between: E2, a guitar's lowest string
+/// (<https://en.wikipedia.org/wiki/Standard_tuning>), and A#4 (opinion, the song
+/// writers').
+const COMP: RangeInclusive<u8> = 40..=70;
 
 /// The notes a part is written between (opinion, the song writers'), the lead's
 /// its style's.
 fn register(part: WrittenPart, lead: &LeadStyle) -> RangeInclusive<u8> {
     match part {
-        WrittenPart::Lead => lead.lo..=lead.written_hi,
-        // from a guitar's lowest string
-        WrittenPart::Comp | WrittenPart::Comp2 => OPEN[0]..=COMP_HIGH,
+        WrittenPart::Lead => lead.lo..=lead.hi,
+        WrittenPart::Comp | WrittenPart::Comp2 => COMP,
         // its window, and a step over it into the next chord's root
         WrittenPart::Bass => BASS_LOW..=BASS_LOW + OCTAVE + 1,
         // to the major 7th over the highest root
@@ -130,7 +130,7 @@ impl WrittenSong {
 
     /// Instruments the song names and never plays.
     fn unplayed(&self) -> impl Iterator<Item = String> {
-        let [first, second] = self.comp_parts.map(CompPart::instrument);
+        let [first, second] = self.comp_parts.map(|part| part.instrument);
         [
             (WrittenPart::Lead, self.lead.is_empty()),
             (WrittenPart::Comp, self.comps[0].is_empty()),
@@ -426,8 +426,8 @@ impl WrittenSong {
         let part_holds = match part {
             WrittenPart::Pad => return self.pad(),
             WrittenPart::Lead => Some(self.style.writing.lead.dur),
-            WrittenPart::Comp => self.comp_parts[0].dur(),
-            WrittenPart::Comp2 => self.comp_parts[1].dur(),
+            WrittenPart::Comp => self.comp_parts[0].dur,
+            WrittenPart::Comp2 => self.comp_parts[1].dur,
             _ => None,
         };
         let strokes = self.strokes(part);
@@ -582,12 +582,12 @@ mod tests {
                 (
                     WrittenPart::Comp,
                     &score.comps[0].notes,
-                    song.comp_parts[0].dur(),
+                    song.comp_parts[0].dur,
                 ),
                 (
                     WrittenPart::Comp2,
                     &score.comps[1].notes,
-                    song.comp_parts[1].dur(),
+                    song.comp_parts[1].dur,
                 ),
                 (WrittenPart::Bass, &score.bass, None),
             ];

@@ -274,12 +274,12 @@ impl Performance {
 
 #[cfg(test)]
 mod tests {
-    use std::cmp::Reverse;
+    use std::sync::Arc;
 
     use super::*;
     use crate::audition;
-    use crate::compose::Lane;
-    use crate::compose::{Edge, Form};
+    use crate::compose::song::tests::{changed, read};
+    use crate::compose::{Edge, Form, Lane};
     use crate::dsp::NoiseStream;
     use crate::stream::master::lane_gain;
     use crate::stream::schedule::{ANTICIPATION_S, bars_and_len};
@@ -743,45 +743,37 @@ mod tests {
     #[test]
     fn every_edge_plays_the_same_however_it_is_chunked() {
         let c = Controls::default();
-        type Kind = (&'static str, fn(&Form) -> bool);
-        let mut left: Vec<Kind> = vec![
-            ("fade-in", |f| f.intro_edge() == Some(Edge::Fade)),
-            ("filtered intro", |f| f.intro_edge() == Some(Edge::Filter)),
-            ("dip", |f| f.dip().is_some()),
-            ("fade-out", |f| f.outro_edge() == Some(Edge::Fade)),
-            ("filtered outro", |f| f.outro_edge() == Some(Edge::Filter)),
+        // the test song plays a filtered intro, a dip and a fade-out, and its
+        // twin the edges it leaves
+        let twin = [
+            ("intro 2 filter", "intro 2 fade"),
+            ("outro 2 fade", "outro 2 filter"),
         ];
+        let runs = [&[][..], &twin].map(|with| Run::Written(Arc::new(read(&changed(with))), 0));
+        let edges = runs.each_ref().map(|run| {
+            let form = audition::song_form(run.clone(), 0, c);
+            (form.intro_edge(), form.dip().is_some(), form.outro_edge())
+        });
+        let (fade, filter) = (Some(Edge::Fade), Some(Edge::Filter));
+        assert_eq!(edges, [(filter, true, fade), (fade, true, filter)]);
         let mut rng = NoiseStream::new(2);
-        while !left.is_empty() {
-            // the song that plays the most of what is left, the shortest that does
-            let seed = (0..512)
-                .max_by_key(|&seed| {
-                    let form = audition::song_form(seed, 0, c);
-                    let plays = left.iter().filter(|(_, kind)| kind(&form)).count();
-                    (plays, Reverse(audition::song_len(seed, 0, c)))
-                })
-                .expect("seeds to pick from");
-            let form = audition::song_form(seed, 0, c);
-            let (played, unplayed): (Vec<Kind>, _) =
-                left.into_iter().partition(|(_, kind)| kind(&form));
-            left = unplayed;
-            let names: Vec<&str> = played.iter().map(|&(name, _)| name).collect();
-            assert!(!names.is_empty(), "a seed draws every edge");
-            let whole = audition::song(seed, 0, c, &[]);
-            let mut p = Performance::from_song(seed, 0, c);
+        for (run, edges) in runs.into_iter().zip(edges) {
+            let whole = audition::song(run.clone(), 0, c, &[]);
+            let mut p = Performance::from_song(run, 0, c);
             let mut chunked = Vec::with_capacity(whole.len());
             while chunked.len() < whole.len() {
                 let size = (1 + (rng.unit() * 6000.0) as usize).min(whole.len() - chunked.len());
                 chunked.extend(next(&mut p, size));
             }
-            assert_eq!(first_diff(&chunked, &whole), None, "{names:?}");
+            assert_eq!(first_diff(&chunked, &whole), None, "{edges:?}");
         }
     }
 
     #[test]
     fn a_cold_start_after_a_ringing_or_fading_close_plays_as_it_does_alone() {
         type Close = (&'static str, fn(&Form) -> bool);
-        let c = Controls::default();
+        // only a composed song's form rings out
+        let c = night();
         let closes: [Close; 2] = [
             ("ring-out", Form::rings_out),
             ("fade-out", |f| f.outro_edge() == Some(Edge::Fade)),
@@ -1088,11 +1080,12 @@ mod tests {
         // opinion, as the corners' row: few frames turned down, and not far
         const MOST_LIMITED_SHARE: f64 = 0.001;
         const DEEPEST_REDUCTION_DB: f64 = 1.0;
-        // the timelines' random intensities are above 0, where every song
-        // plays the form it draws
+        // the timelines' random intensities are above 0, where every song plays
+        // its own form, and their random daylight picks each song's style, of
+        // which only a composed one's forms mute a layer
         assert_spans_a_form(
             &(0..4)
-                .flat_map(|seed| (0..3).map(move |k| (seed, k, Controls::default())))
+                .flat_map(|seed| (0..3).map(move |k| (seed, k, night())))
                 .collect::<Vec<_>>(),
         );
         let runs: Vec<Heard> = std::thread::scope(|scope| {

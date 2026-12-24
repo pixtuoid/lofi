@@ -102,15 +102,6 @@ impl Chord {
     pub(super) fn pcs(&self) -> Vec<u8> {
         self.notes().into_iter().map(|n| n % OCTAVE).collect()
     }
-
-    /// The two notes a comp's hand strikes to say which chord it is: its
-    /// third, and its 7th over it, or the root a triad has there instead
-    /// (opinion: a sixth, where the 7th's is a fifth or a tritone, so a song's
-    /// triads and 7ths keep one register).
-    pub(super) fn shell(&self) -> (u8, u8) {
-        let root = in_octave_from(VOICING_FLOOR, self.root_pc);
-        (root + self.third, root + self.seventh.unwrap_or(OCTAVE))
-    }
 }
 
 /// The chords of a key the loops move between, each named as it is in C, or
@@ -340,8 +331,8 @@ impl Harmony {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::super::tests::{BAND_SIGMAS, SWEEP, songs};
-    use super::super::{SIXTEENTH_BEATS, chord_tones_in, composed};
+    use super::super::tests::{BAND_SIGMAS, SWEEP, drawn, songs};
+    use super::super::{Drawn, SIXTEENTH_BEATS, chord_tones_in};
     use super::*;
     use crate::style::STYLES;
 
@@ -376,8 +367,7 @@ mod tests {
             cycled.collect()
         };
         let (major, minor) = (written(&MAJOR_LOOPS), written(&MINOR_LOOPS));
-        for (style, seed) in songs() {
-            let harmony = composed(style, seed).1;
+        for (style, seed, Drawn { harmony, .. }) in drawn() {
             let key = harmony.melody_pcs[0];
             let table = if harmony.tonic_pc == key {
                 &major
@@ -395,10 +385,9 @@ mod tests {
     /// playlist's tracks mostly do (LOFI-BIBLE R1).
     #[test]
     fn a_song_keeps_each_chords_kind() {
-        for (style, seed) in songs() {
-            let spans = composed(style, seed).1.spans;
-            for span in &spans {
-                let kept = (spans.iter())
+        for (style, seed, Drawn { harmony, .. }) in drawn() {
+            for span in &harmony.spans {
+                let kept = (harmony.spans.iter())
                     .filter(|other| other.chord.root_pc == span.chord.root_pc)
                     .all(|other| other.chord == span.chord);
                 assert!(kept, "{style:?} seed {seed}: {:?} changes", span.chord);
@@ -414,8 +403,7 @@ mod tests {
     /// every chord in it.
     #[test]
     fn every_chord_keeps_to_its_songs_key() {
-        for (style, seed) in songs() {
-            let harmony = composed(style, seed).1;
+        for (style, seed, Drawn { harmony, .. }) in drawn() {
             // the pool starts on the major tonic
             let key = C_MAJOR.map(|pc| (pc + harmony.melody_pcs[0]) % OCTAVE);
             for Span { chord, .. } in &harmony.spans {
@@ -458,7 +446,7 @@ mod tests {
     fn every_style_reaches_every_key() {
         for style in STYLES {
             let keys: BTreeSet<u8> = (0..SWEEP)
-                .map(|seed| composed(style, seed).1.melody_pcs[0])
+                .map(|seed| Drawn::of(style, seed).harmony.melody_pcs[0])
                 .collect();
             assert_eq!(keys.len(), usize::from(OCTAVE), "{style:?}");
         }
@@ -516,21 +504,6 @@ mod tests {
         }
     }
 
-    /// A comp's two notes say which chord it is, whichever kind it is, and
-    /// both are among its tones.
-    #[test]
-    fn a_shell_is_a_chords_third_and_what_sits_over_it() {
-        for (chord, shell) in [
-            (C.chord(0, false), (52, 59)),
-            (Am.chord(0, false), (60, 67)),
-            (G.chord(0, false), (59, 65)),
-            (C.chord(0, true), (52, 60)),
-            (Am.chord(0, true), (60, 69)),
-        ] {
-            assert_eq!(chord.shell(), shell, "{chord:?}");
-        }
-    }
-
     /// A style's songs draw both modes and both paces, and each degree's
     /// triads, at its shares.
     #[test]
@@ -582,20 +555,18 @@ mod tests {
     /// loop's is its pool's first, a minor loop's its relative minor's.
     #[test]
     fn a_score_carries_its_harmonys_tonic() {
-        for (style, seed) in songs() {
-            let (score, harmony) = composed(style, seed);
+        for (seed, score, harmony) in songs() {
             let major = harmony.melody_pcs.len() > PENTATONIC.len();
             let home = if major { C } else { Am };
             let tonic = home.root_pc(harmony.melody_pcs[0]);
-            assert_eq!(score.tonic_pc(), tonic, "{} seed {seed}", style.name);
+            assert_eq!(score.tonic_pc(), tonic, "seed {seed}");
         }
     }
 
     /// The pad holds each chord through its span, from its first sixteenth.
     #[test]
     fn a_pad_holds_each_chord_through_its_span() {
-        for (style, seed) in songs() {
-            let (score, harmony) = composed(style, seed);
+        for (_, score, harmony) in songs() {
             assert_eq!(score.chords.len(), harmony.spans.len());
             let step_s = score.beat_s() * SIXTEENTH_BEATS;
             for (held, span) in score.chords.iter().zip(&harmony.spans) {

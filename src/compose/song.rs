@@ -22,7 +22,6 @@ use std::str::FromStr;
 
 use super::drums::{HAT_OVER_SNARE, KICK_LAG, STRAIGHT, SWUNG, Touch};
 use super::form::Form;
-use super::guitar::Way;
 use super::harmony;
 use super::{Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTHS_PER_BAR, Spread};
 use crate::style::Style;
@@ -55,6 +54,15 @@ pub(super) struct WrittenChord {
     pub(super) steps: Range<usize>,
     pub(super) name: harmony::Chord,
     pub(super) notes: Vec<u8>,
+}
+
+/// Which way a strum crosses the strings: down them, low to high, or up, high
+/// to low: "An upstrum generally produces a descending arpeggiated chord"
+/// (<https://patents.google.com/patent/US7420114B1/en>).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Way {
+    Down,
+    Up,
 }
 
 /// One stroke, a drum's with no notes and a chord's with the pad's.
@@ -354,12 +362,12 @@ impl<'t> Page<'t> {
         });
         let comp = |says: &str| {
             let pool = writing.comp.iter();
-            one_of("comp", says, pool.map(|&(p, _)| (p.instrument().name(), p)))
+            one_of("comp", says, pool.map(|&(p, _)| (p.instrument.name(), p)))
         };
         let first = self.word("comp", comp);
         let second = self.word_if_said("comp2", |says| {
             let second = comp(says)?;
-            if first.is_some_and(|first| first.instrument() == second.instrument()) {
+            if first.is_some_and(|first| first.instrument == second.instrument) {
                 return Err(format!("both comps on the {says}"));
             }
             Ok(second)
@@ -538,9 +546,8 @@ impl<'t> Page<'t> {
                     WrittenPart::Comp2 => second.ok_or("a comp2 with no instrument")?,
                     _ => return Ok(()),
                 };
-                let strung = matches!(on, CompPart::Guitar(_));
                 match strokes.iter().find(|stroke| stroke.way.is_some()) {
-                    Some(strum) if !strung => Err(no_strings(strum.step)),
+                    Some(strum) if !on.instrument.strums() => Err(no_strings(strum.step)),
                     _ => Ok(()),
                 }
             });
@@ -867,7 +874,8 @@ fn no_strings(step: usize) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::style::HIPHOP;
+    use crate::compose::{Score, compose};
+    use crate::style::{HIPHOP, Songs};
 
     /// A song with every word and mark a file has.
     pub(crate) const SONG: &str = "\
@@ -916,10 +924,19 @@ bass 4-10 = 3
 ";
 
     /// The song `text` writes in hiphop, which has no fault.
-    pub(in crate::compose) fn read(text: &str) -> WrittenSong {
+    pub(crate) fn read(text: &str) -> WrittenSong {
         match WrittenSong::read(&HIPHOP, text) {
             Ok(song) => song,
             Err(faults) => panic!("{faults:#?}"),
+        }
+    }
+
+    /// A score in `style` that plays every part, for a test that asks no more of
+    /// it: not one of the style's own songs, which may leave any out.
+    pub(crate) fn test_score(style: &'static Style) -> Score {
+        match &style.songs {
+            Songs::Written(_) => read(SONG).strike(0),
+            Songs::Composed(composer) => compose(style, composer, 0),
         }
     }
 
@@ -934,7 +951,7 @@ bass 4-10 = 3
     }
 
     /// [`SONG`] once each of `changes` has put one text in place of another.
-    pub(in crate::compose) fn changed(changes: &[(&str, &str)]) -> String {
+    pub(crate) fn changed(changes: &[(&str, &str)]) -> String {
         (changes.iter()).fold(SONG.to_owned(), |text, (from, to)| {
             assert_eq!(text.matches(from).count(), 1, "{from:?}");
             text.replace(from, to)
@@ -986,7 +1003,7 @@ bass 4-10 = 3
         assert_eq!((song.key.tonic_pc, song.bpm), (6, 80.0));
         assert_eq!(song.lead_instrument, Instrument::Kalimba);
         assert_eq!(
-            song.comp_parts.map(CompPart::instrument),
+            song.comp_parts.map(|part| part.instrument),
             [Instrument::Guitar, Instrument::Piano]
         );
         let snare = HIPHOP.writing.drums.snare_gain;
@@ -1100,7 +1117,7 @@ bass 4-10 = 3
             .collect();
         let song = read(&text);
         assert_eq!(
-            song.comp_parts.map(CompPart::instrument),
+            song.comp_parts.map(|part| part.instrument),
             [Instrument::Guitar; 2]
         );
         assert!(song.comps[1].is_empty());
