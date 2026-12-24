@@ -136,8 +136,8 @@ impl WrittenSong {
             .collect()
     }
 
-    /// The header's tempo, swing and drums' numbers outside what a seed draws in
-    /// the style, as a slipped digit is. No style draws a 16th swing, so none is
+    /// The header's tempo, 8th swing and drums' numbers outside what a seed draws
+    /// in the style, as a slipped digit is. No style draws a 16th swing, so none is
     /// held to a range.
     pub(super) fn undrawn(&self) -> impl Iterator<Item = String> {
         let (writing, touch) = (&self.style.writing, &self.touch);
@@ -721,7 +721,7 @@ mod tests {
     }
 
     #[test]
-    fn a_number_its_style_never_draws_is_a_fault() {
+    fn a_number_outside_the_range_its_style_draws_from_is_a_fault() {
         for (from, to, faults) in [
             ("tempo 80", "tempo 62", ""),
             (

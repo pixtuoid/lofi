@@ -170,7 +170,7 @@ impl WrittenPart {
     }
 
     /// The drum it strikes, or none for a part of notes.
-    pub(super) fn drum(self) -> Option<DrumKind> {
+    fn drum(self) -> Option<DrumKind> {
         match self {
             Self::Kick => Some(DrumKind::Kick),
             Self::Snare => Some(DrumKind::Snare),
