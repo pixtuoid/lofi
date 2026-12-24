@@ -28,7 +28,7 @@ mod guitar;
 mod hands;
 mod harmony;
 mod piano;
-mod song;
+pub(crate) mod song;
 
 pub use bass::BASS_LOW;
 pub(crate) use bass::BassPart;
@@ -374,7 +374,7 @@ pub(crate) struct LeadStyle {
 }
 
 /// A comp's part: the instrument it plays on and how it is written for it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum CompPart {
     Keys(KeysPart),
     Guitar(GuitarPart),
@@ -420,7 +420,7 @@ impl CompPart {
 }
 
 /// A keys part: struck on the eighths, as its `voicing` says.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct KeysPart {
     pub(crate) instrument: Instrument,
     /// The chance each eighth strikes.
@@ -432,7 +432,7 @@ pub(crate) struct KeysPart {
 }
 
 /// How a keys part sets its density.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Density {
     /// Drawn once a song.
     Drawn(Spread),
@@ -441,7 +441,7 @@ pub(crate) enum Density {
 }
 
 /// What a keys part strikes on an eighth.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Voicing {
     /// The chord's rolled [`shell`](Chord::shell), its 7th sometimes lifted to
     /// the 9th: comping means chords, and the pad and bass own the low end, so

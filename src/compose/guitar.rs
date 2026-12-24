@@ -19,7 +19,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// A guitar's part.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct GuitarPart {
     /// The share of its songs that strum; the rest pick.
     pub(crate) strum_share: f32,

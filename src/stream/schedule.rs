@@ -1,9 +1,10 @@
-//! A seed's songs, one after another: each note struck into its lane's ring
+//! A run's songs, one after another: each note struck into its lane's ring
 //! as the render reaches its onset, and each song played through chains of
 //! its own, which ring on past its last bar until they rest.
 
 use std::collections::VecDeque;
 use std::ops::Range;
+use std::sync::Arc;
 
 use super::lanes::{Automation, Chain, Duck, Sweep};
 use super::master::{lane_gain, resting_gain};
@@ -15,7 +16,7 @@ use super::widener::Widener;
 use super::{BLOCK, LANES};
 use crate::Controls;
 use crate::compose::{Chair, Edge, Form, HAT_JITTER_S, Layer, Score, arrange, compose};
-use crate::compose::{Lane, kicks};
+use crate::compose::{Lane, kicks, song};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
 use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{Part, WowFlutter, bar_onset, crackle_pop, part, samples_at};
@@ -39,8 +40,32 @@ fn song_seed(seed: u64, k: u64) -> u64 {
     splitmix_draw(seed, k + 1)
 }
 
+/// The songs a performance plays, one after another.
+#[derive(Clone, Debug)]
+pub enum Run {
+    /// Those a seed composes.
+    Seed(u64),
+    /// One written song, over and over, struck each time as the seed draws.
+    Written(Arc<song::Song>, u64),
+}
+
+impl From<u64> for Run {
+    fn from(seed: u64) -> Self {
+        Self::Seed(seed)
+    }
+}
+
+impl Run {
+    /// Song `k`'s seed.
+    fn song_seed(&self, k: u64) -> u64 {
+        match *self {
+            Self::Seed(seed) | Self::Written(_, seed) => song_seed(seed, k),
+        }
+    }
+}
+
 /// The style a song plays under `controls`, which its first bar latches.
-fn song_style(controls: Controls) -> &'static Style {
+pub(crate) fn song_style(controls: Controls) -> &'static Style {
     if controls.daylight < Controls::DUSK {
         &SLEEP
     } else {
@@ -48,16 +73,25 @@ fn song_style(controls: Controls) -> &'static Style {
     }
 }
 
-/// The score song `k` of `seed`'s run plays under `controls`.
-pub fn song_score(seed: u64, k: u64, controls: Controls) -> Score {
-    compose(song_style(controls), song_seed(seed, k))
+/// The score song `k` of `run` plays under `controls`.
+pub fn song_score(run: impl Into<Run>, k: u64, controls: Controls) -> Score {
+    let run = run.into();
+    let seed = run.song_seed(k);
+    match run {
+        Run::Seed(_) => compose(song_style(controls), seed),
+        Run::Written(song, _) => song.perform(seed),
+    }
 }
 
-/// The form song `k` of `seed`'s run plays under `controls`, which its first
-/// bar latches: the one it draws in its style, or with no beat at their
-/// intensity that form's `beatless` one.
-pub fn song_form(seed: u64, k: u64, controls: Controls) -> Form {
-    let form = arrange(song_seed(seed, k), &song_style(controls).writing.form);
+/// The form song `k` of `run` plays under `controls`, which its first bar
+/// latches: the one it draws in its style or is written in, or with no beat at
+/// their intensity that form's `beatless` one.
+pub fn song_form(run: impl Into<Run>, k: u64, controls: Controls) -> Form {
+    let run = run.into();
+    let form = match &run {
+        Run::Seed(_) => arrange(run.song_seed(k), &song_style(controls).writing.form),
+        Run::Written(song, _) => song.form().clone(),
+    };
     if lane_gain(Lane::Drums, controls.intensity) > 0.0 {
         form
     } else {
@@ -65,25 +99,23 @@ pub fn song_form(seed: u64, k: u64, controls: Controls) -> Form {
     }
 }
 
-/// The window song `k` of `seed`'s run plays under `controls` at `sr`.
-fn song_window(seed: u64, k: u64, controls: Controls, sr: u32) -> Window {
-    Window::new(
-        &song_score(seed, k, controls),
-        &song_form(seed, k, controls),
-        sr,
-    )
+/// The window song `k` of `run` plays under `controls` at `sr`.
+fn song_window(run: impl Into<Run>, k: u64, controls: Controls, sr: u32) -> Window {
+    let run = run.into();
+    let score = song_score(run.clone(), k, controls);
+    Window::new(&score, &song_form(run, k, controls), sr)
 }
 
-/// The frame each bar of song `k` of `seed`'s run starts on under
-/// `controls`, at [`SAMPLE_RATE`]: the song's own bar grid.
-pub fn bar_frames(seed: u64, k: u64, controls: Controls) -> Vec<usize> {
-    song_window(seed, k, controls, SAMPLE_RATE).bars
+/// The frame each bar of song `k` of `run` starts on under `controls`, at
+/// [`SAMPLE_RATE`]: the song's own bar grid.
+pub fn bar_frames(run: impl Into<Run>, k: u64, controls: Controls) -> Vec<usize> {
+    song_window(run, k, controls, SAMPLE_RATE).bars
 }
 
-/// How many frames song `k` of `seed`'s run lasts under `controls` at `sr`:
-/// where the next song's first bar falls.
-pub(crate) fn song_len(seed: u64, k: u64, controls: Controls, sr: u32) -> usize {
-    song_window(seed, k, controls, sr).len
+/// How many frames song `k` of `run` lasts under `controls` at `sr`: where the
+/// next song's first bar falls.
+pub(crate) fn song_len(run: impl Into<Run>, k: u64, controls: Controls, sr: u32) -> usize {
+    song_window(run, k, controls, sr).len
 }
 
 /// Each bar's first frame in the song `score` plays as `form` at `sr`, and
@@ -302,9 +334,9 @@ impl Buses {
     }
 }
 
-/// The songs a seed composes, played one after another.
+/// The songs of a run, played one after another.
 pub(crate) struct Schedule {
-    seed: u64,
+    run: Run,
     sr: u32,
     /// The index of the next song to start.
     next_song: u64,
@@ -322,10 +354,10 @@ pub(crate) struct Schedule {
 }
 
 impl Schedule {
-    /// A schedule at `sr` whose first song is song `first` of `seed`'s run.
-    pub(crate) fn new(seed: u64, first: u64, sr: u32) -> Self {
+    /// A schedule at `sr` whose first song is song `first` of `run`.
+    pub(crate) fn new(run: impl Into<Run>, first: u64, sr: u32) -> Self {
         Self {
-            seed,
+            run: run.into(),
             sr,
             next_song: first,
             song: None,
@@ -351,15 +383,15 @@ impl Schedule {
         Self::new(seed, first, sr).with_form(Form::plain())
     }
 
-    /// The next song, composed for `controls`, its first bar latching them.
+    /// The next song, as it plays under `controls`, its first bar latching them.
     fn next_song(&self, controls: Controls) -> Song {
-        let form = song_form(self.seed, self.next_song, controls);
+        let form = song_form(self.run.clone(), self.next_song, controls);
         #[cfg(test)]
         let form = self.form.clone().unwrap_or(form);
         Song::of(
-            song_score(self.seed, self.next_song, controls),
+            song_score(self.run.clone(), self.next_song, controls),
             form,
-            song_seed(self.seed, self.next_song),
+            self.run.song_seed(self.next_song),
             controls,
             self.sr,
         )
@@ -1067,6 +1099,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+    use crate::compose::song::tests::SONG;
     use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::SIDECHAIN_ATTACK_S;
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
@@ -1187,6 +1220,37 @@ mod tests {
             assert_eq!(song_score(seed, k, controls).style, style);
             assert_eq!(song_form(seed, k, controls), drawn(style));
         }
+    }
+
+    /// [`SONG`] over and over.
+    fn written(seed: u64) -> Run {
+        let song = song::Song::read(&HIPHOP, SONG).expect("the test song reads");
+        Run::Written(Arc::new(song), seed)
+    }
+
+    #[test]
+    fn a_written_song_returns_the_same_song_struck_afresh() {
+        let c = Controls::default();
+        let [first, again] = [0, 1].map(|k| song_score(written(5), k, c));
+        assert_ne!(first.sparkle, again.sparkle);
+        let midis = |score: &Score| -> Vec<u8> { score.sparkle.iter().map(|n| n.midi).collect() };
+        assert_eq!(midis(&first), midis(&again));
+        let bars = first.loop_bars as f32;
+        assert_eq!(
+            song_len(written(5), 0, c, SAMPLE_RATE),
+            samples_at(bars * first.bar_s(), SAMPLE_RATE)
+        );
+    }
+
+    #[test]
+    fn a_written_song_with_no_beat_moves_no_edge() {
+        let form = |tier| {
+            let c = Controls::default().with_intensity(TIER_INTENSITIES[tier]);
+            song_form(written(5), 0, c)
+        };
+        let (empty, busy) = (form(0), form(2));
+        assert!(busy.edged() && !empty.edged());
+        assert_eq!(empty.parts(), busy.parts());
     }
 
     #[test]

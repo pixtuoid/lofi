@@ -12,7 +12,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// A piano's part.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct PianoPart {
     /// The share of the sixteenths between the beats the right hand
     /// strikes, drawn once a song.

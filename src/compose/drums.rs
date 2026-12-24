@@ -124,6 +124,7 @@ struct Groove {
 }
 
 /// How a song's drums are struck, all through it.
+#[derive(Debug)]
 pub(super) struct Touch {
     /// The hats' gain on the beats, and on the off-eighths.
     pub(super) hat_gains: [f32; 2],

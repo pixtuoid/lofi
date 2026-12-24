@@ -24,7 +24,8 @@ use super::{Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTHS
 use crate::style::Style;
 
 /// A song as its file has it, which [`perform`](Song::perform) strikes.
-pub(crate) struct Song {
+#[derive(Debug)]
+pub struct Song {
     pub(super) style: &'static Style,
     pub(super) form: Form,
     pub(super) tonic_pc: u8,
@@ -66,12 +67,12 @@ pub(super) struct Stroke {
     pub(super) notes: Vec<u8>,
 }
 
-/// What is wrong with a song's file, and on which line, or none where the file
-/// lacks something.
+/// What is wrong with a song's file, which its `Display` says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fault {
-    pub line: Option<usize>,
-    pub what: String,
+    /// The line it is on, or none where the file lacks something.
+    line: Option<usize>,
+    what: String,
 }
 
 impl fmt::Display for Fault {
@@ -725,12 +726,12 @@ fn no_strings(step: usize) -> String {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::style::HIPHOP;
 
     /// A song with every word and mark a file has.
-    pub(in crate::compose) const SONG: &str = "\
+    pub(crate) const SONG: &str = "\
 // a comment, then the header
 key F# minor
 tempo 80
