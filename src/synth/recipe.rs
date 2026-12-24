@@ -10,10 +10,8 @@ use crate::dsp::NoiseStream;
 pub(crate) struct Sound {
     /// The sounds the stream grades its note and hit lanes' corners and drives
     /// between, at no daylight and at full: itself at the end its songs start
-    /// in, or its own corners and drives are never heard. Each sound names its
-    /// own, as FMOD automates the property of one event, effect, track or bus
-    /// (<https://www.fmod.com/docs/2.03/studio/parameters.html#automation-curves>).
-    pub(crate) ends: [&'static Sound; 2],
+    /// in, or its own corners and drives are never heard.
+    pub(crate) grade_ends: [&'static Sound; 2],
     pub(crate) pad: PadTone,
     pub(crate) chord: ChordTone,
     pub(crate) sparkle: Recipe,
@@ -82,7 +80,7 @@ pub(crate) enum Part<'a> {
         sound: &'static Sound,
     },
     /// Notes, played through `voice` as `recipe` reads a style's sound,
-    /// whose corner and drive the stream grades between the sound's `ends`.
+    /// whose corner and drive the stream grades between the sound's `grade_ends`.
     Notes {
         events: &'a [Note],
         voice: NoteVoice,

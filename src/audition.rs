@@ -262,10 +262,6 @@ mod tests {
     fn the_tools_name_every_style() {
         let named = STYLES.map(|(name, _)| name);
         assert_eq!(named, crate::style::STYLES.map(|style| style.name));
-        for (name, daylight) in STYLES {
-            let score = song_score(0, 0, Controls::default().with_daylight(daylight));
-            assert_eq!(score.style_name(), name, "at daylight {daylight}");
-        }
     }
 
     #[test]

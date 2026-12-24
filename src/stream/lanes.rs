@@ -83,7 +83,7 @@ impl Chain {
                 tape(own, Some(pad), pad.gains, duck)
             }
             Part::Notes { recipe, sound, .. } | Part::Hits { recipe, sound, .. } => {
-                let [night, day] = sound.ends.map(recipe);
+                let [night, day] = sound.grade_ends.map(recipe);
                 tape(
                     Tone::Graded(Grade::new(
                         [night.cutoff_hz, day.cutoff_hz],
@@ -154,7 +154,7 @@ fn saturate(buf: &mut [f64], drive: f64) {
     }
 }
 
-/// A lane's tone corner and drive between its recipes in its sound's `ends`,
+/// A lane's tone corner and drive between its recipes in its sound's `grade_ends`,
 /// graded with the daylight: `night + (day − night)·daylight`, the corner in
 /// octaves, each exact at both ends.
 #[derive(Debug)]
@@ -820,33 +820,33 @@ mod tests {
                     assert_eq!(tape.tape.tuned, grade.corner_hz(f64::from(daylight)));
                     (tape.tape.tuned, tape.own().1)
                 };
-                for (end, daylight) in style.sound.ends.into_iter().zip([0.0, 1.0]) {
+                for (end, daylight) in style.sound.grade_ends.into_iter().zip([0.0, 1.0]) {
                     let want = recipe(end, lane);
                     assert_eq!(at(daylight), want, "{style:?} {lane:?} at {daylight}");
                 }
                 let its = controls(style).daylight;
                 let own = recipe(&style.sound, lane);
                 assert_eq!(at(its), own, "{style:?}'s songs lose its {lane:?}");
+                let tape = graded_tape(style, lane, 1.0);
+                let grade = tape.tape.grade().expect("the lane grades");
+                let (corners, drives): (Vec<f32>, Vec<f64>) = (0..=16)
+                    .map(|i| f64::from(i) / 16.0)
+                    .map(|t| (grade.corner_hz(t), grade.drive(t)))
+                    .unzip();
+                assert!(
+                    corners.is_sorted_by(|a, b| a < b) && drives.is_sorted(),
+                    "{style:?} {lane:?} grades out of order: {corners:?} {drives:?}"
+                );
+                let [night, day] = grade.drives.map(f64::from);
+                assert_eq!(grade.drive(0.5), night.midpoint(day), "{lane:?} halfway");
+                // halfway in daylight is halfway in octaves
+                let [night, day] = grade.corners_hz.map(f64::from);
+                let half = f64::from(grade.corner_hz(0.5));
+                assert!(
+                    (half - (night * day).sqrt()).abs() < 1e-3,
+                    "{style:?} {lane:?} halfway at {half} Hz"
+                );
             }
-            let tape = graded_tape(&HIPHOP, lane, 1.0);
-            let grade = tape.tape.grade().expect("the lane grades");
-            let (corners, drives): (Vec<f32>, Vec<f64>) = (0..=16)
-                .map(|i| f64::from(i) / 16.0)
-                .map(|t| (grade.corner_hz(t), grade.drive(t)))
-                .unzip();
-            assert!(
-                corners.is_sorted_by(|a, b| a < b) && drives.is_sorted(),
-                "{lane:?} grades out of order: {corners:?} {drives:?}"
-            );
-            let [night, day] = grade.drives.map(f64::from);
-            assert_eq!(grade.drive(0.5), night.midpoint(day), "{lane:?} halfway");
-            // halfway in daylight is halfway in octaves
-            let [night, day] = grade.corners_hz.map(f64::from);
-            let half = f64::from(grade.corner_hz(0.5));
-            assert!(
-                (half - (night * day).sqrt()).abs() < 1e-3,
-                "{lane:?} halfway at {half} Hz"
-            );
         }
         for lane in [Lane::Pad, Lane::Texture] {
             let score = crate::compose::compose(&HIPHOP, 0);
