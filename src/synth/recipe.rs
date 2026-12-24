@@ -17,7 +17,7 @@ pub(crate) struct Sound {
     pub(crate) sparkle: Recipe,
     pub(crate) comp: Recipe,
     pub(crate) bass: Recipe,
-    /// Its gains bring the kit toward the scorecard's `drums %` of the hiphop
+    /// Its gains bring the kit toward the scorecard's `drums %` of the style's
     /// playlist.
     pub(crate) drums: Recipe,
     /// The peak of the median pop of the texture's crackle, in dB re full scale
