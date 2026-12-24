@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True
 # lofi_audition's unshuffled names, gen_<group>_<tier, sweep start or solo
 # lane>_<style>_<seed or written song>.wav: a --shuffle run draws its own
 # take_XX order, so equal names there would pair two takes
-NAME = re.compile(r"gen_(?P<group>[a-z]+)_(?P<mix>[a-z]+)_(?P<style>[a-z]+)_(\d+|[a-z][a-z0-9-]*)\.wav")
+NAME = re.compile(r"gen_(?P<group>[a-z]+)_(?P<mix>[a-z]+)_(?P<style>[a-z]+)_.+\.wav")
 
 
 def take_of(name):
