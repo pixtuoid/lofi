@@ -957,7 +957,7 @@ fn melody(
     out
 }
 
-/// Which notes of a pair fall late, and where in its pair the second falls: the
+/// The note whose pairs swing, and where in its pair the second falls: the
 /// share of it the first takes, which Roger Linn's drum machines count in
 /// percent, 50 straight and 66 a triplet's
 /// (<https://www.attackmagazine.com/features/interview/roger-linn-swing-groove-magic-mpc-timing/>).
@@ -981,16 +981,20 @@ impl Swing {
         }
     }
 
-    /// When 16th `step` falls.
-    fn at(self, step: usize, beat_s: f32) -> f32 {
+    /// How far past the grid 16th `step` falls.
+    fn late_s(self, step: usize, beat_s: f32) -> f32 {
         // how much of the delay each 16th of a beat takes
         let shares: [f32; STEPS_PER_BEAT] = match self {
             Self::Straight => [0.0; STEPS_PER_BEAT],
             Self::Eighths(_) => [0.0, 0.5, 1.0, 0.5],
             Self::Sixteenths(_) => [0.0, 1.0, 0.0, 1.0],
         };
-        let late = shares[step % STEPS_PER_BEAT] * self.delay_s(beat_s);
-        step as f32 * SIXTEENTH_BEATS * beat_s + late
+        shares[step % STEPS_PER_BEAT] * self.delay_s(beat_s)
+    }
+
+    /// When 16th `step` falls.
+    fn at(self, step: usize, beat_s: f32) -> f32 {
+        step as f32 * SIXTEENTH_BEATS * beat_s + self.late_s(step, beat_s)
     }
 }
 

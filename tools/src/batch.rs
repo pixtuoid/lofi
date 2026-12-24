@@ -1,6 +1,7 @@
 //! What both listening tools select and play: a batch's flags, and the list of
-//! takes they name, each the first songs of a seed's run or a written song,
-//! heard in one of pixtuoid's office tiers or under a sweep.
+//! takes they name, each the first songs of a seed's run, heard in one of
+//! pixtuoid's office tiers or under a sweep; and a written song's take, which
+//! `lofi_audition` plays.
 
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
@@ -799,19 +800,25 @@ mod tests {
     /// are the library's, and its drums' are the songs a working room plays.
     #[test]
     fn the_judge_batch_gives_every_instrument_its_floor_and_no_more() {
+        /// Each written style's instruments that fewer of its songs play: whether
+        /// a change to one of them alone is better rests on the owner's ear.
+        const FEW_SONGS: [(&str, &str); 1] = [("hiphop", "nylon")];
         /// A part's name, the instrument a score draws for it, and its pool.
         type Part = (
             &'static str,
             fn(&Score) -> &'static str,
             fn(&Score) -> Vec<&'static str>,
         );
-        /// The first instrument of `part`'s pool that fewer than
-        /// [`JUDGE_MIN_UNTIED`] of `takes` play: the pool's own, so one it holds
-        /// but never draws is short too.
-        fn short(takes: &[Take], (_, drawn, pool): Part) -> Option<&'static str> {
+        /// The instruments of `part` that fewer than [`JUDGE_MIN_UNTIED`] of
+        /// `takes` play: its pool's too, so one it holds but never draws is short.
+        fn short(takes: &[Take], (_, drawn, pool): Part) -> Vec<&'static str> {
             let played: Vec<&str> = takes.iter().map(|take| drawn(&take.score())).collect();
-            (pool(&takes[0].score()).into_iter())
-                .find(|v| played.iter().filter(|&w| w == v).count() < JUDGE_MIN_UNTIED)
+            let all: BTreeSet<&str> = (played.iter().copied())
+                .chain(pool(&takes[0].score()))
+                .collect();
+            (all.into_iter())
+                .filter(|v| played.iter().filter(|&w| w == v).count() < JUDGE_MIN_UNTIED)
+                .collect()
         }
         let parts: [(Part, &[Tier]); 2] = [
             (
@@ -823,6 +830,7 @@ mod tests {
                 &WORKING_ROOMS,
             ),
         ];
+        let mut few: Vec<(&str, &str)> = Vec::new();
         for (style, (name, _)) in STYLES.iter().enumerate() {
             let group: Vec<(Tier, Take)> = judged_in_rooms()
                 .filter(|&(of, ..)| of == style)
@@ -837,8 +845,8 @@ mod tests {
                 }
                 let takes: Vec<Take> = group.into_iter().map(|(_, take)| take).collect();
                 assert_eq!(takes.iter().map(Take::name).collect::<Vec<_>>(), songs);
-                for (part @ (part_name, ..), _) in parts {
-                    assert_eq!(short(&takes, part), None, "{name}'s {part_name}");
+                for (part, _) in parts {
+                    few.extend(short(&takes, part).into_iter().map(|on| (*name, on)));
                 }
                 continue;
             }
@@ -848,25 +856,31 @@ mod tests {
                     .map(|(.., take)| take)
                     .collect();
                 takes.sort_unstable_by_key(seed_of);
-                assert_eq!(short(&takes, part), None, "{name}'s {part_name}");
+                assert_eq!(short(&takes, part), [""; 0], "{name}'s {part_name}");
                 // one seed fewer would leave one short, so no pair is spare
                 assert!(
-                    short(&takes[..takes.len() - 1], part).is_some(),
+                    !short(&takes[..takes.len() - 1], part).is_empty(),
                     "{name}'s {part_name} has spare seeds"
                 );
             }
         }
+        assert_eq!(
+            few, FEW_SONGS,
+            "if you meant that, list what few songs play"
+        );
         for takes in judged_in_sweeps() {
             let setting = takes[0].setting;
-            for (part @ (part_name, ..), _) in parts {
-                assert_eq!(short(&takes, part), None, "{setting:?}'s {part_name}");
-            }
+            // the whole library again, whose floors its style's group holds
             if let Some(songs) = library(&takes[0]) {
                 assert_eq!(takes.iter().map(Take::name).collect::<Vec<_>>(), songs);
                 continue;
             }
+            for (part @ (part_name, ..), _) in parts {
+                assert_eq!(short(&takes, part), [""; 0], "{setting:?}'s {part_name}");
+            }
+            let one_fewer = &takes[..takes.len() - 1];
             assert!(
-                (parts.iter()).any(|&(part, _)| short(&takes[..takes.len() - 1], part).is_some()),
+                (parts.iter()).any(|&(part, _)| !short(one_fewer, part).is_empty()),
                 "{setting:?} has spare seeds"
             );
         }
