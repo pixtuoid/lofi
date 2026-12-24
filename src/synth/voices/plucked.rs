@@ -191,9 +191,10 @@ mod tests {
         }
     }
 
-    /// Every note starts at one power, at any touch: the body's peaks and dips
-    /// move a note's loudness too little from one semitone to the next for a
-    /// test of neighbours to hear them, and by far more over the fretboard.
+    /// Every note starts at one power, at any touch: left to the body's peaks
+    /// and dips, a note's loudness would move too little from one semitone to
+    /// the next for a test of neighbours to hear it, and by far more over the
+    /// fretboard.
     #[test]
     fn a_string_starts_at_one_power_wherever_it_is_played() {
         const NOTES: [u8; 3] = [40, 57, 76];
