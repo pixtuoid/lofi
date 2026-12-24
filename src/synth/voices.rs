@@ -1013,7 +1013,6 @@ mod tests {
     use std::ops::RangeInclusive;
 
     use super::*;
-    use crate::compose::OCTAVE;
     use crate::dsp::{hann, power};
     use crate::synth::{AUDIBLE_STEP_DB, ROLLOFF_HZ, n_samples, onset};
 
@@ -1033,7 +1032,7 @@ mod tests {
     }
 
     /// How long a span a partial's level is read over.
-    pub(super) const WINDOW_S: f32 = 0.05;
+    const WINDOW_S: f32 = 0.05;
 
     /// `note`'s partial at `hz` over the [`WINDOW_S`] from `from_s`, in dB of
     /// a full-scale sine there: under [`hann`], so a louder partial's leakage
@@ -1091,7 +1090,7 @@ mod tests {
     /// How near a noise burst's energy, over the many [`burst_db`] draws, sits
     /// to its set one: over what its filter's edges and its draws move it
     /// (opinion).
-    pub(super) const BURST_NEAR_DB: f64 = 2.0;
+    const BURST_NEAR_DB: f64 = 2.0;
 
     /// The energy noise bursts hold in their first `span_s` and in their
     /// second, in dB, the mean of enough of them that their draws stray
@@ -1787,8 +1786,7 @@ mod tests {
             ),
         ] {
             let want = want_partial_db(1.0, decay, 0.0) - want_partial_db(1.0, decay, 1.0);
-            let octave = f32::from(OCTAVE);
-            let want_up = 1.0 + octave * pitch_k;
+            let want_up = 1.0 + 12.0 * pitch_k;
             for vel in VELS {
                 let read = |midi: f32, decay: f32| {
                     let f = f64::from(midi_freq(midi));
@@ -1797,7 +1795,7 @@ mod tests {
                     (start, -fall_db_s(&note, f, SPAN_S))
                 };
                 let ((start, fall), (start_up, fall_up)) =
-                    (read(midi, decay), read(midi + octave, decay * want_up));
+                    (read(midi, decay), read(midi + 12.0, decay * want_up));
                 let up = fall_up / fall;
                 let near = start.abs() < AUDIBLE_STEP_DB
                     && start_up.abs() < AUDIBLE_STEP_DB

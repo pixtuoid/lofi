@@ -191,6 +191,33 @@ mod tests {
         }
     }
 
+    /// Every note starts at one power, at any touch: the body's peaks and dips
+    /// move a note's loudness too little from one semitone to the next for a
+    /// test of neighbours to hear them, and by far more over the fretboard.
+    #[test]
+    fn a_string_starts_at_one_power_wherever_it_is_played() {
+        const NOTES: [u8; 3] = [40, 57, 76];
+        const VELS: [f32; 2] = [FIT_VEL, 0.4];
+        // a string that never falls keeps the power it starts at
+        const HELD: Curve = &[(100.0, 0.0), (1000.0, 0.0)];
+        for (name, record, _) in PLAYED {
+            let held = Plucked {
+                fall_db_s: HELD,
+                ..bare(record)
+            };
+            let open = samples_at(DUR_S - record.mute_s, SAMPLE_RATE);
+            for (midi, vel) in NOTES.into_iter().flat_map(|m| VELS.map(|v| (m, v))) {
+                let note = held.note(midi, DUR_S, vel, SAMPLE_RATE);
+                let got = mean_square_db(&note[..open]);
+                let want = 10.0 * (f64::from(vel * record.level).powi(2) / 2.0).log10();
+                assert!(
+                    (got - want).abs() < AUDIBLE_STEP_DB,
+                    "{name}, MIDI {midi} at {vel}: {got:.1} dB, set to {want:.1}"
+                );
+            }
+        }
+    }
+
     /// The aftersound sounds at its set level, fall and mistuning under a
     /// partial.
     #[test]
