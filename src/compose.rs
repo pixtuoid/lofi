@@ -963,9 +963,10 @@ fn melody(
     out
 }
 
-/// The comp's swing, and a written lead's, as [`swing_delay`] reads it, the median of hiphop's tracks'
-/// comps, apart from the drums': over those tracks the two show no link, and
-/// sleep's are too few to tell (LOFI-BIBLE §2).
+/// The comp's swing, and a written lead's, as [`swing_delay`] reads it: the
+/// median of hiphop's tracks' comps, apart from the drums', since over those
+/// tracks the two show no link, and sleep's are too few to tell
+/// (LOFI-BIBLE §2).
 const SWING_COMP: f32 = 0.53;
 
 /// The delay of a pair's second note at swing `s`: the BIBLE's
