@@ -1585,7 +1585,7 @@ bass 4-10 = 3
     /// What would start from its song's last latch on plays in no bar.
     #[test]
     fn a_songs_last_16th_is_heard() {
-        // the song's header and chords alone, its last bar's till its last 16th
+        // the song's header and chords alone, one more struck on its last 16th
         let bare = |line: &&str| {
             line.starts_with("pad") && !line.starts_with("pad 12") || !line.contains([':', '='])
         };
