@@ -909,7 +909,7 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     buf
 }
 
-/// A pad's chord voice: how long a chord rings past its bar, its notes'
+/// A pad's chord voice: how long a chord rings past its hold, its notes'
 /// attack, each note's later by a step, their release, and the 2nd and 3rd
 /// harmonics' weights.
 #[derive(Clone, Copy, Debug)]
@@ -922,12 +922,12 @@ pub(crate) struct ChordTone {
     pub(crate) h3: f32,
 }
 
-/// One pad chord in `tone`, held through the bar and its ring.
-pub(super) fn chord(tone: ChordTone, chord: &[u8; 4], bar_s: f32, sr: u32) -> Vec<f32> {
+/// One pad chord in `tone`, its `notes` held `dur_s` and their ring.
+pub(super) fn chord(tone: ChordTone, notes: &[u8], dur_s: f32, sr: u32) -> Vec<f32> {
     let tau = std::f32::consts::TAU;
-    let nd = samples_at(bar_s + tone.ring_s, sr);
+    let nd = samples_at(dur_s + tone.ring_s, sr);
     let mut sig = vec![0.0f32; nd];
-    for (i, &m) in chord.iter().enumerate() {
+    for (i, &m) in notes.iter().enumerate() {
         let f = midi_freq(f32::from(m));
         let env = env_ar(
             nd,
@@ -1583,6 +1583,21 @@ mod tests {
         );
     }
 
+    /// A chord's notes each sound as loud whatever others it holds
+    /// ([`Gains`](super::super::recipe::Gains)), so a triad plays under a
+    /// chord with its 7th: evened, it read farther from hiphop's playlist
+    /// (#83).
+    #[test]
+    fn a_triad_sounds_under_a_chord_with_its_7th() {
+        let notes = [48, 52, 55, 59];
+        for style in crate::style::STYLES {
+            let [triad, seventh] = [&notes[..3], &notes[..]]
+                .map(|notes| mean_square_db(&chord(style.sound.chord, notes, 2.0, SAMPLE_RATE)));
+            let under = seventh - triad;
+            assert!(under > AUDIBLE_STEP_DB, "{style:?}: {under:.2} dB");
+        }
+    }
+
     /// Every partial the EP, the pluck, the kalimba, the vibraphone and a pad's
     /// chord sum over the fundamental sounds at its set ratio, level and fall,
     /// both read against the fundamental's, whose attack and fan it shares: one
@@ -1591,9 +1606,9 @@ mod tests {
     #[test]
     fn a_voices_partials_ring_as_they_are_set() {
         const VEL: f32 = 0.6;
-        // past every voice's strike, and the latest a held note is read
+        // past every voice's strike, then the span its fall is read in
         const STRUCK_S: f32 = 0.01;
-        const LATEST_S: f32 = 0.8;
+        const FALLEN_S: (f32, f32) = (0.11, 0.8);
         let mut off = Vec::new();
         // `note`'s partials, each `(ratio, level, rate)`, over a fundamental
         // falling at `fall`
@@ -1601,8 +1616,9 @@ mod tests {
             |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)]| {
                 let f = f64::from(midi_freq(midi));
                 for &(ratio, level, rate) in partials {
-                    // struck, then fallen to 1/e, where a wrong rate shows
-                    for from in [STRUCK_S, rate.recip().min(LATEST_S)] {
+                    // struck, then where in that span it nears 1/e and a wrong
+                    // rate shows
+                    for from in [STRUCK_S, rate.recip().clamp(FALLEN_S.0, FALLEN_S.1)] {
                         let want =
                             want_partial_db(level, rate, from) - want_partial_db(1.0, fall, from);
                         let got = partial_db(note, f64::from(ratio) * f, from)

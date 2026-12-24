@@ -531,11 +531,11 @@ mod tests {
             .collect()
     }
 
-    /// Three readings a unit apart spread by exactly one over n − 1, the
-    /// sample's divisor, where the population's would read √(2/3).
+    /// Three readings two units apart spread by exactly two when their squares
+    /// are divided by n − 1, as a sample's are. By n they would read √(8/3).
     #[test]
     fn lufs_vary_by_their_sample_standard_deviation() {
-        assert_eq!(lufs_sd(&[-23.0, -24.0, -25.0]), 1.0);
+        assert_eq!(lufs_sd(&[-22.0, -24.0, -26.0]), 2.0);
     }
 
     fn read(flags: &[&str]) -> Result<Args, clap::Error> {
