@@ -246,6 +246,19 @@ mod tests {
     }
 
     #[test]
+    fn a_burst_as_long_as_a_block_reads_whole_from_any_step_to_the_last() {
+        let step = SAMPLE_RATE as usize / 10;
+        let (block, n) = (4 * step, 10 * step);
+        for start in (0..=n - block).step_by(step) {
+            let burst = start..start + block;
+            let sine = sine_997_hz(n, |i| f64::from(u8::from(burst.contains(&i))));
+            // from both speakers, so 3.01 dB over one
+            let l = loudest_lufs(&sine);
+            assert!(l.abs() < 0.05, "from {start}: {l}");
+        }
+    }
+
+    #[test]
     fn what_ends_inside_a_block_is_not_read() {
         let whole = 100;
         let step = SAMPLE_RATE as usize / 10;
