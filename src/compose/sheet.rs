@@ -97,7 +97,8 @@ impl WrittenSong {
                 (first, second) if second > first => Part::Comp2,
                 _ => Part::Comp,
             };
-            let parts = ["pad", comp.name(), "bass", "drums", "lead"];
+            let [pad, bass, lead] = [Part::Pad, Part::Bass, Part::Lead].map(Part::name);
+            let parts = [pad, comp.name(), bass, "drums", lead];
             let playing: Vec<&str> = (parts.into_iter().zip(&rests))
                 .filter(|(_, rests)| !rests.contains(&bar))
                 .map(|(part, _)| part)
@@ -162,7 +163,7 @@ impl WrittenSong {
         ];
         if chords.iter().any(|chord| !chord.notes.is_empty()) {
             let voices: Vec<String> = chords.iter().map(|c| self.names(&c.notes)).collect();
-            lines.push(row("pad", &voices.join(" | ")));
+            lines.push(row(Part::Pad.name(), &voices.join(" | ")));
         }
 
         let first = (bar - 1) * SIXTEENTHS_PER_BAR;

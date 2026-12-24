@@ -272,6 +272,8 @@ pub(super) struct Harmony {
     /// The key's tonic: the major tonic, or over a minor loop its relative
     /// minor's.
     pub(super) tonic_pc: u8,
+    /// Whether that is a minor key's.
+    pub(super) minor: bool,
 }
 
 /// Whether `bars` change chord inside one.
@@ -311,6 +313,7 @@ impl Harmony {
             melody_pcs: melody_pcs(key, major),
             spans,
             tonic_pc: home.root_pc(key),
+            minor: !major,
         }
     }
 

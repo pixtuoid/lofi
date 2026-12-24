@@ -189,6 +189,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | how a written song is struck | a comp's answer: `compose::hands`' `ANSWER_SOFTER`; a mark's strength: `leant` there, over the part's velocities (`style.rs`, `compose::bass`) and the lead's `PEAK_ACCENT`; the rest is the parts' own |
+| what a written song is held to | `compose::desk`'s consts and `register`; its lead's highest note: `style.rs`'s `written_hi` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 

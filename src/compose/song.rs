@@ -14,6 +14,7 @@
 //!
 //! A `//` starts a comment, to its line's end.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::Range;
@@ -608,13 +609,17 @@ pub(super) struct Key {
 }
 
 impl Key {
-    /// The key on `tonic_pc`, spelled with the fewer of the two, and in sharps
+    /// The key on `tonic`, spelled with the fewer of the two, and as `tonic` is
     /// where there are as many.
-    pub(super) fn on(tonic_pc: u8, minor: bool) -> Self {
+    pub(super) fn on(tonic: KeyNote, minor: bool) -> Self {
         Self {
-            tonic_pc,
+            tonic_pc: tonic.pc,
             minor,
-            flats: sharps(tonic_pc, minor) > MOST_SHARPS,
+            flats: match sharps(tonic.pc, minor).cmp(&MOST_SHARPS) {
+                Ordering::Less => false,
+                Ordering::Equal => tonic.flat,
+                Ordering::Greater => true,
+            },
         }
     }
 }
@@ -634,28 +639,34 @@ fn key(says: &str) -> Result<Key, String> {
         Some((tonic, "minor")) => (tonic, true),
         _ => return Err(format!("not a key: {says}")),
     };
-    let key = Key::on(key_note(tonic)?, minor);
-    let either = sharps(key.tonic_pc, minor) == MOST_SHARPS;
-    Ok(Key {
-        flats: key.flats || either && tonic.ends_with('b'),
-        ..key
-    })
+    Ok(Key::on(key_note(tonic)?, minor))
 }
 
-/// The pitch class of the note `name` names, of no octave.
+/// The note a key is on, as it is named.
+#[derive(Clone, Copy, Debug)]
+pub struct KeyNote {
+    pub(super) pc: u8,
+    pub(super) flat: bool,
+}
+
+/// The note `name` names, of no octave.
 ///
 /// # Errors
 ///
 /// If it names none, or says more.
-pub fn key_note(name: &str) -> Result<u8, String> {
+pub fn key_note(name: &str) -> Result<KeyNote, String> {
     pitch_class(name)
         .filter(|(_, rest)| rest.is_empty())
-        .map(|(pc, _)| pc)
+        .map(|(pc, _)| KeyNote {
+            pc,
+            flat: name.ends_with('b'),
+        })
         .ok_or_else(|| format!("no such note: {name}"))
 }
 
-/// The sharps past which the fewer flats say the same key: as many sharps as
-/// flats say it at this one.
+/// The sharps past which the fewer flats say the same key, twelve less the
+/// sharps: as many as sharps at this one, F# major's or Gb's
+/// (<https://en.wikipedia.org/wiki/Key_signature>).
 const MOST_SHARPS: u8 = 6;
 
 /// The sharps in the signature of the key on `pc`, each a fifth up from the

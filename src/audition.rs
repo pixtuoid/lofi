@@ -12,7 +12,7 @@ pub use loudness::{channels, fold, gated_lufs, mono_lufs};
 pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
-pub use crate::compose::song::{Fault, WrittenSong, key_note};
+pub use crate::compose::song::{Fault, KeyNote, WrittenSong, key_note};
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::TIER_INTENSITIES;
 pub use crate::stream::plate::wet as plate_wet;
@@ -49,9 +49,9 @@ pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Faul
 
 /// The first song of `seed`'s run, in the style `controls` play, as its writer
 /// is given it: a file [`read_song`] reads, its notes yet to be written. It is
-/// in the key it is drawn in, or moved whole onto the note `tonic_pc`.
-pub fn draft(seed: u64, controls: Controls, tonic_pc: Option<u8>) -> String {
-    crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic_pc)
+/// in the key it is drawn in, or moved whole onto `tonic`.
+pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> String {
+    crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
 }
 
 /// A performance of `run`, from its first song.

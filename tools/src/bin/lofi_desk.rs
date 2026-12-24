@@ -1,7 +1,8 @@
-//! A song writer's desk: drafts the file a writer fills in, holds it to the
-//! rules every song is held to, and draws it on its sixteenths for a reader.
+//! A song writer's desk: drafts the file a writer fills in, checks it by the
+//! rules a song is written to, and draws it on its sixteenths for a reader.
 
 use std::fs;
+use std::io::{self, Write};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
@@ -9,17 +10,21 @@ use anyhow::{Context as _, anyhow, ensure};
 use clap::builder::TypedValueParser as _;
 use clap::{Parser, Subcommand};
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, STYLES, WrittenSong};
+use pixtuoid_lofi::audition::{self, KeyNote, STYLES, WrittenSong};
 use pixtuoid_lofi_tools::batch;
 
 fn main() -> anyhow::Result<()> {
-    let args = Args::parse();
+    run(&Args::parse(), &mut io::stdout().lock())
+}
+
+/// What `args` ask for, said to `out`.
+fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
     match &args.ask {
         Ask::Check { files } => {
             let mut faulty = 0;
             for file in files {
                 let checked = check(&text(file)?, args.style);
-                println!("{}\n{}", file.display(), checked.says);
+                writeln!(out, "{}\n{}", file.display(), checked.says)?;
                 faulty += usize::from(!checked.stands);
             }
             ensure!(faulty == 0, "{faulty} of {} songs have faults", files.len());
@@ -32,10 +37,12 @@ fn main() -> anyhow::Result<()> {
                 *bars.start() >= 1 && *bars.end() <= last,
                 "the song has bars 1 to {last}"
             );
-            print!("{}", song.sheet(bars));
+            write!(out, "{}", song.sheet(bars))?;
         }
-        Ask::Notes { file } => print!("{}", lines("", &args.song(file)?.notes())),
-        Ask::Draft { seed, key } => print!("{}", audition::draft(*seed, args.style, *key)),
+        Ask::Notes { file } => write!(out, "{}", lines("", &args.song(file)?.notes()))?,
+        Ask::Draft { seed, key } => {
+            write!(out, "{}", audition::draft(*seed, args.style, *key))?;
+        }
     }
     Ok(())
 }
@@ -81,7 +88,7 @@ enum Ask {
         seed: u64,
         /// Move it whole onto this note, in place of the one the seed draws
         #[arg(long, value_name = "NOTE", value_parser = audition::key_note)]
-        key: Option<u8>,
+        key: Option<KeyNote>,
     },
 }
 
@@ -196,6 +203,57 @@ comp 1: 0 E3 G3
             assert!(!song.stands);
             assert!(song.says.contains(fault), "{}", song.says);
         }
+    }
+
+    /// What the desk says to `flags`, and whether it ends well.
+    fn asked(flags: &[&str]) -> (String, bool) {
+        let args = Args::try_parse_from([&["lofi_desk"], flags].concat()).expect("flags parse");
+        let mut out = Vec::new();
+        let ends_well = run(&args, &mut out).is_ok();
+        (String::from_utf8(out).expect("text"), ends_well)
+    }
+
+    /// A file of `text` for `test`, whose path it returns.
+    fn written(test: &str, text: &str) -> String {
+        let file = std::env::temp_dir().join(format!("lofi_desk-{}-{test}", std::process::id()));
+        fs::write(&file, text).expect("a file is written");
+        file.display().to_string()
+    }
+
+    /// Every file is checked before one song's fault fails the run.
+    #[test]
+    fn a_check_fails_where_one_song_of_several_has_a_fault() {
+        let good = written("good", TEXT);
+        let bad = written("bad", &TEXT.replace("E5", "E6"));
+        let (says, ends_well) = asked(&["check", &bad, &good]);
+        assert!(!ends_well);
+        assert!(says.contains(&format!("{good}\nfaults: none")), "{says}");
+        assert!(asked(&["check", &good]).1);
+        for file in [good, bad] {
+            fs::remove_file(file).expect("the song is removed");
+        }
+    }
+
+    #[test]
+    fn a_sheet_draws_no_bar_the_song_lacks() {
+        let file = written("sheet", TEXT);
+        let sheet = |bars| asked(&["sheet", &file, bars]);
+        assert!(sheet("1").0.contains("\nbar 1 ") && sheet("1").1);
+        assert!(!sheet("0").1 && !sheet("0-1").1 && !sheet("1-2").1);
+        fs::remove_file(&file).expect("the song is removed");
+    }
+
+    #[test]
+    fn a_draft_is_in_the_style_and_the_key_asked_for() {
+        // a minor song, whose key on Eb would else be spelled D#
+        let (moved, _) = asked(&["draft", "5053", "--key", "Eb"]);
+        assert!(moved.starts_with("key Eb minor\n"), "{moved}");
+        let night = Controls::default().with_daylight(0.0);
+        assert_eq!(
+            asked(&["draft", "7", "--style", "sleep"]).0,
+            audition::draft(7, night, None)
+        );
+        assert_ne!(asked(&["draft", "7"]).0, audition::draft(7, night, None));
     }
 
     #[test]

@@ -12,13 +12,16 @@ use super::harmony::{VOICING_FLOOR, muddy};
 use super::song::{Part, WrittenChord, WrittenSong, WrittenStroke, note_name, symbol};
 use super::{CompPart, DrumKind, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR};
 
+/// The highest note of a comp, A#4 (opinion, the song writers').
+const COMP_HIGH: u8 = 70;
+
 /// The notes a part is written between (opinion, the song writers'), the lead's
 /// its style's.
 fn register(part: Part, lead: &LeadStyle) -> RangeInclusive<u8> {
     match part {
         Part::Lead => lead.lo..=lead.written_hi,
-        // a guitar's lowest string to A#4
-        Part::Comp | Part::Comp2 => OPEN[0]..=70,
+        // from a guitar's lowest string
+        Part::Comp | Part::Comp2 => OPEN[0]..=COMP_HIGH,
         // its window, and a step over it into the next chord's root
         Part::Bass => BASS_LOW..=BASS_LOW + OCTAVE + 1,
         // to the major 7th over the highest root
@@ -36,9 +39,10 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 /// over a tone of (opinion, the song writers').
 const MOST_RUBBED: usize = 2;
 
-/// The most of a part's strokes marked harder, or marked softer, in thirds: a
-/// mark says a stroke stands out of its part (opinion).
-const MOST_MARKED_THIRDS: usize = 2;
+/// The leans that move a part and not a stroke of it, once over half its strokes
+/// have them, and how a file marks them: a lead so marked is struck harder or
+/// softer on the whole than any seed's, where one marked `-` throughout is not.
+const MOVE_A_PART: [(RangeInclusive<i8>, &str); 2] = [(1..=2, "`+` or `++`"), (-2..=-2, "`--`")];
 
 /// The semitones past which two notes are too far apart to clash (opinion).
 const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
@@ -111,7 +115,8 @@ impl WrittenSong {
         self.form.bars()
     }
 
-    /// What breaks a rule: nothing, in a song that plays.
+    /// What breaks a rule. A song that does reads and plays all the same: only
+    /// `lofi_desk` asks.
     pub fn faults(&self) -> Vec<String> {
         let mut found = Found::default();
         self.notes_misplaced(&mut found);
@@ -119,7 +124,7 @@ impl WrittenSong {
         self.lead_rubbed(&mut found);
         self.comp_over_the_lead(&mut found);
         (self.unplayed().chain(found.lines()))
-            .chain(self.marked_one_way())
+            .chain(self.marked_through())
             .collect()
     }
 
@@ -249,27 +254,25 @@ impl WrittenSong {
         }
     }
 
-    /// Parts most of whose strokes are marked the same way, which moves the
-    /// part and not a stroke of it.
-    fn marked_one_way(&self) -> impl Iterator<Item = String> {
+    /// Parts marked harder, or as softly as can be, through more than half of
+    /// their strokes.
+    fn marked_through(&self) -> impl Iterator<Item = String> {
         let leans = |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
         let parts = [
-            ("lead", leans(&self.lead)),
-            ("comp", leans(&self.comps.concat())),
-            ("bass", leans(&self.bass)),
+            (Part::Lead.name(), leans(&self.lead)),
+            (Part::Comp.name(), leans(&self.comps.concat())),
+            (Part::Bass.name(), leans(&self.bass)),
         ];
         parts.into_iter().flat_map(|(part, leans)| {
-            [("harder", 1), ("softer", -1)]
-                .into_iter()
-                .filter_map(move |(way, sign)| {
-                    let marked = leans.iter().filter(|lean| lean.signum() == sign).count();
-                    let count = leans.len();
-                    (marked * 3 > count * MOST_MARKED_THIRDS).then(|| {
-                        format!(
-                            "{marked} of the {part}'s {count} strokes are marked {way}: mark fewer"
-                        )
-                    })
+            MOVE_A_PART.into_iter().filter_map(move |(moves, marks)| {
+                let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
+                let count = leans.len();
+                (marked * 2 > count).then(|| {
+                    format!(
+                        "{marked} of the {part}'s {count} strokes are marked {marks}: mark fewer"
+                    )
                 })
+            })
         })
     }
 
@@ -317,7 +320,8 @@ impl WrittenSong {
     }
 
     /// What a writer listens for that no rule draws a line under: where the
-    /// comp sits, and the longest stretch no hand strikes in.
+    /// comp sits, the chords the pad leaves out, and the longest stretch no hand
+    /// strikes in.
     pub fn habits(&self) -> Vec<String> {
         let mut comp: Vec<u8> = (self.comps.iter().flatten())
             .flat_map(|stroke| stroke.notes.clone())
@@ -328,6 +332,11 @@ impl WrittenSong {
             let middle = note_name(midi, self.key.flats);
             format!("the comp's middle note is {middle}")
         });
+        let left_out = (self.chords.iter()).filter(|chord| chord.notes.is_empty());
+        let left_out: BTreeSet<usize> = left_out.map(|chord| bar_of(chord.steps.start)).collect();
+        let left_out: Vec<usize> = left_out.into_iter().collect();
+        let left_out = (!left_out.is_empty())
+            .then(|| format!("the pad leaves out a chord of {}", bars_named(&left_out)));
         let strokes = [&self.lead, &self.comps[0], &self.comps[1], &self.bass];
         let empty = self.bars_without(strokes.into_iter().flatten().map(|stroke| stroke.step));
         let longest = empty.into_iter().max_by_key(Vec::len);
@@ -336,7 +345,7 @@ impl WrittenSong {
             format!("the longest stretch with nothing struck is {bars}")
         });
         let longest = format!("in an empty room, whose drums are silent, {longest}");
-        middle.into_iter().chain([longest]).collect()
+        (middle.into_iter().chain(left_out).chain([longest])).collect()
     }
 
     /// What the song strikes, a line each: `chord BAR SIXTEENTH NAME LASTS`,
@@ -701,42 +710,42 @@ mod tests {
     }
 
     #[test]
-    fn a_part_may_not_lean_one_way_for_most_of_a_song() {
-        let bars = |marks: [&str; 3]| {
-            let strikes = [0, 4, 8].map(|step| format!("{step}{}:2 C#5", marks[step / 4]));
+    fn a_part_may_not_be_marked_loud_or_faint_through_half_a_song() {
+        let bars = |marks: [&str; 4]| {
+            let strikes = [0, 4, 8, 12].map(|step| format!("{step}{}:2 C#5", marks[step / 4]));
             let lead = format!("lead 3: {}", strikes.join(" | "));
             let lines = "lead 3: 0:3 C#5 | 3-:3 C#5 | 6++:6 E5 | 13 Cb5\n\
                          lead 4: 2--:4 A4\nlead 7-8 = 3";
             song(&[(lines, &lead)]).faults()
         };
-        assert_eq!(bars(["-", "--", ""]), [""; 0]);
+        assert_eq!(bars(["-", "-", "-", "-"]), [""; 0]);
+        assert_eq!(bars(["--", "--", "+", "++"]), [""; 0]);
         assert_eq!(
-            bars(["-", "--", "-"]),
-            ["3 of the lead's 3 strokes are marked softer: mark fewer"]
+            bars(["--", "--", "--", ""]),
+            ["3 of the lead's 4 strokes are marked `--`: mark fewer"]
         );
         assert_eq!(
-            bars(["+", "+", "++"]),
-            ["3 of the lead's 3 strokes are marked harder: mark fewer"]
+            bars(["+", "+", "++", ""]),
+            ["3 of the lead's 4 strokes are marked `+` or `++`: mark fewer"]
         );
-        // both chairs' strokes are one comp's: 18 of 27, then 21
-        let softer = [
-            ("0 E3 G#3 B3 | 6 B3", "0- E3 G#3 B3 | 6- B3"),
-            ("0:8 C#3 F#3 A3 | 12+", "0-:8 C#3 F#3 A3 | 12-"),
-            ("0:4 C#4", "0-:4 C#4"),
+        // both chairs' strokes are one comp's: 12 of 27, then 18
+        let faint = [
+            ("0 E3 G#3 B3 | 6 B3", "0-- E3 G#3 B3 | 6-- B3"),
+            ("0:8 C#3 F#3 A3 | 12+", "0--:8 C#3 F#3 A3 | 12--"),
         ];
-        assert_eq!(song(&softer[..2]).faults(), [""; 0]);
+        assert_eq!(song(&faint[..1]).faults(), [""; 0]);
         assert_eq!(
-            song(&softer).faults(),
-            ["21 of the comp's 27 strokes are marked softer: mark fewer"]
+            song(&faint).faults(),
+            ["18 of the comp's 27 strokes are marked `--`: mark fewer"]
         );
         assert_eq!(
             song(&[("0:6 F#1 | 10:4 D2", "0+:6 F#1 | 10+:4 D2")]).faults(),
-            ["16 of the bass's 16 strokes are marked harder: mark fewer"]
+            ["16 of the bass's 16 strokes are marked `+` or `++`: mark fewer"]
         );
     }
 
     #[test]
-    fn a_clash_is_two_parts_a_semitone_apart_together() {
+    fn a_clash_is_two_notes_a_semitone_apart_together() {
         // the lead's A4 over the E's G#3, the pad's and in bar 4 the comp's
         assert_eq!(
             song(&[]).clashes(),
@@ -752,6 +761,10 @@ mod tests {
                  for 4 sixteenths",
             ]
         );
+        let one_comp = "bars 2, 4, 6: the comp's C4 on 6 is a semitone from the comp's B3, struck \
+                        on 6, for 6 sixteenths";
+        let struck = song(&[("6 B3", "6 B3 C4")]).clashes();
+        assert!(struck.contains(&one_comp.to_owned()), "{struck:#?}");
         // the bass's E1 is three octaves and a semitone under
         let far = song(&[("13 Cb5", "13:3 F4"), ("10:4 D2", "10:6 E1")]).clashes();
         assert!(!far.concat().contains("the bass's"), "{far:#?}");
@@ -791,13 +804,20 @@ mod tests {
             song(&[]).habits(),
             [
                 "the comp's middle note is A3",
+                "the pad leaves out a chord of bar 12",
                 "in an empty room, whose drums are silent, something is struck in every bar",
             ]
         );
         assert_eq!(
-            song(&[("comp2 8-12 = 7", "")]).habits(),
+            song(&[
+                ("comp2 8-12 = 7", ""),
+                ("C#4 D3 F#3 A3", ""),
+                ("pad 12: 0 F#m", "pad 12: 0 F#m C#3 F#3 A3"),
+            ])
+            .habits(),
             [
                 "the comp's middle note is G#3",
+                "the pad leaves out a chord of bars 1, 3, 5, 7, 9, 11",
                 "in an empty room, whose drums are silent, the longest stretch with nothing \
                  struck is bars 11-12",
             ]
