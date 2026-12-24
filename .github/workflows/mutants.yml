@@ -1,8 +1,8 @@
 name: mutants
 
-# Names what a PR's lines could get wrong without a test noticing. A mutant that
-# no test catches never fails the job, since some change nothing a test should
-# hold; AGENTS.md's Workflow says what a PR does with one.
+# Names what a PR's lines could get wrong without a test noticing. A mutant the
+# tests miss never fails the job, since some change nothing a test should hold;
+# AGENTS.md's Workflow says what a PR does with one.
 on:
   pull_request:
     paths:

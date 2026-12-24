@@ -1,4 +1,4 @@
-# The commands the git hooks and ci.yml run, so each changes in one place;
+# The commands the git hooks and the workflows run, so each changes in one place;
 # ci.yml keeps inline only what runs nowhere else.
 
 # One dialect on every platform: GitHub's Windows runners ship Git with Bash
@@ -76,11 +76,12 @@ test:
     cargo test --workspace --doc || failed=1
     exit "$failed"
 
-# `--workspace`, since from the root cargo-mutants changes the library alone
-# (https://mutants.rs/workspaces.html). It exits 2 on a mutant the tests pass and
-# 3 on one they never finish (https://mutants.rs/exit-codes.html), and leaves
-# each one's diff and log in target/mutants.out.
-[doc("Name each wrong version (mutant) of the lines this branch changed that no test catches")]
+# `--workspace`, since from the root cargo-mutants changes the library alone. A
+# mutant is tested by its own crate's tests (https://mutants.rs/workspaces.html).
+# It exits 2 on one missed and 3 on one timed out
+# (https://mutants.rs/exit-codes.html), and leaves each one's diff and log in
+# target/mutants.out.
+[doc("Name each wrong version (mutant) of the lines this branch changed that its crate's tests miss")]
 mutants base="origin/main":
     #!/usr/bin/env bash
     set -euo pipefail

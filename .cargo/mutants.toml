@@ -1,15 +1,12 @@
-# What `just mutants` runs with.
+# What `just mutants` runs with. nextest runs no doctest, so a mutant that only a
+# doctest catches is reported missed (https://mutants.rs/nextest.html).
 test_tool = "nextest"
-# Every member's tests, since one of `tools/` can be the one that catches a wrong
-# version of the library. nextest runs no doctest, so what only a doctest catches
-# is reported missed (https://mutants.rs/nextest.html).
-test_workspace = true
 # Ends a suite at its first failure, which has already caught the mutant, where
 # nextest alone waits for the tests still running (https://nexte.st/docs/running/).
 additional_cargo_test_args = ["--max-fail=1:immediate"]
-# A mutant that never ends holds the run for this many times what the suite takes
-# unchanged, 5 by default (https://mutants.rs/timeouts.html). Much lower, and a
-# slow runner times out a mutant that does end.
+# A mutant that never ends holds the run for this many times what the changed
+# crates' tests take unchanged, 5 by default (https://mutants.rs/timeouts.html).
+# Much lower, and a slow runner times out a mutant that does end.
 timeout_multiplier = 3
 # beside the build, where .gitignore already covers it
 output = "target"
