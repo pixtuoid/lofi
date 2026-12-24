@@ -79,6 +79,21 @@ const HIPHOP_KEYS: KeysPart = KeysPart {
     dur: 0.9,
 };
 
+/// Hiphop's guitar part, on the electric one.
+const HIPHOP_GUITAR: GuitarPart = GuitarPart {
+    instrument: Instrument::Guitar,
+    // opinion: the references' guitar stems don't show how many strum (the PR
+    // that wrote the guitar's part holds what was tried)
+    strum_share: 0.5,
+    // each chance's span fitted to the onsets a second of the references'
+    // guitar stems (the same PR)
+    strums: Spread::between(0.6, 0.9),
+    picks: Spread::between(0.4, 1.0),
+    // the keys' velocities, which the guitar's string and cabinet were fitted
+    // at
+    velocity: HIPHOP_KEYS.velocity,
+};
+
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     writing: Writing {
@@ -116,22 +131,7 @@ pub(crate) static HIPHOP: Style = Style {
         // in (the PR that added the guitar holds their stems' split)
         comp: &[
             (CompPart::Keys(HIPHOP_KEYS), 29),
-            (
-                CompPart::Guitar(GuitarPart {
-                    // opinion: the references' guitar stems don't show how
-                    // many strum (the PR that wrote the guitar's part holds
-                    // what was tried)
-                    strum_share: 0.5,
-                    // each chance's span fitted to the onsets a second of
-                    // the references' guitar stems (the same PR)
-                    strums: Spread::between(0.6, 0.9),
-                    picks: Spread::between(0.4, 1.0),
-                    // the keys' velocities, which the guitar's string and
-                    // cabinet were fitted at
-                    velocity: HIPHOP_KEYS.velocity,
-                }),
-                39,
-            ),
+            (CompPart::Guitar(HIPHOP_GUITAR), 39),
             (
                 CompPart::Piano(PianoPart {
                     // fitted to the strikes a beat of the references' piano
@@ -145,6 +145,10 @@ pub(crate) static HIPHOP: Style = Style {
                 32,
             ),
         ],
+        written_comp: &[CompPart::Guitar(GuitarPart {
+            instrument: Instrument::Nylon,
+            ..HIPHOP_GUITAR
+        })],
         drums: DrumPart {
             half_time_p: 0.1,
             kick_p: [
@@ -295,6 +299,7 @@ pub(crate) static SLEEP: Style = Style {
             }),
             1,
         )],
+        written_comp: &[],
         drums: DrumPart {
             half_time_p: 0.15,
             kick_p: [
