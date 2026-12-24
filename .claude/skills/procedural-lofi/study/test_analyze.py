@@ -2,8 +2,9 @@
 """The bass's and the lead's readings against lines whose notes are known, each
 played here, the tempo a known pulse reads at under its style's prior, a hat's
 and a kick's known falls, the hat's over what a stem keeps of other parts too,
-and what is counted over a track's bars against notes and hits laid on known
-beats: `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
+a kick and a snare with hats over them against each alone, and what is counted
+over a track's bars against notes and hits laid on known beats:
+`test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
@@ -358,6 +359,27 @@ def hats_read_among_pops():
     return analyze.drum_sound(stem.astype(np.float32), times, np.full(times.size, analyze.HAT), analyze.HAT, analyze.HAT_LENGTH_S)
 
 
+def drum_read_with_hats(voice, hz, length_s, hat_db, hats_after):
+    """`analyze.drum_sound`'s reading of a drum, a tone at `hz`, a hat at `hat_db`
+    against it struck each of `hats_after` it."""
+    import numpy as np
+
+    t = np.arange(int(0.2 * analyze.SR)) / analyze.SR
+    falls = 10 ** (-analyze.DECAY_DB / 20 * t / (HAT_FALL_MS / 1000))
+    drum = np.sin(2 * np.pi * hz * t) * falls
+    rng = np.random.default_rng(0)
+    stem, rows = np.zeros(int(STEM_S * analyze.SR)), []
+    for at in HITS_AT_S:
+        # the tone's power is a half, and white noise's difference has twice its power
+        hats = [(after, analyze.HAT, np.diff(rng.normal(0, 10 ** (hat_db / 20) / 2, t.size + 1)) * falls) for after in hats_after]
+        for after, struck, hit in ((0, voice, drum), *hats):
+            first = int((at + after) * analyze.SR)
+            stem[first : first + t.size] += hit
+            rows.append((at + after, struck))
+    times, voices = map(np.array, zip(*sorted(rows)))
+    return analyze.drum_sound(stem.astype(np.float32), times, voices, voice, length_s)
+
+
 def kicks_found_in_a_rumble():
     """What `analyze.drum_sound` reads of the kicks `analyze.drum_hits` finds in
     steady brown noise, and what it reads of them with any rise clear."""
@@ -403,6 +425,19 @@ class DrumSound(unittest.TestCase):
 
     def test_a_records_pops_are_not_read_for_its_hats(self):
         self.assertAlmostEqual(in_a_worker(hats_read_among_pops)["decay_ms"], HAT_FALL_MS, delta=10)
+
+    def test_a_kick_and_a_snare_read_with_hats_as_they_do_alone(self):
+        # hiphop's hats sit about so far under each
+        kick = (analyze.KICK, 60, analyze.KICK_LENGTH_S, -34)
+        snare = (analyze.SNARE, 1000, analyze.SNARE_LENGTH_S, -23)
+        for drum in (kick, snare):
+            alone, with_hats = (in_a_worker(drum_read_with_hats, *drum, hats_after) for hats_after in ((), (0, 0.2)))
+            self.assertIsNotNone(with_hats, msg=drum)
+            self.assertAlmostEqual(with_hats["centroid_hz"] / alone["centroid_hz"], 1, delta=0.1, msg=drum)
+            self.assertAlmostEqual(with_hats["decay_ms"], alone["decay_ms"], delta=5, msg=drum)
+
+    def test_a_hat_the_next_follows_too_soon_is_not_read(self):
+        self.assertIsNone(in_a_worker(drum_read_with_hats, analyze.HAT, 5000, analyze.HAT_LENGTH_S, 0, (0.1, 0.2, 0.3, 0.4)))
 
     def test_the_kicks_found_in_a_rumble_have_no_sound(self):
         read, at_any_rise = in_a_worker(kicks_found_in_a_rumble)
