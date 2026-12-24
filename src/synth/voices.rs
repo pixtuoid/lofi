@@ -2039,8 +2039,8 @@ mod tests {
         }
     }
 
-    /// A choke fades a hit that still sounds down through its whole length, no
-    /// step of it past a raised cosine's steepest: a fade that starts on a step
+    /// A choke fades the last [`CHOKE_S`] of a hit that still sounds, no step
+    /// of the fade past a raised cosine's steepest: one that starts on a step
     /// clicks where it starts.
     #[test]
     fn a_choke_fades_without_a_step() {
@@ -2178,6 +2178,10 @@ mod tests {
     /// body they hold.
     #[test]
     fn a_kick_holds_its_level_then_falls() {
+        // how far a held level may move, and the least a fall drops it
+        // (opinion)
+        const HELD_DB: f64 = 3.0;
+        const FALLEN_DB: f64 = 10.0;
         for fall in [1.0, 1.5] {
             let kick = kick(&mut NoiseStream::new(5), fall, SAMPLE_RATE);
             // a cycle of the floor, the sub's longest, so each window holds at
@@ -2193,13 +2197,12 @@ mod tests {
                 level(hold - cycle),
                 level(hold + 2.0 * cycle * fall),
             );
-            // 3 dB is a held level, 10 a fall (opinion)
             assert!(
-                (front - held).abs() < 3.0,
+                (front - held).abs() < HELD_DB,
                 "x{fall}: {front:.1} dB at its front, {held:.1} at its hold's end"
             );
             assert!(
-                held - fallen > 10.0,
+                held - fallen > FALLEN_DB,
                 "x{fall}: {held:.1} dB at its hold's end, {fallen:.1} after"
             );
         }
