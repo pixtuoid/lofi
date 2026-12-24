@@ -11,7 +11,7 @@
 #   ab.sh TREE REFS OUT [BASE CAND]
 set -euo pipefail
 
-tree=$1 refs=$2 out=$3
+tree=$1 refs=$(cd "$2" && pwd) out=$3
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # a run of the take store's, which keeps every take it reads until it ends
 # (`takestore.py`), by flock(1)'s boilerplate
