@@ -87,7 +87,9 @@ mutants base="origin/main":
     set -euo pipefail
     changed=$(mktemp)
     trap 'rm -f "$changed"' EXIT
-    git diff --merge-base "{{ base }}" > "$changed"
+    # not `git diff`, whose output follows its user's config: cargo-mutants finds
+    # no mutant in a diff it can't match, and exits 0
+    git diff-index -p -M --merge-base "{{ base }}" > "$changed"
     cargo mutants --workspace --in-diff "$changed"
 
 # Cargo.toml's rust-version, checked as the Cargo book's CI guide checks it
