@@ -3,8 +3,8 @@
 baseline batch and a candidate batch share by name (rendered as SKILL.md's
 "Judging a change" says, which also sets up the venv this runs in),
 scores both sides by their distance from real lofi, describes each pair,
-and writes the verdict. A pair that moved by less than the floor both sides
-are scored over (`moved`) is described and not scored.
+and writes the verdict. A pair that parts by no more than rounding does
+(`moved`) is described and not scored.
 
 Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
@@ -103,10 +103,11 @@ FLOOR_CALIBRATED_DBFS = -70.0
 FLOOR_CALIBRATED_LUFS = -18.0
 FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
-# the window a pair's move is read in, as long as the momentary loudness's
-# (https://tech.ebu.ch/docs/tech/tech3341.pdf, §2.2), so a short sound isn't
-# averaged away over the take (opinion)
-BLOCK_S = 0.4
+# a full scale of the 16 bits `lofi_audition` cuts a take to, as `read` reads it
+STEPS = 1 << 15
+# two takes that sound alike part by under this many of those steps: a cut takes
+# less than one off a channel, so less than one off the mono of each
+ROUNDING_STEPS = 2
 
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
 # a batch's takes arrive at
@@ -141,17 +142,16 @@ def floored(x, name, lufs):
 
 def moved(base, cand, sr):
     """How far `cand` is from `base`, takes at `sr`, as the embedding hears them,
-    each its mono at one loudness: their difference in its loudest `BLOCK_S`, in
-    dB from the take's loudness. Under `FLOOR_RE_TAKE_DB` it is quieter than the
-    noise `floored` puts under both, and the pair's scores hardly part (opinion),
-    which the guard counts as a win: scored, such pairs outvote those a change
-    did move. None for takes of two lengths, whose samples don't line up."""
+    each its mono at one loudness: the most any sample parts by, in `STEPS` at the
+    quieter one's level. Up to `ROUNDING_STEPS` the change left what is heard as it
+    was, and the scores part by less than the margin, which the guard counts as a
+    win: scored, such pairs outvote those the change did move. None for takes of
+    two lengths, whose samples don't line up."""
     if len(base) != len(cand):
         return None
-    base, cand = (mono(x).astype(np.float64) * 10 ** (-mono_lufs(x, sr) / 20) for x in (base, cand))
-    block = round(BLOCK_S * sr)
-    energy = np.concatenate([[0], np.cumsum((cand - base) ** 2)])
-    return float(10 * np.log10((energy[block:] - energy[:-block]).max() / block + POWER_EPS))
+    gains = [10 ** (-mono_lufs(x, sr) / 20) for x in (base, cand)]
+    base, cand = (mono(x).astype(np.float64) * gain for x, gain in zip((base, cand), gains))
+    return float(np.abs(cand - base).max() / max(gains) * STEPS)
 
 
 def describe(x, sr):
@@ -327,13 +327,13 @@ def pair_row(name, sides):
         # where every take scores alike and the guard passes
         if not np.isfinite(row[side]["lufs"]):
             sys.exit(f"{side}/{name} is silent in mono, all the embedding hears, so no verdict can read it")
-    row["moved_db"] = moved(base, cand, sr)
+    row["moved_steps"] = moved(base, cand, sr)
     row["bands_delta_db"] = [c - b for b, c in zip(row["base"]["bands_db"], row["cand"]["bands_db"])]
     return row
 
 
 def heard_to_move(row):
-    return row["moved_db"] is None or row["moved_db"] >= FLOOR_RE_TAKE_DB
+    return row["moved_steps"] is None or row["moved_steps"] > ROUNDING_STEPS
 
 
 def score(args, rows, sides):
@@ -420,7 +420,7 @@ def record_of(args, takes, sides):
     # built once, so the record's table is the one printed
     table = []
     width = max([len("take"), *(len(p["take"].removeprefix("gen_")) for p in pairs)])
-    table.append(f"\n{'take':<{width}} {'dFAD':>7} {'moved':>6} {'max|dB|':>8} {'@Hz':>6}"
+    table.append(f"\n{'take':<{width}} {'dFAD':>7} {'moved':>7} {'max|dB|':>8} {'@Hz':>6}"
           f" {'centroid b/c':>13} {'crest b/c':>11} {'LR b/c':>11}")
     for p in pairs:
         if p["identical"]:
@@ -429,18 +429,18 @@ def record_of(args, takes, sides):
         b, c = p["base"], p["cand"]
         worst = int(np.argmax(np.abs(p["bands_delta_db"])))
         delta = f"{p['delta']:+.3f}" if "delta" in p else "unheard"
-        moved_db = "none" if p["moved_db"] is None else f"{p['moved_db']:.1f}"
+        steps = "none" if p["moved_steps"] is None else f"{p['moved_steps']:.1f}"
         table.append(
             f"{p['take'].removeprefix('gen_'):<{width}}"
-            + f" {delta:>7} {moved_db:>6} {p['bands_delta_db'][worst]:+8.1f} {round(BANDS_HZ[worst]):>6}"
+            + f" {delta:>7} {steps:>7} {p['bands_delta_db'][worst]:+8.1f} {round(BANDS_HZ[worst]):>6}"
             f" {b['centroid_hz']:6.0f}/{c['centroid_hz']:<6.0f}"
             f" {b['crest_db']:5.1f}/{c['crest_db']:<5.1f}"
             f" {b['lr_corr']:5.2f}/{c['lr_corr']:<5.2f}"
         )
     if rows:
         table.append(
-            f"\nmoved: the loudest {BLOCK_S} s of the difference between the pair's monos at one loudness, in dB from the take's."
-            f"\nUnder the judge's floor, {FLOOR_RE_TAKE_DB:g}, the pair is unheard and not scored. A pair whose takes differ in length reads none and is scored."
+            "\nmoved: the most a sample of the pair's monos parts by at one loudness, in steps of 16 bits."
+            f"\nUp to {ROUNDING_STEPS}, which rounding alone makes, the pair is unheard and not scored. A pair whose takes differ in length reads none and is scored."
         )
     table.append(
         f"\n{'group':<8} {'scored':>6} {'unheard':>7} {'identical':>9}"

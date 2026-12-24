@@ -22,10 +22,9 @@ import numpy as np
 import soundfile as sf
 from ab_judge import (
     BANDS_HZ,
-    BLOCK_S,
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
-    FLOOR_RE_TAKE_DB,
+    STEPS,
     TO_EXPLAIN_DB,
     Fad,
     corpus_file,
@@ -410,9 +409,10 @@ class Judging(unittest.TestCase):
                 np.testing.assert_array_equal(x, floored(rendered, name, mono_lufs(rendered, sr)), f"{side} {name}")
 
     def cand(self, name, of_base):
-        """Makes `name`'s cand what `of_base` makes of its base."""
+        """Makes `name`'s cand what `of_base` makes of its base, cut to 16 bits
+        as `lofi_audition` cuts a take."""
         x, sr = sf.read(self.batch / "base" / name)
-        sf.write(self.batch / "cand" / name, of_base(x), sr, subtype="FLOAT")
+        sf.write(self.batch / "cand" / name, np.trunc(of_base(x) * STEPS).astype(np.int16), sr)
 
     def pairs(self):
         self.run_judge()
@@ -428,46 +428,29 @@ class Judging(unittest.TestCase):
         for moved in others:
             np.testing.assert_allclose(moved, 0, atol=0.01)
 
-    @staticmethod
-    def with_noise(db, seconds=1.0, at=0.0):
-        """A take with noise on top for `seconds` from `at`, as loud in its
-        loudest `BLOCK_S` as `db` over the judge's floor."""
-        n = int(seconds * SR)
-        noise = np.random.default_rng(9).standard_normal(n)
-        noise *= np.sqrt(max(BLOCK_S / seconds, 1)) / np.sqrt(np.mean(noise[: int(BLOCK_S * SR)] ** 2))
-
-        def made(x):
-            y = x.copy()
-            y[int(at * SR) :][:n] += (noise * 10 ** ((mono_lufs(x, SR) + FLOOR_RE_TAKE_DB + db) / 20))[:, None]
-            return y
-
-        return made
-
     def scored(self):
         return ["gain" in p for p in self.pairs()]
 
-    def test_a_pair_that_moves_by_less_than_the_floor_is_unheard(self):
-        for name, db in zip(self.NAMES, (-1, 1, -1), strict=True):
-            self.cand(name, self.with_noise(db))
-        self.assertEqual(self.scored(), [False, True, False])
+    @staticmethod
+    def a_step_off(x):
+        """`x` with each sample a step of 16 bits up or down, or as it was."""
+        return x + np.random.default_rng(9).integers(-1, 2, len(x))[:, None] / STEPS
 
-    def test_a_short_sound_over_the_floor_is_scored_however_far_under_it_the_take_reads(self):
-        for name, db in zip(self.NAMES, (-1, 1, 1), strict=True):
-            self.cand(name, self.with_noise(db, seconds=BLOCK_S / 4))
+    def test_a_pair_is_scored_once_one_sample_parts_by_more_than_rounding_does(self):
+        def clicked(steps):
+            return lambda x: x + (np.arange(len(x)) == SR // 3)[:, None] * steps / STEPS
+
+        for name, steps in zip(self.NAMES, (-1, 3, -3), strict=True):
+            self.cand(name, clicked(steps))
         self.assertEqual(self.scored(), [False, True, True])
 
-    def test_a_short_sound_is_read_whole_wherever_it_starts(self):
-        for name, at in zip(self.NAMES, (0, BLOCK_S * 7 / 8, 1 - BLOCK_S / 4), strict=True):
-            self.cand(name, self.with_noise(1, seconds=BLOCK_S / 4, at=at))
-        self.assertEqual(self.scored(), [True] * len(self.NAMES))
-
-    def test_a_pair_that_moves_in_width_and_level_alone_is_unheard(self):
+    def test_a_pair_that_moves_in_its_last_bits_or_in_width_and_level_alone_is_unheard(self):
         def wider(x):
             mid, side = x.mean(axis=1), (x[:, 0] - x[:, 1]) / 2
-            return 0.7 * np.stack([mid + 2 * side, mid - 2 * side], axis=1)
+            return 0.25 * np.stack([mid + 2 * side, mid - 2 * side], axis=1)
 
-        for name in self.NAMES[:2]:
-            self.cand(name, wider)
+        for name, moved in zip(self.NAMES, (wider, self.a_step_off, np.flip), strict=True):
+            self.cand(name, moved)
         self.assertEqual(self.scored(), [False, False, True])
 
     def test_a_pair_of_two_lengths_is_scored(self):
@@ -491,15 +474,15 @@ class Judging(unittest.TestCase):
     def test_an_unheard_pair_still_names_the_bands_it_moved(self):
         # a tone far under the take, in a band the take leaves empty
         low, high = (np.sin(2 * np.pi * BANDS_HZ[k] * np.arange(SR) / SR)[:, None] for k in (10, 28))
-        for side, x in (("base", low), ("cand", low + 10 ** ((FLOOR_RE_TAKE_DB - 3) / 20) * high)):
-            sf.write(self.batch / side / self.NAMES[0], x / 4, SR, subtype="FLOAT")
+        for side, x in (("base", low / 4), ("cand", low / 4 + 1.5 * high / STEPS)):
+            sf.write(self.batch / side / self.NAMES[0], x, SR, subtype="FLOAT")
         for name in self.NAMES[1:]:
             shutil.copyfile(self.batch / "base" / name, self.batch / "cand" / name)
         self.assertEqual(self.scored(), [False] * len(self.NAMES))
         self.assert_said("UNHEARD", fails=False)
         self.assertRegex(self.printed, rf"TO-EXPLAIN hiphop: {round(BANDS_HZ[28])} Hz, 1 of 1 pairs")
         self.assertNotIn("TO-EXPLAIN sleep", self.printed)
-        self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_000 +unheard +-5[4-6]\.\d ")
+        self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_000 +unheard +1\.5 ")
         self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_001 +identical")
         self.assertRegex(self.printed, r"\nhiphop +0 +1 +1 +UNHEARD")
         self.assertRegex(self.printed, r"\nsleep +0 +0 +1 +UNCHANGED")
@@ -511,7 +494,7 @@ class Judging(unittest.TestCase):
         for i in range(3 * MIN_UNTIED):
             name = f"gen_hiphop_busy_hiphop_{i:03}.wav"
             shutil.copyfile(self.batch / "base" / self.NAMES[0], self.batch / "base" / name)
-            self.cand(name, np.flip if i < MIN_UNTIED else self.with_noise(-1))
+            self.cand(name, np.flip if i < MIN_UNTIED else self.a_step_off)
         self.pair_fads = (1.0, 1.5)
         self.run_judge()
         self.assert_said("REGRESSION", fails=True)
