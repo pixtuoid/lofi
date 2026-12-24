@@ -318,6 +318,12 @@ def noise(t):
     return np.random.default_rng(0).normal(0, 0.1, t.size)
 
 
+def hiss(t):
+    """A bed that `drum_read_over`'s hat adds little more than
+    `analyze.CLEAR_RISE` times, as the playlists' faintest do to theirs."""
+    return 0.5 * noise(t)
+
+
 def pumped(t):
     """The same, that a mix's compressor turns up for an instant at each hit and
     down after it."""
@@ -372,6 +378,9 @@ class DrumSound(unittest.TestCase):
 
         read = in_a_worker(drum_read_over, np.zeros_like, analyze.HAT, analyze.HAT_LENGTH_S, 1000)
         self.assertEqual(read["decay_ms"], analyze.HAT_LENGTH_S * 1000)
+
+    def test_a_hat_as_faint_as_the_playlists_faintest_has_a_sound(self):
+        self.assertIsNotNone(in_a_worker(drum_read_over, hiss, analyze.HAT, analyze.HAT_LENGTH_S, HAT_FALL_MS))
 
     def test_the_kicks_found_in_a_rumble_have_no_sound(self):
         times, voices, read = in_a_worker(kicks_found_in_a_rumble)

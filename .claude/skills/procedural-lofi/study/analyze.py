@@ -236,10 +236,11 @@ def drum_grid(times, voices, levels, beats, downbeat):
 def drum_sound(drums, times, voices, levels, code, length_s):
     """The power a voice's loudest clear hits each add to what sounds just before
     them, the median over the hits: where it sits, and how long it takes to fall
-    `DECAY_DB` in the voice's band, `length_s` where it takes longer, so that a
-    style's long hits still count among its quartiles. A separated stem keeps
-    some of the other parts, on throughout or under a few hits, which a mean
-    over the hits themselves reads as the drum's."""
+    `DECAY_DB` in the voice's band, `length_s` where the reading ends first, up
+    to 15 ms before that, so that a style's long hits still count among its
+    quartiles. A separated stem keeps some of the other parts, on throughout or
+    under a few hits, which a mean over the hits themselves reads as the
+    drum's."""
     import librosa
     import numpy as np
 
