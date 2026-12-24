@@ -19,7 +19,7 @@ from stemsplit import indexed, picked, powers
 STEP_S = 0.5
 # a bar at 60 BPM, so at any faster tempo a kit that strikes once a bar plays
 # through it. The width and the depth were set against the forms our own takes
-# were written with, as the PR that set them, #228, records
+# were written with, as the commit that set them records
 WINDOW_S = 4.0
 PLAYS_DB = -15
 # what a level is read against: a stem's loud tenth, and the mix's loud

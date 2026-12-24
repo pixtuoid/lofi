@@ -186,14 +186,15 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the bass's part (figures, tones, pickups, register, velocity) | `compose::bass`' consts; its chances and lag: `style.rs`'s `BassPart`s |
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
-| each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
+| each lane's gain by intensity, mix level | `stream::master`: `tier_gains`, a style's pad's in `style.rs`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
+| how a written song is struck | `compose::hands`, and the generator's own strokes it plays through; a part's numbers: `style.rs` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 
-Mix LANES stay instrument-blind (`stream::master::lane_gain` sees lanes, never voices; a
-consumer sets `Controls` and receives `Frame`s) — a lane is a busy-ness ROLE, whatever instrument
-a song draws for it.
+Mix LANES stay instrument-blind (`stream::master::lane_gain` takes a lane and its song's `Sound`,
+never the instrument the song draws; a consumer sets `Controls` and receives `Frame`s) — a lane is a
+busy-ness ROLE, whatever instrument a song draws for it.
 
 ### Judging a change
 

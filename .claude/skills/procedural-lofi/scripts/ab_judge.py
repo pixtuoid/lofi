@@ -29,9 +29,9 @@ A score is a guard against regression from a base batch to a candidate,
 never an objective to maximize: lofi's character is held by LOFI-BIBLE.md,
 its roll-off by the descriptors too. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
-TuneJury, rated a held-out reference with another style's mixed under it no
-worse than the reference itself on 3 to 12 of each style's 12, which unseats
-them (opinion; #168 holds the run).
+TuneJury, too often rated a held-out reference with another style's mixed
+under it no worse than the reference itself to be seated (opinion; #168 holds
+the run).
 
 Per-song FAD, the method of https://arxiv.org/abs/2311.01616 (ICASSP 2024) and
 of its toolkit, fadtk:
@@ -104,8 +104,9 @@ FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
 # a full scale of `lofi_audition`'s 16-bit takes, as `read` reads them
 FULL_SCALE_STEPS = 1 << 15
-# the cut to 16 bits takes under a step off a side's mono, so two cuts of one
-# sound part by under two
+# the cut to 16 bits takes under a step off a side's mono, so at the true gain
+# two cuts of one sound part by under two; `moved` fits its gain to the cuts,
+# which adds a little at the peaks (the commit that set this measures it)
 ROUNDING_STEPS = 2
 
 # reference tracks left out of the frames a take is read against, so their own

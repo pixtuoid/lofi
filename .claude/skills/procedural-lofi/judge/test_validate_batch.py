@@ -11,8 +11,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from validate_batch import Invalid, Takes, replaced, validate
 
-# the takes `Batches` writes on both sides
-PAIRS = ["gen_hiphop_empty_hiphop_000.wav", "gen_sleep_busy_sleep_003.wav"]
+# the takes `Batches` writes on both sides, a written song's and a seed's
+PAIRS = ["gen_hiphop_empty_hiphop_take-2-bows.wav", "gen_sleep_busy_sleep_003.wav"]
 
 
 def write_wav(path, frames=8):
