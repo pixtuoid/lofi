@@ -979,7 +979,7 @@ mod tests {
             ]
         };
         // powers of four, whose square root scales a gain exactly, down to a loop
-        // under -200 dBFS
+        // so quiet before its peak is set to 1.0 that a floor under the peak shows
         for scale in [0.25, 0.5f32.powi(80)] {
             assert_eq!(play(&of(scale, scale / 2.0)), play(&of(1.0, 0.5)));
         }
