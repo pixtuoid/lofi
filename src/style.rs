@@ -6,8 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassChances, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, HarmonyStyle, HatFigure,
-    Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle, PHRASE_BARS, Spread, Writing,
+    BassChances, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
+    HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
+    PHRASE_BARS, PartSwing, Playing, Spread, Swing, Writing,
 };
 use crate::songs::{HIPHOP_SONGS, NamedSong};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
@@ -22,6 +23,7 @@ pub(crate) struct Style {
     /// corpus from it.
     pub(crate) name: &'static str,
     pub(crate) songs: Songs,
+    pub(crate) playing: Playing,
     pub(crate) writing: Writing,
     pub(crate) sound: Sound,
 }
@@ -77,6 +79,10 @@ const COMP: Recipe = Recipe {
     },
 };
 
+/// The median of hiphop's tracks' comps, apart from the drums', since over those
+/// tracks the two show no link, and sleep's are too few to tell (LOFI-BIBLE §2).
+const HANDS_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
+
 /// Hiphop's comps' velocities, which the guitar's string and cabinet and the
 /// piano's hammer were fitted at.
 const HIPHOP_COMP: Spread = Spread {
@@ -87,20 +93,7 @@ const HIPHOP_COMP: Spread = Spread {
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     songs: Songs::Written(HIPHOP_SONGS),
-    writing: Writing {
-        harmony: HarmonyStyle {
-            major_share: 0.8,
-            split_share: 0.4,
-            triad_p: |degree| match degree {
-                Degree::C => 0.72,
-                Degree::Dm => 0.20,
-                Degree::Em => 0.47,
-                Degree::F => 0.29,
-                Degree::G => 0.74,
-                Degree::Am => 0.42,
-            },
-        },
-        bpm: Spread::between(62.0, 85.0),
+    playing: Playing {
         lead: LeadStyle {
             // F4 to D6 (opinion, the song writers')
             lo: 65,
@@ -145,7 +138,30 @@ pub(crate) static HIPHOP: Style = Style {
                 32,
             ),
         ],
+        hands_swing: HANDS_SWING,
         drums: DrumPart {
+            kick_swing: PartSwing::Songs,
+            downbeat_gain: 0.82,
+            kick_gain: 0.70,
+            snare_gain: 0.85,
+        },
+        bass_lag: Spread::between(0.035, 0.05),
+    },
+    writing: Writing {
+        harmony: HarmonyStyle {
+            major_share: 0.8,
+            split_share: 0.4,
+            triad_p: |degree| match degree {
+                Degree::C => 0.72,
+                Degree::Dm => 0.20,
+                Degree::Em => 0.47,
+                Degree::F => 0.29,
+                Degree::G => 0.74,
+                Degree::Am => 0.42,
+            },
+        },
+        bpm: Spread::between(62.0, 85.0),
+        drums: GrooveChances {
             half_time_p: 0.1,
             kick_p: [
                 1.0, 0.02, 0.10, 0.08, 0.01, 0.01, 0.15, 0.08, 0.16, 0.09, 0.61, 0.04, 0.02, 0.03,
@@ -158,13 +174,8 @@ pub(crate) static HIPHOP: Style = Style {
                 (HatFigure::Sixteenths, 21),
             ],
             swung_p: 0.49,
-            kick_swings: true,
             open_hat_p: 0.17,
-            downbeat_gain: 0.82,
-            kick_gain: 0.70,
-            snare_gain: 0.85,
         },
-        bass_lag: Spread::between(0.035, 0.05),
         // each span ends where our kit, read as its playlist's tracks are,
         // reads their P25 and P75 (the PR that set the spans holds the
         // measures), but for the hats' band, whose highest draw keeps its
@@ -261,15 +272,7 @@ pub(crate) static SLEEP: Style = Style {
             tone_p: 0.2,
         },
     }),
-    writing: Writing {
-        harmony: HarmonyStyle {
-            major_share: 0.42,
-            split_share: 0.2,
-            // the reader misses too many of its playlist's 7ths to give a
-            // share (LOFI-BIBLE R1)
-            triad_p: |_| 0.0,
-        },
-        bpm: Spread::between(73.0, 77.0),
+    playing: Playing {
         lead: LeadStyle {
             // the span of the style's frozen take's lead, which LOFI-BIBLE R7's
             // judging held
@@ -293,7 +296,26 @@ pub(crate) static SLEEP: Style = Style {
             },
             1,
         )],
+        hands_swing: HANDS_SWING,
         drums: DrumPart {
+            kick_swing: PartSwing::Own(Swing::Straight),
+            // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
+            downbeat_gain: 0.5,
+            kick_gain: 0.38,
+            snare_gain: 0.43,
+        },
+        bass_lag: Spread::between(0.05, 0.07),
+    },
+    writing: Writing {
+        harmony: HarmonyStyle {
+            major_share: 0.42,
+            split_share: 0.2,
+            // the reader misses too many of its playlist's 7ths to give a
+            // share (LOFI-BIBLE R1)
+            triad_p: |_| 0.0,
+        },
+        bpm: Spread::between(73.0, 77.0),
+        drums: GrooveChances {
             half_time_p: 0.15,
             kick_p: [
                 1.0, 0.0, 0.06, 0.08, 0.0, 0.0, 0.15, 0.01, 0.06, 0.0, 0.53, 0.02, 0.0, 0.06, 0.10,
@@ -306,14 +328,8 @@ pub(crate) static SLEEP: Style = Style {
                 (HatFigure::Sixteenths, 6),
             ],
             swung_p: 0.78,
-            kick_swings: false,
             open_hat_p: 0.0,
-            // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
-            downbeat_gain: 0.5,
-            kick_gain: 0.38,
-            snare_gain: 0.43,
         },
-        bass_lag: Spread::between(0.05, 0.07),
         // set as hiphop's are
         kit: Kit {
             kick_fall: Spread::between(1.3, 1.61),

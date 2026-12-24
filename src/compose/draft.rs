@@ -39,7 +39,7 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
             .collect();
         Some(named.join(" | "))
     };
-    let header = header(&song, &form, &groove, writing.drums.snare_gain);
+    let header = header(&song, &form, &groove);
     [
         [vec![format!("key {key}")], header].concat(),
         written(WrittenPart::Pad, (0..form.bars()).map(chords)),
@@ -56,9 +56,9 @@ fn loop_bar(form: &Form, bar: usize) -> usize {
 }
 
 /// What the song keeps throughout, its key aside.
-fn header(song: &Drawn, form: &Form, groove: &Groove, snare_gain: f32) -> Vec<String> {
+fn header(song: &Drawn, form: &Form, groove: &Groove) -> Vec<String> {
     let hundredths = |x: f32| (x * HUNDREDTHS).round();
-    let [on_beat, off_beat] = (groove.touch.hat_gains).map(|gain| hundredths(gain / snare_gain));
+    let [on_beat, off_beat] = groove.touch.hats_over_snare.map(hundredths);
     let kit = &song.kit;
     let [first, second] = song.comp_parts.map(|part| part.instrument.name());
     let end = |bars: usize, edge: Option<Edge>| match edge {
@@ -285,8 +285,10 @@ mod tests {
                 ));
                 assert_eq!(song.undrawn().collect::<Vec<_>>(), [""; 0], "{seed}");
                 assert!(near(song.touch.kick_lag, groove.touch.kick_lag, 0.001));
-                for (read, drawn) in song.touch.hat_gains.iter().zip(groove.touch.hat_gains) {
-                    assert!(near(*read, drawn, 0.01 * style.writing.drums.snare_gain));
+                for (read, drawn) in
+                    (song.touch.hats_over_snare.iter()).zip(groove.touch.hats_over_snare)
+                {
+                    assert!(near(*read, drawn, 0.01));
                 }
                 for (read, drawn) in song.kit.factors().into_iter().zip(drawn.kit.factors()) {
                     assert!(near(read, drawn, 0.01), "{read} {drawn}");

@@ -235,9 +235,9 @@ const WORDS: [&str; 13] = [
     "key",
     // beats a minute
     "tempo",
-    // the drums': `none`, or the note whose pairs swing and the percent of a
-    // pair its first takes, `8th 57` or `16th 56.5`; the lead and the comps swing
-    // by [`SWING_COMP`](super::SWING_COMP) whatever it says
+    // `none`, or the note whose pairs swing and the percent of a pair its first
+    // takes, `8th 57` or `16th 56.5`: the hats', and that of each part whose
+    // [`PartSwing`](super::PartSwing) is its song's
     "swing",
     // each an instrument of its style's pool
     "lead",
@@ -377,7 +377,7 @@ impl<'t> Page<'t> {
 
     /// The song the page writes in `style`, or none, and its faults.
     fn song(&mut self, style: &'static Style) -> Option<WrittenSong> {
-        let writing = &style.writing;
+        let playing = &style.playing;
         let key = self.word("key", key);
         // a number is refused where the song could not play, never where its
         // style's own songs wouldn't have drawn it: those spreads are fitted
@@ -385,11 +385,11 @@ impl<'t> Page<'t> {
         let bpm = self.word("tempo", |says| over_zero(says, 1.0));
         let swing = self.word("swing", swing);
         let lead = self.word("lead", |says| {
-            let pool = writing.lead.instruments.iter();
+            let pool = playing.lead.instruments.iter();
             one_of("lead", says, pool.map(|&(on, _)| (on.name(), on)))
         });
         let comp = |says: &str| {
-            let pool = writing.comp.iter();
+            let pool = playing.comp.iter();
             one_of("comp", says, pool.map(|&(p, _)| (p.instrument.name(), p)))
         };
         let first = self.word("comp", comp);
@@ -408,10 +408,9 @@ impl<'t> Page<'t> {
             Ok([count(on_beat, HUNDREDTHS)?, count(off_beat, HUNDREDTHS)?])
         });
         let kick_lag = self.word("kick-late", |says| count(says, MS_PER_S));
-        let snare = writing.drums.snare_gain;
         let touch = match (hats, swing, kick_lag) {
             (Some(hats), Some(swing), Some(kick_lag)) => Some(Touch {
-                hat_gains: hats.map(|over_snare| snare * over_snare),
+                hats_over_snare: hats,
                 swing,
                 kick_lag,
             }),
@@ -419,7 +418,7 @@ impl<'t> Page<'t> {
         };
         if let (Some(touch), Some(bpm)) = (&touch, bpm) {
             let beat_s = 60.0 / bpm;
-            let latest = writing.drums.latest_kick_s(touch, beat_s) + writing.bass_lag.span;
+            let latest = playing.drums.latest_kick_s(touch, beat_s) + playing.bass_lag.span;
             // the bass follows its kick, and would play two notes out of order
             if latest >= beat_s * SIXTEENTH_BEATS {
                 self.word("kick-late", |says| {
@@ -1061,8 +1060,7 @@ bass 4-10 = 3
             song.comp_parts.map(|part| part.instrument),
             [Instrument::Guitar, Instrument::Piano]
         );
-        let snare = HIPHOP.writing.drums.snare_gain;
-        assert_eq!(song.touch.hat_gains, [snare * 0.8, snare * 0.4]);
+        assert_eq!(song.touch.hats_over_snare, [0.8, 0.4]);
         assert_eq!(
             (song.touch.swing, song.touch.kick_lag),
             (Swing::Eighths(0.55), 0.005)

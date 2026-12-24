@@ -8,16 +8,29 @@
 use std::collections::BTreeMap;
 
 use super::{
-    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Swing, chance, kicks, kind,
+    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, PartSwing, SIXTEENTH_BEATS,
+    SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Swing, chance,
+    kicks, kind,
 };
 use crate::dsp::NoiseStream;
+
+/// How a style's drums are struck: its hats in their song's swing and its snare
+/// straight.
+pub(crate) struct DrumPart {
+    pub(crate) kick_swing: PartSwing,
+    /// The gain of a kick on the downbeat, and of any other: the accent is
+    /// opinion, where a track's kicks all keep one level.
+    pub(crate) downbeat_gain: f32,
+    pub(crate) kick_gain: f32,
+    /// The snare's gain, which its hats' follow ([`Touch::hats_over_snare`]).
+    pub(crate) snare_gain: f32,
+}
 
 /// How a style's songs draw their drums. Its shares and chances are its
 /// playlist's drum stems' (the PR that added the part holds their measures),
 /// but for the downbeat's kick, and `open_hat_p` where it is 0, sleep's
 /// register.
-pub(crate) struct DrumPart {
+pub(crate) struct GrooveChances {
     /// The share of its songs whose snare falls on beat 3 alone, not on 2 and
     /// 4.
     pub(crate) half_time_p: f32,
@@ -29,16 +42,8 @@ pub(crate) struct DrumPart {
     pub(crate) hat_figures: &'static [(HatFigure, u32)],
     /// The share of its songs that swing, the rest straight.
     pub(crate) swung_p: f32,
-    /// Whether the kick swings with the hats or stays straight.
-    pub(crate) kick_swings: bool,
     /// The share of its songs whose loop's last hat opens.
     pub(crate) open_hat_p: f32,
-    /// The gain of a kick on the downbeat, and of any other: the accent is
-    /// opinion, where a track's kicks all keep one level.
-    pub(crate) downbeat_gain: f32,
-    pub(crate) kick_gain: f32,
-    /// The snare's gain, which its hats' follow ([`HAT_OVER_SNARE`]).
-    pub(crate) snare_gain: f32,
 }
 
 /// An off-eighth's 16th of its beat.
@@ -123,8 +128,8 @@ pub(super) struct Groove {
 /// How a song's drums are struck, all through it.
 #[derive(Debug)]
 pub(super) struct Touch {
-    /// The hats' gain on the beats, and on the off-eighths.
-    pub(super) hat_gains: [f32; 2],
+    /// The hats' gain over the snare's, on the beats and on the off-eighths.
+    pub(super) hats_over_snare: [f32; 2],
     /// The hats' swing.
     pub(super) swing: Swing,
     /// How far behind the hats the kicks land, in seconds.
@@ -144,11 +149,6 @@ pub(super) fn kicks_by_step(hits: &[Hit], beat_s: f32) -> BTreeMap<usize, f32> {
 }
 
 impl DrumPart {
-    /// The part over the loop.
-    pub(super) fn write(&self, rng: &mut NoiseStream, beat_s: f32) -> Vec<Hit> {
-        self.groove(rng).lay(rng, self, beat_s)
-    }
-
     /// `kind` struck for `step` of a bar that starts at `bar_at` and plays
     /// `wobble` loud, clamped so a first bar's jitter can't leave the loop.
     pub(super) fn strike(
@@ -167,7 +167,7 @@ impl DrumPart {
                 } else {
                     self.kick_gain
                 };
-                let at = self.kick_swing(touch.swing).at(step, beat_s) + touch.kick_lag;
+                let at = self.kick_swing.within(touch.swing).at(step, beat_s) + touch.kick_lag;
                 (at, KICK_JITTER, gain)
             }
             DrumKind::Snare => (
@@ -176,7 +176,8 @@ impl DrumPart {
                 self.snare_gain,
             ),
             DrumKind::Hat | DrumKind::OpenHat => {
-                let [on_beat, off_eighth] = touch.hat_gains;
+                let [on_beat, off_eighth] =
+                    touch.hats_over_snare.map(|over| self.snare_gain * over);
                 let gain = match step % STEPS_PER_BEAT {
                     0 => on_beat,
                     OFF_EIGHTH => off_eighth,
@@ -192,20 +193,13 @@ impl DrumPart {
         }
     }
 
-    /// The kicks' swing in a song whose hats keep `swing`.
-    fn kick_swing(&self, swing: Swing) -> Swing {
-        if self.kick_swings {
-            swing
-        } else {
-            Swing::Straight
-        }
-    }
-
     /// How far past its 16th's start a kick lands at the latest, in seconds.
     pub(super) fn latest_kick_s(&self, touch: &Touch, beat_s: f32) -> f32 {
-        self.kick_swing(touch.swing).delay_s(beat_s) + touch.kick_lag + KICK_JITTER.hi()
+        self.kick_swing.within(touch.swing).delay_s(beat_s) + touch.kick_lag + KICK_JITTER.hi()
     }
+}
 
+impl GrooveChances {
     pub(super) fn groove(&self, rng: &mut NoiseStream) -> Groove {
         let snares = if chance(rng, self.half_time_p) {
             HALF_TIME
@@ -213,7 +207,7 @@ impl DrumPart {
             BACKBEAT
         };
         let hats = kind(rng.unit(), self.hat_figures);
-        let hat_gains = [0; 2].map(|_| self.snare_gain * HAT_OVER_SNARE.draw(rng));
+        let hats_over_snare = [0; 2].map(|_| HAT_OVER_SNARE.draw(rng));
         let swing = if chance(rng, self.swung_p) {
             Swing::Eighths(SWUNG.draw(rng))
         } else {
@@ -226,7 +220,7 @@ impl DrumPart {
                 .rfind(|&step| hats.strikes(step))
                 .filter(|_| chance(rng, self.open_hat_p)),
             touch: Touch {
-                hat_gains,
+                hats_over_snare,
                 swing,
                 kick_lag: KICK_LAG.draw(rng),
             },
@@ -289,7 +283,7 @@ impl Groove {
     }
 
     /// The groove over the loop.
-    fn lay(&self, rng: &mut NoiseStream, part: &DrumPart, beat_s: f32) -> Vec<Hit> {
+    pub(super) fn lay(&self, rng: &mut NoiseStream, part: &DrumPart, beat_s: f32) -> Vec<Hit> {
         let mut out = Vec::new();
         for bar in 0..GEN_LOOP_BARS {
             let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
@@ -338,7 +332,8 @@ mod tests {
     /// writes the style's songs.
     fn drums(style: &Style, seed: u64) -> Drums {
         let beat_s = 60.0 / Drawn::of(style, seed).bpm;
-        let hits = (style.writing.drums).write(&mut Stage::Drums.stream(seed), beat_s);
+        let rng = &mut Stage::Drums.stream(seed);
+        let hits = (style.writing.drums.groove(rng)).lay(rng, &style.playing.drums, beat_s);
         Drums { hits, beat_s }
     }
 
@@ -408,10 +403,10 @@ mod tests {
     #[test]
     fn a_kick_is_read_on_the_16th_its_figure_strikes() {
         for style in STYLES {
-            let (part, bpm) = (&style.writing.drums, style.writing.bpm);
+            let bpm = style.writing.bpm;
             for seed in 0..SONGS {
                 let mut rng = NoiseStream::new(seed);
-                let groove = part.groove(&mut rng);
+                let groove = style.writing.drums.groove(&mut rng);
                 let struck: Vec<usize> = (0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR)
                     .filter(|step| {
                         let bar = step / SIXTEENTHS_PER_BAR;
@@ -420,7 +415,7 @@ mod tests {
                     .collect();
                 for bpm in [bpm.base, bpm.hi()] {
                     let beat_s = 60.0 / bpm;
-                    let hits = groove.lay(&mut rng, part, beat_s);
+                    let hits = groove.lay(&mut rng, &style.playing.drums, beat_s);
                     let read: Vec<usize> = kicks_by_step(&hits, beat_s).into_keys().collect();
                     assert_eq!(read, struck, "{style:?} seed {seed} at {bpm} bpm");
                 }

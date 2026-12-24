@@ -7,7 +7,7 @@ use super::drums::WOBBLE;
 use super::song::{Way, WrittenSong, WrittenStroke};
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, DrumKind, HAND_ACCENT, HeldChord, Hit, LEAD_LAG, Note,
-    PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread, rolled,
+    PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Score, Spread, Swing, rolled,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -108,12 +108,17 @@ impl WrittenSong {
             .collect()
     }
 
+    /// The lead's and the comps' swing.
+    fn hands_swing(&self) -> Swing {
+        self.style.playing.hands_swing.within(self.touch.swing)
+    }
+
     fn lead(&self, seed: u64, beat_s: f32) -> Vec<Note> {
-        let lead = &self.style.writing.lead;
+        let lead = &self.style.playing.lead;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let sung = |stroke: &WrittenStroke| {
             let rng = &mut Hand::Lead.stream(seed, stroke.step);
-            let at = LEAD_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
+            let at = LEAD_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
             let vel = leant(lead.velocity, PEAK_ACCENT, stroke.lean) * HAND_ACCENT.draw(rng);
             let dur = (stroke.held).map_or(lead.dur, |held| held as f32 * sixteenth);
             let notes = stroke.notes.clone().into_iter();
@@ -136,7 +141,7 @@ impl WrittenSong {
             let mut holds: Vec<Option<f32>> = Vec::new();
             for stroke in strokes.iter().filter(|s| chord.steps.contains(&s.step)) {
                 let rng = &mut hand.stream(seed, stroke.step);
-                let at = COMP_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
+                let at = COMP_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
                 let first = stroke.step == chord.steps.start;
                 let softer = if first { 1.0 } else { ANSWER_SOFTER };
                 let vel = leant(part.velocity, 0.0, stroke.lean) * softer;
@@ -169,7 +174,7 @@ impl WrittenSong {
     /// The bass under `drums`, a hit for each of the song's, each note until its
     /// next, its chord's end or where it is written to.
     fn bass(&self, seed: u64, drums: &[Hit], beat_s: f32) -> Vec<Note> {
-        let lag = self.style.writing.bass_lag;
+        let lag = self.style.playing.bass_lag;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let kicks = (self.hits.iter().zip(drums))
             .filter(|((_, drum), _)| *drum == DrumKind::Kick)
@@ -196,7 +201,7 @@ impl WrittenSong {
     }
 
     fn drums(&self, seed: u64, beat_s: f32) -> Vec<Hit> {
-        let part = &self.style.writing.drums;
+        let part = &self.style.playing.drums;
         (self.hits.iter())
             .map(|&(step, kind)| {
                 let (bar, slot) = (step / SIXTEENTHS_PER_BAR, step % SIXTEENTHS_PER_BAR);
@@ -254,16 +259,16 @@ mod tests {
     }
 
     #[test]
-    fn a_lead_note_lands_behind_the_comps_swing() {
+    fn a_lead_note_lands_behind_the_hands_swing() {
         for seed in SEEDS {
             let (song, score, sixteenth) = played(seed);
             assert_eq!(score.sparkle.len(), song.lead.len());
             for (stroke, note) in song.lead.iter().zip(&score.sparkle) {
-                let on = SWING_COMP.at(stroke.step, score.beat_s());
+                let on = song.hands_swing().at(stroke.step, score.beat_s());
                 assert!(lags(note.at, on, LEAD_LAG), "{stroke:?}: {note:?}");
                 assert_eq!([note.midi], stroke.notes[..]);
                 let held = stroke.held.map(|held| held as f32 * sixteenth);
-                assert_eq!(note.dur, held.unwrap_or(song.style.writing.lead.dur));
+                assert_eq!(note.dur, held.unwrap_or(song.style.playing.lead.dur));
             }
         }
     }
@@ -372,7 +377,7 @@ mod tests {
             let kicks = kicks_by_step(&score.drums, score.beat_s());
             let ons = [kicks[&32], 35.0 * sixteenth, 40.0 * sixteenth, kicks[&55]];
             for (note, on) in score.bass.iter().zip(ons) {
-                assert!(lags(note.at, on, song.style.writing.bass_lag), "{note:?}");
+                assert!(lags(note.at, on, song.style.playing.bass_lag), "{note:?}");
             }
             let ends: Vec<f32> = score.bass.iter().map(|n| n.at + n.dur).collect();
             let [first, second, third, fourth] = score.bass[..] else {

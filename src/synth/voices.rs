@@ -996,7 +996,7 @@ mod tests {
     /// The notes the voice tests sweep: from [`E2`] up to the highest a
     /// style's lead sings.
     fn sweep() -> std::ops::RangeInclusive<u8> {
-        let leads = crate::style::STYLES.iter().map(|style| &style.writing.lead);
+        let leads = crate::style::STYLES.iter().map(|style| &style.playing.lead);
         E2..=(leads.map(|lead| lead.hi).max()).expect("a style sings a lead")
     }
 
@@ -1545,8 +1545,8 @@ mod tests {
     fn drawn_instruments() -> Vec<Instrument> {
         let mut drawn = Vec::new();
         for style in crate::style::STYLES {
-            let leads = style.writing.lead.instruments.iter().map(|&(on, _)| on);
-            let comps = style.writing.comp.iter().map(|(part, _)| part.instrument);
+            let leads = style.playing.lead.instruments.iter().map(|&(on, _)| on);
+            let comps = style.playing.comp.iter().map(|(part, _)| part.instrument);
             for instrument in leads.chain(comps) {
                 if !drawn.contains(&instrument) {
                     drawn.push(instrument);

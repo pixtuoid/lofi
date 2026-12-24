@@ -2836,8 +2836,8 @@ mod tests {
     /// The test song of `style` on each instrument its lead and its comp pools
     /// hold, in as few scores as the longer pool has instruments.
     fn scores_on_every_instrument(style: &'static Style) -> Vec<Score> {
-        let leads = (style.writing.lead.instruments.iter()).map(|&(lead, _)| lead);
-        let comps = (style.writing.comp.iter()).map(|(part, _)| part.instrument);
+        let leads = (style.playing.lead.instruments.iter()).map(|&(lead, _)| lead);
+        let comps = (style.playing.comp.iter()).map(|(part, _)| part.instrument);
         let scores = leads.len().max(comps.len());
         (leads.cycle().zip(comps.cycle()).take(scores))
             .map(|(lead_instrument, comp)| {

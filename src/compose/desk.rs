@@ -145,10 +145,7 @@ impl WrittenSong {
         };
         let numbers = [("tempo", self.bpm, writing.bpm, 1.0)].into_iter();
         let swing = swing.map(|first| ("swing", first, SWUNG, HUNDREDTHS));
-        let hats = (touch.hat_gains).map(|gain| {
-            let over_snare = gain / writing.drums.snare_gain;
-            ("hats", over_snare, HAT_OVER_SNARE, HUNDREDTHS)
-        });
+        let hats = (touch.hats_over_snare).map(|gain| ("hats", gain, HAT_OVER_SNARE, HUNDREDTHS));
         let kick = [("kick-late", touch.kick_lag, KICK_LAG, MS_PER_S)];
         let kit = (self.kit.factors().into_iter().zip(writing.kit.factors()))
             .map(|(factor, spread)| ("kit", factor, spread, HUNDREDTHS));
@@ -184,7 +181,7 @@ impl WrittenSong {
     /// tell apart.
     fn notes_misplaced(&self, found: &mut Found) {
         for note in self.heard() {
-            if let Some(register) = register(note.part, &self.style.writing.lead)
+            if let Some(register) = register(note.part, &self.style.playing.lead)
                 && !register.contains(&note.midi)
             {
                 let [low, high] =
@@ -451,7 +448,7 @@ impl WrittenSong {
         // or where that is none, its chord
         let part_holds = match part {
             WrittenPart::Pad => return self.pad(),
-            WrittenPart::Lead => Some(self.style.writing.lead.dur),
+            WrittenPart::Lead => Some(self.style.playing.lead.dur),
             WrittenPart::Comp => self.comp_parts[0].dur,
             WrittenPart::Comp2 => self.comp_parts[1].dur,
             WrittenPart::Bass => None,
@@ -610,7 +607,7 @@ mod tests {
                 (
                     WrittenPart::Lead,
                     &score.sparkle,
-                    Some(song.style.writing.lead.dur),
+                    Some(song.style.playing.lead.dur),
                 ),
                 (
                     WrittenPart::Comp,

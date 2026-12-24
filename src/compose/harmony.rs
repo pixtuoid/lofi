@@ -426,7 +426,7 @@ mod tests {
                 for (triad, major) in [(true, true), (true, false), (false, true), (false, false)] {
                     let (chord, pool) = (degree.chord(key, triad), melody_pcs(key, major));
                     for style in STYLES {
-                        let lead = &style.writing.lead;
+                        let lead = &style.playing.lead;
                         let lo = lead.lo.max(lead.hi.saturating_sub(OCTAVE));
                         let tones = chord_tones_in(&chord, lo, lead.hi);
                         assert!(

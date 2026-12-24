@@ -42,7 +42,7 @@ pub(super) fn drawn() -> impl Iterator<Item = (&'static Style, u64, Drawn)> {
 fn sleeps_lead_register_is_its_frozen_takes() {
     let take = score::NIGHT_SPARKLE.map(|n| n.midi);
     let span = (take.iter().min().copied(), take.iter().max().copied());
-    let lead = &SLEEP.writing.lead;
+    let lead = &SLEEP.playing.lead;
     assert_eq!(span, (Some(lead.lo), Some(lead.hi)));
 }
 
@@ -107,7 +107,7 @@ pub(super) const BAND_SIGMAS: f64 = 3.5;
 #[test]
 fn each_instrument_shows_under_a_name_of_its_own() {
     let mut instruments = BTreeMap::new();
-    for Writing { lead, comp, .. } in STYLES.map(|style| &style.writing) {
+    for Playing { lead, comp, .. } in STYLES.map(|style| &style.playing) {
         let comps = comp.iter().map(|(part, _)| part.instrument);
         for instrument in lead.instruments.iter().map(|&(on, _)| on).chain(comps) {
             let named = *instruments.entry(instrument.name()).or_insert(instrument);
@@ -141,8 +141,8 @@ fn every_instrument_draws_its_pools_weight() {
         let songs: Vec<Drawn> = (0..SHARE_SEEDS)
             .map(|seed| Drawn::of(style, seed))
             .collect();
-        let leads = style.writing.lead.instruments;
-        let comps: Vec<(Instrument, u32)> = (style.writing.comp.iter())
+        let leads = style.playing.lead.instruments;
+        let comps: Vec<(Instrument, u32)> = (style.playing.comp.iter())
             .map(|&(part, weight)| (part.instrument, weight))
             .collect();
         let share = |weight: u32, of: u32| f64::from(weight) / f64::from(of);
@@ -182,7 +182,7 @@ fn every_instrument_draws_its_pools_weight() {
 fn every_seed_is_well_formed() {
     for (seed, s, h) in songs() {
         assert_well_formed(&s, &h, seed);
-        let lead = &SLEEP.writing.lead;
+        let lead = &SLEEP.playing.lead;
         for &Note { midi: note, .. } in &s.sparkle {
             assert!(
                 (lead.lo..=lead.hi).contains(&note),
@@ -304,7 +304,7 @@ fn resolves(line: &[Sung], j: usize) -> Option<bool> {
 #[test]
 fn strong_beats_sing_chord_tones_unless_a_rule_outranks_them() {
     let (mut checked, mut over_roots) = (0, 0);
-    let lead = &SLEEP.writing.lead;
+    let lead = &SLEEP.playing.lead;
     for (seed, s, h) in songs() {
         let line = sung(&s);
         for (j, n) in line.iter().enumerate() {
@@ -391,7 +391,7 @@ fn a_leap_resolves_by_a_step_against_it() {
 #[test]
 fn the_peak_and_the_close_land_on_chord_tones_and_the_close_comes_home() {
     let (mut peaks, mut closes) = (0, 0);
-    let lead = &SLEEP.writing.lead;
+    let lead = &SLEEP.playing.lead;
     for (seed, s, h) in songs() {
         let line = sung(&s);
         if let Some(peak) = line.iter().find(|n| n.bar == PEAK_BAR && n.i == 0) {

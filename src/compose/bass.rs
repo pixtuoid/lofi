@@ -197,7 +197,7 @@ mod tests {
     /// The 16th and the pitch of each note `part` writes over `s`, whose chords
     /// are `h`'s.
     fn written(part: &BassChances, seed: u64, s: &Score, h: &Harmony) -> Vec<(usize, u8)> {
-        let lag = SLEEP.writing.bass_lag;
+        let lag = SLEEP.playing.bass_lag;
         let line = part.write(
             &mut NoiseStream::new(seed),
             &h.spans,
@@ -477,7 +477,7 @@ mod tests {
     /// hands' to test.
     #[test]
     fn a_bass_note_lands_behind_its_kick() {
-        let lag = SLEEP.writing.bass_lag;
+        let lag = SLEEP.playing.bass_lag;
         for (seed, s, _) in songs() {
             let kicks = kicks_by_step(&s.drums, s.beat_s());
             let mut lags = Vec::new();
