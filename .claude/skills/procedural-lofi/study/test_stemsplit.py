@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""The split's ID, its store, which tracks a run splits, and the index
-`split.py` hands its readers: `python3 -I test_stemsplit.py`, with no venv."""
+"""The split's ID, how a track's stems land whole, which tracks a run splits,
+and the index `split.py` hands its readers: `python3 -I test_stemsplit.py`, with no venv."""
 
 import hashlib
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -14,12 +15,14 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 
+import takestore
 from record import identity
 from stemsplit import (
     ID,
     INDEX,
+    REFERENCE_STEMS,
     SOURCES,
-    STORE,
+    TAKE_STEMS,
     corpus_tracks,
     indexed,
     indexed_provenance,
@@ -45,28 +48,53 @@ class Identity(unittest.TestCase):
                 seen.add(identity(copies))
         self.assertEqual(len(seen), len(SOURCES) + 1)
 
-    def test_the_store_is_the_ids_own(self):
-        self.assertEqual(STORE.name, ID)
+    def test_each_kind_of_track_keeps_its_stems_under_the_ids_own_name(self):
+        self.assertEqual(REFERENCE_STEMS.name, ID)
+        self.assertIn(ID, TAKE_STEMS.name)
+
+    def test_the_take_store_drops_takes_and_never_references(self):
+        self.assertEqual(TAKE_STEMS.parent, takestore.ROOT)
+        self.assertFalse(REFERENCE_STEMS.is_relative_to(takestore.ROOT))
 
 
 class Pending(unittest.TestCase):
-    def test_a_track_whose_bytes_the_store_holds_is_not_split_again(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            store = Path(tmp)
-            (store / "aa").mkdir()
-            tracks = {"take-g1-card_a": (Path("a.wav"), "aa"), "take-g2-card_b": (Path("b.wav"), "bb")}
-            self.assertEqual(pending(tracks, store), {"bb": ("take-g2-card_b", Path("b.wav"))})
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store = Path(tmp.name)
+        own = mock.patch("takestore.ROOT", self.store)
+        own.start()
+        self.addCleanup(own.stop)
+        # of no run the tests themselves are started in
+        env = mock.patch.dict(os.environ, {takestore.TAKE_RUN_FILE: ""})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def pending(self, tracks):
+        with takestore.run():
+            found = pending(tracks)
+            self.used = Path(os.environ[takestore.TAKE_RUN_FILE]).read_text().split()
+            return found
+
+    def test_every_track_is_used_and_only_one_with_no_stems_directory_is_split(self):
+        held, missing = self.store / "stems" / "aa", self.store / "stems" / "bb"
+        held.mkdir(parents=True)
+        os.utime(held, (1, 1))
+        tracks = {"take-g1-card_a": (Path("a.wav"), held), "take-g2-card_b": (Path("b.wav"), missing)}
+        self.assertEqual(self.pending(tracks), {missing: ("take-g2-card_b", Path("b.wav"))})
+        self.assertGreater(held.stat().st_mtime, 1)
+        self.assertEqual(sorted(self.used), ["aa", "bb"])
 
     def test_tracks_of_identical_bytes_split_once(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tracks = {"take-g1-card_a": (Path("a.wav"), "aa"), "take-g1-card_b": (Path("b.wav"), "aa")}
-            self.assertEqual(list(pending(tracks, Path(tmp))), ["aa"])
+        root = self.store / "stems" / "aa"
+        tracks = {"take-g1-card_a": (Path("a.wav"), root), "take-g1-card_b": (Path("b.wav"), root)}
+        self.assertEqual(list(self.pending(tracks)), [root])
 
 
 class Index(unittest.TestCase):
     def test_what_split_writes_is_what_its_readers_read(self):
         with tempfile.TemporaryDirectory() as tmp:
-            stems = {"sleep-000": Path("/store/aa"), "take-a": Path("/store/bb")}
+            stems = {"sleep-000": Path("/stems/aa"), "take-a": Path("/stems/bb")}
             written_index(Path(tmp), "p", stems)
             self.assertTrue((Path(tmp) / INDEX).is_file())
             self.assertEqual(indexed(Path(tmp)), (ID, stems))
@@ -134,8 +162,8 @@ class Requested(unittest.TestCase):
         self.assertEqual(pin, pins["sleep"])
         self.assertIsNone(alone)
         self.assertEqual(tracks, {
-            "sleep-000": (corpus / "audio" / "a.flac", hashlib.sha256(b"a").hexdigest()),
-            "take-t": (take, hashlib.sha256(b"t").hexdigest()),
+            "sleep-000": (corpus / "audio" / "a.flac", REFERENCE_STEMS / hashlib.sha256(b"a").hexdigest()),
+            "take-t": (take, TAKE_STEMS / hashlib.sha256(b"t").hexdigest()),
         })
 
     def test_a_take_that_is_no_file_is_refused(self):
@@ -143,39 +171,39 @@ class Requested(unittest.TestCase):
             requested([tmp, f"take-t={Path(tmp) / 'missing.wav'}"])
 
 
-class Store(unittest.TestCase):
+class Kept(unittest.TestCase):
     def split(self, dest, data):
         with kept(dest) as partial:
             (partial / "bass.flac").write_bytes(data)
 
     def test_a_split_lands_whole_under_its_name(self):
-        with tempfile.TemporaryDirectory() as store:
-            dest = Path(store, "sha")
+        with tempfile.TemporaryDirectory() as parent:
+            dest = Path(parent, "sha")
             self.split(dest, b"first")
             self.assertEqual((dest / "bass.flac").read_bytes(), b"first")
-            self.assertEqual(list(Path(store).iterdir()), [dest])
+            self.assertEqual(list(Path(parent).iterdir()), [dest])
 
     def test_a_second_split_of_one_track_leaves_the_first(self):
-        with tempfile.TemporaryDirectory() as store:
-            dest = Path(store, "sha")
+        with tempfile.TemporaryDirectory() as parent:
+            dest = Path(parent, "sha")
             self.split(dest, b"first")
             self.split(dest, b"second")
             self.assertEqual((dest / "bass.flac").read_bytes(), b"first")
-            self.assertEqual(list(Path(store).iterdir()), [dest])
+            self.assertEqual(list(Path(parent).iterdir()), [dest])
 
     def test_a_split_that_fails_midway_leaves_nothing(self):
-        with tempfile.TemporaryDirectory() as store:
-            with self.assertRaises(OSError), kept(Path(store, "sha")) as partial:
+        with tempfile.TemporaryDirectory() as parent:
+            with self.assertRaises(OSError), kept(Path(parent, "sha")) as partial:
                 (partial / "bass.flac").write_bytes(b"half")
                 raise OSError("no space left")
-            self.assertEqual(list(Path(store).iterdir()), [])
+            self.assertEqual(list(Path(parent).iterdir()), [])
 
     def test_a_split_that_cannot_land_fails_rather_than_reading_as_kept(self):
-        with tempfile.TemporaryDirectory() as store:
-            dest = Path(store, "sha")
+        with tempfile.TemporaryDirectory() as parent:
+            dest = Path(parent, "sha")
             dest.write_bytes(b"no directory")
             self.assertRaises(OSError, self.split, dest, b"first")
-            self.assertEqual(list(Path(store).iterdir()), [dest])
+            self.assertEqual(list(Path(parent).iterdir()), [dest])
 
 
 if __name__ == "__main__":

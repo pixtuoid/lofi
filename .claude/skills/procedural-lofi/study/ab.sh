@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # Judges TREE's committed head against its merge-base with origin/main on this
 # machine, the verdict a PR that changes the render records in its body: renders
-# both commits under OUT, which stays outside the repo and keeps each commit's
-# render for the next run, and runs TREE's `ab_judge.py` over the pair against
-# REFS, each style's private corpus, in the judge's venv, synced to
-# its lock first. A factor gets a verdict before it gets a PR.
+# both commits (`render.sh`), and runs TREE's `ab_judge.py` over the pair against
+# REFS, each style's private corpus, in the judge's venv, synced to its lock
+# first. OUT, which stays outside the repo, keeps the verdict in a directory of
+# the pair's own, whose takes last until the take store (`takestore.py`) drops
+# them. A factor gets a verdict before it gets a PR.
 #
 #   ab.sh TREE REFS OUT
 set -euo pipefail
 
 tree=$1 refs=$2 out=$3
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# a run of the take store's, which keeps every take it reads until it ends
+# (`takestore.py`), by flock(1)'s boilerplate
+# (https://github.com/util-linux/util-linux/blob/v2.41/sys-utils/flock.1.adoc)
+[ -n "${TAKE_RUN_FILE-}" ] || exec python3 -I "$here/../judge/takestore.py" run bash "$0" "$@"
 
 if [ -n "$(git -C "$tree" status --porcelain)" ]; then
     echo "ab.sh: $tree has uncommitted changes" >&2
@@ -21,14 +26,13 @@ base_sha=$(git -C "$tree" merge-base origin/main HEAD)
 skill="$tree/.claude/skills/procedural-lofi"
 python=$("$here/venv.sh" "$skill/venvs/judge")
 
-base=$("$here/render.sh" "$tree" "$base_sha" judge "$out")
-cand=$("$here/render.sh" "$tree" "$cand_sha" judge "$out")
-# the pair's own: a base the merge-base moved from would leave its takes here
-work="$(cd "$out" && pwd)/ab-${base_sha:0:12}-${cand_sha:0:12}"
-mkdir -p "$work/base" "$work/cand"
-# hard links cost no disk
-ln -f "$base"/* "$work/base/"
-ln -f "$cand"/* "$work/cand/"
+base=$("$here/render.sh" "$tree" "$base_sha" judge)
+cand=$("$here/render.sh" "$tree" "$cand_sha" judge)
+work="$out/ab-${base_sha:0:12}-${cand_sha:0:12}"
+mkdir -p "$work"
+# symbolic, since a hard link keeps the disk of takes the store has dropped
+ln -sfn "$base" "$work/base"
+ln -sfn "$cand" "$work/cand"
 
 status=0
 "$python" -I "$skill/scripts/ab_judge.py" "$work" --refs "$refs" >"$work/judge.log" 2>&1 || status=$?

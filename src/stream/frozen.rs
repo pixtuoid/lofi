@@ -1,5 +1,6 @@
 //! The frozen takes' fingerprints, whose pins prove the stream still renders
-//! the ratified sound, the drums' rows the kit that replaced the ratified one.
+//! the ratified sound, but for what has replaced a ratified voice: the drums'
+//! kit, and the electric piano day 1's lead and comp play.
 
 use super::lanes::ROLLOFF_HZ;
 use super::schedule::lane_alone;
@@ -268,7 +269,7 @@ fn the_day_1_drums_stay_kick_dominant() {
 #[test]
 fn every_frozen_takes_hats_sound_in_its_drums() {
     // from where the hats stand well clear of the rest of the kit, less so
-    // below, to where the chain stops, and how much more they must hold
+    // below, to where the tape rolls off, and how much more they must hold
     // there (the PR that added this holds the measure)
     const HATS_HZ: (f32, f32) = (4500.0, ROLLOFF_HZ);
     const LEAST_RISE: f32 = 1.5;

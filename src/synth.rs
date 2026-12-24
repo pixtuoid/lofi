@@ -35,7 +35,7 @@ fn env_ar(n: usize, attack_s: f32, release_s: f32, sr: u32) -> impl Fn(usize) ->
 type NoteVoice = fn(u8, f32, f32, u32) -> Vec<f32>;
 
 const MIDI_A4: f32 = 440.0;
-fn midi_freq(m: f32) -> f32 {
+pub(crate) fn midi_freq(m: f32) -> f32 {
     MIDI_A4 * 2f32.powf((m - 69.0) / 12.0)
 }
 
