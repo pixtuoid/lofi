@@ -626,9 +626,10 @@ mod tests {
         Controls::default().with_daylight(daylight)
     }
 
-    /// A tape's wow and flutter, for a chain outside a song.
+    /// A tape's wow and flutter, for a chain outside a song: off the whole
+    /// lanes' seed, so a tape that bends by theirs and not its song's strays.
     fn wow_flutter() -> WowFlutter {
-        WowFlutter::new(&mut NoiseStream::new(0))
+        WowFlutter::new(&mut NoiseStream::new(1))
     }
 
     /// `run`'s next `frames` frames, each lane's apart.
@@ -837,6 +838,8 @@ mod tests {
                 corners.is_sorted_by(|a, b| a < b) && drives.is_sorted(),
                 "{lane:?} grades out of order: {corners:?} {drives:?}"
             );
+            let [night, day] = grade.drives.map(f64::from);
+            assert_eq!(grade.drive(0.5), night.midpoint(day), "{lane:?} halfway");
             // halfway in daylight is halfway in octaves
             let [night, day] = grade.corners_hz.map(f64::from);
             let half = f64::from(grade.corner_hz(0.5));
