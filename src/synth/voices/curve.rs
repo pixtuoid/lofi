@@ -21,7 +21,7 @@ mod tests {
     /// middle, and holds its ends.
     #[test]
     fn a_curve_reads_its_points_and_between_them() {
-        const CURVE: Curve = &[(100.0, -6.0), (400.0, 2.0)];
+        const CURVE: Curve = &[(100.0, -6.0), (400.0, 2.0), (1600.0, -4.0)];
         let near = |hz, want: f32| {
             let got = read(CURVE, hz);
             assert!((got - want).abs() < 1e-4, "{got} at {hz} Hz, not {want}");
@@ -29,7 +29,9 @@ mod tests {
         near(100.0, -6.0);
         near(200.0, -2.0);
         near(400.0, 2.0);
+        near(800.0, -1.0);
+        near(1600.0, -4.0);
         near(50.0, -6.0);
-        near(800.0, 2.0);
+        near(3200.0, -4.0);
     }
 }

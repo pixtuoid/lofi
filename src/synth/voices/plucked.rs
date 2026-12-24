@@ -118,6 +118,8 @@ mod tests {
 
     /// Each record, and a note whose partials sit clear of each other.
     const PLAYED: [(&str, Plucked, u8); 1] = [("nylon", NYLON, 57)];
+    /// The ends of the notes a record is fitted to, and one between.
+    const NOTES: [u8; 3] = [40, 57, 76];
     const DUR_S: f32 = 1.5;
     /// A share of a level too small to hear.
     const SILENT_DB: f32 = -200.0;
@@ -196,7 +198,6 @@ mod tests {
     /// fretboard.
     #[test]
     fn a_string_starts_at_one_power_wherever_it_is_played() {
-        const NOTES: [u8; 3] = [40, 57, 76];
         const VELS: [f32; 2] = [FIT_VEL, 0.4];
         // a string that never falls keeps the power it starts at
         const HELD: Curve = &[(100.0, 0.0), (1000.0, 0.0)];
@@ -215,6 +216,31 @@ mod tests {
                     "{name}, MIDI {midi} at {vel}: {got:.1} dB, set to {want:.1}"
                 );
             }
+        }
+    }
+
+    /// A note rings its partials down to the floor, up to its body's last point,
+    /// and no other: one under it costs the render as much as one that is heard,
+    /// and a floor set higher takes a low note's top.
+    #[test]
+    fn a_string_rings_its_partials_down_to_the_floor() {
+        for (name, record, _) in PLAYED {
+            let top = record.body[record.body.len() - 1].0;
+            let quietest = NOTES.map(|midi| {
+                let partials = record.partials(midi_freq(f32::from(midi)), FIT_VEL);
+                assert!(partials.iter().all(|&(hz, _)| hz <= top), "{name}: {midi}");
+                let levels = partials.iter().map(|&(_, db)| db);
+                levels.clone().fold(f32::MAX, f32::min) - levels.fold(f32::MIN, f32::max)
+            });
+            assert!(
+                quietest.iter().all(|&db| db > FLOOR_DB),
+                "{name}: {quietest:.1?} dB re each note's loudest"
+            );
+            // the lowest note's partials alone are close enough to reach it
+            assert!(
+                f64::from(quietest[0] - FLOOR_DB) < AUDIBLE_STEP_DB,
+                "{name}: {quietest:.1?} dB re each note's loudest"
+            );
         }
     }
 
