@@ -99,3 +99,29 @@ fn plate() {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::f64::consts::TAU;
+
+    use pixtuoid_lofi::dsp::SAMPLE_RATE;
+
+    use super::*;
+
+    /// A take reads one safe level however quietly it was rendered: here the
+    /// loudness gate drops its soft end from the quiet one alone.
+    #[test]
+    fn a_takes_safe_level_is_read_at_full_scale() {
+        let second = SAMPLE_RATE as usize;
+        // a cosine, which peaks at its first sample
+        let full: Vec<Frame> = (0..5 * second)
+            .map(|i| (i, (TAU * 1000.0 * i as f64 / second as f64).cos() as f32))
+            .map(|(i, v)| [if i < second { v } else { 0.3 * v }; 2])
+            .collect();
+        for gain in [1.0, 5e-4] {
+            let take: Vec<Frame> = full.iter().map(|frame| frame.map(|v| gain * v)).collect();
+            let off = safe_lufs(&take) - frames_lufs(&full);
+            assert!(off.abs() < 1e-3, "{off:+.2} dB off at a gain of {gain}");
+        }
+    }
+}

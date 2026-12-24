@@ -445,8 +445,8 @@ mod tests {
     }
 
     /// Pops spread in level as the ticks in the hiphop references' bare
-    /// openings do (LOFI-BIBLE.md §3, Texture), hold most of their power about
-    /// the octave those are loudest in, and part in timbre.
+    /// openings do (LOFI-BIBLE.md §3, Texture), fall as fast, hold most of
+    /// their power about the octave those are loudest in, and part in timbre.
     #[test]
     fn a_pop_is_a_tracks_tick() {
         let mut rng = NoiseStream::new(6);
@@ -465,6 +465,15 @@ mod tests {
             // opinion: how far they may part
             assert!((got - want).abs() < 3.0, "{spread:.1?} dB about the median");
         }
+        let power: Vec<f64> = (0..pops[0].len())
+            .map(|i| pops.iter().map(|pop| f64::from(pop[i]).powi(2)).sum())
+            .collect();
+        let loudest = power.iter().fold(0.0f64, |m, &p| m.max(p));
+        let peak = power.iter().position(|&p| p == loudest).expect("a peak");
+        let fallen = power.iter().rposition(|&p| p > loudest / 100.0);
+        let ms = (fallen.expect("a peak") - peak) as f64 / f64::from(SAMPLE_RATE) * 1000.0;
+        // opinion: how far they may part
+        assert!((ms - 3.0).abs() < 1.0, "a pop falls 20 dB in {ms:.1} ms");
         // opinion: pops of one corner part by less than twice, by their noise
         let mut centroids: Vec<f32> = pops.iter().map(|pop| centroid_hz(pop)).collect();
         centroids.sort_by(f32::total_cmp);
@@ -494,6 +503,20 @@ mod tests {
             rng.unit()
         });
         assert_eq!(ratified, at_96_khz);
+    }
+
+    /// A loop's end cuts none of its pops.
+    #[test]
+    fn a_loop_holds_its_pops_whole() {
+        let one_pop = CRACKLE_POPS_PER_SEC.recip();
+        let whole = crackle_pop(&mut NoiseStream::new(6), 0.0, SAMPLE_RATE).len();
+        for seed in 0..200 {
+            let mut rng = NoiseStream::new(seed);
+            let buf = crackle(one_pop, HIPHOP.sound.pop_peak_db, &mut rng);
+            let from = buf.iter().position(|&v| v != 0.0).expect("a pop");
+            let to = buf.iter().rposition(|&v| v != 0.0).expect("a pop");
+            assert_eq!(to + 1 - from, whole, "seed {seed}'s pop is cut");
+        }
     }
 
     /// The whole lane plays its song's kit, not the voices' own.
