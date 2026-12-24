@@ -13,7 +13,10 @@ use super::{DrumKind, Edge, SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT};
 fn legend() -> String {
     let [softest, hardest] = [-MOST_LEAN, MOST_LEAN].map(strength);
     let drums: Vec<String> = WrittenPart::drums()
-        .map(|(part, drum)| format!("{} {}", letter(drum), part.name()))
+        .map(|(_, drum)| {
+            let (letter, says) = mark(drum);
+            format!("{letter} {says}")
+        })
         .collect();
     let drums = drums.join(", ");
     format!(
@@ -37,13 +40,13 @@ fn strength(lean: i8) -> i8 {
 /// another (opinion).
 const RESTS_AFTER: usize = STATEMENT_BARS;
 
-/// A strike of `drum` on a sheet.
-fn letter(drum: DrumKind) -> &'static str {
+/// A strike of `drum` on a sheet, and what the legend says it is.
+fn mark(drum: DrumKind) -> (&'static str, &'static str) {
     match drum {
-        DrumKind::Kick => "K",
-        DrumKind::Snare => "S",
-        DrumKind::Hat => "x",
-        DrumKind::OpenHat => "o",
+        DrumKind::Kick => ("K", "kick"),
+        DrumKind::Snare => ("S", "snare"),
+        DrumKind::Hat => ("x", "hat"),
+        DrumKind::OpenHat => ("o", "open hat"),
     }
 }
 
@@ -191,7 +194,7 @@ impl WrittenSong {
         let first = (bar - 1) * SIXTEENTHS_PER_BAR;
         let drums = WrittenPart::drums().map(|(part, drum)| {
             let struck = |step| self.hits.contains(&(first + step, drum));
-            let cells: Cells = array::from_fn(|step| struck(step).then(|| letter(drum).to_owned()));
+            let cells: Cells = array::from_fn(|step| struck(step).then(|| mark(drum).0.to_owned()));
             (part.name(), cells)
         });
         let parts = [
@@ -308,7 +311,7 @@ mod tests {
                  stands where it starts, with its strength from :1 (softest) to :5 (hardest); / \
                  joins notes struck together.",
                 "- is a note still held, . is silence. A part with no row is silent for that bar. K \
-                 kick, S snare, x hat, o open.",
+                 kick, S snare, x hat, o open hat.",
                 "",
                 "bar 3   0 F#m | 8 Dmaj7",
                 "  pad    C#3/F#3/A3 | D3/F#3/A3/C#4",

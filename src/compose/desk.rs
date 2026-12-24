@@ -1028,6 +1028,13 @@ mod tests {
                  or bass struck is bars 11-12",
             ]
         );
+        let one_comp = song(&[
+            ("comp2 piano\n", ""),
+            ("comp2 7:", "comp 7:"),
+            ("comp2 8-12 = 7", "comp 8-12 = 7"),
+        ]);
+        assert_eq!(one_comp.faults(), [""; 0]);
+        assert_eq!(one_comp.habits()[0], "the middle note of the comp is A3");
     }
 
     #[test]

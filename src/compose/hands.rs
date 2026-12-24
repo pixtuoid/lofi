@@ -76,7 +76,7 @@ impl CompPart {
 impl WrittenSong {
     /// The song struck, as unevenly as `seed` draws.
     pub(crate) fn strike(&self, seed: u64) -> Score {
-        let beat_s = 60.0 / self.bpm;
+        let beat_s = self.beat_s();
         let drums = self.drums(seed, beat_s);
         Score {
             style: self.style,

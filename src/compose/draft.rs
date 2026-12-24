@@ -97,7 +97,7 @@ fn beat(form: &Form, groove: &Groove) -> Vec<String> {
     let part = |(part, drum): (WrittenPart, DrumKind)| {
         let struck = |bar: usize| {
             let strikes = |&step: &usize| {
-                (groove.struck_on(loop_bar(form, bar), step)).any(|kind| kind == drum)
+                (groove.drums_on(loop_bar(form, bar), step)).any(|kind| kind == drum)
             };
             let steps: Vec<String> = (0..SIXTEENTHS_PER_BAR)
                 .filter(strikes)
@@ -306,7 +306,7 @@ mod tests {
                     if form.plays(bar).strikes(Lane::Drums) {
                         hits.extend((0..SIXTEENTHS_PER_BAR).flat_map(|step| {
                             groove
-                                .struck_on(loop_bar, step)
+                                .drums_on(loop_bar, step)
                                 .map(move |kind| (on + step, kind))
                         }));
                     }
