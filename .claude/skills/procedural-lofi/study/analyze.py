@@ -223,7 +223,6 @@ def drum_grid(times, voices, levels, beats, downbeat):
             "steps": made["steps"],
             "per_bar": made["notes_per_bar"],
             "level_sd_db": round(float(np.std(mine)), 2) if mine.size else None,
-            "level_db": round(float(np.median(mine)), 1) if mine.size else None,
         }
     out["off_eighth"] = round(float(np.median(offs)), 3) if len(offs) >= MIN_OFF_EIGHTHS else None
     if len(on_beat[KICK]) >= MIN_ON_BEATS and len(on_beat[SNARE]) >= MIN_ON_BEATS:
@@ -349,7 +348,7 @@ def key_of(total):
             r = float(np.corrcoef(np.roll(profile, tonic), total)[0, 1])
             if r > best[0]:
                 best = (r, tonic, name)
-    return best[1], best[2], round(best[0], 3)
+    return best[1:]
 
 
 def chords_of(path, edges):
@@ -391,7 +390,6 @@ def harmony(chords, tonic, per_bar=BEATS_PER_BAR):
         "bigrams": Counter(f"{a}>{b}" for a, b in zip(tokens, tokens[1:]) if a != b),
         "beats_per_chord": round(len(chords) / (changes + 1), 2),
         "cycle_bars": best_cycle,
-        "cycle_match": round(best_match, 3),
     }
 
 
@@ -433,7 +431,6 @@ def bass_line(line, beats, kicks):
     return {
         "register": np.percentile(pitches, BASS_REGISTER_PERCENTILES).round(1).tolist(),
         "legato": round(float(np.median(lengths[:-1][near] / gaps[near])), 3) if near.any() else None,
-        "median_note_ms": round(float(np.median(lengths)) * 1000, 1),
         **placement(line, beats.tolist()),
         "with_kick_share": with_kick(line, beats.tolist(), kicks.tolist()),
     }
@@ -477,7 +474,7 @@ def analysed(key, root, split_id, prior_bpm, tmp):
     bass = bass_notes(root / "bass.flac")
     other = other_notes(root / "other.flac")
     beat_edges = bar_times.tolist()
-    tonic, mode, confidence = key_of(chroma_of(other + bass, beat_edges[0], beat_edges[-1]))
+    tonic, mode = key_of(chroma_of(other + bass, beat_edges[0], beat_edges[-1]))
     chords = chords_of(pitched, beat_edges)
     row = {
         "key": key,
@@ -495,7 +492,6 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "bass": bass_line(bass, bar_times, times[voices == KICK]),
         "mode": mode,
         "tonic": tonic,
-        "key_r": confidence,
         "harmony": harmony(chords, tonic),
         "other_register": np.percentile([p for _, _, p, _ in other] or [0], REGISTER_PERCENTILES).round(1).tolist(),
         "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),

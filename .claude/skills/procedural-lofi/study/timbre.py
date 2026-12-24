@@ -33,7 +33,6 @@ BODY_WIN_S = 0.05
 SWING_HI_PCT, SWING_LO_PCT = 90, 10
 N_FFT = 2048
 FFT_HOP = 512
-PERC_BANDS = {"<200": (0, 200), ">2k": (2000, 22050)}
 
 
 def band(x, lo, hi):
@@ -62,7 +61,7 @@ def features(path):
     left, right = y[0].astype(np.float64), y[1].astype(np.float64)
     mid, side = (left + right) / 2, (left - right) / 2
     rms = np.sqrt(power(mid))
-    out = {"rms_db": 20 * np.log10(rms), "peak_rms_db": 20 * np.log10(np.abs(mid).max() / rms)}
+    out = {"peak_rms_db": 20 * np.log10(np.abs(mid).max() / rms)}
     for name, (lo, hi) in WIDTH_BANDS.items():
         out[f"side_mid_db {name}"] = 10 * np.log10(power(band(side, lo, hi)) / power(band(mid, lo, hi)))
     out["lr_correlation"] = float(np.corrcoef(left, right)[0, 1])
@@ -76,12 +75,8 @@ def features(path):
 
     stft = librosa.stft(mid.astype(np.float32), n_fft=N_FFT, hop_length=FFT_HOP)
     harm, perc = librosa.decompose.hpss(stft)
-    freqs = librosa.fft_frequencies(sr=SR, n_fft=N_FFT)
     p_all, p_perc = np.abs(stft) ** 2, np.abs(perc) ** 2
     out["perc_share_pct"] = 100 * float(p_perc.sum() / p_all.sum())
-    for name, (lo, hi) in PERC_BANDS.items():
-        keep = (freqs >= lo) & (freqs < hi)
-        out[f"perc_share_pct {name}"] = 100 * float(p_perc[keep].sum() / (p_all[keep].sum() + POWER_FLOOR))
 
     out["onsets_per_s"] = float(
         librosa.onset.onset_detect(y=mid.astype(np.float32), sr=SR, hop_length=FFT_HOP, units="time").size / (mid.size / SR)
