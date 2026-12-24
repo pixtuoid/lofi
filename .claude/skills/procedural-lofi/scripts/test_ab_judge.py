@@ -78,7 +78,7 @@ class Caches(unittest.TestCase):
         return (
             quietest_file(self.caches, self.SHA),
             corpus_file(self.caches, self.SHA, self.QUIETEST),
-            frames_file(self.caches, take(1), SR, self.QUIETEST),
+            frames_file(take(1), SR, self.QUIETEST),
         )
 
     def test_no_cache_built_under_another_build_of_one_system_version_is_read(self):
@@ -143,7 +143,7 @@ class Caches(unittest.TestCase):
 
 
 class KeptFrames(unittest.TestCase):
-    """A take's frames, which `Fad` keeps beside its corpus's."""
+    """A take's frames, which `Fad` keeps in the take store."""
 
     LUFS = -20.0
 
@@ -162,6 +162,7 @@ class KeptFrames(unittest.TestCase):
     def embed(self, x, sr=SR, lufs=LUFS):
         """`x`'s frames, as a judge started anew at `lufs` reads them."""
         with (
+            mock.patch("ab_judge.FRAMES", self.caches / "frames"),
             mock.patch("ab_judge.clap"),
             mock.patch("ab_judge.verified"),
             mock.patch("ab_judge.digest", return_value="c" * 64),

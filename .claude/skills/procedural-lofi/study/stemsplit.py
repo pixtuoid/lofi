@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent
 sys.path.insert(0, str(HERE.parent / "judge"))
 from corpus import MANIFESTS, digest, verified
+import takestore
 from record import identity, sha256
 
 # what decides a stem's samples beside its audio: the code that splits it,
@@ -27,10 +28,12 @@ SOURCES = (HERE / "separate.py", SKILL / "venvs" / "split" / "uv.lock")
 
 # a measure records the ID its stems came from
 ID = identity(SOURCES)
-# a track's stems, under the split's ID and its audio's sha256: a take that
-# renders as it did at another commit reads the stems it has, and a checkout
-# reads only stems split its own way. A cache: deleting it costs a split
-STORE = Path.home() / ".cache" / "lofi-stems" / ID
+# a track's stems, under the split's ID and its audio's sha256, so a checkout
+# reads only stems split its own way: a reference's, which nothing drops, and a
+# take's, which a take that renders as it did at another commit reads, in the
+# store that drops it
+REFERENCES = Path.home() / ".cache" / "lofi-stems" / ID
+TAKES = takestore.ROOT / f"stems-{ID}"
 # what `split.py` writes into the directory it is given, the one each reader
 # of the stems is given: the split's ID, what the run measures under
 # (`provenance`), and each track's stems by key, a reference's `STYLE-NNN`,
@@ -97,7 +100,8 @@ def corpus_tracks(corpus):
 def requested(argv):
     """The DIR `split.py`'s arguments `argv` name, the pin of the corpus they
     name, None for none, and each track they name by its key, its path and its
-    sha256: a corpus's references (`corpus_tracks`) and each take, KEY=WAV."""
+    stems' directory: a corpus's references (`corpus_tracks`) and each take,
+    KEY=WAV."""
     ap = argparse.ArgumentParser(prog="split.py", description="Split tracks into stems.")
     ap.add_argument("dir", type=Path, help="where to write the stems' index")
     ap.add_argument("--corpus", type=Path, help="a style's corpus: audio/ and its manifest")
@@ -105,20 +109,21 @@ def requested(argv):
     # the takes follow --corpus, as score.sh passes them
     # (https://docs.python.org/3/library/argparse.html#intermixed-parsing)
     args = ap.parse_intermixed_args(argv)
-    tracks = corpus_tracks(args.corpus) if args.corpus else {}
+    references = corpus_tracks(args.corpus) if args.corpus else {}
+    tracks = {key: (path, REFERENCES / sha) for key, (path, sha) in references.items()}
     for take in args.takes:
         key, _, path = take.partition("=")
         if (sha := digest(Path(path))) is None:
             sys.exit(f"split.py: {key}'s {path} is no file")
-        tracks[key] = (Path(path), sha)
+        tracks[key] = (Path(path), TAKES / sha)
     return args.dir, MANIFESTS[args.corpus.name] if args.corpus else None, tracks
 
 
-def pending(tracks, store):
-    """The tracks to split, `tracks` holding each key's audio and its sha256:
-    one for each sha256 `store` lacks, keyed by it, with a key of its own and
-    its audio."""
-    return {sha: (key, path) for key, (path, sha) in sorted(tracks.items()) if not (store / sha).is_dir()}
+def pending(tracks):
+    """The tracks to split, `tracks` holding each key's audio and its stems'
+    directory: one for each directory there isn't, keyed by it, with a key of
+    its own and its audio."""
+    return {root: (key, path) for key, (path, root) in sorted(tracks.items()) if not root.is_dir()}
 
 
 @contextlib.contextmanager

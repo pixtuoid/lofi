@@ -201,8 +201,9 @@ Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools -
 --solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
 scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
 or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
-the merge-base (`git merge-base origin/main HEAD`) and at the committed head into OUT, durable and outside the repo,
-and `ab_judge.py` gates the pair (its header holds FAD's blind
+the merge-base (`git merge-base origin/main HEAD`) and at the committed head, keeps the verdict in OUT, durable and
+outside the repo, and the takes in the take store, which drops the least recently used past its limit
+(`judge/takestore.py`), and `ab_judge.py` gates the pair (its header holds FAD's blind
 spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
 REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
 `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
@@ -218,7 +219,8 @@ judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of eith
 beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
 over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
 judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
-expected, and `agreement` reads each pair's gain alone:
+expected, and `agreement` reads each pair's gain alone. Once the store has dropped the batch's takes, the same `ab.sh`
+renders them again and reads the kept verdict:
 ```bash
 python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
 $J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS

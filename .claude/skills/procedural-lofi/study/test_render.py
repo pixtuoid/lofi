@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
-"""render.sh's tests, on a Mac, whose lockf(1) it locks by:
-`python3 -I test_render.py`, with no venv."""
+"""render.sh's tests, and ab.sh's over it, on a Mac, whose lockf(1) it locks
+by: `python3 -I test_render.py`, with no venv."""
 
 import os
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
-RENDER = Path(__file__).resolve().parent / "render.sh"
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "judge"))
+from takestore import LIMIT_BYTES
+
+RENDER = HERE / "render.sh"
+AB = HERE / "ab.sh"
 # a `cargo build` that leaves a server behind, as a compiler cache does, and a
-# binary that says it renders, then waits to be let through
+# binary that says it renders, waits to be let through, then writes a take of
+# TAKE_BYTES, which a sparse file holds in no disk
 CARGO = """#!/bin/sh
 sleep 60 >/dev/null 2>&1 &
 mkdir -p target/release
@@ -21,43 +29,60 @@ cat >target/release/lofi_audition <<'END'
 mkdir -p "$4"
 echo render >>"$RENDERS"
 until [ -e "$LET" ]; do sleep 0.1; done
+dd if=/dev/null of="$4/gen_a_b_c_0.wav" bs=1 count=0 seek="$TAKE_BYTES" 2>/dev/null
 END
 chmod +x target/release/lofi_audition
+"""
+# `uv sync`, of a venv whose Python is a judge that says it judges, waits to be
+# let through, then reads both sides
+UV = """#!/bin/sh
+mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"
+cat >"$UV_PROJECT_ENVIRONMENT/bin/python" <<'END'
+#!/bin/sh
+echo judge >>"$JUDGES"
+until [ -e "$JUDGE_LET" ]; do sleep 0.1; done
+cat "$3/base/COMMIT" "$3/cand/COMMIT" && echo "verdict: PASS"
+END
+chmod +x "$UV_PROJECT_ENVIRONMENT/bin/python"
 """
 SOON_S = 20
 
 
-class Render(unittest.TestCase):
+class Tree(unittest.TestCase):
+    """A repository of one commit, and a machine that builds and renders it."""
+
+    TAKE_BYTES = 0
+
     def setUp(self):
         held = tempfile.TemporaryDirectory()
         self.addCleanup(held.cleanup)
         self.root = Path(held.name).resolve()
         tree, bin_ = self.root / "tree", self.root / "bin"
         bin_.mkdir()
-        (bin_ / "cargo").write_text(CARGO)
-        (bin_ / "cargo").chmod(0o755)
+        for name, script in (("cargo", CARGO), ("uv", UV)):
+            (bin_ / name).write_text(script)
+            (bin_ / name).chmod(0o755)
         self.renders, self.let = self.root / "renders", self.root / "let"
         self.env = {
             **os.environ,
             "PATH": f"{bin_}:{os.environ['PATH']}",
             "RENDERS": str(self.renders),
             "LET": str(self.let),
+            "TAKE_BYTES": str(self.TAKE_BYTES),
+            "HOME": str(self.root / "home"),
             # the machine's own git settings are no part of the test
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_SYSTEM": os.devnull,
         }
-        who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        self.tree = tree
         subprocess.run(["git", "init", "-q", tree], check=True, env=self.env)
-        commit = ["git", "-C", tree, *who, "commit", "-q", "--allow-empty", "-m", "t"]
-        subprocess.run(commit, check=True, env=self.env)
+        self.committed()
 
-    def started(self):
-        args = ["bash", RENDER, self.root / "tree", "HEAD", "judge", self.root / "out"]
-        said = tempfile.TemporaryFile("w+", dir=self.root)
-        self.addCleanup(said.close)
-        run = subprocess.Popen(args, env=self.env, stdout=subprocess.PIPE, stderr=said, text=True, start_new_session=True)
-        self.addCleanup(self.killed, run)
-        return run, said
+    def git(self, *args):
+        subprocess.run(["git", "-C", self.tree, "-c", "user.name=t", "-c", "user.email=t@example.com", *args], check=True, env=self.env)
+
+    def committed(self):
+        self.git("commit", "-q", "--allow-empty", "-m", "t")
 
     def killed(self, run):
         try:
@@ -71,6 +96,16 @@ class Render(unittest.TestCase):
         while not true():
             self.assertLess(time.monotonic(), end, missing)
             time.sleep(0.05)
+
+
+class Render(Tree):
+    def started(self):
+        args = ["bash", RENDER, self.tree, "HEAD", "judge"]
+        said = tempfile.TemporaryFile("w+", dir=self.root)
+        self.addCleanup(said.close)
+        run = subprocess.Popen(args, env=self.env, stdout=subprocess.PIPE, stderr=said, text=True, start_new_session=True)
+        self.addCleanup(self.killed, run)
+        return run, said
 
     def until_rendering(self, count):
         self.until(lambda: self.renders.exists() and len(self.renders.read_text().split()) == count, f"{count} renders never started")
@@ -96,6 +131,60 @@ class Render(unittest.TestCase):
         self.let.touch()
         second.communicate(timeout=SOON_S)
         self.assertEqual(second.returncode, 0)
+
+
+class Judged(Tree):
+    # four fill the store, a base and three candidates
+    TAKE_BYTES = LIMIT_BYTES // 4
+
+    def setUp(self):
+        super().setUp()
+        lock = self.tree / ".claude/skills/procedural-lofi/venvs/judge/uv.lock"
+        lock.parent.mkdir(parents=True)
+        lock.touch()
+        self.git("add", ".")
+        self.committed()
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.let.touch()
+        self.judges = self.root / "judges"
+        self.env |= {"JUDGES": str(self.judges), "JUDGE_LET": str(self.let)}
+
+    def judging(self, out, **env):
+        """`ab.sh` over a new commit, into the OUT `out`."""
+        self.committed()
+        args = ["bash", AB, self.tree, self.root / "refs", self.root / out]
+        run = subprocess.Popen(args, env={**self.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(self.killed, run)
+        return run
+
+    def passes(self, run):
+        said, complaint = run.communicate(timeout=SOON_S)
+        self.assertEqual(run.returncode, 0, complaint)
+        self.assertIn("verdict: PASS", said)
+
+    def held_bytes(self):
+        """What the takes under the root hold, each file once however many
+        names it has."""
+        return sum({(s.st_dev, s.st_ino): s.st_size for s in (p.stat() for p in self.root.rglob("*.wav"))}.values())
+
+    def test_commit_after_commit_the_takes_hold_no_more_disk_and_a_base_renders_once(self):
+        # a session's OUT is its own, and a judged pair's log stays there
+        for i in range(6):
+            self.passes(self.judging(f"out-{i % 2}"))
+        self.assertLessEqual(self.held_bytes(), LIMIT_BYTES)
+        self.assertEqual(len(self.renders.read_text().split()), 1 + 6)
+        self.assertEqual(len(list(self.root.glob("out-*/ab-*/judge.log"))), 6)
+
+    def test_takes_a_run_still_reads_are_kept_and_go_once_it_ends(self):
+        let = self.root / "judge-let"
+        slow = self.judging("slow", JUDGE_LET=str(let))
+        self.until(self.judges.exists, "the slow run never judged")
+        for _ in range(6):
+            self.passes(self.judging("out"))
+        self.assertGreater(self.held_bytes(), LIMIT_BYTES)
+        let.touch()
+        self.passes(slow)
+        self.assertLessEqual(self.held_bytes(), LIMIT_BYTES)
 
 
 if __name__ == "__main__":

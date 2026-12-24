@@ -12,7 +12,8 @@ Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   REFS holds each style's reference corpus at REFS/STYLE: audio/ and its
   manifest.json of sha256s. A take is read against the corpus of the style
   its name carries.
-  CACHE holds each corpus's and each take's frames, heard on a miss.
+  CACHE holds each corpus's frames, heard on a miss, as each take's are, which
+  the take store holds (`takestore.py`).
   KEPT holds each verdict under the key of what decided it
   (`record.verdict_key`), so bytes judged before, at another commit
   too, read their verdict instead of scoring again.
@@ -53,6 +54,7 @@ import contextlib
 import fcntl
 import hashlib
 import json
+import os
 import sys
 from importlib.metadata import version
 from pathlib import Path
@@ -89,8 +91,13 @@ from record import (
     verdict_key,
     written,
 )
+from takestore import ROOT, held
 from validate_batch import NAME, Invalid, take_of, validate
 from verdict import exit_message, judged
+
+# where a take's frames are kept, since a base's come back with every candidate
+# judged against it
+FRAMES = ROOT / "frames"
 
 # the floor every take gets before anything scores it: white noise over both
 # engines' numerical floors, which the embedding hears (6fee79e's gain proof)
@@ -181,10 +188,10 @@ def corpus_file(caches, manifest_sha, lufs):
     return caches / f"{manifest_sha}-{key(DIGEST)}-{lufs:.2f}.npz"
 
 
-def frames_file(caches, x, sr, lufs):
+def frames_file(x, sr, lufs):
     # all that a take's frames are heard from: the samples the embedding gets,
     # their rate, the level and the hearing
-    return caches / f"{hashlib.sha256(x.tobytes()).hexdigest()}-{key(DIGEST, sr, lufs)}-frames.npy"
+    return FRAMES / f"{hashlib.sha256(x.tobytes()).hexdigest()}-{key(DIGEST, sr, lufs)}-frames.npy"
 
 
 def lock_file(caches, manifest_sha):
@@ -207,7 +214,7 @@ class Fad:
 
     def __init__(self, refs, takes_lufs, caches):
         tracks = verified(refs)
-        self.refs, self.caches = refs, caches
+        self.refs = refs
         self.manifest_sha = digest(refs / MANIFEST)
         self.model = clap()
         caches.mkdir(parents=True, exist_ok=True)
@@ -251,9 +258,8 @@ class Fad:
 
     def embed(self, x, sr):
         """`x`'s frames of the embedding, at the one level every input shares,
-        kept, since a base's takes come back with every variant judged
-        against it."""
-        kept = frames_file(self.caches, x, sr, self.lufs)
+        as `FRAMES` keeps them, else heard and kept there."""
+        kept = frames_file(x, sr, self.lufs)
         if not kept.exists():
             frames = heard(self.model, x, sr, self.lufs)
 
@@ -261,7 +267,9 @@ class Fad:
                 with partial.open("wb") as f:
                     np.save(f, frames)
 
+            FRAMES.mkdir(parents=True, exist_ok=True)
             written(kept, save)
+        os.utime(kept)
         return np.load(kept)
 
     def score_pair(self, base, cand):
@@ -452,7 +460,7 @@ def main():
         "--cache",
         type=Path,
         default=Path(sys.prefix) / "cache",
-        help="each corpus's and each take's frames, heard on a miss (default: the venv's)",
+        help="each corpus's frames, heard on a miss (default: the venv's)",
     )
     ap.add_argument(
         "--verdicts",
@@ -488,4 +496,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with held():
+        main()

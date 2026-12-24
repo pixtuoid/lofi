@@ -14,12 +14,14 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 
+import takestore
 from record import identity
 from stemsplit import (
     ID,
     INDEX,
+    REFERENCES,
     SOURCES,
-    STORE,
+    TAKES,
     corpus_tracks,
     indexed,
     indexed_provenance,
@@ -45,8 +47,13 @@ class Identity(unittest.TestCase):
                 seen.add(identity(copies))
         self.assertEqual(len(seen), len(SOURCES) + 1)
 
-    def test_the_store_is_the_ids_own(self):
-        self.assertEqual(STORE.name, ID)
+    def test_each_kind_of_track_keeps_its_stems_under_the_ids_own_name(self):
+        self.assertEqual(REFERENCES.name, ID)
+        self.assertIn(ID, TAKES.name)
+
+    def test_the_take_store_drops_takes_and_never_references(self):
+        self.assertEqual(TAKES.parent, takestore.ROOT)
+        self.assertFalse(REFERENCES.is_relative_to(takestore.ROOT))
 
 
 class Pending(unittest.TestCase):
@@ -54,13 +61,14 @@ class Pending(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             store = Path(tmp)
             (store / "aa").mkdir()
-            tracks = {"take-g1-card_a": (Path("a.wav"), "aa"), "take-g2-card_b": (Path("b.wav"), "bb")}
-            self.assertEqual(pending(tracks, store), {"bb": ("take-g2-card_b", Path("b.wav"))})
+            tracks = {"take-g1-card_a": (Path("a.wav"), store / "aa"), "take-g2-card_b": (Path("b.wav"), store / "bb")}
+            self.assertEqual(pending(tracks), {store / "bb": ("take-g2-card_b", Path("b.wav"))})
 
     def test_tracks_of_identical_bytes_split_once(self):
         with tempfile.TemporaryDirectory() as tmp:
-            tracks = {"take-g1-card_a": (Path("a.wav"), "aa"), "take-g1-card_b": (Path("b.wav"), "aa")}
-            self.assertEqual(list(pending(tracks, Path(tmp))), ["aa"])
+            root = Path(tmp, "aa")
+            tracks = {"take-g1-card_a": (Path("a.wav"), root), "take-g1-card_b": (Path("b.wav"), root)}
+            self.assertEqual(list(pending(tracks)), [root])
 
 
 class Index(unittest.TestCase):
@@ -134,8 +142,8 @@ class Requested(unittest.TestCase):
         self.assertEqual(pin, pins["sleep"])
         self.assertIsNone(alone)
         self.assertEqual(tracks, {
-            "sleep-000": (corpus / "audio" / "a.flac", hashlib.sha256(b"a").hexdigest()),
-            "take-t": (take, hashlib.sha256(b"t").hexdigest()),
+            "sleep-000": (corpus / "audio" / "a.flac", REFERENCES / hashlib.sha256(b"a").hexdigest()),
+            "take-t": (take, TAKES / hashlib.sha256(b"t").hexdigest()),
         })
 
     def test_a_take_that_is_no_file_is_refused(self):
