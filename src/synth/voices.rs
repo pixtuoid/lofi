@@ -273,7 +273,7 @@ const HAT: Drum = Drum {
         lo_hz: 2200.0,
         hi_hz: 6000.0,
         order: 2,
-        level: 0.1275,
+        level: 0.1,
         decay: 68.0,
     },
 };
@@ -283,7 +283,7 @@ const HAT: Drum = Drum {
 const OPEN_HAT: Drum = Drum {
     len_s: 0.35,
     noise: Noise {
-        level: 0.16,
+        level: 0.126,
         decay: 9.0,
         ..HAT.noise
     },
@@ -2285,9 +2285,10 @@ mod tests {
     /// hats are: a hat with a 6 dB an octave skirt rang into them.
     #[test]
     fn a_closed_hat_is_short_and_clear_of_the_low_mids() {
-        // the playlist's hats' fall and their level in the low mids, under
-        // their whole (the PR that set the hat holds them)
-        const THEIR_FALL_S: f32 = 0.027;
+        // the hiphop playlist's median hat's fall (LOFI-BIBLE's Drums), and
+        // its hats' level in the low mids, under their whole (the PR that set
+        // the hat holds it)
+        const THEIR_FALL_S: f32 = 0.048;
         const THEIR_LOW_MIDS_DB: f32 = -27.5;
         const LOW_MIDS_HZ: (f32, f32) = (500.0, 1000.0);
         let hat = drum_hit(
@@ -2297,9 +2298,8 @@ mod tests {
             SAMPLE_RATE,
         );
         let (fall, low_mids) = (fall_s(&hat), band_db(&hat, LOW_MIDS_HZ));
-        // 10 ms over theirs is a hat that rings (opinion)
         assert!(
-            fall < THEIR_FALL_S + 0.01,
+            fall < THEIR_FALL_S,
             "a closed hat falls 20 dB in {fall:.3} s"
         );
         assert!(
@@ -2317,8 +2317,7 @@ mod tests {
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
         let raise = (crate::style::STYLES.iter())
-            .filter_map(|style| style.writing.kit)
-            .map(|kit| kit.hat_band.hi())
+            .map(|style| style.writing.kit.hat_band.hi())
             .fold(1.0, f32::max);
         let Noise { lo_hz, hi_hz, .. } = HAT.noise;
         let center = (lo_hz * hi_hz).sqrt() * raise;

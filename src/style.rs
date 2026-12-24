@@ -164,18 +164,18 @@ pub(crate) static HIPHOP: Style = Style {
             pickup_p: 0.05,
             lag: Spread::between(0.035, 0.05),
         },
-        // each factor's span is as wide, assuming its scorecard row scales
-        // with it, as the row's P25 to P75 before the drums were read again on
-        // 2026-12-23 (LOFI-BIBLE's Drums), and the voices are fitted so the
-        // songs' median piece sits at the tracks' (the PRs that set the spans
-        // and the voices hold the measures)
-        kit: Some(Kit {
+        // the hats' spans play the kit alone at its tracks' P25 and P75 (the
+        // PR that set them holds the measure), but for the band's top, which
+        // the drums' chain low-passes; the kick's and the snare's are as wide
+        // as their rows before the drums were read again on 2026-12-23
+        // (LOFI-BIBLE's Drums)
+        kit: Kit {
             kick_fall: Spread::between(1.0, 1.57),
             snare_fall: Spread::between(0.77, 1.36),
             snare_band: Spread::between(0.68, 1.27),
-            hat_fall: Spread::between(0.63, 1.08),
-            hat_band: Spread::between(0.41, 1.32),
-        }),
+            hat_fall: Spread::between(0.91, 1.63),
+            hat_band: Spread::between(0.88, 1.65),
+        },
         form: FormStyle {
             // an intro may open on a "melodic fragment" (Fields-Meyer 2025,
             // p.140), practitioners bring in "one element at a time for four
@@ -296,8 +296,15 @@ pub(crate) static SLEEP: Style = Style {
             pickup_p: 0.0,
             lag: Spread::between(0.05, 0.07),
         },
-        // the voices' own kit: no spread is fitted to its tracks' kit yet
-        kit: None,
+        // the hats' spans as hiphop's are; the kick and the snare are the
+        // voices' own, no spread fitted to its tracks' yet
+        kit: Kit {
+            kick_fall: Spread::between(1.0, 1.0),
+            snare_fall: Spread::between(1.0, 1.0),
+            snare_band: Spread::between(1.0, 1.0),
+            hat_fall: Spread::between(0.7, 1.44),
+            hat_band: Spread::between(0.84, 1.65),
+        },
         // the lead plays wherever its keys play: the lead-stem read behind
         // hiphop's can't read this playlist's (LOFI-BIBLE R11), and the judge
         // scores this lead ahead of hiphop's entries and rests (the PR that

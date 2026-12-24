@@ -486,8 +486,10 @@ mod tests {
                     "{style:?}'s {lane:?} moved by {off} of its peak {}",
                     peak(&once)
                 );
+                // by power, since a lane's tape holds a doubled hit's peak down
+                let power = |b: &[f32]| b.iter().map(|v| v * v).sum::<f32>();
                 assert!(
-                    peak(&twice[clear..]) > 1.2 * peak(&once[clear..]),
+                    power(&twice[clear..]) > 1.5 * power(&once[clear..]),
                     "{style:?}'s {lane:?} plays its second half no louder struck twice"
                 );
             }
