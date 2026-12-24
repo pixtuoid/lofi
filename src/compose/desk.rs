@@ -33,8 +33,8 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 
 /// The sixteenths a lead note may be held into a chord it stands a semitone
 /// over a tone of. The songs the owner liked rub for a sixteenth at the
-/// longest, and every place two of three listeners named in the others for
-/// three or more.
+/// longest, and every place that two of three readers named in the others rubs
+/// for three or more.
 const MOST_RUBBED: usize = 2;
 
 /// The most of a part's strokes marked harder, or marked softer, in thirds: a
