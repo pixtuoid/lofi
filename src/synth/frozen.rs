@@ -1,8 +1,8 @@
 //! The frozen takes and the fixtures that render them: fingerprint anchors,
 //! whose pins prove the voices and cores `render_lane` shares still render the
 //! ratified sound, but for the voices that replaced a ratified one: the drums'
-//! rows are the kit's, and the night sparkle's the electric piano's, whose other
-//! rows still hold the ratified one's.
+//! rows are the kit's, and the night sparkle's the electric piano's. That piano
+//! plays the other takes too, and still meets the ratified one's pins there.
 
 use super::recipe::Part;
 use super::voices::{chord, ep_note, ep_note_h2};
