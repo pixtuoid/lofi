@@ -33,15 +33,15 @@ dd if=/dev/null of="$4/gen_a_b_c_0.wav" bs=1 count=0 seek="$TAKE_BYTES" 2>/dev/n
 END
 chmod +x target/release/lofi_audition
 """
-# `uv sync`, of a venv whose Python is a judge that says it judges, waits to be
-# let through, then reads both sides
+# `uv sync`, of a venv whose Python is a judge that notes that it judges, waits
+# to be let through, reads both sides, then says JUDGE_SAYS
 UV = """#!/bin/sh
 mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"
 cat >"$UV_PROJECT_ENVIRONMENT/bin/python" <<'END'
 #!/bin/sh
 echo judge >>"$JUDGES"
 until [ -e "$JUDGE_LET" ]; do sleep 0.1; done
-cat "$3/base/COMMIT" "$3/cand/COMMIT" && printf '%s\n' "unpaired: a" "kept: b" "scored c" "group pairs" "DISSENT hiphop: why" "TO-EXPLAIN hiphop: 125 Hz" "verdict: PASS"
+cat "$3/base/COMMIT" "$3/cand/COMMIT" >/dev/null && printf '%s\n' "$JUDGE_SAYS"
 END
 chmod +x "$UV_PROJECT_ENVIRONMENT/bin/python"
 """
@@ -156,7 +156,7 @@ class Judged(Tree):
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.let.touch()
         self.judges = self.root / "judges"
-        self.env |= {"JUDGES": str(self.judges), "JUDGE_LET": str(self.let)}
+        self.env |= {"JUDGES": str(self.judges), "JUDGE_LET": str(self.let), "JUDGE_SAYS": "verdict: PASS"}
 
     def judging(self, out, **env):
         """`ab.sh` over the tree's head, into the OUT `out`."""
@@ -170,10 +170,13 @@ class Judged(Tree):
         self.assertEqual(process.returncode, 0, complaint)
         self.assertIn("verdict: PASS", said)
 
-    def test_what_the_judge_says_is_printed_but_for_each_take_and_the_bands_to_explain(self):
+    def test_all_the_judge_says_is_printed_whole_but_its_takes_and_the_bands_to_explain(self):
+        before = ["unpaired, unscored: a", "kept: b", "a note it gains"]
+        left_out = ["Loading weights:   0%", "scored gen_a_b_c_0.wav", "take dFAD", "a_b_c_0 +0.1", "TO-EXPLAIN a: 125 Hz"]
+        after = ["group pairs", "DISSENT a: why", "FAD calibration, c: " + "a margin, " * 20, "verdict: REGRESSION", "why it fails"]
         self.committed()
-        said, _ = self.judging("out").communicate(timeout=SOON_S)
-        self.assertEqual(said.splitlines()[1:], ["unpaired: a", "kept: b", "group pairs", "DISSENT hiphop: why", "verdict: PASS"])
+        said, _ = self.judging("out", JUDGE_SAYS="\n".join(before + left_out + after)).communicate(timeout=SOON_S)
+        self.assertEqual(said.splitlines()[1:], before + after)
 
     def held_bytes(self):
         """What the takes under the root hold, each file once however many

@@ -388,16 +388,14 @@ class Judging(unittest.TestCase):
         self.run_judge()
         self.assert_said("REPLACED", fails=True)
 
-    def test_the_lines_ab_sh_shows_and_leaves_out_start_as_it_reads_them(self):
+    def test_a_group_that_dissents_is_named_above_the_verdict(self):
         for i in range(MIN_UNTIED):
             for side in ("base", "cand"):
                 shutil.copyfile(self.batch / side / self.NAMES[0], self.batch / side / f"gen_hiphop_busy_hiphop_{i:03}.wav")
         # each hiphop pair worse, and under the guard's margin
         self.pair_fads = (1.0, 1.001)
         self.run_judge()
-        starts = [line.split(" ")[0] for line in self.printed.splitlines()]
-        shown = [starts.index(start) for start in ("group", "DISSENT", "TO-EXPLAIN", "verdict:")]
-        self.assertEqual(shown, sorted(shown))
+        self.assertRegex(self.printed, r"(?s)\nDISSENT hiphop: .*\nverdict: ")
 
     def test_a_pair_is_scored_base_then_cand_each_over_its_own_floor(self):
         self.run_judge()
