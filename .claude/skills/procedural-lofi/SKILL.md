@@ -190,7 +190,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
-| how a written song is struck | `compose::hands`, which plays each part's own numbers (`style.rs`) and names every const it adds to them |
+| how a written song is struck | `compose::hands`, and the generator's own strokes it plays through; a part's numbers: `style.rs` |
 | what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
@@ -202,9 +202,8 @@ a song draws for it.
 ### Judging a change
 
 Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition --
---solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
-scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
-or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
+--solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then judge the change, and
+tighten or ship. `study/ab.sh TREE REFS OUT` judges it, from a clean tree: it renders the judge's batch at
 the merge-base (`git merge-base origin/main HEAD`) and at the committed head, keeps the verdict in OUT, durable and
 outside the repo, and the takes in the take store, which drops the least recently used past its limit
 (`judge/takestore.py`), and `ab_judge.py` gates the pair (its header holds FAD's blind
@@ -212,26 +211,8 @@ spots; `verdict.judged` holds the verdict rule) against REFS, which holds each s
 REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
 `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
 beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
-what the last one did costs a render. A batch made by hand, DIR/base and DIR/cand each with the commit it rendered at in COMMIT, is judged
-the same way:
+what the last one did costs a render. `study/ab.sh TREE REFS OUT BASE CAND`
+judges two commits of your own choosing. To run the judge or its tests by themselves, `$J` is that venv's Python:
 ```bash
 S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
-$J -I $S/scripts/ab_judge.py DIR --refs REFS
-```
-The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the
-judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
-beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
-over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
-judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
-expected, and `agreement` reads each pair's gain alone:
-```bash
-python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
-$J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS
-python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
-```
-`ab.sh`'s batch is `OUT/ab-BASE-CAND`, whose `base` and `cand` are links into the take store. Where a sitting on it
-says that one `is not a directory`, the store has dropped its takes: render them again, at the commit the batch's
-name gives that side:
-```bash
-python3 -I $S/judge/takestore.py run $S/study/render.sh TREE COMMIT judge
 ```
