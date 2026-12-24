@@ -281,7 +281,7 @@ class BeatGrid(unittest.TestCase):
     def test_a_tempo_between_the_frames_beats_are_found_in_is_read_and_a_beat_missed_moves_it_nowhere(self):
         import numpy as np
 
-        # in Beat This!'s fiftieths of a second a gap reads as 120 or 125
+        # in the fiftieths of a second Beat This! finds beats in, a gap reads as 120 or 125
         beats = np.round(np.arange(64) * 60 / 121 * 50) / 50
         for heard in (beats, np.delete(beats, 20)):
             self.assertAlmostEqual(60 / analyze.beat_s(heard), 121, delta=0.2)
