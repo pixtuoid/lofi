@@ -576,14 +576,24 @@ fn key(says: &str) -> Result<(u8, bool), String> {
         Some((tonic, "minor")) => (tonic, true),
         _ => return Err(format!("not a key: {says}")),
     };
-    let (pc, _) = pitch_class(tonic)
-        .filter(|(_, rest)| rest.is_empty())
-        .ok_or_else(|| format!("no such note: {tonic}"))?;
+    let pc = key_note(tonic)?;
     let sharps = sharps(pc, minor);
     Ok((
         pc,
         sharps > MOST_SHARPS || sharps == MOST_SHARPS && tonic.ends_with('b'),
     ))
+}
+
+/// The pitch class of the note `name` names, of no octave.
+///
+/// # Errors
+///
+/// If it names none, or says more.
+pub fn key_note(name: &str) -> Result<u8, String> {
+    pitch_class(name)
+        .filter(|(_, rest)| rest.is_empty())
+        .map(|(pc, _)| pc)
+        .ok_or_else(|| format!("no such note: {name}"))
 }
 
 /// The sharps past which the fewer flats say the same key: as many sharps as

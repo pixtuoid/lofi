@@ -36,7 +36,7 @@ fn main() -> anyhow::Result<()> {
             print!("{}", song.sheet(bars));
         }
         Ask::Notes { file } => print!("{}", lines("", &args.song(file)?.notes())),
-        Ask::Draft { seed } => print!("{}", audition::draft(*seed, args.style)),
+        Ask::Draft { seed, key } => print!("{}", audition::draft(*seed, args.style, *key)),
     }
     Ok(())
 }
@@ -77,7 +77,12 @@ enum Ask {
     Notes { file: PathBuf },
     /// Print the file a writer fills in: a seed's chords and drums, and who
     /// plays when
-    Draft { seed: u64 },
+    Draft {
+        seed: u64,
+        /// Move it whole onto this note, in place of the one the seed draws
+        #[arg(long, value_name = "NOTE", value_parser = audition::key_note)]
+        key: Option<u8>,
+    },
 }
 
 impl Args {
