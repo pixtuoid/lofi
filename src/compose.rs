@@ -317,14 +317,14 @@ impl Score {
     }
 
     /// Display names of the instruments a lead of this score's style can play.
-    pub fn lead_pool_names(&self) -> Vec<&'static str> {
+    pub fn playable_leads(&self) -> Vec<&'static str> {
         (self.style.playing.lead.instruments.iter())
             .map(|&(instrument, _)| instrument.name())
             .collect()
     }
 
     /// Display names of the instruments a comp of this score's style can play.
-    pub fn comp_pool_names(&self) -> Vec<&'static str> {
+    pub fn playable_comps(&self) -> Vec<&'static str> {
         (self.style.playing.every_comp())
             .map(|part| part.instrument.name())
             .collect()
@@ -371,9 +371,9 @@ pub(crate) struct Playing {
     pub(crate) bass_lag: Spread,
 }
 
-/// What a seed draws of a style's song before a note of it is chosen, which a
-/// writer is given as a draft and the desk holds a written song's header to; but
-/// for its instruments, whose weights stand beside them in [`Playing`].
+/// What a seed draws of a style's song before a note of it is chosen, but for its
+/// instruments, whose weights stand beside them in [`Playing`]: a writer is given
+/// it as a draft, and the desk holds a written song's tempo and kit to it.
 pub(crate) struct Writing {
     pub(crate) harmony: HarmonyStyle,
     /// What LOFI-BIBLE's tempo row says the style draws, in beats per minute,

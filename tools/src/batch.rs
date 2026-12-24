@@ -223,7 +223,7 @@ pub struct Batch {
     /// The style each take plays
     #[arg(long, default_value = STYLES[0].0, value_parser = index_in(STYLES.map(|(name, _)| name)))]
     style: usize,
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default in a style with none: {DEFAULT_SEEDS}]"))]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default where seeds pick the takes: {DEFAULT_SEEDS}]"))]
     seeds: Option<u64>,
     /// The first seed, in place of each song written for the style
     #[arg(long, value_name = "SEED")]
@@ -234,7 +234,8 @@ pub struct Batch {
     /// Controls that move as each take plays
     #[arg(long, value_enum, conflicts_with_all = ["style", "tier"])]
     sweep: Option<Sweep>,
-    /// How many songs each take plays [default: the sweep's, or 1]
+    /// How many songs each take plays, more than one in a seed's run [default:
+    /// the sweep's, or 1]
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
     songs: Option<u64>,
     /// A set of takes that picks its own styles, tiers and songs
@@ -803,30 +804,27 @@ mod tests {
         /// Each written style's instruments that fewer of its songs play: whether
         /// a change to one of them alone is better rests on the owner's ear.
         const FEW_SONGS: [(&str, &str); 1] = [("hiphop", "nylon")];
-        /// A part's name, the instrument a score draws for it, and its pool.
+        /// A part's name, the instrument a score plays it on, and each it can be.
         type Part = (
             &'static str,
             fn(&Score) -> &'static str,
             fn(&Score) -> Vec<&'static str>,
         );
         /// The instruments of `part` that fewer than [`JUDGE_MIN_UNTIED`] of
-        /// `takes` play: its pool's too, so one it holds but never draws is short.
-        fn short(takes: &[Take], (_, drawn, pool): Part) -> Vec<&'static str> {
-            let played: Vec<&str> = takes.iter().map(|take| drawn(&take.score())).collect();
-            let all: BTreeSet<&str> = (played.iter().copied())
-                .chain(pool(&takes[0].score()))
-                .collect();
-            (all.into_iter())
+        /// `takes` play: each it can be, so one that none of them plays is short.
+        fn short(takes: &[Take], (_, instrument, playable): Part) -> Vec<&'static str> {
+            let played: Vec<&str> = takes.iter().map(|take| instrument(&take.score())).collect();
+            (playable(&takes[0].score()).into_iter())
                 .filter(|v| played.iter().filter(|&w| w == v).count() < JUDGE_MIN_UNTIED)
                 .collect()
         }
         let parts: [(Part, &[Tier]); 2] = [
             (
-                ("lead", Score::lead_instrument_name, Score::lead_pool_names),
+                ("lead", Score::lead_instrument_name, Score::playable_leads),
                 &[Tier::Empty],
             ),
             (
-                ("comp", Score::comp_instrument_name, Score::comp_pool_names),
+                ("comp", Score::comp_instrument_name, Score::playable_comps),
                 &WORKING_ROOMS,
             ),
         ];

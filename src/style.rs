@@ -179,7 +179,8 @@ pub(crate) static HIPHOP: Style = Style {
         // each span ends where our kit, read as its playlist's tracks are,
         // reads their P25 and P75 (the PR that set the spans holds the
         // measures), but for the hats' band, whose highest draw keeps its
-        // center under the drums' low-pass (`a_hat_sounds_under_the_drums_chain`)
+        // center under the drums' low-pass, as
+        // `a_hat_sounds_under_the_drums_chain` holds the written songs'
         kit: Kit {
             kick_fall: Spread::between(1.06, 1.43),
             snare_fall: Spread::between(0.63, 1.34),

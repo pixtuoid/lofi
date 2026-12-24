@@ -83,7 +83,7 @@ fn runs(controls: Controls) -> Vec<(String, Run)> {
 }
 
 /// What sounds in none of the openings of `runs`: a lane, or an instrument its
-/// lane could have drawn.
+/// lane can play.
 fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
     let opening = |(_, run): &(String, Run)| {
         let (mut music, mut stems) = (perform(run.clone(), controls), Stems::default());
@@ -104,9 +104,9 @@ fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
     let lanes = (Lane::ALL.into_iter())
         .filter(|&lane| heard(lane).is_empty())
         .map(|lane| format!("{lane:?}"));
-    let missing = |lane, drawn: fn(&Score) -> &'static str, pool: Vec<&'static str>| {
+    let missing = |lane, drawn: fn(&Score) -> &'static str, playable: Vec<&'static str>| {
         let drawn: Vec<&str> = heard(lane).into_iter().map(drawn).collect();
-        (pool.into_iter())
+        (playable.into_iter())
             .filter(move |name| !drawn.contains(name))
             .map(move |name| format!("{lane:?} on {name}"))
     };
@@ -115,12 +115,12 @@ fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
         .chain(missing(
             Lane::Sparkle,
             Score::lead_instrument_name,
-            score.lead_pool_names(),
+            score.playable_leads(),
         ))
         .chain(missing(
             Lane::Comp,
             Score::comp_instrument_name,
-            score.comp_pool_names(),
+            score.playable_comps(),
         ))
         .collect()
 }

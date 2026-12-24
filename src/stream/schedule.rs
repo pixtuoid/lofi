@@ -1419,16 +1419,16 @@ mod tests {
         }
     }
 
-    /// Each lane of `seed`'s run from frame 0 to `to`, starting under
-    /// `start` and each of `calls` made once its frame has played, latched as
-    /// a `Performance` latches them; and the schedule it played.
+    /// Each lane of `run` from frame 0 to `to`, starting under `start` and each of
+    /// `calls` made once its frame has played, latched as a `Performance` latches
+    /// them; and the schedule it played.
     fn latched(
-        song: impl Into<Run>,
+        run: impl Into<Run>,
         start: Controls,
         calls: &[(usize, Controls)],
         to: usize,
     ) -> (Schedule, [Vec<f64>; LANES]) {
-        let mut run = Schedule::plain(song, 0, SAMPLE_RATE);
+        let mut schedule = Schedule::plain(run, 0, SAMPLE_RATE);
         let mut lanes: [Vec<f64>; LANES] = Default::default();
         let (mut asked, mut calls, mut at) = (start, calls.iter().peekable(), 0);
         while at < to {
@@ -1439,13 +1439,13 @@ mod tests {
                 calls.next();
             }
             let next_call = calls.peek().map_or(to, |&&(call, _)| call);
-            let n = run.step(asked, (next_call - at).min(to - at));
-            for (lane, sum) in lanes.iter_mut().zip(run.sums()) {
+            let n = schedule.step(asked, (next_call - at).min(to - at));
+            for (lane, sum) in lanes.iter_mut().zip(schedule.sums()) {
                 lane.extend_from_slice(sum);
             }
             at += n;
         }
-        (run, lanes)
+        (schedule, lanes)
     }
 
     fn energy(buf: &[f64]) -> f64 {
@@ -1840,18 +1840,16 @@ mod tests {
     }
 
     #[test]
-    fn a_songs_pad_strikes_a_chord_on_every_bar() {
+    fn a_composed_songs_pad_strikes_a_chord_on_every_bar() {
         let pad = Lane::ALL.iter().position(|&lane| lane == Lane::Pad);
-        for (seed, controls) in [
-            (1, Controls::default()),
-            (2, Controls::default().with_daylight(0.0)),
-        ] {
-            let song = Song::new(seed, 0, controls, SAMPLE_RATE).at_levels(UNITY);
+        let night = Controls::default().with_daylight(0.0);
+        for seed in [1, 2] {
+            let song = Song::new(seed, 0, night, SAMPLE_RATE).at_levels(UNITY);
             // a bar split between chords strikes one inside it too
             let strikes: BTreeSet<usize> = pad
                 .map(|i| song.cues[i].order.iter().map(|cue| cue.at).collect())
                 .unwrap_or_default();
-            for (bar, at) in bar_frames(seed, 0, controls).into_iter().enumerate() {
+            for (bar, at) in bar_frames(seed, 0, night).into_iter().enumerate() {
                 assert!(strikes.contains(&at), "seed {seed}: no chord on bar {bar}");
             }
         }
@@ -2018,7 +2016,8 @@ mod tests {
 
     #[test]
     fn a_muted_note_strikes_nothing_and_its_tail_rings_on() {
-        let (seed, c) = (3, Controls::default());
+        // a composed bass rings over its bar lines, which a written one may not
+        let (seed, c) = (3, Controls::default().with_daylight(0.0));
         let mut whole = plain_song(seed, 0, c, SAMPLE_RATE).at_levels(UNITY);
         let bass = index(Lane::Bass);
         let lines = &whole.window.bars;
@@ -2308,9 +2307,8 @@ mod tests {
     #[test]
     fn the_plate_return_dips_under_a_kick() {
         let sr = SAMPLE_RATE;
-        let seed = 0;
         let play = |levels: [f64; LANES]| {
-            let mut song = plain_song(seed, 0, Controls::default(), sr).at_levels(levels);
+            let mut song = plain_song(written(0), 0, Controls::default(), sr).at_levels(levels);
             let bar = samples_at(song.score.bar_s(), sr);
             let kick = (song.score.kicks())
                 .map(|at| samples_at(at, sr))
