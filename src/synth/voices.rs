@@ -1941,9 +1941,9 @@ mod tests {
     }
 
     /// Every voice that sounds a pitch, each pooled instrument, each style's
-    /// chord, the bass, the nylon guitar, the kick and the snare, peaks at a rate
-    /// above the ratified one where it does at the ratified one, finite at both:
-    /// one that kept counting `SAMPLE_RATE` would sound off its pitch.
+    /// chord, the bass, the kick and the snare, peaks at a rate above the
+    /// ratified one where it does at the ratified one, finite at both: one
+    /// that kept counting `SAMPLE_RATE` would sound off its pitch.
     #[test]
     fn a_voice_at_48_khz_peaks_where_it_does_at_the_ratified_rate() {
         const RATE: u32 = 48_000;
@@ -1969,7 +1969,6 @@ mod tests {
             voices.push((format!("{style:?} chord"), Box::new(render), a4));
         }
         voices.push(("bass".into(), note(bass_note), a4));
-        voices.push(("nylon".into(), note(nylon::note), a4));
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
             ("snare", DrumKind::Snare, (280.0, 340.0)),
