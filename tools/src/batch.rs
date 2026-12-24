@@ -15,7 +15,7 @@ use pixtuoid_lofi::{Controls, Frame, Performance};
 
 /// How busy pixtuoid's office is, which picks the intensity a take plays at.
 #[derive(Clone, Copy, Debug, Default, PartialEq, ValueEnum)]
-pub enum Tier {
+enum Tier {
     /// Nobody at work.
     Empty,
     /// The taste anchor, `demo_2_moderate` in `docs/phase0-ratification.md`.
@@ -198,12 +198,9 @@ const JUDGE_SWEEPS: [Sweep; 2] = [Sweep::Twilight, Sweep::Rain];
 /// and a base and a candidate render differ only by their change.
 const LANE_SEED: u64 = 9;
 
-/// The seeds [`SOLO_SAFE_LUFS`] was measured over, each seed's first song.
-pub const SOLO_SEEDS: Range<u64> = 0..24;
-
 /// The loudest gated level at which every lane's solo take, both styles and
-/// [`SOLO_SEEDS`], keeps its peak under full scale, rounded down:
-/// `lofi_measure --pins` prints it beside this.
+/// the seeds `lofi_measure --pins` reads, keeps its peak under full scale,
+/// rounded down: it prints it beside this.
 pub const SOLO_SAFE_LUFS: f64 = -28.3;
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut

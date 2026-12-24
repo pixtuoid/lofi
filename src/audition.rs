@@ -1,6 +1,6 @@
 //! Score access and per-lane renders for lofi's own tools (`tools/`, `bench/`
-//! and `examples/`) to solo, mute and measure, and the loudness bounds lofi's gates
-//! share. Not a contract: any release may change it.
+//! and `examples/`) to solo, mute and measure. Not a contract: any release may
+//! change it.
 
 use std::collections::VecDeque;
 use std::ops::Range;
@@ -216,13 +216,6 @@ pub const TARGET_LUFS: f64 = -16.0;
 /// The seeds the plate's sends were measured over, each seed's first song.
 const PLATE_SEEDS: Range<u64> = 0..6;
 
-/// How much `lufs` vary: their sample standard deviation, in LU.
-pub fn lufs_sd(lufs: &[f64]) -> f64 {
-    let n = lufs.len() as f64;
-    let mean = lufs.iter().sum::<f64>() / n;
-    (lufs.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -415,12 +408,5 @@ mod tests {
     fn a_median_is_the_middle_value_or_the_middle_twos_mean() {
         assert_eq!(median(vec![4.0, 1.0, 2.0]), 2.0);
         assert_eq!(median(vec![8.0, 1.0, 2.0, 4.0]), 3.0);
-    }
-
-    /// Three readings a unit apart spread by exactly one over n − 1, the
-    /// sample's divisor, where the population's would read √(2/3).
-    #[test]
-    fn lufs_vary_by_their_sample_standard_deviation() {
-        assert_eq!(lufs_sd(&[-23.0, -24.0, -25.0]), 1.0);
     }
 }

@@ -1,10 +1,12 @@
 //! The constants the source pins to a run's measurement, measured again: the
 //! solo's safe level and the plate's sends, each printed beside the value the
-//! source holds. A sound change moves them, each as its own doc says.
+//! source holds. A sound change moves them.
+
+use std::ops::Range;
 
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{self, Lane, STYLES, median};
-use pixtuoid_lofi_tools::batch::{Batch, Engine, SOLO_SAFE_LUFS, SOLO_SEEDS, spelled};
+use pixtuoid_lofi_tools::batch::{Batch, Engine, SOLO_SAFE_LUFS, spelled};
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
 
 use crate::frames_lufs;
@@ -14,6 +16,9 @@ pub(crate) fn print() {
     solo();
     plate();
 }
+
+/// The seeds [`SOLO_SAFE_LUFS`] is read over, each seed's first song.
+const SOLO_SEEDS: Range<u64> = 0..24;
 
 /// [`SOLO_SAFE_LUFS`]: the quietest of every solo take's safe level, both
 /// styles and [`SOLO_SEEDS`], as `lofi_audition --solo` renders them.
