@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use super::{
     BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Swing, chance, kicks, kind,
+    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Stage, Swing, chance, kicks, kind,
 };
 use crate::dsp::NoiseStream;
 
@@ -203,32 +203,36 @@ impl DrumPart {
 }
 
 impl GrooveChances {
-    pub(super) fn groove(&self, rng: &mut NoiseStream) -> Groove {
-        let snares = if chance(rng, self.half_time_p) {
+    /// What `seed`'s drums strike, and the stream each strike goes on drawing
+    /// from.
+    pub(super) fn groove(&self, seed: u64) -> (Groove, NoiseStream) {
+        let mut rng = Stage::Drums.stream(seed);
+        let snares = if chance(&mut rng, self.half_time_p) {
             HALF_TIME
         } else {
             BACKBEAT
         };
         let hats = kind(rng.unit(), self.hat_figures);
-        let hats_over_snare = [0; 2].map(|_| HAT_OVER_SNARE.draw(rng));
-        let swing = if chance(rng, self.swung_p) {
-            Swing::Eighths(SWUNG.draw(rng))
+        let hats_over_snare = [0; 2].map(|_| HAT_OVER_SNARE.draw(&mut rng));
+        let swing = if chance(&mut rng, self.swung_p) {
+            Swing::Eighths(SWUNG.draw(&mut rng))
         } else {
             Swing::Straight
         };
-        Groove {
+        let groove = Groove {
             snares,
             hats,
             open_hat: (0..SIXTEENTHS_PER_BAR)
                 .rfind(|&step| hats.strikes(step))
-                .filter(|_| chance(rng, self.open_hat_p)),
+                .filter(|_| chance(&mut rng, self.open_hat_p)),
             touch: Touch {
                 hats_over_snare,
                 swing,
-                kick_lag: KICK_LAG.draw(rng),
+                kick_lag: KICK_LAG.draw(&mut rng),
             },
-            kicks: self.kick_figures(rng, snares),
-        }
+            kicks: self.kick_figures(&mut rng, snares),
+        };
+        (groove, rng)
     }
 
     /// A statement's kicks: a first bar, the second varied from it, the first
@@ -304,8 +308,7 @@ impl Groove {
 #[cfg(test)]
 mod tests {
     use super::super::{
-        BEATS_PER_BAR, Drawn, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, STATEMENT_BARS, Stage,
-        Swing,
+        BEATS_PER_BAR, Drawn, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, STATEMENT_BARS, Swing,
     };
     use super::{
         BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTH_BEATS,
@@ -336,8 +339,8 @@ mod tests {
     fn drums(style: &Style, seed: u64) -> Drums {
         let writing = style.writing().expect("a seed draws the style's drums");
         let beat_s = 60.0 / Drawn::of(writing, &style.playing, seed).bpm;
-        let rng = &mut Stage::Drums.stream(seed);
-        let hits = (writing.drums.groove(rng)).lay(rng, &style.playing.drums, beat_s);
+        let (groove, mut rng) = writing.drums.groove(seed);
+        let hits = groove.lay(&mut rng, &style.playing.drums, beat_s);
         Drums { hits, beat_s }
     }
 
@@ -409,8 +412,7 @@ mod tests {
         for (style, writing) in drawn_styles() {
             let bpm = style.playing.bpm;
             for seed in 0..SONGS {
-                let mut rng = NoiseStream::new(seed);
-                let groove = writing.drums.groove(&mut rng);
+                let (groove, mut rng) = writing.drums.groove(seed);
                 let struck: Vec<usize> = (0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR)
                     .filter(|step| {
                         let bar = step / SIXTEENTHS_PER_BAR;
@@ -681,7 +683,7 @@ mod tests {
         ] {
             let writing = style.writing().expect("a seed draws the style's drums");
             let grooves: Vec<Groove> = (0..SONGS)
-                .map(|seed| writing.drums.groove(&mut NoiseStream::new(seed)))
+                .map(|seed| writing.drums.groove(seed).0)
                 .collect();
             for (step, n) in tracks.into_iter().enumerate() {
                 if step == 0 || BACKBEAT.contains(&step) {

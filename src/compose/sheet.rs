@@ -5,21 +5,36 @@ use std::array;
 use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
-use super::desk::{bar_of, bars_named};
-use super::song::{WrittenChord, WrittenPart, WrittenSong, note_name, symbol};
+use super::desk::bars_named;
+use super::song::{MOST_LEAN, WrittenChord, WrittenPart, WrittenSong, bar_of, note_name, symbol};
 use super::{DrumKind, Edge, SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT};
 
 /// What a [`sheet`](WrittenSong::sheet)'s marks say.
-const LEGEND: &str = "\
+fn legend() -> String {
+    let [softest, hardest] = [-MOST_LEAN, MOST_LEAN].map(touch);
+    let drums = [
+        DrumKind::Kick,
+        DrumKind::Snare,
+        DrumKind::Hat,
+        DrumKind::OpenHat,
+    ];
+    let [kick, snare, hat, open] = drums.map(letter);
+    format!(
+        "\
 A bar's chords stand beside its number, each after the sixteenth it starts on, and in the pad's row \
 the notes it holds through each, | dividing the chords.
 In the rows under it a column is a sixteenth, | divides the beats. A note's name stands where it \
-starts, with its touch from :1 (softest) to :5 (hardest); / joins notes struck together.
-- is a note still held, . is silence. A part with no row is silent for that bar. K kick, S snare, \
-x hat, o open hat.";
+starts, with its touch from :{softest} (softest) to :{hardest} (hardest); / joins notes \
+struck together.
+- is a note still held, . is silence. A part with no row is silent for that bar. {kick} kick, \
+{snare} snare, {hat} hat, {open} open hat."
+    )
+}
 
-/// A sheet's touch for a stroke with no mark, each mark a step over or under it.
-const MIDDLE_TOUCH: i8 = 3;
+/// A stroke's `lean` as a sheet says it, counted from 1.
+fn touch(lean: i8) -> i8 {
+    lean + MOST_LEAN + 1
+}
 
 /// The bars in a row a part strikes nothing in before a sheet says it rests,
 /// where it plays before and after them: a statement, which it may leave to
@@ -82,7 +97,7 @@ impl WrittenSong {
             self.bars()
         );
         let head = [&[song, String::new(), "FORM".into()][..], &self.cast()].concat();
-        let grid = ["", "GRID", LEGEND].map(str::to_owned);
+        let grid = ["".into(), "GRID".into(), legend()];
         let bars = bars.flat_map(|bar| self.bar_drawn(bar));
         let lines: Vec<String> = head.into_iter().chain(grid).chain(bars).collect();
         lines.join("\n") + "\n"
@@ -195,7 +210,7 @@ impl WrittenSong {
                 let step = first + step;
                 let struck = self.strokes(part).iter().filter(|s| s.step == step);
                 let struck: Vec<String> = struck
-                    .map(|s| format!("{}:{}", self.names(&s.notes), s.lean + MIDDLE_TOUCH))
+                    .map(|s| format!("{}:{}", self.names(&s.notes), touch(s.lean)))
                     .collect();
                 let held = || heard.iter().any(|note| note.steps.contains(&step));
                 match struck.is_empty() {
@@ -282,10 +297,17 @@ mod tests {
     fn a_sheet_draws_each_bar_on_its_sixteenths() {
         let drawn = sheet(&song(&[]), 3..=4);
         let grid = drawn.iter().skip_while(|line| *line != "GRID");
-        let grid: Vec<&String> = grid.skip(1 + LEGEND.lines().count()).collect();
+        let grid: Vec<&String> = grid.skip(1).collect();
         assert_eq!(
             grid,
             [
+                "A bar's chords stand beside its number, each after the sixteenth it starts on, and \
+                 in the pad's row the notes it holds through each, | dividing the chords.",
+                "In the rows under it a column is a sixteenth, | divides the beats. A note's name \
+                 stands where it starts, with its touch from :1 (softest) to :5 (hardest); / joins \
+                 notes struck together.",
+                "- is a note still held, . is silence. A part with no row is silent for that bar. K \
+                 kick, S snare, x hat, o open hat.",
                 "",
                 "bar 3   0 F#m | 8 Dmaj7",
                 "  pad    C#3/F#3/A3 | D3/F#3/A3/C#4",
