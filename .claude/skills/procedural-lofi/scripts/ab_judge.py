@@ -108,11 +108,6 @@ FULL_SCALE_STEPS = 1 << 15
 # this many steps (the commit that set it measures it)
 ROUNDING_STEPS = 2
 
-# reference tracks left out of the frames a take is read against, so their own
-# per-song FAD shows what real lofi scores (opinion): those of the lowest
-# sha256s, a choice no manifest order moves
-HOLDOUT = 12
-
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
 # a batch's takes arrive at
 SMOKE_RATE = 44100
@@ -222,9 +217,15 @@ class Fad:
         with locked(lock_file(caches, self.manifest_sha)):
             self.lufs = self.level(tracks, takes_lufs, caches)
             frames = self.corpus(tracks, caches)
-        held = [path.name for path, _ in sorted(tracks, key=lambda t: t[1])[:HOLDOUT]]
-        self.distance = against(np.concatenate([f for track, f in frames.items() if track not in held]))
-        self.calibration = {track: self.distance(frames[track]) for track in sorted(held)}
+        self.distance = against(np.concatenate(list(frames.values())))
+        # what a real track of the style scores, for `verdict.margin`: each read
+        # against all the others, as near as a corpus without it comes to the one
+        # a take is read against
+        # (https://scikit-learn.org/stable/modules/cross_validation.html, "Leave One Out")
+        self.calibration = {
+            track: against(np.concatenate([f for other, f in frames.items() if other != track]))(own)
+            for track, own in frames.items()
+        }
 
     def level(self, tracks, takes_lufs, caches):
         """The one level every input is heard at: the takes', unless a
@@ -388,9 +389,9 @@ def record_of(args, takes, sides):
     ]
     record = {"floor_re_take_db": FLOOR_RE_TAKE_DB, **seat}
     corpora = seat.get("corpora", {})
-    held = {style: list(corpus["fad_calibration"].values()) for style, corpus in corpora.items()}
+    calibration = {style: list(corpus["fad_calibration"].values()) for style, corpus in corpora.items()}
 
-    result = judged(pairs, held, replaced(takes))
+    result = judged(pairs, calibration, replaced(takes))
     verdict = {}
     for group, g in result["groups"].items():
         v = {
@@ -460,10 +461,10 @@ def record_of(args, takes, sides):
         table.append(f"DISSENT {group}: {DISSENT}")
     if scored:
         table.append(f"alpha {result['alpha']:.4g} a test, so one needs {result['min_untied']} untied pairs to ever reject\n")
-    for style, fads in held.items():
+    for style, fads in calibration.items():
         mine = [p for p in pairs if p["style"] == style and "gain" in p]
         table.append(
-            f"FAD calibration, {style}: {len(fads)} held-out references, median {np.median(fads):.4f}"
+            f"FAD calibration, {style}: {len(fads)} references, each from the others, median {np.median(fads):.4f}"
             f" ({min(fads):.4f}..{max(fads):.4f}), so its guard's margin is {result['margin'][style]:.4f};"
             f" takes: base median {np.median([p['base']['fad'] for p in mine]):.4f},"
             f" cand median {np.median([p['cand']['fad'] for p in mine]):.4f}"

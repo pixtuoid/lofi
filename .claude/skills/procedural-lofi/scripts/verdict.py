@@ -8,7 +8,7 @@ from statistics import stdev
 # the verdict's significance over every test it gates on (opinion)
 ALPHA = 0.05
 
-# the guard's margin, in the held-out references' standard deviation: Cohen's
+# the guard's margin, in the standard deviation of a corpus's own FADs: Cohen's
 # "small" effect, `0.2 <= d < 0.5 - Small` (`interpret_cohens_d`'s "cohen1988"
 # rules, https://www.rdocumentation.org/packages/effectsize/versions/0.7.0/topics/interpret_cohens_d),
 # so a move the corpus's own spread dwarfs leaves no genre (opinion)
@@ -63,10 +63,11 @@ def sign_test(gains, alpha):
     }
 
 
-def margin(held):
+def margin(fads):
     """How far a take may move from its corpus before the guard counts it:
-    `SMALL_EFFECT` of the spread that corpus's held-out references' own FADs show."""
-    return SMALL_EFFECT * stdev(held)
+    `SMALL_EFFECT` of the spread of `fads`, each of the corpus's own tracks'
+    from the others."""
+    return SMALL_EFFECT * stdev(fads)
 
 
 def grouped(pairs):
@@ -84,12 +85,12 @@ def grouped(pairs):
     }
 
 
-def judged(pairs, held, replaced):
+def judged(pairs, calibration, replaced):
     """The verdict on `pairs`, each a dict of its `group`, its `style`, whether
     its takes are `identical` and, if the judge scored it, its `gain`, its fall
-    in per-song FAD to its style's corpus; `held` each style's held-out
-    references' FADs; `replaced` whether cand plays takes in place of base's
-    (`validate_batch.replaced`). A pair is read in its own style's units, since
+    in per-song FAD to its style's corpus; `calibration` each style's
+    references' FADs, each from the others; `replaced` whether cand plays takes
+    in place of base's (`validate_batch.replaced`). A pair is read in its own style's units, since
     each style is judged against its own corpus.
 
     Each group with a scored pair gets the `guard`'s sign test, at ALPHA
@@ -108,9 +109,8 @@ def judged(pairs, held, replaced):
     gating = [g for g in groups if g != "all"]
     tests = sum(bool(groups[g]["scored"]) for g in gating)
     alpha = ALPHA / tests if tests else ALPHA
-    # only the styles a scored pair plays have held-out FADs: no other
-    # loaded its corpus
-    within = {style: margin(fads) for style, fads in held.items()}
+    # only the styles a scored pair plays are in it: no other loaded its corpus
+    within = {style: margin(fads) for style, fads in calibration.items()}
     for group in groups.values():
         if not group["scored"]:
             group["verdict"] = "UNHEARD" if group["unheard"] else "UNCHANGED"

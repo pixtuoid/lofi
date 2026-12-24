@@ -124,7 +124,6 @@ class Corpus(unittest.TestCase):
 
     # under every track, so it is the level each is heard at
     LUFS = -40.0
-    HELD = 2
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -140,7 +139,6 @@ class Corpus(unittest.TestCase):
             sf.write(path, np.full((SR, 2), self.height(i)) * np.sign(take(1)), SR, subtype="FLOAT")
             tracks.append({"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
         (self.refs / "manifest.json").write_text(json.dumps({"tracks": tracks}))
-        self.shas = {track["file"]: track["sha256"] for track in tracks}
         self.sha = hashlib.sha256((self.refs / "manifest.json").read_bytes()).hexdigest()
         self.probe = rng.standard_normal((9, 3)).astype(np.float32)
         self.heard = 0
@@ -160,18 +158,19 @@ class Corpus(unittest.TestCase):
             mock.patch("ab_judge.clap"),
             mock.patch.dict("corpus.MANIFESTS", {"hiphop": self.sha}),
             mock.patch("ab_judge.heard", side_effect=self.hear),
-            mock.patch("ab_judge.HOLDOUT", self.HELD),
         ):
             return Fad(self.refs, self.LUFS, self.caches)
 
-    def test_the_tracks_of_the_lowest_sha256s_are_held_out_and_read_against_the_rest_as_a_take_is(self):
+    def test_a_take_is_read_against_every_track_and_a_track_against_all_the_others(self):
         fad = self.fad()
-        lowest = sorted(self.shas, key=self.shas.get)[: self.HELD]
-        rest = against(np.concatenate([f for i, f in enumerate(self.frames) if f"{i}.wav" not in lowest]))
-        self.assertAlmostEqual(fad.distance(self.probe), rest(self.probe), places=5)
-        self.assertEqual(list(fad.calibration), sorted(lowest))
-        for track, distance in fad.calibration.items():
-            self.assertAlmostEqual(distance, rest(self.frames[int(track[0])]), places=5, msg=track)
+        self.assertAlmostEqual(fad.distance(self.probe), against(np.concatenate(self.frames))(self.probe), places=5)
+        want = {
+            f"{i}.wav": against(np.concatenate(self.frames[:i] + self.frames[i + 1 :]))(frames)
+            for i, frames in enumerate(self.frames)
+        }
+        self.assertEqual(fad.calibration.keys(), want.keys())
+        for track, distance in want.items():
+            self.assertAlmostEqual(fad.calibration[track], distance, places=5, msg=track)
 
     def test_a_judge_waits_for_another_building_its_corpus_then_reads_what_it_kept(self):
         other = self.fad()
