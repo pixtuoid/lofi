@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::ops::{Range, RangeInclusive};
+use std::ops::Range;
 use std::str::FromStr;
 
 use super::drums::{KICK_LAG, STRAIGHT, SWUNG, Touch};
@@ -34,12 +34,12 @@ pub struct WrittenSong {
     pub(super) bpm: f32,
     pub(super) chords: Vec<WrittenChord>,
     pub(super) lead_instrument: Instrument,
-    pub(super) lead: Vec<Stroke>,
+    pub(super) lead: Vec<WrittenStroke>,
     /// Its comps' parts, at each [`Chair`]'s index: the first's again for a
     /// song that names one.
     pub(super) comp_parts: [CompPart; Chair::ALL.len()],
-    pub(super) comps: [Vec<Stroke>; Chair::ALL.len()],
-    pub(super) bass: Vec<Stroke>,
+    pub(super) comps: [Vec<WrittenStroke>; Chair::ALL.len()],
+    pub(super) bass: Vec<WrittenStroke>,
     /// The 16ths of the song its drums strike.
     pub(super) hits: Vec<(usize, DrumKind)>,
     pub(super) touch: Touch,
@@ -57,14 +57,14 @@ pub(super) struct WrittenChord {
 
 /// One stroke, a drum's with no notes and a chord's with the pad's.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Stroke {
+pub(super) struct WrittenStroke {
     /// The 16th it falls on.
     pub(super) step: usize,
-    /// The way it strums, or none where its notes are struck at once.
+    /// The way it strums, or none where it doesn't.
     pub(super) way: Option<Way>,
     /// How far over or under its part's middle strength, from -2 to 2.
     pub(super) lean: i8,
-    /// The 16ths it is held, or none where its instrument says.
+    /// The 16ths it is held, or none where its part says.
     pub(super) held: Option<usize>,
     /// Its notes, lowest first.
     pub(super) notes: Vec<u8>,
@@ -144,13 +144,13 @@ impl Part {
     }
 
     /// What a bar of the part writes in `text`, in the order struck.
-    fn bar(self, text: &str) -> Result<Vec<Stroke>, String> {
-        let mut strokes: Vec<Stroke> = match self {
+    fn bar(self, text: &str) -> Result<Vec<WrittenStroke>, String> {
+        let mut strokes: Vec<WrittenStroke> = match self {
             Self::Kick | Self::Snare | Self::Hat | Self::Open => (text.split_whitespace())
                 .map(|step| {
-                    Ok(Stroke {
+                    Ok(WrittenStroke {
                         step: sixteenth(step)?,
-                        ..Stroke::default()
+                        ..WrittenStroke::default()
                     })
                 })
                 .collect::<Result<_, String>>()?,
@@ -221,7 +221,7 @@ struct Page<'t> {
     /// What the header says of each word, and on which line.
     words: BTreeMap<&'t str, (usize, &'t str)>,
     /// What each part strikes in each bar, counted from 1, and on which line.
-    bars: BTreeMap<(Part, usize), (usize, Vec<Stroke>)>,
+    bars: BTreeMap<(Part, usize), (usize, Vec<WrittenStroke>)>,
     faults: Vec<Fault>,
 }
 
@@ -299,7 +299,7 @@ impl<'t> Page<'t> {
         n: usize,
         part: Part,
         bar: usize,
-        strokes: Vec<Stroke>,
+        strokes: Vec<WrittenStroke>,
     ) -> Result<(), String> {
         if bar == 0 {
             return Err("no bar 0".into());
@@ -335,9 +335,10 @@ impl<'t> Page<'t> {
     fn song(&mut self, style: &'static Style) -> Option<WrittenSong> {
         let writing = &style.writing;
         let tonic_pc = self.word("key", key);
-        let bpm = self.word("tempo", |says| match number::<u16>(says)? {
-            0 => Err("a tempo of 0".into()),
-            bpm => Ok(f32::from(bpm)),
+        // over the tempos, the swings and the lags a style's songs draw, a kick is
+        // read on its own 16th and the bass struck with it (`kicks_by_step`)
+        let bpm = self.word("tempo", |says| {
+            within(says, 1.0, writing.bpm.base, writing.bpm.hi())
         });
         let swing = self.word("swing", |says| {
             within(says, HUNDREDTHS, STRAIGHT, SWUNG.hi())
@@ -372,12 +373,6 @@ impl<'t> Page<'t> {
         let intro = self.word("intro", end);
         let outro = self.word("outro", end);
         let bars = self.word("bars", number::<usize>);
-        let in_song = |bar: usize| match bars {
-            Some(bars) if !(1..=bars).contains(&bar) => {
-                Err(format!("no bar {bar} in a song of {bars}"))
-            }
-            _ => Ok(bar),
-        };
         // the body's bars but its last: a dip opens into the bar after it, and an
         // outro's filter shuts from its own first
         let mut dips = None;
@@ -401,13 +396,14 @@ impl<'t> Page<'t> {
             }
             Ok(bar)
         });
-        if self.faults.is_empty() {
-            self.misfits([first, second], &in_song);
-        }
         if !self.faults.is_empty() {
             return None;
         }
         let (bars, first) = (bars?, first?);
+        self.misfits(first, second, bars);
+        if !self.faults.is_empty() {
+            return None;
+        }
         let snare = writing.drums.snare_gain;
         Some(WrittenSong {
             style,
@@ -442,12 +438,12 @@ impl<'t> Page<'t> {
     }
 
     /// `part`'s strokes in the song, each on its 16th of it.
-    fn strokes(&self, part: Part) -> impl Iterator<Item = Stroke> {
+    fn strokes(&self, part: Part) -> impl Iterator<Item = WrittenStroke> {
         (self.bars.iter())
             .filter(move |((p, _), _)| *p == part)
             .flat_map(|((_, bar), (_, strokes))| {
                 let line = (bar - 1) * SIXTEENTHS_PER_BAR;
-                strokes.iter().map(move |stroke| Stroke {
+                strokes.iter().map(move |stroke| WrittenStroke {
                     step: line + stroke.step,
                     ..stroke.clone()
                 })
@@ -457,7 +453,7 @@ impl<'t> Page<'t> {
     /// The song's chords, each until the next or its bar's end.
     fn chords(&self) -> Vec<WrittenChord> {
         let mut chords: Vec<WrittenChord> = Vec::new();
-        for Stroke { step, notes, .. } in self.strokes(Part::Pad) {
+        for WrittenStroke { step, notes, .. } in self.strokes(Part::Pad) {
             if let Some(last) = chords.last_mut() {
                 last.steps.end = last.steps.end.min(step);
             }
@@ -490,15 +486,15 @@ impl<'t> Page<'t> {
     }
 
     /// Finds what of a page whose every line reads doesn't fit the rest of it.
-    fn misfits(
-        &mut self,
-        comps: [Option<CompPart>; 2],
-        in_song: &dyn Fn(usize) -> Result<usize, String>,
-    ) {
+    fn misfits(&mut self, first: CompPart, second: Option<CompPart>, bars: usize) {
         let chords = self.chords();
         let mut misfits: Vec<(usize, String)> = Vec::new();
         for (&(part, bar), (line, strokes)) in &self.bars {
-            let fits = in_song(bar).and_then(|_| match part {
+            if bar > bars {
+                misfits.push((*line, format!("no bar {bar} in a song of {bars}")));
+                continue;
+            }
+            let fits = match part {
                 Part::Open => {
                     let hats = self.bars.get(&(Part::Hat, bar)).map(|(_, hats)| hats);
                     let struck = |step| hats.is_some_and(|h| h.iter().any(|h| h.step == step));
@@ -516,17 +512,17 @@ impl<'t> Page<'t> {
                     }
                 }
                 Part::Pad | Part::Kick | Part::Snare | Part::Hat => Ok(()),
-            });
+            };
             let fits = fits.and_then(|()| {
                 let on = match part {
-                    Part::Comp => comps[0],
+                    Part::Comp => first,
                     Part::Comp2 if self.bars.contains_key(&(Part::Comp, bar)) => {
                         return Err(format!("the comp plays bar {bar} too"));
                     }
-                    Part::Comp2 => Some(comps[1].ok_or("a comp2 with no instrument")?),
+                    Part::Comp2 => second.ok_or("a comp2 with no instrument")?,
                     _ => return Ok(()),
                 };
-                let strung = matches!(on, Some(CompPart::Guitar(_)));
+                let strung = matches!(on, CompPart::Guitar(_));
                 match strokes.iter().find(|stroke| stroke.way.is_some()) {
                     Some(strum) if !strung => Err(no_strings(strum.step)),
                     _ => Ok(()),
@@ -679,13 +675,13 @@ fn pitch_class(name: &str) -> Option<(i16, &str)> {
 /// A note's MIDI number, middle C's `C4` 60.
 fn note(name: &str) -> Result<u8, String> {
     const LOWEST_OCTAVE: i16 = -1;
-    const OCTAVES: RangeInclusive<i16> = LOWEST_OCTAVE..=9;
+    const HIGHEST: u8 = 127;
     pitch_class(name)
         .and_then(|(pc, octave)| {
-            let octave = (octave.parse().ok()).filter(|octave| OCTAVES.contains(octave))?;
+            let octave = i16::from(octave.parse::<i8>().ok()?);
             u8::try_from((octave - LOWEST_OCTAVE) * i16::from(OCTAVE) + pc).ok()
         })
-        .filter(|midi| (0..=127).contains(midi))
+        .filter(|&midi| midi <= HIGHEST)
         .ok_or_else(|| format!("no such note: {name}"))
 }
 
@@ -701,22 +697,22 @@ const QUALITIES: [&str; 5] = ["", "m", "7", "maj7", "m7"];
 
 /// `STEP NAME NOTES`: a chord from its 16th on, with the notes the pad holds,
 /// or none where the pad is silent under it.
-fn chord(text: &str) -> Result<Stroke, String> {
+fn chord(text: &str) -> Result<WrittenStroke, String> {
     let mut words = text.split_whitespace();
     let step = sixteenth(words.next().unwrap_or_default())?;
     let name = words.next().unwrap_or_default();
     if !pitch_class(name).is_some_and(|(_, quality)| QUALITIES.contains(&quality)) {
         return Err(format!("no such chord: {name}"));
     }
-    Ok(Stroke {
+    Ok(WrittenStroke {
         step,
         notes: notes(words)?,
-        ..Stroke::default()
+        ..WrittenStroke::default()
     })
 }
 
 /// `STEP[WAY][LEAN][:HELD] NOTES`.
-fn stroke(text: &str) -> Result<Stroke, String> {
+fn stroke(text: &str) -> Result<WrittenStroke, String> {
     let mut words = text.split_whitespace();
     let how = words.next().unwrap_or_default();
     let not_one = || format!("not a stroke: {how}");
@@ -749,7 +745,7 @@ fn stroke(text: &str) -> Result<Stroke, String> {
     if notes.is_empty() {
         return Err(format!("no note on {step}"));
     }
-    Ok(Stroke {
+    Ok(WrittenStroke {
         step,
         way,
         lean,
@@ -880,7 +876,7 @@ bass 4-10 = 3
                 chord(16..32, &[52, 56, 59]),
             ]
         );
-        let stroke = |step, way, lean, held, notes: &[u8]| Stroke {
+        let stroke = |step, way, lean, held, notes: &[u8]| WrittenStroke {
             step,
             way,
             lean,
@@ -953,7 +949,7 @@ bass 4-10 = 3
     fn each_fault_names_its_line() {
         for (from, to, fault) in [
             ("tempo 80\n", "", "no `tempo`"),
-            ("tempo 80", "tempo 0", "line 3: a tempo of 0"),
+            ("tempo 80", "tempo 180", "line 3: 180 is not from 62 to 85"),
             ("tempo 80", "tempo fast", "line 3: not a number: fast"),
             (
                 "tempo 80",

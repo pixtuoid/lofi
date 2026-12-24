@@ -5,17 +5,17 @@
 use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, velocity};
 use super::drums::{WOBBLE, kicks_by_step};
 use super::guitar::strum;
-use super::song::{Stroke, WrittenSong};
+use super::song::{WrittenSong, WrittenStroke};
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompPart, DrumKind, HAND_ACCENT, HeldChord, Hit,
     LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
-    hold_until_restruck, rolled, swung,
+    hold_until_restruck, rolled, swung_at,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
-/// A comp's stroke after its chord's first, under that one's velocity: the
-/// first says the chord, and an answer to the lead struck as hard stands over
-/// the mix where the lead rests (opinion).
+/// A comp's stroke off its chord's first 16th, under the velocity of one on it:
+/// that one says the chord, and an answer to the lead struck as hard stands
+/// over the mix where the lead rests (opinion).
 const ANSWER_SOFTER: f32 = 0.8;
 
 /// A velocity of `spread` by a stroke's `lean`, -2 to 2: evenly from its softest
@@ -84,9 +84,9 @@ impl WrittenSong {
     fn lead(&self, seed: u64, beat_s: f32) -> Vec<Note> {
         let lead = &self.style.writing.lead;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
-        let sung = |stroke: &Stroke| {
+        let sung = |stroke: &WrittenStroke| {
             let rng = &mut Hand::Lead.stream(seed, stroke.step);
-            let at = LEAD_LAG.after(swung(stroke.step, SWING_COMP, beat_s), rng);
+            let at = LEAD_LAG.after(swung_at(stroke.step, SWING_COMP, beat_s), rng);
             let vel = leant(lead.velocity, PEAK_ACCENT, stroke.lean) * HAND_ACCENT.draw(rng);
             let dur = (stroke.held).map_or(lead.dur, |held| held as f32 * sixteenth);
             let notes = stroke.notes.clone().into_iter();
@@ -109,7 +109,7 @@ impl WrittenSong {
             let mut holds: Vec<Option<f32>> = Vec::new();
             for stroke in strokes.iter().filter(|s| chord.steps.contains(&s.step)) {
                 let rng = &mut hand.stream(seed, stroke.step);
-                let at = COMP_LAG.after(swung(stroke.step, SWING_COMP, beat_s), rng);
+                let at = COMP_LAG.after(swung_at(stroke.step, SWING_COMP, beat_s), rng);
                 let first = stroke.step == chord.steps.start;
                 let softer = if first { 1.0 } else { ANSWER_SOFTER };
                 let vel = leant(part.velocity(), 0.0, stroke.lean) * softer;
@@ -197,7 +197,7 @@ mod tests {
     const SEEDS: std::ops::Range<u64> = 0..16;
     const SLACK_S: f32 = 1e-4;
 
-    /// A performance of the test song, and its sixteenth in seconds.
+    /// The test song and its score, and a sixteenth of it in seconds.
     fn played(seed: u64) -> (WrittenSong, Score, f32) {
         let song = read(SONG);
         let score = song.strike(seed);
@@ -241,7 +241,7 @@ mod tests {
             let (song, score, sixteenth) = played(seed);
             assert_eq!(score.sparkle.len(), song.lead.len());
             for (stroke, note) in song.lead.iter().zip(&score.sparkle) {
-                let on = swung(stroke.step, SWING_COMP, score.beat_s());
+                let on = swung_at(stroke.step, SWING_COMP, score.beat_s());
                 assert!(lags(note.at, on, LEAD_LAG), "{stroke:?}: {note:?}");
                 assert_eq!([note.midi], stroke.notes[..]);
                 let held = stroke.held.map(|held| held as f32 * sixteenth);
@@ -417,17 +417,17 @@ mod tests {
     }
 
     #[test]
-    fn a_performance_is_its_seeds() {
+    fn a_song_is_struck_by_its_seed() {
         let song = read(SONG);
         assert_eq!(song.strike(1), song.strike(1));
         assert_ne!(song.strike(1).sparkle, song.strike(2).sparkle);
     }
 
-    /// The one performance pinned: a change to the hands moves it.
+    /// The one score of a written song pinned: a change to the hands moves it.
     #[test]
     fn the_test_song_is_struck_as_it_was() {
-        assert_golden(words(&read(SONG).strike(0)), PERFORMED_GOLDEN);
+        assert_golden(words(&read(SONG).strike(0)), STRUCK_GOLDEN);
     }
 
-    const PERFORMED_GOLDEN: u64 = 0x9e9e_b7bc_df85_59df;
+    const STRUCK_GOLDEN: u64 = 0x9e9e_b7bc_df85_59df;
 }
