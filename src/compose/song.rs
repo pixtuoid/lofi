@@ -186,7 +186,7 @@ impl WrittenSong {
         {
             for (i, stroke) in strokes.iter().enumerate() {
                 let step = stroke.step;
-                let bar_ends = (step / SIXTEENTHS_PER_BAR + 1) * SIXTEENTHS_PER_BAR;
+                let bar_ends = bar_of(step) * SIXTEENTHS_PER_BAR;
                 let rings = stroke.held.is_none() && comp.dur().is_none();
                 let chord_ends = chord_ends(step).filter(|_| rings);
                 let chord_s = chord_ends.map(|end| after_s(step, end));
@@ -342,8 +342,8 @@ const WORDS: [&str; 13] = [
     // beats a minute
     "tempo",
     // the drums': `none`, or the note whose pairs swing and the percent of a
-    // pair its first takes, `8th 57` or `16th 56.5`; the lead and the comps swing
-    // by [`SWING_COMP`](super::SWING_COMP) whatever it says
+    // pair its first takes, to a tenth, `8th 57` or `16th 56.5`; the lead and the
+    // comps swing by [`SWING_COMP`](super::SWING_COMP) whatever it says
     "swing",
     // each an instrument of its style's pool
     "lead",
@@ -620,7 +620,7 @@ impl<'t> Page<'t> {
             if let Some(last) = chords.last_mut() {
                 last.steps.end = last.steps.end.min(step);
             }
-            let end = (step / SIXTEENTHS_PER_BAR + 1) * SIXTEENTHS_PER_BAR;
+            let end = bar_of(step) * SIXTEENTHS_PER_BAR;
             let steps = step..end;
             chords.extend(name.map(|name| WrittenChord { steps, name, notes }));
         }

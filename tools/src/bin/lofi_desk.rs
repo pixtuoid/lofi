@@ -219,10 +219,15 @@ mod tests {
     }
 
     #[test]
-    fn a_sheet_has_no_bar_the_song_lacks() {
+    fn a_sheet_is_of_the_bars_named_or_every_one() {
         let file = written("sheet", TEXT);
+        let (whole, ends_well) = asked(&["sheet", &file]);
+        let head = "80 bpm, 4/4, key of C major, 2 bars. Lead: kalimba. Comp: guitar.\n";
+        assert!(ends_well && whole.starts_with(head), "{whole}");
+        assert!(whole.contains("\nbar 1 ") && whole.contains("\nbar 2 "));
         let sheet = |bars| asked(&["sheet", &file, bars]);
         assert!(sheet("1").0.contains("\nbar 1 ") && sheet("1").1);
+        assert!(!sheet("1").0.contains("\nbar 2 "));
         assert!(!sheet("0").1 && !sheet("0-1").1 && !sheet("1-3").1);
         fs::remove_file(&file).expect("the song is removed");
     }

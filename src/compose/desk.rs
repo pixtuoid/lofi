@@ -343,7 +343,7 @@ impl WrittenSong {
                 }
                 let start = second.steps.start;
                 let together = first.steps.end.min(second.steps.end) - start;
-                let before = start / SIXTEENTHS_PER_BAR - first.steps.start / SIXTEENTHS_PER_BAR;
+                let before = bar_of(start) - bar_of(first.steps.start);
                 let before = match before {
                     0 => String::new(),
                     1 => " the bar before".into(),

@@ -260,6 +260,11 @@ mod tests {
             sheet(&song(&[]), 1..=1)[0],
             "80 bpm, 4/4, key of F# minor, 12 bars. Lead: kalimba. Comp: guitar. Comp2: piano."
         );
+        // an intro as loud and as open as the body
+        assert_eq!(
+            form(&[("intro 2 filter", "intro 2")])[0],
+            "  bars 1-2: pad, comp [intro]"
+        );
         assert_eq!(
             form(&[]),
             [
