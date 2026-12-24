@@ -200,8 +200,8 @@ pub(crate) struct HeldChord {
 pub struct Score {
     pub(super) style: &'static Style,
     pub(super) bpm: f32,
-    /// Bars in its loop, a song longer than which plays round it.
-    pub(super) bars: usize,
+    /// Bars in its loop, which a longer song plays round.
+    pub(super) loop_bars: usize,
     /// The loop's chords, which the pad holds.
     pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
@@ -223,7 +223,7 @@ pub struct Score {
 /// Bars in the loop `compose` writes every lane over in lockstep, which each
 /// song's bars cut from: neither the form's phrase nor the lead's period, so it
 /// can lengthen alone (#86).
-pub(super) const GEN_LOOP_BARS: usize = 8;
+const GEN_LOOP_BARS: usize = 8;
 
 /// Bars in the lead's statement, and in its answer, and those the kick's
 /// figures run over.
@@ -259,7 +259,7 @@ impl Score {
     /// The loop's length in seconds: the material every bar of the song cuts
     /// from.
     pub fn loop_secs(&self) -> f32 {
-        self.bar_s() * self.bars as f32
+        self.bar_s() * self.loop_bars as f32
     }
 
     /// A phrase's length in seconds, `PHRASE_BARS` at the score's tempo:
@@ -1134,7 +1134,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let score = Score {
         style,
         bpm,
-        bars: GEN_LOOP_BARS,
+        loop_bars: GEN_LOOP_BARS,
         chords: harmony.held(beat_s),
         sparkle,
         comps,

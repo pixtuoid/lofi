@@ -146,7 +146,7 @@ pub(crate) fn wet_lanes(seed: u64, k: u64, controls: Controls, frames: usize) ->
 }
 
 /// The stretch of its loop's endless tiling a song plays: from its form's
-/// lead-in bar, as many bars as its form has.
+/// first bar, as many bars as its form has.
 struct Window {
     /// Where the song starts in the tiling, and the tiling's loop length.
     start: usize,
@@ -166,8 +166,8 @@ impl Window {
         let bar_s = score.bar_s();
         let loop_len = samples_at(score.loop_secs(), sr);
         let tile = |bar: usize| {
-            let bar = form.lead_in() + bar;
-            (bar / score.bars) * loop_len + bar_onset(bar % score.bars, bar_s, sr)
+            let bar = form.first_bar() + bar;
+            (bar / score.loop_bars) * loop_len + bar_onset(bar % score.loop_bars, bar_s, sr)
         };
         let start = tile(0);
         // a bar's line in the song, the end of the song past its last bar
@@ -1067,7 +1067,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::compose::{Comp, Note, PHRASE_BARS, assert_golden, spans_a_form};
+    use crate::compose::{PHRASE_BARS, assert_golden, spans_a_form};
     use crate::stream::lanes::SIDECHAIN_ATTACK_S;
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
@@ -1287,7 +1287,7 @@ mod tests {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
                 let score = song_score(seed, 0, c);
                 let kicks: Vec<f32> = score.kicks().collect();
-                for bar in 0..score.bars {
+                for bar in 0..score.loop_bars {
                     let line = bar as f32 * score.bar_s();
                     // within a thirty-second of the line, or anticipating it
                     let first = (line - ANTICIPATION_S)..(line + score.beat_s() / 8.0);
@@ -2006,83 +2006,45 @@ mod tests {
         );
     }
 
-    /// `events` of a loop `loop_s` long, each where `at` keeps its onset, over
-    /// `span` seconds of its endless tiling from `from` on.
-    fn unrolled<T: Clone>(
-        events: &[T],
-        at: fn(&mut T) -> &mut f32,
-        loop_s: f32,
-        (from, span): (f32, f32),
-    ) -> Vec<T> {
-        let laps = ((from + span) / loop_s).ceil() as usize;
-        let mut song = Vec::new();
-        for lap in 0..laps {
-            for event in events {
-                let mut event = event.clone();
-                let onset = at(&mut event);
-                *onset += lap as f32 * loop_s - from;
-                if (-ANTICIPATION_S..span).contains(onset) {
-                    // as `compose` clamps a downbeat hat to its loop's start
-                    *onset = onset.max(0.0);
-                    song.push(event);
-                }
+    #[test]
+    fn a_score_as_long_as_its_song_plays_each_note_once() {
+        let form = Form::plain();
+        for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
+            let score = Score {
+                loop_bars: form.bars(),
+                ..song_score(0, 0, c)
+            };
+            let song = Song::of(score.clone(), form.clone(), 0, c, SAMPLE_RATE);
+            let bar_s = score.bar_s();
+            let lines: Vec<usize> = (0..form.bars())
+                .map(|bar| bar_onset(bar, bar_s, SAMPLE_RATE))
+                .collect();
+            assert_eq!(song.window.bars, lines);
+            let len = samples_at(form.bars() as f32 * bar_s, SAMPLE_RATE);
+            assert_eq!(song.window.len, len);
+            for (lane, cues) in Lane::ALL.into_iter().zip(&song.cues) {
+                let mut written = part(&score, lane, Chair::First).onsets(SAMPLE_RATE);
+                written.sort_unstable();
+                let played: Vec<usize> = cues.order.iter().map(|cue| cue.at).collect();
+                assert_eq!(played, written, "{lane:?}");
             }
         }
-        song
-    }
-
-    /// `score`, its loop unrolled over the bars `form` plays of it, and `form`
-    /// starting on its first.
-    fn written_through(score: &Score, form: &Form) -> (Score, Form) {
-        let (loop_s, bar_s) = (score.loop_secs(), score.bar_s());
-        let played = (form.lead_in() as f32 * bar_s, form.bars() as f32 * bar_s);
-        let notes = |notes: &[Note]| unrolled(notes, |n| &mut n.at, loop_s, played);
-        let through = Score {
-            bars: form.bars(),
-            chords: unrolled(&score.chords, |c| &mut c.at, loop_s, played),
-            sparkle: notes(&score.sparkle),
-            comps: score.comps.clone().map(|comp| Comp {
-                notes: notes(&comp.notes),
-                ..comp
-            }),
-            bass: notes(&score.bass),
-            drums: unrolled(&score.drums, |h| &mut h.at, loop_s, played),
-            ..score.clone()
-        };
-        (through, form.clone().written_through())
     }
 
     #[test]
-    fn a_song_written_through_plays_where_its_loop_does() {
-        let mut led_in = 0;
+    fn a_song_starts_on_its_forms_first_bar() {
+        let mut inside = 0;
         for seed in 0..32 {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
-                let (score, form) = (song_score(seed, 0, c), song_form(seed, 0, c));
-                led_in += usize::from(form.lead_in() > 0);
-                // a loop's length and an onset in it are each cut to a frame
-                let laps = (form.lead_in() + form.bars()).div_ceil(score.bars);
-                let near = |a: usize, b: usize| a.abs_diff(b) <= laps + 1;
-                let through = written_through(&score, &form);
-                let song = |(score, form)| Song::of(score, form, seed, c, SAMPLE_RATE);
-                let (looped, through) = (song((score, form)), song(through));
-                let lines = |song: &Song| [&song.window.bars[..], &[song.window.len]].concat();
-                let (want, got) = (lines(&looped), lines(&through));
-                assert_eq!(want.len(), got.len(), "seed {seed}");
-                assert!(
-                    want.iter().zip(&got).all(|(&a, &b)| near(a, b)),
-                    "seed {seed}'s bars: {want:?}, {got:?}"
-                );
-                for (i, lane) in Lane::ALL.into_iter().enumerate() {
-                    let [want, got] = [&looped, &through].map(|song| &song.cues[i].order);
-                    assert_eq!(want.len(), got.len(), "seed {seed} {lane:?}");
-                    let cues = |cue: &Cue| (cue.at, cue.chair, cue.sounds);
-                    let stray = (want.iter().map(cues).zip(got.iter().map(cues)))
-                        .find(|(a, b)| !near(a.0, b.0) || (a.1, a.2) != (b.1, b.2));
-                    assert!(stray.is_none(), "seed {seed} {lane:?}: {stray:?}");
-                }
+                let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
+                let first = song.cues[index(Lane::Pad)].order[0];
+                let chord_at = song.score.chords[first.event].at;
+                let bar = (chord_at / song.score.bar_s()).round() as usize;
+                assert_eq!((first.at, bar), (0, form.first_bar()), "seed {seed}");
+                inside += usize::from(form.first_bar() > 0);
             }
         }
-        assert!(led_in > 0, "no song starts inside its loop");
+        assert!(inside > 0, "no song starts inside its loop");
     }
 
     #[test]
@@ -2092,8 +2054,8 @@ mod tests {
         for seed in 0..32 {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
                 let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
-                let ends = form.lead_in() + form.bars();
-                ending_mid_loop += usize::from(!ends.is_multiple_of(song.score.bars));
+                let ends = form.first_bar() + form.bars();
+                ending_mid_loop += usize::from(!ends.is_multiple_of(song.score.loop_bars));
                 for (lane, cues) in Lane::ALL.iter().zip(&song.cues) {
                     let late =
                         (cues.order.iter()).find(|cue| cue.at + anticipation >= song.window.len);
