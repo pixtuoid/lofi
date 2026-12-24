@@ -737,11 +737,11 @@ mod tests {
         let c = Controls::default();
         type Kind = (&'static str, fn(&Form) -> bool);
         let kinds: [Kind; 5] = [
-            ("fade-in", |f| f.entry() == Some(Edge::Fade)),
-            ("filtered intro", |f| f.entry() == Some(Edge::Filter)),
+            ("fade-in", |f| f.intro_edge() == Some(Edge::Fade)),
+            ("filtered intro", |f| f.intro_edge() == Some(Edge::Filter)),
             ("dip", |f| f.dip().is_some()),
-            ("fade-out", |f| f.exit() == Some(Edge::Fade)),
-            ("filtered outro", |f| f.exit() == Some(Edge::Filter)),
+            ("fade-out", |f| f.outro_edge() == Some(Edge::Fade)),
+            ("filtered outro", |f| f.outro_edge() == Some(Edge::Filter)),
         ];
         let mut rng = NoiseStream::new(2);
         for (name, kind) in kinds {
@@ -765,7 +765,7 @@ mod tests {
         let c = Controls::default();
         let closes: [Close; 2] = [
             ("ring-out", Form::rings_out),
-            ("fade-out", |f| f.exit() == Some(Edge::Fade)),
+            ("fade-out", |f| f.outro_edge() == Some(Edge::Fade)),
         ];
         for (name, closes) in closes {
             let (seed, k) = (0..64)

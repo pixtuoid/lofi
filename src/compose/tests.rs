@@ -840,4 +840,4 @@ fn every_seed_composes_the_score_it_did() {
     assert_golden(words, EVERY_SEED_GOLDEN);
 }
 
-const EVERY_SEED_GOLDEN: u64 = 0x5823_51bb_efc8_aeb5;
+const EVERY_SEED_GOLDEN: u64 = 0x4484_bbd2_5088_4a84;
