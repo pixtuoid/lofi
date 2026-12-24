@@ -1,0 +1,204 @@
+// Idea: a little turn (there and back) drops a third and runs on, always one chord
+// too early; at half speed it lands with the chord, and in the last bar the turn
+// alone comes home. The comp answers with the turn upside down.
+
+// ---- pad
+
+key Bb major
+tempo 65
+swing 74
+lead kalimba
+comp ep
+comp2 guitar
+hats 24 68
+kick-late 3
+kit kick 143, snare 104 79, hat 100 104
+intro 4
+outro 4
+bars 56
+
+pad 1: 0 Ebmaj7 Eb3 G3 Bb3
+pad 2: 0 Dm D3 F3 A3 D4
+pad 3: 0 Cm7 Eb3 G3 Bb3 C4
+pad 4: 0 Bb D3 F3 Bb3 D4
+pad 5: 0 Ebmaj7 Eb3 G3 Bb3 D4
+pad 6-20 = 2
+pad 21: 0 Ebmaj7 Eb3 G3 Bb3
+pad 22-36 = 6
+pad 37-48 = 33
+pad 49: 0 Ebmaj7 Eb3 G3 Bb3
+pad 50-56 = 42
+
+hat 5: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+hat 6-20 = 5
+hat 29-36 = 13
+hat 37-52 = 36
+open 12: 15
+open 20 = 12
+open 36 = 20
+open 44 = 36
+open 52 = 44
+snare 5: 4 12
+snare 6-20 = 5
+snare 29-36 = 13
+snare 37-52 = 36
+kick 5: 0 10 14
+kick 6-7 = 5
+kick 8: 0 9
+kick 9-20 = 5
+kick 29-36 = 13
+kick 37-52 = 33
+
+// ---- lead
+// first statement: the figure falls a fifth at its end; low answer, turn upside down
+lead 9: 13-:1 F5 | 14-:1 Eb5 | 15:1 F5
+lead 10: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6+:2 D5 | 8:10 G4
+lead 11: 13-:1 G4 | 14:1 A4 | 15-:1 G4
+lead 12: 0+:2 Bb4 | 2-:1 A4 | 3:7 F4
+// the same, its last note thrown up instead of down
+lead 13 = 9
+lead 14: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6:2 D5 | 8+:9 G5
+lead 15: 8:2 Eb5 | 10-:1 F5 | 11:2 Eb5 | 13-:1 C5 | 14:2 D5
+lead 16: 0+:7 F5
+// something else: long notes, and the way home
+lead 17: 6-:2 D5 | 8+:6 G5 | 14-:2 F5
+lead 18: 0:6 D5 | 6-:2 F5 | 8:6 C5
+lead 19: 8+:2 D5 | 10:1 Eb5 | 11:2 D5 | 13-:1 C5 | 14:2 A4
+lead 20: 0-:10 Bb4
+// the return: the figure doesn't stop where it did, it climbs back out
+lead 29 = 9
+lead 30: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6:2 D5 | 8:2 G4 | 10-:1 A4 | 11:2 C5 | 13:3 D5
+lead 31: 0+:6 Eb5 | 13-:1 G4 | 14:1 A4 | 15-:1 G4
+lead 32 = 12
+// the turn, then the long notes' gait, up to A5; then the figure a step higher, over the Cm7
+lead 33 = 9
+lead 34: 0:6 D5 | 6-:2 F5 | 8+:6 A5
+lead 35: 5-:1 G5 | 6-:1 F5 | 7:1 G5 | 8+:2 Eb5 | 10-:1 D5 | 11:2 Bb4 | 13-:1 D5 | 14:2 Eb5
+lead 36: 0-:8 D5
+// the long notes again, higher; then the top of the song
+lead 37: 6-:2 F5 | 8+:6 Bb5 | 14-:2 G5
+lead 38: 0:4 A5 | 4-:2 F5 | 6-:9 D5
+lead 39: 8:6 G5 | 14-:2 Eb5
+lead 40: 0-:7 F5 | 13-:1 G5 | 14-:1 F5 | 15:1 G5
+lead 41: 0+:2 Bb5 | 2-:1 A5 | 3:2 G5 | 5:1 A5 | 6+:2 Bb5 | 8+:6 C6 | 14:2 Bb5
+lead 42: 0:6 A5 | 6-:2 F5 | 8-:6 C5
+lead 43 = 11
+lead 44: 0+:2 Bb4 | 2-:1 C5 | 3:7 D5
+// the tune as it was, then at half speed, landing with the chord at last
+lead 45 = 9
+lead 46 = 10
+lead 47: 6-:2 Bb4 | 8+:6 Eb5 | 14-:2 C5
+lead 48: 0:7 D5
+lead 49: 10-:2 F5 | 12-:2 Eb5 | 14:2 F5
+lead 50: 0+:4 D5 | 4-:2 C5 | 6:4 A4 | 10-:2 C5 | 12:4 D5
+lead 51: 0:6 G4 | 8+:2 D5 | 10:1 Eb5 | 11:2 D5 | 13-:1 C5 | 14:2 A4
+lead 52 = 20
+// the turn alone, and the turn at home
+lead 53 = 9
+lead 54: 0:10 D5
+lead 55: 10-:2 D5 | 12--:2 C5 | 14-:2 D5
+lead 56: 0-:16 Bb4
+
+// ---- comp, electric piano
+comp 1: 0:10 Eb3 Bb3 D4 G4 | 10:2 F4 | 12-:2 Eb4 | 14:2 F4
+comp 2: 0:9 D3 A3 D4 | 10-:5 A3 C4
+comp 3: 0:9 C3 G3 Eb4 | 10:2 Bb3 | 12-:2 C4 | 14:2 Bb3
+comp 4: 0:8 Bb2 F3 D4 | 10:2 C4 | 12-:4 F3 Bb3 F4
+comp 5: 0:6 Eb3 G3 Bb3 | 6:2 D4 | 8+:6 Bb3 G4 | 14:2 F4
+comp 6: 0:6 F3 A3 D4 | 6:2 F4 | 8:6 A3 C4
+comp 7: 0:4 Eb3 Bb3 D4 | 5:1 Bb3 | 6:1 C4 | 7:1 Bb3 | 8+:5 G3 D4 | 14-:2 Eb4
+comp 8: 0:7 F3 Bb3 D4 | 9-:4 F3 C4
+comp 9: 0:6 G3 Bb3 D4 | 8:4 G3 D4 F4
+comp 10: 0-:7 F3 A3 C4 | 10-:4 F3 C4
+comp 11: 0:4 Eb3 Bb3 D4 | 5:1 D4 | 6:1 Eb4 | 7:1 D4 | 8+:4 Bb3 F4
+comp 12: 0-:8 F3 Bb3 D4 | 10:2 C4 | 12:2 D4 | 14+:2 F4
+comp 13: 0:6 Bb3 D4 G4 | 8-:4 Bb3 D4 F4
+comp 14: 0-:7 F3 C4 F4 | 10-:4 A3 D4
+comp 15: 0:5 G3 Bb3 Eb4 | 6-:2 Bb3 D4
+comp 16: 0-:6 F3 Bb3 D4 | 8+:2 D4 | 10:1 Eb4 | 11:2 D4 | 13-:1 Bb3 | 14:2 C4
+comp 17: 0:6 G3 Bb3 D4 | 10-:4 Bb3 D4 F4
+comp 18: 0-:8 A3 C4 F4 | 12-:4 A3 D4
+comp 19: 0:2 G3 Bb3 Eb4 | 2:1 D4 | 3+:2 Bb3 | 5:1 D4 | 6:2 Eb4
+comp 20: 0-:7 F3 Bb3 D4 | 8-:6 F3 C4
+
+// ---- comp, guitar: the song's rest
+comp2 21: 0 Eb3 Bb3 D4 | 4 G4 | 10:2 D4 | 12:2 Eb4 | 14:2 D4
+comp2 22: 0 D3 A3 F4 | 8:2 D4 | 10-:5 C4
+comp2 23: 0:4 C3 G3 Eb4 | 4:2 G3 D4 | 6:4 C3 Bb3 | 10:2 D4 | 12:4 G3 Eb4
+comp2 24: 0 Bb2 F3 F4 | 6:2 D4 | 8-:7 F4
+comp2 25: 0> Eb3 Bb3 D4 G4 | 6:2 G4 | 8+:4 Bb4 | 12:2 G4 | 14-:2 F4
+comp2 26: 0 D3 A3 D4 | 6:2 F4 | 8:7 C4
+comp2 27: 0:6 C3 G3 Eb4 | 6:4 G3 D4 | 10:2 F4 | 12-:2 Eb4 | 14:2 F4
+comp2 28: 0:6 Bb2 F3 D4 | 6-:2 C4 | 8-:5 F3 D4 | 13-:1 Bb2 | 14-:1 A2 | 15:1 Bb2
+
+// ---- comp, electric piano
+comp 29: 0+:5 Bb3 D4 G4 | 5:1 G4 | 6:1 A4 | 7:1 G4 | 8+:4 D4 Bb4
+comp 30: 0-:9 F3 A3 C4
+comp 31: 0-:5 G3 Bb3 Eb4 | 6+:2 Bb3 F4 | 8:1 G4 | 9:3 F4
+comp 32: 0-:8 F3 Bb3 D4 | 10-:3 F3 C4
+comp 33: 0:6 G3 Bb3 D4 | 6:2 F4 | 8:4 Bb3 G4
+comp 34: 0-:6 F3 A3 C4 | 10:3 A3 D4 F4 | 14:2 D4
+comp 35: 0:5 G3 Bb3 Eb4
+comp 36: 0-:7 F3 Bb3 D4 | 9:3 F3 C4 | 12:2 D4 | 14+:2 F4
+comp 37: 0:6 Bb3 D4 G4 | 10-:4 Bb3 D4 F4
+comp 38: 0-:8 A3 C4 F4 | 11-:4 F3 A3 D4
+comp 39: 0:4 G3 Bb3 Eb4 | 4:2 F4 | 6+:2 G4 | 10-:4 G3 Bb3 Eb4
+comp 40: 0:6 F3 Bb3 D4 | 8:2 C4 | 10-:3 F3 D4
+comp 41: 0:8 G3 D4 F4 | 10-:4 Bb3 D4 G4
+comp 42: 0-:8 A3 C4 F4 | 10-:4 F3 A3 D4
+comp 43 = 11
+comp 44: 0-:8 F3 Bb3 D4 | 10-:3 F3 C4
+comp 45: 0:6 Bb3 D4 G4 | 6-:2 F4 | 8:4 G3 D4
+comp 46 = 10
+comp 47: 0:5 G3 Bb3 D4 | 10-:4 G3 C4 Eb4
+comp 48: 0-:9 F3 Bb3 D4 | 10:1 Eb4 | 11:2 D4 | 13-:1 Bb3 | 14:2 C4
+comp 49: 0:6 G3 Bb3 D4 | 6-:3 Bb3 F4
+comp 50: 0-:14 F3 A3 C4
+comp 51: 0-:6 Eb3 Bb3 D4
+comp 52: 0-:9 F3 Bb3 D4 | 10-:2 C4 | 12-:2 D4 | 14:2 F4
+comp 53: 0:10 Eb3 Bb3 D4 G4
+comp 54: 0-:8 D3 A3 F4 | 10-:5 A3 C4
+comp 55: 0-:4 C3 G3 Eb4 | 4:2 Bb3 | 6-:2 C4 | 8:2 Bb3
+comp 56: 0-:16 Bb2 F3 D4
+
+// ---- bass
+bass 5: 0:9 Eb2 | 10:3 Bb1 | 14:2 Eb2
+bass 6: 0:9 D2 | 10:3 A1 | 14:2 D2
+bass 7: 0:9 C2 | 10:4 G1 | 14:2 A1
+bass 8: 0:8 Bb1 | 9:3 F1 | 13:1 Bb1 | 14:1 A1 | 15:1 Bb1
+bass 9: 0:12 Eb2 | 14-:2 Eb2
+bass 10: 0:9 D2 | 10-:6 D2
+bass 11 = 7
+bass 12: 0:8 Bb1 | 9:4 F1 | 14:2 D2
+bass 13 = 5
+bass 14 = 10
+bass 15: 0:12 C2 | 14:2 A1
+bass 16 = 12
+bass 17: 0:9 Eb2 | 10:4 Bb1 | 14-:2 Eb2
+bass 18 = 6
+bass 19: 0:9 C2 | 10:3 G1 | 14:2 F1
+bass 20: 0:14 Bb1
+bass 29 = 5
+bass 30 = 10
+bass 31 = 7
+bass 32 = 8
+bass 33 = 5
+bass 34 = 6
+bass 35 = 15
+bass 36 = 12
+bass 37 = 5
+bass 38 = 6
+bass 39 = 7
+bass 40 = 12
+bass 41: 0:9 Eb2 | 10-:6 Eb2
+bass 42 = 6
+bass 43 = 7
+bass 44 = 8
+bass 45 = 9
+bass 46 = 10
+bass 47 = 15
+bass 48 = 12
+bass 49: 0:14 Eb2
+bass 50: 0:14 D2
+bass 51 = 19
+bass 52: 0:16 Bb1

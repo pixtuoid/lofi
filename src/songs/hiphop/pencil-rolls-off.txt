@@ -1,0 +1,181 @@
+// One idea: every jump goes a step too far and comes back.
+// The tune is a long note that tips into a roll gathering speed (gaps of 4, 3, 2, 1, 1, 1):
+// it falls past G# and steps back up to it, jumps past D# and steps back, falls past B and steps back.
+// The answer is the same thing running down (gaps of 1, 1, 2, 3, 5): up a fourth, back; down a fourth, back.
+
+key B major
+tempo 68
+swing 73
+lead kalimba
+comp guitar
+hats 52 82
+kick-late 1
+kit kick 140, snare 132 79, hat 127 144
+intro 4
+outro 8 fade
+bars 52
+
+pad 1: 0 Emaj7 E3 G#3 B3 D#4
+pad 2: 0 F#7 E3 F#3 A#3 C#4
+pad 3: 0 B F#3 B3 D#4
+pad 4: 0 G#m G#3 B3 D#4
+pad 5-6 = 1
+pad 7: 0 B D#3 F#3 B3 D#4
+pad 8: 0 G#m D#3 G#3 B3 D#4
+pad 9-52 = 1
+
+hat 5: 0 2 4 6 8 10 12 14
+hat 6-44 = 5
+snare 5: 4 12
+snare 6-44 = 5
+kick 5: 0 6 8 9 10 11
+kick 6: 0 8 9 10 11
+kick 7 = 5
+kick 8: 0 3 9 10
+kick 9-44 = 5
+
+// ---- intro: the guitar starts the roll, stops; starts again, gets as far as the jump and back
+comp 1: 0>:16 E2 B2 D#4 | 4-:3 F#3 | 7:9 G#3
+comp 2: 0>-:14 F#2 E3 A#3 C#4
+comp 3: 0>:16 B2 D#4 | 4-:3 F#3 | 7:2 G#3 | 9+:1 E4 | 10:6 D#4
+comp 4: 0>-:10 G#2 F#3 B3 D#4 | 10-:2 B3 | 12-:2 D#4 | 14:2 F#4
+
+// ---- the band, no lead
+comp 5: 0>-:8 E3 B3 D#4 G#4 | 8-:3 D#4 | 11:5 F#4
+comp 6: 0:6 F#3 A#3 C#4 | 6-:2 C#4 | 8:3 E4 | 11+:5 F#4
+comp 7: 0>-:10 F#3 B3 D#4 F#4 | 12-:3 B3 D#4
+comp 8: 0-:6 G#2 F#3 B3 D#4 | 6-:3 B3 | 9:2 D#4 | 11+:5 F#4
+comp 9: 0>:4 E3 B3 D#4 G#4 | 4-:3 C#4 | 7:2 D#4 | 9:7 F#4
+comp 10: 0>+:8 F#3 C#4 E4 A#4 | 8:3 G#4 | 11-:5 F#4
+comp 11: 0>-:9 F#3 B3 D#4 F#4 | 10-:4 F#3 B3 D#4
+comp 12: 0-:8 G#2 F#3 B3 D#4 | 9-:2 B3 | 11-:3 C#4
+
+bass 5: 0:7 E1 | 8:3 B1 | 11:5 C#2
+bass 6: 0:8 F#1 | 8-:3 C#2 | 11:5 A#1
+bass 7: 0:8 B1 | 9-:2 B1 | 11:5 F#1
+bass 8: 0:3 G#1 | 3-:6 G#1 | 10:6 F#1
+bass 9: 0:8 E1 | 8-:8 G#1
+bass 10: 0:8 F#1 | 8-:3 F#1 | 11:5 C#2
+bass 11: 0:6 B1 | 6-:2 D#2 | 8:3 B1 | 11:5 F#1
+bass 12: 0:9 G#1 | 10-:6 B1
+
+// ---- first time: lying on D#, then a third higher on F#
+lead 13: 0+:4 D#5 | 4-:3 F#4 | 7:2 G#4 | 9+:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
+lead 14: 0:3 G#4 | 3:6 A#4
+lead 15: 4-:1 B4 | 5+:1 E5 | 6:2 D#5 | 8-:3 A#4 | 11:5 B4
+lead 16: 0:7 D#5
+lead 17: 0+:4 F#5 | 4-:3 A#4 | 7:2 B4 | 9+:1 G#5 | 10:1 F#5 | 11-:1 C#5 | 12-:4 D#5
+lead 18: 0:3 F#5 | 3+:6 E5 | 14-:5 D#5
+lead 19: 4-:1 G#4 | 5+:1 C#5 | 6:2 B4 | 8-:3 F#4 | 11-:5 G#4
+lead 20: 0:8 B4
+
+comp 13: 0>-:12 E3 B3 D#4
+comp 14: 0-:9 F#3 A#3 E4 | 10-:2 C#4 | 12:2 F#4 | 14-:2 E4
+comp 15: 0>-:14 B2 F#3 D#4
+comp 16: 0-:7 G#2 F#3 B3 | 7-:1 C#4 | 8:3 D#4 | 11:5 F#4
+comp 17: 0-:3 E3 | 3-:9 G#3 D#4
+comp 18: 0>-:9 E3 A#3 C#4 | 9-:2 A#3 | 11:1 C#4 | 12:4 E4
+comp 19: 0-:12 B2 F#3 D#4
+comp 20: 0>-:8 G#2 F#3 B3 D#4 | 9-:2 B3 | 11:1 D#4 | 12:4 F#4
+
+bass 13: 0:9 E1 | 10-:6 B1
+bass 14: 0:9 F#1 | 11-:5 A#1
+bass 15: 0:10 B1 | 11-:5 F#1
+bass 16: 0:3 G#1 | 3-:7 G#1 | 10:6 F#1
+bass 17: 0:10 E1 | 10-:6 C#2
+bass 18: 0:11 F#1 | 11-:5 F#1
+bass 19: 0:11 B1 | 11-:5 F#1
+bass 20: 0:9 G#1 | 10:6 B1
+
+// ---- the rest: the guitar has the answer, asking high (25) and coming home low (27), and leads in (28)
+comp 21: 0>+:9 E3 B3 G#4 | 10-:2 D#4 | 12:4 F#4
+comp 22: 0:6 F#3 A#3 C#4 | 6-:2 E4 | 8:8 A#3 F#4
+comp 23: 0>:11 B2 F#3 D#4 | 11-:1 C#4 | 12-:4 B3
+comp 24: 0:6 G#2 F#3 B3 | 6-:3 D#4 | 9:2 F#4 | 11+:5 G#4
+comp 25: 0:16 E3 B3 | 4:1 D#4 | 5+:1 G#4 | 6:2 F#4 | 8-:3 C#4 | 11:5 D#4
+comp 26: 0>:10 E3 A#3 C#4 F#4 | 11-:5 E4
+comp 27: 0-:4 B2 F#3 D#4 | 4-:1 G#3 | 5+:1 C#4 | 6:2 B3 | 8-:3 F#3 | 11:5 G#3
+comp 28: 0-:9 G#2 F#3 B3 | 10-:2 B3 | 12:3 C#4
+
+bass 21: 0:6 E1 | 6-:2 B1 | 8:3 E2 | 11:5 C#2
+bass 22: 0:9 F#1 | 9-:2 C#2 | 11:5 A#1
+bass 23: 0:6 B1 | 6-:5 F#1 | 11:5 F#1
+bass 24: 0:3 G#1 | 3-:6 G#1 | 10:6 F#1
+bass 25: 0:10 E1 | 10-:6 G#1
+bass 26: 0:8 F#1 | 8-:3 C#2 | 11:5 A#1
+bass 27: 0:10 B1 | 11-:5 F#1
+bass 28: 0:3 G#1 | 3-:6 G#1 | 10:6 B1
+
+// ---- second time: it comes back as it was, and the end of it jumps; then it lies on F# twice as long,
+// and the roll arrives on the next bar's 1 (33-34); the way home turns aside at its last note (36)
+lead 29: 0+:4 D#5 | 4-:3 F#4 | 7:2 G#4 | 9+:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
+lead 30: 0:3 G#4 | 3:3 A#4 | 6+:6 F#5
+lead 31: 4-:1 D#5 | 5+:1 G#5 | 6:2 F#5 | 8-:3 C#5 | 11-:5 D#5
+lead 32: 0-:7 G#4
+lead 33: 0+:8 F#5 | 8-:3 A#4 | 11:2 B4 | 13+:1 G#5 | 14:1 F#5 | 15-:1 C#5
+lead 34: 0:3 D#5 | 3-:6 C#5
+lead 35: 4-:1 G#4 | 5+:1 C#5 | 6:2 B4 | 8-:3 F#4 | 11-:5 G#4
+lead 36: 0:7 D#5
+
+comp 29: 0>:5 E3 B3 D#4
+comp 30: 0-:7 F#3 A#3 E4 | 8-:2 C#4 | 10:2 E4 | 12:4 F#4
+comp 31: 0>:12 F#3 B3 D#4 F#4
+comp 32: 0-:8 G#2 F#3 B3 D#4 | 8-:1 B3 | 9:1 D#4 | 10:2 F#4 | 12+:4 G#4
+comp 33: 0-:3 E3 | 3-:9 G#3 D#4
+comp 34: 0>-:10 E3 A#3 C#4 | 12-:2 A#3 | 14:2 C#4
+comp 35: 0>:3 B2 F#3 D#4 | 3:9 F#3 B3 D#4
+comp 36: 0-:10 G#2 F#3 B3 | 11-:5 C#4
+
+bass 29: 0:9 E1 | 10-:6 B1
+bass 30: 0:11 F#1 | 11-:5 A#1
+bass 31: 0:8 B1 | 8-:3 B1 | 11:5 F#1
+bass 32: 0:9 G#1 | 10-:6 F#1
+bass 33: 0:11 E1 | 11-:5 C#2
+bass 34: 0:11 F#1 | 11:5 C#2
+bass 35: 0:9 B1 | 10-:6 F#1
+bass 36: 0:3 G#1 | 3-:7 G#1 | 10:6 B1
+
+// ---- third time: they swap. The guitar has the roll, the lead the answer's jump and step back, a bar to each note,
+// and the guitar climbs from there to the top (40)
+lead 37: 8:8 B4
+lead 38: 4+:9 E5
+lead 39: 4:12 D#5
+// ---- then the highest place it lies, and the way home
+lead 41: 0+:4 G#5 | 4-:3 C#5 | 7:2 D#5 | 9++:1 B5 | 10+:1 A#5 | 11:1 E5 | 12:4 F#5
+lead 42: 0-:3 D#5 | 3:6 E5
+lead 43: 4-:1 G#4 | 5+:1 C#5 | 6:2 B4 | 8-:3 F#4 | 11-:5 G#4
+lead 44: 0-:9 B4
+
+comp 37: 0>:4 E3 B3 D#4 | 4-:3 F#3 | 7:2 G#3 | 9+:1 E4 | 10:1 D#4 | 11-:1 A#3 | 12-:4 B3
+comp 38: 0:3 F#2 E3 G#3 | 3:9 A#3
+comp 39: 0>-:10 F#3 B3 D#4 | 12-:4 F#3 B3
+comp 40: 0-:16 G#2 F#3 B3 | 4:4 C#4 | 8:3 D#4 | 11+:5 F#4
+comp 41: 0>+:12 E3 B3 D#4 G#4
+comp 42: 0>-:9 E3 A#3 C#4 F#4 | 9:3 F#4 | 12-:4 E4
+comp 43: 0>-:12 B2 F#3 D#4
+comp 44: 0-:9 G#2 F#3 B3 D#4 | 10-:2 B3 | 12-:4 D#4
+
+bass 37: 0:10 E1 | 10-:6 B1
+bass 38: 0:8 F#1 | 8-:3 C#2 | 11:5 A#1
+bass 39: 0:6 B1 | 6-:3 D#2 | 9:2 B1 | 11:5 F#1
+bass 40: 0:9 G#1 | 10-:6 F#1
+bass 41: 0:9 E1 | 10:6 C#2
+bass 42: 0:8 F#1 | 8-:3 C#2 | 11:5 F#1
+bass 43: 0:11 B1 | 11-:5 F#1
+bass 44: 0:3 G#1 | 3-:13 G#1
+
+// ---- outro: it rolls less each time; the last time it falls to G# and not a step too far, and lies still on B
+lead 45: 0:4 D#5 | 4-:3 F#4 | 7:2 G#4 | 9:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
+lead 46: 0-:3 G#4 | 3:8 A#4
+lead 47: 4-:1 B4 | 5+:1 E5 | 6:2 D#5 | 8-:8 B4
+lead 49: 0:4 D#5 | 4-:3 F#4 | 7:13 G#4
+lead 52: 0:4 D#5 | 4-:3 G#4 | 7-:9 B4
+
+comp 45: 0>-:16 E2 B2 G#3 D#4
+comp 46: 0:11 F#2 E3 A#3 C#4 | 12-:4 F#4
+comp 47: 0>:14 B2 F#3 D#4
+comp 48: 0:16 G#2 F#3 B3 | 6:3 D#4 | 9:2 C#4 | 11-:5 B3
+comp 49: 0>-:16 E2 B2 G#3 D#4
+comp 50: 0:16 F#2 E3 A#3 C#4 | 8-:3 E4 | 11:5 F#4
+comp 51: 0>:16 B2 F#3 D#4 | 6-:3 B3 | 9-:7 C#4
+comp 52: 0>-:16 G#2 D#3 B3 D#4
