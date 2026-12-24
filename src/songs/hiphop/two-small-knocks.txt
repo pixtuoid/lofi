@@ -205,7 +205,7 @@ bass 54: 0:9 Ab1 | 10:5 C2
 bass 55: 0:6 Bb1 | 7:3 Bb1 | 10:5 Ab1
 bass 56: 0:8 Gb1 | 8-:8 Gb1
 
-// ---- outro: the knock slows, and this time stays where it is
+// ---- outro: the knock slows, and the last one stays where it is
 lead 57: 4:4 Bb4 | 8-:2 Bb4 | 10:6 Db5
 lead 58: 0-:8 C5
 lead 59: 8-:3 Bb4 | 12-:3 Bb4
