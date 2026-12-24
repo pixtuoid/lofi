@@ -203,7 +203,8 @@ impl WrittenSong {
             for (i, stroke) in strokes.iter().enumerate() {
                 let step = stroke.step;
                 let bar_ends = (step / SIXTEENTHS_PER_BAR + 1) * SIXTEENTHS_PER_BAR;
-                // a length of its own outlasts its chord and its pitch struck again
+                // neither its chord's end nor its pitch struck again stops a note with
+                // a length of its own
                 let rings = stroke.held.is_some() || comp.dur.is_some();
                 let chord_ends = chord_ends(step).filter(|_| !rings);
                 let chord_s = chord_ends.map(|end| after_s(step, end));
@@ -1432,7 +1433,7 @@ bass 4-10 = 3
     /// What would start from its song's last latch on plays in no bar.
     #[test]
     fn a_songs_last_16th_is_heard() {
-        // the song's header and chords alone, its last bar's till its last 16th
+        // the song's header and chords alone, one more struck on its last 16th
         let bare = |line: &&str| {
             line.starts_with("pad") && !line.starts_with("pad 12") || !line.contains([':', '='])
         };
