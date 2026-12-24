@@ -33,7 +33,7 @@ def stepped(*steps):
 
 def clicks(per_s):
     out = np.zeros(SECONDS * SR)
-    out[SR // 4 :: SR // per_s] = 1.0
+    out[SR // (2 * per_s) :: SR // per_s] = 1.0
     return out
 
 
