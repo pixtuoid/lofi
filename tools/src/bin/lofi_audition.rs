@@ -426,7 +426,7 @@ mod tests {
 
     #[test]
     fn a_take_is_written_at_the_target_loudness() {
-        let written: Vec<Frame> = (rendered(&["--start", "1"]).iter())
+        let written: Vec<Frame> = (rendered(&["--style", "sleep", "--start", "1"]).iter())
             .map(|frame| frame.map(|x| f32::from(pcm(x)) / f32::from(i16::MAX)))
             .collect();
         let [left, right] = channels(&written);
@@ -540,7 +540,9 @@ mod tests {
     fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {
             let stems = parsed(&["--style", style]).batch.takes()[0].stems();
-            for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
+            let lanes = Lane::ALL.into_iter().zip(stems.lanes());
+            // a written song may leave a lane out
+            for (lane, stem) in lanes.filter(|(_, stem)| stem.iter().any(|&x| x != 0.0)) {
                 let target = solo_target_lufs(lane);
                 let [left, right] = channels(&levelled(batch::solo(stem), target).0);
                 let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
