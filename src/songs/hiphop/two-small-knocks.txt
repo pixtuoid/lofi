@@ -129,7 +129,7 @@ lead 35: 8:2 F5 | 10:2 Eb5 | 12-:4 Bb4
 lead 36: 12:2 Bb4 | 14-:1 Bb4 | 15+:7 F5
 lead 37: 8-:2 Eb5 | 10:5 F5
 lead 38: 12:2 Eb5 | 14-:1 Eb5 | 15:7 Db5
-lead 39: 8-:2 Bb4 | 10:2 Db5 | 12:2 C5 | 14-:2 Ab4
+lead 39: 8-:2 Bb4 | 10:2 Db5 | 12:2 C5 | 14-:2 F4
 lead 40: 0:7 Bb4
 
 comp 33: 0 Db3 Ab3 F4
