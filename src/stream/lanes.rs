@@ -126,7 +126,7 @@ impl Chain {
                     duck,
                 )
             }
-            Part::Crackle => Self::Crackle(Tilt::new(TILT_HZ, f64::from(TILT_LIFT), sr)),
+            Part::Crackle { .. } => Self::Crackle(Tilt::new(TILT_HZ, f64::from(TILT_LIFT), sr)),
         }
     }
 

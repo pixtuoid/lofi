@@ -15,15 +15,17 @@ use hound::{SampleFormat, WavSpec, WavWriter};
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{Lane, TARGET_LUFS, channels, gain_of_db, gated_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
-use pixtuoid_lofi_tools::batch::{self, Batch, SOLO_SAFE_LUFS};
+use pixtuoid_lofi_tools::batch::{self, Batch, solo_safe_lufs};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 
-/// What a solo take renders at instead of [`TARGET_LUFS`], at which a lane
-/// alone peaks past full scale.
-const SOLO_TARGET_LUFS: f64 = SOLO_SAFE_LUFS - SOLO_MARGIN_DB;
-
-/// Room for a seed past [`SOLO_SAFE_LUFS`]'s sweep to peak higher (opinion).
+/// Room for a seed past [`solo_safe_lufs`]' sweep to peak higher (opinion).
 const SOLO_MARGIN_DB: f64 = 1.0;
+
+/// What `lane`'s solo take renders at instead of [`TARGET_LUFS`], at which the
+/// drums and the crackle alone peak past full scale.
+fn solo_target_lufs(lane: Lane) -> f64 {
+    solo_safe_lufs(lane) - SOLO_MARGIN_DB
+}
 
 /// The gains a take's levelling tries at most, each moving fewer blocks
 /// across the gate than the last (opinion).
@@ -153,7 +155,7 @@ impl Args {
     /// The gated loudness every take of the run renders at.
     fn target_lufs(&self) -> f64 {
         match self.solo {
-            Some(_) => SOLO_TARGET_LUFS,
+            Some(lane) => solo_target_lufs(lane),
             None => TARGET_LUFS,
         }
     }
@@ -480,24 +482,25 @@ mod tests {
     }
 
     #[test]
-    fn a_solo_is_written_as_its_lane_at_the_solo_target() {
+    fn a_solo_is_written_as_its_lane_at_its_target() {
         let [.., bass] = parsed(&[]).batch.solos(0);
-        let want = levelled(bass, SOLO_TARGET_LUFS);
+        let want = levelled(bass, solo_target_lufs(Lane::Bass));
         assert!(rendered(&["--solo", "bass"], 0) == want);
     }
 
-    /// [`SOLO_TARGET_LUFS`] sits under every lane's peak: a solo stopped short
-    /// of it would compare at another level.
+    /// [`solo_target_lufs`] keeps every lane's peak under full scale: a solo
+    /// stopped short of it would compare at another level.
     #[test]
-    fn every_lanes_solo_levels_to_the_solo_target() {
+    fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {
             let solos = parsed(&["--style", style]).batch.solos(0);
-            for (lane, solo) in Lane::NAMES.into_iter().zip(solos) {
-                let [left, right] = channels(&levelled(solo, SOLO_TARGET_LUFS));
+            for (lane, solo) in Lane::ALL.into_iter().zip(solos) {
+                let target = solo_target_lufs(lane);
+                let [left, right] = channels(&levelled(solo, target));
                 let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
                 assert!(
-                    (lufs - SOLO_TARGET_LUFS).abs() <= 0.1,
-                    "{style} {lane}: {lufs:.3} LUFS"
+                    (lufs - target).abs() <= 0.1,
+                    "{style} {lane:?}: {lufs:.3} LUFS, for {target}"
                 );
             }
         }
