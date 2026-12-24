@@ -1,5 +1,8 @@
-//! The theory-constrained COMPOSER — generative lofi as constrained sampling:
-//! a pure function `seed -> Score`. Harmony walks a measured loop grammar,
+//! The composer: a [`Score`] from a seed, or from a song written in a file
+//! ([`song`]) and the seed its hands strike it by ([`hands`]).
+//!
+//! From a seed alone it is generative lofi as constrained sampling, a pure
+//! function `seed -> Score`. Harmony walks a measured loop grammar,
 //! and the lead follows melody rules: chord tones on strong beats,
 //! diatonic passing tones, leaps bounded to a fifth and resolved by a step,
 //! and a statement and its answer, the answer quoting the statement, peaking,
@@ -16,7 +19,7 @@
 //! caller that wants a new song picks a new seed; the same seed composes the same
 //! score everywhere.
 
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 
 use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
@@ -198,6 +201,18 @@ pub(crate) struct HeldChord {
     pub(crate) notes: Vec<u8>,
 }
 
+impl HeldChord {
+    /// `notes` held through the sixteenths `steps`.
+    fn over(steps: &Range<usize>, notes: Vec<u8>, beat_s: f32) -> Self {
+        let seconds = |steps: usize| steps as f32 * SIXTEENTH_BEATS * beat_s;
+        Self {
+            at: seconds(steps.start),
+            dur: seconds(steps.len()),
+            notes,
+        }
+    }
+}
+
 /// One composed song — tempo, chords, every lane's events, and the instruments
 /// and kit they sound on — that `synth`'s voices play.
 #[derive(Debug, Clone, PartialEq)]
@@ -211,8 +226,9 @@ pub struct Score {
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
     /// Its two comps, at each [`Chair`]'s index: the second on another of its
-    /// pool's instruments, with a part of its own, or where the pool holds
-    /// one instrument, the first again.
+    /// pool's instruments, with a part of its own. Where the pool holds one
+    /// instrument the second is the first again, and where a written song
+    /// names one, silent.
     pub(super) comps: [Comp; Chair::ALL.len()],
     pub(super) drums: Vec<Hit>,
     pub(super) bass: Vec<Note>,
@@ -278,7 +294,7 @@ impl Score {
         self.lead_instrument.name()
     }
 
-    /// Display name of the instrument the comp opens on in this score.
+    /// Display name of its first comp's instrument.
     pub fn comp_instrument_name(&self) -> &'static str {
         self.comps[Chair::First as usize].instrument.name()
     }
@@ -735,8 +751,8 @@ const SKIP_P: f32 = 0.3;
 const PEAK_ACCENT: f32 = 0.06;
 
 /// How far behind the grid a lead note sounds, in seconds, and how a hand's
-/// velocity swells or softens as it plays: the lead's, and all of a written
-/// song's.
+/// velocity swells or softens as it plays: the lead's, and a written song's
+/// comps' and bass's.
 const LEAD_LAG: Spread = Spread {
     base: 0.008,
     span: 0.014,

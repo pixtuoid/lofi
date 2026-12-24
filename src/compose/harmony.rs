@@ -6,8 +6,7 @@
 use std::ops::Range;
 
 use super::{
-    GEN_LOOP_BARS, HeldChord, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, chance, in_octave_from,
-    nth, pick,
+    GEN_LOOP_BARS, HeldChord, OCTAVE, SIXTEENTHS_PER_BAR, chance, in_octave_from, nth, pick,
 };
 use crate::dsp::NoiseStream;
 
@@ -328,13 +327,8 @@ impl Harmony {
 
     /// The chords as the pad holds them, each through its span.
     pub(super) fn held(&self, beat_s: f32) -> Vec<HeldChord> {
-        let seconds = |steps: usize| steps as f32 * SIXTEENTH_BEATS * beat_s;
         (self.spans.iter())
-            .map(|span| HeldChord {
-                at: seconds(span.steps.start),
-                dur: seconds(span.steps.len()),
-                notes: span.chord.notes(),
-            })
+            .map(|span| HeldChord::over(&span.steps, span.chord.notes(), beat_s))
             .collect()
     }
 }
@@ -344,7 +338,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::super::tests::{BAND_SIGMAS, SWEEP, songs};
-    use super::super::{chord_tones_in, composed};
+    use super::super::{SIXTEENTH_BEATS, chord_tones_in, composed};
     use super::*;
     use crate::style::STYLES;
 

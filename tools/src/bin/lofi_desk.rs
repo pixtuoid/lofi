@@ -10,7 +10,7 @@ use anyhow::{Context as _, anyhow, ensure};
 use clap::builder::TypedValueParser as _;
 use clap::{Parser, Subcommand};
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, STYLES, Song};
+use pixtuoid_lofi::audition::{self, STYLES, WrittenSong};
 use pixtuoid_lofi_tools::batch;
 
 fn main() -> anyhow::Result<()> {
@@ -88,7 +88,7 @@ enum Ask {
 
 impl Args {
     /// The song written in `file`.
-    fn song(&self, file: &Path) -> anyhow::Result<Song> {
+    fn song(&self, file: &Path) -> anyhow::Result<WrittenSong> {
         audition::read_song(&text(file)?, self.style)
             .map_err(|faults| anyhow!("{}:\n{}", file.display(), lines("  ", &faults)))
     }

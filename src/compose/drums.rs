@@ -92,12 +92,12 @@ const SIXTEENTH_SOFTER: f32 = 50.0 / 80.0;
 /// A straight song's swing, and a swung one's, as
 /// [`swing_delay`](super::swing_delay) reads them: a swung off-eighth sits at
 /// 0.52 to 0.64 of its beat, as most swung tracks' do.
-const STRAIGHT: f32 = 0.5;
-const SWUNG: Spread = Spread::between(0.54, 0.78);
+pub(super) const STRAIGHT: f32 = 0.5;
+pub(super) const SWUNG: Spread = Spread::between(0.54, 0.78);
 
 /// How far behind the hats a song's kicks land, in seconds: about hiphop's
 /// tracks' quartiles, which sleep's can't be told from (LOFI-BIBLE §2).
-const KICK_LAG: Spread = Spread::between(0.0, 0.013);
+pub(super) const KICK_LAG: Spread = Spread::between(0.0, 0.013);
 
 /// How far each hit lands from its slot, in seconds, the kick and snare
 /// mostly late.

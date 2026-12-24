@@ -12,7 +12,7 @@ pub use loudness::{channels, fold, gated_lufs, mono_lufs};
 pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
-pub use crate::compose::song::{Fault, Song, key_note};
+pub use crate::compose::song::{Fault, WrittenSong, key_note};
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::TIER_INTENSITIES;
 pub use crate::stream::plate::wet as plate_wet;
@@ -42,9 +42,9 @@ use crate::{Controls, Frame, Performance};
 ///
 /// # Errors
 ///
-/// If a line of it doesn't read, or it lacks one.
-pub fn read_song(text: &str, controls: Controls) -> Result<Song, Vec<Fault>> {
-    Song::read(song_style(controls), text)
+/// If a line of it doesn't read or doesn't fit the rest, or it lacks one.
+pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Fault>> {
+    WrittenSong::read(song_style(controls), text)
 }
 
 /// The first song of `seed`'s run, in the style `controls` play, as its writer

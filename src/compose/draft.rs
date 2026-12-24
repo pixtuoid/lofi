@@ -2,9 +2,8 @@
 //! header, the chords and the drums the seed draws, and who plays when. It has
 //! none of the notes the seed composes, which the writer hasn't heard.
 
-use super::desk::runs;
 use super::drums::Groove;
-use super::form::arrange;
+use super::form::{arrange, runs};
 use super::harmony::{Chord, MINOR_THIRD};
 use super::song::{Key, symbol};
 use super::{
@@ -89,7 +88,7 @@ fn header(score: &Score, form: &Form, groove: &Groove) -> Vec<String> {
         format!("intro {}", end(form.intro(), form.intro_edge())),
         format!("outro {}", end(form.outro(), form.outro_edge())),
     ]);
-    lines.extend(form.dip().map(|bar| format!("dull {}", bar + 1)));
+    lines.extend(form.dip().map(|bar| format!("dip {}", bar + 1)));
     lines.push(format!("bars {}", form.bars()));
     lines
 }
@@ -131,7 +130,7 @@ fn cast(score: &Score, form: &Form) -> Vec<String> {
     .into_iter()
     .map(|(part, lane, chair)| (part, bars_of(score, form, lane, chair)))
     .filter(|(_, bars)| !bars.is_empty())
-    .map(|(part, bars)| format!("// plays {part} {}", runs(bars)))
+    .map(|(part, bars)| format!("// plays {part} {}", runs(&bars).join(", ")))
     .collect()
 }
 
@@ -185,7 +184,7 @@ fn written(part: &str, bars: impl Iterator<Item = Option<String>>) -> Vec<String
 
 #[cfg(test)]
 mod tests {
-    use super::super::song::Song;
+    use super::super::song::WrittenSong;
     use super::*;
     use crate::style::STYLES;
 
@@ -200,7 +199,7 @@ mod tests {
                 for tonic_pc in 0..OCTAVE {
                     let moved = song(style, &draft(style, seed, Some(tonic_pc)));
                     assert_eq!(moved.key.tonic_pc, tonic_pc);
-                    let over = |song: &Song| -> Vec<_> {
+                    let over = |song: &WrittenSong| -> Vec<_> {
                         (song.chords.iter())
                             .map(|chord| {
                                 let named = chord.name;
@@ -216,8 +215,8 @@ mod tests {
         }
     }
 
-    fn song(style: &'static Style, draft: &str) -> Song {
-        match Song::read(style, draft) {
+    fn song(style: &'static Style, draft: &str) -> WrittenSong {
+        match WrittenSong::read(style, draft) {
             Ok(song) => song,
             Err(faults) => panic!("{faults:#?}\n{draft}"),
         }
@@ -311,8 +310,9 @@ mod tests {
                     let bars: Vec<usize> = (0..form.bars()).filter(|&bar| sits(bar)).collect();
                     let said =
                         (draft.lines()).find(|line| line.starts_with(&format!("// plays {part} ")));
-                    let named =
-                        (!bars.is_empty()).then(|| runs(bars.iter().map(|bar| bar + 1).collect()));
+                    let named = (!bars.is_empty()).then(|| {
+                        runs(&bars.iter().map(|bar| bar + 1).collect::<Vec<_>>()).join(", ")
+                    });
                     assert_eq!(
                         said.map(str::to_owned),
                         named.map(|bars| format!("// plays {part} {bars}")),

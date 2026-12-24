@@ -46,7 +46,7 @@ pub enum Run {
     /// Those a seed composes.
     Seed(u64),
     /// One written song, over and over, struck each time as the seed draws.
-    Written(Arc<song::Song>, u64),
+    Written(Arc<song::WrittenSong>, u64),
 }
 
 impl From<u64> for Run {
@@ -79,7 +79,7 @@ pub fn song_score(run: impl Into<Run>, k: u64, controls: Controls) -> Score {
     let seed = run.song_seed(k);
     match run {
         Run::Seed(_) => compose(song_style(controls), seed),
-        Run::Written(song, _) => song.perform(seed),
+        Run::Written(song, _) => song.strike(seed),
     }
 }
 
@@ -435,14 +435,13 @@ impl Schedule {
         }
     }
 
-    /// Starts the next song, composed for `controls`, which its first bar
-    /// latches.
+    /// Starts the next song, under `controls`, which its first bar latches.
     fn start_song(&mut self, controls: Controls) {
         let song = self.next_song(controls);
         self.start(song);
     }
 
-    /// Starts the next song, composed for `controls`, with every lane at its
+    /// Starts the next song, under `controls`, with every lane at its
     /// gain in `levels` for good, and present where that gain sounds.
     #[cfg(test)]
     pub(crate) fn start_song_at(&mut self, controls: Controls, levels: [f64; LANES]) {
@@ -1236,7 +1235,7 @@ mod tests {
 
     /// [`SONG`] over and over.
     fn written(seed: u64) -> Run {
-        let song = song::Song::read(&HIPHOP, SONG).expect("the test song reads");
+        let song = song::WrittenSong::read(&HIPHOP, SONG).expect("the test song reads");
         Run::Written(Arc::new(song), seed)
     }
 
@@ -1252,6 +1251,13 @@ mod tests {
             song_len(written(5), 0, c, SAMPLE_RATE),
             samples_at(bars * first.bar_s(), SAMPLE_RATE)
         );
+    }
+
+    /// The daylight grades its tone alone.
+    #[test]
+    fn a_written_song_plays_the_style_it_was_read_in_by_night_too() {
+        let night = Controls::default().with_daylight(Controls::DUSK.next_down());
+        assert_eq!(song_score(written(5), 0, night).style, &HIPHOP);
     }
 
     #[test]

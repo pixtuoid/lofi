@@ -8,8 +8,9 @@ use std::collections::BTreeSet;
 use std::ops::{Range, RangeInclusive};
 
 use super::bass::BASS_LOW;
+use super::form::runs;
 use super::harmony::{VOICING_FLOOR, muddy};
-use super::song::{Chord, Part, Song, Stroke, note_name, symbol};
+use super::song::{Part, Stroke, WrittenChord, WrittenSong, note_name, symbol};
 use super::{
     CompPart, DrumKind, Edge, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, STATEMENT_BARS,
     STEPS_PER_BEAT,
@@ -72,7 +73,7 @@ impl Heard {
     }
 }
 
-/// What a [`sheet`](Song::sheet)'s marks say.
+/// What a [`sheet`](WrittenSong::sheet)'s marks say.
 const LEGEND: &str = "\
 A column is a sixteenth, | divides the beats. A note's name stands where it starts, with its touch \
 from :1 (softest) to :5 (hardest); / joins notes struck together.
@@ -140,29 +141,17 @@ fn grid(rows: &[(&str, Cells)]) -> Vec<String> {
 }
 
 /// `bar 3`, or `bars 1, 3, 5-8`.
-fn bars_named(bars: Vec<usize>) -> String {
-    let bar = if bars.len() == 1 { "bar" } else { "bars" };
-    format!("{bar} {}", runs(bars))
-}
-
-/// `1, 3, 5-8`.
-pub(super) fn runs(mut bars: Vec<usize>) -> String {
+fn bars_named(mut bars: Vec<usize>) -> String {
     bars.sort_unstable();
-    let runs: Vec<String> = (bars.chunk_by(|a, b| a + 1 == *b))
-        .map(|run| match run {
-            [first, .., last] => format!("{first}-{last}"),
-            [bar] => bar.to_string(),
-            [] => String::new(),
-        })
-        .collect();
-    runs.join(", ")
+    let bar = if bars.len() == 1 { "bar" } else { "bars" };
+    format!("{bar} {}", runs(&bars).join(", "))
 }
 
 fn sixteenths(count: usize) -> String {
     format!("{count} sixteenth{}", if count == 1 { "" } else { "s" })
 }
 
-impl Song {
+impl WrittenSong {
     /// Bars in the song.
     pub fn bars(&self) -> usize {
         self.form.bars()
@@ -519,7 +508,7 @@ impl Song {
 
     /// A blank line, then `bar`'s chords, and a row of each part that sounds.
     fn bar_drawn(&self, bar: usize) -> Vec<String> {
-        let chords: Vec<&Chord> = (self.chords.iter())
+        let chords: Vec<&WrittenChord> = (self.chords.iter())
             .filter(|chord| bar_of(chord.steps.start) == bar)
             .collect();
         let symbols: Vec<String> = (chords.iter())
@@ -608,7 +597,7 @@ impl Song {
     }
 
     /// `part`'s notes in the order struck, each stroke's lowest first, held as
-    /// [`perform`](Song::perform) holds them.
+    /// [`strike`](WrittenSong::strike) holds them.
     fn sounded(&self, part: Part) -> Vec<Heard> {
         // what holds a stroke the song gives no length: its part, in seconds,
         // or where that is none, its chord
@@ -658,7 +647,7 @@ impl Song {
     }
 
     fn pad(&self) -> Vec<Heard> {
-        let voices = |chord: &Chord| {
+        let voices = |chord: &WrittenChord| {
             let steps = chord.steps.clone();
             let notes = chord.notes.clone().into_iter();
             notes.map(move |midi| Heard {
@@ -670,7 +659,7 @@ impl Song {
         self.chords.iter().flat_map(voices).collect()
     }
 
-    fn chord_at(&self, step: usize) -> Option<&Chord> {
+    fn chord_at(&self, step: usize) -> Option<&WrittenChord> {
         self.chords.iter().find(|chord| chord.steps.contains(&step))
     }
 
@@ -684,7 +673,7 @@ mod tests {
     use super::super::song::tests::{changed, read};
     use super::*;
 
-    fn song(changes: &[(&str, &str)]) -> Song {
+    fn song(changes: &[(&str, &str)]) -> WrittenSong {
         read(&changed(changes))
     }
 
@@ -740,7 +729,7 @@ mod tests {
     fn a_note_is_heard_as_the_hands_strike_it() {
         let song = song(&[]);
         for seed in 0..16 {
-            let score = song.perform(seed);
+            let score = song.strike(seed);
             let lanes = [
                 (Part::Lead, &score.sparkle),
                 (Part::Comp, &score.comps[0].notes),
@@ -789,12 +778,6 @@ mod tests {
                 "0>:9 D2 A3",
                 "bars 1, 3, 5: the comp's D2 on 0 is outside E2 to A#4",
             ),
-            // said once of a note two strokes share
-            (
-                "0>:9 F#2 C#3 A3 | 0:4 C#4",
-                "0>:9 D2 A3 | 0:4 D2",
-                "bars 1, 3, 5: the comp's D2 on 0 is outside E2 to A#4",
-            ),
             (
                 "0>:9 F#2 C#3 A3",
                 "0>:9 F#2 A2 A3",
@@ -802,7 +785,7 @@ mod tests {
             ),
             (
                 "0>:9 F#2 C#3 A3",
-                "0>:9 F#2 C#3 F#3 A3 C#4 F#4 A4",
+                "0>:9 F#2 C#3 F#3 A3 F#4 A4",
                 "bars 1, 3, 5: more than 6 notes at once in the comp on 0",
             ),
             (
@@ -987,7 +970,7 @@ mod tests {
         assert_eq!(without("comp "), ["the comp never plays"]);
     }
 
-    fn sheet(song: &Song, bars: RangeInclusive<usize>) -> Vec<String> {
+    fn sheet(song: &WrittenSong, bars: RangeInclusive<usize>) -> Vec<String> {
         song.sheet(bars).lines().map(str::to_owned).collect()
     }
 
