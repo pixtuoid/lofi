@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """The bass's and the lead's readings against lines whose notes are known, each
-played here, and what is counted over a track's bars against notes and hits laid
-on known beats: `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
+played here, the tempo a known pulse reads at under its style's prior, a hat's
+and a kick's known falls, the hat's over what a stem keeps of other parts too,
+and what is counted over a track's bars against notes and hits laid on known
+beats: `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 import analyze
+from corpus import MANIFESTS
 from lead import HARMONICS, MIN_CLASS, best_line, height, lead_among, log_odds, sounds, tops
 from workers import pool
 
@@ -234,6 +239,183 @@ class Lead(unittest.TestCase):
         low = (1.0, 2.0, 60, 1.0)
         for start, end, hidden in ((0.7, 3.0, True), (0.7, 0.9, False), (0.6, 3.0, False), (1.04, 3.0, True), (1.1, 3.0, False)):
             self.assertEqual(low not in tops([(start, end, 72, 1.0), low]), hidden, (start, end))
+
+
+def tempo_of_four_on_the_floor(style):
+    """The tempo `style`'s tracks would read at were they a kick every half
+    second, where Beat This! hears every other one."""
+    import numpy as np
+
+    kicks = np.arange(0.5, 40, 0.5)
+    drums = played([((at, 0.2, 36), 0.5) for at in kicks], {1: 1.0}, 41, analyze.SR).astype(np.float32)
+    halved = SimpleNamespace(File2Beats=lambda **_: lambda _: (kicks[::2], kicks[::8]))
+    with mock.patch.dict(sys.modules, {"beat_this": SimpleNamespace(), "beat_this.inference": halved}):
+        return analyze.beat_grid(None, drums, kicks, np.full(kicks.size, analyze.KICK), analyze.prior_bpm_of(style))[1]
+
+
+class BeatGrid(unittest.TestCase):
+    def test_a_pulse_reads_at_the_tempo_its_style_plays_near(self):
+        for style, bpm in (("house", 120), ("hiphop", 60)):
+            self.assertAlmostEqual(in_a_worker(tempo_of_four_on_the_floor, style), bpm, delta=1, msg=style)
+
+    def test_a_prior_of_its_own_is_a_pinned_styles(self):
+        self.assertLessEqual(analyze.STYLE_PRIOR_BPM.keys(), MANIFESTS.keys())
+
+
+HAT_FALL_MS, KICK_FALL_MS = 60.0, 115.0
+# no whole number of the hum's cycles, so that each hit meets it elsewhere
+HITS_AT_S = [0.47 * n for n in range(1, 17)]
+STEM_S = 9.0
+
+
+def drum_read_over(under, voice, length_s, fall_ms):
+    """`analyze.drum_sound`'s reading of a hat or a kick whose level falls
+    `analyze.DECAY_DB` in `fall_ms`, over `under`. Each hit is timed half a
+    `HOP` late, as `analyze.drum_hits` may time it, and one is timed too near
+    either end of the stem to be read, where nothing sounds."""
+    import numpy as np
+
+    drums = under(np.arange(int(STEM_S * analyze.SR)) / analyze.SR)
+    t = np.arange(int(0.4 * analyze.SR)) / analyze.SR
+    rng = np.random.default_rng(0)
+    for at in (np.array(HITS_AT_S) * analyze.SR).astype(int):
+        if voice == analyze.HAT:
+            # white noise's difference leans on its highs, as a hat does
+            hit = np.diff(rng.normal(0, 0.1, t.size + 1))
+        else:
+            # from 200 Hz down to 50, as the engine's kick sweeps
+            hit = np.sin(2 * np.pi * np.cumsum(50 + 150 * np.exp(-50 * t)) / analyze.SR)
+        drums[at : at + t.size] += hit * 10 ** (-analyze.DECAY_DB / 20 * t / (fall_ms / 1000))
+    times = np.array([0.02, *HITS_AT_S, STEM_S - 0.02]) + analyze.HOP / 2 / analyze.SR
+    return analyze.drum_sound(drums.astype(np.float32), times, np.full(times.size, voice), voice, length_s)
+
+
+def hum(t):
+    """What a separated stem keeps of a bass, on throughout."""
+    import numpy as np
+
+    return 0.1 * np.sin(2 * np.pi * 55 * t)
+
+
+def ducked(t):
+    """The same, cut off under each hit."""
+    import numpy as np
+
+    return hum(t) * np.all([(t < at) | (t > at + 0.2) for at in HITS_AT_S], axis=0)
+
+
+def thumps(t):
+    """What it keeps of three kicks, each under a hit."""
+    import numpy as np
+
+    return sum(np.sin(2 * np.pi * 55 * t) * np.exp(-20 * np.maximum(t - at, 0)) * (t >= at) for at in HITS_AT_S[1::5])
+
+
+def noise(t):
+    """A bed as loud throughout, in every voice's band."""
+    import numpy as np
+
+    return np.random.default_rng(0).normal(0, 0.1, t.size)
+
+
+def pumped(t):
+    """`noise`, that jumps for an instant at each hit and after it ducks by more
+    than the jump added."""
+    import numpy as np
+
+    since = np.min([np.where(t < at, np.inf, t - at) for at in HITS_AT_S], axis=0)
+    return noise(t) * np.where(since < 0.004, 4, np.where(since < 0.3, 0, 1))
+
+
+def hiss(t):
+    """A bed that `drum_read_over`'s hat adds just over `analyze.CLEAR_RISE`
+    times."""
+    return 0.5 * noise(t)
+
+
+def false_hits_read_over(under, voice, length_s):
+    """`analyze.drum_sound`'s reading of hits timed where nothing strikes."""
+    import numpy as np
+
+    times = np.array(HITS_AT_S)
+    stem = under(np.arange(int(STEM_S * analyze.SR)) / analyze.SR).astype(np.float32)
+    return analyze.drum_sound(stem, times, np.full(times.size, voice), voice, length_s)
+
+
+def hats_read_among_pops():
+    """`analyze.drum_sound`'s reading of hats a quarter of whose number again are
+    a record's pops, each louder than any hat, found as hats."""
+    import numpy as np
+
+    stem = np.zeros(60 * analyze.SR)
+    rng = np.random.default_rng(0)
+    t = np.arange(int(0.2 * analyze.SR)) / analyze.SR
+    hats, pops = np.arange(1, 59, 0.5), np.arange(1.25, 59, 2)
+    for at, peak, fall_s in [*((at, 0.1, HAT_FALL_MS / 1000) for at in hats), *((at, 0.4, 0.01) for at in pops)]:
+        first = int(at * analyze.SR)
+        stem[first : first + t.size] += np.diff(rng.normal(0, peak, t.size + 1)) * 10 ** (-analyze.DECAY_DB / 20 * t / fall_s)
+    times = np.sort(np.concatenate([hats, pops]))
+    return analyze.drum_sound(stem.astype(np.float32), times, np.full(times.size, analyze.HAT), analyze.HAT, analyze.HAT_LENGTH_S)
+
+
+def kicks_found_in_a_rumble():
+    """What `analyze.drum_sound` reads of the kicks `analyze.drum_hits` finds in
+    steady brown noise, and what it reads of them with any rise clear."""
+    import numpy as np
+
+    # of 233 seeds, the one whose false kicks add the most
+    white = np.random.default_rng(25).normal(0, 1, 60 * analyze.SR)
+    rumble = np.fft.irfft(np.fft.rfft(white) / np.maximum(np.fft.rfftfreq(white.size, 1 / analyze.SR), 20), white.size)
+    rumble = (0.1 * rumble / rumble.std()).astype(np.float32)
+    times, voices, _ = analyze.drum_hits(rumble)
+    kicks = (rumble, times, voices, analyze.KICK, analyze.KICK_LENGTH_S)
+    with mock.patch.object(analyze, "CLEAR_RISE", 0):
+        at_any_rise = analyze.drum_sound(*kicks)
+    return analyze.drum_sound(*kicks), at_any_rise
+
+
+class DrumSound(unittest.TestCase):
+    def test_a_hat_reads_as_it_does_alone_over_what_its_stem_keeps_of_other_parts(self):
+        import numpy as np
+
+        with pool(1) as workers:
+            reads = [(under.__name__, workers.submit(drum_read_over, under, analyze.HAT, analyze.HAT_LENGTH_S, HAT_FALL_MS)) for under in (np.zeros_like, hum, ducked, thumps)]
+        for under, read in reads:
+            read = read.result()
+            # white noise's difference has its power's mean at 0.70 of the way up
+            self.assertAlmostEqual(read["centroid_hz"] / (0.70 * analyze.SR / 2), 1, delta=0.05, msg=under)
+            self.assertAlmostEqual(read["decay_ms"], HAT_FALL_MS, delta=10, msg=under)
+
+    def test_a_kicks_fall_is_its_levels_and_not_its_waves(self):
+        import numpy as np
+
+        read = in_a_worker(drum_read_over, np.zeros_like, analyze.KICK, analyze.KICK_LENGTH_S, KICK_FALL_MS)
+        self.assertAlmostEqual(read["decay_ms"], KICK_FALL_MS, delta=5)
+
+    def test_a_fall_the_reading_ends_before_reads_as_long_as_it(self):
+        import numpy as np
+
+        read = in_a_worker(drum_read_over, np.zeros_like, analyze.HAT, analyze.HAT_LENGTH_S, 1000)
+        self.assertEqual(read["decay_ms"], analyze.HAT_LENGTH_S * 1000)
+
+    def test_a_hat_just_over_the_clear_rise_has_a_sound(self):
+        self.assertIsNotNone(in_a_worker(drum_read_over, hiss, analyze.HAT, analyze.HAT_LENGTH_S, HAT_FALL_MS))
+
+    def test_a_records_pops_are_not_read_for_its_hats(self):
+        self.assertAlmostEqual(in_a_worker(hats_read_among_pops)["decay_ms"], HAT_FALL_MS, delta=10)
+
+    def test_the_kicks_found_in_a_rumble_have_no_sound(self):
+        read, at_any_rise = in_a_worker(kicks_found_in_a_rumble)
+        self.assertIsNone(read)
+        # so it is the rise that leaves them none, not their number
+        self.assertIsNotNone(at_any_rise)
+
+    def test_a_time_where_nothing_strikes_has_no_sound(self):
+        voices = {analyze.KICK: analyze.KICK_LENGTH_S, analyze.SNARE: analyze.SNARE_LENGTH_S, analyze.HAT: analyze.HAT_LENGTH_S}
+        with pool(1) as workers:
+            reads = [(under.__name__, voice, workers.submit(false_hits_read_over, under, voice, length_s)) for under in (noise, hum, pumped) for voice, length_s in voices.items()]
+        for under, voice, read in reads:
+            self.assertIsNone(read.result(), msg=f"{under} {voice}")
 
 
 class DrumGrid(unittest.TestCase):

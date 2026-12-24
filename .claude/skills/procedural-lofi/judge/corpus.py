@@ -20,8 +20,11 @@ MANIFEST = "manifest.json"
 # entries record the pin their split verified.
 MANIFESTS = {
     "asian": "7e58dcdceb462f2c13aaab94b3ec56e3eda1620036dffd680254e622ee4ba5c8",
+    "bossa": "bc56b66c01f7370a387a75092b9affbb9404e5b225418c622af234ba7550a0f2",
     "hiphop": "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0",
+    "house": "62619905bd896b4f1815b40ac62ac2f3982bdfca9a8df69fad0d92598eca90fa",
     "jazz": "8457f992d276010ab8272a804f757ae90c604658cd64617b18135f86db8c3bfd",
+    "jazzlofi": "9d87dc8af68ebf7f5c899dee70ceca7449ef2cb1336d98c1e5b6fb0ca4e37ea6",
     "sleep": "dfe2674860484455375b6d78c0b2d3864e37e22556849bb27dafb7c322af2795",
 }
 

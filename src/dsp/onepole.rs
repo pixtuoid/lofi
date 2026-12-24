@@ -1,5 +1,5 @@
-//! The one-pole low-pass, and the tilt it makes, which brightens a lane's
-//! top.
+//! The one-pole low-pass, its high-pass, and the tilt they make, which
+//! brightens a lane's top.
 
 use std::f64::consts::TAU;
 
@@ -24,6 +24,11 @@ impl OnePole {
     pub(crate) fn lowpass(&mut self, x: f64) -> f64 {
         self.y = crate::dsp::flush(self.pole * self.y + (1.0 - self.pole) * x);
         self.y
+    }
+
+    /// What the low-pass leaves of `x`, the next in.
+    pub(crate) fn highpass(&mut self, x: f64) -> f64 {
+        x - self.lowpass(x)
     }
 
     /// Whether its state is zero, so silence in plays silence out.
@@ -57,8 +62,7 @@ impl Tilt {
     /// lift is memoryless, so it may move per sample.
     pub(crate) fn process_lifted(&mut self, buf: &mut [f64], lift: impl Fn(usize) -> f64) {
         for (i, x) in buf.iter_mut().enumerate() {
-            let lp = self.lp.lowpass(*x);
-            *x += lift(i) * (*x - lp);
+            *x += lift(i) * self.lp.highpass(*x);
         }
     }
 

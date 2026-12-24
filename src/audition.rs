@@ -15,7 +15,7 @@ pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{TIER_INTENSITIES, lane_gain};
 pub use crate::stream::plate::wet as plate_wet;
-pub use crate::stream::schedule::{bar_frames, song_bars, song_form, song_score};
+pub use crate::stream::schedule::{bar_frames, song_form, song_score};
 pub use crate::synth::{render_lane, samples_at};
 
 use crate::style::{HIPHOP, SLEEP};
@@ -291,11 +291,10 @@ mod tests {
     #[test]
     fn a_call_at_frame_0_picks_the_song_and_bounds_its_calls() {
         let (day, night) = (Controls::default(), Controls::default().with_daylight(0.0));
-        let (seed, night_len) = (5, song_len(5, 0, night));
-        assert!(
-            song_len(seed, 0, day) < night_len,
-            "seed 5's night song is no longer"
-        );
+        let seed = (0..512)
+            .find(|&seed| song_len(seed, 0, day) < song_len(seed, 0, night))
+            .expect("a seed whose night song is the longer");
+        let night_len = song_len(seed, 0, night);
         // the last of the frame-0 calls wins, as before any latch
         let late = [(0, day), (0, night), (night_len - 1, night)];
         assert_eq!(song(seed, 0, day, &late), song(seed, 0, night, &late[2..]));

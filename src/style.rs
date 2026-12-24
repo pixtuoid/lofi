@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassPart, CompPart, Degree, Density, DrumPart, FormStyle, GuitarPart, HarmonyStyle, HatFigure,
-    Instrument, KeysPart, Kit, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread, Voicing,
-    Writing,
+    BassPart, CompPart, Degree, Density, DrumPart, Edge, FormStyle, GuitarPart, HarmonyStyle,
+    HatFigure, Instrument, KeysPart, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart,
+    Spread, Voicing, Writing,
 };
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
@@ -95,7 +95,7 @@ pub(crate) static HIPHOP: Style = Style {
                 Degree::Am => 0.42,
             },
         },
-        bpm: Spread::between(70.0, 82.0),
+        bpm: Spread::between(62.0, 85.0),
         lead: LeadStyle {
             lo: 65,
             hi: 81,
@@ -176,7 +176,8 @@ pub(crate) static HIPHOP: Style = Style {
             lag: Spread::between(0.035, 0.05),
         },
         // each factor's span is as wide, assuming its scorecard row scales
-        // with it, as the row's P25 to P75, and the voices are fitted so the
+        // with it, as the row's P25 to P75 before the drums were read again on
+        // 2026-12-23 (LOFI-BIBLE's Drums), and the voices are fitted so the
         // songs' median piece sits at the tracks' (the PRs that set the spans
         // and the voices hold the measures)
         kit: Some(Kit {
@@ -187,6 +188,16 @@ pub(crate) static HIPHOP: Style = Style {
             hat_band: Spread::between(0.41, 1.32),
         }),
         form: FormStyle {
+            // its playlist's tracks, counted (LOFI-BIBLE R11)
+            phrases: &[(3, 17), (4, 28), (5, 34), (6, 29)],
+            intro_edges: &[(None, 67), (Some(Edge::Fade), 27), (Some(Edge::Filter), 10)],
+            // but the 4 tracks whose kit and bass rest at different times
+            rests: &[
+                (&[Layer::Drums, Layer::Bass], 38),
+                (&[Layer::Bass], 21),
+                (&[Layer::Drums], 12),
+                (&[], 33),
+            ],
             // an intro may open on a "melodic fragment" (Fields-Meyer 2025,
             // p.140), practitioners bring in "one element at a time for four
             // or eight bar phrases"
@@ -253,8 +264,6 @@ pub(crate) static SLEEP: Style = Style {
             // share (LOFI-BIBLE R1)
             triad_p: |_| 0.0,
         },
-        // the slower half of the one card's `tempo bpm` quartiles before #93
-        // split it by style; #93's step 3 fits SLEEP to its own playlist
         bpm: Spread::between(73.0, 77.0),
         lead: LeadStyle {
             lo: 60,
@@ -314,11 +323,20 @@ pub(crate) static SLEEP: Style = Style {
         },
         // the voices' own kit: no spread is fitted to its tracks' kit yet
         kit: None,
-        // the lead plays wherever its keys play: the lead-stem read behind
-        // hiphop's can't read this playlist's (LOFI-BIBLE R11), and the judge
-        // scores this lead ahead of hiphop's entries and rests (the PR that
-        // set these holds the run)
         form: FormStyle {
+            // its playlist's tracks, counted (LOFI-BIBLE R11)
+            phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],
+            intro_edges: &[(None, 17), (Some(Edge::Fade), 26), (Some(Edge::Filter), 3)],
+            // but the 2 tracks whose kit and bass rest at different times
+            rests: &[
+                (&[Layer::Drums, Layer::Bass], 23),
+                (&[Layer::Drums], 5),
+                (&[], 18),
+            ],
+            // the lead plays wherever its keys play: the lead-stem read behind
+            // hiphop's can't read this playlist's (LOFI-BIBLE R11), and the
+            // judge scores this lead ahead of one with hiphop's lead entries
+            // and lead rests (the PR that set these two holds the run)
             lead_entries: &[(LeadEntry::Intro, 1)],
             lead_rest_p: 0.0,
         },
