@@ -1592,7 +1592,8 @@ mod tests {
                             want_partial_db(level, rate, from) - want_partial_db(1.0, fall, from);
                         let got = partial_db(note, f64::from(ratio) * f, from)
                             - partial_db(note, f, from);
-                        if (got - want).abs() > AUDIBLE_STEP_DB {
+                        let near = (got - want).abs() < AUDIBLE_STEP_DB;
+                        if !near {
                             off.push(format!(
                                 "{name}'s {ratio}, {from} s in: {got:.1} dB, set to {want:.1}"
                             ));
@@ -1600,7 +1601,8 @@ mod tests {
                     }
                 }
             };
-        // a note at its voice's reference, where its fall is the set one
+        // a note where its fall is the set one: at its voice's reference, or at
+        // any pitch for the EP, which falls alike up the keys
         let play = |instrument: Instrument, midi: f32, vel| {
             instrument.voice()(midi as u8, 0.5, vel, SAMPLE_RATE)
         };
@@ -1715,10 +1717,11 @@ mod tests {
                 let ((start, fall), (start_up, fall_up)) =
                     (read(midi, decay), read(midi + 12.0, decay * want_up));
                 let up = fall_up / fall;
-                if start.abs().max(start_up.abs()) > AUDIBLE_STEP_DB
-                    || (fall / want - 1.0).abs() > FALL_HEARD
-                    || (up / f64::from(want_up) - 1.0).abs() > SHARE_NEAR
-                {
+                let near = start.abs() < AUDIBLE_STEP_DB
+                    && start_up.abs() < AUDIBLE_STEP_DB
+                    && (fall / want - 1.0).abs() < FALL_HEARD
+                    && (up / f64::from(want_up) - 1.0).abs() < SHARE_NEAR;
+                if !near {
                     off.push(format!(
                         "{instrument:?} at {vel}: {start:+.1} dB re its velocity, {start_up:+.1} \
                          an octave up, falling {fall:.1} dB/s for {want:.1}, x{up:.2} an octave \
@@ -1810,15 +1813,24 @@ mod tests {
         }
     }
 
-    /// A pad's chord rings past its bar by its tone's ring, so the next one
-    /// enters over it: one cut at its bar leaves a hole between chords.
+    /// A pad's chord rings past its bar by its tone's ring, its release falling
+    /// over it, so the next one enters over it: one cut at its bar leaves a
+    /// hole between chords.
     #[test]
     fn a_pads_chord_rings_past_its_bar() {
         const BAR_S: f32 = 3.0;
         for style in crate::style::STYLES {
             let tone = style.sound.chord;
-            let rung = chord(tone, &[69; 4], BAR_S, SAMPLE_RATE).len();
-            assert_eq!(rung, samples_at(BAR_S + tone.ring_s, SAMPLE_RATE));
+            let sound = chord(tone, &[69; 4], BAR_S, SAMPLE_RATE);
+            assert_eq!(sound.len(), samples_at(BAR_S + tone.ring_s, SAMPLE_RATE));
+            let left = tone.ring_s / 2.0;
+            let want = 20.0 * f64::from(4.0 * (left / tone.release_s).min(1.0)).log10();
+            let f = f64::from(midi_freq(69.0));
+            let got = partial_db(&sound, f, BAR_S + left - WINDOW_S / 2.0);
+            assert!(
+                (got - want).abs() < AUDIBLE_STEP_DB,
+                "{style:?}'s chord, halfway through its ring: {got:.1} dB, set to {want:.1}"
+            );
         }
     }
 
@@ -2046,6 +2058,8 @@ mod tests {
                 "a step of {step} at {i}"
             );
         }
+        let end = hit[2 * len - 1];
+        assert!(end < steepest, "{end} left at its end");
     }
 
     /// A drum's body rings each of its modes at its tune, its level and its
@@ -2109,9 +2123,8 @@ mod tests {
             };
             let want = set.hit(&mut NoiseStream::new(6), 1.0, 1.0, SAMPLE_RATE);
             assert_eq!(got.len(), want.len(), "{name}");
-            let off = (got.iter().zip(&want)).map(|(a, b)| (a - b).abs());
-            let off = off.fold(0.0, f32::max);
-            assert!(off < ROUNDING, "{name}: {off} off the drum set so");
+            let near = (got.iter().zip(&want)).all(|(a, b)| (a - b).abs() < ROUNDING);
+            assert!(near, "{name} isn't the drum set so");
         }
     }
 
@@ -2182,7 +2195,7 @@ mod tests {
             );
             // 3 dB is a held level, 10 a fall (opinion)
             assert!(
-                front - held < 3.0,
+                (front - held).abs() < 3.0,
                 "x{fall}: {front:.1} dB at its front, {held:.1} at its hold's end"
             );
             assert!(
