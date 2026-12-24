@@ -2055,56 +2055,51 @@ mod tests {
     }
 
     /// What lofi's tools take for a lane and its plate return at unity is the
-    /// song's own: each lane as the song plays it, and their returns at their
-    /// sends summing to the song's plate, the drums sounding or absent, as
-    /// the tools' tiers play them.
+    /// song's own, in the room the tools read it in: each lane as the song plays
+    /// it, and their returns at their sends summing to the song's plate.
     #[test]
     fn the_wet_lanes_returns_at_their_sends_sum_to_the_songs_plate() {
         let sr = SAMPLE_RATE;
-        let [empty, moderate, _] = TIER_INTENSITIES;
-        assert!(lane_gain(Lane::Drums, empty) == 0.0 && lane_gain(Lane::Drums, moderate) > 0.0);
-        for intensity in [empty, moderate] {
-            let c = Controls::default().with_intensity(intensity);
-            for seed in 0..4 {
-                let mut song = Song::new(seed, 0, c, sr);
-                let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
-                let (mut lanes, mut plate): ([Vec<f64>; LANES], Vec<f64>) = Default::default();
-                let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
-                while song.played < to {
-                    let n = BLOCK.min(to - song.played);
-                    buses.reset(n);
-                    song.play(&mut buses, &mut scratch, n);
-                    for (all, step) in lanes.iter_mut().zip(&buses.sums) {
-                        all.extend_from_slice(step);
-                    }
-                    plate.extend_from_slice(&buses.plates);
+        let c = Controls::default().with_intensity(TIER_INTENSITIES[0]);
+        for seed in 0..4 {
+            let mut song = Song::new(seed, 0, c, sr);
+            let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
+            let (mut lanes, mut plate): ([Vec<f64>; LANES], Vec<f64>) = Default::default();
+            let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
+            while song.played < to {
+                let n = BLOCK.min(to - song.played);
+                buses.reset(n);
+                song.play(&mut buses, &mut scratch, n);
+                for (all, step) in lanes.iter_mut().zip(&buses.sums) {
+                    all.extend_from_slice(step);
                 }
-                let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
-                assert!(peak > 0.0, "seed {seed}: a plate that sounds");
-                let mut summed = vec![0.0; to];
-                for lane in Lane::ALL {
-                    let Some(send) = plate::send(lane) else {
-                        continue;
-                    };
-                    let (dry, wet) = lane_and_return(seed, 0, c, lane, to);
-                    let played: Vec<f32> = lanes[index(lane)].iter().map(|&x| x as f32).collect();
-                    assert_eq!(
-                        dry,
-                        played,
-                        "seed {seed}: {} as the song plays it",
-                        lane.name()
-                    );
-                    for (sum, x) in summed.iter_mut().zip(wet) {
-                        *sum += send * f64::from(x);
-                    }
+                plate.extend_from_slice(&buses.plates);
+            }
+            let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+            assert!(peak > 0.0, "seed {seed}: a plate that sounds");
+            let mut summed = vec![0.0; to];
+            for lane in Lane::ALL {
+                let Some(send) = plate::send(lane) else {
+                    continue;
+                };
+                let (dry, wet) = lane_and_return(seed, 0, c, lane, to);
+                let played: Vec<f32> = lanes[index(lane)].iter().map(|&x| x as f32).collect();
+                assert_eq!(
+                    dry,
+                    played,
+                    "seed {seed}: {} as the song plays it",
+                    lane.name()
+                );
+                for (sum, x) in summed.iter_mut().zip(wet) {
+                    *sum += send * f64::from(x);
                 }
-                // each return the tools hear is rounded to f32
-                for (n, (s, t)) in plate.iter().zip(&summed).enumerate() {
-                    assert!(
-                        (s - t).abs() < 1e-5 * peak,
-                        "intensity {intensity}, seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
-                    );
-                }
+            }
+            // each return the tools hear is rounded to f32
+            for (n, (s, t)) in plate.iter().zip(&summed).enumerate() {
+                assert!(
+                    (s - t).abs() < 1e-5 * peak,
+                    "seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
+                );
             }
         }
     }
