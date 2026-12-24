@@ -124,13 +124,19 @@ pub fn gated_lufs(channels: &[&[f32]], sr: u32) -> f64 {
     gated(relative.max(ABSOLUTE_GATE))
 }
 
-/// The loudest gating block of `mono`, played as a loop at [`SAMPLE_RATE`]
-/// and heard from both speakers: the maximum momentary loudness, whose window
-/// (<https://tech.ebu.ch/docs/tech/tech3341.pdf>, §2.2) the block is.
+/// The loudness of each gating block of `mono`, played as a loop at
+/// [`SAMPLE_RATE`] and heard from both speakers: its momentary loudness, whose
+/// window (<https://tech.ebu.ch/docs/tech/tech3341.pdf>, §2.2) the block is.
+#[cfg(test)]
+pub(crate) fn momentary_lufs(mono: &[f32]) -> Vec<f64> {
+    let z = block_powers(&[mono, mono], SAMPLE_RATE);
+    z.into_iter().map(loudness).collect()
+}
+
+/// The maximum of `mono`'s [`momentary_lufs`].
 #[cfg(test)]
 pub(crate) fn loudest_lufs(mono: &[f32]) -> f64 {
-    let z = block_powers(&[mono, mono], SAMPLE_RATE);
-    loudness(z.into_iter().fold(0.0, f64::max))
+    (momentary_lufs(mono).into_iter()).fold(f64::NEG_INFINITY, f64::max)
 }
 
 /// Equation (2) of one block's power.
