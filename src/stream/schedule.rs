@@ -145,8 +145,8 @@ pub(crate) fn wet_lanes(seed: u64, k: u64, controls: Controls, frames: usize) ->
     lanes.into_iter().map(|(_, wet_lane)| wet_lane).collect()
 }
 
-/// The stretch of its loop's endless tiling a song plays: from its form's
-/// first bar, as many bars as its form has.
+/// The stretch of its loop's endless tiling a song plays: from the bar its form
+/// starts on, as many bars as its form has.
 struct Window {
     /// Where the song starts in the tiling, and the tiling's loop length.
     start: usize,
@@ -166,7 +166,7 @@ impl Window {
         let bar_s = score.bar_s();
         let loop_len = samples_at(score.loop_secs(), sr);
         let tile = |bar: usize| {
-            let bar = form.first_bar() + bar;
+            let bar = form.starts_on() + bar;
             (bar / score.loop_bars) * loop_len + bar_onset(bar % score.loop_bars, bar_s, sr)
         };
         let start = tile(0);
@@ -2032,7 +2032,7 @@ mod tests {
     }
 
     #[test]
-    fn a_song_starts_on_its_forms_first_bar() {
+    fn a_song_starts_on_the_bar_its_form_names() {
         let mut inside = 0;
         for seed in 0..32 {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
@@ -2040,8 +2040,8 @@ mod tests {
                 let first = song.cues[index(Lane::Pad)].order[0];
                 let chord_at = song.score.chords[first.event].at;
                 let bar = (chord_at / song.score.bar_s()).round() as usize;
-                assert_eq!((first.at, bar), (0, form.first_bar()), "seed {seed}");
-                inside += usize::from(form.first_bar() > 0);
+                assert_eq!((first.at, bar), (0, form.starts_on()), "seed {seed}");
+                inside += usize::from(form.starts_on() > 0);
             }
         }
         assert!(inside > 0, "no song starts inside its loop");
@@ -2054,7 +2054,7 @@ mod tests {
         for seed in 0..32 {
             for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
                 let (song, form) = (Song::new(seed, 0, c, SAMPLE_RATE), song_form(seed, 0, c));
-                let ends = form.first_bar() + form.bars();
+                let ends = form.starts_on() + form.bars();
                 ending_mid_loop += usize::from(!ends.is_multiple_of(song.score.loop_bars));
                 for (lane, cues) in Lane::ALL.iter().zip(&song.cues) {
                     let late =
