@@ -29,9 +29,7 @@ use crate::style::Style;
 pub struct Song {
     pub(super) style: &'static Style,
     pub(super) form: Form,
-    pub(super) tonic_pc: u8,
-    /// Whether its key is written in flats.
-    pub(super) flats: bool,
+    pub(super) key: Key,
     pub(super) bpm: f32,
     pub(super) chords: Vec<Chord>,
     pub(super) lead_instrument: Instrument,
@@ -403,8 +401,7 @@ impl<'t> Page<'t> {
                     }
                 }),
             ),
-            tonic_pc: key?.0,
-            flats: key?.1,
+            key: key?,
             bpm: bpm?,
             chords: self.chords(),
             lead_instrument: lead?,
@@ -561,20 +558,48 @@ fn sixteenth(says: &str) -> Result<usize, String> {
     }
 }
 
-/// `NOTE major`, or `NOTE minor`: its tonic's pitch class, and whether its
-/// signature is in flats.
-fn key(says: &str) -> Result<(u8, bool), String> {
+/// The key a song is in, and how its notes are spelled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Key {
+    pub(super) tonic_pc: u8,
+    minor: bool,
+    /// Whether its signature is in flats, or else in sharps.
+    pub(super) flats: bool,
+}
+
+impl Key {
+    /// The key on `tonic_pc`, spelled with the fewer of the two, and in sharps
+    /// where there are as many.
+    pub(super) fn on(tonic_pc: u8, minor: bool) -> Self {
+        Self {
+            tonic_pc,
+            minor,
+            flats: sharps(tonic_pc, minor) > MOST_SHARPS,
+        }
+    }
+}
+
+impl fmt::Display for Key {
+    /// As a header says it.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mode = if self.minor { "minor" } else { "major" };
+        write!(f, "{} {mode}", pitch_name(self.tonic_pc, self.flats))
+    }
+}
+
+/// `NOTE major`, or `NOTE minor`.
+fn key(says: &str) -> Result<Key, String> {
     let (tonic, minor) = match says.split_once(' ') {
         Some((tonic, "major")) => (tonic, false),
         Some((tonic, "minor")) => (tonic, true),
         _ => return Err(format!("not a key: {says}")),
     };
-    let pc = key_note(tonic)?;
-    let sharps = sharps(pc, minor);
-    Ok((
-        pc,
-        sharps > MOST_SHARPS || sharps == MOST_SHARPS && tonic.ends_with('b'),
-    ))
+    let key = Key::on(key_note(tonic)?, minor);
+    let either = sharps(key.tonic_pc, minor) == MOST_SHARPS;
+    Ok(Key {
+        flats: key.flats || either && tonic.ends_with('b'),
+        ..key
+    })
 }
 
 /// The pitch class of the note `name` names, of no octave.
@@ -591,17 +616,17 @@ pub fn key_note(name: &str) -> Result<u8, String> {
 
 /// The sharps past which the fewer flats say the same key: as many sharps as
 /// flats say it at this one.
-pub(super) const MOST_SHARPS: u8 = 6;
+const MOST_SHARPS: u8 = 6;
 
 /// The sharps in the signature of the key on `pc`, each a fifth up from the
 /// key with one fewer.
-pub(super) fn sharps(pc: u8, minor: bool) -> u8 {
+fn sharps(pc: u8, minor: bool) -> u8 {
     let major = if minor { pc + harmony::MINOR_THIRD } else { pc };
     major * harmony::FIFTH % OCTAVE
 }
 
 /// A pitch class's name, in flats or in sharps.
-pub(super) fn pitch_name(pc: u8, flats: bool) -> &'static str {
+fn pitch_name(pc: u8, flats: bool) -> &'static str {
     const SHARPS: [&str; OCTAVE as usize] = [
         "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
     ];
@@ -860,17 +885,20 @@ bass 4-10 = 3
 
     #[test]
     fn a_key_is_spelled_by_its_signature() {
-        for (says, pc, flats) in [
-            ("C major", 0, false),
-            ("F major", 5, true),
-            ("D minor", 2, true),
-            ("E minor", 4, false),
-            ("F# minor", 6, false),
-            ("Gb major", 6, true),
-            ("F# major", 6, false),
-            ("Cb major", 11, false),
+        for (says, tonic_pc, flats, spelled) in [
+            ("C major", 0, false, "C major"),
+            ("F major", 5, true, "F major"),
+            ("D minor", 2, true, "D minor"),
+            ("E minor", 4, false, "E minor"),
+            ("F# minor", 6, false, "F# minor"),
+            ("Gb major", 6, true, "Gb major"),
+            ("F# major", 6, false, "F# major"),
+            ("Cb major", 11, false, "B major"),
+            ("A# minor", 10, true, "Bb minor"),
         ] {
-            assert_eq!(key(says), Ok((pc, flats)), "{says}");
+            let key = key(says).expect(says);
+            assert_eq!((key.tonic_pc, key.flats), (tonic_pc, flats), "{says}");
+            assert_eq!(key.to_string(), spelled);
         }
         assert_eq!(note_name(60, false), "C4");
         assert_eq!([true, false].map(|f| note_name(70, f)), ["Bb4", "A#4"]);
@@ -881,7 +909,7 @@ bass 4-10 = 3
         }
         let song = read(SONG);
         let symbols: Vec<String> = (song.chords[..3].iter())
-            .map(|chord| symbol(chord.name, song.flats))
+            .map(|chord| symbol(chord.name, song.key.flats))
             .collect();
         assert_eq!(symbols, ["F#m", "Dmaj7", "E"]);
     }
@@ -889,7 +917,7 @@ bass 4-10 = 3
     #[test]
     fn a_header_reads_as_written() {
         let song = read(SONG);
-        assert_eq!((song.tonic_pc, song.bpm), (6, 80.0));
+        assert_eq!((song.key.tonic_pc, song.bpm), (6, 80.0));
         assert_eq!(song.lead_instrument, Instrument::Kalimba);
         assert_eq!(
             song.comp_parts.map(CompPart::instrument),

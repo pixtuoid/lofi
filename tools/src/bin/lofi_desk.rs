@@ -73,7 +73,8 @@ enum Ask {
         #[arg(value_name = "FIRST-LAST", value_parser = bars)]
         bars: Option<RangeInclusive<usize>>,
     },
-    /// List a song's notes for a script: PART BAR SIXTEENTH MIDI SIXTEENTHS-HELD
+    /// List what a song or a draft strikes, for a script: `chord BAR SIXTEENTH
+    /// NAME LASTS`, `PART BAR SIXTEENTH MIDI LASTS`, `DRUM BAR SIXTEENTH`
     Notes { file: PathBuf },
     /// Print the file a writer fills in: a seed's chords and drums, and who
     /// plays when

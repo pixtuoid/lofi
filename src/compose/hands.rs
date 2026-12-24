@@ -104,7 +104,7 @@ impl Song {
             drums,
             lead_instrument: self.lead_instrument,
             kit: self.kit,
-            tonic_pc: self.tonic_pc,
+            tonic_pc: self.key.tonic_pc,
         }
     }
 
