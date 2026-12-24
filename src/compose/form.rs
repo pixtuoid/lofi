@@ -157,8 +157,8 @@ impl End {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Outro {
     Ends(End),
-    /// The pad's chord of the loop bar after the body, then a bar no layer
-    /// strikes in, which outlasts the chord's tail.
+    /// The pad's bar of the loop after the body, then a bar no layer strikes
+    /// in, which outlasts its last chord's tail.
     RingOut,
 }
 
@@ -458,7 +458,7 @@ const BASS_STAYS_P: f32 = 22.0 / 116.0;
 
 const RING_OUT_BARS: usize = RING_OUT.len();
 
-/// A ring-out's bars: the pad's chord, then no layer over its tail.
+/// A ring-out's bars: the pad's, then no layer over its last chord's tail.
 const RING_OUT: [Plays; 2] = [Plays::BED, Plays::BED.with(Layer::Pad, false)];
 
 /// The phrase of a body of `phrases` whose first bar the rest starts on: two
