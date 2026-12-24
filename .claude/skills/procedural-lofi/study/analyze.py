@@ -97,7 +97,6 @@ CYCLE_BARS = (1, 2, 3, 4, 6, 8, 12, 16)
 CYCLE_MARGIN = 0.03
 REPEAT_LAGS = (4, 8, 16)
 REGISTER_PERCENTILES = [10, 50, 90]
-BASS_REGISTER_PERCENTILES = [5, 25, 50, 75, 95]
 STEP_SEMITONES = 2
 # notes struck further apart than this are no move from one to the next,
 # however long the first is held
@@ -368,8 +367,9 @@ def chords_of(path, edges):
 
 
 def harmony(chords, tonic, per_bar=BEATS_PER_BAR):
-    """Chord tokens relative to the tonic: their share, what follows what, how
-    long a chord lasts, and the shortest cycle the bars repeat on."""
+    """The chords' share by kind, by root and, bar by bar, by both, relative to
+    the tonic; how long a chord lasts, and the shortest cycle the bars repeat
+    on."""
     sounding = [c for c in chords if c]
     bars = [chords[i] for i in range(0, len(chords), per_bar)]
     tokens = [f"{(c[0] - tonic) % PITCH_CLASSES}:{c[1]}" if c else "N" for c in bars]
@@ -387,7 +387,6 @@ def harmony(chords, tonic, per_bar=BEATS_PER_BAR):
         "qualities": Counter(q for _, q in sounding),
         "roots": Counter((root - tonic) % PITCH_CLASSES for root, _ in sounding),
         "bar_tokens": Counter(tokens),
-        "bigrams": Counter(f"{a}>{b}" for a, b in zip(tokens, tokens[1:]) if a != b),
         "beats_per_chord": round(len(chords) / (changes + 1), 2),
         "cycle_bars": best_cycle,
     }
@@ -417,19 +416,17 @@ def melody(notes, tonic, mode, beats):
 
 
 def bass_line(line, beats, kicks):
-    """Where the bass's `line` sits, how long its notes are, and where on the
-    grid `beats` lays they start, among `kicks`."""
+    """How long the notes of the bass's `line` are, and where on the grid `beats`
+    lays they start, among `kicks`."""
     import numpy as np
 
     if len(line) < MIN_LINE_NOTES:
         return None
-    pitches = np.array([p for _, _, p, _ in line])
     starts = np.array([s for s, _, _, _ in line])
     lengths = np.array([e - s for s, e, _, _ in line])
     gaps = np.diff(starts)
     near = gaps < PHRASE_GAP_S
     return {
-        "register": np.percentile(pitches, BASS_REGISTER_PERCENTILES).round(1).tolist(),
         "legato": round(float(np.median(lengths[:-1][near] / gaps[near])), 3) if near.any() else None,
         **placement(line, beats.tolist()),
         "with_kick_share": with_kick(line, beats.tolist(), kicks.tolist()),
@@ -481,8 +478,6 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "split_id": split_id,
         "powers": held,
         "tempo": round(tempo, 1),
-        "beats": int(beats.size),
-        "downbeat": downbeat,
         "four_four": four_four,
         "grid_from": grid_from,
         "drums": drum_grid(times, voices, levels, beats, downbeat),
@@ -491,7 +486,6 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "hat": drum_sound(drums, times, voices, HAT, HAT_LENGTH_S),
         "bass": bass_line(bass, bar_times, times[voices == KICK]),
         "mode": mode,
-        "tonic": tonic,
         "harmony": harmony(chords, tonic),
         "other_register": np.percentile([p for _, _, p, _ in other] or [0], REGISTER_PERCENTILES).round(1).tolist(),
         "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),

@@ -74,7 +74,7 @@ def features(path):
     out["body_swing_db"] = float(np.percentile(body, SWING_HI_PCT) - np.percentile(body, SWING_LO_PCT))
 
     stft = librosa.stft(mid.astype(np.float32), n_fft=N_FFT, hop_length=FFT_HOP)
-    harm, perc = librosa.decompose.hpss(stft)
+    _, perc = librosa.decompose.hpss(stft)
     p_all, p_perc = np.abs(stft) ** 2, np.abs(perc) ** 2
     out["perc_share_pct"] = 100 * float(p_perc.sum() / p_all.sum())
 

@@ -33,7 +33,7 @@ FIXTURE = {
         "tempo": 101.0,
         "powers": {"drums": 2, "bass": 3, "other": 5},
         "harmony": {
-            "qualities": {"maj": 2, "min": 1, "maj7": 3, "maj9": 1, "min7": 4, "min9": 2, "7": 10, "9": 2},
+            "qualities": {"maj": 2, "min": 1, "maj7": 3, "maj9": 5, "min7": 4, "min9": 8, "7": 10, "9": 17},
             "roots": {"0": 3, "3": 1},
             "bar_tokens": {"0:maj7": 3, "9:min7": 1},
             "beats_per_chord": 102.0,
@@ -92,10 +92,10 @@ FIXTURE = {
     FORM: {"length_s": 501.0, "kit_pct": 502.0, "kit_enters_s": 503.0, "bass_pct": 504.0},
 }
 WANT = {
-    "triads %": 12.0,
+    "triads %": 6.0,
     "maj7 %": 16.0,
     "min7 %": 24.0,
-    "dom7 %": 48.0,
+    "dom7 %": 54.0,
     "roots off the key %": 25.0,
     "beats a chord": 102.0,
     "loop bars": 103.0,

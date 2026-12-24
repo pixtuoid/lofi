@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
-"""The bass's and the lead's readings against lines whose notes are known, each
-played here, the key of a known loop and the chord of each beat, the tempo a
-known pulse reads at under its style's prior, a hat's and a kick's known falls, the hat's over what a stem keeps of other parts too,
-a kick and a snare with hats over them against each alone, and what is counted
-over a track's bars against notes and hits laid on known beats:
-`test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
+"""The tests of `analyze.py` that need its venv: `test_analyze.py`, in the one
+`venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
@@ -256,11 +252,14 @@ def tempo_of_four_on_the_floor(style):
 
 class Harmony(unittest.TestCase):
     def test_a_key_is_read_between_its_bars_alone(self):
-        def chords(*spans):
-            return [(start, start + seconds, midi, 1.0) for start, seconds, notes in spans for midi in notes]
+        def chords(*spans, amp=1.0):
+            return [(start, start + seconds, midi, amp) for start, seconds, notes in spans for midi in notes]
 
-        # the same loop, i iv V i, before and after either in another key
-        around = chords((-20, 20, (60, 63, 67)), (6, 20, (60, 63, 67)))
+        # C minor held before and after a loop in D major or in B minor, and in
+        # it too faint or too short to count
+        c_minor = (48, 51, 55, 60, 63, 67)
+        around = chords((-20, 20, c_minor), (6, 20, c_minor))
+        around += chords((0, 6, c_minor), amp=0.01) + chords(*((at / 2, 0.01, c_minor) for at in range(12)))
         major = chords((0, 2, (62, 66, 69)), (2, 1, (67, 71, 74)), (3, 1, (69, 73, 76)), (4, 2, (62, 66, 69)))
         minor = chords((0, 2, (59, 62, 66)), (2, 1, (64, 67, 71)), (3, 1, (66, 70, 73)), (4, 2, (59, 62, 66)))
         for song, key in ((major, (2, "major")), (minor, (11, "minor"))):
