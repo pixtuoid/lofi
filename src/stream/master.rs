@@ -35,7 +35,7 @@ fn tier_gains(lane: Lane) -> [f32; 3] {
         // was inaudible
         Lane::Texture => [0.78, 0.84, 0.78],
         // never 0, and rising where the pad's falls: the lane must hold up
-        // once the drums, the comp and pixtuoid's typing enter
+        // once the drums and pixtuoid's typing enter and the comp gets louder
         Lane::Bass => [0.60, 0.70, 0.75],
     }
 }

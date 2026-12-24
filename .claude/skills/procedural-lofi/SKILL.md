@@ -145,8 +145,9 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   fade in *unmuted* while the UI says muted. Put mute/volume on an atomic flag the audio
   thread reads, separate from the frame channel.
 - **Empty-room-uncanny.** A truly silent "idle" state feels broken, but a full bed under
-  nothing feels wrong too. Keep the register (don't octave-drop), voice harmonically, sparse
-  EP notes, and let the pad carry the quiet — don't drop to pure silence.
+  nothing feels wrong too. Keep the register (don't octave-drop), voice harmonically, and play
+  the chords' rhythm softly under a sparse lead (LOFI-BIBLE R11) — neither the pad alone nor
+  pure silence.
 
 ---
 
