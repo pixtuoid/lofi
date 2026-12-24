@@ -241,8 +241,9 @@ impl Plate {
         }
     }
 
-    /// One frame's return, before the high-pass, `x` sent in. Every lattice's
-    /// sign is the opposite of Fig. 1's: the judge preferred these.
+    /// One frame's return, before the high-pass, `x` sent in. Every lattice
+    /// passes `-g` at once where Fig. 1's passes `+g`: the judge dissented
+    /// from the figure's signs in every group (#295).
     fn step(&mut self, x: f64) -> [f64; 2] {
         #[cfg(test)]
         let kick = |line: TankLine| -> f64 {
@@ -276,7 +277,7 @@ impl Plate {
         let (decay, dd2) = (self.decay, self.decay_diffusion_2);
         for (h, half) in self.halves.iter_mut().enumerate() {
             let fed = x + decay * leaving[1 - h];
-            // "note sign": decay diffusion 1's lattice is negated
+            // "note sign": negated against the other lattices, as in Fig. 1
             let a =
                 (half.diffuser_1).step_stretched(fed, -DECAY_DIFFUSION_1, self.excursion * lfo[h]);
             half.delay_1.push(flush(a) + kicks[h][0]);
