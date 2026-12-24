@@ -207,12 +207,5 @@ outside the repo, and the takes in the take store, which drops the least recentl
 REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
 `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
 beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
-what the last one did costs a render. To judge two commits of your own choosing, BASE and CAND, link the
-directory `render.sh` prints for each into DIR, and judge DIR:
-```bash
-S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
-mkdir -p DIR
-ln -sfn "$(python3 -I $S/judge/takestore.py run $S/study/render.sh TREE BASE judge)" DIR/base
-ln -sfn "$(python3 -I $S/judge/takestore.py run $S/study/render.sh TREE CAND judge)" DIR/cand
-$J -I $S/scripts/ab_judge.py DIR --refs REFS
-```
+what the last one did costs a render. `study/ab.sh TREE REFS OUT BASE CAND`
+judges two commits of your own choosing.

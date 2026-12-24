@@ -5,9 +5,10 @@
 # REFS, each style's private corpus, in the judge's venv, synced to its lock
 # first. OUT, which stays outside the repo, keeps the verdict in a directory of
 # the pair's own, whose takes last until the take store (`takestore.py`) drops
-# them. A factor gets a verdict before it gets a PR.
+# them. A factor gets a verdict before it gets a PR: BASE and CAND, two commits
+# of TREE's repository, are judged in place of those two, whatever TREE holds.
 #
-#   ab.sh TREE REFS OUT
+#   ab.sh TREE REFS OUT [BASE CAND]
 set -euo pipefail
 
 tree=$1 refs=$(cd "$2" && pwd) out=$3
@@ -17,12 +18,16 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # (https://github.com/util-linux/util-linux/blob/v2.41/sys-utils/flock.1.adoc)
 [ -n "${TAKE_RUN_FILE-}" ] || exec python3 -I "$here/../judge/takestore.py" run bash "$0" "$@"
 
-if [ -n "$(git -C "$tree" status --porcelain)" ]; then
+if [ $# -gt 3 ]; then
+    base_sha=$(git -C "$tree" rev-parse --verify "$4^{commit}")
+    cand_sha=$(git -C "$tree" rev-parse --verify "$5^{commit}")
+elif [ -n "$(git -C "$tree" status --porcelain)" ]; then
     echo "ab.sh: $tree has uncommitted changes" >&2
     exit 1
+else
+    cand_sha=$(git -C "$tree" rev-parse HEAD)
+    base_sha=$(git -C "$tree" merge-base origin/main HEAD)
 fi
-cand_sha=$(git -C "$tree" rev-parse HEAD)
-base_sha=$(git -C "$tree" merge-base origin/main HEAD)
 skill="$tree/.claude/skills/procedural-lofi"
 python=$("$here/venv.sh" "$skill/venvs/judge")
 
