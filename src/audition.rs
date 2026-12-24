@@ -234,8 +234,8 @@ const PLATE_TIERS: [(Lane, f32); 3] = [
 /// for a rise the stream's songs don't share, which would only loosen their
 /// bound.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
-    (TIER_INTENSITIES[1], 1.0, 0.4438),
-    (TIER_INTENSITIES[1], 0.0, 0.4099),
+    (TIER_INTENSITIES[1], 1.0, 0.4401),
+    (TIER_INTENSITIES[1], 0.0, 0.3090),
 ];
 
 /// The most `songs` songs' loudness may vary against `reference`, a row of
