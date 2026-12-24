@@ -271,8 +271,8 @@ STEM_S = 9.0
 def drum_read_over(under, voice, length_s, fall_ms):
     """`analyze.drum_sound`'s reading of a hat or a kick whose level falls
     `analyze.DECAY_DB` in `fall_ms`, over `under`. Each hit is timed half a
-    `HOP` late, as `analyze.drum_hits` may time it, and one is heard too near
-    either end of the stem to be read."""
+    `HOP` late, as `analyze.drum_hits` may time it, and one is timed too near
+    either end of the stem to be read, where nothing sounds."""
     import numpy as np
 
     drums = under(np.arange(int(STEM_S * analyze.SR)) / analyze.SR)
