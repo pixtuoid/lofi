@@ -1363,7 +1363,7 @@ mod tests {
     /// is balanced on, so a voice retuned at its lane's old gains moves the
     /// mix, and a part rewritten doesn't. A row holds its own voice alone: over
     /// the 400 ms it is read, two voices rank otherwise than a model of the ear
-    /// ranks them (the PR that added this holds both readings).
+    /// ranks them (#242 holds both readings).
     #[test]
     fn a_voice_sounds_its_note_at_its_level() {
         use crate::audition::loudest_lufs;
