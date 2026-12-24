@@ -13,12 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 import soundfile as sf
-from timbre import EDGE_S, SR, features
+from timbre import EDGE_S, EDGES_MIN, SR, features
 from workers import pool
 
 SECONDS = 10
-# a sine's peak over its RMS
-SINE_DB = 20 * np.log10(np.sqrt(2))
+SINE_PEAK_RMS_DB = 20 * np.log10(np.sqrt(2))
 
 
 def tone(hz, seconds=SECONDS):
@@ -33,7 +32,7 @@ def stepped(*steps):
 
 def clicks(per_s):
     out = np.zeros(SECONDS * SR)
-    out[SR // 4 :: SR // per_s] = 1.0
+    out[SR // (2 * per_s) :: SR // per_s] = 1.0
     return out
 
 
@@ -66,7 +65,7 @@ class Timbre(unittest.TestCase):
             want = db + 10 * np.log10((10 ** (narrow / 10) + 10 ** (wide / 10)) / 2)
             self.assertAlmostEqual(got[f"side_mid_db {name}"], want, delta=0.4, msg=name)
 
-    def test_two_sides_correlate_by_what_they_share(self):
+    def test_two_channels_correlate_by_what_they_share(self):
         shared, left, right = (0.2 * tone(hz) for hz in (300, 400, 500))
         self.assertAlmostEqual(self.read(shared, shared)["lr_correlation"], 1, places=3)
         self.assertAlmostEqual(self.read(shared + left, shared + right)["lr_correlation"], 0.5, places=3)
@@ -74,7 +73,7 @@ class Timbre(unittest.TestCase):
     def test_a_peak_is_read_over_the_mids_rms(self):
         mid, side = 0.3 * tone(300), 0.2 * tone(400)
         # one sample, below zero, which no percentile and no positive peak reads,
-        # and at another height in each side
+        # and at another height in each channel
         mid[SR], side[SR] = -0.6, 0.2
         want = 20 * np.log10(0.6 / np.sqrt(np.mean(mid**2)))
         self.assertAlmostEqual(self.read(mid + side, mid - side)["peak_rms_db"], want, places=1)
@@ -101,15 +100,15 @@ class Timbre(unittest.TestCase):
 
     def test_onsets_are_counted_a_second(self):
         for per_s in (1, 2, 4):
-            # one at the track's end may go unheard
+            # one click may go unheard
             self.assertAlmostEqual(self.read(clicks(per_s), clicks(per_s))["onsets_per_s"], per_s, delta=1.5 / SECONDS)
 
     def test_a_long_tracks_fades_are_left_out(self):
         faded = np.random.default_rng(0).normal(0, 0.3, int(EDGE_S * SR))
-        held = 0.3 * tone(300, 2 * EDGE_S)
+        held = 0.3 * tone(300, EDGES_MIN * EDGE_S)
         got = self.read(np.concatenate([faded, held, faded]), np.concatenate([-faded, held, -faded]))
         self.assertAlmostEqual(got["lr_correlation"], 1, places=3)
-        self.assertAlmostEqual(got["peak_rms_db"], SINE_DB, places=1)
+        self.assertAlmostEqual(got["peak_rms_db"], SINE_PEAK_RMS_DB, places=1)
 
 
 if __name__ == "__main__":

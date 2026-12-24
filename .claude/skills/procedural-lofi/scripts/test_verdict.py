@@ -116,9 +116,9 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(judged(pairs("sleep", losses(MIN_UNTIED)), HELD, True)["overall"], "REGRESSION")
 
     def test_alpha_splits_over_the_groups_that_changed(self):
-        # one changed group is tested alone
+        # one changed group is tested alone, an unchanged one beside it
         one = min_untied(ALPHA)
-        self.assertEqual(judged(pairs("hiphop", losses(one)), HELD, False)["overall"], "REGRESSION")
+        self.assertEqual(judged(pairs("hiphop", losses(one)) + [pair("sleep")], HELD, False)["overall"], "REGRESSION")
         self.assertEqual(judged(pairs("hiphop", losses(one - 1)), HELD, False)["overall"], "INSUFFICIENT")
         # two changed groups test twice as many, which a group's one-fewer
         # losses can't reach
@@ -166,6 +166,16 @@ class Guard(unittest.TestCase):
         result = self.guarded(-margin(HELD_ONE) / 2)
         self.assertEqual(result["overall"], "PASS")
         self.assertEqual(result["dissent"], ["hiphop"])
+
+    def test_each_group_that_dissents_at_the_split_alpha_is_named(self):
+        under = -margin(HELD_ONE) / 2
+        lost = [under] * self.N
+        batch = pairs("hiphop", lost) + pairs("sleep", lost)
+        self.assertEqual(judged(batch, HELD, False)["dissent"], ["hiphop", "sleep"])
+        # 7 of 8 lost: p is 0.035, under one test's alpha and over each of two's
+        most = [under] * 7 + [1.0]
+        self.assertEqual(judged(pairs("hiphop", most), HELD, False)["dissent"], ["hiphop"])
+        self.assertEqual(judged(pairs("hiphop", most) + pairs("sleep", lost), HELD, False)["dissent"], ["sleep"])
 
     def test_a_move_past_the_margin_is_a_regression_and_no_dissent(self):
         result = self.guarded(-2 * margin(HELD_ONE))

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """The judge's record's tests: `python3 -I test_record.py`, with no venv."""
 
-import json
 import re
 import shutil
 import sys
@@ -12,11 +11,9 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from record import (
-    RECORD,
     UNSCORED,
     batch_key,
     identity,
-    judged_pairs,
     summary,
     verdict_key,
     written,
@@ -117,8 +114,9 @@ JUDGED = {
 
 class Summary(unittest.TestCase):
     def test_names_the_outcome_the_commits_the_seat_and_the_table_and_no_reference(self):
+        for overall in ("PASS", "REGRESSION"):
+            self.assertTrue(summary({**JUDGED, "overall": overall}).startswith(f"**lofi judge: {overall}**\n"))
         text = summary(JUDGED)
-        self.assertTrue(text.startswith("**lofi judge: PASS**\n"))
         self.assertIn(f"cand `{CAND}` · base `{BASE}`", text)
         self.assertIn("judged on cpu: transformers 5.27.1, torch 2.15.0", text)
         self.assertIn("```\ntake dFAD\nhiphop_empty_hiphop_000 +0.01\n```", text)
@@ -137,18 +135,6 @@ class Summary(unittest.TestCase):
     def test_a_batch_that_scored_nothing_names_no_seat(self):
         record = {key: value for key, value in JUDGED.items() if key not in ("judge", "corpora")}
         self.assertNotIn("judged on", summary({**record, "overall": "UNCHANGED"}))
-
-
-class Reading(unittest.TestCase):
-    def test_reads_the_pairs_of_the_record_the_judge_wrote_into_a_batch(self):
-        pairs = [{"take": "gen_hiphop_busy_hiphop_000", "identical": False, "gain": 0.1}]
-        with tempfile.TemporaryDirectory() as batch:
-            (Path(batch) / RECORD).write_text(json.dumps({"overall": "PASS", "pairs": pairs}))
-            self.assertEqual(judged_pairs(batch), pairs)
-
-    def test_a_batch_no_judge_read_ends_the_reader(self):
-        with tempfile.TemporaryDirectory() as batch, self.assertRaisesRegex(SystemExit, "judge"):
-            judged_pairs(batch)
 
 
 class RustCopies(unittest.TestCase):
