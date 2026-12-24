@@ -278,14 +278,15 @@ class BeatGrid(unittest.TestCase):
         for style, bpm in (("house", 120), ("hiphop", 60)):
             self.assertAlmostEqual(in_a_worker(tempo_of_four_on_the_floor, style), bpm, delta=1, msg=style)
 
-    def test_a_tempo_between_the_frames_beats_are_found_in_is_read_whatever_beat_is_missed_or_late(self):
+    def test_a_tempo_between_the_frames_beats_are_found_in_is_read_whatever_beat_is_missed_or_off(self):
         import numpy as np
 
         # in the fiftieths of a second Beat This! finds beats in, a gap reads as 120 or 125
         for bpm in (121, 123):
             beats = np.round(np.arange(64) * 60 / bpm * 50)
             late = beats + (np.arange(64) % 8 == 0)
-            for how, heard in (("whole", beats), ("missed", np.delete(beats, 20)), ("late", late)):
+            parted = beats + np.tile((0, -1, 1, 0), 16)
+            for how, heard in (("whole", beats), ("missed", np.delete(beats, 20)), ("late", late), ("early, then late", parted)):
                 self.assertAlmostEqual(60 / analyze.beat_s(heard / 50), bpm, delta=0.2, msg=how)
 
     def test_a_prior_of_its_own_is_a_pinned_styles(self):

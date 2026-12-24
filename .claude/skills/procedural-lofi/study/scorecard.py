@@ -30,9 +30,8 @@ lead. A drum's fall reads no longer than the window `analyze.py` reads it in, so
 where a quartile is that window, a take that reads it too is no evidence
 either, and a gap there gives its side and not its size.
 
-House's `off-eighth` is no evidence: `analyze.py` hears a house kick after the
-click that starts it, and the beats, which follow the kicks, later still, so its
-tracks' straight off-beats read early.
+House's `off-eighth` is no evidence: the beats of its tracks are found after the
+click that starts each kick, so their straight off-beats read early.
 
 A row of two songs apart (`Apart`) reads every pair of a style's tracks, and
 every pair of our takes: a style whose songs vary as its playlist's do sits
@@ -46,7 +45,8 @@ tracks' 7ths for triads and few of our takes' (LOFI-BIBLE R1).
 The judge's FAD reads a mono fold, so the side rows are the card's alone. That
 it reads harmony poorly is opinion, from #65's factor runs. Every reference has
 been through Opus and no take has, and the codec leaves a little side of its own
-under 125 Hz: a take whose `side <125 dB` reads a little low is no evidence.
+under 125 Hz, which the PR that says so here measures: a take whose
+`side <125 dB` is low by no more than that is no evidence.
 """
 
 import json

@@ -56,6 +56,10 @@ PITCH = {
     "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11,
 }
 TEMPO_AGREES = 0.08
+# how far a gap between beats may lie from their median and still be one beat's
+# (opinion): over what a beat found a frame early and the next a frame late make
+# it at house's tempos, under what a beat missed or heard twice does
+GAP_AGREES = 0.15
 # the tempo prior a beat grid is checked against: `librosa.feature.tempo`'s
 # default, log-normal over log2 of the tempo
 # (https://github.com/librosa/librosa/blob/1.1.0/librosa/feature/rhythm.py#L527),
@@ -177,12 +181,7 @@ def beat_s(beats):
     import numpy as np
 
     gaps = np.diff(beats)
-    beat = np.median(gaps)
-    # again about the first mean, since the median, on a frame, isn't the middle
-    # of the gaps that agree with it
-    for _ in range(2):
-        beat = np.mean(gaps[np.abs(gaps / beat - 1.0) <= TEMPO_AGREES])
-    return float(beat)
+    return float(np.mean(gaps[np.abs(gaps / np.median(gaps) - 1.0) <= GAP_AGREES]))
 
 
 def beat_grid(mix, drums, times, voices, prior_bpm):
