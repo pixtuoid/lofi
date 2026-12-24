@@ -138,7 +138,7 @@ jobs:
           python=$("$skill/study/venv.sh" "$skill/venvs/analyze")
           "$python" -I "$skill/study/test_analyze.py"
       - if: steps.scope.outputs.touched == 'true'
-        name: The judge's tests, the stems', the form's and the render's, then its model on a noise take, in a venv of the judge's lock
+        name: The tests that need a venv of the judge's lock or a Mac, then the judge's model on a noise take
         run: |
           set -euo pipefail
           skill=.claude/skills/procedural-lofi
@@ -146,6 +146,8 @@ jobs:
           "$python" -I "$skill/scripts/test_ab_judge.py"
           "$python" -I "$skill/study/test_stemfad.py"
           "$python" -I "$skill/study/test_form.py"
+          "$python" -I "$skill/study/test_timbre.py"
+          "$python" -I "$skill/study/test_basstone.py"
           "$python" -I "$skill/study/test_render.py"
           # on the CPU: what Metal computes on a hosted runner changes with
           # its macOS image (github.com/actions/runner-images/issues/14380)

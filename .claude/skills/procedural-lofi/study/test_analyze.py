@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The bass's and the lead's readings against lines whose notes are known, each
-played here, the tempo a known pulse reads at under its style's prior, a hat's
-and a kick's known falls, the hat's over what a stem keeps of other parts too,
+played here, the key of a known loop and the chord of each beat, the tempo a
+known pulse reads at under its style's prior, a hat's and a kick's known falls, the hat's over what a stem keeps of other parts too,
 a kick and a snare with hats over them against each alone, and what is counted
 over a track's bars against notes and hits laid on known beats:
 `test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
@@ -252,6 +252,26 @@ def tempo_of_four_on_the_floor(style):
     halved = SimpleNamespace(File2Beats=lambda **_: lambda _: (kicks[::2], kicks[::8]))
     with mock.patch.dict(sys.modules, {"beat_this": SimpleNamespace(), "beat_this.inference": halved}):
         return analyze.beat_grid(None, drums, kicks, np.full(kicks.size, analyze.KICK), analyze.prior_bpm_of(style))[1]
+
+
+class Harmony(unittest.TestCase):
+    def test_a_key_is_read_between_its_bars_alone(self):
+        def chords(*spans):
+            return [(start, start + seconds, midi, 1.0) for start, seconds, notes in spans for midi in notes]
+
+        # the same loop, i iv V i, before and after either in another key
+        around = chords((-20, 20, (60, 63, 67)), (6, 20, (60, 63, 67)))
+        major = chords((0, 2, (62, 66, 69)), (2, 1, (67, 71, 74)), (3, 1, (69, 73, 76)), (4, 2, (62, 66, 69)))
+        minor = chords((0, 2, (59, 62, 66)), (2, 1, (64, 67, 71)), (3, 1, (66, 70, 73)), (4, 2, (59, 62, 66)))
+        for song, key in ((major, (2, "major")), (minor, (11, "minor"))):
+            self.assertEqual(analyze.key_of(analyze.chroma_of(around + song, 0, 6)), key)
+
+    def test_a_chord_is_the_one_sounding_halfway_through_its_beat(self):
+        spans = [(0, "Bb:maj7"), (1.4, "N"), (2, "Eb:min7/b3"), (3, "F#")]
+        heard = [{"start_time": start, "chord": label} for start, label in spans]
+        with mock.patch("lv_chordia.chord_recognition.chord_recognition", autospec=True, return_value=heard):
+            read = analyze.chords_of("mix.wav", [0, 1, 2, 3, 4])
+        self.assertEqual(read, [(10, "maj7"), None, (3, "min7"), (6, "maj")])
 
 
 class BeatGrid(unittest.TestCase):
