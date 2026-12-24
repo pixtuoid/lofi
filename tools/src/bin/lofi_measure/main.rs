@@ -87,7 +87,6 @@ fn measure(batch: &Batch) {
     let pct = |share: f64| format!("{:.2}%", 100.0 * share);
     let mut loudness = Vec::new();
     for take in batch.takes() {
-        let seed = take.seed();
         let score = take.score();
         let started = Instant::now();
         let frames = take.perform();
@@ -98,14 +97,15 @@ fn measure(batch: &Batch) {
         let stems = take.stems();
         let loop_len = audition::samples_at(score.loop_secs(), SAMPLE_RATE);
         println!(
-            "{} seed {seed}: {}; lead {}, comp {}, loop {:.2} s; song {:.1} s: {}",
+            "{} {}: {}; lead {}, comp {}, loop {:.2} s; song {:.1} s: {}",
             take.group_name(),
+            take.name(),
             rail(f64::from(score.bpm()), bpm_rail(&score), " bpm"),
             score.lead_instrument_name(),
             batch::comp_names(&score),
             loop_len as f64 / SR,
-            audition::song_len(seed, 0, take.controls()) as f64 / SR,
-            audition::song_form(seed, 0, take.controls())
+            audition::song_len(take.run(), 0, take.controls()) as f64 / SR,
+            audition::song_form(take.run(), 0, take.controls())
         );
         let header = cells(&|lo, hi| band_label((lo, hi)));
         print_row("lane", "LUFS", &header, "centroid", "ms");
@@ -124,7 +124,6 @@ fn measure(batch: &Batch) {
                 "-",
             );
         }
-        loudness.push((take, lufs));
         print_row(
             "mix",
             &format!("{lufs:.1}"),
@@ -152,6 +151,7 @@ fn measure(batch: &Batch) {
             loop_autocorrelation(&mix, loop_len),
             took.as_secs_f64() / (mix.len() as f64 / SR)
         );
+        loudness.push((take, lufs));
     }
     for line in lufs_sd_lines(&loudness) {
         println!("{line}");
@@ -466,8 +466,8 @@ impl Spectrum {
 
 #[cfg(test)]
 mod tests {
+    use pixtuoid_lofi::Frame;
     use pixtuoid_lofi::dsp::NoiseStream;
-    use pixtuoid_lofi::{Frame, Performance};
 
     use super::*;
 
@@ -486,20 +486,26 @@ mod tests {
 
     #[test]
     fn a_mixs_loudness_sd_is_over_all_its_takes_and_one_take_has_none() {
-        let take = |flags: &[&str]| read(flags).expect("the flags parse").batch.takes()[0];
-        let moderate = take(&["--style", "sleep"]);
-        let busy = take(&["--style", "sleep", "--tier", "busy"]);
+        let take = |flags: &[&str]| {
+            read(flags)
+                .expect("the flags parse")
+                .batch
+                .takes()
+                .remove(0)
+        };
+        let moderate = || take(&["--style", "sleep"]);
+        let busy = || take(&["--style", "sleep", "--tier", "busy"]);
         let rain = take(&["--sweep", "rain"]);
-        let hiphop = take(&["--style", "hiphop"]);
+        let hiphop = || take(&["--style", "hiphop"]);
         let takes = [
-            (moderate, -14.0),
-            (busy, -20.0),
-            (hiphop, -10.0),
-            (moderate, -16.0),
+            (moderate(), -14.0),
+            (busy(), -20.0),
+            (hiphop(), -10.0),
+            (moderate(), -16.0),
             (rain, -14.0),
-            (moderate, -18.0),
-            (busy, -20.0),
-            (hiphop, -10.0),
+            (moderate(), -18.0),
+            (busy(), -20.0),
+            (hiphop(), -10.0),
         ];
         assert_eq!(
             lufs_sd_lines(&takes),
@@ -689,11 +695,11 @@ mod tests {
     fn a_takes_stem_rows_sum_to_its_mix_row() {
         // f32's rounding, of each stem and of the frame it sums to
         let rounding = 8.0 * f64::from(f32::EPSILON);
-        let take = read(&[]).expect("no flag parses").batch.takes()[0];
+        let take = &read(&[]).expect("no flag parses").batch.takes()[0];
         let mut frames = vec![Frame::default(); 10 * SAMPLE_RATE as usize];
         let mut stems = Stems::default();
         stems.render(
-            &mut Performance::new(take.seed(), take.controls()),
+            &mut audition::performance(take.run(), take.controls()),
             &mut frames,
         );
         let mix = Transform::of(&fold(&frames));
