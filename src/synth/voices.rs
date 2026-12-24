@@ -749,10 +749,9 @@ impl Phasor {
     }
 }
 
-/// How many phasors [`ring`] turns side by side, since each waits for its own
-/// last sample and a core multiplies several at once: the fastest of 1, 4, 8, 16
-/// and 32 on an Apple M-series core for the 130 of a low note on the nylon
-/// guitar (the PR that set it holds the times).
+/// How many phasors [`ring`] turns side by side: the fastest of 1, 4, 8, 16 and
+/// 32 on an Apple M-series core for the 130 of a low note on the nylon guitar
+/// (the PR that set it holds the times).
 const ABREAST: usize = 16;
 
 /// `n` samples of `phasors` sounding together.
