@@ -85,7 +85,7 @@ impl Lane {
 pub(crate) enum Instrument {
     /// The velocity-keyed EP (the ratified night/day-take Rhodes).
     EpVel,
-    /// Plucked-string lead ("nylon" family).
+    /// Plucked-string lead.
     Pluck,
     /// Plucked tine.
     Kalimba,
@@ -96,6 +96,8 @@ pub(crate) enum Instrument {
     Guitar,
     /// A piano's struck strings.
     Piano,
+    /// A nylon-string guitar, plucked by the fingers.
+    Nylon,
 }
 
 impl Instrument {
@@ -108,6 +110,7 @@ impl Instrument {
             Instrument::Vibraphone => "vibe",
             Instrument::Guitar => "guitar",
             Instrument::Piano => "piano",
+            Instrument::Nylon => "nylon",
         }
     }
 }
