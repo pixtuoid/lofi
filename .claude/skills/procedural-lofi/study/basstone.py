@@ -34,8 +34,9 @@ def one(root, split_id):
     x, sr = sf.read(root / "bass.flac", dtype="float32")
     x = x.mean(axis=1) if x.ndim > 1 else x
     x = middle(x, sr)
-    # the whole of it at once, since a bass's notes stand under 3 Hz apart and
-    # a short frame's bins, 1 / its seconds wide, put one's power in the next's band
+    # the whole of it at once, since a bass's notes stand as little as 2 Hz apart
+    # and a short frame's bins, 1 / its seconds wide, put one's power in the next's
+    # band
     f, power = signal.periodogram(x, sr)
     total = power.sum() or 1.0
     shares = {f"{lo}-{hi}": float(100 * power[(f >= lo) & (f < hi)].sum() / total) for lo, hi in BANDS}

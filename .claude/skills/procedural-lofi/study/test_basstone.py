@@ -34,9 +34,9 @@ def read(stem):
 
 class BassTone(unittest.TestCase):
     def test_power_is_shared_by_where_its_partials_sit(self):
-        # a tone close on each side of every edge, where notes meet the two
-        # nearest: of the bands whose share is read, of the fundamentals and of
-        # the overtones
+        # a tone close on each side of every edge, the two nearest notes where the
+        # edge lies between notes: of the bands whose share is read, of the
+        # fundamentals and of the overtones
         f1, f_sharp1, b1, c2, f2, f_sharp2, b2, c3 = 43.65, 46.25, 61.74, 65.41, 87.31, 92.5, 123.47, 130.81
         below = {15: 2, 25: 1}
         fundamentals = {35: 1, f1: 2, f_sharp1: 3, b1: 2, c2: 4, f2: 3, f_sharp2: 5, b2: 2}
