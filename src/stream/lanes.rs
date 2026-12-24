@@ -1389,8 +1389,6 @@ mod tests {
             }],
             sparkle: vec![note(72, 0.35, 2.0)],
             bass: vec![note(33, 0.65, 0.5)],
-            // a kick's sidechain would dip the others' notes
-            drums: Vec::new(),
             kit: Kit::UNIT,
             ..compose(style, 0)
         };

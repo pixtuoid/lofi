@@ -1,5 +1,6 @@
 //! What both listening tools select and play: a batch of takes, each the first
-//! song of a seed's run, heard at one of pixtuoid's office tiers.
+//! `--songs` songs of a seed's run, heard at one of pixtuoid's office tiers or
+//! under a sweep.
 
 use std::f64::consts::PI;
 use std::ops::Range;
