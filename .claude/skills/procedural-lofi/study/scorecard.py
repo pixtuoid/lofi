@@ -407,6 +407,8 @@ def main(args):
         found = measured(folder, f"{style}-")
         if split_id(found) is None:
             sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
+        if failed := sum("error" in row for row in found[TIMBRE].values()):
+            sys.exit(f"{failed} of {len(found[TIMBRE])} of {style}'s mixes weren't measured: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
         made[style] = {"split_id": split_id(found), **indexed_provenance(folder), **own_digest(), "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")

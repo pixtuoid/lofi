@@ -4,6 +4,7 @@
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -164,6 +165,10 @@ def playlist(prefix, tempos):
     return tracks
 
 
+# the file each source of sleep's is read from
+FILES = {STUDY: "study-sleep.json", TIMBRE: "timbre.json", BASS: "basstone.json", STEMFAD: "stemfad.json", FORM: "form.json"}
+
+
 def targets_held(tmp, style, split_id):
     """A `targets.json` in `tmp` that holds `style` as this checkout would have
     measured it, from a split `split_id` names."""
@@ -292,7 +297,7 @@ class Scorecard(unittest.TestCase):
         for style, entry in committed.items():
             self.assertEqual(entry["split_id"], ID, style)
 
-    def test_every_styles_committed_targets_were_measured_under_what_this_checkout_pins(self):
+    def test_every_styles_committed_targets_were_made_under_what_this_checkout_pins(self):
         committed = json.loads(TARGETS.read_text())
         self.assertTrue(committed)
         for style, entry in committed.items():
@@ -318,8 +323,7 @@ class Scorecard(unittest.TestCase):
             refs.mkdir()
             found = playlist("sleep-", (70, 75, 80, 85))
             found[STUDY]["hiphop-000"] = {"tempo": 500, "split_id": "j"}
-            files = {STUDY: "study-sleep.json", TIMBRE: "timbre.json", BASS: "basstone.json", STEMFAD: "stemfad.json", FORM: "form.json"}
-            for source, name in files.items():
+            for source, name in FILES.items():
                 Path(refs, name).write_text(json.dumps(found[source]))
             with mock.patch("stemsplit.locks", return_value={"lock": "its run's"}), mock.patch("stemsplit.identity", return_value="its run's"):
                 written_index(refs, "split's", {})
@@ -352,6 +356,34 @@ class Scorecard(unittest.TestCase):
                 with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "targets.sh"):
                     main(["targets", "sleep", tmp])
                 self.assertFalse(committed.exists())
+
+    def test_targets_refuse_tracks_whose_mix_was_not_measured(self):
+        # `timbre.py`, the last to run, writes every row before it fails the run
+        with tempfile.TemporaryDirectory() as tmp:
+            committed = targets_held(tmp, "sleep", "s")
+            before = committed.read_text()
+            found = playlist("sleep-", (70, 75, 80, 85))
+            found[TIMBRE][next(iter(found[TIMBRE]))] = {"error": "EOFError()"}
+            for source, name in FILES.items():
+                Path(tmp, name).write_text(json.dumps(found[source]))
+            with mock.patch.object(scorecard, "TARGETS", committed), self.assertRaisesRegex(SystemExit, "1 of 4 .*targets.sh"):
+                main(["targets", "sleep", tmp])
+            self.assertEqual(committed.read_text(), before)
+
+    def test_a_run_of_targets_sh_whose_split_fails_leaves_no_earlier_measure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            study, refs, out = Path(tmp, "study"), Path(tmp, "refs", "sleep"), Path(tmp, "out")
+            for made in (study, refs, out):
+                made.mkdir(parents=True)
+            shutil.copy(HERE / "targets.sh", study)
+            # every venv's Python fails, the split's first
+            Path(study, "venv.sh").write_text("#!/bin/sh\necho false\n")
+            Path(study, "venv.sh").chmod(0o755)
+            for name in FILES.values():
+                Path(out, name).write_text("{}")
+            ran = subprocess.run(["bash", str(study / "targets.sh"), "sleep", str(refs.parent), str(out)], capture_output=True, text=True)
+            self.assertEqual((ran.returncode, ran.stderr), (1, ""))
+            self.assertEqual(list(out.iterdir()), [])
 
     def test_a_card_refuses_takes_measured_from_stems_split_another_way_than_its_targets(self):
         cases = {
