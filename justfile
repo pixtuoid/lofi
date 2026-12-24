@@ -1,5 +1,5 @@
-# The commands the git hooks and ci.yml run, so each changes in one place;
-# ci.yml keeps inline only what runs nowhere else.
+# The commands the git hooks, ci.yml and mutants.yml run, so each changes in one
+# place; a workflow keeps inline only what runs nowhere else.
 
 # One dialect on every platform: GitHub's Windows runners ship Git with Bash
 # (https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md),
@@ -75,6 +75,22 @@ test:
     cargo nextest run --workspace --all-targets --no-fail-fast || failed=1
     cargo test --workspace --doc || failed=1
     exit "$failed"
+
+# `--workspace`, since from the root cargo-mutants changes the library alone. A
+# mutant is tested by its own crate's tests (https://mutants.rs/workspaces.html).
+# It exits 2 on one missed and 3 on one timed out
+# (https://mutants.rs/exit-codes.html), and leaves each one's diff and log in
+# mutants.out.
+[doc("Name each wrong version (mutant) of the lines this branch changed that its crate's tests miss")]
+mutants base="origin/main":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    changed=$(mktemp)
+    trap 'rm -f "$changed"' EXIT
+    # not `git diff`, whose output follows its user's config: cargo-mutants finds
+    # no mutant in a diff it can't match, and exits 0
+    git diff-index -p -M --merge-base "{{ base }}" > "$changed"
+    cargo mutants --workspace --in-diff "$changed"
 
 # Cargo.toml's rust-version, checked as the Cargo book's CI guide checks it
 # (https://doc.rust-lang.org/cargo/guide/continuous-integration.html#verifying-rust-version)

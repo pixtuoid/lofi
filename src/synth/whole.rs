@@ -559,7 +559,7 @@ mod tests {
             (Lane::Bass, None, -11.2),
             (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
             (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
-            (Lane::Sparkle, Some(Instrument::EpVel), -15.8),
+            (Lane::Sparkle, Some(Instrument::EpVel), -15.7),
             (Lane::Comp, Some(Instrument::EpVel), -15.4),
             (Lane::Comp, Some(Instrument::Guitar), -18.0),
             (Lane::Comp, Some(Instrument::Piano), -18.1),

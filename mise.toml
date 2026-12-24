@@ -10,6 +10,9 @@ just = "latest"
 yq = "latest"
 "github:taiki-e/cargo-hack" = "latest"
 "aqua:nextest-rs/nextest/cargo-nextest" = "latest"
+# built from source, since its release has no binary for Apple silicon
+# (https://github.com/sourcefrog/cargo-mutants/releases/tag/v27.1.0)
+"cargo:cargo-mutants" = "latest"
 # tool-exact, as api/pixtuoid-lofi.txt is, since the listing is this tool's
 # output (opinion); bumped by hand with API_NIGHTLY, since no bot reads
 # mise.toml

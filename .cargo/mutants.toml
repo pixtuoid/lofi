@@ -1,0 +1,14 @@
+# What `just mutants` runs with. nextest runs no doctest, so a mutant that only a
+# doctest catches is reported missed (https://mutants.rs/nextest.html).
+test_tool = "nextest"
+# Ends a suite at its first failure, which has already caught the mutant, where
+# nextest alone waits for the tests still running (https://nexte.st/docs/running/).
+additional_cargo_test_args = ["--max-fail=1:immediate"]
+# A mutant times out after this many times what the changed crates' tests take
+# unchanged, or 20 s if that is longer (https://mutants.rs/timeouts.html). Below
+# the default 5, since one that never ends costs the run all of it; much lower
+# would time out one that does end on a slow runner. `test_workspace = true` would
+# time out a small crate's, since the limit would still come from the changed
+# crates' tests alone
+# (https://github.com/sourcefrog/cargo-mutants/blob/v27.1.0/src/lab.rs#L179).
+timeout_multiplier = 3
