@@ -508,13 +508,6 @@ impl<'t> Page<'t> {
             });
             misfits.extend(fits.err().map(|what| (*line, what)));
         }
-        for part in [Part::Lead, Part::Comp, Part::Comp2] {
-            if let Some(&(line, _)) = self.words.get(part.name())
-                && self.strokes(part).next().is_none()
-            {
-                misfits.push((line, format!("the {} never plays", part.name())));
-            }
-        }
         for (line, what) in misfits {
             self.fault(line, what);
         }
@@ -1041,17 +1034,7 @@ bass 4-10 = 3
     }
 
     #[test]
-    fn a_part_named_plays_and_one_that_plays_is_named() {
-        let without = |part: &str| -> Vec<String> {
-            let text: String = (SONG.lines())
-                .filter(|line| !(line.starts_with(part) && line.contains([':', '='])))
-                .flat_map(|line| [line, "\n"])
-                .collect();
-            let faults = Song::read(&HIPHOP, &text).err().unwrap_or_default();
-            faults.iter().map(Fault::to_string).collect()
-        };
-        assert_eq!(without("lead "), ["line 5: the lead never plays"]);
-        assert_eq!(without("comp2 "), ["line 7: the comp2 never plays"]);
+    fn a_part_that_plays_is_named() {
         assert_eq!(
             faults(&[("comp2 piano\n", "")]),
             [
@@ -1059,6 +1042,19 @@ bass 4-10 = 3
                 "line 38: a comp2 with no instrument"
             ]
         );
+    }
+
+    #[test]
+    fn a_song_reads_before_its_notes_are_written() {
+        let strokes = |line: &&str| {
+            let part = line.split(' ').next().unwrap_or_default();
+            line.contains([':', '=']) && ["lead", "comp", "comp2", "bass"].contains(&part)
+        };
+        let text: Vec<&str> = SONG.lines().filter(|line| !strokes(line)).collect();
+        let (blank, whole) = (read(&text.join("\n")), read(SONG));
+        assert!(blank.lead.is_empty() && blank.bass.is_empty());
+        assert_eq!(blank.comps, [vec![], vec![]]);
+        assert_eq!((blank.chords, blank.hits), (whole.chords, whole.hits));
     }
 
     #[test]
