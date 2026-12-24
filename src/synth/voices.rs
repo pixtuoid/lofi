@@ -996,7 +996,8 @@ mod tests {
     /// The notes the voice tests sweep: from [`E2`] up to the highest a
     /// style's lead sings.
     fn sweep() -> std::ops::RangeInclusive<u8> {
-        let top = (crate::style::STYLES.iter()).map(|style| style.writing.lead.hi);
+        let leads = crate::style::STYLES.iter().map(|style| &style.writing.lead);
+        let top = leads.map(|lead| lead.hi.max(lead.written_hi));
         E2..=top.max().expect("a style sings a lead")
     }
 

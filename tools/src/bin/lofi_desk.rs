@@ -1,6 +1,5 @@
 //! A song writer's desk: drafts the file a writer fills in, holds it to the
 //! rules every song is held to, and draws it on its sixteenths for a reader.
-//! The rules are lofi's own, one copy for the writers and its tests.
 
 use std::fs;
 use std::ops::RangeInclusive;

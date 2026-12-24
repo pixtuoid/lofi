@@ -461,16 +461,23 @@ mod tests {
         }
     }
 
-    /// The chart's own pairs: an interval at its floor sounds clear, a
-    /// semitone under muddy, and a unison or an octave at any height clear.
     #[test]
     fn every_chord_a_song_can_play_has_a_symbol_of_its_own() {
-        for chord in chords() {
+        // no seed draws it, and a writer may
+        let minor_major = Chord {
+            root_pc: 0,
+            third: MINOR_THIRD,
+            seventh: Some(MAJOR_SEVENTH),
+        };
+        assert_eq!(minor_major.quality(), "mmaj7");
+        for chord in chords().chain([minor_major]) {
             assert_eq!(Chord::named(chord.root_pc, &chord.quality()), Some(chord));
         }
         assert_eq!(Chord::named(0, "dim"), None);
     }
 
+    /// The chart's own pairs: an interval at its floor sounds clear, a
+    /// semitone under muddy, and a unison or an octave at any height clear.
     #[test]
     fn an_interval_under_its_floor_sounds_muddy() {
         for (lo, hi) in [

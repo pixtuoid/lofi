@@ -33,6 +33,7 @@ mod guitar;
 mod hands;
 mod harmony;
 mod piano;
+mod sheet;
 pub(crate) mod song;
 
 pub use bass::BASS_LOW;
@@ -378,6 +379,9 @@ pub(crate) struct LeadStyle {
     /// style's frozen take's lead, which LOFI-BIBLE R7's judging held.
     pub(crate) lo: u8,
     pub(crate) hi: u8,
+    /// The highest a written song's lead may sing, from `lo` up (opinion, the
+    /// song writers').
+    pub(crate) written_hi: u8,
     /// The chance a statement bar rests, where the style rests at all.
     pub(crate) rest_p: Option<f32>,
     /// The chance each slot of [`LEAD_GRID`] sounds in a bar that doesn't

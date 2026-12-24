@@ -48,8 +48,8 @@ pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Faul
 }
 
 /// The first song of `seed`'s run, in the style `controls` play, as its writer
-/// is given it: a file [`read_song`] reads once they have written its notes. It
-/// is in the key it is drawn in, or moved whole onto the note `tonic_pc`.
+/// is given it: a file [`read_song`] reads, its notes yet to be written. It is
+/// in the key it is drawn in, or moved whole onto the note `tonic_pc`.
 pub fn draft(seed: u64, controls: Controls, tonic_pc: Option<u8>) -> String {
     crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic_pc)
 }
@@ -239,6 +239,21 @@ mod tests {
     use crate::stream::plate;
     use crate::stream::schedule::ANTICIPATION_S;
     use crate::synth::AUDIBLE_STEP_DB;
+
+    /// A writer hears the song they write to by its seed.
+    #[test]
+    fn a_draft_is_the_first_song_of_its_seeds_run() {
+        for controls in STYLES.map(|(_, daylight)| Controls::default().with_daylight(daylight)) {
+            for seed in 0..8 {
+                let song =
+                    read_song(&draft(seed, controls, None), controls).expect("a draft reads");
+                let (score, form) = (song_score(seed, 0, controls), song_form(seed, 0, controls));
+                assert_eq!(song.strike(0).bpm, score.bpm, "{seed}");
+                assert_eq!(song.strike(0).tonic_pc, score.tonic_pc, "{seed}");
+                assert_eq!(song.bars(), form.bars(), "{seed}");
+            }
+        }
+    }
 
     #[test]
     fn the_tools_name_every_style() {

@@ -5,7 +5,7 @@
 use super::drums::Groove;
 use super::form::{arrange, runs};
 use super::harmony::{Chord, MINOR_THIRD};
-use super::song::{Key, symbol};
+use super::song::{HUNDREDTHS, Key, MS_PER_S, symbol};
 use super::{
     Chair, DrumKind, Edge, Form, GEN_LOOP_BARS, Instrument, Lane, OCTAVE, SIXTEENTHS_PER_BAR,
     Score, Stage, composed,
@@ -55,7 +55,7 @@ fn loop_bar(form: &Form, bar: usize) -> usize {
 
 /// What the song keeps throughout, its key aside.
 fn header(score: &Score, form: &Form, groove: &Groove) -> Vec<String> {
-    let hundredths = |x: f32| (x * 100.0).round();
+    let hundredths = |x: f32| (x * HUNDREDTHS).round();
     let snare_gain = score.style.writing.drums.snare_gain;
     let [on_beat, off_beat] = (groove.touch.hat_gains).map(|gain| hundredths(gain / snare_gain));
     let kit = &score.kit;
@@ -76,7 +76,7 @@ fn header(score: &Score, form: &Form, groove: &Groove) -> Vec<String> {
     }
     lines.extend([
         format!("hats {on_beat} {off_beat}"),
-        format!("kick-late {}", (groove.touch.kick_lag * 1000.0).round()),
+        format!("kick-late {}", (groove.touch.kick_lag * MS_PER_S).round()),
         format!(
             "kit kick {}, snare {} {}, hat {} {}",
             hundredths(kit.kick_fall),
