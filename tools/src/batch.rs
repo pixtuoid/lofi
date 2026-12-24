@@ -285,7 +285,7 @@ impl Batch {
 fn judge_takes() -> Vec<Take> {
     let rooms = (0..STYLES.len()).flat_map(room_takes);
     let sweeps = (JUDGE_SWEEPS.into_iter()).flat_map(|sweep| {
-        (0..sweep.starts().len()).flat_map(move |start| swept_takes(sweep, start))
+        (0..sweep.starts().len()).flat_map(move |sweep_start| swept_takes(sweep, sweep_start))
     });
     rooms.chain(sweeps).collect()
 }
@@ -309,13 +309,13 @@ fn room_takes(style: usize) -> Vec<Take> {
 
 /// The judge batch's takes under `sweep` from one of its starts, by its place
 /// among them, whose daylight picks the style.
-fn swept_takes(sweep: Sweep, start: usize) -> Vec<Take> {
-    let setting = Setting::Swept { sweep, start };
+fn swept_takes(sweep: Sweep, sweep_start: usize) -> Vec<Take> {
+    let setting = Setting::Swept { sweep, sweep_start };
     // these takes play their style's lead and comp, so they cover the larger of
     // the two floors, from a first seed no pool's weights move: a floor's change
     // adds or drops takes at their end alone, renaming none, and as a floor
     // never passes POOL_SEEDS the group holds each seed once
-    let first = start as u64 * POOL_SEEDS;
+    let first = sweep_start as u64 * POOL_SEEDS;
     let floor = |part| setting.floor_seeds(first, part).end;
     let end = floor(Score::lead_instrument_name).max(floor(Score::comp_instrument_name));
     (first..end).map(|seed| Take::new(seed, setting)).collect()
@@ -338,13 +338,13 @@ enum Setting {
     /// One of [`STYLES`], by its place there, in one of the office's rooms.
     Room { style: usize, tier: Tier },
     /// A sweep, from one of its starts, by its place among them.
-    Swept { sweep: Sweep, start: usize },
+    Swept { sweep: Sweep, sweep_start: usize },
 }
 
 impl Setting {
     /// `sweep` from each of its starts.
     fn starts_of(sweep: Sweep) -> impl Iterator<Item = Self> {
-        (0..sweep.starts().len()).map(move |start| Self::Swept { sweep, start })
+        (0..sweep.starts().len()).map(move |sweep_start| Self::Swept { sweep, sweep_start })
     }
 
     /// What a take starts under: its sweep's start, or else the style's
@@ -354,7 +354,7 @@ impl Setting {
             Self::Room { style, tier } => Controls::default()
                 .with_daylight(STYLES[style].1)
                 .with_intensity(tier.intensity()),
-            Self::Swept { sweep, start } => sweep.starts()[start].1,
+            Self::Swept { sweep, sweep_start } => sweep.starts()[sweep_start].1,
         }
     }
 
@@ -438,7 +438,7 @@ impl Take {
     pub fn mix_name(&self) -> String {
         match self.setting {
             Setting::Room { tier, .. } => spelled(tier),
-            Setting::Swept { sweep, start } => sweep.starts().swap_remove(start).0,
+            Setting::Swept { sweep, sweep_start } => sweep.starts().swap_remove(sweep_start).0,
         }
     }
 

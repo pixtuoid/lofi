@@ -60,7 +60,7 @@ class Keys(unittest.TestCase):
         shutil.copytree(self.batch, moved)
         self.assertEqual(self.key(), self.key(moved))
 
-    def test_a_byte_of_either_side_of_a_sent_take_moves_the_key(self):
+    def test_a_byte_of_either_side_of_a_pair_that_differs_moves_the_key(self):
         before = self.key()
         for side in ("base", "cand"):
             take = self.batch / side / PAIRS[1]

@@ -20,9 +20,9 @@ def take_of(name):
 
 
 # a valid batch's take names, each sorted: on both sides, then on cand's or
-# base's alone, as a matrix that grew or shrank leaves them; then the pairs
-# whose sides differ, which a judge scores and a listener hears, since a
-# byte-identical pair can only tie
+# base's alone, as a run of seeds that changed length leaves them, or takes
+# that were `replaced`; then the pairs whose sides differ, which a judge scores
+# and a listener hears, since a byte-identical pair can only tie
 Takes = namedtuple("Takes", "paired new gone differ")
 
 

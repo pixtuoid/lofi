@@ -459,7 +459,7 @@ def main():
     except Invalid as e:
         sys.exit(f"invalid batch: {e}")
     if takes.new or takes.gone:
-        print(f"unpaired, left out: {', '.join(takes.new + takes.gone)}")
+        print(f"unpaired, unscored: {', '.join(takes.new + takes.gone)}")
     changed = takes.differ
     commits = {side: read_commit(d) for side, d in sides}
     kept = args.verdicts / f"{verdict_key(batch_key(args.dir, takes, (HERE, JUDGE)), environment())}.json"

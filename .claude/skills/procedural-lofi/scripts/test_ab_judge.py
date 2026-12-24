@@ -311,7 +311,7 @@ class Judging(unittest.TestCase):
             try:
                 main()
             except SystemExit:
-                pass  # too few pairs to pass, which `RECORD` still records
+                pass  # a failing verdict, which `RECORD` still records
         return built.call_count
 
     def test_the_same_bytes_judged_again_read_the_kept_verdict_and_score_nothing(self):

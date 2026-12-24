@@ -20,7 +20,7 @@ use pixtuoid_lofi::audition::{
     self, Lane, STYLES, Score, Stems, channels, fold, gated_lufs, mono_lufs,
 };
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
-use pixtuoid_lofi_tools::batch::{self, Batch};
+use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 
 use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percentile, spread};
 
@@ -85,7 +85,7 @@ fn measure(batch: &Batch) {
         bands.iter().map(|&(lo, hi)| cell(lo, hi)).collect()
     };
     let pct = |share: f64| format!("{:.2}%", 100.0 * share);
-    let mut mixes = Vec::new();
+    let mut loudness = Vec::new();
     for take in batch.takes() {
         let seed = take.seed();
         let score = take.score();
@@ -124,7 +124,7 @@ fn measure(batch: &Batch) {
                 "-",
             );
         }
-        mixes.push((format!("{} {}", take.group_name(), take.mix_name()), lufs));
+        loudness.push((take, lufs));
         print_row(
             "mix",
             &format!("{lufs:.1}"),
@@ -153,7 +153,7 @@ fn measure(batch: &Batch) {
             took.as_secs_f64() / (mix.len() as f64 / SR)
         );
     }
-    for line in spread_lines(&mixes) {
+    for line in spread_lines(&loudness) {
         println!("{line}");
     }
 }
@@ -171,19 +171,21 @@ fn lufs_sd(lufs: &[f64]) -> f64 {
     (lufs.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
 }
 
-/// How much each mix's takes vary in loudness, a line a mix, `takes` being each
-/// one's mix and gated loudness. One take's sample sd divides by zero, so its
-/// mix has no line.
-fn spread_lines(takes: &[(String, f64)]) -> Vec<String> {
-    let mut mixes: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
-    for (mix, lufs) in takes {
-        mixes.entry(mix).or_default().push(*lufs);
+/// How much each group's mix varies in loudness, a line each, from `takes`, each
+/// with its gated loudness. One take's sample sd divides by zero, so its mix
+/// has no line.
+fn spread_lines(takes: &[(Take, f64)]) -> Vec<String> {
+    let mut mixes: BTreeMap<_, Vec<f64>> = BTreeMap::new();
+    for (take, lufs) in takes {
+        (mixes.entry((take.group_name(), take.mix_name())))
+            .or_default()
+            .push(*lufs);
     }
     (mixes.into_iter())
         .filter(|(_, lufs)| lufs.len() > 1)
-        .map(|(mix, lufs)| {
+        .map(|((group, mix), lufs)| {
             format!(
-                "{mix} mix, {} takes: gated loudness sd {:.4} LU",
+                "{group} {mix} mix, {} takes: gated loudness sd {:.4} LU",
                 lufs.len(),
                 lufs_sd(&lufs)
             )
@@ -478,27 +480,35 @@ mod tests {
     /// Three readings two units apart spread by exactly two when their squares
     /// are divided by n − 1, as a sample's are. By n they would read √(8/3).
     #[test]
+    fn lufs_vary_by_their_sample_standard_deviation() {
+        assert_eq!(lufs_sd(&[-22.0, -24.0, -26.0]), 2.0);
+    }
+
+    #[test]
     fn a_mixs_spread_is_over_all_its_takes_and_one_take_has_none() {
+        let take = |flags: &[&str]| read(flags).expect("the flags parse").batch.takes()[0];
+        let moderate = take(&["--style", "sleep"]);
+        let busy = take(&["--style", "sleep", "--tier", "busy"]);
+        let rain = take(&["--sweep", "rain"]);
+        let hiphop = take(&["--style", "hiphop"]);
         let takes = [
-            ("sleep moderate", -14.0),
-            ("sleep busy", -20.0),
-            ("sleep moderate", -16.0),
-            ("rain moderate", -14.0),
-            ("sleep moderate", -18.0),
-            ("sleep busy", -20.0),
+            (moderate, -14.0),
+            (busy, -20.0),
+            (hiphop, -10.0),
+            (moderate, -16.0),
+            (rain, -14.0),
+            (moderate, -18.0),
+            (busy, -20.0),
+            (hiphop, -10.0),
         ];
         assert_eq!(
-            spread_lines(&takes.map(|(mix, lufs)| (mix.to_owned(), lufs))),
+            spread_lines(&takes),
             [
+                "hiphop moderate mix, 2 takes: gated loudness sd 0.0000 LU",
                 "sleep busy mix, 2 takes: gated loudness sd 0.0000 LU",
                 "sleep moderate mix, 3 takes: gated loudness sd 2.0000 LU",
             ]
         );
-    }
-
-    #[test]
-    fn lufs_vary_by_their_sample_standard_deviation() {
-        assert_eq!(lufs_sd(&[-22.0, -24.0, -26.0]), 2.0);
     }
 
     fn read(flags: &[&str]) -> Result<Args, clap::Error> {
