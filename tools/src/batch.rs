@@ -204,9 +204,9 @@ pub fn index_in<const N: usize>(names: [&'static str; N]) -> impl TypedValuePars
     })
 }
 
-/// The takes a run selects: `--seeds` seeds from `--start`, each `--songs`
-/// songs from the run's first, of one `--style` heard at `--tier` or under a
-/// `--sweep`; or the `--batch` named.
+/// The flags that name a run's takes: `--seeds` seeds from `--start`, each
+/// `--songs` songs from the run's first, of one `--style` heard at `--tier` or
+/// under a `--sweep`; or the `--batch` named.
 #[derive(Args, Clone, Copy, Debug)]
 pub struct Batch {
     /// The style each take plays
@@ -388,8 +388,9 @@ impl Setting {
         start..start + seeds as u64
     }
 
-    /// The first seed on each tonic from [`POOL_SEEDS`], where the judge
-    /// batch's working rooms start, in seed order.
+    /// The first seed on each tonic, in seed order, over the [`POOL_SEEDS`]
+    /// songs from seed [`POOL_SEEDS`], where the judge batch's working rooms
+    /// start. A tonic the style plays in none of them has no seed here.
     fn tonic_seeds(self) -> Vec<u64> {
         let mut heard = BTreeSet::new();
         (POOL_SEEDS..2 * POOL_SEEDS)

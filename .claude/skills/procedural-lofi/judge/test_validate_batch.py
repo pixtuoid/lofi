@@ -70,7 +70,7 @@ class Batches(unittest.TestCase):
         (self.dir / "base" / PAIRS[0]).unlink()
         self.assertInvalid("no take on both sides")
 
-    def test_takes_are_replaced_where_a_mix_both_gained_and_lost_some(self):
+    def test_takes_are_replaced_where_each_side_holds_some_past_a_change_of_length(self):
         empty, busy, rain = "gen_hiphop_empty_hiphop", "gen_hiphop_busy_hiphop", "gen_rain_moderate_hiphop"
         dusk, quarter = "gen_dusk_moderate_hiphop", "gen_twilight_quarter_sleep"
         for new, gone, want in (
