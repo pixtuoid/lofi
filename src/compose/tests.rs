@@ -639,8 +639,8 @@ pub(super) fn words(s: &Score) -> Vec<u64> {
     words
 }
 
-/// A pair's second falls where the swing says, and the notes the swing doesn't
-/// name between or on their neighbours, over a beat of a second.
+/// A pair's second falls where the swing says, and the other 16ths on the grid
+/// or halfway between their neighbours, in beats.
 #[test]
 fn a_swing_bends_the_notes_it_names() {
     for (swing, falls) in [
@@ -649,10 +649,10 @@ fn a_swing_bends_the_notes_it_names() {
         (Swing::Sixteenths(0.6), [0.0, 0.3, 0.5, 0.8]),
     ] {
         for (step, fall) in falls.into_iter().enumerate() {
-            for beat in [0, 5] {
-                let at = swing.at(beat * STEPS_PER_BEAT + step, 1.0);
+            for (beat, beat_s) in [(0, 0.5), (5, 0.75)] {
+                let at = swing.at(beat * STEPS_PER_BEAT + step, beat_s) / beat_s;
                 let off = at - beat as f32 - fall;
-                assert!(off.abs() < 1e-6, "{swing:?}: 16th {step} at {at} s");
+                assert!(off.abs() < 1e-6, "{swing:?}: 16th {step} at {at} beats");
             }
         }
     }
