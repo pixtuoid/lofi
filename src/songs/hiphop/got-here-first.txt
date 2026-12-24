@@ -97,7 +97,7 @@ bass 22: 0 A1 | 8 G1
 bass 23: 0:9 F1 | 14:2 Bb1
 bass 24: 0 C2 | 8 D2 | 14:2 C2
 
-// ---- 25-32, the rest: the guitar has the kalimba's figure, on time: on G, on D, on A
+// ---- 25-32, the rest: the guitar has the kalimba's figure, on time
 comp 25: 0+:6 A3 C4 G4 | 6:8 D4
 comp 26: 0 G3 C4 E4 | 8:6 F3 Bb3 D4 | 14-:2 C4
 comp 27: 0:6 F3 A3 D4 | 6:4 A3 | 10-:5 C4

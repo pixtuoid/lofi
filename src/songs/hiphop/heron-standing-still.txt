@@ -74,7 +74,7 @@ lead 58: 4:4 Ab5 | 8--:3 Ab5 | 11-:4 F5
 lead 59: 0:12 Gb5
 lead 60: 8--:8 Gb5
 
-// Intro: the guitar says the figure's bones low down (Gb, Ab, F, home to Gb), as the kalimba will at the very end.
+// Intro: the guitar says the figure's bones low down, as the kalimba will at the very end.
 comp 1: 0> B2 Gb3 Bb3 Eb4 | 14:6 Gb4
 comp 2: 4:4 Ab4 | 8 Db3 B3 F4
 comp 3: 0>:10 Eb3 Bb3 Db4 Gb4 | 10-:6 Bb3
@@ -102,7 +102,7 @@ comp 22: 0-:6 Gb3 Bb3 Eb4 | 6-:2 Gb4 | 8-:6 Ab3 B3 Eb4
 comp 23: 0>:9 Gb3 Eb4 Gb4 | 12-:2 Db4 | 14:2 Eb4
 comp 24: 0:4 Bb3 Eb4 Gb4 | 4-:2 Eb4 | 6-:2 Db4 | 8>-:8 Gb3 Bb3 Db4
 
-// The rest: the piano takes the water's part, two hands, and climbs Eb, Ab into the kalimba's Gb.
+// The rest: the piano takes the water's part, two hands, and climbs into the kalimba's Gb.
 comp2 25: 0:6 B2 Gb3 Eb4 Bb4 | 6-:4 Gb4 | 10-:6 Eb4
 comp2 26: 0:8 B2 Gb3 Db4 | 8:6 Db3 Ab3 B3 F4 | 14-:2 Ab4
 comp2 27: 0:8 Eb3 Bb3 Gb4 | 8-:4 Eb4 | 12-:4 Db4

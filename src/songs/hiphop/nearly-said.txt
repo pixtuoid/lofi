@@ -136,7 +136,7 @@ bass 38: 0 D2
 bass 39: 0 E1 | 8:2 A1 | 10 A1
 bass 40: 0:7 D2 | 8:5 A1 | 14:2 F#1
 
-// ---- 41-48: the piano has its G#; the lead's long note climbs B, C#, E and comes home
+// ---- 41-48: the piano has its G#; the lead's long note climbs and comes home
 lead 41: 0+:9 B4 | 10:1 E5 | 11-:8 C#5
 lead 43: 0:9 C#5 | 10:1 F#5 | 11:9 E5
 lead 44: 10-:1 B4 | 11:4 C#5

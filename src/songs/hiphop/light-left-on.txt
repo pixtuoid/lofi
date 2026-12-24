@@ -60,7 +60,7 @@ comp 6: 4:2 E4 | 6:2 C4 | 8+:3 G3 | 11-:5 A3
 lead 7: 4-:2 G4 | 6:2 C5 | 8+:3 E5 | 11:8 F5
 comp 7: 0 F3 A3 C4
 comp 8: 6:4 E4 | 10:4 C4 | 14-:2 A3
-// over Dm7 the lead takes up the answer: a chord falling, A F C, and one step up, to D
+// over Dm7 the lead takes up the answer: a chord falling, and one step up
 lead 9: 4+:2 A5 | 6:2 F5 | 8:3 C5 | 11:8 D5
 comp 9: 0:16 D3 A3 | 2-:14 C4
 lead 10: 8:3 E5 | 11-:5 F5
@@ -111,7 +111,7 @@ lead 35: 6-:2 F5 | 8:3 E5 | 11-:8 D5
 comp2 35: 0:16 D3 G3 | 2-:14 B3
 comp2 36: 4:2 B3 D4 | 6:2 G3 B3 | 8-:4 D3 G3
 
-// ---- the last time: the call lands on the 1, the one C6, the long way home, D to C
+// ---- the last time: the call lands on the 1, the one C6, the long way home
 lead 36: 12-:2 G4 | 14:2 C5
 lead 37: 0+:3 E5 | 3:8 D5
 comp2 37: 0+ C3 G3 C4 E4 | 8:2 E4 | 10:2 C4 | 12:3 G3 | 15-:4 A3

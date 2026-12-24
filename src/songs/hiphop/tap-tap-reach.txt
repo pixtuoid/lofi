@@ -79,7 +79,7 @@ bass 15: 0 F#1 | 10 C#2
 bass 16: 0+ D2 | 12 E2
 
 // ---- second time: the taps come early, the reach is a fifth, to B5;
-// the guitar stays put
+// the guitar stays put, off the 1 under the lead and on it where it answers
 lead 17: 0:3 C#5 | 3+:8 E5
 lead 18: 13-:3 C#5
 lead 19: 0:3 C#5 | 3+:7 F#5 | 10:2 E5 | 12-:9 C#5
@@ -118,7 +118,7 @@ comp2 30: 0-:16 E2 B2 G#3 | 4+:10 E4 | 14- D4
 comp2 31: 0-:16 F#2 C#3 | 0:8 C#4 | 8:2 B3 | 10-:6 A3
 comp2 32: 0-:10 D3 F#3 A3 | 4:3 C#4 | 7-:3 C#4
 
-// ---- the return: the same call; it climbs on to A5, then reaches a sixth to C#6
+// ---- the return: the same call; it climbs on, then reaches a sixth, to the top
 // and walks home in one breath, the taps let go
 lead 33 = 9
 lead 35: 0:3 C#5 | 3-:3 C#5 | 6+:6 F#5 | 12:2 G#5 | 14+:8 A5

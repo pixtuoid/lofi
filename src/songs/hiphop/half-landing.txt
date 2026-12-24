@@ -79,7 +79,7 @@ lead 54: 3--:9 C5
 lead 55: 8-:8 Eb5
 lead 56: 0-:14 Db5
 
-// intro: the chord's top climbs F Gb Ab Bb, and Eb waits at beat 3 each time
+// intro: the chord's top climbs by step, and the same note waits at beat 3 each time
 comp 1: 0-:8 Db3 Ab3 C4 F4 | 8-:8 Ab3 Eb4
 comp 2: 3--:9 F3 C4
 comp 3: 0-:8 Gb2 Db3 Bb3 Gb4 | 8-:8 Bb3 Eb4
