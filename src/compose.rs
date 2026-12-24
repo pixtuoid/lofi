@@ -367,7 +367,7 @@ pub(crate) struct Playing {
     pub(crate) written_comp: &'static [CompPart],
     /// The velocity of a written comp's stroke off its chord's first 16th, over
     /// one on it.
-    pub(crate) comp_answers: f32,
+    pub(crate) comp_answer_gain: f32,
     pub(crate) drums: DrumPart,
     pub(crate) bass: BassPart,
 }

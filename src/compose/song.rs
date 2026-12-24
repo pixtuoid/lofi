@@ -578,7 +578,7 @@ impl<'t> Page<'t> {
         let (drums, lag) = (&style.playing.drums, style.playing.bass.lag);
         let (chords, kicks) = (self.chords(), self.strokes(WrittenPart::Kick));
         let kicks: BTreeSet<usize> = kicks.map(|kick| kick.step).collect();
-        // how far past the grid a bass note sounds, as `bass::onset` plays it
+        // how far past the grid a bass note sounds, as `BassPart::onset` plays it
         let late_s = |step: usize| {
             let kick = (kicks.contains(&step)).then(|| drums.kick_late_s(touch, step, beat_s));
             kick.map_or(lag, |kick| Spread {

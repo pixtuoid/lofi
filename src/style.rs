@@ -81,7 +81,7 @@ const COMP: Recipe = Recipe {
 
 /// A stroke on its chord's first 16th says the chord, and an answer to the lead
 /// struck as hard stands over the mix where the lead rests (opinion).
-const COMP_ANSWERS: f32 = 0.8;
+const COMP_ANSWER_GAIN: f32 = 0.8;
 
 /// The one strong 16th of a bass that leans on its bar's first (opinion).
 const DOWNBEAT: &[usize] = &[0];
@@ -146,7 +146,7 @@ pub(crate) static HIPHOP: Style = Style {
             velocity: HIPHOP_COMP,
             dur: None,
         }],
-        comp_answers: COMP_ANSWERS,
+        comp_answer_gain: COMP_ANSWER_GAIN,
         drums: DrumPart {
             kick_swings: true,
             downbeat_gain: 0.82,
@@ -309,7 +309,7 @@ pub(crate) static SLEEP: Style = Style {
             1,
         )],
         written_comp: &[],
-        comp_answers: COMP_ANSWERS,
+        comp_answer_gain: COMP_ANSWER_GAIN,
         drums: DrumPart {
             kick_swings: false,
             // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare

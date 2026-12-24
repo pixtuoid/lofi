@@ -151,7 +151,7 @@ impl WrittenSong {
             Chair::First => Hand::Comp,
             Chair::Second => Hand::SecondComp,
         };
-        let answers = self.style.playing.comp_answers;
+        let answer_gain = self.style.playing.comp_answer_gain;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let mut out = Vec::new();
         for chord in &self.chords {
@@ -162,7 +162,7 @@ impl WrittenSong {
                 let rng = &mut hand.stream(seed, stroke.step);
                 let at = COMP_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
                 let first = stroke.step == chord.steps.start;
-                let softer = if first { 1.0 } else { answers };
+                let softer = if first { 1.0 } else { answer_gain };
                 let vel = leant(part.velocity, 0.0, stroke.lean) * softer;
                 // an uneven hand strikes no harder than its voice was fitted at
                 let vel = (vel * HAND_ACCENT.draw(rng)).min(part.velocity.hi());
@@ -432,8 +432,8 @@ mod tests {
             [sums[0] + notes[0].vel, sums[1] + notes[1].vel]
         });
         let ratio = sums[1] / sums[0];
-        let answers = read(SONG).style.playing.comp_answers;
-        assert!((ratio - answers).abs() < 0.05, "{ratio}");
+        let answer_gain = read(SONG).style.playing.comp_answer_gain;
+        assert!((ratio - answer_gain).abs() < 0.05, "{ratio}");
     }
 
     #[test]
