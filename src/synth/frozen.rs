@@ -1,8 +1,8 @@
 //! The frozen takes and the fixtures that render them: fingerprint anchors,
 //! whose pins prove the voices and cores `render_lane` shares still render the
-//! ratified sound, the drums' rows the kit that replaced the ratified one. The
-//! electric piano's fall and level replaced the ratified ones too, and no pin
-//! reads either: each reads a stem's spectrum.
+//! ratified sound, but for the voices that replaced a ratified one: the drums'
+//! rows are the kit's, and the night sparkle's the electric piano's, whose other
+//! rows still hold the ratified one's.
 
 use super::recipe::Part;
 use super::voices::{chord, ep_note, ep_note_h2};
@@ -328,11 +328,13 @@ mod tests {
                     (125.0, 250.0, 0.172),
                 ],
             ),
+            // the electric piano that replaced the ratified one, its low notes
+            // ringing on past its high ones
             (
                 "night_sparkle",
                 night_sparkle(),
-                541.3,
-                &[(250.0, 500.0, 0.527), (500.0, 1000.0, 0.449)],
+                487.7,
+                &[(250.0, 500.0, 0.640), (500.0, 1000.0, 0.346)],
             ),
             (
                 "night_comp",

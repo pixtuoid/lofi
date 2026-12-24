@@ -7,20 +7,25 @@ use crate::dsp::{
     NoiseStream, SAMPLE_RATE, bandpass_at, gain_of_db, soft_bandpass_at, white_noise_gain,
 };
 
-/// How fast an electric piano's fundamental falls, in nepers a second: a
-/// Rhodes' tine takes 1.419 s to fall to 1/e, the median of the five notes from
-/// B3 to E♭4 in Shear and Wright's Table 1
+/// How fast an electric piano's fundamental falls at [`EP_REF_MIDI`], in nepers a
+/// second: a Rhodes' tine takes 1.419 s to fall to 1/e, the median of the five
+/// notes from B3 to E♭4 in Shear and Wright's Table 1
 /// (<https://vhosts.eecs.umich.edu/nime2012/Proceedings/papers/284_Final_Manuscript.pdf>).
-/// That every key falls at it is opinion. The pickup makes its harmonics by
-/// bending the tine's one swing, so to lowest order the nth goes as the swing's
-/// nth power, and falls n times as fast.
+/// The pickup makes its harmonics by bending the tine's one swing, so to lowest
+/// order the nth goes as the swing's nth power, and falls n times as fast.
 const EP_RATE: f32 = 1.0 / 1.419;
+/// The middle of those five notes.
+const EP_REF_MIDI: f32 = 61.0;
+/// It falls faster up the keys, as this power of the note's frequency: fitted to
+/// a recorded Rhodes' softest strikes from D3 to A5
+/// (<https://github.com/sfzinstruments/jlearman.jRhodes3d>).
+const EP_PITCH_POW: f32 = 0.7;
 /// The 3rd harmonic's weight, which is opinion. The 2nd's is the caller's `h2`.
 const EP_H3_LEVEL: f32 = 0.12;
-/// The electric piano's level: at the median song its parts sound as loud as
-/// when its notes fell faster, the loudness the guitar's and the piano's levels
-/// were set against (the PR that set `EP_RATE`).
-const EP_LEVEL: f32 = 0.5;
+/// The electric piano's level: at the median song each of its parts sounds as
+/// loud, within a dB, as when its notes fell faster, the loudness the guitar's
+/// and the piano's levels were set against (the PR that set `EP_RATE`).
+const EP_LEVEL: f32 = 0.53;
 /// The velocity-keyed 2nd harmonic: its weight at rest and what velocity
 /// squared adds.
 const EP_VEL_H2_BASE: f32 = 0.18;
@@ -32,13 +37,14 @@ pub(super) fn ep_note_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> Ve
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let tau = std::f32::consts::TAU;
+    let rate = EP_RATE * (f / midi_freq(EP_REF_MIDI)).powf(EP_PITCH_POW);
     let damper = env_ar(n, 0.0, DAMPER_S, sr);
     (0..n)
         .map(|i| {
             let t = i as f32 / sr as f32;
-            let sig = (tau * f * t).sin() * (-t * EP_RATE).exp()
-                + h2 * (tau * 2.0 * f * t).sin() * (-t * 2.0 * EP_RATE).exp()
-                + EP_H3_LEVEL * (tau * 3.0 * f * t).sin() * (-t * 3.0 * EP_RATE).exp();
+            let sig = (tau * f * t).sin() * (-t * rate).exp()
+                + h2 * (tau * 2.0 * f * t).sin() * (-t * 2.0 * rate).exp()
+                + EP_H3_LEVEL * (tau * 3.0 * f * t).sin() * (-t * 3.0 * rate).exp();
             sig * damper(i) * vel * EP_LEVEL
         })
         .collect()
@@ -1585,18 +1591,18 @@ mod tests {
     #[test]
     fn a_voices_partials_ring_as_they_are_set() {
         const VEL: f32 = 0.6;
-        // past every voice's strike, then over its partials' fall, which the
-        // EP's take longer over
-        const FROM_S: [f32; 2] = [0.01, 0.11];
-        const EP_FROM_S: [f32; 2] = [0.01, 0.8];
+        // past every voice's strike, and the latest a held note is read
+        const STRUCK_S: f32 = 0.01;
+        const LATEST_S: f32 = 0.8;
         let mut off = Vec::new();
         // `note`'s partials, each `(ratio, level, rate)`, over a fundamental
         // falling at `fall`
         let mut check =
-            |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)], from_s| {
+            |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)]| {
                 let f = f64::from(midi_freq(midi));
                 for &(ratio, level, rate) in partials {
-                    for from in from_s {
+                    // struck, then fallen to 1/e, where a wrong rate shows
+                    for from in [STRUCK_S, rate.recip().min(LATEST_S)] {
                         let want =
                             want_partial_db(level, rate, from) - want_partial_db(1.0, fall, from);
                         let got = partial_db(note, f64::from(ratio) * f, from)
@@ -1604,14 +1610,13 @@ mod tests {
                         let near = (got - want).abs() < AUDIBLE_STEP_DB;
                         if !near {
                             off.push(format!(
-                                "{name}'s {ratio}, {from} s in: {got:.1} dB, set to {want:.1}"
+                                "{name}'s {ratio}, {from:.2} s in: {got:.1} dB, set to {want:.1}"
                             ));
                         }
                     }
                 }
             };
-        // a note where its fall is the set one: at its voice's reference, or at
-        // any pitch for the EP, which falls alike up the keys
+        // a note at its voice's reference, where its fall is the set one
         let play = |instrument: Instrument, midi: f32, vel| {
             instrument.voice()(midi as u8, 1.0, vel, SAMPLE_RATE)
         };
@@ -1623,11 +1628,10 @@ mod tests {
         let h2 = EP_VEL_H2_BASE + EP_VEL_H2_GAIN * VEL * VEL;
         check(
             "the EP",
-            &play(Instrument::EpVel, A4, VEL),
-            A4,
+            &play(Instrument::EpVel, EP_REF_MIDI, VEL),
+            EP_REF_MIDI,
             EP_RATE,
             &[(2.0, h2, 2.0 * EP_RATE), (3.0, EP_H3_LEVEL, 3.0 * EP_RATE)],
-            EP_FROM_S,
         );
         let vel = mid_breath(PLUCK_BREATH_MIX);
         let fall = PLUCK_DECAY * (PLUCK_BREATH_BASE + PLUCK_BREATH_SPAN / 2.0);
@@ -1642,7 +1646,6 @@ mod tests {
                 (PLUCK_H3_RATIO, PLUCK_H3_LEVEL, fall * PLUCK_H3_DECAY_K),
                 (PLUCK_H4_RATIO, PLUCK_H4_LEVEL, PLUCK_H4_RATE),
             ],
-            FROM_S,
         );
         let vel = mid_breath(KALIMBA_BREATH_MIX);
         let fall = KALIMBA_DECAY * (KALIMBA_BREATH_BASE + KALIMBA_BREATH_SPAN / 2.0);
@@ -1656,7 +1659,6 @@ mod tests {
                 (KALIMBA_H2_RATIO, KALIMBA_H2_LEVEL, h2_rate),
                 (KALIMBA_H3_RATIO, KALIMBA_H3_LEVEL, KALIMBA_H3_RATE),
             ],
-            FROM_S,
         );
         let h2 = VIBE_H2_BASE + VIBE_H2_VEL * VEL;
         let h2_rate = VIBE_DECAY * VIBE_H2_DECAY_K + VIBE_H2_DECAY_ADD;
@@ -1669,7 +1671,6 @@ mod tests {
                 (VIBE_H2_RATIO, h2, h2_rate),
                 (VIBE_H3_RATIO, VIBE_H3_LEVEL, VIBE_H3_RATE),
             ],
-            FROM_S,
         );
         for style in crate::style::STYLES {
             let tone = style.sound.chord;
@@ -1679,15 +1680,15 @@ mod tests {
                 A4,
                 0.0,
                 &[(2.0, tone.h2, 0.0), (3.0, tone.h3, 0.0)],
-                FROM_S,
             );
         }
         assert!(off.is_empty(), "partials off as they are set: {off:#?}");
     }
 
     /// A plucked or struck note's fundamental starts at its velocity times its
-    /// voice's level and falls at its voice's set rate, within [`FALL_HEARD`] of it whatever breath its
-    /// velocity draws, and faster by the set share an octave up.
+    /// voice's level and falls at its voice's set rate, within [`FALL_HEARD`]
+    /// of it whatever breath its velocity draws, and faster by the set share an
+    /// octave up.
     #[test]
     fn a_struck_note_starts_at_its_set_level_and_falls_at_its_set_rate() {
         const VELS: [f32; 3] = [0.3, 0.6, 0.9];
@@ -1696,33 +1697,37 @@ mod tests {
         // (opinion)
         const SHARE_NEAR: f64 = 0.05;
         let mut off = Vec::new();
-        for (instrument, midi, level, pitch_k, decay) in [
+        for (instrument, midi, level, want_up, decay) in [
             (
                 Instrument::Pluck,
                 PLUCK_REF_MIDI,
                 1.0,
-                PLUCK_PITCH_K,
+                1.0 + 12.0 * PLUCK_PITCH_K,
                 PLUCK_DECAY,
             ),
             (
                 Instrument::Kalimba,
                 KALIMBA_REF_MIDI,
                 1.0,
-                KALIMBA_PITCH_K,
+                1.0 + 12.0 * KALIMBA_PITCH_K,
                 KALIMBA_DECAY,
             ),
             (
                 Instrument::Vibraphone,
                 VIBE_REF_MIDI,
                 1.0,
-                VIBE_PITCH_K,
+                1.0 + 12.0 * VIBE_PITCH_K,
                 VIBE_DECAY,
             ),
-            // it falls alike up the keys
-            (Instrument::EpVel, 60.0, EP_LEVEL, 0.0, EP_RATE),
+            (
+                Instrument::EpVel,
+                EP_REF_MIDI,
+                EP_LEVEL,
+                2.0_f32.powf(EP_PITCH_POW),
+                EP_RATE,
+            ),
         ] {
             let want = want_partial_db(1.0, decay, 0.0) - want_partial_db(1.0, decay, 1.0);
-            let want_up = 1.0 + 12.0 * pitch_k;
             for vel in VELS {
                 let read = |midi: f32, decay: f32| {
                     let f = f64::from(midi_freq(midi));
