@@ -388,7 +388,7 @@ impl GuitarPart {
             for (step, stroke) in figure.strokes_in(steps) {
                 let at = comp_onset(rng, step as f32 * sixteenth, figure.swung(step), eighth);
                 let vel = self.velocity.draw(rng);
-                let picked = |midi| Note {
+                let single = |midi| Note {
                     at,
                     midi,
                     vel,
@@ -396,10 +396,10 @@ impl GuitarPart {
                 };
                 match stroke {
                     Stroke::Strum(way) => notes.extend(strum(at, &strings, way, vel, beat_s)),
-                    Stroke::Thumb(beat) => notes.push(picked(strings[beat % THUMB_STRINGS])),
+                    Stroke::Thumb(beat) => notes.push(single(strings[beat % THUMB_STRINGS])),
                     Stroke::Finger(n) => {
                         let trebles = &strings[THUMB_STRINGS..];
-                        notes.push(picked(trebles[n % trebles.len()]));
+                        notes.push(single(trebles[n % trebles.len()]));
                     }
                 }
             }

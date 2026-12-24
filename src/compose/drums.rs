@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use super::{
     BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, chance, kicks, kind, swung,
+    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, chance, kicks, kind, swung_at,
 };
 use crate::dsp::NoiseStream;
 
@@ -175,10 +175,14 @@ impl DrumPart {
                 } else {
                     self.kick_gain
                 };
-                let at = swung(step, swing, beat_s) + touch.kick_lag;
+                let at = swung_at(step, swing, beat_s) + touch.kick_lag;
                 (at, KICK_JITTER, gain)
             }
-            DrumKind::Snare => (swung(step, STRAIGHT, beat_s), SNARE_JITTER, self.snare_gain),
+            DrumKind::Snare => (
+                swung_at(step, STRAIGHT, beat_s),
+                SNARE_JITTER,
+                self.snare_gain,
+            ),
             DrumKind::Hat | DrumKind::OpenHat => {
                 let [on_beat, off_eighth] = touch.hat_gains;
                 let gain = match step % STEPS_PER_BEAT {
@@ -186,7 +190,7 @@ impl DrumPart {
                     OFF_EIGHTH => off_eighth,
                     _ => off_eighth * SIXTEENTH_SOFTER,
                 };
-                (swung(step, touch.swing, beat_s), HAT_JITTER, gain)
+                (swung_at(step, touch.swing, beat_s), HAT_JITTER, gain)
             }
         };
         Hit {

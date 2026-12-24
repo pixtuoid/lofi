@@ -34,7 +34,7 @@ const LEVEL_RAMP_BEATS: f32 = 1.0;
 /// asks for. Opinion.
 const GRADE_RAMP_BARS: f32 = 1.0;
 
-/// Song `k`'s seed, which composes its score and seeds its noise: any song is
+/// Song `k`'s seed, which composes or strikes its score and seeds its noise: any song is
 /// reached without composing the ones before it.
 pub(crate) fn song_seed(seed: u64, k: u64) -> u64 {
     splitmix_draw(seed, k + 1)
@@ -64,7 +64,8 @@ impl Run {
     }
 }
 
-/// The style a song plays under `controls`, which its first bar latches.
+/// The style a seed's song plays under `controls`, which its first bar latches,
+/// and a file is read in: a written song keeps its own.
 pub(crate) fn song_style(controls: Controls) -> &'static Style {
     if controls.daylight < Controls::DUSK {
         &SLEEP

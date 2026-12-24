@@ -10,7 +10,7 @@ use std::ops::{Range, RangeInclusive};
 use super::bass::BASS_LOW;
 use super::form::runs;
 use super::harmony::{VOICING_FLOOR, muddy};
-use super::song::{Part, Stroke, WrittenChord, WrittenSong, note_name, symbol};
+use super::song::{Part, WrittenChord, WrittenSong, WrittenStroke, note_name, symbol};
 use super::{
     CompPart, DrumKind, Edge, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, STATEMENT_BARS,
     STEPS_PER_BEAT,
@@ -308,7 +308,7 @@ impl WrittenSong {
     /// Parts most of whose strokes are marked the same way, which moves the
     /// part and not a stroke of it.
     fn marked_one_way(&self) -> impl Iterator<Item = String> {
-        let leans = |strokes: &[Stroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
+        let leans = |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
         let parts = [
             ("lead", leans(&self.lead)),
             ("comp", leans(&self.comps.concat())),
@@ -624,7 +624,7 @@ impl WrittenSong {
                     .map_or(stroke.step, |c| c.steps.end),
             };
             for &midi in &stroke.notes {
-                let stops = |next: &&Stroke| match part {
+                let stops = |next: &&WrittenStroke| match part {
                     Part::Bass => true,
                     _ => held.is_none() && next.notes.contains(&midi),
                 };
@@ -640,7 +640,7 @@ impl WrittenSong {
     }
 
     /// What a part's hand strikes, which for the pad and the drums is none.
-    fn strokes(&self, part: Part) -> &[Stroke] {
+    fn strokes(&self, part: Part) -> &[WrittenStroke] {
         match part {
             Part::Lead => &self.lead,
             Part::Comp => &self.comps[0],

@@ -119,11 +119,10 @@ impl Instrument {
     }
 }
 
-/// Which of its song's two comps plays a bar, as a band seats its first
-/// and second chairs: the one the song opens on, or the one the form hands
-/// the comp to, as a thinner core may
-/// replace "the brassy harmony with a lighter plucked one" (Fields-Meyer
-/// 2025, p.131).
+/// Which of its song's two comps plays a bar, as a band seats its first and
+/// second chairs: the form hands the comp from one to the other, as a thinner
+/// core may replace "the brassy harmony with a lighter plucked one"
+/// (Fields-Meyer 2025, p.131).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Chair {
     First,
@@ -236,7 +235,7 @@ pub struct Score {
     pub(super) lead_instrument: Instrument,
     /// The kit the drums play.
     pub(super) kit: Kit,
-    /// [`Harmony`]'s tonic, which the scorecard's batch picks seeds by.
+    /// Its key's tonic, which the scorecard's batch picks seeds by.
     pub(super) tonic_pc: u8,
 }
 
@@ -1002,7 +1001,7 @@ const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
 const SWING_SHARE: [f32; STEPS_PER_BEAT] = [0.0, 0.5, 1.0, 0.5];
 
 /// When 16th `step` falls at swing `s`.
-fn swung(step: usize, s: f32, beat_s: f32) -> f32 {
+fn swung_at(step: usize, s: f32, beat_s: f32) -> f32 {
     let sixteenth = beat_s * SIXTEENTH_BEATS;
     let delay = swing_delay(s, STEPS_PER_EIGHTH as f32 * sixteenth);
     step as f32 * sixteenth + SWING_SHARE[step % STEPS_PER_BEAT] * delay
