@@ -365,7 +365,7 @@ pub fn spans_a_form<'a>(forms: impl IntoIterator<Item = &'a Form>) -> Result<(),
 }
 
 /// Each part's bar count, then each layer out in it as the bars it is out,
-/// then the one run of bars its song's second comp plays:
+/// then the bars its song's second comp plays:
 /// `intro 4: drums 0-3 · body 40: bass 20-27 · outro 4 fade · handed 20-27`.
 impl fmt::Display for Form {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -391,13 +391,8 @@ impl fmt::Display for Form {
                     .clone()
                     .filter(|&b| !self.plays[b].has(layer))
                     .collect();
-                for run in out.chunk_by(|a, b| a + 1 == *b) {
-                    let (first, last) = (run[0], run[run.len() - 1]);
-                    if first == last {
-                        write!(f, "{sep} {} {first}", layer.name())?;
-                    } else {
-                        write!(f, "{sep} {} {first}-{last}", layer.name())?;
-                    }
+                for run in runs(&out) {
+                    write!(f, "{sep} {} {run}", layer.name())?;
                     sep = ",";
                 }
             }
@@ -408,11 +403,22 @@ impl fmt::Display for Form {
         let handed: Vec<usize> = (0..self.bars())
             .filter(|&b| self.plays[b].chair == Chair::Second)
             .collect();
-        if let (Some(first), Some(last)) = (handed.first(), handed.last()) {
-            write!(f, " · handed {first}-{last}")?;
+        if !handed.is_empty() {
+            write!(f, " · handed {}", runs(&handed).join(", "))?;
         }
         Ok(())
     }
+}
+
+/// `bars`, in order, each run of them `FIRST-LAST`, or `BAR` for one alone.
+fn runs(bars: &[usize]) -> Vec<String> {
+    (bars.chunk_by(|a, b| a + 1 == *b))
+        .map(|run| match run {
+            [bar] => bar.to_string(),
+            [first, .., last] => format!("{first}-{last}"),
+            [] => String::new(),
+        })
+        .collect()
 }
 
 /// How a song closes.
@@ -943,6 +949,11 @@ mod tests {
         assert_eq!(
             cut.to_string(),
             "intro 0 · body 32: drums 3, drums 5-7 · outro 0 · handed 8-15"
+        );
+        cut.plays[20].chair = Chair::Second;
+        assert_eq!(
+            cut.to_string(),
+            "intro 0 · body 32: drums 3, drums 5-7 · outro 0 · handed 8-15, 20"
         );
     }
 

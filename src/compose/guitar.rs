@@ -10,7 +10,6 @@
 
 use std::ops::Range;
 
-use super::hands::{Way, strum};
 use super::{
     BEATS_PER_BAR, Chord, EIGHTHS_PER_BAR, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
     STEPS_PER_BEAT, STEPS_PER_EIGHTH, Span, Spread, VOICING_FLOOR, chance, comp_onset,
@@ -267,6 +266,42 @@ const THUMB_STRINGS: usize = 2;
 // a shape leaves the fingers a string over the thumb's
 const _: () = assert!(FEWEST_STRINGS > THUMB_STRINGS);
 
+/// The share of a strum's period between one string and the next: "2.2% of
+/// the total period" (<https://patents.google.com/patent/US7420114B1/en>),
+/// its period a down and an up stroke, here a beat.
+pub(super) const STRING_GAP: f32 = 0.022;
+
+/// An upstroke's velocity under a downstroke's: the strum's downstrokes fall
+/// on the beat (opinion).
+const UPSTROKE_SOFTER: f32 = 0.8;
+
+/// Which way a strum crosses the strings: down them, low to high, or up, high
+/// to low: "An upstrum generally produces a descending arpeggiated chord"
+/// (<https://patents.google.com/patent/US7420114B1/en>).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Way {
+    Down,
+    Up,
+}
+
+/// `strings`, low to high, strummed `way` from `at`, their holds yet to be set.
+pub(super) fn strum(at: f32, strings: &[u8], way: Way, vel: f32, beat_s: f32) -> Vec<Note> {
+    let string = |(k, &midi): (usize, &u8), vel| Note {
+        at: at + k as f32 * STRING_GAP * beat_s,
+        midi,
+        vel,
+        dur: 0.0,
+    };
+    match way {
+        Way::Down => (strings.iter().enumerate())
+            .map(|s| string(s, vel))
+            .collect(),
+        Way::Up => (strings.iter().rev().enumerate())
+            .map(|s| string(s, vel * UPSTROKE_SOFTER))
+            .collect(),
+    }
+}
+
 /// One bar's figure, which a song keeps for every bar: each stroke and the
 /// sixteenth it falls on, and how many sixteenths its swing pairs span, a
 /// beat for eighths and an eighth for sixteenths.
@@ -380,7 +415,6 @@ impl GuitarPart {
 
 #[cfg(test)]
 mod tests {
-    use super::super::hands::STRING_GAP;
     use super::super::harmony::{Degree, chords, loops, muddy};
     use super::super::{COMP_LAG, Harmony, held_until_restruck, struck_in, struck_on};
     use super::*;

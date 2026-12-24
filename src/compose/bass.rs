@@ -5,6 +5,8 @@
 //! note is held to the next. Its chances, tones, pickups and lag are the
 //! playlists' bass stems' (LOFI-BIBLE §3).
 
+use std::collections::BTreeMap;
+
 use super::drums::kicks_by_step;
 use super::{
     BEATS_PER_BAR, GEN_LOOP_BARS, Hit, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
@@ -48,7 +50,20 @@ fn bass_pitch(pc: u8) -> u8 {
 pub(super) const DOWNBEAT_VELOCITY: Spread = Spread::between(0.55, 0.75);
 
 /// How far under a downbeat's a later note's velocity is (opinion).
-pub(super) const LATER_SOFTER: f32 = 0.2;
+const LATER_SOFTER: f32 = 0.2;
+pub(super) const LATER_VELOCITY: Spread = Spread {
+    base: DOWNBEAT_VELOCITY.base - LATER_SOFTER,
+    ..DOWNBEAT_VELOCITY
+};
+
+/// The velocity of a note on the sixteenth `step`.
+pub(super) fn velocity(step: usize) -> Spread {
+    if step.is_multiple_of(SIXTEENTHS_PER_BAR) {
+        DOWNBEAT_VELOCITY
+    } else {
+        LATER_VELOCITY
+    }
+}
 
 /// How often a note after a chord's first that leaves the root plays the
 /// chord's third, its fifth, and its 7th where it has one: one table for both
@@ -92,6 +107,21 @@ impl BassFigure {
 }
 
 impl BassPart {
+    /// When a note written on the sixteenth `step` sounds: behind the one of
+    /// `kicks` there, or behind the grid, which without a kick stays straight,
+    /// however the kicks swing (LOFI-BIBLE §3).
+    pub(super) fn onset(
+        &self,
+        rng: &mut NoiseStream,
+        step: usize,
+        kicks: &BTreeMap<usize, f32>,
+        beat_s: f32,
+    ) -> f32 {
+        let on_grid = step as f32 * (SIXTEENTH_BEATS * beat_s);
+        self.lag
+            .after(kicks.get(&step).copied().unwrap_or(on_grid), rng)
+    }
+
     /// The part over the loop, its kicks those of `drums`.
     pub(super) fn write(
         &self,
@@ -100,7 +130,6 @@ impl BassPart {
         drums: &[Hit],
         beat_s: f32,
     ) -> Vec<Note> {
-        let step_s = SIXTEENTH_BEATS * beat_s;
         let kicks = kicks_by_step(drums, beat_s);
         let (on_kick_p, off_kick_p) = (self.on_kick_p.draw(rng), self.off_kick_p.draw(rng));
         let starts_p = |onset: usize| {
@@ -150,28 +179,16 @@ impl BassPart {
                 }
             }
         }
-        let later_velocity = Spread {
-            base: DOWNBEAT_VELOCITY.base - LATER_SOFTER,
-            ..DOWNBEAT_VELOCITY
-        };
         let mut notes: Vec<Note> = Vec::with_capacity(line.len());
         for (onset, midi) in line {
-            // without a kick it stays straight, however the kicks swing
-            // (LOFI-BIBLE §3)
-            let on = (kicks.get(&onset).copied()).unwrap_or(onset as f32 * step_s);
-            let at = self.lag.after(on, rng);
+            let at = self.onset(rng, onset, &kicks, beat_s);
             if let Some(last) = notes.last_mut() {
                 last.dur = at - last.at;
             }
-            let velocity = if onset.is_multiple_of(SIXTEENTHS_PER_BAR) {
-                DOWNBEAT_VELOCITY
-            } else {
-                later_velocity
-            };
             notes.push(Note {
                 at,
                 midi,
-                vel: velocity.draw(rng),
+                vel: velocity(onset).draw(rng),
                 // to the loop's end, unless a note follows
                 dur: beat_s * BEATS_PER_BAR * GEN_LOOP_BARS as f32 - at,
             });
@@ -182,7 +199,7 @@ impl BassPart {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::{BTreeMap, BTreeSet};
+    use std::collections::BTreeSet;
     use std::ops::Range;
 
     use super::super::tests::{BAND_SIGMAS, SHARE_SEEDS, SWEEP, songs};
