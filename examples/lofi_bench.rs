@@ -46,11 +46,6 @@ const SEEDS: Range<u64> = 0..3;
 /// The count is opinion.
 const REPEATS: usize = 5;
 
-/// The daylight the timeline's day song grades to: halfway from
-/// [`Controls::DUSK`] to full day, so the song grades within the hiphop style
-/// rather than past it.
-const MID_SONG_DAYLIGHT: f32 = f32::midpoint(Controls::DUSK, 1.0);
-
 /// How long each room plays, in seconds, to the end of its last song.
 /// The mean settles within minutes, and this spans many song transitions.
 const ROOM_S: u32 = 20 * 60;
@@ -102,7 +97,7 @@ fn main() -> ExitCode {
 
 /// The longest one `render` of a `buf`-long chunk takes, in seconds, over each
 /// of [`SEEDS`]' first two songs: a busy day's, whose bars empty the room,
-/// fill it again and grade toward night, then a rainy night's, whose first
+/// fill it again and rain on it, then a rainy night's, whose first
 /// bars the day's tails ring over. Each chunk takes its least over
 /// [`REPEATS`] runs. With it, the seed and the frame the chunk started at,
 /// which tell a cold start from a transition. Errs unless the runs played
@@ -154,14 +149,13 @@ fn timed_chunks(
     buf: &mut [Frame],
 ) -> (Vec<(u64, f64)>, [Vec<Frame>; 2]) {
     let span = audition::song_len(seed, 0, day) + audition::song_len(seed, 1, night);
-    // each mid-bar, so it latches at the next bar line: the night is asked
-    // for in song 0's second-to-last bar, so its last bar grades toward
-    // night and song 1 starts a night song
+    // each mid-bar, so it latches at the next bar line: the night in song 0's
+    // second-to-last, so song 1 starts a night song
     let bars = audition::bar_frames(seed, 0, day);
     let mid = |bar: usize| bars[bar].midpoint(bars[bar + 1]);
     let calls = [
         (mid(8), day.with_intensity(TIER_INTENSITIES[0])),
-        (mid(16), day.with_daylight(MID_SONG_DAYLIGHT)),
+        (mid(16), day.with_rain(1.0)),
         (mid(bars.len() - 2), night),
     ];
     let mut calls = calls.iter().peekable();

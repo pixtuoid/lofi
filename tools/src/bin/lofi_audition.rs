@@ -501,7 +501,7 @@ mod tests {
         assert_eq!(parsed(&solo).solo, Some(Lane::Pad));
         for mix in [
             ["--tier", "busy"],
-            ["--sweep", "twilight"],
+            ["--sweep", "dusk"],
             ["--batch", "judge"],
         ] {
             assert!(read(&[solo, mix].concat()).is_err(), "{mix:?}");

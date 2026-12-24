@@ -200,7 +200,7 @@ class PerStyle(unittest.TestCase):
         held = {"hiphop": HELD_ONE, "sleep": [10 * h for h in HELD_ONE]}
         loss = -2 * margin(HELD_ONE)
         for style, verdict in (("hiphop", "REGRESSION"), ("sleep", "PASS")):
-            batch = [pair("twilight", loss, style) for _ in range(self.N)]
+            batch = [pair("rain", loss, style) for _ in range(self.N)]
             self.assertEqual(judged(batch, held, False)["overall"], verdict, style)
 
 

@@ -33,10 +33,6 @@ pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0;
 /// for: no longer than a beat, which gated lanes fade over at most. Opinion.
 const LEVEL_RAMP_BEATS: f32 = 1.0;
 
-/// How long, in bars, a lane's colour takes to grade to the daylight a latch
-/// asks for. Opinion.
-const GRADE_RAMP_BARS: f32 = 1.0;
-
 /// Song `k`'s seed, which composes or strikes its score and seeds its noise: any song is
 /// reached without composing the ones before it.
 pub(crate) fn song_seed(seed: u64, k: u64) -> u64 {
@@ -601,16 +597,15 @@ struct Song {
     crackle: Crackle,
     /// How many bars have latched.
     latched: usize,
-    /// How long a level ramps and a colour grades, in frames.
+    /// How long a level ramps, in frames.
     level_ramp: usize,
-    grade_ramp: usize,
     /// Whether each lane plays the notes struck in the latched bar.
     present: [bool; LANES],
     /// Each lane's gain into the mix, whose ramps all end within the song,
     /// so its tails ring on at the level it ended on.
     levels: [Ramp; LANES],
-    /// The daylight, the rain, the sweep and the tape's wow and flutter the
-    /// chains play under, and how long rain takes to arrive, in frames.
+    /// The rain, the sweep and the tape's wow and flutter the chains play
+    /// under, and how long rain takes to arrive, in frames.
     automation: Automation,
     rain_ramp: usize,
     plate_return: PlateReturn,
@@ -738,11 +733,11 @@ impl Song {
         // the tape's wow draws after the cues and the crackle, so it moves none
         // of their draws
         let automation = Automation::new(
-            controls,
+            controls.rain,
             sweep(&form, &window, level_ramp),
             WowFlutter::new(&mut noise),
         );
-        let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, &kicks, &automation, sr));
+        let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, &kicks, sr));
         let present = Lane::ALL.map(|lane| lane_gain(lane, controls.intensity) > 0.0);
         let levels = Lane::ALL
             .map(|lane| Ramp::held(f64::from(resting_gain(lane, controls.intensity)), Shape::Db));
@@ -750,7 +745,6 @@ impl Song {
             edges: edges(&form, &window),
             latched: 1,
             level_ramp,
-            grade_ramp: samples_at(GRADE_RAMP_BARS * score.bar_s(), sr),
             automation,
             rain_ramp: samples_at(RAIN_RAMP_BARS * score.bar_s(), sr),
             widener: Widener::new(sr),
@@ -790,7 +784,7 @@ impl Song {
 
     /// Latches `controls` for the next bar, on its latch frame: each lane
     /// present where its gain is above 0 and ramping to it, or else holding
-    /// its level, and each chain grading to the daylight.
+    /// its level, and the rain ramping to theirs.
     fn latch(&mut self, controls: Controls) {
         let at = self.played;
         for ((lane, present), level) in Lane::ALL
@@ -806,7 +800,7 @@ impl Song {
                 level.hold(at);
             }
         }
-        (self.automation).latch(at, controls, self.grade_ramp, self.rain_ramp);
+        (self.automation).latch(at, controls.rain, self.rain_ramp);
         self.latched += 1;
     }
 
@@ -1384,7 +1378,6 @@ mod tests {
         );
     }
 
-    /// The daylight grades its tone alone.
     #[test]
     fn a_written_song_plays_the_style_it_was_read_in_by_night_too() {
         let night = Controls::default().with_daylight(Controls::DUSK.next_down());
@@ -1575,24 +1568,10 @@ mod tests {
     }
 
     #[test]
-    fn a_daylight_latch_grades_each_graded_lane_over_a_bar() {
-        let (seed, day) = (4, Controls::default());
-        let bars = plain_bars(seed, 0, day);
-        let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
-        let (run, _) = latched(seed, day, &[(bars[2], day.with_daylight(0.6))], latch + 1);
-        let song = run.song.as_ref().expect("a song plays");
-        let bar = samples_at(song.score.bar_s(), SAMPLE_RATE);
-        assert_eq!(song.automation.graded_until(), latch + bar);
-        let grading: Vec<bool> = song.chains.iter().map(Chain::grades).collect();
-        let want = Lane::ALL.map(|lane| ![Lane::Pad, Lane::Texture].contains(&lane));
-        assert_eq!(grading, want);
-    }
-
-    #[test]
-    fn the_last_bars_grade_and_level_ramps_end_within_the_song() {
+    fn the_last_bars_level_ramps_end_within_the_song() {
         for seed in 0..8 {
             for start in [Controls::default(), Controls::default().with_daylight(0.0)] {
-                let into = start.with_daylight(0.4).with_intensity(1.0);
+                let into = start.with_intensity(1.0);
                 let mut song = plain_song(seed, 0, start, SAMPLE_RATE);
                 // a latch reads the frame it falls on, never what has sounded
                 while let Some(at) = song.next_latch() {
@@ -1600,8 +1579,7 @@ mod tests {
                     let last = song.latched + 1 == song.window.bars.len();
                     song.latch(if last { into } else { start });
                 }
-                let ends = [song.automation.graded_until()].into_iter();
-                let ends = ends.chain(song.levels.iter().map(Ramp::end));
+                let ends = song.levels.iter().map(Ramp::end);
                 assert!(
                     ends.clone().all(|end| end <= song.window.len),
                     "seed {seed} from {start:?}: ramps end at {:?}, past {}",
@@ -1756,7 +1734,7 @@ mod tests {
             let (run, _) = latched(1, c, &[], latch + 1);
             let song = run.song.as_ref().expect("a song plays");
             let ends: Vec<usize> = (song.levels.iter().map(Ramp::end))
-                .chain([song.automation.rain().end(), song.automation.graded_until()])
+                .chain([song.automation.rain().end()])
                 .collect();
             assert!(
                 ends.iter().all(|&end| end < latch),
@@ -2603,28 +2581,17 @@ mod tests {
     }
 
     #[test]
-    fn a_sweep_and_a_grade_take_the_lower_corner() {
-        // a day song graded brighter from its first latch on, across its
-        // filtered intro, and a night one whose bass sits under the sweep's
-        // corner
-        let day = Controls::default().with_daylight(0.6);
-        let night = Controls::default().with_daylight(0.0);
-        for (c, asked) in [(day, day.with_daylight(1.0)), (night, night)] {
+    fn a_sweep_opens_no_lane_past_its_own_corner() {
+        // the night song's bass sits under the sweep's corner
+        for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
             let (mut filtered, mut open, body) = filtered_and_open(c);
             let to = body + BLOCK;
-            let (got, want) = (
-                corners(&mut filtered, to, asked),
-                corners(&mut open, to, asked),
-            );
+            let (got, want) = (corners(&mut filtered, to, c), corners(&mut open, to, c));
             for (i, lane) in Lane::ALL
                 .iter()
                 .enumerate()
                 .filter(|(_, l)| **l != Lane::Texture)
             {
-                if asked != c && filtered.chains[i].grades() {
-                    let moved = filtered.automation.graded_until() > 0;
-                    assert!(moved, "{lane:?}'s grade never moved");
-                }
                 for &(end, g) in &got {
                     let (g, w) = (g[i].expect("a tape"), corner_at(&want, end - 1, i));
                     assert!(g <= w, "{c:?} {lane:?} by {end}: {g} over its own {w}");
@@ -2723,9 +2690,9 @@ mod tests {
             pops.append(&mut pop);
         }
         let wow_flutter = WowFlutter::new(&mut NoiseStream::new(0));
-        let automation = Automation::new(Controls::default(), None, wow_flutter);
+        let automation = Automation::new(0.0, None, wow_flutter);
         let score = test_score(style);
-        let mut chain = Chain::new(&score, Lane::Texture, &[], &automation, sr);
+        let mut chain = Chain::new(&score, Lane::Texture, &[], sr);
         chain.process(&mut pops, 0, &automation, false, &mut Vec::new());
         (gaps, pops.iter().map(|&v| v as f32).collect())
     }

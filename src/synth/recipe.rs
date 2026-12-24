@@ -8,10 +8,6 @@ use crate::dsp::NoiseStream;
 /// Every recipe a style's lanes sound with: the ONE authority the lane chains
 /// read.
 pub(crate) struct Sound {
-    /// The sounds the stream grades its note and hit lanes' corners and drives
-    /// between, at no daylight and at full: itself at the end its songs start
-    /// in, or its own corners and drives are never heard.
-    pub(crate) grade_ends: [&'static Sound; 2],
     pub(crate) pad: PadTone,
     pub(crate) chord: ChordTone,
     pub(crate) sparkle: Recipe,
@@ -79,20 +75,17 @@ pub(crate) enum Part<'a> {
         chords: &'a [HeldChord],
         sound: &'static Sound,
     },
-    /// Notes, played through `voice` as `recipe` reads a style's sound,
-    /// whose corner and drive the stream grades between the sound's `grade_ends`.
+    /// Notes, played through `voice`.
     Notes {
         events: &'a [Note],
         voice: NoteVoice,
-        recipe: fn(&Sound) -> Recipe,
-        sound: &'static Sound,
+        recipe: Recipe,
     },
-    /// Drum hits, played as `recipe` reads a style's sound.
+    /// Drum hits.
     Hits {
         hits: &'a [Hit],
         kit: Kit,
-        recipe: fn(&Sound) -> Recipe,
-        sound: &'static Sound,
+        recipe: Recipe,
     },
     /// The texture's vinyl crackle: no notes, and one sound in every style, at
     /// its style's [`pop_peak_db`](Sound::pop_peak_db).
@@ -110,26 +103,22 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
         Lane::Sparkle => Part::Notes {
             events: &score.sparkle,
             voice: score.lead_instrument.voice(),
-            recipe: |sound| sound.sparkle,
-            sound,
+            recipe: sound.sparkle,
         },
         Lane::Comp => Part::Notes {
             events: &score.comps[chair as usize].notes,
             voice: score.comps[chair as usize].instrument.voice(),
-            recipe: |sound| sound.comp,
-            sound,
+            recipe: sound.comp,
         },
         Lane::Bass => Part::Notes {
             events: &score.bass,
             voice: bass_note,
-            recipe: |sound| sound.bass,
-            sound,
+            recipe: sound.bass,
         },
         Lane::Drums => Part::Hits {
             hits: &score.drums,
             kit: score.kit,
-            recipe: |sound| sound.drums,
-            sound,
+            recipe: sound.drums,
         },
         Lane::Texture => Part::Crackle {
             pop_peak_db: sound.pop_peak_db,
@@ -241,28 +230,8 @@ mod tests {
             for lane in Lane::ALL {
                 let [first, second] = Chair::ALL.map(|chair| part(&score, lane, chair));
                 let one = match (&first, &second) {
-                    (
-                        Part::Notes { recipe, sound, .. },
-                        Part::Notes {
-                            recipe: other,
-                            sound: its,
-                            ..
-                        },
-                    ) => {
-                        std::ptr::eq(*sound, *its)
-                            && STYLES.iter().all(|s| recipe(&s.sound) == other(&s.sound))
-                    }
-                    (
-                        Part::Hits { recipe, sound, .. },
-                        Part::Hits {
-                            recipe: other,
-                            sound: its,
-                            ..
-                        },
-                    ) => {
-                        std::ptr::eq(*sound, *its)
-                            && STYLES.iter().all(|s| recipe(&s.sound) == other(&s.sound))
-                    }
+                    (Part::Notes { recipe, .. }, Part::Notes { recipe: its, .. })
+                    | (Part::Hits { recipe, .. }, Part::Hits { recipe: its, .. }) => recipe == its,
                     (Part::Chords { sound, .. }, Part::Chords { sound: its, .. }) => {
                         std::ptr::eq(*sound, *its)
                     }

@@ -24,9 +24,8 @@ pub type Frame = [f32; 2];
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct Controls {
-    /// 0 = night … 1 = full day: the sound darkens toward the night. A song
-    /// that starts below [`DUSK`](Self::DUSK) is a sleepy one, any other a
-    /// hip-hop one.
+    /// 0 = night … 1 = full day: a song that starts below [`DUSK`](Self::DUSK)
+    /// is a sleepy one, any other a hip-hop one.
     pub daylight: f32,
     /// 0 = an empty room … 1 = a busy one: at 0 the drums are silent and the
     /// rhythm of the chords is at its softest, and both get louder as it rises.
@@ -51,7 +50,7 @@ impl Default for Controls {
 
 impl Controls {
     /// The [`daylight`](Self::daylight) below which the next song is a sleepy
-    /// one. The song already playing keeps its notes.
+    /// one. The song already playing keeps on as it is.
     pub const DUSK: f32 = 0.5;
 
     /// These controls with `daylight` replaced.
@@ -129,7 +128,7 @@ impl Probe for () {
 /// let mut chunk = [Frame::default(); 1024];
 /// music.render(&mut chunk);
 ///
-/// // night falls: this song grows darker, and the next one is sleepy
+/// // night falls: the next song is a sleepy one
 /// music.set_controls(day.with_daylight(0.0));
 /// music.render(&mut chunk);
 /// ```
@@ -206,9 +205,8 @@ impl Performance {
 
     /// Asks for new controls, which the music takes up at the next bar.
     ///
-    /// It moves to them smoothly: the levels within a beat, the daylight's
-    /// colour within a bar, the rain over a few bars. A change of style waits
-    /// for the next song. Of several calls before one bar, the last wins, and
+    /// It moves to them smoothly: the levels within a beat, the rain over a few
+    /// bars. The daylight waits for the next song. Of several calls before one bar, the last wins, and
     /// one before the first [`render`](Self::render) replaces the controls
     /// [`new`](Self::new) was given.
     pub fn set_controls(&mut self, controls: Controls) {
@@ -700,8 +698,7 @@ mod tests {
             random.push(size);
         }
         let [b0, b1] = bounds;
-        // song 0's latch frames, the night's grade ramping from the first
-        // past its ask
+        // song 0's latch frames, the rain ramping from the first past its ask
         let anticipation = crate::synth::samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let latches: Vec<usize> = (audition::bar_frames(seed, 0, order[0]).iter().skip(1))
             .map(|bar| bar - anticipation)
@@ -1015,24 +1012,18 @@ mod tests {
     }
 
     #[test]
-    fn the_daylight_grades_the_playing_song_and_picks_the_next_songs_style() {
+    fn the_daylight_picks_the_next_songs_style_and_leaves_the_playing_song_alone() {
         let seed = 6;
         let (bars, boundary) = plain_bars(seed, 0, Controls::default());
-        let anticipation = crate::synth::samples_at(ANTICIPATION_S, SAMPLE_RATE);
-        let latch = bars[8] - anticipation;
         let mut p = Performance::plain(seed, Controls::default());
-        let mut heard = next(&mut p, latch);
+        let mut heard = next(&mut p, bars[8]);
         p.set_controls(night());
-        heard.extend(next(&mut p, boundary - latch));
-        assert_eq!(
-            p.schedule.playing(),
-            Some(&audition::song_score(seed, 0, Controls::default()))
-        );
+        heard.extend(next(&mut p, boundary - bars[8]));
         let unasked = next(&mut Performance::plain(seed, Controls::default()), boundary);
-        let graded = first_diff(&heard, &unasked);
-        assert!(
-            graded.is_some_and(|at| at >= latch + lookahead()),
-            "the colour moved at {graded:?}, latched at {latch}"
+        assert_eq!(
+            first_diff(&heard, &unasked),
+            None,
+            "nightfall moved the song"
         );
         next(&mut p, 1);
         assert_eq!(
