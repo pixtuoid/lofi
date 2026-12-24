@@ -1402,6 +1402,7 @@ mod tests {
             (Lane::Comp, Some(Instrument::EpVel), -14.7),
             (Lane::Comp, Some(Instrument::Guitar), -17.9),
             (Lane::Comp, Some(Instrument::Piano), -17.9),
+            (Lane::Comp, Some(Instrument::Nylon), -14.6),
         ];
         let sleep: &[Row] = &[
             (Lane::Pad, None, -11.2),
@@ -1434,7 +1435,7 @@ mod tests {
                 };
                 strikes.push((Lane::Sparkle, Some(lead_instrument), score));
             }
-            for instrument in style.playing.comp.iter().map(|(part, _)| part.instrument) {
+            for instrument in style.playing.every_comp().map(|part| part.instrument) {
                 let mut score = song.clone();
                 score.comps[Chair::First as usize] = Comp {
                     instrument,

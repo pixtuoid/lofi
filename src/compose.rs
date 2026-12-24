@@ -89,7 +89,7 @@ impl Lane {
 pub(crate) enum Instrument {
     /// The velocity-keyed EP (the ratified night/day-take Rhodes).
     EpVel,
-    /// Plucked-string lead ("nylon" family).
+    /// Plucked-string lead.
     Pluck,
     /// Plucked tine.
     Kalimba,
@@ -100,6 +100,8 @@ pub(crate) enum Instrument {
     Guitar,
     /// A piano's struck strings.
     Piano,
+    /// A nylon-string guitar, plucked by the fingers.
+    Nylon,
 }
 
 impl Instrument {
@@ -107,7 +109,7 @@ impl Instrument {
     /// its strings, where it rolls a chord on keys.
     const fn strums(self) -> bool {
         match self {
-            Instrument::Guitar => true,
+            Instrument::Guitar | Instrument::Nylon => true,
             Instrument::EpVel
             | Instrument::Pluck
             | Instrument::Kalimba
@@ -125,6 +127,7 @@ impl Instrument {
             Instrument::Vibraphone => "vibe",
             Instrument::Guitar => "guitar",
             Instrument::Piano => "piano",
+            Instrument::Nylon => "nylon",
         }
     }
 }
@@ -360,8 +363,10 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
 /// How a style's band plays its songs, whoever wrote their notes.
 pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
-    /// The parts its songs' comps play, each with the weight a seed draws it by.
+    /// The parts a seed draws its songs' comps from, each with its weight.
     pub(crate) comp: &'static [(CompPart, u32)],
+    /// The parts only a song's writer picks.
+    pub(crate) written_comp: &'static [CompPart],
     /// The swing the comps play in, and a written song's lead.
     pub(crate) hands_swing: PartSwing,
     pub(crate) drums: DrumPart,
@@ -381,6 +386,13 @@ pub(crate) struct Writing {
     /// The spread its songs' kits are drawn over.
     pub(crate) kit: Kit<Spread>,
     pub(crate) form: FormStyle,
+}
+
+impl Playing {
+    /// Every part a comp of the style can play, drawn or picked.
+    pub(crate) fn every_comp(&self) -> impl Iterator<Item = CompPart> {
+        (self.comp.iter().map(|&(part, _)| part)).chain(self.written_comp.iter().copied())
+    }
 }
 
 pub(crate) struct LeadStyle {

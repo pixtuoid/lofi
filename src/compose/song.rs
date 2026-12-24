@@ -239,7 +239,7 @@ const WORDS: [&str; 13] = [
     // takes, `8th 57` or `16th 56.5`: the hats', and that of each part whose
     // [`PartSwing`](super::PartSwing) is its song's
     "swing",
-    // each an instrument of its style's pool
+    // each an instrument of its style
     "lead",
     "comp",
     "comp2",
@@ -389,8 +389,8 @@ impl<'t> Page<'t> {
             one_of("lead", says, pool.map(|&(on, _)| (on.name(), on)))
         });
         let comp = |says: &str| {
-            let pool = playing.comp.iter();
-            one_of("comp", says, pool.map(|&(p, _)| (p.instrument.name(), p)))
+            let parts = playing.every_comp();
+            one_of("comp", says, parts.map(|p| (p.instrument.name(), p)))
         };
         let first = self.word("comp", comp);
         let second = self.word_if_said("comp2", |says| {
@@ -1222,6 +1222,16 @@ bass 4-10 = 3
     }
 
     #[test]
+    fn one_hand_plays_either_guitar() {
+        let [electric, nylon] = ["guitar", "nylon"].map(|on| {
+            let song = read(&SONG.replace("comp guitar", &format!("comp {on}")));
+            song.strike(0).comps
+        });
+        assert_eq!(nylon[0].instrument, Instrument::Nylon);
+        assert_eq!(nylon[0].notes, electric[0].notes);
+    }
+
+    #[test]
     fn a_song_with_one_comp_has_its_part_alone() {
         let text: String = (SONG.lines())
             .filter(|line| !line.starts_with("comp2"))
@@ -1261,7 +1271,7 @@ bass 4-10 = 3
             (
                 "comp guitar",
                 "comp kalimba",
-                "line 6: no such comp: kalimba (ep, guitar, piano)",
+                "line 6: no such comp: kalimba (ep, guitar, piano, nylon)",
             ),
             (
                 "comp2 piano",

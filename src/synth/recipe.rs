@@ -204,8 +204,10 @@ mod tests {
                     );
                 }
             }
-            let pool = (style.playing.comp.iter()).map(|(part, _)| part.instrument);
-            for (first, second) in pool.clone().zip(pool.cycle().skip(1)) {
+            let comps: Vec<_> = (style.playing.every_comp())
+                .map(|part| part.instrument)
+                .collect();
+            for (&first, &second) in comps.iter().zip(comps.iter().cycle().skip(1)) {
                 let mut score = test_score(style);
                 for (comp, instrument) in score.comps.iter_mut().zip([first, second]) {
                     comp.instrument = instrument;

@@ -138,6 +138,11 @@ pub(crate) static HIPHOP: Style = Style {
                 32,
             ),
         ],
+        written_comp: &[CompPart {
+            instrument: Instrument::Nylon,
+            velocity: HIPHOP_COMP,
+            dur: None,
+        }],
         hands_swing: HANDS_SWING,
         drums: DrumPart {
             kick_swing: PartSwing::Songs,
@@ -296,6 +301,7 @@ pub(crate) static SLEEP: Style = Style {
             },
             1,
         )],
+        written_comp: &[],
         hands_swing: HANDS_SWING,
         drums: DrumPart {
             kick_swing: PartSwing::Own(Swing::Straight),
