@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -310,7 +311,7 @@ class Judging(unittest.TestCase):
             try:
                 main()
             except SystemExit:
-                pass  # too few pairs to pass, which `RECORD` still records
+                pass  # a failing verdict, which `RECORD` still records
         return built.call_count
 
     def test_the_same_bytes_judged_again_read_the_kept_verdict_and_score_nothing(self):
@@ -329,6 +330,18 @@ class Judging(unittest.TestCase):
         text = (self.batch / SUMMARY).read_text()
         self.assertIn(f"cand `{'0' * 40}`", text)
         self.assertNotIn("reference.mp3", text)
+
+    def test_a_take_gone_leaves_a_batch_unchanged_and_another_in_its_place_fails_it(self):
+        for name in self.NAMES[1:]:
+            shutil.copyfile(self.batch / "base" / name, self.batch / "cand" / name)
+        gone = self.batch / "cand" / self.NAMES[0]
+        gone.unlink()
+        self.run_judge()
+        self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], "UNCHANGED")
+        # the pairs stay the same, so a verdict kept under them alone answers
+        shutil.copyfile(self.batch / "base" / self.NAMES[0], gone.with_name("gen_hiphop_empty_hiphop_999.wav"))
+        self.run_judge()
+        self.assertEqual(json.loads((self.batch / RECORD).read_text())["overall"], "REPLACED")
 
     def test_a_cand_farther_from_its_corpus_loses(self):
         self.pair_fads = (1.0, 1.5)

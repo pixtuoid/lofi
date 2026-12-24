@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from validate_batch import Invalid, Takes, validate
+from validate_batch import Invalid, Takes, replaced, validate
 
 # the takes `Batches` writes on both sides
 PAIRS = ["gen_hiphop_empty_hiphop_000.wav", "gen_sleep_busy_sleep_003.wav"]
@@ -69,6 +69,31 @@ class Batches(unittest.TestCase):
         (self.dir / "cand" / PAIRS[1]).unlink()
         (self.dir / "base" / PAIRS[0]).unlink()
         self.assertInvalid("no take on both sides")
+
+    def test_takes_are_replaced_where_each_side_holds_some_past_a_change_of_length(self):
+        empty, busy, rain = "gen_hiphop_empty_hiphop", "gen_hiphop_busy_hiphop", "gen_rain_moderate_hiphop"
+        dusk, quarter = "gen_dusk_moderate_hiphop", "gen_twilight_quarter_sleep"
+        for new, gone, want in (
+            ([empty, rain], [], False),
+            ([], [empty, rain], False),
+            # a pool's new weights lengthen one mix's run of seeds and shorten
+            # another's, in one group or two
+            ([empty], [rain], False),
+            ([empty], [busy], False),
+            ([empty], [empty], True),
+            # nothing is left to pair a mix one side alone plays, so no run of
+            # its seeds changed length
+            ([dusk], [rain], False),
+            ([], [quarter], False),
+            ([dusk], [quarter], True),
+        ):
+            takes = Takes(
+                [f"{mix}_000.wav" for mix in (empty, busy, rain)],
+                [f"{mix}_001.wav" for mix in new],
+                [f"{mix}_002.wav" for mix in gone],
+                [],
+            )
+            self.assertEqual(replaced(takes), want, (new, gone))
 
     def test_a_name_lofi_audition_never_writes_is_invalid(self):
         for side in ("base", "cand"):
