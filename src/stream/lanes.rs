@@ -1309,10 +1309,10 @@ mod tests {
         let (voice, _) =
             part(&score, Lane::Bass, Chair::First).note(0, &mut NoiseStream::new(0), SAMPLE_RATE);
         let lane = lane_alone(&score, Lane::Bass, voice.len());
+        let f = crate::synth::midi_freq(f32::from(A1));
         let third_db = |buf: &[f32]| {
-            // A1's fundamental and its 3rd harmonic
             let at = |hz: f32| band_energy_share(buf, hz * 0.95, hz * 1.05);
-            10.0 * (at(3.0 * 55.0) / at(55.0)).log10()
+            10.0 * (at(3.0 * f) / at(f)).log10()
         };
         let added = third_db(&lane) - third_db(&voice);
         // 3 dB, twice its power, is a harmonic the tape writes (opinion)
@@ -1363,7 +1363,7 @@ mod tests {
     /// is balanced on, so a voice retuned at its lane's old gains moves the
     /// mix, and a part rewritten doesn't. A row holds its own voice alone: over
     /// the 400 ms it is read, two voices rank otherwise than a model of the ear
-    /// ranks them (the PR that added this holds both readings).
+    /// ranks them (#242 holds both readings).
     #[test]
     fn a_voice_sounds_its_note_at_its_level() {
         use crate::audition::loudest_lufs;
@@ -1389,8 +1389,6 @@ mod tests {
             }],
             sparkle: vec![note(72, 0.35, 2.0)],
             bass: vec![note(33, 0.65, 0.5)],
-            // a kick's sidechain would dip the others' notes
-            drums: Vec::new(),
             kit: Kit::UNIT,
             ..compose(style, 0)
         };

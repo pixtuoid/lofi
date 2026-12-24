@@ -12,10 +12,17 @@
 #
 # REFS holds each style's corpus at REFS/STYLE, as `targets.sh` reads it: the
 # references' stems a split already holds are read, not split again. OUT stays
-# outside the repo: it holds renders, in a directory of each commit's own, so
-# no card reads another's takes. The card is the committed head's, so a dirty
-# tree is refused rather than scored as edits that never played.
+# outside the repo: it keeps the measures, in a directory of each commit's own,
+# so no card reads another's, and the take store (`takestore.py`) the takes and
+# their stems, until it drops them. The card is the committed head's, so a
+# dirty tree is refused rather than scored as edits that never played.
 set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# a run of the take store's, which keeps every take it reads until it ends
+# (`takestore.py`), by flock(1)'s boilerplate
+# (https://github.com/util-linux/util-linux/blob/v2.41/sys-utils/flock.1.adoc)
+[ -n "${TAKE_RUN_FILE-}" ] || exec python3 -I "$here/../judge/takestore.py" run bash "$0" "$@"
 
 mode=card
 case "${1-}" in
@@ -25,14 +32,14 @@ case "${1-}" in
     ;;
 esac
 tree=$1 refs=$(cd "$2" && pwd) out=$3
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 if [ -n "$(git -C "$tree" status --porcelain)" ]; then
     echo "score.sh: $tree has uncommitted changes" >&2
     exit 1
 fi
-card=$("$here/render.sh" "$tree" HEAD card "$out")
-out=$(dirname "$card")
+sha=$(git -C "$tree" rev-parse HEAD)
+card=$("$here/render.sh" "$tree" "$sha" card)
+out="$out/g${sha:0:12}"
 judge_python=$("$here/venv.sh" "$here/../venvs/judge")
 if [ "$mode" != mix ]; then
     split_python=$("$here/venv.sh" "$here/../venvs/split")
