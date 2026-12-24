@@ -9,18 +9,17 @@ use crate::dsp::{
 
 /// How fast an electric piano's fundamental falls, in nepers a second: a
 /// Rhodes' tine takes 1.419 s to fall to 1/e, the median of the five notes from
-/// B3 to E♭4 its Table 1 reads
+/// B3 to E♭4 in Shear and Wright's Table 1
 /// (<https://vhosts.eecs.umich.edu/nime2012/Proceedings/papers/284_Final_Manuscript.pdf>).
-/// The pickup makes its harmonics by bending the tine's one swing, so to lowest
-/// order the nth goes as the swing's nth power, and falls n times as fast.
+/// That every key falls at it is opinion. The pickup makes its harmonics by
+/// bending the tine's one swing, so to lowest order the nth goes as the swing's
+/// nth power, and falls n times as fast.
 const EP_RATE: f32 = 1.0 / 1.419;
-/// The 3rd harmonic's weight, and its ratio to the note, slightly sharp. The
-/// 2nd's weight is the caller's `h2`.
+/// The 3rd harmonic's weight, which is opinion. The 2nd's is the caller's `h2`.
 const EP_H3_LEVEL: f32 = 0.12;
-const EP_H3_RATIO: f32 = 3.01;
-/// The electric piano's level: its parts sound as loud as when its notes fell
-/// faster, the loudness the guitar's and the piano's levels were set against
-/// (the PR that set `EP_RATE`).
+/// The electric piano's level: at the median song its parts sound as loud as
+/// when its notes fell faster, the loudness the guitar's and the piano's levels
+/// were set against (the PR that set `EP_RATE`).
 const EP_LEVEL: f32 = 0.5;
 /// The velocity-keyed 2nd harmonic: its weight at rest and what velocity
 /// squared adds.
@@ -39,7 +38,7 @@ pub(super) fn ep_note_h2(midi: u8, dur_s: f32, vel: f32, h2: f32, sr: u32) -> Ve
             let t = i as f32 / sr as f32;
             let sig = (tau * f * t).sin() * (-t * EP_RATE).exp()
                 + h2 * (tau * 2.0 * f * t).sin() * (-t * 2.0 * EP_RATE).exp()
-                + EP_H3_LEVEL * (tau * EP_H3_RATIO * f * t).sin() * (-t * 3.0 * EP_RATE).exp();
+                + EP_H3_LEVEL * (tau * 3.0 * f * t).sin() * (-t * 3.0 * EP_RATE).exp();
             sig * damper(i) * vel * EP_LEVEL
         })
         .collect()
@@ -297,8 +296,8 @@ const OPEN_HAT: Drum = Drum {
     ..HAT
 };
 
-/// The velocity-keyed 2nd-harmonic EP voice (the Rhodes "bell vs bark"), shared
-/// by the night events AND the day takes' sparkle/comp.
+/// The electric piano a song plays: its 2nd harmonic keyed to the velocity, the
+/// Rhodes' "bell vs bark".
 pub(super) fn ep_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     ep_note_h2(
         midi,
@@ -1586,16 +1585,18 @@ mod tests {
     #[test]
     fn a_voices_partials_ring_as_they_are_set() {
         const VEL: f32 = 0.6;
-        // past every voice's strike, then over its partials' fall
+        // past every voice's strike, then over its partials' fall, which the
+        // EP's take longer over
         const FROM_S: [f32; 2] = [0.01, 0.11];
+        const EP_FROM_S: [f32; 2] = [0.01, 0.8];
         let mut off = Vec::new();
         // `note`'s partials, each `(ratio, level, rate)`, over a fundamental
         // falling at `fall`
         let mut check =
-            |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)]| {
+            |name: &str, note: &[f32], midi: f32, fall, partials: &[(f32, f32, f32)], from_s| {
                 let f = f64::from(midi_freq(midi));
                 for &(ratio, level, rate) in partials {
-                    for from in FROM_S {
+                    for from in from_s {
                         let want =
                             want_partial_db(level, rate, from) - want_partial_db(1.0, fall, from);
                         let got = partial_db(note, f64::from(ratio) * f, from)
@@ -1612,7 +1613,7 @@ mod tests {
         // a note where its fall is the set one: at its voice's reference, or at
         // any pitch for the EP, which falls alike up the keys
         let play = |instrument: Instrument, midi: f32, vel| {
-            instrument.voice()(midi as u8, 0.5, vel, SAMPLE_RATE)
+            instrument.voice()(midi as u8, 1.0, vel, SAMPLE_RATE)
         };
         // the velocity near `VEL` whose breath, jittered by `mix`, is its
         // span's middle
@@ -1625,10 +1626,8 @@ mod tests {
             &play(Instrument::EpVel, A4, VEL),
             A4,
             EP_RATE,
-            &[
-                (2.0, h2, 2.0 * EP_RATE),
-                (EP_H3_RATIO, EP_H3_LEVEL, 3.0 * EP_RATE),
-            ],
+            &[(2.0, h2, 2.0 * EP_RATE), (3.0, EP_H3_LEVEL, 3.0 * EP_RATE)],
+            EP_FROM_S,
         );
         let vel = mid_breath(PLUCK_BREATH_MIX);
         let fall = PLUCK_DECAY * (PLUCK_BREATH_BASE + PLUCK_BREATH_SPAN / 2.0);
@@ -1643,6 +1642,7 @@ mod tests {
                 (PLUCK_H3_RATIO, PLUCK_H3_LEVEL, fall * PLUCK_H3_DECAY_K),
                 (PLUCK_H4_RATIO, PLUCK_H4_LEVEL, PLUCK_H4_RATE),
             ],
+            FROM_S,
         );
         let vel = mid_breath(KALIMBA_BREATH_MIX);
         let fall = KALIMBA_DECAY * (KALIMBA_BREATH_BASE + KALIMBA_BREATH_SPAN / 2.0);
@@ -1656,6 +1656,7 @@ mod tests {
                 (KALIMBA_H2_RATIO, KALIMBA_H2_LEVEL, h2_rate),
                 (KALIMBA_H3_RATIO, KALIMBA_H3_LEVEL, KALIMBA_H3_RATE),
             ],
+            FROM_S,
         );
         let h2 = VIBE_H2_BASE + VIBE_H2_VEL * VEL;
         let h2_rate = VIBE_DECAY * VIBE_H2_DECAY_K + VIBE_H2_DECAY_ADD;
@@ -1668,6 +1669,7 @@ mod tests {
                 (VIBE_H2_RATIO, h2, h2_rate),
                 (VIBE_H3_RATIO, VIBE_H3_LEVEL, VIBE_H3_RATE),
             ],
+            FROM_S,
         );
         for style in crate::style::STYLES {
             let tone = style.sound.chord;
@@ -1677,6 +1679,7 @@ mod tests {
                 A4,
                 0.0,
                 &[(2.0, tone.h2, 0.0), (3.0, tone.h3, 0.0)],
+                FROM_S,
             );
         }
         assert!(off.is_empty(), "partials off as they are set: {off:#?}");
