@@ -3,8 +3,8 @@
 baseline batch and a candidate batch share by name (rendered as SKILL.md's
 "Judging a change" says, which also sets up the venv this runs in),
 scores both sides by their distance from real lofi, describes each pair,
-and writes the verdict. A pair whose mono moved by less than the floor both
-sides are scored over (`unmoved`) counts as the same, unscored.
+and writes the verdict. A pair that moved by less than the floor both sides
+are scored over (`moved`) is described and unscored.
 
 Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   DIR holds base/ and cand/, each with the COMMIT it rendered at; writes
@@ -30,8 +30,8 @@ never an objective to maximize: lofi's character is held by LOFI-BIBLE.md,
 its roll-off by the descriptors too. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
 TuneJury, rated a held-out reference with another style's mixed under it no
-worse than the reference itself on 3 to 12 of each style's 12 (#168 holds the
-run).
+worse than the reference itself on 3 to 12 of each style's 12, which unseats
+them (opinion; #168 holds the run).
 
 Per-song FAD, the method of https://arxiv.org/abs/2311.01616 (ICASSP 2024) and
 of its toolkit, fadtk:
@@ -103,6 +103,11 @@ FLOOR_CALIBRATED_DBFS = -70.0
 FLOOR_CALIBRATED_LUFS = -18.0
 FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
+# the window a pair's move is read in, as long as the momentary loudness's
+# (https://tech.ebu.ch/docs/tech/tech3341.pdf, §2.2), so a short sound isn't
+# averaged away over the take (opinion)
+BLOCK_S = 0.4
+
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
 # a batch's takes arrive at
 SMOKE_RATE = 44100
@@ -134,23 +139,28 @@ def floored(x, name, lufs):
     return x + (noise if x.ndim == 1 else noise[:, None])
 
 
-def unmoved(base, cand, lufs):
-    """Whether `cand` differs from `base`, a take whose integrated loudness is
-    `lufs`, by less than the noise `floored` puts under both, in the mono the
-    embedding hears: such a pair's scores part by chance alone, and its vote
-    would drown those of the takes a change did move."""
+def moved(base, cand, sr):
+    """How far `cand` is from `base`, takes at `sr`, as the embedding hears them,
+    each its mono at one loudness: their difference in its loudest `BLOCK_S`, in
+    dB from the take's loudness. Under `FLOOR_RE_TAKE_DB` it lies under the noise
+    `floored` puts under both, so the pair's scores hardly part, which the guard
+    counts as a win: scored, such pairs outvote those a change did move. None for
+    takes of two lengths, which pair no frame."""
     if len(base) != len(cand):
-        return False
-    moved = mono(cand).astype(np.float64) - mono(base)
-    return 10 * np.log10(np.mean(moved**2) + POWER_EPS) < lufs + FLOOR_RE_TAKE_DB
+        return None
+    base, cand = (mono(x).astype(np.float64) * 10 ** (-mono_lufs(x, sr) / 20) for x in (base, cand))
+    block = round(BLOCK_S * sr)
+    powers = np.add.reduceat((cand - base) ** 2, np.arange(0, len(base), block)) / block
+    return float(10 * np.log10(powers.max() + POWER_EPS))
 
 
-def describe(x, sr, lufs):
-    """What the table says of `x`, whose integrated loudness is `lufs`. No
-    entry moves with its level, which `lofi_audition` sets, lower where the
-    take's peak would pass full scale."""
+def describe(x, sr):
+    """What the record says of `x`. Only its loudness moves with its level,
+    which `lofi_audition` sets, lower where the take's peak would pass full
+    scale."""
     left, right = channels(x)
     mid = (left + right) / 2
+    lufs = mono_lufs(x, sr)
     f, psd = signal.welch(mid, sr, nperseg=WELCH_NPERSEG)
     df = f[1] - f[0]
     bands = [
@@ -159,6 +169,7 @@ def describe(x, sr, lufs):
     ]
     rms = np.sqrt(np.mean(mid**2))
     return {
+        "lufs": lufs,
         "bands_db": bands,
         "centroid_hz": float((f * psd).sum() / psd.sum()),
         "crest_db": float(20 * np.log10(np.abs(mid).max() / rms)),
@@ -277,9 +288,9 @@ def smoke(device):
 
 
 def to_explain(pairs):
-    """Every band some pair moves past TO_EXPLAIN_DB, with how many pairs do
-    and the band's median and range over all of them."""
-    deltas = np.array([p["bands_delta_db"] for p in pairs])
+    """Every band some pair moves past TO_EXPLAIN_DB, with how many of `pairs`
+    do and the band's median and range over all of them."""
+    deltas = np.array([p["bands_delta_db"] for p in pairs]).reshape(-1, len(BANDS_HZ))
     rows = []
     for i, hz in enumerate(BANDS_HZ):
         over = int((np.abs(deltas[:, i]) > TO_EXPLAIN_DB).sum())
@@ -289,6 +300,7 @@ def to_explain(pairs):
                 {
                     "band_hz": round(hz),
                     "pairs_over": over,
+                    "pairs": len(pairs),
                     "median_db": float(np.median(col)),
                     "min_db": float(col.min()),
                     "max_db": float(col.max()),
@@ -305,18 +317,44 @@ def read_commit(side):
     return commit.read_text().strip()
 
 
-def scored_rows(args, names, sides, lufs):
-    """The seat a run's judge takes and `names`' rows, each take, whose
-    loudness `lufs` holds by its path, read against its style's corpus at its
-    style's takes' level."""
+def described(name, sides):
+    """The row of the pair `name`: each side as rendered, and what moved."""
+    takes = {side: read(d / name) for side, d in sides}
+    (base, sr), (cand, _) = takes["base"], takes["cand"]
+    row = {side: describe(*take) for side, take in takes.items()}
+    row["moved_db"] = moved(base, cand, sr)
+    row["bands_delta_db"] = [c - b for b, c in zip(row["base"]["bands_db"], row["cand"]["bands_db"])]
+    return row
+
+
+def heard_to_move(row):
+    return row["moved_db"] is None or row["moved_db"] >= FLOOR_RE_TAKE_DB
+
+
+def score(args, rows, sides):
+    """Scores `rows`, each pair's by its name, each take read against its
+    style's corpus at its style's takes' level, and returns the seat the run's
+    judge takes."""
     by_style = {}
-    for name in names:
+    for name in rows:
         by_style.setdefault(NAME.fullmatch(name)["style"], []).append(name)
     corpora = {}
     for style, taken in sorted(by_style.items()):
-        takes_lufs = float(np.median([lufs[d / n] for n in taken for _, d in sides]))
+        takes_lufs = float(np.median([rows[n][side]["lufs"] for n in taken for side, _ in sides]))
         corpora[style] = Fad(args.refs / style, takes_lufs, args.cache)
-    seat = {
+    for name, row in rows.items():
+        # the embedding hears each take floored, where `describe` measured it as rendered
+        takes = []
+        for side, d in sides:
+            x, sr = read(d / name)
+            takes.append((floored(x, name, row[side]["lufs"]), sr))
+        for (side, _), fad in zip(sides, corpora[NAME.fullmatch(name)["style"]].score_pair(*takes), strict=True):
+            row[side]["fad"] = fad
+        row["delta"] = row["cand"]["fad"] - row["base"]["fad"]
+        # nearer the corpus is better, so a gain is a fall in FAD
+        row["gain"] = -row["delta"]
+        print(f"scored {name}", flush=True)
+    return {
         "judge": {
             "checkpoint": WEIGHTS,
             "transformers": version("transformers"),
@@ -332,36 +370,16 @@ def scored_rows(args, names, sides, lufs):
             for style, fad in corpora.items()
         },
     }
-    rows = {}
-    for name in names:
-        style = NAME.fullmatch(name)["style"]
-        fad = corpora[style]
-        row = rows[name] = {}
-        takes = {}
-        for side, d in sides:
-            x, sr = read(d / name)
-            # the descriptors measure the take as rendered, the embedding hears it floored
-            row[side] = describe(x, sr, lufs[d / name])
-            takes[side] = floored(x, name, lufs[d / name]), sr
-        for (side, _), score in zip(sides, fad.score_pair(takes["base"], takes["cand"]), strict=True):
-            row[side]["fad"] = score
-        row["bands_delta_db"] = [c - b for b, c in zip(row["base"]["bands_db"], row["cand"]["bands_db"])]
-        row["delta"] = row["cand"]["fad"] - row["base"]["fad"]
-        # nearer the corpus is better, so a gain is a fall in FAD
-        row["gain"] = -row["delta"]
-        print(f"scored {name}", flush=True)
-    return seat, rows
 
 
 def record_of(args, takes, sides):
-    """The record of a run that scores the pairs of `takes` the judge hears
+    """The record of a run over `takes`, which scores each pair the judge hears
     move: its seat, pairs, verdicts and table, with nothing of the commits."""
-    lufs = {d / n: mono_lufs(*read(d / n)) for n in takes.differ for _, d in sides}
-    base, cand = (d for _, d in sides)
-    changed = [n for n in takes.differ if not unmoved(read(base / n)[0], read(cand / n)[0], lufs[base / n])]
-    seat, rows = scored_rows(args, changed, sides, lufs) if changed else ({}, {})
+    rows = {n: described(n, sides) for n in takes.differ}
+    heard = {n: row for n, row in rows.items() if heard_to_move(row)}
+    seat = score(args, heard, sides) if heard else {}
     pairs = [
-        {"take": take_of(n), **NAME.fullmatch(n).groupdict(), "same": n not in changed, **rows.get(n, {})}
+        {"take": take_of(n), **NAME.fullmatch(n).groupdict(), "identical": n not in rows, **rows.get(n, {})}
         for n in takes.paired
     ]
     record = {"floor_re_take_db": FLOOR_RE_TAKE_DB, **seat}
@@ -371,12 +389,13 @@ def record_of(args, takes, sides):
     result = judged(pairs, held, replaced(takes))
     verdict = {}
     for group, g in result["groups"].items():
-        members = g["changed"]
-        v = {"pairs": len(members), "same": g["same"], "gates": group != "all", "verdict": g["verdict"]}
-        if members:
-            v["fad_test"] = {**g["fad_test"], "mean_delta": float(np.mean([p["delta"] for p in members]))}
+        scored = g["scored"]
+        v = {"pairs": len(scored), "unscored": g["unscored"], "gates": group != "all", "verdict": g["verdict"]}
+        if scored:
+            v["fad_test"] = {**g["fad_test"], "mean_delta": float(np.mean([p["delta"] for p in scored]))}
             v["guard"] = g["guard"]
-            v["to_explain"] = to_explain(members)
+        # a band's move counts however far under the take the band is
+        v["to_explain"] = to_explain([p for p in pairs if not p["identical"] and group in (p["group"], "all")])
         verdict[group] = v
     record.update(
         alpha=result["alpha"],
@@ -391,40 +410,45 @@ def record_of(args, takes, sides):
     # built once, so the record's table is the one printed
     table = []
     width = max([len("take"), *(len(p["take"].removeprefix("gen_")) for p in pairs)])
-    table.append(f"\n{'take':<{width}} {'dFAD':>6} {'max|dB|':>8} {'@Hz':>6}"
+    table.append(f"\n{'take':<{width}} {'dFAD':>7} {'moved':>6} {'max|dB|':>8} {'@Hz':>6}"
           f" {'centroid b/c':>13} {'crest b/c':>11} {'LR b/c':>11}")
     for p in pairs:
-        if p["same"]:
-            table.append(f"{p['take'].removeprefix('gen_'):<{width}} same")
+        if p["identical"]:
+            table.append(f"{p['take'].removeprefix('gen_'):<{width}} identical")
             continue
         b, c = p["base"], p["cand"]
         worst = int(np.argmax(np.abs(p["bands_delta_db"])))
+        delta = f"{p['delta']:+.3f}" if "delta" in p else "unheard"
+        moved_db = "length" if p["moved_db"] is None else f"{p['moved_db']:+.1f}"
         table.append(
             f"{p['take'].removeprefix('gen_'):<{width}}"
-            + f" {p['delta']:+6.3f} {p['bands_delta_db'][worst]:+8.1f} {round(BANDS_HZ[worst]):>6}"
+            + f" {delta:>7} {moved_db:>6} {p['bands_delta_db'][worst]:+8.1f} {round(BANDS_HZ[worst]):>6}"
             f" {b['centroid_hz']:6.0f}/{c['centroid_hz']:<6.0f}"
             f" {b['crest_db']:5.1f}/{c['crest_db']:<5.1f}"
             f" {b['lr_corr']:5.2f}/{c['lr_corr']:<5.2f}"
         )
-    table.append(f"\n{'group':<8} {'pairs':>5} {'same':>4}  {'FAD w/l':>7} {'mean dFAD':>9}  {'guard w/l':>9} {'p':>7}  verdict")
+    table.append(f"\n{'group':<8} {'pairs':>5} {'unscored':>8}  {'FAD w/l':>7} {'mean dFAD':>9}  {'guard w/l':>9} {'p':>7}  verdict")
     for group, v in verdict.items():
         label = v["verdict"] if v["gates"] else f"({v['verdict']}, not gating)"
         if not v["pairs"]:
-            table.append(f"{group:<8} {0:>5} {v['same']:>4}  {label}")
+            table.append(f"{group:<8} {0:>5} {v['unscored']:>8}  {label}")
             continue
         fad_test, guard = v["fad_test"], v["guard"]
         table.append(
-            f"{group:<8} {v['pairs']:>5} {v['same']:>4}  {fad_test['wins']:>3}/{fad_test['losses']:<3} {fad_test['mean_delta']:+9.4f}"
+            f"{group:<8} {v['pairs']:>5} {v['unscored']:>8}  {fad_test['wins']:>3}/{fad_test['losses']:<3} {fad_test['mean_delta']:+9.4f}"
             f"  {guard['wins']:>5}/{guard['losses']:<3} {guard['p']:7.4f}  {label}"
         )
-    if quiet := len(takes.differ) - len(changed):
-        table.append(f"{quiet} of the same moved, by less than the judge's floor, {-FLOOR_RE_TAKE_DB:g} dB under the take")
+    if unheard := len(rows) - len(heard):
+        table.append(
+            f"{unheard} unheard: in the mono at one loudness, no {BLOCK_S} s of the pair's difference"
+            f" reaches the judge's floor, {-FLOOR_RE_TAKE_DB:g} dB under the take"
+        )
     for group in result["dissent"]:
         table.append(f"DISSENT {group}: {DISSENT}")
-    if changed:
+    if heard:
         table.append(f"alpha {result['alpha']:.4g} a test, so one needs {result['min_untied']} untied pairs to ever reject\n")
     for style, fads in held.items():
-        mine = [p for p in pairs if p["style"] == style and not p["same"]]
+        mine = [p for p in pairs if p["style"] == style and "gain" in p]
         table.append(
             f"FAD calibration, {style}: {len(fads)} held-out references, median {np.median(fads):.4f}"
             f" ({min(fads):.4f}..{max(fads):.4f}), so its guard's margin is {result['margin'][style]:.4f};"
@@ -432,9 +456,9 @@ def record_of(args, takes, sides):
             f" cand median {np.median([p['cand']['fad'] for p in mine]):.4f}"
         )
     for group, v in verdict.items():
-        for t in v.get("to_explain", []):
+        for t in v["to_explain"]:
             table.append(
-                f"TO-EXPLAIN {group}: {t['band_hz']} Hz, {t['pairs_over']} of {v['pairs']} pairs past"
+                f"TO-EXPLAIN {group}: {t['band_hz']} Hz, {t['pairs_over']} of {t['pairs']} pairs past"
                 f" ±{TO_EXPLAIN_DB:g} dB, median {t['median_db']:+.1f} ({t['min_db']:+.1f}..{t['max_db']:+.1f})"
             )
     record["table"] = "\n".join(table)

@@ -22,9 +22,10 @@ import numpy as np
 import soundfile as sf
 from ab_judge import (
     BANDS_HZ,
-    FLOOR_RE_TAKE_DB,
+    BLOCK_S,
     FLOOR_CALIBRATED_DBFS,
     FLOOR_CALIBRATED_LUFS,
+    FLOOR_RE_TAKE_DB,
     TO_EXPLAIN_DB,
     Fad,
     corpus_file,
@@ -224,7 +225,7 @@ class ToExplain(unittest.TestCase):
         rows = to_explain([{"bands_delta_db": pair} for pair in deltas])
         self.assertEqual(
             [tuple(row.values()) for row in rows],
-            [(round(BANDS_HZ[2]), 1, 0, 0, past), (round(BANDS_HZ[5]), 2, -past, -past, 0)],
+            [(round(BANDS_HZ[2]), 1, 3, 0, 0, past), (round(BANDS_HZ[5]), 2, 3, -past, -past, 0)],
         )
 
 
@@ -297,30 +298,32 @@ class Judging(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
         self.batch = Path(self.dir.name)
-        for gain, side in ((1.0, "base"), (0.5, "cand")):
+        for side in ("base", "cand"):
             (self.batch / side).mkdir()
             (self.batch / side / "COMMIT").write_text("0" * 40 + "\n")
-            for i, name in enumerate(self.NAMES):
-                x = np.random.default_rng(i).standard_normal((SR, 2)) / 8
-                sf.write(self.batch / side / name, x * gain, SR, subtype="PCM_16")
+        # each cand is another take than its base
+        for i, name in enumerate(self.NAMES):
+            for side, x in zip(("base", "cand"), np.random.default_rng(i).standard_normal((2, SR, 2)) / 8):
+                sf.write(self.batch / side / name, x, SR, subtype="PCM_16")
         self.refs = Path(self.dir.name) / "refs"
         self.verdicts = Path(self.dir.name) / "verdicts"
         # each `Fad` built, by its corpus's style, with the takes' level it got
         self.levels = {}
-        # every pair's base and cand FADs, when a test sets them
+        # the base and cand FADs of every pair that `moved`, when a test sets them
         self.pair_fads = None
         # each pair's takes, as they reached its `Fad`
         self.handed = []
 
     def fad(self, refs, takes_lufs, caches):
-        """A corpus's fake `Fad`, which scores a pair `pair_fads`, else each
-        take its style's `FAD`."""
+        """A corpus's fake `Fad`, which scores a pair `pair_fads`, else, as one
+        that hardly moved, each take its style's `FAD`."""
         self.levels[refs.name] = takes_lufs
         distance = self.FAD[refs.name]
 
         def score_pair(base, cand):
             self.handed.append((base, cand))
-            return list(self.pair_fads or (distance, distance))
+            moved = len(base[0]) != len(cand[0]) or np.abs(base[0] - cand[0]).max() > 0.1
+            return list(self.pair_fads if self.pair_fads and moved else (distance, distance))
 
         return mock.Mock(
             refs=refs,
@@ -405,54 +408,93 @@ class Judging(unittest.TestCase):
                 rendered, _ = sf.read(self.batch / side / name, dtype="float32")
                 np.testing.assert_array_equal(x, floored(rendered, name, mono_lufs(rendered, sr)), f"{side} {name}")
 
-    def test_a_bands_move_is_cands_from_base_with_neither_takes_level_in_it(self):
-        # cand is base at half its gain, one of them with a tone on top
-        tone = 0.1 * np.sin(2 * np.pi * BANDS_HZ[20] * np.arange(SR) / SR)
-        path = self.batch / "cand" / self.NAMES[0]
-        x, sr = sf.read(path)
-        sf.write(path, x + tone[:, None], sr, subtype="PCM_16")
+    def cand(self, name, of_base):
+        """Makes `name`'s cand what `of_base` makes of its base."""
+        x, sr = sf.read(self.batch / "base" / name)
+        sf.write(self.batch / "cand" / name, of_base(x), sr, subtype="FLOAT")
+
+    def pairs(self):
         self.run_judge()
-        toned, *others = (np.array(p["bands_delta_db"]) for p in json.loads((self.batch / RECORD).read_text())["pairs"])
+        return json.loads((self.batch / RECORD).read_text())["pairs"]
+
+    def test_a_bands_move_is_cands_from_base_with_neither_takes_level_in_it(self):
+        tone = 0.1 * np.sin(2 * np.pi * BANDS_HZ[20] * np.arange(SR) / SR)
+        for name in self.NAMES:
+            self.cand(name, lambda x: x / 2 + (tone[:, None] if name == self.NAMES[0] else 0))
+        toned, *others = (np.array(p["bands_delta_db"]) for p in self.pairs())
         self.assertEqual(toned.argmax(), 20)
         self.assertGreater(toned[20], TO_EXPLAIN_DB)
         for moved in others:
             np.testing.assert_allclose(moved, 0, atol=0.01)
 
-    def shifted(self, name, db):
-        """Makes `name`'s cand its base plus noise `db` from base's own level."""
-        x, sr = sf.read(self.batch / "base" / name)
-        noise = np.random.default_rng(0).standard_normal((len(x), 1))
-        level = mono_lufs(x, sr) + db
-        sf.write(self.batch / "cand" / name, x + noise * 10 ** (level / 20), sr, subtype="FLOAT")
+    @staticmethod
+    def with_noise(db, seconds=1.0):
+        """A take with noise on top over its first `seconds`, as loud in its
+        loudest `BLOCK_S` as `db` over the judge's floor."""
+        n = int(seconds * SR)
+        noise = np.random.default_rng(9).standard_normal(n)
+        noise *= np.sqrt(max(BLOCK_S / seconds, 1)) / np.sqrt(np.mean(noise[: int(BLOCK_S * SR)] ** 2))
 
-    def test_a_take_that_moves_by_less_than_the_floor_is_the_same_to_the_judge(self):
+        def made(x):
+            y = x.copy()
+            y[:n] += (noise * 10 ** ((mono_lufs(x, SR) + FLOOR_RE_TAKE_DB + db) / 20))[:, None]
+            return y
+
+        return made
+
+    def scored(self):
+        return ["gain" in p for p in self.pairs()]
+
+    def test_a_pair_that_moves_by_less_than_the_floor_is_unscored(self):
+        for name, db in zip(self.NAMES, (-1, 1, -1), strict=True):
+            self.cand(name, self.with_noise(db))
+        self.assertEqual(self.scored(), [False, True, False])
+
+    def test_a_short_sound_over_the_floor_is_scored_however_far_under_it_the_take_reads(self):
         for name, db in zip(self.NAMES, (-1, 1, 1), strict=True):
-            self.shifted(name, FLOOR_RE_TAKE_DB + db)
-        self.run_judge()
-        pairs = json.loads((self.batch / RECORD).read_text())["pairs"]
-        self.assertEqual([p["same"] for p in pairs], [True, False, False])
-        self.assertIn("1 of the same moved", self.printed)
+            self.cand(name, self.with_noise(db, seconds=BLOCK_S / 4))
+        self.assertEqual(self.scored(), [False, True, True])
 
-    def test_a_take_of_another_length_is_never_the_same(self):
+    def test_a_pair_that_moves_in_width_and_level_alone_is_unscored(self):
+        def wider(x):
+            mid, side = x.mean(axis=1), (x[:, 0] - x[:, 1]) / 2
+            return 0.7 * np.stack([mid + 2 * side, mid - 2 * side], axis=1)
+
+        for name in self.NAMES[:2]:
+            self.cand(name, wider)
+        self.assertEqual(self.scored(), [False, False, True])
+
+    def test_a_pair_of_two_lengths_is_scored(self):
         for name in self.NAMES:
-            x, sr = sf.read(self.batch / "base" / name)
-            sf.write(self.batch / "cand" / name, np.concatenate([x, x[:1]]), sr, subtype="PCM_16")
-        self.run_judge()
-        self.assertFalse(any(p["same"] for p in json.loads((self.batch / RECORD).read_text())["pairs"]))
+            self.cand(name, lambda x: np.concatenate([x, x[:1]]))
+        self.assertEqual(self.scored(), [True] * len(self.NAMES))
 
-    def test_takes_the_judge_hears_no_move_in_dont_outvote_those_that_got_worse(self):
+    def test_an_unscored_pair_still_names_the_bands_it_moved(self):
+        # a tone far under the take, in a band the take leaves empty
+        low, high = (np.sin(2 * np.pi * BANDS_HZ[k] * np.arange(SR) / SR)[:, None] for k in (10, 28))
+        for side, x in (("base", low), ("cand", low + 10 ** ((FLOOR_RE_TAKE_DB - 3) / 20) * high)):
+            sf.write(self.batch / side / self.NAMES[0], x / 4, SR, subtype="FLOAT")
+        for name in self.NAMES[1:]:
+            shutil.copyfile(self.batch / "base" / name, self.batch / "cand" / name)
+        self.assertEqual(self.scored(), [False] * len(self.NAMES))
+        self.assert_said("UNCHANGED", fails=False)
+        self.assertRegex(self.printed, rf"TO-EXPLAIN hiphop: {round(BANDS_HZ[28])} Hz, 1 of 1 pairs")
+        self.assertNotIn("TO-EXPLAIN sleep", self.printed)
+        self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_000 +unheard ")
+        self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_001 +identical")
+
+    def test_pairs_the_judge_hears_no_move_in_dont_outvote_those_that_got_worse(self):
+        for name in self.NAMES[:2]:
+            shutil.copyfile(self.batch / "base" / name, self.batch / "cand" / name)
         for i in range(3 * MIN_UNTIED):
             name = f"gen_hiphop_busy_hiphop_{i:03}.wav"
-            for side in ("base", "cand"):
-                shutil.copyfile(self.batch / side / self.NAMES[0], self.batch / side / name)
-            if i >= MIN_UNTIED:
-                self.shifted(name, FLOOR_RE_TAKE_DB - 1)
+            shutil.copyfile(self.batch / "base" / self.NAMES[0], self.batch / "base" / name)
+            self.cand(name, np.flip if i < MIN_UNTIED else self.with_noise(-1))
         self.pair_fads = (1.0, 1.5)
         self.run_judge()
         self.assert_said("REGRESSION", fails=True)
         hiphop = json.loads((self.batch / RECORD).read_text())["verdict"]["hiphop"]
-        # the two hiphop takes `setUp` halves are pairs too
-        self.assertEqual((hiphop["pairs"], hiphop["same"]), (MIN_UNTIED + 2, 2 * MIN_UNTIED))
+        self.assertEqual((hiphop["pairs"], hiphop["unscored"]), (MIN_UNTIED, 2 * MIN_UNTIED + 2))
 
     def test_a_cand_farther_from_its_corpus_loses(self):
         self.pair_fads = (1.0, 1.5)

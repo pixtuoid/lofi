@@ -70,28 +70,28 @@ def margin(held):
 
 
 def grouped(pairs):
-    """Each group's pairs, then every pair as "all": the changed ones, and how
-    many were the same on both sides, which the judge doesn't score."""
+    """Each group's pairs, then every pair as "all": the scored ones, and how
+    many the judge didn't score, the same bytes or a move it can't hear."""
     groups = {name: [p for p in pairs if p["group"] == name] for name in sorted({p["group"] for p in pairs})}
     groups["all"] = pairs
     return {
         group: {
-            "changed": [p for p in members if not p["same"]],
-            "same": sum(p["same"] for p in members),
+            "scored": [p for p in members if "gain" in p],
+            "unscored": sum("gain" not in p for p in members),
         }
         for group, members in groups.items()
     }
 
 
 def judged(pairs, held, replaced):
-    """The verdict on `pairs`, each a dict of its `group`, its `style`,
-    whether it is the `same` to the judge (`ab_judge.unmoved`), and otherwise
-    its `gain`, its fall in per-song FAD to its style's corpus; `held` each
-    style's held-out references' FADs; `replaced` whether cand plays takes in
-    place of base's (`validate_batch.replaced`). A pair is read in its own
-    style's units, since each style is judged against its own corpus.
+    """The verdict on `pairs`, each a dict of its `group`, its `style` and, if
+    the judge scored it, its `gain`, its fall in per-song FAD to its style's
+    corpus; `held` each style's held-out references' FADs; `replaced` whether
+    cand plays takes in place of base's (`validate_batch.replaced`). A pair is
+    read in its own style's units, since each style is judged against its own
+    corpus.
 
-    Each group with a changed pair gets the `guard`'s sign test, at ALPHA
+    Each group with a scored pair gets the `guard`'s sign test, at ALPHA
     split Bonferroni over every such group: its gains past its style's
     `margin`, a test of the median against it as the sign test takes one. A
     significant one is a REGRESSION. A group with none is UNCHANGED. The
@@ -105,18 +105,18 @@ def judged(pairs, held, replaced):
     regress, since no pair shows that change, however the pairs left read."""
     groups = grouped(pairs)
     gating = [g for g in groups if g != "all"]
-    tests = sum(bool(groups[g]["changed"]) for g in gating)
+    tests = sum(bool(groups[g]["scored"]) for g in gating)
     alpha = ALPHA / tests if tests else ALPHA
-    # only the styles a changed pair plays have held-out FADs: no other
+    # only the styles a scored pair plays have held-out FADs: no other
     # loaded its corpus
     within = {style: margin(fads) for style, fads in held.items()}
     for group in groups.values():
-        if not group["changed"]:
+        if not group["scored"]:
             group["verdict"] = "UNCHANGED"
             continue
-        changed = group["changed"]
-        group["fad_test"] = sign_test([p["gain"] for p in changed], alpha)
-        guard = group["guard"] = sign_test([p["gain"] + within[p["style"]] for p in changed], alpha)
+        scored = group["scored"]
+        group["fad_test"] = sign_test([p["gain"] for p in scored], alpha)
+        guard = group["guard"] = sign_test([p["gain"] + within[p["style"]] for p in scored], alpha)
         group["verdict"] = (
             "REGRESSION" if guard["significant"] else "INSUFFICIENT" if not guard["decidable"] else "PASS"
         )
@@ -136,7 +136,7 @@ def judged(pairs, held, replaced):
 
 def exit_message(result):
     """Why the batch fails, so the script exits non-zero, or None when it
-    passes or changed nothing."""
+    passes or moved nothing the judge hears."""
     return {
         "REGRESSION": "cand scores worse than base",
         "REPLACED": "cand plays takes in place of base's, which no pair compares",
