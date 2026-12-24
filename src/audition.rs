@@ -56,7 +56,7 @@ pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> String {
 }
 
 /// A performance of `run`, from its first song.
-pub fn perform(run: impl Into<Run>, controls: Controls) -> Performance {
+pub fn performance(run: impl Into<Run>, controls: Controls) -> Performance {
     Performance::from_song(run, 0, controls)
 }
 
@@ -279,7 +279,7 @@ mod tests {
         let bars = bar_frames(run.clone(), 0, busy);
         let mut out = vec![Frame::default(); bars[4]];
         let mut stems = Stems::default();
-        stems.render(&mut perform(run, busy), &mut out);
+        stems.render(&mut performance(run, busy), &mut out);
         // the ceiling plays late, and a downbeat may be struck a hair early
         let late = lookahead(SAMPLE_RATE);
         let early = samples_at(ANTICIPATION_S, SAMPLE_RATE);

@@ -563,7 +563,7 @@ impl Take {
         mut render: impl FnMut(&mut Performance, &mut [Frame]),
     ) -> Vec<Frame> {
         let mut frames = vec![Frame::default(); timeline.songs.iter().map(|&(_, len)| len).sum()];
-        let mut performance = audition::perform(self.run(), self.controls());
+        let mut performance = audition::performance(self.run(), self.controls());
         let mut done = 0;
         for &(at, controls) in &timeline.calls {
             render(&mut performance, &mut frames[done..at]);
