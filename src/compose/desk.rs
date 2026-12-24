@@ -401,8 +401,8 @@ impl WrittenSong {
             format!("{part} {at} {} {}", note.midi, note.steps.len())
         });
         let hits = WrittenPart::drums().flat_map(|(part, drum)| {
-            let struck = self.hits.iter().filter(move |&&(_, struck)| struck == drum);
-            struck.map(move |&(step, _)| format!("{} {}", part.name(), at(step)))
+            let struck = self.hits.iter().filter(move |hit| hit.drum == drum);
+            struck.map(move |hit| format!("{} {}", part.name(), at(hit.step)))
         });
         chords.chain(notes).chain(hits).collect()
     }

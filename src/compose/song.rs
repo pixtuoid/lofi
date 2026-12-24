@@ -6,10 +6,11 @@
 //! tempo 79                       a word of the header
 //! pad 3: 0 F#m C#3 F#3 A3 | 8 D  a chord: its 16th, its name, the pad's notes
 //! pad 9-39 = 1                   bar 9 plays bar 1, bar 10 bar 2, and on
-//! kick 9: 0 10                   the 16ths a drum strikes
+//! snare 9: 4 12 15--             the 16ths a drum strikes, each with how hard
+//!                                (`--` to `++`)
 //! comp 1: 0>:9 A2 E3 | 10+ C#4   strokes: a 16th, a strum down (`>`) or up
-//!                                (`<`), how hard (`--` to `++`), how many
-//!                                16ths it is held, its notes
+//!                                (`<`), how hard, how many 16ths it is held,
+//!                                its notes
 //! ```
 //!
 //! A `//` starts a comment, to its line's end.
@@ -44,8 +45,8 @@ pub struct WrittenSong {
     pub(super) comp_parts: [CompPart; Chair::ALL.len()],
     pub(super) comps: [Vec<WrittenStroke>; Chair::ALL.len()],
     pub(super) bass: Vec<WrittenStroke>,
-    /// The 16ths of the song its drums strike.
-    pub(super) hits: Vec<(usize, DrumKind)>,
+    /// What its drums strike, in order.
+    pub(super) hits: Vec<WrittenHit>,
     pub(super) touch: Touch,
     pub(super) kit: Kit,
 }
@@ -77,12 +78,22 @@ pub(super) struct WrittenStroke {
     pub(super) name: Option<harmony::Chord>,
     /// The way it strums, or none where it doesn't.
     pub(super) way: Option<Way>,
-    /// How far over or under its part's middle strength, from -2 to 2.
+    /// How far over or under its part's middle strength, or its drum's own
+    /// level, from -2 to 2.
     pub(super) lean: i8,
     /// The 16ths it is held, or none where its part says.
     pub(super) held: Option<usize>,
     /// Its notes, lowest first.
     pub(super) notes: Vec<u8>,
+}
+
+/// A drum's stroke, on a 16th of the song.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct WrittenHit {
+    pub(super) step: usize,
+    pub(super) drum: DrumKind,
+    /// As a [`WrittenStroke`]'s.
+    pub(super) lean: i8,
 }
 
 /// What is wrong with a song's file, which its `Display` says.
@@ -188,14 +199,9 @@ impl WrittenPart {
     /// What a bar of the part writes in `text`, in the order struck.
     fn bar(self, text: &str) -> Result<Vec<WrittenStroke>, String> {
         let mut strokes: Vec<WrittenStroke> = match self {
-            Self::Kick | Self::Snare | Self::Hat | Self::Open => (text.split_whitespace())
-                .map(|step| {
-                    Ok(WrittenStroke {
-                        step: sixteenth(step)?,
-                        ..WrittenStroke::default()
-                    })
-                })
-                .collect::<Result<_, String>>()?,
+            Self::Kick | Self::Snare | Self::Hat | Self::Open => {
+                text.split_whitespace().map(hit).collect::<Result<_, _>>()?
+            }
             Self::Pad => written(text).map(chord).collect::<Result<_, _>>()?,
             Self::Lead | Self::Comp | Self::Comp2 | Self::Bass => {
                 written(text).map(stroke).collect::<Result<_, _>>()?
@@ -510,11 +516,17 @@ impl<'t> Page<'t> {
     }
 
     /// What the drums strike, in order.
-    fn hits(&self) -> Vec<(usize, DrumKind)> {
-        let mut hits: Vec<(usize, DrumKind)> = WrittenPart::drums()
-            .flat_map(|(part, drum)| self.strokes(part).map(move |stroke| (stroke.step, drum)))
+    fn hits(&self) -> Vec<WrittenHit> {
+        let mut hits: Vec<WrittenHit> = WrittenPart::drums()
+            .flat_map(|(part, drum)| {
+                self.strokes(part).map(move |stroke| WrittenHit {
+                    step: stroke.step,
+                    drum,
+                    lean: stroke.lean,
+                })
+            })
             .collect();
-        hits.sort_by_key(|&(step, _)| step);
+        hits.sort_by_key(|hit| hit.step);
         hits
     }
 
@@ -908,31 +920,57 @@ fn chord(text: &str) -> Result<WrittenStroke, String> {
     })
 }
 
+fn not_a_stroke(says: &str) -> String {
+    format!("not a stroke: {says}")
+}
+
+/// The 16th `struck` starts with, and its marks.
+fn marked(struck: &str) -> Result<(usize, &str), String> {
+    let digits = struck.find(|c: char| !c.is_ascii_digit());
+    match struck.split_at(digits.unwrap_or(struck.len())) {
+        ("", _) => Err(not_a_stroke(struck)),
+        (step, marks) => Ok((sixteenth(step)?, marks)),
+    }
+}
+
+/// How hard `mark` says a stroke is struck.
+fn lean(mark: &str) -> Option<i8> {
+    match mark {
+        "--" => Some(-2),
+        "-" => Some(-1),
+        "" => Some(0),
+        "+" => Some(1),
+        "++" => Some(2),
+        _ => None,
+    }
+}
+
+/// `STEP[LEAN]`, a drum's.
+fn hit(text: &str) -> Result<WrittenStroke, String> {
+    let (step, mark) = marked(text)?;
+    Ok(WrittenStroke {
+        step,
+        lean: lean(mark).ok_or_else(|| not_a_stroke(text))?,
+        ..WrittenStroke::default()
+    })
+}
+
 /// `STEP[WAY][LEAN][:HELD] NOTES`.
 fn stroke(text: &str) -> Result<WrittenStroke, String> {
     let mut words = text.split_whitespace();
     let how = words.next().unwrap_or_default();
-    let not_one = || format!("not a stroke: {how}");
+    let not_one = || not_a_stroke(how);
     let (struck, held) = match how.split_once(':') {
         Some((struck, held)) => (struck, Some(held)),
         None => (how, None),
     };
-    let digits = struck.find(|c: char| !c.is_ascii_digit());
-    let (step, marks) = struck.split_at(digits.unwrap_or(struck.len()));
-    let step = sixteenth(step)?;
-    let (way, lean) = match marks.split_at_checked(1) {
-        Some((">", lean)) => (Some(Way::Down), lean),
-        Some(("<", lean)) => (Some(Way::Up), lean),
+    let (step, marks) = marked(struck)?;
+    let (way, mark) = match marks.split_at_checked(1) {
+        Some((">", mark)) => (Some(Way::Down), mark),
+        Some(("<", mark)) => (Some(Way::Up), mark),
         _ => (None, marks),
     };
-    let lean = match lean {
-        "--" => -2,
-        "-" => -1,
-        "" => 0,
-        "+" => 1,
-        "++" => 2,
-        _ => return Err(not_one()),
-    };
+    let lean = lean(mark).ok_or_else(not_one)?;
     let held = match held.map(str::parse) {
         None => None,
         Some(Ok(held)) if held > 0 => Some(held),
@@ -1169,15 +1207,15 @@ bass 4-10 = 3
         assert_eq!(song.bass[0], stroke(32, None, 0, Some(6), &[30]));
         let struck = |kind, bar: usize| -> Vec<usize> {
             (song.hits.iter())
-                .filter(|&&(step, k)| k == kind && step / SIXTEENTHS_PER_BAR == bar)
-                .map(|(step, _)| step % SIXTEENTHS_PER_BAR)
+                .filter(|hit| hit.drum == kind && hit.step / SIXTEENTHS_PER_BAR == bar)
+                .map(|hit| hit.step % SIXTEENTHS_PER_BAR)
                 .collect()
         };
         assert_eq!(struck(DrumKind::Kick, 3), [0, 7, 10]);
         assert_eq!(struck(DrumKind::Snare, 3), [4, 12]);
         assert_eq!(struck(DrumKind::OpenHat, 3), [14]);
         assert_eq!(struck(DrumKind::Hat, 3).len(), 15);
-        assert!(song.hits.iter().all(|&(step, _)| (32..160).contains(&step)));
+        assert!((song.hits.iter()).all(|hit| (32..160).contains(&hit.step)));
     }
 
     #[test]
@@ -1439,6 +1477,18 @@ bass 4-10 = 3
                 "line 27: no 16th 16 in a bar",
             ),
             ("kick 3: 0 10", "kick 3: 0 0", "line 27: two strokes on 0"),
+            ("kick 3: 0 10", "kick 3: 0 0-", "line 27: two strokes on 0"),
+            ("kick 3: 0 10", "kick 3: 0 -", "line 27: not a stroke: -"),
+            (
+                "kick 3: 0 10",
+                "kick 3: 0 10>",
+                "line 27: not a stroke: 10>",
+            ),
+            (
+                "kick 3: 0 10",
+                "kick 3: 0 10:4",
+                "line 27: not a stroke: 10:4",
+            ),
             (
                 "open 4: 14",
                 "open 4: 13",
@@ -1487,6 +1537,17 @@ bass 4-10 = 3
             let found = faults(&[(from, to)]).join("; ");
             assert!(found.starts_with(fault), "{found}");
         }
+    }
+
+    #[test]
+    fn a_drums_stroke_says_how_hard() {
+        let song = read(&SONG.replace("snare 3: 4 12", "snare 3: 4-- 5- 6 7+ 12++"));
+        let snares = song.hits.iter().filter(|hit| hit.drum == DrumKind::Snare);
+        let first: Vec<_> = snares
+            .map(|hit| (hit.step - 32, hit.lean))
+            .take(5)
+            .collect();
+        assert_eq!(first, [(4, -2), (5, -1), (6, 0), (7, 1), (12, 2)]);
     }
 
     #[test]

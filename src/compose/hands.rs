@@ -4,7 +4,7 @@
 
 use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, onset, velocity};
 use super::drums::WOBBLE;
-use super::song::{Way, WrittenSong, WrittenStroke};
+use super::song::{Way, WrittenHit, WrittenSong, WrittenStroke};
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, DrumKind, HAND_ACCENT, HeldChord, Hit, LEAD_LAG, Note,
     PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
@@ -200,8 +200,8 @@ impl WrittenSong {
         let lag = self.style.playing.bass_lag;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let kicks = (self.hits.iter().zip(drums))
-            .filter(|((_, drum), _)| *drum == DrumKind::Kick)
-            .map(|(&(step, _), hit)| (step, hit.at))
+            .filter(|(written, _)| written.drum == DrumKind::Kick)
+            .map(|(written, hit)| (written.step, hit.at))
             .collect();
         let mut out: Vec<Note> = Vec::new();
         for chord in &self.chords {
@@ -226,9 +226,9 @@ impl WrittenSong {
     fn drums(&self, seed: u64, beat_s: f32) -> Vec<Hit> {
         let part = &self.style.playing.drums;
         (self.hits.iter())
-            .map(|&(step, kind)| {
+            .map(|&WrittenHit { step, drum, lean }| {
                 let (bar, slot) = (step / SIXTEENTHS_PER_BAR, step % SIXTEENTHS_PER_BAR);
-                let hand = match kind {
+                let hand = match drum {
                     DrumKind::Kick => Hand::Kick,
                     DrumKind::Snare => Hand::Snare,
                     DrumKind::Hat | DrumKind::OpenHat => Hand::Hat,
@@ -236,7 +236,11 @@ impl WrittenSong {
                 let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
                 let wobble = WOBBLE.draw(&mut Hand::Drummer.stream(seed, bar));
                 let rng = &mut hand.stream(seed, step);
-                part.strike(rng, &self.touch, kind, slot, (bar_at, wobble), beat_s)
+                let hit = part.strike(rng, &self.touch, drum, slot, (bar_at, wobble), beat_s);
+                Hit {
+                    gain: hit.gain * part.marked(lean),
+                    ..hit
+                }
             })
             .collect()
     }
@@ -456,11 +460,42 @@ mod tests {
             assert_eq!(kinds(DrumKind::Snare), 8 * 2);
             assert_eq!(kinds(DrumKind::Kick), 4 * (2 + 3));
             let steps: Vec<usize> = (song.hits.iter())
-                .filter(|(_, kind)| *kind == DrumKind::Kick)
-                .map(|&(step, _)| step)
+                .filter(|hit| hit.drum == DrumKind::Kick)
+                .map(|hit| hit.step)
                 .collect();
             let struck = kicks_by_step(&score.drums, score.beat_s());
             assert_eq!(struck.into_keys().collect::<Vec<_>>(), steps);
+        }
+    }
+
+    /// A drum's mark is worth what its style says, `-` and `+` half as far, and
+    /// moves nothing but that stroke's gain.
+    #[test]
+    fn a_marked_drum_is_struck_as_hard_as_its_style_says() {
+        let marked = SONG.replace("snare 3: 4 12", "snare 3: 4- 5 6-- 7+ 12++");
+        let plain = SONG.replace("snare 3: 4 12", "snare 3: 4 5 6 7 12");
+        assert_ne!(marked, SONG);
+        for seed in SEEDS {
+            let (marked, plain) = (read(&marked).strike(seed), read(&plain).strike(seed));
+            let [softest, hardest] = marked.style.playing.drums.marks;
+            let halfway = [softest, hardest].map(|end| end.midpoint(1.0));
+            let bar = [halfway[0], 1.0, softest, halfway[1], hardest];
+            let snares = |score: &Score| -> Vec<Hit> {
+                let hits = score.drums.iter().copied();
+                hits.filter(|hit| hit.kind == DrumKind::Snare).collect()
+            };
+            // bars 4 to 10 play bar 3's snares
+            let worth = bar.into_iter().cycle();
+            for ((ours, plain), worth) in snares(&marked).iter().zip(snares(&plain)).zip(worth) {
+                assert_eq!(ours.at, plain.at);
+                let over = ours.gain / plain.gain;
+                assert!((over - worth).abs() < 1e-6, "{over} not {worth}");
+            }
+            let rest = |score: &Score| -> Vec<Hit> {
+                let hits = score.drums.iter().copied();
+                hits.filter(|hit| hit.kind != DrumKind::Snare).collect()
+            };
+            assert_eq!(rest(&marked), rest(&plain));
         }
     }
 

@@ -105,6 +105,10 @@ const HIPHOP_COMP: Spread = Spread {
     span: 0.30,
 };
 
+/// What a drum's marks are worth: `--` is a ghost note, inside LOFI-BIBLE §2's 25
+/// to 50%, and `++` an accent (opinion).
+const MARKS: [f32; 2] = [1.0 / 3.0, 1.2];
+
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     songs: Songs::Written {
@@ -218,6 +222,7 @@ pub(crate) static HIPHOP: Style = Style {
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
+            marks: MARKS,
         },
         bass_lag: Spread::between(0.035, 0.05),
         bpm: Spread::between(62.0, 85.0),
@@ -361,6 +366,7 @@ pub(crate) static SLEEP: Style = Style {
             downbeat_gain: 0.5,
             kick_gain: 0.38,
             snare_gain: 0.43,
+            marks: MARKS,
         },
         bass_lag: Spread::between(0.05, 0.07),
         bpm: Spread::between(73.0, 77.0),

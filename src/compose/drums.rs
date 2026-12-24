@@ -25,6 +25,9 @@ pub(crate) struct DrumPart {
     pub(crate) kick_gain: f32,
     /// The snare's gain, which its hats' follow ([`Touch::hats_over_snare`]).
     pub(crate) snare_gain: f32,
+    /// The gain of a written stroke marked `--`, and of one marked `++`, over the
+    /// same stroke with no mark.
+    pub(crate) marks: [f32; 2],
 }
 
 /// How a seed draws a song's drums in a style. Its shares and chances are its
@@ -192,6 +195,13 @@ impl DrumPart {
             kind,
             gain: gain * wobble * HIT_ACCENT.draw(rng),
         }
+    }
+
+    /// The gain of a written stroke of a `lean`, over the same one with none.
+    pub(super) fn marked(&self, lean: i8) -> f32 {
+        let [softest, hardest] = self.marks;
+        let end = if lean < 0 { softest } else { hardest };
+        1.0 + (end - 1.0) * f32::from(lean.abs()) / 2.0
     }
 
     /// The kicks' swing in a song whose hats keep `swing`.

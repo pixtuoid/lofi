@@ -317,15 +317,16 @@ mod tests {
                         hits.extend((0..SIXTEENTHS_PER_BAR).flat_map(|step| {
                             groove
                                 .strikes(loop_bar, step)
-                                .map(move |kind| (on + step, kind))
+                                .map(move |drum| (on + step, drum, 0))
                         }));
                     }
                 }
-                let in_order = |mut hits: Vec<(usize, DrumKind)>| {
-                    hits.sort_by_key(|&(step, kind)| (step, kind as u8));
+                let in_order = |mut hits: Vec<(usize, DrumKind, i8)>| {
+                    hits.sort_by_key(|&(step, drum, _)| (step, drum as u8));
                     hits
                 };
-                assert_eq!(in_order(song.hits), in_order(hits), "{seed}");
+                let read = (song.hits.iter()).map(|hit| (hit.step, hit.drum, hit.lean));
+                assert_eq!(in_order(read.collect()), in_order(hits), "{seed}");
                 let [first, second] = drawn.comp_parts.map(|part| part.instrument);
                 for (part, lane, chair) in [
                     ("lead", Lane::Sparkle, None),

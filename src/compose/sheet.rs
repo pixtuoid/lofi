@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
 use super::desk::{bar_of, bars_named};
-use super::song::{WrittenChord, WrittenPart, WrittenSong, note_name, symbol};
+use super::song::{WrittenChord, WrittenHit, WrittenPart, WrittenSong, note_name, symbol};
 use super::{DrumKind, Edge, SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT};
 
 /// What a [`sheet`](WrittenSong::sheet)'s marks say.
@@ -16,7 +16,7 @@ the notes it holds through each, | dividing the chords.
 In the rows under it a column is a sixteenth, | divides the beats. A note's name stands where it \
 starts, with its touch from :1 (softest) to :5 (hardest); / joins notes struck together.
 - is a note still held, . is silence. A part with no row is silent for that bar. K kick, S snare, \
-x hat, o open hat.";
+x hat, o open hat, each with a touch where it isn't :3.";
 
 /// A sheet's touch for a stroke with no mark, each mark a step over or under it.
 const MIDDLE_TOUCH: i8 = 3;
@@ -97,7 +97,7 @@ impl WrittenSong {
             self.resting(held.map(|chord| chord.steps.start)),
             self.resting(comps()),
             self.resting(struck(WrittenPart::Bass)),
-            self.resting(self.hits.iter().map(|&(step, _)| step)),
+            self.resting(self.hits.iter().map(|hit| hit.step)),
             self.resting(struck(WrittenPart::Lead)),
         ];
         let said = |bar: usize| {
@@ -179,8 +179,13 @@ impl WrittenSong {
 
         let first = (bar - 1) * SIXTEENTHS_PER_BAR;
         let drums = WrittenPart::drums().map(|(part, drum)| {
-            let struck = |step| self.hits.contains(&(first + step, drum));
-            let cells: Cells = array::from_fn(|step| struck(step).then(|| letter(drum).to_owned()));
+            let cells: Cells = array::from_fn(|step| {
+                let struck = |hit: &&WrittenHit| (hit.step, hit.drum) == (first + step, drum);
+                self.hits.iter().find(struck).map(|hit| match hit.lean {
+                    0 => letter(drum).to_owned(),
+                    lean => format!("{}:{}", letter(drum), lean + MIDDLE_TOUCH),
+                })
+            });
             (part.name(), cells)
         });
         let parts = [
@@ -307,6 +312,11 @@ mod tests {
                 "  lead   -           - A4:1 - | - - -    - | . . .    . | . . . .",
             ]
         );
+        let marked = sheet(&song(&[("snare 3: 4 12", "snare 3: 4+ 12 15--")]), 3..=3);
+        let snare = marked.iter().find(|line| line.starts_with("  snare"));
+        let struck = snare.expect("it plays").split_whitespace();
+        let struck: Vec<&str> = struck.filter(|cell| cell.contains('S')).collect();
+        assert_eq!(struck, ["S:4", "S", "S:1"]);
         // a chord with no pad
         let last = sheet(&song(&[]), 12..=12);
         assert_eq!(last[last.len() - 2], "bar 12  0 F#m");
