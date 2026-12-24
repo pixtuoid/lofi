@@ -234,8 +234,8 @@ pub struct Batch {
     /// Controls that move as each take plays
     #[arg(long, value_enum, conflicts_with_all = ["style", "tier"])]
     sweep: Option<Sweep>,
-    /// How many songs each take plays, more than one in a seed's run [default:
-    /// the sweep's, or 1]
+    /// How many songs each take plays; more than one plays seeds' runs in place
+    /// of each song written for the style [default: the sweep's, or 1]
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
     songs: Option<u64>,
     /// A set of takes that picks its own styles, tiers and songs

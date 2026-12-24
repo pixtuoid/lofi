@@ -6,8 +6,8 @@ use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, onset, velocity};
 use super::drums::WOBBLE;
 use super::song::{Way, WrittenSong, WrittenStroke};
 use super::{
-    BEATS_PER_BAR, COMP_LAG, Chair, Comp, DrumKind, HAND_ACCENT, HeldChord, Hit, LEAD_LAG, Note,
-    PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
+    BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompPart, DrumKind, HAND_ACCENT, HeldChord, Hit,
+    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -102,6 +102,20 @@ impl Hand {
     fn stream(self, seed: u64, at: usize) -> NoiseStream {
         let hand = splitmix_draw(splitmix64(seed), self as u64);
         NoiseStream::new(splitmix_draw(hand, at as u64 + 1))
+    }
+}
+
+impl CompPart {
+    /// How far past its 16th the last note of a comp's `stroke` may start, as
+    /// [`WrittenSong::comp`] strikes it.
+    pub(super) fn late_s(self, stroke: &WrittenStroke, beat_s: f32) -> f32 {
+        let gap = match stroke.way {
+            Some(_) => STRING_GAP * beat_s,
+            None if self.instrument.strums() => 0.0,
+            None => ROLL.hi(),
+        };
+        let gaps = stroke.notes.len().saturating_sub(1);
+        SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.hi() + gaps as f32 * gap
     }
 }
 

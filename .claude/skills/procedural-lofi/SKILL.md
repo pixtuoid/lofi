@@ -115,7 +115,7 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 - **Keep the sub band clear.** The sub-bass register must belong to the bass alone or the
   low end turns to mud. Two ways to get there: the textbook one is to high-pass every
   non-bass stem ~140 Hz (LOFI-BIBLE §4); the cheaper one this project used is to *voice the
-  other stems out of that register in the first place* (mid-register EP plucks; the sub
+  other stems out of that register in the first place* (mid-register EP notes; the sub
   register belongs to the bass lane alone) so there's nothing to filter. Either way, any
   "medium" noise goes in ONE texture stem — per-stem hiss *stacks* (every musical stem
   adding a little sums to real mud) — 25–35 dB below the music. This crate's holds its
@@ -190,7 +190,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
-| how a written song is struck | a comp's answer and strum: `compose::hands`' `ANSWER_SOFTER`, `STRING_GAP` and `UPSTROKE_SOFTER`; a mark's strength: `leant` there, over the part's velocities (`style.rs`, `compose::bass`) and the lead's `PEAK_ACCENT`; the rest is the parts' own |
+| how a written song is struck | a comp's answer and strum: `compose::hands`' `ANSWER_SOFTER`, `STRING_GAP` and `UPSTROKE_SOFTER`; how evenly its hands strike: `compose`'s `HAND_ACCENT`; its lead's and comps' swing: `SWING_COMP` there; a mark's strength: `compose::hands`' `leant`, over the part's velocities (`style.rs`, `compose::bass`) and the lead's `PEAK_ACCENT`; the rest is the parts' own |
 | what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums` |
 | song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
