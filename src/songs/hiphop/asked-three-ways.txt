@@ -1,7 +1,7 @@
 // THE IDEA: three even steps up, begun just after the 1, ask; each time the last step
 // lands somewhere new. At the end the same three steps, low, land ON the 1 and are home.
 // The comp goes the other way: three steps down (D# C# B). The bass walks A B C# too, with the lead where
-// the tune comes home (24, 40).
+// the tune comes home.
 
 key C# minor
 tempo 79

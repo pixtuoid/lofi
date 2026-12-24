@@ -107,9 +107,8 @@ bass 22: 0:2 E1 | 2 E1
 bass 23: 0 F#1 | 10- C#2
 bass 24: 0- D2
 
-// ---- the rest: the piano has the answer for its tune (25), then the call (29); between them it reaches
-// down once more (26) and walks up (28), and after them it goes home from E to A (30-31). Then only the
-// two taps, which the lead picks up
+// ---- the rest: the piano has the answer for its tune, then the call, and goes home from E to A. Then only
+// the two taps, which the lead picks up
 comp2 25: 0-:16 A2 E3 A3 | 4+:3 E4 | 7:3 E4 | 10:6 C#4
 comp2 26: 0-:16 E2 B2 | 4:6 B3 | 10-:6 G#3
 comp2 27: 0:16 F#2 C#3 | 0+:3 C#4 | 3:3 C#4 | 6:10 A3

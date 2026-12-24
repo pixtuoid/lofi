@@ -1,7 +1,6 @@
 // The idea: three notes climb to Eb and lean down to D, the same half step the chords make
 // when Ab turns to Eb. The lead leans there a moment before the chord; only at the end do they land together.
-// The electric piano's word is the plain one: three steps down in the Fm bar (up in 22, 30 and 38),
-// three steps up in the Bb bar (down in 36).
+// The electric piano's word is the plain one: three steps, down or up.
 
 key Eb major
 tempo 85

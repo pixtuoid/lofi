@@ -13,7 +13,7 @@ intro 8
 outro 4
 bars 36
 
-// ---- pad: hands still; it opens upward for the long middle stretch
+// ---- pad: hands still; it opens upward for the last stretch before the outro
 pad 1: 0 D D3 F#3 A3 D4
 pad 2: 0 F#m7 E3 F#3 A3 C#4
 pad 3: 0 Gmaj7 D3 F#3 B3 D4

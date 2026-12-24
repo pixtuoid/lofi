@@ -44,7 +44,7 @@ kick 12: 0 3 6 10
 kick 13-24 = 9
 kick 29-40 = 13
 
-// ---- intro: the piano alone, the call at half speed, then its low reply
+// ---- intro: the piano has the call at half speed, then its low reply
 comp 1: 0:16 G2 D3 | 2-:2 B3 | 4:2 B3 | 6:4 A3 | 10+:6 E4
 comp 2: 0:12 E2 B2 G3 D4 | 12--:4 B3
 comp 3: 0:7 A2 E3 C4 E4 | 8-:2 E4 | 10-:2 E4 | 12--:4 D4

@@ -33,7 +33,7 @@ kick 10-11 = 9
 kick 12: 0 10
 kick 13-36 = 9
 
-// ---- intro: the guitar alone with the two steps: G#-F# over A, F#-E over D, always over the bar
+// ---- intro: the guitar has the two steps: G#-F# over A, F#-E over D, always over the bar
 comp 1: 0>:13 A2 E3 A3 C#4 | 14:2 G#4
 comp 2: 0:9 A2 E3 C#4 F#4 | 10-:3 G#3 E4 | 14-:2 A3 F#4
 comp 3: 0>:13 D3 A3 C#4 F#4 | 14:2 F#4

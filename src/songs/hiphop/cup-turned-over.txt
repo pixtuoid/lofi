@@ -83,7 +83,7 @@ lead 58: 0:6 C#5 | 6-:2 C#5 | 8:3 F#5 | 11-:2 E5 | 13-:2 E5
 lead 59: 0-:6 D5 | 6-:4 D5 | 12--:4 B4
 lead 60: 0-:14 B4
 
-// alone: the tune an octave down, without its taps, then the answer
+// the tune an octave down, without its taps, then the answer
 comp 1: 0 G2 D3 B3 | 4 F#4 | 10- D4 | 14- B3
 comp 2: 0:8 A2 E3 C#4 | 8:3 F#4 | 11-:5 E4
 comp 3: 0:9 B2 F#3 D4 | 10-:2 E4 | 12-:4 B3

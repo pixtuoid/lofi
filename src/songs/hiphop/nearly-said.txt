@@ -43,7 +43,7 @@ kick 11-24 = 9
 kick 33-40 = 17
 kick 41-48 = 39
 
-// ---- 1-8: the piano alone, climbing to F# and falling back
+// ---- 1-8: the piano climbs and falls back
 comp 1: 0- E2 B2 G#3 E4 | 8- A2 E3 C#4
 comp 2: 0- D3 A3 | 6-:1 B3 | 7:3 C#4 | 10:6 F#4
 comp 3: 0- E2 B2 E4 | 8- A2 E3 C#4

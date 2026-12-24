@@ -37,7 +37,7 @@ kick 7 = 5
 kick 8: 0 10
 kick 9-44 = 5
 
-// ---- 1-4: the piano alone lets the drop be heard, low, and leaves it unfinished
+// ---- 1-4: the piano lets the drop be heard, low, and leaves it unfinished
 comp 1: 0-:7 E2 B2 G3 | 8-:8 D3 A3 D4 | 10:2 A4 | 12+:6 E4
 comp 2: 0-:7 C3 G3 B3 | 8-:6 B2 F#3 D4
 comp 3: 0-:7 A2 G3 C4 | 8-:8 D3 A3 | 10:2 A4 | 12:6 D4

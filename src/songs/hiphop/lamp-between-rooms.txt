@@ -1,6 +1,6 @@
 // The idea: one F is held over the bar line and every chord takes it as its own.
-// The note it drops to lies a step lower each time (Db, C, Bb, Ab); what it springs up to is Gb, then Ab,
-// at the return Db6, but from the Bb only Eb. The comp turns that over: from its F it goes up.
+// The note it drops to lies a step lower each time (Db, C, Bb, Ab), and it springs up from there.
+// The comp turns that over: from its F it goes up.
 // The fourth call stops on its Ab the first time; the last time it walks from there home.
 
 key Db major
@@ -16,7 +16,7 @@ intro 4 fade
 outro 2
 bars 30
 
-// ---- the pad: three voices that stay or step
+// ---- the pad: its voices stay or step
 pad 1: 0 Db Ab3 Db4 F4
 pad 2: 0 Fm7 Ab3 C4 Eb4
 pad 3: 0 Gbmaj7 Bb3 Db4 F4
