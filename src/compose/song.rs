@@ -1122,16 +1122,6 @@ bass 4-10 = 3
             ("key F# minor", "key F#", "line 2: not a key: F#"),
             ("key F# minor", "key H minor", "line 2: no such note: H"),
             (
-                "lead kalimba",
-                "lead tuba",
-                "line 5: no such lead: tuba (pluck, kalimba, ep)",
-            ),
-            (
-                "comp guitar",
-                "comp kalimba",
-                "line 6: no such comp: kalimba (ep, guitar, piano)",
-            ),
-            (
                 "comp2 piano",
                 "comp2 guitar",
                 "line 7: both comps on the guitar",
@@ -1280,6 +1270,18 @@ bass 4-10 = 3
             ),
         ] {
             assert_eq!(faults(&[(from, to)]).join("; "), fault, "{to:?}");
+        }
+        // then the style's instruments, which a new one joins
+        for (from, to, fault) in [
+            ("lead kalimba", "lead tuba", "line 5: no such lead: tuba ("),
+            (
+                "comp guitar",
+                "comp kalimba",
+                "line 6: no such comp: kalimba (",
+            ),
+        ] {
+            let found = faults(&[(from, to)]).join("; ");
+            assert!(found.starts_with(fault), "{found}");
         }
     }
 
