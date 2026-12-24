@@ -164,18 +164,16 @@ pub(crate) static HIPHOP: Style = Style {
             pickup_p: 0.05,
             lag: Spread::between(0.035, 0.05),
         },
-        // the hats' spans play the kit alone at its tracks' P25 and P75, but
-        // for the band's top, which the drums' chain low-passes; the kick's
-        // and the snare's are each as wide, assuming its scorecard row scales
-        // with it, as the row's P25 to P75 before the drums were read again on
-        // 2026-12-23 (LOFI-BIBLE's Drums; the PRs that set the spans hold the
-        // measures)
+        // each span ends where our kit, read as its playlist's tracks are,
+        // reads their P25 and P75 (the PR that set the spans holds the
+        // measures), but for the hats' band's top, which the drums' chain
+        // low-passes
         kit: Kit {
-            kick_fall: Spread::between(1.0, 1.57),
-            snare_fall: Spread::between(0.77, 1.36),
-            snare_band: Spread::between(0.68, 1.27),
-            hat_fall: Spread::between(0.91, 1.63),
-            hat_band: Spread::between(0.88, 1.65),
+            kick_fall: Spread::between(1.06, 1.43),
+            snare_fall: Spread::between(0.63, 1.34),
+            snare_band: Spread::between(0.73, 1.1),
+            hat_fall: Spread::between(0.95, 1.71),
+            hat_band: Spread::between(0.84, 1.65),
         },
         form: FormStyle {
             // its playlist's tracks, counted (LOFI-BIBLE R11)
@@ -305,14 +303,13 @@ pub(crate) static SLEEP: Style = Style {
             pickup_p: 0.0,
             lag: Spread::between(0.05, 0.07),
         },
-        // the hats' spans as hiphop's are; the kick and the snare are the
-        // voices' own, no spread fitted to its tracks' yet
+        // set as hiphop's are
         kit: Kit {
-            kick_fall: Spread::between(1.0, 1.0),
-            snare_fall: Spread::between(1.0, 1.0),
-            snare_band: Spread::between(1.0, 1.0),
-            hat_fall: Spread::between(0.7, 1.44),
-            hat_band: Spread::between(0.84, 1.65),
+            kick_fall: Spread::between(1.3, 1.61),
+            snare_fall: Spread::between(0.57, 0.98),
+            snare_band: Spread::between(0.76, 1.18),
+            hat_fall: Spread::between(0.76, 1.52),
+            hat_band: Spread::between(0.82, 1.65),
         },
         form: FormStyle {
             // its playlist's tracks, counted (LOFI-BIBLE R11)
