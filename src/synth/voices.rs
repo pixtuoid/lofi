@@ -73,9 +73,9 @@ struct Body {
 /// (<https://ccrma.stanford.edu/~jos/sasp/Spectral_Modeling_Synthesis.html>):
 /// its body over its noise, for `len_s`, long enough that all but an open
 /// hat has fallen 35 dB where it ends (opinion). The snare's and the hats'
-/// levels give each piece the share of the kit's power the playlist's pieces
-/// hold, as Logic Pro's split reads six of its tracks (the PR that set them
-/// holds the measure).
+/// levels give each piece, amid hiphop's spans of a kit, the share of the
+/// kit's power the playlist's pieces hold, as Logic Pro's split reads six of
+/// its tracks (the PRs that set them hold the measure).
 ///
 /// A hit, its body's ring and its noise's fall alike, rises as
 /// `1 - e^(-t / attack_s)`, with `attack_s` fitted to the recorded kit's hits
