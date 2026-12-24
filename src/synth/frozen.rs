@@ -6,7 +6,7 @@ use super::recipe::Part;
 use super::voices::{chord, ep_pluck_h2, ep_pluck_vel};
 use super::whole::{drums_core, events_stem_voiced, pad_core, render_part};
 use super::{SR, env_ar, midi_freq, n_samples, place};
-use crate::compose::{BEATS_PER_BAR, DrumKind, Hit, Kit, Note};
+use crate::compose::{BEATS_PER_BAR, DrumKind, HeldChord, Hit, Kit, Note};
 use crate::dsp::{NoiseStream, SAMPLE_RATE};
 use crate::score;
 use crate::style::{HIPHOP, SLEEP};
@@ -42,11 +42,21 @@ fn anchor_events(rows: &[(f32, u8, f32)], dur: f32) -> Vec<Note> {
         .collect()
 }
 
+/// A frozen take's `chords`, each held a bar `bar_s` long.
+pub(super) fn a_bar_each(chords: impl IntoIterator<Item = [u8; 4]>, bar_s: f32) -> Vec<HeldChord> {
+    (chords.into_iter().enumerate())
+        .map(|(bar, notes)| HeldChord {
+            at: bar as f32 * bar_s,
+            dur: bar_s,
+            notes: notes.to_vec(),
+        })
+        .collect()
+}
+
 pub(crate) fn stem_pad() -> Vec<f32> {
-    let chords: [[u8; 4]; score::LOOP_BARS] = std::array::from_fn(score::chord_at_bar);
+    let chords = a_bar_each((0..score::LOOP_BARS).map(score::chord_at_bar), bar_s());
     let pad = Part::Chords {
         chords: &chords,
-        bar_s: bar_s(),
         sound: &HIPHOP.sound,
     };
     render_part(&pad, score::loop_secs(), &mut NoiseStream::new(0))
@@ -111,10 +121,12 @@ const NIGHT_PAD_SUB_GAIN: f32 = 4.0;
 /// Night pad: chords + the SUB-BASS floor in ONE buffer, so the harmonic floor
 /// moves as one — the FROZEN anchor predates the bass stem and keeps its pins.
 pub(crate) fn night_pad() -> Vec<f32> {
-    let (chords, bar_s) = (&score::NIGHT_CHORDS, night_bar_s());
+    let bar_s = night_bar_s();
+    let chords = (score::NIGHT_CHORDS.into_iter().cycle()).take(score::NIGHT_LOOP_BARS);
+    let chords = a_bar_each(chords, bar_s);
     let sound = &SLEEP.sound;
-    pad_core(sound.pad, bar_s, score::NIGHT_LOOP_BARS, |bar| {
-        let mut sig = chord(sound.chord, &chords[bar % chords.len()], bar_s, SAMPLE_RATE);
+    pad_core(sound.pad, &chords, |bar| {
+        let mut sig = chord(sound.chord, &chords[bar].notes, bar_s, SAMPLE_RATE);
         let roots = &score::NIGHT_BASS_ROOTS;
         bake_night_sub(&mut sig, roots[bar % roots.len()], bar_s);
         sig
@@ -185,11 +197,10 @@ fn day_take_part(take: &score::DayTake, part: &Part<'_>, rng: &mut NoiseStream) 
 }
 
 pub(super) fn day_take_pad(take: &score::DayTake) -> Vec<f32> {
-    let chords: [[u8; 4]; score::DAY_TAKE_LOOP_BARS] =
-        std::array::from_fn(|bar| take.chord_at_bar(bar));
+    let chords = (0..score::DAY_TAKE_LOOP_BARS).map(|bar| take.chord_at_bar(bar));
+    let chords = a_bar_each(chords, take.bar_s());
     let pad = Part::Chords {
         chords: &chords,
-        bar_s: take.bar_s(),
         sound: &HIPHOP.sound,
     };
     day_take_part(take, &pad, &mut NoiseStream::new(0))
