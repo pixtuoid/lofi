@@ -96,34 +96,43 @@ pub(crate) fn bars_and_len(score: &Score, form: &Form, sr: u32) -> (Vec<usize>, 
     (window.bars, window.len)
 }
 
-/// Song `k` of `seed`'s `lane` under `controls` over its first `frames`
-/// frames, and the mid of the plate's return to it at unity: the song's own
-/// plate, dipping under its kicks as it does playing, with the lane alone
-/// sending. The plate is linear, so the wet lanes' returns at their sends sum
-/// to the song's. The return's side cancels on the fold the tools read.
-pub(crate) fn lane_and_return(
-    seed: u64,
-    k: u64,
-    controls: Controls,
-    lane: Lane,
-    frames: usize,
-) -> (Vec<f32>, Vec<f32>) {
+/// A wet lane, and the mid of the plate's return to it at unity.
+pub(crate) struct Returned {
+    pub(crate) lane: Lane,
+    pub(crate) dry: Vec<f32>,
+    pub(crate) wet: Vec<f32>,
+}
+
+/// Each lane song `k` of `seed`'s run sends the plate under `controls`, over
+/// the song's first `frames` frames, and its return: the song's own plate,
+/// dipping under its kicks as it does playing, with the lane alone sending. The
+/// plate is linear, so the returns at their sends sum to the song's. A return's
+/// side cancels on the fold the tools read.
+pub(crate) fn wet_lanes(seed: u64, k: u64, controls: Controls, frames: usize) -> Vec<Returned> {
     let mut song = Song::new(seed, k, controls, SAMPLE_RATE);
-    let mut alone = Song::new(seed, k, controls, SAMPLE_RATE).plate_return;
-    let (mut dry, mut wet) = (Vec::with_capacity(frames), Vec::with_capacity(frames));
+    let mut lanes: Vec<(PlateReturn, Returned)> = (Lane::ALL.into_iter())
+        .filter(|&lane| plate::send(lane).is_some())
+        .map(|lane| {
+            let (dry, wet) = (Vec::with_capacity(frames), Vec::with_capacity(frames));
+            let alone = Song::new(seed, k, controls, SAMPLE_RATE).plate_return;
+            (alone, Returned { lane, dry, wet })
+        })
+        .collect();
     let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
     let mut returned = [Vec::new(), Vec::new()];
     while song.played < frames {
         let (from, n) = (song.played, BLOCK.min(frames - song.played));
         buses.reset(n);
         song.play(&mut buses, &mut scratch, n);
-        let sum = &buses.sums[lane as usize];
-        alone.process(sum, from, song.present[Lane::Drums as usize], &mut returned);
-        dry.extend(sum.iter().map(|&x| x as f32));
-        let [left, right] = &returned;
-        wet.extend(left.iter().zip(right).map(|(l, r)| l.midpoint(*r) as f32));
+        for (alone, Returned { lane, dry, wet }) in &mut lanes {
+            let sum = &buses.sums[*lane as usize];
+            alone.process(sum, from, song.present[Lane::Drums as usize], &mut returned);
+            dry.extend(sum.iter().map(|&x| x as f32));
+            let [left, right] = &returned;
+            wet.extend(left.iter().zip(right).map(|(l, r)| l.midpoint(*r) as f32));
+        }
     }
-    (dry, wet)
+    lanes.into_iter().map(|(_, returned)| returned).collect()
 }
 
 /// The frame bar `k` of the endless tiling of a loop `loop_len` long starts
@@ -1355,11 +1364,14 @@ mod tests {
     fn the_last_bars_grade_and_level_ramps_end_within_the_song() {
         for seed in 0..8 {
             for start in [Controls::default(), Controls::default().with_daylight(0.0)] {
-                let bars = plain_bars(seed, 0, start);
-                let last = bars[bars.len() - 1] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
                 let into = start.with_daylight(0.4).with_intensity(1.0);
-                let (run, _) = latched(seed, start, &[(last, into)], last + 1);
-                let song = run.song.as_ref().expect("a song plays");
+                let mut song = plain_song(seed, 0, start, SAMPLE_RATE);
+                // a latch reads the frame it falls on, never what has sounded
+                while let Some(at) = song.next_latch() {
+                    song.played = at;
+                    let last = song.latched + 1 == song.window.bars.len();
+                    song.latch(if last { into } else { start });
+                }
                 let ends = [song.automation.graded_until()].into_iter();
                 let ends = ends.chain(song.levels.iter().map(Ramp::end));
                 assert!(
@@ -2113,11 +2125,8 @@ mod tests {
             let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
             assert!(peak > 0.0, "seed {seed}: a plate that sounds");
             let mut summed = vec![0.0; to];
-            for lane in Lane::ALL {
-                let Some(send) = plate::send(lane) else {
-                    continue;
-                };
-                let (dry, wet) = lane_and_return(seed, 0, c, lane, to);
+            for Returned { lane, dry, wet } in wet_lanes(seed, 0, c, to) {
+                let send = plate::send(lane).expect("a wet lane sends");
                 let played: Vec<f32> = lanes[index(lane)].iter().map(|&x| x as f32).collect();
                 assert_eq!(
                     dry,

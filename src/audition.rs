@@ -33,7 +33,7 @@ use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
-use crate::stream::schedule::lane_and_return;
+use crate::stream::schedule::{Returned, wet_lanes};
 use crate::{Controls, Frame, Performance};
 
 /// Song `k` of `seed`'s run, from its first bar to the next song's, played
@@ -162,26 +162,24 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
 /// which the plate's sends are set from. They are read in the empty room,
 /// where a form rests none of them and no kick dips one.
 pub fn returns_under() -> Vec<(Lane, Vec<f64>)> {
-    let sent = (Lane::ALL.into_iter()).filter(|&lane| plate_wet(lane).is_some());
-    sent.map(|lane| {
-        let read = STYLES.into_iter().flat_map(|(_, daylight)| {
-            let controls = Controls::default()
-                .with_daylight(daylight)
-                .with_intensity(TIER_INTENSITIES[0]);
-            PLATE_SEEDS.map(move |seed| return_under(seed, controls, lane))
-        });
-        (lane, read.collect())
-    })
-    .collect()
-}
-
-/// How far under `lane` its plate return at unity reads, as `seed`'s first
-/// song plays the two under `controls`: over the song's second phrase, the
-/// first one its own tails ring into.
-fn return_under(seed: u64, controls: Controls, lane: Lane) -> f64 {
-    let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
-    let (dry, wet) = lane_and_return(seed, 0, controls, lane, 2 * phrase);
-    mono_lufs(&dry[phrase..]) - mono_lufs(&wet[phrase..])
+    let mut read: Vec<(Lane, Vec<f64>)> = (Lane::ALL.into_iter())
+        .filter(|&lane| plate_wet(lane).is_some())
+        .map(|lane| (lane, Vec::new()))
+        .collect();
+    for (_, daylight) in STYLES {
+        let controls = Controls::default()
+            .with_daylight(daylight)
+            .with_intensity(TIER_INTENSITIES[0]);
+        for seed in PLATE_SEEDS {
+            // over the song's second phrase, the first its own tails ring into
+            let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
+            let wet = wet_lanes(seed, 0, controls, 2 * phrase);
+            for ((_, gaps), Returned { dry, wet, .. }) in read.iter_mut().zip(wet) {
+                gaps.push(mono_lufs(&dry[phrase..]) - mono_lufs(&wet[phrase..]));
+            }
+        }
+    }
+    read
 }
 
 /// The median of `values`, the middle two's mean when they are even.

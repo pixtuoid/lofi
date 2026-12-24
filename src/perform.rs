@@ -274,6 +274,8 @@ impl Performance {
 
 #[cfg(test)]
 mod tests {
+    use std::cmp::Reverse;
+
     use super::*;
     use crate::audition;
     use crate::compose::Lane;
@@ -306,15 +308,20 @@ mod tests {
         audition::spans_a_form(&forms).unwrap();
     }
 
-    /// The first seed whose `songs` span a form: a fixture chosen by the
-    /// property its proof needs, so a recomposition re-picks it.
+    /// The seed whose `songs` span a form in the fewest frames: a fixture chosen
+    /// by the property its proof needs, so a recomposition re-picks it.
     fn spanning_seed(songs: impl Fn(u64) -> Vec<(u64, u64, Controls)>) -> u64 {
         (0..64)
-            .find(|&seed| {
+            .filter(|&seed| {
                 let forms: Vec<Form> = (songs(seed).into_iter())
                     .map(|(seed, k, c)| audition::song_form(seed, k, c))
                     .collect();
                 audition::spans_a_form(&forms).is_ok()
+            })
+            .min_by_key(|&seed| {
+                (songs(seed).into_iter())
+                    .map(|(seed, k, c)| audition::song_len(seed, k, c))
+                    .sum::<usize>()
             })
             .expect("a seed's songs span a form")
     }
@@ -737,7 +744,7 @@ mod tests {
     fn every_edge_plays_the_same_however_it_is_chunked() {
         let c = Controls::default();
         type Kind = (&'static str, fn(&Form) -> bool);
-        let kinds: [Kind; 5] = [
+        let mut left: Vec<Kind> = vec![
             ("fade-in", |f| f.intro_edge() == Some(Edge::Fade)),
             ("filtered intro", |f| f.intro_edge() == Some(Edge::Filter)),
             ("dip", |f| f.dip().is_some()),
@@ -745,10 +752,21 @@ mod tests {
             ("filtered outro", |f| f.outro_edge() == Some(Edge::Filter)),
         ];
         let mut rng = NoiseStream::new(2);
-        for (name, kind) in kinds {
+        while !left.is_empty() {
+            // the song that plays the most of what is left, the shortest that does
             let seed = (0..512)
-                .find(|&seed| kind(&audition::song_form(seed, 0, c)))
-                .expect("a seed draws the edge");
+                .max_by_key(|&seed| {
+                    let form = audition::song_form(seed, 0, c);
+                    let plays = left.iter().filter(|(_, kind)| kind(&form)).count();
+                    (plays, Reverse(audition::song_len(seed, 0, c)))
+                })
+                .expect("seeds to pick from");
+            let form = audition::song_form(seed, 0, c);
+            let (played, unplayed): (Vec<Kind>, _) =
+                left.into_iter().partition(|(_, kind)| kind(&form));
+            left = unplayed;
+            let names: Vec<&str> = played.iter().map(|&(name, _)| name).collect();
+            assert!(!names.is_empty(), "a seed draws every edge");
             let whole = audition::song(seed, 0, c, &[]);
             let mut p = Performance::from_song(seed, 0, c);
             let mut chunked = Vec::with_capacity(whole.len());
@@ -756,7 +774,7 @@ mod tests {
                 let size = (1 + (rng.unit() * 6000.0) as usize).min(whole.len() - chunked.len());
                 chunked.extend(next(&mut p, size));
             }
-            assert_eq!(first_diff(&chunked, &whole), None, "{name}");
+            assert_eq!(first_diff(&chunked, &whole), None, "{names:?}");
         }
     }
 

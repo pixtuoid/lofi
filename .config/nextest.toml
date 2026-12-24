@@ -1,5 +1,5 @@
 # The longest test starts first, so it doesn't end the run alone
 # (https://nexte.st/docs/configuration/test-priorities/).
 [[profile.default.overrides]]
-filter = 'test(=tests::every_sweep_renders_alike_twice_and_as_long_as_its_songs)'
+filter = 'test(=tests::every_sweeps_take_ends_with_its_last_song)'
 priority = 100

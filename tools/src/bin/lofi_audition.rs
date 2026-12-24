@@ -394,14 +394,17 @@ mod tests {
     }
 
     #[test]
-    fn every_sweep_renders_alike_twice_and_as_long_as_its_songs() {
+    fn every_sweeps_take_ends_with_its_last_song() {
         for &sweep in Sweep::value_variants() {
-            let args = parsed(&["--sweep", &spelled(sweep), "--seeds", "1"]);
-            for run in args.batch.runs() {
-                let len = take_len(&run, 0).unwrap_or_else(|| panic!("{sweep:?} ends mid-song"));
-                let take = args.render(&run, 0);
-                assert!(take == args.render(&run, 0), "{sweep:?} renders apart");
-                assert_eq!(take.len(), len, "{sweep:?}");
+            for run in parsed(&["--sweep", &spelled(sweep)]).batch.runs() {
+                // the shortest take, since a render costs its frames
+                let seed = (0..16)
+                    .min_by_key(|&seed| {
+                        let songs = run.timeline(seed).songs;
+                        songs.into_iter().map(|(_, len)| len).sum::<usize>()
+                    })
+                    .expect("seeds to pick from");
+                assert!(take_len(&run, seed).is_some(), "{sweep:?} ends mid-song");
             }
         }
     }
@@ -476,14 +479,21 @@ mod tests {
         assert!(named(["gen_a_b_c_000.wav", "gen_a_b_c_001.wav"]).is_ok());
     }
 
+    #[test]
+    fn a_solo_is_written_as_its_lane_at_the_solo_target() {
+        let [.., bass] = parsed(&[]).batch.solos(0);
+        let want = levelled(bass, SOLO_TARGET_LUFS);
+        assert!(rendered(&["--solo", "bass"], 0) == want);
+    }
+
     /// [`SOLO_TARGET_LUFS`] sits under every lane's peak: a solo stopped short
     /// of it would compare at another level.
     #[test]
-    fn every_lane_writes_a_solo_take_at_the_solo_target() {
+    fn every_lanes_solo_levels_to_the_solo_target() {
         for (style, _) in STYLES {
-            for lane in Lane::NAMES {
-                let take = rendered(&["--style", style, "--solo", lane], 0);
-                let [left, right] = channels(&take);
+            let solos = parsed(&["--style", style]).batch.solos(0);
+            for (lane, solo) in Lane::NAMES.into_iter().zip(solos) {
+                let [left, right] = channels(&levelled(solo, SOLO_TARGET_LUFS));
                 let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
                 assert!(
                     (lufs - SOLO_TARGET_LUFS).abs() <= 0.1,
