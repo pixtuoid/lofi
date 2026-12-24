@@ -1,6 +1,7 @@
 //! What both listening tools select and play: a batch's flags, and the list of
-//! takes they name, each the first songs of a seed's run or a written song,
-//! heard in one of pixtuoid's office tiers or under a sweep.
+//! takes they name, each the first songs of a seed's run, heard in one of
+//! pixtuoid's office tiers or under a sweep; and a written song's take, which
+//! `lofi_audition` plays.
 
 use std::collections::BTreeSet;
 use std::f64::consts::PI;

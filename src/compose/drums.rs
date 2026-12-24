@@ -193,9 +193,11 @@ impl DrumPart {
         }
     }
 
-    /// How far past its 16th's start a kick lands at the latest, in seconds.
-    pub(super) fn latest_kick_s(&self, touch: &Touch, beat_s: f32) -> f32 {
-        self.kick_swing.within(touch.swing).delay_s(beat_s) + touch.kick_lag + KICK_JITTER.hi()
+    /// How far past the grid a kick on 16th `step` lands at the latest, in
+    /// seconds.
+    pub(super) fn latest_kick_s(&self, touch: &Touch, step: usize, beat_s: f32) -> f32 {
+        let swing = self.kick_swing.within(touch.swing).late_s(step, beat_s);
+        swing + touch.kick_lag + KICK_JITTER.hi()
     }
 }
 
