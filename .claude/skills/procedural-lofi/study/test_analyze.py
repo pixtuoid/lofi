@@ -328,8 +328,8 @@ def pumped(t):
 
 
 def hiss(t):
-    """A bed that `drum_read_over`'s hat adds little more than
-    `analyze.CLEAR_RISE` times, as the playlists' faintest do to theirs."""
+    """A bed that `drum_read_over`'s hat adds just over `analyze.CLEAR_RISE`
+    times."""
     return 0.5 * noise(t)
 
 
@@ -359,8 +359,8 @@ def hats_read_among_pops():
 
 
 def kicks_found_in_a_rumble():
-    """The hits `analyze.drum_hits` finds in steady brown noise, and what
-    `analyze.drum_sound` reads of its kicks."""
+    """What `analyze.drum_sound` reads of the kicks `analyze.drum_hits` finds in
+    steady brown noise, and what it reads of them with any rise clear."""
     import numpy as np
 
     # of 233 seeds, the one whose false kicks add the most
@@ -368,7 +368,10 @@ def kicks_found_in_a_rumble():
     rumble = np.fft.irfft(np.fft.rfft(white) / np.maximum(np.fft.rfftfreq(white.size, 1 / analyze.SR), 20), white.size)
     rumble = (0.1 * rumble / rumble.std()).astype(np.float32)
     times, voices, _ = analyze.drum_hits(rumble)
-    return times, voices, analyze.drum_sound(rumble, times, voices, analyze.KICK, analyze.KICK_LENGTH_S)
+    kicks = (rumble, times, voices, analyze.KICK, analyze.KICK_LENGTH_S)
+    with mock.patch.object(analyze, "CLEAR_RISE", 0):
+        at_any_rise = analyze.drum_sound(*kicks)
+    return analyze.drum_sound(*kicks), at_any_rise
 
 
 class DrumSound(unittest.TestCase):
@@ -395,16 +398,17 @@ class DrumSound(unittest.TestCase):
         read = in_a_worker(drum_read_over, np.zeros_like, analyze.HAT, analyze.HAT_LENGTH_S, 1000)
         self.assertEqual(read["decay_ms"], analyze.HAT_LENGTH_S * 1000)
 
-    def test_a_hat_as_faint_as_the_playlists_faintest_has_a_sound(self):
+    def test_a_hat_just_over_the_clear_rise_has_a_sound(self):
         self.assertIsNotNone(in_a_worker(drum_read_over, hiss, analyze.HAT, analyze.HAT_LENGTH_S, HAT_FALL_MS))
 
     def test_a_records_pops_are_not_read_for_its_hats(self):
         self.assertAlmostEqual(in_a_worker(hats_read_among_pops)["decay_ms"], HAT_FALL_MS, delta=10)
 
     def test_the_kicks_found_in_a_rumble_have_no_sound(self):
-        times, voices, read = in_a_worker(kicks_found_in_a_rumble)
-        self.assertGreaterEqual((voices == analyze.KICK).sum(), analyze.MIN_CLEAR_HITS)
+        read, at_any_rise = in_a_worker(kicks_found_in_a_rumble)
         self.assertIsNone(read)
+        # so it is the rise that leaves them none, not their number
+        self.assertIsNotNone(at_any_rise)
 
     def test_a_time_where_nothing_strikes_has_no_sound(self):
         voices = {analyze.KICK: analyze.KICK_LENGTH_S, analyze.SNARE: analyze.SNARE_LENGTH_S, analyze.HAT: analyze.HAT_LENGTH_S}
