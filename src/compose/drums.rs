@@ -201,11 +201,13 @@ impl DrumPart {
         }
     }
 
-    /// How far past the grid a kick on 16th `step` lands at the latest, in
-    /// seconds.
-    pub(super) fn latest_kick_s(&self, touch: &Touch, step: usize, beat_s: f32) -> f32 {
+    /// How far past the grid a kick on 16th `step` lands, in seconds.
+    pub(super) fn kick_late_s(&self, touch: &Touch, step: usize, beat_s: f32) -> Spread {
         let swing = self.kick_swing(touch.swing).late_s(step, beat_s);
-        swing + touch.kick_lag + KICK_JITTER.hi()
+        Spread {
+            base: swing + touch.kick_lag + KICK_JITTER.base,
+            ..KICK_JITTER
+        }
     }
 
     pub(super) fn groove(&self, rng: &mut NoiseStream) -> Groove {
