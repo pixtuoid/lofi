@@ -29,6 +29,10 @@ lead. A drum's fall reads no longer than the window `analyze.py` reads it in, so
 where a quartile is that window, a take that reads it too is no evidence
 either, and a gap there gives its side and not its size.
 
+House's `off-eighth` is no evidence: `analyze.py` hears a house kick after the
+click that starts it, and the beats, which follow the kicks, later still, so its
+tracks' straight off-beats read early.
+
 A row of two songs apart (`Apart`) reads every pair of a style's tracks, and
 every pair of our takes: a style whose songs vary as its playlist's do sits
 where the tracks' pairs do. The chords they are compared by are read with the
@@ -39,7 +43,9 @@ from our takes even where the two play the same: the reader takes many of the
 tracks' 7ths for triads and few of our takes' (LOFI-BIBLE R1).
 
 The judge's FAD reads a mono fold, so the side rows are the card's alone. That
-it reads harmony poorly is opinion, from #65's factor runs.
+it reads harmony poorly is opinion, from #65's factor runs. Every reference has
+been through Opus and no take has, and the codec leaves a little side of its own
+under 125 Hz: a take whose `side <125 dB` reads a little low is no evidence.
 """
 
 import json
@@ -232,7 +238,7 @@ LAYERS = [
         ("bass centroid Hz", BASS, path("centroid_hz")),
         ("bass overtones dB", BASS, path("overtone_db")),
         ("bass under 45 Hz %", BASS, path("shares", "20-45")),
-        ("bass 62-90 Hz %", BASS, path("shares", "62-90")),
+        ("bass 63.5-90 Hz %", BASS, path("shares", "63.5-90")),
         ("bass occupancy", BASS, path("occupancy")),
     ]),
     ("5 balance", [

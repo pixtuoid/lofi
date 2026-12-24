@@ -345,7 +345,7 @@ const WORDS: [&str; 13] = [
     // pair its first takes, `8th 57` or `16th 56.5`; the lead and the comps swing
     // by [`SWING_COMP`](super::SWING_COMP) whatever it says
     "swing",
-    // each an instrument of its style's pool
+    // each an instrument of its style
     "lead",
     "comp",
     "comp2",
@@ -494,8 +494,12 @@ impl<'t> Page<'t> {
             one_of("lead", says, pool.map(|&(on, _)| (on.name(), on)))
         });
         let comp = |says: &str| {
-            let pool = writing.comp.iter();
-            one_of("comp", says, pool.map(|&(p, _)| (p.instrument().name(), p)))
+            let parts = writing.every_comp();
+            one_of(
+                "comp",
+                says,
+                parts.map(|part| (part.instrument().name(), part)),
+            )
         };
         let first = self.word("comp", comp);
         let second = self.word_if_said("comp2", |says| {
@@ -1362,6 +1366,16 @@ bass 4-10 = 3
             assert_eq!(bar(n), bar(n % 2), "bar {}", n + 1);
         }
         assert_eq!(bar(11), [(0, Vec::new())]);
+    }
+
+    #[test]
+    fn one_hand_plays_either_guitar() {
+        let [electric, nylon] = ["guitar", "nylon"].map(|on| {
+            let song = read(&SONG.replace("comp guitar", &format!("comp {on}")));
+            song.strike(0).comps
+        });
+        assert_eq!(nylon[0].instrument, Instrument::Nylon);
+        assert_eq!(nylon[0].notes, electric[0].notes);
     }
 
     #[test]
