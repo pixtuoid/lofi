@@ -94,7 +94,7 @@ impl Lane {
 pub(crate) enum Instrument {
     /// An electric piano, its 2nd harmonic keyed to the velocity.
     EpVel,
-    /// Plucked-string lead ("nylon" family).
+    /// Plucked-string lead.
     Pluck,
     /// Plucked tine.
     Kalimba,
@@ -105,6 +105,8 @@ pub(crate) enum Instrument {
     Guitar,
     /// A piano's struck strings.
     Piano,
+    /// A nylon-string guitar, plucked by the fingers.
+    Nylon,
 }
 
 impl Instrument {
@@ -117,6 +119,7 @@ impl Instrument {
             Instrument::Vibraphone => "vibe",
             Instrument::Guitar => "guitar",
             Instrument::Piano => "piano",
+            Instrument::Nylon => "nylon",
         }
     }
 }
@@ -226,8 +229,8 @@ pub struct Score {
     pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    /// Its two comps, at each [`Chair`]'s index: the second on another of its
-    /// pool's instruments, with a part of its own. Where the pool holds one
+    /// Its two comps, at each [`Chair`]'s index: the second on another
+    /// instrument, with a part of its own. Where its style's pool holds one
     /// instrument the second is the first again, and where a written song
     /// names one, silent.
     pub(super) comps: [Comp; Chair::ALL.len()],
@@ -365,6 +368,8 @@ pub(crate) struct Writing {
     /// The parts its songs' comps draw from, each with its weight: a comp's
     /// part is written for the instrument it plays on.
     pub(crate) comp: &'static [(CompPart, u32)],
+    /// The parts only a written song's comp plays.
+    pub(crate) written_comp: &'static [CompPart],
     pub(crate) drums: DrumPart,
     pub(crate) bass: BassPart,
     /// The spread its songs' kits are drawn over.
@@ -376,6 +381,11 @@ impl Writing {
     /// The instrument each part of the comp's pool plays on, with its weight.
     pub(crate) fn comp_instruments(&self) -> impl Iterator<Item = (Instrument, u32)> {
         (self.comp.iter()).map(|&(part, weight)| (part.instrument(), weight))
+    }
+
+    /// Every part a comp of the style can play, drawn or written.
+    pub(crate) fn every_comp(&self) -> impl Iterator<Item = CompPart> {
+        (self.comp.iter().map(|&(part, _)| part)).chain(self.written_comp.iter().copied())
     }
 }
 
@@ -412,7 +422,7 @@ impl CompPart {
     pub(crate) const fn instrument(self) -> Instrument {
         match self {
             CompPart::Keys(keys) => keys.instrument,
-            CompPart::Guitar(_) => Instrument::Guitar,
+            CompPart::Guitar(guitar) => guitar.instrument,
             CompPart::Piano(_) => Instrument::Piano,
         }
     }
