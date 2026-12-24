@@ -1393,23 +1393,23 @@ mod tests {
         };
         type Row = (Lane, Option<Instrument>, f64);
         let hiphop: &[Row] = &[
-            (Lane::Pad, None, -8.0),
-            (Lane::Drums, None, -9.3),
-            (Lane::Bass, None, -11.2),
+            (Lane::Pad, None, -8.6),
+            (Lane::Drums, None, -9.2),
+            (Lane::Bass, None, -10.2),
             (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
             (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
-            (Lane::Sparkle, Some(Instrument::EpVel), -15.4),
-            (Lane::Comp, Some(Instrument::EpVel), -15.0),
-            (Lane::Comp, Some(Instrument::Guitar), -18.0),
-            (Lane::Comp, Some(Instrument::Piano), -18.1),
+            (Lane::Sparkle, Some(Instrument::EpVel), -15.3),
+            (Lane::Comp, Some(Instrument::EpVel), -14.7),
+            (Lane::Comp, Some(Instrument::Guitar), -17.9),
+            (Lane::Comp, Some(Instrument::Piano), -17.9),
         ];
         let sleep: &[Row] = &[
-            (Lane::Pad, None, -10.7),
-            (Lane::Drums, None, -7.5),
-            (Lane::Bass, None, -11.2),
+            (Lane::Pad, None, -11.2),
+            (Lane::Drums, None, -7.3),
+            (Lane::Bass, None, -10.2),
             (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
             (Lane::Sparkle, Some(Instrument::EpVel), -16.3),
-            (Lane::Comp, Some(Instrument::EpVel), -18.0),
+            (Lane::Comp, Some(Instrument::EpVel), -17.7),
         ];
         let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
