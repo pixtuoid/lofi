@@ -62,18 +62,20 @@ mod frozen;
 mod recipe;
 mod voices;
 mod whole;
+mod wow_flutter;
 
 pub(crate) use recipe::{Gains, PadTone, Part, Recipe, Sound, part};
 pub(crate) use voices::ChordTone;
 pub use whole::render_lane;
 pub(crate) use whole::{
     CRACKLE_POPS_PER_SEC, DRIVE, HEAD_BUMP_HZ, HEAD_BUMP_MIX, ROLLOFF_HZ, SIDECHAIN_ATTACK_S,
-    SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT, WARPS, crackle_pop, sidechain_gain,
+    SIDECHAIN_DB, SIDECHAIN_RELEASE_S, TILT_HZ, TILT_LIFT, crackle_pop, sidechain_gain,
     sidechained,
 };
 
 #[cfg(test)]
-pub(crate) use whole::WOW;
+pub(crate) use wow_flutter::FLUTTER_PEAK;
+pub(crate) use wow_flutter::WowFlutter;
 
 /// A level step a listener reads: under a dB is none (opinion).
 #[cfg(test)]

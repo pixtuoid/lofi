@@ -2,6 +2,7 @@
 
 use super::recipe::{Gains, PadTone, Part, Recipe, part};
 use super::voices::{chord, drum_hit};
+use super::wow_flutter::WowFlutter;
 use super::{NoteVoice, n_samples, place, samples_at};
 use crate::compose::kicks;
 use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score, Spread};
@@ -45,14 +46,6 @@ pub(super) fn crackle(secs: f32, rng: &mut NoiseStream) -> Vec<f32> {
     buf
 }
 
-/// Tape wow and flutter, `(rate_hz, pitch deviation)` pairs as
-/// [`warp_resample`](crate::dsp::warp_resample) takes them.
-pub(crate) const WARPS: [(f32, f32); 2] = [WOW, (8.0, 0.0006)];
-
-/// The slow, deep warp of [`WARPS`], named apart so what leans on it finds
-/// it by name, not by place.
-pub(crate) const WOW: (f32, f32) = (0.7, 0.0025);
-
 /// The tape drive of the pad, and of every lane whose
 /// [`Recipe`] keeps it.
 pub(crate) const DRIVE: f32 = 1.6;
@@ -69,7 +62,9 @@ pub(crate) const ROLLOFF_HZ: f32 = 6500.0;
 /// The lofi master chain, applied per MUSICAL stem: the crackle skips it, the
 /// record's own noise and not the music on it.
 fn lofi_post(buf: &[f32], drive: f32) -> Vec<f32> {
-    let warped = crate::dsp::warp_resample(buf, &WARPS);
+    // every whole lane on one tape, so a take's lanes bend together
+    let wow_flutter = WowFlutter::new(&mut NoiseStream::new(0));
+    let warped = crate::dsp::warp_resample(buf, |t| wow_flutter.lead_s(t));
     let t = drive.tanh();
     let sat: Vec<f32> = warped.iter().map(|&x| (x * drive).tanh() / t).collect();
     let bump = bandpass(&sat, HEAD_BUMP_HZ.0, HEAD_BUMP_HZ.1);
@@ -242,6 +237,7 @@ mod tests {
     use crate::dsp::{band_energy_share, centroid_hz};
     use crate::score;
     use crate::style::HIPHOP;
+    use crate::synth::SR;
     use crate::synth::voices::bass_note;
 
     #[test]
@@ -336,6 +332,33 @@ mod tests {
             centroid_hz(&sparkle),
             centroid_hz(&pad)
         );
+    }
+
+    /// Taken before the tape instead, `out` moves no voice by as much as
+    /// `a_voice_sounds_its_note_at_its_level` lets it.
+    #[test]
+    fn masters_out_gain_moves_the_level_alone() {
+        let play = |out| {
+            // loud enough to saturate
+            let tone = (0..n_samples(0.1))
+                .map(|i| (std::f32::consts::TAU * 440.0 * i as f32 / SR).sin())
+                .collect();
+            master(
+                tone,
+                1.0,
+                Gains {
+                    into_tape: 1.0,
+                    out,
+                },
+            )
+        };
+        for (got, unity) in play(3.0).iter().zip(play(1.0)) {
+            assert!(
+                (got - 3.0 * unity).abs() < 1e-5,
+                "{got} for {}",
+                3.0 * unity
+            );
+        }
     }
 
     #[test]
@@ -481,8 +504,10 @@ mod tests {
                     "{style:?}'s {lane:?} moved by {off} of its peak {}",
                     peak(&once)
                 );
+                // power, for the tape holds the drums' peaks down
+                let power = |b: &[f32]| b.iter().map(|v| v * v).sum::<f32>();
                 assert!(
-                    peak(&twice[clear..]) > 1.2 * peak(&once[clear..]),
+                    power(&twice[clear..]) > 1.5 * power(&once[clear..]),
                     "{style:?}'s {lane:?} plays its second half no louder struck twice"
                 );
             }
@@ -539,13 +564,13 @@ mod tests {
             (Lane::Comp, Some(Instrument::Piano), -18.1),
         ];
         let sleep: &[Row] = &[
-            (Lane::Pad, None, -6.7),
+            (Lane::Pad, None, -10.7),
             (Lane::Drums, None, -7.5),
             (Lane::Texture, None, -33.2),
             (Lane::Bass, None, -11.2),
-            (Lane::Sparkle, Some(Instrument::Vibraphone), -11.8),
-            (Lane::Sparkle, Some(Instrument::EpVel), -14.3),
-            (Lane::Comp, Some(Instrument::EpVel), -15.0),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
+            (Lane::Sparkle, Some(Instrument::EpVel), -16.3),
+            (Lane::Comp, Some(Instrument::EpVel), -18.0),
         ];
         let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {

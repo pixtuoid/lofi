@@ -145,8 +145,9 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   fade in *unmuted* while the UI says muted. Put mute/volume on an atomic flag the audio
   thread reads, separate from the frame channel.
 - **Empty-room-uncanny.** A truly silent "idle" state feels broken, but a full bed under
-  nothing feels wrong too. Keep the register (don't octave-drop), voice harmonically, sparse
-  EP notes, and let the pad carry the quiet — don't drop to pure silence.
+  nothing feels wrong too. Keep the register (don't octave-drop), voice harmonically, and play
+  the chords' rhythm softly under a sparse lead (LOFI-BIBLE R11) — neither the pad alone nor
+  pure silence.
 
 ---
 
@@ -183,6 +184,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums' part (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; its shares, chances and gains: `style.rs`'s `DrumPart`s |
 | the bass's part (figures, tones, pickups, register, velocity) | `compose::bass`' consts; its chances and lag: `style.rs`'s `BassPart`s |
+| the tape (drive, head bump, roll-off; wow and flutter) | `synth::whole`'s consts, a lane's own drive in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `synth::whole`'s `CRACKLE_POPS_PER_SEC` and `POP_*` consts |
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |

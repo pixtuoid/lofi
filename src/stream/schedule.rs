@@ -20,7 +20,9 @@ use crate::compose::{
 use crate::compose::{Lane, kicks};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
 use crate::style::{HIPHOP, SLEEP, Style};
-use crate::synth::{CRACKLE_POPS_PER_SEC, Part, bar_onset, crackle_pop, part, samples_at};
+use crate::synth::{
+    CRACKLE_POPS_PER_SEC, Part, WowFlutter, bar_onset, crackle_pop, part, samples_at,
+};
 
 /// How long before its bar line a bar latches the controls asked for: the
 /// composer's earliest anticipation, a downbeat hat's half of
@@ -486,8 +488,8 @@ struct Song {
     /// Each lane's gain into the mix, whose ramps all end within the song,
     /// so its tails ring on at the level it ended on.
     levels: [Ramp; LANES],
-    /// The daylight, the rain and the sweep the chains play under, and how
-    /// long rain takes to arrive, in frames.
+    /// The daylight, the rain, the sweep and the tape's wow and flutter the
+    /// chains play under, and how long rain takes to arrive, in frames.
     automation: Automation,
     rain_ramp: usize,
     plate_return: PlateReturn,
@@ -609,7 +611,13 @@ impl Song {
             .map(|(at, ..)| at)
             .collect();
         let level_ramp = samples_at(LEVEL_RAMP_BEATS * score.beat_s(), sr);
-        let automation = Automation::new(controls, sweep(&form, &window, level_ramp));
+        // the tape's wow draws after the cues and the crackle, so it moves none
+        // of their draws
+        let automation = Automation::new(
+            controls,
+            sweep(&form, &window, level_ramp),
+            WowFlutter::new(&mut noise),
+        );
         let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, &kicks, &automation, sr));
         let present = Lane::ALL.map(|lane| lane_gain(lane, controls.intensity) > 0.0);
         let levels = Lane::ALL
@@ -1182,6 +1190,23 @@ mod tests {
             .iter()
             .position(|&lane| lane == Lane::Drums)
             .expect("a drums lane")
+    }
+
+    /// Each song is on a tape of its own: at the same time into two songs of a
+    /// run, or of two runs, the head reads at two places.
+    #[test]
+    fn each_song_bends_by_a_wow_of_its_own() {
+        // opinion: a time inside every song
+        const T: f64 = 10.3;
+        let c = Controls::default();
+        let lags = [(5, 0), (5, 1), (6, 0)]
+            .map(|(seed, k)| plain_song(seed, k, c, SAMPLE_RATE).automation.lag_s(T));
+        for (i, a) in lags.iter().enumerate() {
+            assert!(
+                lags[i + 1..].iter().all(|b| a != b),
+                "two songs read alike: {lags:?}"
+            );
+        }
     }
 
     #[test]
@@ -2035,56 +2060,51 @@ mod tests {
     }
 
     /// What lofi's tools take for a lane and its plate return at unity is the
-    /// song's own: each lane as the song plays it, and their returns at their
-    /// sends summing to the song's plate, the drums sounding or absent, as
-    /// the tools' tiers play them.
+    /// song's own, in the room the tools read it in: each lane as the song plays
+    /// it, and their returns at their sends summing to the song's plate.
     #[test]
     fn the_wet_lanes_returns_at_their_sends_sum_to_the_songs_plate() {
         let sr = SAMPLE_RATE;
-        let [empty, moderate, _] = TIER_INTENSITIES;
-        assert!(lane_gain(Lane::Drums, empty) == 0.0 && lane_gain(Lane::Drums, moderate) > 0.0);
-        for intensity in [empty, moderate] {
-            let c = Controls::default().with_intensity(intensity);
-            for seed in 0..4 {
-                let mut song = Song::new(seed, 0, c, sr);
-                let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
-                let (mut lanes, mut plate): ([Vec<f64>; LANES], Vec<f64>) = Default::default();
-                let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
-                while song.played < to {
-                    let n = BLOCK.min(to - song.played);
-                    buses.reset(n);
-                    song.play(&mut buses, &mut scratch, n);
-                    for (all, step) in lanes.iter_mut().zip(&buses.sums) {
-                        all.extend_from_slice(step);
-                    }
-                    plate.extend_from_slice(&buses.plates);
+        let c = Controls::default().with_intensity(TIER_INTENSITIES[0]);
+        for seed in 0..4 {
+            let mut song = Song::new(seed, 0, c, sr);
+            let to = (2 * samples_at(song.score.phrase_secs(), sr)).min(song.window.len);
+            let (mut lanes, mut plate): ([Vec<f64>; LANES], Vec<f64>) = Default::default();
+            let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
+            while song.played < to {
+                let n = BLOCK.min(to - song.played);
+                buses.reset(n);
+                song.play(&mut buses, &mut scratch, n);
+                for (all, step) in lanes.iter_mut().zip(&buses.sums) {
+                    all.extend_from_slice(step);
                 }
-                let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
-                assert!(peak > 0.0, "seed {seed}: a plate that sounds");
-                let mut summed = vec![0.0; to];
-                for lane in Lane::ALL {
-                    let Some(send) = plate::send(lane) else {
-                        continue;
-                    };
-                    let (dry, wet) = lane_and_return(seed, 0, c, lane, to);
-                    let played: Vec<f32> = lanes[index(lane)].iter().map(|&x| x as f32).collect();
-                    assert_eq!(
-                        dry,
-                        played,
-                        "seed {seed}: {} as the song plays it",
-                        lane.name()
-                    );
-                    for (sum, x) in summed.iter_mut().zip(wet) {
-                        *sum += send * f64::from(x);
-                    }
+                plate.extend_from_slice(&buses.plates);
+            }
+            let peak = plate.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+            assert!(peak > 0.0, "seed {seed}: a plate that sounds");
+            let mut summed = vec![0.0; to];
+            for lane in Lane::ALL {
+                let Some(send) = plate::send(lane) else {
+                    continue;
+                };
+                let (dry, wet) = lane_and_return(seed, 0, c, lane, to);
+                let played: Vec<f32> = lanes[index(lane)].iter().map(|&x| x as f32).collect();
+                assert_eq!(
+                    dry,
+                    played,
+                    "seed {seed}: {} as the song plays it",
+                    lane.name()
+                );
+                for (sum, x) in summed.iter_mut().zip(wet) {
+                    *sum += send * f64::from(x);
                 }
-                // each return the tools hear is rounded to f32
-                for (n, (s, t)) in plate.iter().zip(&summed).enumerate() {
-                    assert!(
-                        (s - t).abs() < 1e-5 * peak,
-                        "intensity {intensity}, seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
-                    );
-                }
+            }
+            // each return the tools hear is rounded to f32
+            for (n, (s, t)) in plate.iter().zip(&summed).enumerate() {
+                assert!(
+                    (s - t).abs() < 1e-5 * peak,
+                    "seed {seed}, frame {n}: the song's plate {s}, the returns' {t}"
+                );
             }
         }
     }
@@ -2420,7 +2440,8 @@ mod tests {
             ring.take(&mut pop);
             pops.append(&mut pop);
         }
-        let automation = Automation::new(Controls::default(), None);
+        let wow_flutter = WowFlutter::new(&mut NoiseStream::new(0));
+        let automation = Automation::new(Controls::default(), None, wow_flutter);
         let score = compose(&HIPHOP, 0);
         let mut chain = Chain::new(&score, Lane::Texture, &[], &automation, sr);
         chain.process(&mut pops, 0, &automation, false, &mut Vec::new());

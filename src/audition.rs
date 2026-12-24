@@ -7,9 +7,9 @@ use std::ops::Range;
 
 mod loudness;
 
-#[cfg(test)]
-pub(crate) use loudness::loudest_lufs;
 pub use loudness::{channels, fold, gated_lufs, mono_lufs};
+#[cfg(test)]
+pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
@@ -170,19 +170,22 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     (re, im)
 }
 
-/// How far under each wet lane its plate return at unity reads on the fold, in
-/// LU, a reading each of `PLATE_SEEDS` in each of [`STYLES`], at the lane's
-/// intensity in `PLATE_TIERS`: what the plate's sends are set from.
-pub fn returns_under() -> [(Lane, Vec<f64>); PLATE_TIERS.len()] {
-    PLATE_TIERS.map(|(lane, intensity)| {
+/// How far each wet lane's plate return at unity reads under the lane on the
+/// fold, in LU: a reading for each of `PLATE_SEEDS` in each of [`STYLES`],
+/// which the plate's sends are set from. They are read in the empty room,
+/// where a form rests none of them and no kick dips one.
+pub fn returns_under() -> Vec<(Lane, Vec<f64>)> {
+    let sent = (Lane::ALL.into_iter()).filter(|&lane| plate_wet(lane).is_some());
+    sent.map(|lane| {
         let read = STYLES.into_iter().flat_map(|(_, daylight)| {
             let controls = Controls::default()
                 .with_daylight(daylight)
-                .with_intensity(intensity);
+                .with_intensity(TIER_INTENSITIES[0]);
             PLATE_SEEDS.map(move |seed| return_under(seed, controls, lane))
         });
         (lane, read.collect())
     })
+    .collect()
 }
 
 /// How far under `lane` its plate return at unity reads, as `seed`'s first
@@ -217,15 +220,6 @@ pub const LUFS_SEEDS: Range<u64> = 0..24;
 /// The seeds the plate's sends were measured over, each seed's first song.
 const PLATE_SEEDS: Range<u64> = 0..6;
 
-/// Each wet lane and the intensity its return is read at: the pad and comp at
-/// pixtuoid's Moderate, and the lead at its Empty, where the comp and drums
-/// rest.
-const PLATE_TIERS: [(Lane, f32); 3] = [
-    (Lane::Pad, TIER_INTENSITIES[1]),
-    (Lane::Comp, TIER_INTENSITIES[1]),
-    (Lane::Sparkle, TIER_INTENSITIES[0]),
-];
-
 /// How much the whole-lane mix's gated loudness varied across
 /// [`LUFS_SEEDS`], as [`lufs_sd`] reads it, at an intensity and a daylight:
 /// `(intensity, daylight, LU)`. A `Performance`'s phrase, unarranged, varies
@@ -234,8 +228,8 @@ const PLATE_TIERS: [(Lane, f32); 3] = [
 /// for a rise the stream's songs don't share, which would only loosen their
 /// bound.
 pub const WHOLE_LANE_LUFS_SD: [(f32, f32, f64); 2] = [
-    (TIER_INTENSITIES[1], 1.0, 0.4401),
-    (TIER_INTENSITIES[1], 0.0, 0.3090),
+    (TIER_INTENSITIES[1], 1.0, 0.4536),
+    (TIER_INTENSITIES[1], 0.0, 0.2768),
 ];
 
 /// The most `songs` songs' loudness may vary against `reference`, a row of
@@ -261,6 +255,7 @@ pub fn lufs_sd(lufs: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dsp::bandpass;
     use crate::stream::plate;
     use crate::synth::AUDIBLE_STEP_DB;
 
@@ -357,6 +352,49 @@ mod tests {
         assert_eq!(stems.plate()[late], heard(2.0));
     }
 
+    /// A note of sleep's comp or lead seldom lifts the whole of its mix, as the
+    /// owner heard one do: what covers a note is the rest of the mix, so another
+    /// lane turned down brings it out as surely as its own turned up.
+    #[test]
+    fn sleeps_notes_seldom_lift_its_mix() {
+        const SONGS: u64 = 3;
+        const BODY_S: usize = 60;
+        // what counts as lifted, in LU: by the note's lane, and over the song's
+        // median (opinion)
+        const LIFTED_LU: f64 = 3.0;
+        // the most blocks that may be lifted, as a share: under what the mix
+        // reads with the pad set back without the comp, the lead or both (the PR
+        // that added this holds the readings)
+        const MOST: f64 = 0.001;
+        // with the bass's fundamentals in, the comp turned back up would pass
+        let level = |x: &[f32]| momentary_lufs(&bandpass(x, 100.0, 20_000.0));
+        let night = Controls::default().with_daylight(0.0);
+        let (mut lifted, mut blocks) = (0, 0);
+        for controls in TIER_INTENSITIES.map(|intensity| night.with_intensity(intensity)) {
+            for seed in 0..SONGS {
+                let body = bar_frames(seed, 0, controls)[song_form(seed, 0, controls).intro()];
+                let mut out = vec![Frame::default(); body + BODY_S * SAMPLE_RATE as usize];
+                let mut stems = Stems::default();
+                stems.render(&mut Performance::new(seed, controls), &mut out);
+                let mix = fold(&out[body..]);
+                let mix_level = level(&mix);
+                let over = median(mix_level.clone()) + LIFTED_LU;
+                blocks += mix_level.len();
+                for lane in [Lane::Comp, Lane::Sparkle] {
+                    let stem = &stems.lanes()[lane as usize][body..];
+                    let rest: Vec<f32> = mix.iter().zip(stem).map(|(m, x)| m - x).collect();
+                    lifted += (mix_level.iter().zip(level(&rest)))
+                        .filter(|&(&all, others)| all >= over && all - others >= LIFTED_LU)
+                        .count();
+                }
+            }
+        }
+        assert!(
+            lifted as f64 <= MOST * blocks as f64,
+            "a note lifts sleep's mix in {lifted} of {blocks} blocks: a lane turned up, or one that covers it turned down"
+        );
+    }
+
     #[test]
     #[should_panic(expected = "rendered frames these stems didn't")]
     fn stems_refuse_a_performance_already_playing() {
@@ -376,12 +414,13 @@ mod tests {
     /// alone, or a lane's writing moved under it, leaves that depth.
     #[test]
     fn every_wet_lanes_return_reads_its_target_under_its_lane() {
+        let returns = returns_under();
         assert_eq!(
-            Lane::ALL.map(|lane| plate_wet(lane).is_some()),
-            Lane::ALL.map(|lane| PLATE_TIERS.iter().any(|&(wet, _)| wet == lane)),
-            "a lane sends that no reading set, or a wet one is dry"
+            returns.iter().map(|&(lane, _)| lane).collect::<Vec<_>>(),
+            [Lane::Pad, Lane::Sparkle, Lane::Comp],
+            "a wet lane is dry, or a dry one wet"
         );
-        for (lane, gaps) in returns_under() {
+        for (lane, gaps) in returns {
             let (_, under) = plate_wet(lane).expect("a wet lane sends");
             // the gain a song's lane goes in at, not `wet`'s dB behind it
             let send = 20.0 * plate::send(lane).expect("a wet lane sends").log10();
