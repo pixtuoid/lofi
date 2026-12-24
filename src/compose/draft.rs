@@ -5,9 +5,7 @@ use super::drums::Groove;
 use super::form::{arrange, runs};
 use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
-use super::{
-    Chair, Drawn, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR, Stage,
-};
+use super::{Chair, Drawn, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR};
 use crate::style::Style;
 
 /// `seed`'s song in `style` as a file with its notes yet to be written, in the
@@ -16,7 +14,7 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
     let writing = &style.writing;
     let song = Drawn::of(style, seed);
     let form = arrange(seed, &writing.form);
-    let groove = (writing.drums).groove(&mut Stage::Drums.stream(seed));
+    let (groove, _) = (writing.drums).groove(seed);
 
     let (harmony, home) = (&song.harmony, song.harmony.tonic_pc);
     let drawn = KeyNote {
@@ -259,7 +257,7 @@ mod tests {
                 let drawn = Drawn::of(style, seed);
                 let harmony = &drawn.harmony;
                 let form = arrange(seed, &style.writing.form);
-                let groove = style.writing.drums.groove(&mut Stage::Drums.stream(seed));
+                let (groove, _) = style.writing.drums.groove(seed);
                 assert_eq!((song.bpm, song.key.tonic_pc), (drawn.bpm, harmony.tonic_pc));
                 let home = |chord: &Chord| chord.root_pc == harmony.tonic_pc;
                 let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));
