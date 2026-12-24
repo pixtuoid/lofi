@@ -1756,14 +1756,7 @@ mod tests {
     #[test]
     fn the_lowest_note_dies_away_on_every_instrument() {
         const HELD_S: f32 = 4.0;
-        for on in [
-            Instrument::EpVel,
-            Instrument::Pluck,
-            Instrument::Kalimba,
-            Instrument::Vibraphone,
-            Instrument::Guitar,
-            Instrument::Piano,
-        ] {
+        for on in drawn_instruments() {
             let note = on.voice()(0, HELD_S, 0.8, SAMPLE_RATE);
             let second = SAMPLE_RATE as usize;
             let (first, last) = (&note[..second], &note[note.len() - second..]);
