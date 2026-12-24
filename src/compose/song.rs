@@ -235,9 +235,9 @@ const WORDS: [&str; 13] = [
     "key",
     // beats a minute
     "tempo",
-    // the drums': `none`, or the note whose pairs swing and the percent of a
-    // pair its first takes, `8th 57` or `16th 56.5`; the lead and the comps swing
-    // by [`SWING_COMP`](super::SWING_COMP) whatever it says
+    // `none`, or the note whose pairs swing and the percent of a pair its first
+    // takes, `8th 57` or `16th 56.5`: the hats', and that of each part whose
+    // [`PartSwing`](super::PartSwing) is its song's
     "swing",
     // each an instrument of its style
     "lead",
@@ -576,15 +576,23 @@ impl<'t> Page<'t> {
     /// when the style is fitted again.
     fn basses_with_no_time(&mut self, style: &Style, touch: &Touch, beat_s: f32) {
         let (drums, lag) = (&style.playing.drums, style.playing.bass_lag);
+        let swing = style.playing.bass_swing.within(touch.swing);
         let (chords, kicks) = (self.chords(), self.strokes(WrittenPart::Kick));
         let kicks: BTreeSet<usize> = kicks.map(|kick| kick.step).collect();
         // how far past the grid a bass note sounds, as `bass::onset` plays it
         let late_s = |step: usize| {
-            let kick = (kicks.contains(&step)).then(|| drums.kick_late_s(touch, step, beat_s));
-            kick.map_or(lag, |kick| Spread {
-                base: kick.base + lag.base,
-                span: kick.span + lag.span,
-            })
+            let under = if kicks.contains(&step) {
+                drums.kick_late_s(touch, step, beat_s)
+            } else {
+                Spread {
+                    base: swing.late_s(step, beat_s),
+                    span: 0.0,
+                }
+            };
+            Spread {
+                base: under.base + lag.base,
+                span: under.span + lag.span,
+            }
         };
         let basses: Vec<WrittenStroke> = self.strokes(WrittenPart::Bass).collect();
         for (i, WrittenStroke { step, held, .. }) in basses.iter().enumerate() {

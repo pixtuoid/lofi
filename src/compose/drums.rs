@@ -9,16 +9,16 @@
 use std::collections::BTreeMap;
 
 use super::{
-    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Swing, chance, kicks, kind,
+    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, PartSwing, SIXTEENTH_BEATS,
+    SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Swing, chance,
+    kicks, kind,
 };
 use crate::dsp::NoiseStream;
 
-/// How a style's drums are struck: its hats in their song's swing and its snare
-/// straight.
+/// How a style's drums are struck, its hats in their song's swing.
 pub(crate) struct DrumPart {
-    /// Whether the kick swings with the hats or stays straight.
-    pub(crate) kick_swings: bool,
+    pub(crate) kick_swing: PartSwing,
+    pub(crate) snare_swing: PartSwing,
     /// The gain of a kick on the downbeat, and of any other: the accent is
     /// opinion, where a track's kicks all keep one level.
     pub(crate) downbeat_gain: f32,
@@ -168,11 +168,11 @@ impl DrumPart {
                 } else {
                     self.kick_gain
                 };
-                let at = self.kick_swing(touch.swing).at(step, beat_s) + touch.kick_lag;
+                let at = self.kick_swing.within(touch.swing).at(step, beat_s) + touch.kick_lag;
                 (at, KICK_JITTER, gain)
             }
             DrumKind::Snare => (
-                Swing::Straight.at(step, beat_s),
+                self.snare_swing.within(touch.swing).at(step, beat_s),
                 SNARE_JITTER,
                 self.snare_gain,
             ),
@@ -194,18 +194,9 @@ impl DrumPart {
         }
     }
 
-    /// The kicks' swing in a song whose hats keep `swing`.
-    fn kick_swing(&self, swing: Swing) -> Swing {
-        if self.kick_swings {
-            swing
-        } else {
-            Swing::Straight
-        }
-    }
-
     /// How far past the grid a kick on 16th `step` lands, in seconds.
     pub(super) fn kick_late_s(&self, touch: &Touch, step: usize, beat_s: f32) -> Spread {
-        let swing = self.kick_swing(touch.swing).late_s(step, beat_s);
+        let swing = self.kick_swing.within(touch.swing).late_s(step, beat_s);
         Spread {
             base: swing + touch.kick_lag + KICK_JITTER.base,
             ..KICK_JITTER
@@ -315,12 +306,12 @@ impl Groove {
 #[cfg(test)]
 mod tests {
     use super::super::{
-        BEATS_PER_BAR, Drawn, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, STATEMENT_BARS, Stage,
-        Swing,
+        BEATS_PER_BAR, Drawn, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, PartSwing,
+        STATEMENT_BARS, Stage, Swing,
     };
     use super::{
-        BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTH_BEATS,
-        SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, SWUNG, Touch, kicks_by_step,
+        BACKBEAT, DrumPart, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTH_BEATS,
+        SIXTEENTHS_PER_BAR, SNARE_JITTER, STEPS_PER_BEAT, SWUNG, Touch, kicks_by_step,
     };
     use crate::dsp::NoiseStream;
     use crate::style::{HIPHOP, SLEEP, STYLES, Style};
@@ -939,6 +930,41 @@ mod tests {
                     let hit = part.strike(rng, &touch, kick, step, (bar_at, 1.0), beat_s);
                     let past = hit.at - on_grid;
                     assert!(late.contains(&past), "{style:?} on {step}: {past} s past");
+                }
+            }
+        }
+    }
+
+    /// A soft snare between the beats lands with a swung hat on its 16th, or
+    /// stays straight under it.
+    #[test]
+    fn a_snare_swings_with_the_hats_where_its_style_says() {
+        const ROUNDING_S: f32 = 1e-6;
+        let beat_s = 0.75;
+        let straight = PartSwing::Own(Swing::Straight);
+        for swing in [Swing::Eighths(0.6), Swing::Sixteenths(0.6)] {
+            let touch = Touch {
+                hats_over_snare: [1.0; 2],
+                swing,
+                kick_lag: 0.0,
+            };
+            for (snare_swing, falls) in [(PartSwing::Songs, swing), (straight, Swing::Straight)] {
+                let part = DrumPart {
+                    kick_swing: straight,
+                    snare_swing,
+                    downbeat_gain: 1.0,
+                    kick_gain: 1.0,
+                    snare_gain: 1.0,
+                };
+                for step in 1..SIXTEENTHS_PER_BAR {
+                    let rng = &mut NoiseStream::new(step as u64);
+                    let hit = part.strike(rng, &touch, DrumKind::Snare, step, (0.0, 1.0), beat_s);
+                    let off = hit.at - falls.at(step, beat_s);
+                    assert!(
+                        (SNARE_JITTER.base - ROUNDING_S..=SNARE_JITTER.hi() + ROUNDING_S)
+                            .contains(&off),
+                        "{swing:?}, to fall by {falls:?}: on {step}, {off} s off"
+                    );
                 }
             }
         }

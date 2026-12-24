@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 
 use super::drums::kicks_by_step;
 use super::{
-    BEATS_PER_BAR, GEN_LOOP_BARS, Hit, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STEPS_PER_EIGHTH, Span, Spread, VOICING_FLOOR, in_octave_from, kind,
+    BEATS_PER_BAR, GEN_LOOP_BARS, Hit, Note, OCTAVE, SIXTEENTHS_PER_BAR, STEPS_PER_EIGHTH, Span,
+    Spread, Swing, VOICING_FLOOR, in_octave_from, kind,
 };
 use crate::dsp::NoiseStream;
 
@@ -94,26 +94,28 @@ impl BassFigure {
 }
 
 /// When a bass note written on the sixteenth `step` sounds: `lag` behind the one
-/// of `kicks` there, or behind the grid, which without a kick stays straight,
-/// however the kicks swing (LOFI-BIBLE §3).
+/// of `kicks` there, or without one behind the sixteenth as `swing` has it.
 pub(super) fn onset(
     lag: Spread,
     rng: &mut NoiseStream,
     step: usize,
     kicks: &BTreeMap<usize, f32>,
+    swing: Swing,
     beat_s: f32,
 ) -> f32 {
-    let on_grid = step as f32 * (SIXTEENTH_BEATS * beat_s);
-    lag.after(kicks.get(&step).copied().unwrap_or(on_grid), rng)
+    let struck = kicks.get(&step).copied();
+    lag.after(struck.unwrap_or_else(|| swing.at(step, beat_s)), rng)
 }
 
 impl BassChances {
-    /// The part over the loop, its kicks those of `drums`, each note `lag` late.
+    /// The part over the loop, its kicks those of `drums`, each note `lag` late,
+    /// one with no kick in `swing`.
     pub(super) fn write(
         &self,
         rng: &mut NoiseStream,
         spans: &[Span],
         drums: &[Hit],
+        swing: Swing,
         lag: Spread,
         beat_s: f32,
     ) -> Vec<Note> {
@@ -157,7 +159,7 @@ impl BassChances {
         }
         let mut notes: Vec<Note> = Vec::with_capacity(line.len());
         for (step, midi) in line {
-            let at = onset(lag, rng, step, &kicks, beat_s);
+            let at = onset(lag, rng, step, &kicks, swing, beat_s);
             if let Some(last) = notes.last_mut() {
                 last.dur = at - last.at;
             }
@@ -178,7 +180,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::super::tests::{BAND_SIGMAS, SHARE_SEEDS, composer, sleeps, songs};
-    use super::super::{Chord, DrumKind, Harmony, Score, struck_on};
+    use super::super::{Chord, DrumKind, Harmony, SIXTEENTH_BEATS, Score, struck_on};
     use super::*;
     use crate::style::SLEEP;
 
@@ -202,6 +204,7 @@ mod tests {
             &mut NoiseStream::new(seed),
             &h.spans,
             &s.drums,
+            Swing::Straight,
             lag,
             s.beat_s(),
         );
@@ -469,6 +472,25 @@ mod tests {
         (later.clone())
             .flat_map(move |a| later.clone().map(move |b| (a, b)))
             .filter(|(a, b)| a != b)
+    }
+
+    /// Without a kick to follow a bass note falls where its part's swing has its
+    /// 16th, and with one the swing moves nothing.
+    #[test]
+    fn a_bass_note_with_no_kick_falls_as_its_part_swings() {
+        let (beat_s, swing) = (0.5, Swing::Sixteenths(0.6));
+        let late = Spread::between(0.02, 0.02);
+        let kicks = BTreeMap::from([(3, 0.4)]);
+        let at = |step, swing| {
+            let rng = &mut NoiseStream::new(1);
+            onset(late, rng, step, &kicks, swing, beat_s)
+        };
+        // half a beat's pair of 16ths, whose first takes three fifths
+        for (step, on) in [(5, 0.65), (6, 0.75), (7, 0.9), (3, 0.4)] {
+            let past = at(step, swing) - on;
+            assert!((past - late.base).abs() < ROUNDING_S, "on {step}: {past} s");
+        }
+        assert_eq!(at(3, swing), at(3, Swing::Straight));
     }
 
     /// A bass that kept its own time would lead a late kick, and one whose notes

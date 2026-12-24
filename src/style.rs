@@ -8,7 +8,7 @@ use std::fmt;
 use crate::compose::{
     BassChances, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
     HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
-    PHRASE_BARS, Playing, Spread, Writing,
+    PHRASE_BARS, PartSwing, Playing, Spread, Swing, Writing,
 };
 use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
@@ -79,6 +79,13 @@ const COMP: Recipe = Recipe {
     },
 };
 
+/// The median of hiphop's tracks' comps, apart from the drums', since over those
+/// tracks the two show no link, and sleep's are too few to tell (LOFI-BIBLE §2).
+const HANDS_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
+
+/// The tracks' basses show no link to the swing their kicks keep (LOFI-BIBLE §3).
+const BASS_SWING: PartSwing = PartSwing::Own(Swing::Straight);
+
 /// Hiphop's comps' velocities, which the guitar's string and cabinet and the
 /// piano's hammer were fitted at.
 const HIPHOP_COMP: Spread = Spread {
@@ -139,12 +146,15 @@ pub(crate) static HIPHOP: Style = Style {
             velocity: HIPHOP_COMP,
             dur: None,
         }],
+        hands_swing: HANDS_SWING,
         drums: DrumPart {
-            kick_swings: true,
+            kick_swing: PartSwing::Songs,
+            snare_swing: PartSwing::Own(Swing::Straight),
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
         },
+        bass_swing: BASS_SWING,
         bass_lag: Spread::between(0.035, 0.05),
     },
     writing: Writing {
@@ -298,13 +308,16 @@ pub(crate) static SLEEP: Style = Style {
             1,
         )],
         written_comp: &[],
+        hands_swing: HANDS_SWING,
         drums: DrumPart {
-            kick_swings: false,
+            kick_swing: PartSwing::Own(Swing::Straight),
+            snare_swing: PartSwing::Own(Swing::Straight),
             // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
             downbeat_gain: 0.5,
             kick_gain: 0.38,
             snare_gain: 0.43,
         },
+        bass_swing: BASS_SWING,
         bass_lag: Spread::between(0.05, 0.07),
     },
     writing: Writing {
