@@ -179,6 +179,11 @@ fn distinct(names: Vec<String>) -> anyhow::Result<Vec<String>> {
 /// and a clipped take would be a different take. Also returns how many dB under
 /// `target` that leaves it, if it does.
 fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
+    let peak = take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
+    // no gain lifts silence
+    if peak == 0.0 {
+        return (take, None);
+    }
     let [left, right] = channels(&take);
     let lufs_at = |gain: f64| {
         let scaled =
@@ -195,7 +200,6 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
         }
         to_target *= gain_of_db(target - lufs);
     }
-    let peak = take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
     let gain = (to_target as f32).min(peak.recip());
     for v in take.iter_mut().flatten() {
         *v *= gain;
@@ -374,6 +378,13 @@ mod tests {
             short > 1.0 && short_db.is_some_and(|db| (short - db).abs() < 0.1),
             "{short} dB short, said to be {short_db:?}"
         );
+    }
+
+    /// A written song may leave the lane soloed out.
+    #[test]
+    fn a_silent_take_stays_silent() {
+        let silent = vec![[0.0; 2]; SAMPLE_RATE as usize];
+        assert_eq!(levelled(silent.clone(), TARGET_LUFS), (silent, None));
     }
 
     #[test]

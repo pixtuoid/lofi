@@ -17,7 +17,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::Range;
-use std::str::FromStr;
 
 use super::drums::Touch;
 use super::form::Form;
@@ -432,6 +431,7 @@ impl<'t> Page<'t> {
         let (bars, first, touch, bpm) = (bars?, first?, touch?, bpm?);
         self.misfits(first, second, bars);
         self.basses_with_no_time(style, &touch, 60.0 / bpm);
+        self.comps_with_no_time([first, second.unwrap_or(first)], 60.0 / bpm);
         if !self.faults.is_empty() {
             return None;
         }
@@ -554,6 +554,34 @@ impl<'t> Page<'t> {
         }
     }
 
+    /// Finds each comp's stroke whose last note may start past its chord's end,
+    /// where it doesn't sound, or sounds in a bar the other comp plays.
+    fn comps_with_no_time(&mut self, parts: [CompPart; 2], beat_s: f32) {
+        let chords = self.chords();
+        for (comp, part) in [WrittenPart::Comp, WrittenPart::Comp2]
+            .into_iter()
+            .zip(parts)
+        {
+            let strokes: Vec<WrittenStroke> = self.strokes(comp).collect();
+            for stroke in strokes {
+                let step = stroke.step;
+                let Some(chord) = chords.iter().find(|chord| chord.steps.contains(&step)) else {
+                    continue;
+                };
+                let left = (chord.steps.end - step) as f32 * SIXTEENTH_BEATS * beat_s;
+                if part.late_s(&stroke, beat_s) >= left {
+                    let (bar, on) = (step / SIXTEENTHS_PER_BAR + 1, step % SIXTEENTHS_PER_BAR);
+                    let (line, _) = self.bars[&(comp, bar)];
+                    let comp = comp.name();
+                    self.fault(
+                        line,
+                        format!("the {comp} on {on} may start past its chord's end"),
+                    );
+                }
+            }
+        }
+    }
+
     /// Finds each bass note that may start past its own end, and not sound, as
     /// one on a late kick can. The bass's lag is its style's, so this limit moves
     /// when the style is fitted again.
@@ -610,9 +638,17 @@ fn one_of<T>(
     Err(format!("no such {what}: {name} ({})", names.join(", ")))
 }
 
-fn number<T: FromStr>(says: &str) -> Result<T, String> {
-    says.parse()
-        .map_err(|_| format!("not a whole number: {says}"))
+/// A whole number a file says, small enough that no sum or product of two
+/// overflows.
+fn number<T: From<u16>>(says: &str) -> Result<T, String> {
+    (says.parse().map(u16::into))
+        .map_err(|_| format!("not a whole number up to {}: {says}", u16::MAX))
+}
+
+/// The first word of `says`, and the rest.
+fn first_word(says: &str) -> (&str, &str) {
+    let (first, rest) = says.split_once(char::is_whitespace).unwrap_or((says, ""));
+    (first, rest.trim_start())
 }
 
 const HUNDREDTHS: f32 = 100.0;
@@ -620,7 +656,7 @@ const MS_PER_S: f32 = 1000.0;
 
 /// What `says` counts, `per` of them to the unit.
 fn count(says: &str, per: f32) -> Result<f32, String> {
-    Ok(f32::from(number::<u16>(says)?) / per)
+    Ok(number::<f32>(says)? / per)
 }
 
 /// [`count`], of a number something is divided by.
@@ -633,7 +669,7 @@ fn over_zero(says: &str, per: f32) -> Result<f32, String> {
 
 /// `none`, `8th PERCENT` or `16th PERCENT`.
 fn swing(says: &str) -> Result<Swing, String> {
-    let (note, percent) = says.split_once(' ').unwrap_or((says, ""));
+    let (note, percent) = first_word(says);
     let swung = match note {
         "none" if percent.is_empty() => return Ok(Swing::Straight),
         "8th" => Swing::Eighths,
@@ -665,8 +701,8 @@ fn sixteenth(says: &str) -> Result<usize, String> {
 
 /// `NOTE major`, or `NOTE minor`: its tonic's pitch class.
 fn key(says: &str) -> Result<u8, String> {
-    match says.split_once(' ') {
-        Some((tonic, "major" | "minor")) => pitch_class(tonic)
+    match first_word(says) {
+        (tonic, "major" | "minor") => pitch_class(tonic)
             .filter(|(_, rest)| rest.is_empty())
             .map(|(pc, _)| pc.rem_euclid(i16::from(OCTAVE)) as u8)
             .ok_or_else(|| format!("no such note: {tonic}")),
@@ -706,7 +742,7 @@ fn kit(says: &str) -> Result<Kit, String> {
 
 /// `BARS`, `BARS fade` or `BARS filter`: an intro or an outro.
 fn end(says: &str) -> Result<(usize, Option<Edge>), String> {
-    let (bars, edge) = says.split_once(' ').unwrap_or((says, ""));
+    let (bars, edge) = first_word(says);
     let edge = match edge {
         "" => None,
         "fade" => Some(Edge::Fade),
@@ -764,7 +800,8 @@ fn notes<'t>(names: impl Iterator<Item = &'t str>) -> Result<Vec<u8>, String> {
     Ok(notes)
 }
 
-/// What a chord's name says after its root.
+/// What a chord's name says after its root, of the chords `harmony` draws: one
+/// it doesn't is as likely misspelt.
 const QUALITIES: [&str; 5] = ["", "m", "7", "maj7", "m7"];
 
 /// `STEP NAME NOTES`: a chord from its 16th on, with the notes the pad holds,
@@ -808,7 +845,7 @@ fn stroke(text: &str) -> Result<WrittenStroke, String> {
         "++" => 2,
         _ => return Err(not_one()),
     };
-    let held = match held.map(str::parse) {
+    let held = match held.map(number) {
         None => None,
         Some(Ok(held)) if held > 0 => Some(held),
         Some(_) => return Err(not_one()),
@@ -1035,6 +1072,52 @@ bass 4-10 = 3
         }
     }
 
+    #[test]
+    fn a_header_reads_however_its_words_are_spaced() {
+        let spaced = (SONG.replace("F# minor", "F#  minor"))
+            .replace("8th 55", "8th\t55")
+            .replace("2 filter", "2   filter");
+        assert_eq!(format!("{:?}", read(&spaced)), format!("{:?}", read(SONG)));
+    }
+
+    #[test]
+    fn a_comps_every_note_starts_under_its_chord() {
+        for (from, to, on, latest, refused, lines) in [
+            // a piano's four keys roll 60 ms at the most, and a hand lags 30
+            (
+                "12+ A3 C#4",
+                "15 A3 C#4 E4 A4",
+                "comp2 on 15",
+                161,
+                162,
+                [38, 39],
+            ),
+            // a strum's gaps are the beat's, and its chord ends on 8
+            (
+                "comp 1: 0>:9 F#2 C#3 A3 | 0:4 C#4",
+                "comp 1: 7<:9 F#2 C#3 F#3 A3 C#4",
+                "comp on 7",
+                308,
+                310,
+                [35, 37],
+            ),
+        ] {
+            let at = |tempo: u32| {
+                (SONG.replace("tempo 80", &format!("tempo {tempo}"))).replace(from, to)
+            };
+            let song = read(&at(latest));
+            for seed in 0..64 {
+                let comps = song.strike(seed).comps;
+                let mut notes = comps.iter().flat_map(|comp| &comp.notes);
+                assert!(notes.all(|n| n.dur > 0.0), "{on}, seed {seed}");
+            }
+            let refused = WrittenSong::read(&HIPHOP, &at(refused)).err();
+            let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();
+            let fault = |line| format!("line {line}: the {on} may start past its chord's end");
+            assert_eq!(faults, lines.map(fault), "{on}");
+        }
+    }
+
     /// A note held back past its next, or past its chord's end, would be silent.
     #[test]
     fn a_bass_note_has_time_to_sound() {
@@ -1130,7 +1213,16 @@ bass 4-10 = 3
         for (from, to, fault) in [
             ("tempo 80\n", "", "no `tempo`"),
             ("tempo 80", "tempo 0", "line 3: not over 0: 0"),
-            ("tempo 80", "tempo 79.5", "line 3: not a whole number: 79.5"),
+            (
+                "tempo 80",
+                "tempo 79.5",
+                "line 3: not a whole number up to 65535: 79.5",
+            ),
+            (
+                "intro 2 filter",
+                "intro 65536 filter",
+                "line 11: not a whole number up to 65535: 65536",
+            ),
             (
                 "tempo 80",
                 "temp 80",
@@ -1212,7 +1304,7 @@ bass 4-10 = 3
             (
                 "hats 80 40",
                 "hats 80 low",
-                "line 8: not a whole number: low",
+                "line 8: not a whole number up to 65535: low",
             ),
             ("kick 110", "kick 0", "line 10: not over 0: 0"),
             ("snare 90 100", "snare 0 100", "line 10: not over 0: 0"),
@@ -1359,7 +1451,7 @@ bass 4-10 = 3
             faults(&changes),
             [
                 "no `bars`",
-                "line 3: not a whole number: fast",
+                "line 3: not a whole number up to 65535: fast",
                 "line 26: no 16th 99 in a bar",
                 "line 31: no such note: H4",
             ]
