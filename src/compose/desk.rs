@@ -792,6 +792,17 @@ mod tests {
             ("lead 7-8 = 3", ""),
         ]);
         assert_eq!(again.faults(), [""; 0]);
+        // and a rub goes on through each time it is struck
+        let on = song(&[
+            ("pad 2: 0 E", "pad 2: 0 E E3 G#3 B3 | 2 E"),
+            ("13 Cb5", "13:6 F5"),
+            ("2--:4 A4", "4--:4 A4"),
+            ("lead 7-8 = 3", ""),
+        ]);
+        assert_eq!(
+            on.faults(),
+            ["bar 4: the lead's F5, held into the E, rubs on it for 3 sixteenths, not 2 at most"]
+        );
         // the next note ends it
         let cut = song(&[
             ("13 Cb5", "13:6 F5"),
