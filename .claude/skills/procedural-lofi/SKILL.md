@@ -30,8 +30,9 @@ anti-repetition row names the sources). Synthesizing it solves all three:
   procedure, process, system, method of operation, concept, principle, or discovery" (17
   U.S.C. § 102(b)); that this covers measured numbers is opinion, not legal advice.
 - **Size**: a few kilobytes of constant tables + a synth function vs. megabytes of PCM.
-- **Never repeats (in practice)**, from stacked tricks: (1) every seed composes a new song
-  (`compose`), and within a song the musical lanes loop in lockstep on a loop made **long
+- **Never repeats (in practice)**, from stacked tricks: (1) a style holds many songs, written ones
+  (`songs`), all of which play before one comes round, or a new one a seed (`compose`), and
+  within a composed song the musical lanes loop in lockstep on a loop made **long
   enough** not to fatigue (the day loop doubled from 4 to 8 bars because a short looped
   melody *was* audibly repetitive — "loop the bed" does not mean "make it short"); (2)
   each song has a form (LOFI-BIBLE R11) that mutes and restores lanes over
@@ -170,7 +171,7 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 Once a project graduates from frozen takes to a theory-constrained generator
 (`compose`'s scores, which a `Performance` plays through `synth`'s voices and `stream`'s
 chains), the iteration loop changes shape: the gate becomes **statistical** (`ab_judge.py`
-judges a batch of seeds, "Judging a change"; PASS = the GENERATOR ships — REGRESSION = tighten a
+judges a batch of songs, "Judging a change"; PASS = the GENERATOR ships — REGRESSION = tighten a
 constraint and re-batch), and every taste axis is a data table or named const with ONE home:
 
 | Want to change…            | Edit (all in `compose.rs` unless noted)                  |

@@ -29,7 +29,7 @@ Our own lofi, in several styles, each learned from a Lofi Girl playlist of its o
 
 ## Changing the sound
 
-The owner's order: each instrument is taken whole. First its timbre, a voice in `synth`. Then its part, what it plays (register, rhythm, density), written for it rather than inherited from the lane it sounds in. Then its place in a song's arrangement: which songs draw it, and where in a song it enters and leaves. Instruments move in parallel, each in a session and a worktree of its own, for pace. The org's [Roadmap](https://github.com/orgs/pixtuoid/projects/1) holds that order and the work beside it: read it before choosing a change, and close the issue an item tracks from the PR that finishes it (`Fixes #n`).
+The owner's order: each instrument is taken whole. First its timbre, a voice in `synth`. Then its part, what it plays (register, rhythm, density), written for it rather than inherited from the lane it sounds in. Then its place in a song's arrangement: which songs play it, and where in a song it enters and leaves. Instruments move in parallel, each in a session and a worktree of its own, for pace. The org's [Roadmap](https://github.com/orgs/pixtuoid/projects/1) holds that order and the work beside it: read it before choosing a change, and close the issue an item tracks from the PR that finishes it (`Fixes #n`).
 
 An instrument is heard alone first by the owner, against its stem from the references where Logic Pro's Stem Splitter gives it one, then in the mix, where a quiet part hides what changed (opinion). [`study/score.sh`](.claude/skills/procedural-lofi/study/score.sh) prints a scorecard a style: every measured dimension against its playlist's quartiles, which [`study/targets.sh`](.claude/skills/procedural-lofi/study/targets.sh) measures, by layer of the signal chain, then how a song is laid out and how far apart two songs are. It locates a change against the playlist: a PR names the rows it moves, and a row is evidence, never the goal. The judge's FAD reads a mono fold, so the side rows rest on the card and the owner's ear; so do the harmony rows, on #65's factor runs (opinion).
 
@@ -39,8 +39,8 @@ A PR that changes the render records in its body the judge's verdict at its head
 
 - `perform`: the public engine, `Performance`, its `Controls` and lofi's output level.
 - `stream`: the engine's chunk-invariant parts: the song schedule, the lane chains, the plate and the side's widener and shifter, and the master: each lane's gain for the intensity, and the ceiling.
-- `compose`: seed → a `Score` and a `Form`, each `Stage` drawn from a stream of its own. Each stream's draw order is the sound. A song written in a text file goes through `song`, which reads it, and `hands`, which strike it. `desk` holds the rules `lofi_desk` checks one by, which reading and playing it don't; `draft` writes a seed's song as the file its writer fills in, and `sheet` draws a song for a reader.
-- `style`: one record per style, holding every knob its songs are written and sounded with.
+- `compose`: a song's `Score` and `Form`. A written song's come from its file, which `song` reads and `hands` strike. A composed song's are drawn from its seed, each `Stage` from a stream of its own, whose draw order is the sound. `desk` holds the rules `lofi_desk` checks a file by, which reading and playing it don't; `draft` writes a seed's song as the file its writer fills in, and `sheet` draws a song for a reader.
+- `style`: one record per style: its songs or their composer, how its band plays any song, what a seed draws of one, and how it sounds.
 - `songs`: the songs written for a style, a text file each in the style's folder, and the list that names them.
 - `synth`: voices, what each lane plays on them, and the recipe its chain in `stream` reads.
 - `dsp`: the public primitives, and the causal filters `stream` and `synth` share, dependency-free on purpose.
