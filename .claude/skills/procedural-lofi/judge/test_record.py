@@ -117,8 +117,9 @@ JUDGED = {
 
 class Summary(unittest.TestCase):
     def test_names_the_outcome_the_commits_the_seat_and_the_table_and_no_reference(self):
+        for overall in ("PASS", "REGRESSION"):
+            self.assertTrue(summary({**JUDGED, "overall": overall}).startswith(f"**lofi judge: {overall}**\n"))
         text = summary(JUDGED)
-        self.assertTrue(text.startswith("**lofi judge: PASS**\n"))
         self.assertIn(f"cand `{CAND}` · base `{BASE}`", text)
         self.assertIn("judged on cpu: transformers 5.27.1, torch 2.15.0", text)
         self.assertIn("```\ntake dFAD\nhiphop_empty_hiphop_000 +0.01\n```", text)

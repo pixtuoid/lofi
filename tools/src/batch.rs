@@ -712,15 +712,15 @@ mod tests {
         let batch = Batch::from_flags(&["--tier", "busy", "--songs", "2"]).expect("flags parse");
         let take = batch.written("a-song-2", SONG).expect("a song");
         assert_eq!(take.file_name(None), "gen_hiphop_busy_hiphop_a-song-2.wav");
-        assert_eq!(take.score().bpm(), 90.0);
-        // two bars of four beats at 90, twice
-        let frames = 2.0 * 8.0 * 60.0 / 90.0 * SAMPLE_RATE as f32;
+        assert_eq!(take.score().bpm(), 80.0);
+        // two bars of four beats at 80, twice
+        let frames = 2.0 * 8.0 * 60.0 / 80.0 * SAMPLE_RATE as f32;
         assert!((take.perform().len() as f32 - frames).abs() <= 2.0);
 
         for name in ["7", "7-up", "Song", "a song", "a_song", ""] {
             assert!(batch.written(name, SONG).is_err(), "{name:?} names a take");
         }
-        let faulty = batch.written("a-song", &SONG.replace("tempo 90", "tempo 0"));
+        let faulty = batch.written("a-song", &SONG.replace("tempo 80", "tempo 0"));
         let said = faulty.expect_err("a tempo of 0").to_string();
         assert_eq!(said, "a-song:\nline 3: not over 0: 0");
     }
