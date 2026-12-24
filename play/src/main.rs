@@ -40,7 +40,7 @@ enum Style {
     /// Hip-hop beats, for the day
     #[default]
     HipHop,
-    /// Slow and soft, for the night
+    /// Soft, for the night
     Sleepy,
 }
 
@@ -219,7 +219,8 @@ impl<I: Iterator<Item = f32>> Source for Unbroken<I> {
 
 #[cfg(test)]
 mod tests {
-    use std::thread;
+    use std::process::Command;
+    use std::{env, thread};
 
     use rodio::conversions::SampleRateConverter;
 
@@ -258,6 +259,40 @@ mod tests {
             let again = args(&Vec::from_iter(again.split(' ')));
             assert_eq!(again.controls(), plays.controls());
             assert_eq!(again.seed, Some(7));
+        }
+    }
+
+    /// Runs itself again for each error, as a process of its own, since one that
+    /// ends the player ends the process.
+    #[test]
+    fn it_ends_when_the_speakers_stop_and_plays_on_through_a_hiccup() {
+        use CpalErrorKind::{
+            DeviceChanged, DeviceNotAvailable, RealtimeDenied, StreamInvalidated, Xrun,
+        };
+        const GIVEN: &str = "THE_SPEAKERS_GIVE";
+        let kinds = [
+            (DeviceChanged, true),
+            (RealtimeDenied, true),
+            (Xrun, true),
+            (DeviceNotAvailable, false),
+            (StreamInvalidated, false),
+        ];
+        if let Ok(given) = env::var(GIVEN) {
+            let (kind, _) = (kinds.into_iter())
+                .find(|(kind, _)| format!("{kind:?}") == given)
+                .expect("one of the kinds");
+            return on_speaker_error(kind.into());
+        }
+        for (kind, plays_on) in kinds {
+            let ran = Command::new(env::current_exe().expect("this test's binary"))
+                .args(["--exact", "--nocapture"])
+                .arg("tests::it_ends_when_the_speakers_stop_and_plays_on_through_a_hiccup")
+                .env(GIVEN, format!("{kind:?}"))
+                .output()
+                .expect("it runs again");
+            assert_eq!(ran.status.success(), plays_on, "{kind:?}");
+            let said = String::from_utf8_lossy(&ran.stderr);
+            assert_eq!(said.contains("run it again"), !plays_on, "{kind:?}: {said}");
         }
     }
 

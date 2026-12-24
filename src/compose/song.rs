@@ -26,7 +26,7 @@ use super::guitar::Way;
 use super::harmony;
 use super::{
     Chair, CompPart, DrumKind, Edge, Instrument, Kit, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    Swing,
+    Spread, Swing,
 };
 use crate::style::Style;
 
@@ -162,7 +162,7 @@ impl WrittenPart {
     }
 
     /// The drum it strikes, or none for a part of notes.
-    pub(super) fn drum(self) -> Option<DrumKind> {
+    fn drum(self) -> Option<DrumKind> {
         match self {
             Self::Kick => Some(DrumKind::Kick),
             Self::Snare => Some(DrumKind::Snare),
@@ -371,9 +371,8 @@ impl<'t> Page<'t> {
     fn song(&mut self, style: &'static Style) -> Option<WrittenSong> {
         let writing = &style.writing;
         let key = self.word("key", key);
-        // a number is refused where the song could not play, never where its
-        // style's own songs wouldn't have drawn it: those spreads are fitted
-        // again, and a song that read once must read after
+        // no number is refused for lying outside what its style's own songs
+        // draw: a style fitted again would refuse a song that read before
         let bpm = self.word("tempo", |says| over_zero(says, 1.0));
         let swing = self.word("swing", swing);
         let lead = self.word("lead", |says| {
@@ -413,16 +412,6 @@ impl<'t> Page<'t> {
             }),
             _ => None,
         };
-        if let (Some(touch), Some(bpm)) = (&touch, bpm) {
-            let beat_s = 60.0 / bpm;
-            let latest = writing.drums.latest_kick_s(touch, beat_s) + writing.bass.lag.span;
-            // the bass follows its kick, and would play two notes out of order
-            if latest >= beat_s * SIXTEENTH_BEATS {
-                self.word("kick-late", |says| {
-                    Err::<(), _>(format!("{says} ms puts a kick on the next 16th"))
-                });
-            }
-        }
         let kit = self.word("kit", kit);
         let intro = self.word("intro", end);
         let outro = self.word("outro", end);
@@ -453,8 +442,9 @@ impl<'t> Page<'t> {
         if !self.faults.is_empty() {
             return None;
         }
-        let (bars, first) = (bars?, first?);
+        let (bars, first, touch, bpm) = (bars?, first?, touch?, bpm?);
         self.misfits(first, second, bars);
+        self.basses_with_no_time(style, &touch, 60.0 / bpm);
         if !self.faults.is_empty() {
             return None;
         }
@@ -473,7 +463,7 @@ impl<'t> Page<'t> {
                 }),
             ),
             key: key?,
-            bpm: bpm?,
+            bpm,
             chords: self.chords(),
             lead_instrument: lead?,
             lead: self.strokes(WrittenPart::Lead).collect(),
@@ -481,7 +471,7 @@ impl<'t> Page<'t> {
             comps: [WrittenPart::Comp, WrittenPart::Comp2].map(|comp| self.strokes(comp).collect()),
             bass: self.strokes(WrittenPart::Bass).collect(),
             hits: self.hits(),
-            touch: touch?,
+            touch,
             kit: kit?,
         })
     }
@@ -578,6 +568,40 @@ impl<'t> Page<'t> {
             self.fault(line, what);
         }
     }
+
+    /// Finds each bass note that may start past its own end, and not sound, as
+    /// one on a late kick can. The bass's lag is its style's, so this limit moves
+    /// when the style is fitted again.
+    fn basses_with_no_time(&mut self, style: &Style, touch: &Touch, beat_s: f32) {
+        let (drums, lag) = (&style.writing.drums, style.writing.bass.lag);
+        let (chords, kicks) = (self.chords(), self.strokes(WrittenPart::Kick));
+        let kicks: BTreeSet<usize> = kicks.map(|kick| kick.step).collect();
+        // how far past the grid a bass note sounds, as `BassPart::onset` plays it
+        let late_s = |step: usize| {
+            let kick = (kicks.contains(&step)).then(|| drums.kick_late_s(touch, step, beat_s));
+            kick.map_or(lag, |kick| Spread {
+                base: kick.base + lag.base,
+                span: kick.span + lag.span,
+            })
+        };
+        let basses: Vec<WrittenStroke> = self.strokes(WrittenPart::Bass).collect();
+        for (i, WrittenStroke { step, held, .. }) in basses.iter().enumerate() {
+            let Some(chord) = chords.iter().find(|chord| chord.steps.contains(step)) else {
+                continue;
+            };
+            let until = |end: usize| (end - step) as f32 * SIXTEENTH_BEATS * beat_s;
+            // the next note is late too, and the chord's end isn't, which ends a
+            // note written without its length
+            let next = (basses.get(i + 1)).map(|next| until(next.step) + late_s(next.step).base);
+            let chord = held.is_none().then(|| until(chord.steps.end));
+            let end_s = (next.into_iter().chain(chord)).fold(f32::INFINITY, f32::min);
+            if late_s(*step).hi() >= end_s {
+                let (bar, on) = (step / SIXTEENTHS_PER_BAR + 1, step % SIXTEENTHS_PER_BAR);
+                let (line, _) = self.bars[&(WrittenPart::Bass, bar)];
+                self.fault(line, format!("the bass on {on} may start past its own end"));
+            }
+        }
+    }
 }
 
 /// The strokes of a bar, `|` between them.
@@ -602,7 +626,8 @@ fn one_of<T>(
 }
 
 fn number<T: FromStr>(says: &str) -> Result<T, String> {
-    says.parse().map_err(|_| format!("not a number: {says}"))
+    says.parse()
+        .map_err(|_| format!("not a whole number: {says}"))
 }
 
 pub(super) const HUNDREDTHS: f32 = 100.0;
@@ -613,7 +638,7 @@ fn count(says: &str, per: f32) -> Result<f32, String> {
     Ok(f32::from(number::<u16>(says)?) / per)
 }
 
-/// [`count`], of a number the voices divide by.
+/// [`count`], of a number something is divided by.
 fn over_zero(says: &str, per: f32) -> Result<f32, String> {
     match count(says, per)? {
         0.0 => Err(format!("not over 0: {says}")),
@@ -621,10 +646,14 @@ fn over_zero(says: &str, per: f32) -> Result<f32, String> {
     }
 }
 
+/// `number` as finely as a header says one.
+pub(super) fn to_a_tenth(number: f32) -> f32 {
+    (number * 10.0).round() / 10.0
+}
+
 impl fmt::Display for Swing {
-    /// As a header says it, to a tenth of a percent.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let percent = |first: f32| (first * HUNDREDTHS * 10.0).round() / 10.0;
+        let percent = |first: f32| to_a_tenth(first * HUNDREDTHS);
         match *self {
             Self::Straight => f.write_str("none"),
             Self::Eighths(first) => write!(f, "8th {}", percent(first)),
@@ -646,8 +675,10 @@ fn swing(says: &str) -> Result<Swing, String> {
             ));
         }
     };
-    let first = number::<f32>(percent)? / HUNDREDTHS;
-    // half is `none`, and the whole pair leaves its second no time
+    let first: f32 = (percent.parse()).map_err(|_| format!("not a number: {percent}"))?;
+    let first = first / HUNDREDTHS;
+    // the scale starts at half the pair, which is `none`, and the whole of it
+    // leaves the second note no time
     if 0.5 < first && first < 1.0 {
         Ok(swung(first))
     } else {
@@ -1150,8 +1181,8 @@ bass 4-10 = 3
         }
     }
 
-    /// A style's spreads are fitted to its playlist again and again, and a song
-    /// must read after as before.
+    /// A style's spreads are fitted to its playlist again and again, so no number
+    /// is refused for lying outside them.
     #[test]
     fn a_song_may_play_what_its_style_never_draws() {
         for (from, to) in [
@@ -1165,33 +1196,64 @@ bass 4-10 = 3
         }
     }
 
-    /// The bass follows its kick, so its note on a kick as late as the next 16th
-    /// would sound after the next one's.
+    /// A note held back past its next, or past its chord's end, would be silent.
     #[test]
-    fn a_kick_keeps_its_16th_however_it_swings_and_lags() {
-        for (swing, latest) in [("none", 165), ("8th 56", 120), ("8th 70", 15)] {
+    fn a_bass_note_has_time_to_sound() {
+        // each the last to leave time in tempo 80's 16ths, 187.5 ms, past the
+        // kick's jitter and the bass's lag
+        for (swing, on, bass, latest) in [
+            ("none", 2, "2 F#1 | 3 F#1", 165),
+            ("8th 56", 2, "2 F#1 | 3 F#1", 120),
+            ("8th 70", 2, "2 F#1 | 3 F#1", 15),
+            // on the beat no swing holds a kick back
+            ("8th 70", 4, "4 F#1 | 5 F#1", 165),
+            // to the next note two 16ths on
+            ("8th 71", 2, "2 F#1 | 4 F#1", 195),
+            // to the chord's end, which doesn't lag as a note does
+            ("none", 7, "7 F#1", 130),
+        ] {
             let late = |ms: u32| {
                 SONG.replace("8th 55", swing)
                     .replace("kick-late 5", &format!("kick-late {ms}"))
-                    .replace("kick 3: 0 10", "kick 3: 2")
-                    .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 2 F#1 | 3 F#1")
+                    .replace("kick 3: 0 10", &format!("kick 3: {on}"))
+                    .replace("bass 3: 0:6 F#1 | 10:4 D2", &format!("bass 3: {bass}"))
             };
             let song = read(&late(latest));
             for seed in 0..64 {
                 let bass = song.strike(seed).bass;
-                assert!(
-                    bass.is_sorted_by(|a, b| a.at < b.at),
-                    "{swing}, seed {seed}"
-                );
+                assert!(bass.iter().all(|n| n.dur > 0.0), "{swing}, seed {seed}");
             }
             let refused = WrittenSong::read(&HIPHOP, &late(latest + 1)).err();
             let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();
-            let ms = latest + 1;
-            assert_eq!(
-                faults,
-                [format!("line 9: {ms} ms puts a kick on the next 16th")]
-            );
+            // the bar as written, then its copies
+            let fault = |line| format!("line {line}: the bass on {on} may start past its own end");
+            assert_eq!(faults, [fault(41), fault(42)], "{swing}, {bass}");
         }
+        // a chord's end stops no note written with its length
+        let held = SONG
+            .replace("kick-late 5", "kick-late 131")
+            .replace("kick 3: 0 10", "kick 3: 7")
+            .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 7:2 F#1");
+        assert!(read(&held).strike(0).bass.iter().all(|n| n.dur > 0.0));
+        // with no kick, a fast song's 16th can still be shorter than the bass's lag
+        let fast = (SONG.replace("tempo 80", "tempo 320"))
+            .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 7 F#1");
+        assert!(WrittenSong::read(&HIPHOP, &fast).is_err());
+        // no kick holds back a bass it doesn't share a 16th with
+        let apart = (SONG.replace("kick-late 5", "kick-late 1000"))
+            .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 2 F#1 | 3 F#1");
+        assert!(read(&apart).strike(0).bass.iter().all(|n| n.dur > 0.0));
+        // the next note's own kick holds that one back as well
+        let both = |swing: &str| {
+            (SONG.replace("8th 55", swing))
+                .replace("kick 3: 0 10", "kick 3: 2 3")
+                .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 2 F#1 | 3 F#1")
+        };
+        for seed in 0..64 {
+            let bass = read(&both("8th 93")).strike(seed).bass;
+            assert!(bass.iter().all(|n| n.dur > 0.0), "seed {seed}");
+        }
+        assert!(WrittenSong::read(&HIPHOP, &both("8th 94")).is_err());
     }
 
     #[test]
@@ -1239,7 +1301,7 @@ bass 4-10 = 3
         for (from, to, fault) in [
             ("tempo 80\n", "", "no `tempo`"),
             ("tempo 80", "tempo 0", "line 3: not over 0: 0"),
-            ("tempo 80", "tempo fast", "line 3: not a number: fast"),
+            ("tempo 80", "tempo 79.5", "line 3: not a whole number: 79.5"),
             (
                 "tempo 80",
                 "temp 80",
@@ -1252,16 +1314,6 @@ bass 4-10 = 3
             ),
             ("key F# minor", "key F#", "line 2: not a key: F#"),
             ("key F# minor", "key H minor", "line 2: no such note: H"),
-            (
-                "lead kalimba",
-                "lead tuba",
-                "line 5: no such lead: tuba (pluck, kalimba, ep)",
-            ),
-            (
-                "comp guitar",
-                "comp kalimba",
-                "line 6: no such comp: kalimba (ep, guitar, piano, nylon)",
-            ),
             (
                 "comp2 piano",
                 "comp2 guitar",
@@ -1328,7 +1380,11 @@ bass 4-10 = 3
                 "swing 16th 100",
                 "line 4: not over 50 and under 100: 100",
             ),
-            ("hats 80 40", "hats 80 low", "line 8: not a number: low"),
+            (
+                "hats 80 40",
+                "hats 80 low",
+                "line 8: not a whole number: low",
+            ),
             ("kick 110", "kick 0", "line 10: not over 0: 0"),
             ("snare 90 100", "snare 0 100", "line 10: not over 0: 0"),
             ("snare 90 100", "snare 90 0", "line 10: not over 0: 0"),
@@ -1408,6 +1464,18 @@ bass 4-10 = 3
         ] {
             assert_eq!(faults(&[(from, to)]).join("; "), fault, "{to:?}");
         }
+        // then the style's instruments, which a new one joins
+        for (from, to, fault) in [
+            ("lead kalimba", "lead tuba", "line 5: no such lead: tuba ("),
+            (
+                "comp guitar",
+                "comp kalimba",
+                "line 6: no such comp: kalimba (",
+            ),
+        ] {
+            let found = faults(&[(from, to)]).join("; ");
+            assert!(found.starts_with(fault), "{found}");
+        }
     }
 
     #[test]
@@ -1462,7 +1530,7 @@ bass 4-10 = 3
             faults(&changes),
             [
                 "no `bars`",
-                "line 3: not a number: fast",
+                "line 3: not a whole number: fast",
                 "line 26: no 16th 99 in a bar",
                 "line 31: no such note: H4",
             ]
