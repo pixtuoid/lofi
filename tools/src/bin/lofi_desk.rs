@@ -39,7 +39,7 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
             );
             write!(out, "{}", song.sheet(bars))?;
         }
-        Ask::Notes { file } => write!(out, "{}", lines("", &args.song(file)?.notes()))?,
+        Ask::List { file } => write!(out, "{}", lines("", &args.song(file)?.listing()))?,
         Ask::Draft { seed, key } => {
             let draft = audition::draft(*seed, args.style, *key);
             write!(
@@ -86,7 +86,7 @@ enum Ask {
     },
     /// List what a song or a draft strikes, for a script: `chord BAR SIXTEENTH
     /// NAME LASTS`, `PART BAR SIXTEENTH MIDI LASTS`, `DRUM BAR SIXTEENTH`
-    Notes { file: PathBuf },
+    List { file: PathBuf },
     /// Print the file a writer fills in: a seed's chords and drums, and who
     /// plays when
     Draft {

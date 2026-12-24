@@ -67,6 +67,10 @@ pub(super) enum Way {
     Up,
 }
 
+/// How far a stroke leans at its hardest, `++`, and under the middle at its
+/// softest, `--`.
+pub(super) const MOST_LEAN: i8 = 2;
+
 /// One stroke, a drum's with no notes and a chord's with the pad's.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct WrittenStroke {
@@ -77,7 +81,7 @@ pub(super) struct WrittenStroke {
     /// The way it strums, or none where it doesn't.
     pub(super) way: Option<Way>,
     /// How far over or under its part's middle strength, or its drum's own
-    /// level, from -2 to 2.
+    /// level, at most [`MOST_LEAN`].
     pub(super) lean: i8,
     /// The 16ths it is held, or none where its part says.
     pub(super) held: Option<usize>,
@@ -170,6 +174,7 @@ impl WrittenSong {
         }
     }
 
+    /// The chord written over the song's 16th `step`.
     pub(super) fn chord_at(&self, step: usize) -> Option<&WrittenChord> {
         self.chords.iter().find(|chord| chord.steps.contains(&step))
     }
@@ -685,7 +690,7 @@ impl<'t> Page<'t> {
             kit: kit?,
         };
         for (part, step) in song.too_late() {
-            let (bar, on) = (step / SIXTEENTHS_PER_BAR + 1, step % SIXTEENTHS_PER_BAR);
+            let (bar, on) = (bar_of(step), step % SIXTEENTHS_PER_BAR);
             let (line, _) = self.bars[&(part, bar)];
             let part = part.name();
             self.fault(
@@ -899,6 +904,11 @@ fn sixteenth(says: &str) -> Result<usize, String> {
     }
 }
 
+/// The bar the song's 16th `step` is in, counted from 1.
+pub(super) fn bar_of(step: usize) -> usize {
+    step / SIXTEENTHS_PER_BAR + 1
+}
+
 /// The key a song is in, and how its notes are spelled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Key {
@@ -964,9 +974,9 @@ pub fn key_note(name: &str) -> Result<KeyNote, String> {
         .ok_or_else(|| format!("no such note: {name}"))
 }
 
-/// The sharps past which the fewer flats say the same key, twelve less the
-/// sharps: as many as sharps at this one, F# major's or Gb's
-/// (<https://en.wikipedia.org/wiki/Key_signature>).
+/// The most sharps a key is spelled with before its flats are fewer, twelve
+/// less its sharps: at this many, F# major's or Gb's, it has as many flats as
+/// sharps (<https://en.wikipedia.org/wiki/Key_signature>).
 const MOST_SHARPS: u8 = 6;
 
 /// The sharps in the signature of the key on `pc`, each a fifth up from the
@@ -1127,11 +1137,11 @@ fn marked(struck: &str) -> Result<(usize, &str), String> {
 /// How hard `mark` says a stroke is struck.
 fn lean(mark: &str) -> Option<i8> {
     match mark {
-        "--" => Some(-2),
+        "--" => Some(-MOST_LEAN),
         "-" => Some(-1),
         "" => Some(0),
         "+" => Some(1),
-        "++" => Some(2),
+        "++" => Some(MOST_LEAN),
         _ => None,
     }
 }

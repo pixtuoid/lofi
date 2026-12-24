@@ -1122,8 +1122,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
     } = Drawn::of(writing, playing, seed);
     let stream = |stage: Stage| stage.stream(seed);
     let beat_s = 60.0 / bpm;
-    let mut drummer = stream(Stage::Drums);
-    let groove = (writing.drums).groove(&mut drummer);
+    let (groove, mut drummer) = (writing.drums).groove(seed);
     let sparkle = lead(
         &mut stream(Stage::Lead),
         &harmony,
