@@ -110,8 +110,7 @@ FULL_SCALE_STEPS = 1 << 15
 ROUNDING_STEPS = 2
 
 # reference tracks left out of the frames a take is read against, so their own
-# per-song FAD shows what real lofi scores (opinion): those of the lowest
-# sha256s, a choice no manifest order moves
+# per-song FAD shows what real lofi scores (opinion)
 HOLDOUT = 12
 
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
@@ -223,6 +222,7 @@ class Fad:
         with locked(lock_file(caches, self.manifest_sha)):
             self.lufs = self.level(tracks, takes_lufs, caches)
             frames = self.corpus(tracks, caches)
+        # by their sha256s, so no manifest's order moves the choice
         held = [path.name for path, _ in sorted(tracks, key=lambda t: t[1])[:HOLDOUT]]
         self.distance = against(np.concatenate([f for track, f in frames.items() if track not in held]))
         self.calibration = {track: self.distance(frames[track]) for track in sorted(held)}

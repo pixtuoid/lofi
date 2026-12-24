@@ -137,6 +137,8 @@ class Corpus(unittest.TestCase):
             path = self.refs / "audio" / f"{i}.wav"
             sf.write(path, np.full((SR, 2), self.height(i)) * np.sign(take(1)), SR, subtype="PCM_16")
             tracks.append({"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+        # the lowest sha256s last, so a choice by the manifest's order takes others
+        tracks.sort(key=lambda track: track["sha256"], reverse=True)
         (self.refs / "manifest.json").write_text(json.dumps({"tracks": tracks}))
         self.shas = {track["file"]: track["sha256"] for track in tracks}
         self.sha = hashlib.sha256((self.refs / "manifest.json").read_bytes()).hexdigest()
