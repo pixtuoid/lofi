@@ -1,5 +1,5 @@
 //! A song writer's desk: drafts the file a writer fills in, checks it by the
-//! rules a song is written to, and draws it on its sixteenths for a reader.
+//! rules a song is written to, and prints it on its sixteenths for a reader.
 
 use std::fs;
 use std::io::{self, Write};
@@ -47,7 +47,7 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Drafts, checks and draws songs written in files.
+/// Drafts, checks and prints songs written in files.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
@@ -72,10 +72,10 @@ enum Ask {
         #[arg(required = true, value_name = "FILE")]
         files: Vec<PathBuf>,
     },
-    /// Draw a song bar by bar
+    /// Print a song bar by bar
     Sheet {
         file: PathBuf,
-        /// The bars to draw, every one if none is named
+        /// The bars to print, every one if none is named
         #[arg(value_name = "FIRST-LAST", value_parser = bars)]
         bars: Option<RangeInclusive<usize>>,
     },
@@ -219,12 +219,33 @@ mod tests {
     }
 
     #[test]
-    fn a_sheet_draws_no_bar_the_song_lacks() {
+    fn a_sheet_is_of_the_bars_named_or_every_one() {
         let file = written("sheet", TEXT);
+        let (whole, ends_well) = asked(&["sheet", &file]);
+        let head = "80 bpm, 4/4, key of C major, 2 bars. Lead: kalimba. Comp: guitar.\n";
+        assert!(ends_well && whole.starts_with(head), "{whole}");
+        assert!(whole.contains("\nbar 1 ") && whole.contains("\nbar 2 "));
         let sheet = |bars| asked(&["sheet", &file, bars]);
         assert!(sheet("1").0.contains("\nbar 1 ") && sheet("1").1);
+        assert!(!sheet("1").0.contains("\nbar 2 "));
         assert!(!sheet("0").1 && !sheet("0-1").1 && !sheet("1-3").1);
         fs::remove_file(&file).expect("the song is removed");
+    }
+
+    /// A script reads the lines, so nothing stands before a word or between two.
+    #[test]
+    fn a_list_is_what_the_song_strikes_a_line_each() {
+        let file = written("list", TEXT);
+        let (says, ends_well) = asked(&["list", &file]);
+        fs::remove_file(&file).expect("the song is removed");
+        assert!(ends_well);
+        assert_eq!(
+            says,
+            "chord 1 0 C 16\nchord 2 0 C 16\n\
+             pad 1 0 48 16\npad 1 0 52 16\npad 1 0 55 16\n\
+             pad 2 0 48 16\npad 2 0 52 16\npad 2 0 55 16\n\
+             lead 1 0 76 11\ncomp 1 0 52 16\ncomp 1 0 55 16\n"
+        );
     }
 
     #[test]

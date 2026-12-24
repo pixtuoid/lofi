@@ -28,7 +28,7 @@ pub(super) const MINOR_THIRD: u8 = 3;
 pub(super) const MAJOR_THIRD: u8 = 4;
 pub(super) const FIFTH: u8 = 7;
 const MINOR_SEVENTH: u8 = 10;
-const MAJOR_SEVENTH: u8 = 11;
+pub(super) const MAJOR_SEVENTH: u8 = 11;
 
 /// The lowest note each interval, in semitones up to a major tenth, sounds
 /// clear from as its lower note, 0 where none is set: Hoffmann's chart of low
