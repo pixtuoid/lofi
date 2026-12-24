@@ -130,9 +130,8 @@ def kept(dest):
     """A directory to write a split into, moved to `dest` once it is written,
     or dropped where it fails or another run put one there first: a split
     lands whole or not at all, so a concurrent run never reads half of one."""
-    # beside `dest`, since a rename may fail across filesystems, and named for it,
-    # which is what keeps it in the take store (`takestore.use`)
-    with tempfile.TemporaryDirectory(dir=dest.parent, prefix=f"{dest.name}.") as tmp:
+    # beside `dest`, since a rename may fail across filesystems
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         partial = Path(tmp, dest.name)
         partial.mkdir()
         yield partial

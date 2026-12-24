@@ -1,8 +1,8 @@
 """What the judge decides beside its scores: the record it writes, the key a
 verdict is kept under, what keys a cache (the code that builds it, and the
-`environment` it runs in), the rename each file of theirs lands by, and what
-a PR body carries of it. In the standard library alone, so `test_record.py`
-runs it with no venv."""
+`environment` it runs in), the rename each file of theirs lands by, the lock
+one process at a time works under, and what a PR body carries of it. In the
+standard library alone, so `test_record.py` runs it with no venv."""
 
 import contextlib
 import fcntl

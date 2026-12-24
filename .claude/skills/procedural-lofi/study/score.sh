@@ -22,7 +22,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # a run of the take store's, which keeps every take it reads until it ends
 # (`takestore.py`), by flock(1)'s boilerplate
 # (https://github.com/util-linux/util-linux/blob/v2.41/sys-utils/flock.1.adoc)
-[ -n "${TAKE_RUN-}" ] || exec python3 -I "$here/../judge/takestore.py" run bash "$0" "$@"
+[ -n "${TAKE_RUN_FILE-}" ] || exec python3 -I "$here/../judge/takestore.py" run bash "$0" "$@"
 
 mode=card
 case "${1-}" in

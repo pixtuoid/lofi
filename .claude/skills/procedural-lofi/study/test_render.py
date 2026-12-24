@@ -14,7 +14,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "judge"))
-from takestore import LIMIT_BYTES, ROOT, RUN_FILE
+from takestore import LIMIT_BYTES, ROOT, TAKE_RUN_FILE
 
 RENDER = HERE / "render.sh"
 AB = HERE / "ab.sh"
@@ -104,7 +104,7 @@ class Render(Tree):
         # in a run that goes on, so what starts is the script itself
         store = self.root / "home" / ROOT.relative_to(Path.home())
         store.mkdir(parents=True)
-        self.env |= {RUN_FILE: str(store / "a.run")}
+        self.env |= {TAKE_RUN_FILE: str(store / "a.run")}
 
     def started(self):
         args = ["bash", RENDER, self.tree, "HEAD", "judge"]
@@ -157,8 +157,7 @@ class Judged(Tree):
         self.env |= {"JUDGES": str(self.judges), "JUDGE_LET": str(self.let)}
 
     def judging(self, out, **env):
-        """`ab.sh` over a new commit, into the OUT `out`."""
-        self.committed()
+        """`ab.sh` over the tree's head, into the OUT `out`."""
         args = ["bash", AB, self.tree, self.root / "refs", self.root / out]
         run = subprocess.Popen(args, env={**self.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
         self.addCleanup(self.killed, run)
@@ -177,16 +176,30 @@ class Judged(Tree):
     def test_commit_after_commit_the_takes_hold_no_more_disk_and_a_base_renders_once(self):
         # a session's OUT is its own, and a judged pair's log stays there
         for i in range(6):
+            self.committed()
             self.passes(self.judging(f"out-{i % 2}"))
         self.assertLessEqual(self.held_bytes(), LIMIT_BYTES)
         self.assertEqual(len(self.renders.read_text().split()), 1 + 6)
         self.assertEqual(len(list(self.root.glob("out-*/ab-*/judge.log"))), 6)
 
+    def test_a_pair_is_judged_again_over_whatever_its_directory_holds(self):
+        self.committed()
+        self.passes(self.judging("out"))
+        [work] = (self.root / "out").glob("ab-*")
+        (work / "base").unlink()
+        (work / "base").mkdir()
+        (work / "base" / "gen_a_b_c_1.wav").touch()
+        for _ in range(2):
+            self.passes(self.judging("out"))
+        self.assertEqual([p.name for p in (work / "base").glob("*.wav")], ["gen_a_b_c_0.wav"])
+
     def test_takes_a_run_still_reads_are_kept_and_go_once_it_ends(self):
         let = self.root / "judge-let"
+        self.committed()
         slow = self.judging("slow", JUDGE_LET=str(let))
         self.until(self.judges.exists, "the slow run never judged")
         for _ in range(6):
+            self.committed()
             self.passes(self.judging("out"))
         let.touch()
         self.passes(slow)

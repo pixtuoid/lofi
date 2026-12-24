@@ -198,19 +198,6 @@ class Store(unittest.TestCase):
             self.assertRaises(OSError, self.split, dest, b"first")
             self.assertEqual(list(Path(store).iterdir()), [dest])
 
-    def test_a_split_a_run_is_writing_outlasts_another_run(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(takestore, ROOT=Path(tmp), LIMIT_BYTES=0):
-            dest = Path(tmp, "stems", "sha")
-            dest.parent.mkdir()
-            with takestore.run():
-                takestore.use(dest)
-                with kept(dest) as partial, mock.patch.dict(os.environ):
-                    del os.environ[takestore.RUN_FILE]
-                    with takestore.run():
-                        pass
-                    self.assertTrue(partial.is_dir())
-                self.assertTrue(dest.is_dir())
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import takestore
-from record import locked, written
+from record import locked
 
 LIMIT = 100_000
 
@@ -44,7 +44,7 @@ class Store(unittest.TestCase):
     def ran(self):
         """A run of another process, from its start to its end."""
         with mock.patch.dict(os.environ):
-            os.environ.pop(takestore.RUN_FILE, None)
+            os.environ.pop(takestore.TAKE_RUN_FILE, None)
             with takestore.run():
                 pass
 
@@ -89,7 +89,7 @@ class Store(unittest.TestCase):
             takestore.use(entry)
 
     def test_a_command_a_run_starts_is_in_it(self):
-        command = [sys.executable, "-I", takestore.__file__, "run", "sh", "-c", f'[ -n "${takestore.RUN_FILE}" ] && exit 7']
+        command = [sys.executable, "-I", takestore.__file__, "run", "sh", "-c", f'[ -n "${takestore.TAKE_RUN_FILE}" ] && exit 7']
         env = {**os.environ, "HOME": str(self.root)}
         self.assertEqual(subprocess.run(command, env=env).returncode, 7)
 
@@ -97,22 +97,22 @@ class Store(unittest.TestCase):
         command = [sys.executable, "-I", takestore.__file__, "run", "sh", "-c", "kill -TERM $$"]
         self.assertEqual(subprocess.run(command, env={**os.environ, "HOME": str(self.root)}).returncode, 143)
 
-    def test_a_runs_file_goes_only_under_the_lock_others_read_it_under(self):
+    def test_a_runs_file_is_made_written_and_removed_under_the_lock_a_drop_reads_it_under(self):
         there = []
 
         def locking(path):
             there.append(len(list(self.root.glob("*.run"))))
             return locked(path)
 
-        with mock.patch("takestore.locked", locking):
-            self.ran()
-        self.assertEqual(there, [0, 1])
+        with mock.patch("takestore.locked", locking), takestore.run():
+            takestore.use(self.root / "renders" / "a")
+        self.assertEqual(there, [0, 1, 1])
         self.assertEqual(list(self.root.glob("*.run")), [])
 
     def test_the_scripts_that_start_themselves_in_a_run_tell_one_by_its_own_name(self):
         study = Path(takestore.__file__).parent.parent / "study"
         for script in ("ab.sh", "score.sh"):
-            self.assertIn(f'[ -n "${{{takestore.RUN_FILE}-}}" ] || exec', (study / script).read_text())
+            self.assertIn(f'[ -n "${{{takestore.TAKE_RUN_FILE}-}}" ] || exec', (study / script).read_text())
 
     def test_a_run_that_ends_drops_only_what_none_still_running_has_used(self):
         used = self.entry("renders/a", 1, share=2)
@@ -136,19 +136,6 @@ class Store(unittest.TestCase):
             takestore.use(used)
             self.ran()
             self.assertEqual(self.left(), ["renders/a", "renders/b"])
-
-    def test_an_entry_a_live_run_is_still_writing_is_kept(self):
-        entry = self.root / "frames" / "a.npy"
-        entry.parent.mkdir()
-
-        def write(partial):
-            partial.write_bytes(bytes(2 * LIMIT))
-            self.ran()
-
-        with takestore.run():
-            self.assertFalse(takestore.use(entry))
-            written(entry, write)
-            self.assertEqual(self.left(), ["frames/a.npy"])
 
     def test_a_killed_runs_entries_go_as_any(self):
         killed = "import sys, os; sys.path.insert(0, sys.argv[1]); import takestore; from pathlib import Path\n"

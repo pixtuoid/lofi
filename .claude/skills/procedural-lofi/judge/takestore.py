@@ -33,8 +33,9 @@ ROOT = Path.home() / ".cache" / "lofi-takes"
 # enough that a base is still here when its next candidate is judged. What live
 # runs use comes on top, since they still write it as another weighs the rest
 LIMIT_BYTES = 40 * 10**9
-# names the run's file to all a run starts, its scripts too
-RUN_FILE = "TAKE_RUN"
+# the environment variable that names the run's file to all a run starts, its
+# scripts too
+TAKE_RUN_FILE = "TAKE_RUN_FILE"
 
 
 @contextlib.contextmanager
@@ -42,7 +43,7 @@ def run():
     """A run, or a part of the one it is in: until it ends no other drops what it
     uses (`use`), and then it drops the least recently used entries past
     `LIMIT_BYTES`, but for what a run still going uses."""
-    if RUN_FILE in os.environ:
+    if os.environ.get(TAKE_RUN_FILE):
         yield
         return
     ROOT.mkdir(parents=True, exist_ok=True)
@@ -52,11 +53,11 @@ def run():
     with locked(ROOT / "lock"):
         file = tempfile.NamedTemporaryFile(dir=ROOT, suffix=".run", delete=False)
         fcntl.flock(file, fcntl.LOCK_EX)
-    os.environ[RUN_FILE] = file.name
+    os.environ[TAKE_RUN_FILE] = file.name
     try:
         yield
     finally:
-        del os.environ[RUN_FILE]
+        del os.environ[TAKE_RUN_FILE]
         # unlocked now, so the next drop removes it, this run's or another's
         file.close()
         # a warning, as cargo's is
@@ -72,10 +73,10 @@ def run():
 
 def use(entry):
     """Whether there is an `entry`, which this run uses from now on, or makes if
-    there is none: until the run ends it stays, and so does a partial one, whose
-    name holds the entry's."""
-    if (run_file := os.environ.get(RUN_FILE)) is None:
+    there is none: it stays until the run ends."""
+    if not (run_file := os.environ.get(TAKE_RUN_FILE)):
         raise RuntimeError(f"no run to keep {entry} for")
+    # locked, or a run dropping meanwhile could have read this run's file before
     with locked(ROOT / "lock"):
         with open(run_file, "a") as used:
             used.write(f"{entry.name}\n")
@@ -87,8 +88,9 @@ def use(entry):
 
 
 def _in_use():
-    """The names of the entries each run still going uses, once the files of
-    those that have ended are gone."""
+    """Removes the file of each run that has ended, and gives the names of the
+    entries the others use. Under the store's lock, which a run that starts holds
+    until its own file is locked."""
     for path in ROOT.glob("*.run"):
         with path.open() as file:
             try:
@@ -106,7 +108,7 @@ def _drop(in_use):
     # read as whole
     dropped = ROOT / "dropped"
     shutil.rmtree(dropped, ignore_errors=True)
-    unused = [entry for entry in ROOT.glob("*/*") if not any(name in entry.name for name in in_use)]
+    unused = [entry for entry in ROOT.glob("*/*") if entry.name not in in_use]
     entries = sorted((entry.stat().st_mtime_ns, _size(entry), entry) for entry in unused)
     over = sum(size for _, size, _ in entries) - LIMIT_BYTES
     dropped.mkdir()
