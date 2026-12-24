@@ -916,8 +916,9 @@ pub(super) fn symbol(chord: harmony::Chord, flats: bool) -> String {
     pitch_name(chord.root_pc, flats).to_owned() + &chord.quality()
 }
 
-/// `kick FALL, snare FALL BAND, hat FALL BAND`, in hundredths of the voices'
-/// own.
+/// What a header's `kit` line says, in hundredths of the voices' own.
+pub(super) const KIT: &str = "kick FALL, snare FALL BAND, hat FALL BAND";
+
 fn kit(says: &str) -> Result<Kit, String> {
     let words: Vec<&str> = (says.split(|c: char| c.is_whitespace() || c == ','))
         .filter(|word| !word.is_empty())
@@ -933,9 +934,7 @@ fn kit(says: &str) -> Result<Kit, String> {
         hat_band,
     ] = words[..]
     else {
-        return Err(format!(
-            "not `kick FALL, snare FALL BAND, hat FALL BAND`: {says}"
-        ));
+        return Err(format!("not `{KIT}`: {says}"));
     };
     Ok(Kit {
         kick_fall: over_zero(kick_fall, HUNDREDTHS)?,

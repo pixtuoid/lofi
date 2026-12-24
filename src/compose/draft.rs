@@ -280,7 +280,7 @@ mod tests {
                     first(groove.touch.swing),
                     0.001
                 ));
-                assert_eq!(song.undrawn().collect::<Vec<_>>(), [""; 0], "{seed}");
+                assert_eq!(song.undrawn(), [""; 0], "{seed}");
                 assert!(near(song.touch.kick_lag, groove.touch.kick_lag, 0.001));
                 for (read, drawn) in song.touch.hat_gains.iter().zip(groove.touch.hat_gains) {
                     assert!(near(*read, drawn, 0.01 * style.writing.drums.snare_gain));
