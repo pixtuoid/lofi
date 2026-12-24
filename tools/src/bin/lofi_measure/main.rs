@@ -153,7 +153,7 @@ fn measure(batch: &Batch) {
             took.as_secs_f64() / (mix.len() as f64 / SR)
         );
     }
-    for line in spread_lines(&loudness) {
+    for line in lufs_sd_lines(&loudness) {
         println!("{line}");
     }
 }
@@ -171,10 +171,10 @@ fn lufs_sd(lufs: &[f64]) -> f64 {
     (lufs.iter().map(|l| (l - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
 }
 
-/// How much each group's mix varies in loudness, a line each, from `takes`, each
+/// How much each mix's takes vary in loudness, a line a mix, from `takes`, each
 /// with its gated loudness. One take's sample sd divides by zero, so its mix
 /// has no line.
-fn spread_lines(takes: &[(Take, f64)]) -> Vec<String> {
+fn lufs_sd_lines(takes: &[(Take, f64)]) -> Vec<String> {
     let mut mixes: BTreeMap<_, Vec<f64>> = BTreeMap::new();
     for (take, lufs) in takes {
         (mixes.entry((take.group_name(), take.mix_name())))
@@ -485,7 +485,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mixs_spread_is_over_all_its_takes_and_one_take_has_none() {
+    fn a_mixs_loudness_sd_is_over_all_its_takes_and_one_take_has_none() {
         let take = |flags: &[&str]| read(flags).expect("the flags parse").batch.takes()[0];
         let moderate = take(&["--style", "sleep"]);
         let busy = take(&["--style", "sleep", "--tier", "busy"]);
@@ -502,7 +502,7 @@ mod tests {
             (hiphop, -10.0),
         ];
         assert_eq!(
-            spread_lines(&takes),
+            lufs_sd_lines(&takes),
             [
                 "hiphop moderate mix, 2 takes: gated loudness sd 0.0000 LU",
                 "sleep busy mix, 2 takes: gated loudness sd 0.0000 LU",

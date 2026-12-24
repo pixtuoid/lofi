@@ -253,7 +253,7 @@ impl Batch {
         Self::from_arg_matches(&command.try_get_matches_from(flags)?)
     }
 
-    /// The takes the flags name, in the order they are listed.
+    /// The takes the flags name.
     pub fn takes(&self) -> Vec<Take> {
         let seeds = self.start..self.start + self.seeds;
         match (self.named, self.sweep) {

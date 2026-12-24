@@ -84,6 +84,7 @@ class Batches(unittest.TestCase):
             # nothing is left to pair a mix one side alone plays, so no run of
             # its seeds changed length
             ([dusk], [rain], False),
+            ([], [quarter], False),
             ([dusk], [quarter], True),
         ):
             takes = Takes(
