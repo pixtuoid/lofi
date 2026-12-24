@@ -504,15 +504,15 @@ const EDGE_SMOOTHING_HZ: f32 = 201.0 * SAMPLE_RATE as f32 / (1 << 19) as f32;
 ///
 /// It repeats without a click, and its loudest sample is at 1.0. The loop's
 /// frequencies lie `SAMPLE_RATE / n_pow2` Hz apart, up to half of
-/// `SAMPLE_RATE`, and a band plays its share to within what one of them
-/// carries. So a band one or two of them wide can play well over its share or
-/// well under it, and one that none falls in plays nothing. A loop left with no
-/// band to play is all zeros. Where two bands overlap, the later one holds, and
-/// the earlier loses the share it had there.
+/// `SAMPLE_RATE`, each as loud as the noise drew it. So a band only a few of
+/// them wide can play well over its share or well under it, and one that none
+/// falls in plays nothing. A loop left with no band to play is all zeros. Where
+/// two bands overlap, the later one holds, and the earlier loses the share it
+/// had there.
 ///
-/// In a loop of 4096 samples or more the steps between bands are smoothed, so a
-/// band that no other touches needs to be about 100 Hz wide to play nearly its
-/// whole share.
+/// In a loop of 4096 samples or more the steps between bands are smoothed, which
+/// takes power from a narrow band: one that no other touches needs to be about
+/// 100 Hz wide to play nearly its whole share.
 ///
 /// ```
 /// use pixtuoid_lofi::dsp::{Band, NoiseStream, band_energy_share, shaped_noise_loop};
@@ -986,8 +986,8 @@ mod tests {
         let low_share = band_energy_share(&play(&of(0.2, 0.1)), 500.0, 2000.0);
         assert!((low_share - 2.0 / 3.0).abs() < 0.05, "{low_share}");
         let [low, high] = of(0.5, 0.5);
-        // at more a frequency than either band that comes after it
-        let under = Band::new(1000.0, 4000.0, 1.0);
+        // louder at each of its frequencies than either band after it
+        let under = Band::new(1000.0, 3000.0, 1.0);
         assert_eq!(play(&[under, low, high]), play(&[low, high]));
     }
 
