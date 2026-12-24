@@ -186,12 +186,13 @@ class Judged(Tree):
         self.committed()
         self.passes(self.judging("out"))
         [work] = (self.root / "out").glob("ab-*")
-        (work / "base").unlink()
-        (work / "base").mkdir()
-        (work / "base" / "gen_a_b_c_1.wav").touch()
+        for side in (work / "base", work / "cand"):
+            side.unlink()
+            side.mkdir()
+            (side / "gen_a_b_c_1.wav").touch()
         for _ in range(2):
             self.passes(self.judging("out"))
-        self.assertEqual([p.name for p in (work / "base").glob("*.wav")], ["gen_a_b_c_0.wav"])
+        self.assertEqual([p.name for p in work.glob("*/*.wav")], ["gen_a_b_c_0.wav"] * 2)
 
     def test_takes_a_run_still_reads_are_kept_and_go_once_it_ends(self):
         let = self.root / "judge-let"

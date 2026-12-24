@@ -31,7 +31,7 @@ from record import locked
 # cleanup")
 ROOT = Path.home() / ".cache" / "lofi-takes"
 # enough that a base is still here when its next candidate is judged. What live
-# runs use comes on top, since they still write it as another weighs the rest
+# runs use comes on top, since a render changes as another run weighs the rest
 LIMIT_BYTES = 40 * 10**9
 # the environment variable that names the run's file to all a run starts, its
 # scripts too
@@ -62,8 +62,8 @@ def run():
         file.close()
         # a warning, as cargo's is
         # (https://github.com/rust-lang/cargo/blob/75508e48b607/src/workspace/gc.rs#L63-L73),
-        # since the run did what it was for: a build a killed run left behind
-        # can take away a file as this reads it
+        # since the run did what it was for: a build a killed run left behind, or
+        # an entry a live one lands, can take away a file as this reads it
         try:
             with locked(ROOT / "lock"):
                 _drop(set(_in_use()))
@@ -76,7 +76,7 @@ def use(entry):
     there is none: it stays until the run ends."""
     if not (run_file := os.environ.get(TAKE_RUN_FILE)):
         raise RuntimeError(f"no run to keep {entry} for")
-    # locked, or a run dropping meanwhile could have read this run's file before
+    # locked, or a drop that has just read this run's file could still take `entry`
     with locked(ROOT / "lock"):
         with open(run_file, "a") as used:
             used.write(f"{entry.name}\n")
