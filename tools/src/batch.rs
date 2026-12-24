@@ -1,12 +1,13 @@
 //! What both listening tools select and play: a batch of takes, each the first
-//! song of a seed's run, heard at one of pixtuoid's office tiers.
+//! `--songs` songs of a seed's run, heard at one of pixtuoid's office tiers or
+//! under a sweep.
 
 use std::f64::consts::PI;
 use std::ops::Range;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Command, FromArgMatches, ValueEnum};
-use pixtuoid_lofi::audition::{self, Lane, STYLES, Score, Stems, TIER_INTENSITIES};
+use pixtuoid_lofi::audition::{self, STYLES, Score, Stems, TIER_INTENSITIES};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
@@ -175,18 +176,6 @@ fn working_room(start: u64) -> Tier {
 /// The sweeps the judge batch plays, each a group of its own: those only a
 /// listener can judge, which no closed-form test pins.
 const JUDGE_SWEEPS: [Sweep; 2] = [Sweep::Twilight, Sweep::Rain];
-
-/// The loudest gated level at which each of `lane`'s solo takes, both styles and
-/// the seeds `lofi_measure --pins` reads it over, keeps its peak under full
-/// scale, rounded down. The instruments share the lowest of theirs; the
-/// crackle's few loudest pops stand so far over the rest that its own would
-/// play an instrument too soft to judge.
-pub fn solo_safe_lufs(lane: Lane) -> f64 {
-    match lane {
-        Lane::Pad | Lane::Sparkle | Lane::Comp | Lane::Drums | Lane::Bass => -16.9,
-        Lane::Texture => -42.8,
-    }
-}
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a run that plays on, it ends mid-waveform, and a click there could
@@ -505,14 +494,12 @@ impl Batch {
     pub fn take(&self, seed: u64) -> Vec<Frame> {
         faded(self.perform(seed))
     }
+}
 
-    /// Each lane of `seed`'s take alone, in [`Lane::ALL`] order, as
-    /// `lofi_audition --solo` writes it before it levels it: its stem, dry and
-    /// centred, faded as the take is.
-    pub fn solos(&self, seed: u64) -> [Vec<Frame>; Lane::ALL.len()] {
-        (self.stems(seed).lanes().each_ref())
-            .map(|stem| faded(stem.iter().map(|&x| [x; 2]).collect()))
-    }
+/// A lane's `stem` as `lofi_audition --solo` writes it before it levels it:
+/// dry and centred, faded as the take is.
+pub fn solo(stem: &[f32]) -> Vec<Frame> {
+    faded(stem.iter().map(|&x| [x; 2]).collect())
 }
 
 /// `score`'s comp as a listing names it: the instrument it opens on, then

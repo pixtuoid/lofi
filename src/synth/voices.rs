@@ -2351,7 +2351,7 @@ mod tests {
 
     /// The hat's band, at the highest a kit raises it, centers under the
     /// lowest corner the drums' chain low-passes at: a hat that started at
-    /// the corner, as one did, played nothing the chain lets through.
+    /// the corner, as one did, played little the chain lets through.
     #[test]
     fn a_hat_sounds_under_the_drums_chain() {
         let corner = (crate::style::STYLES.iter())

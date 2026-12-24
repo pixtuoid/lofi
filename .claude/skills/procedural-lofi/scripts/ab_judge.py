@@ -92,12 +92,12 @@ from record import (
 from validate_batch import NAME, Invalid, take_of, validate
 from verdict import exit_message, judged
 
-# the floor every take gets before anything scores it: white noise over both
-# engines' numerical floors, which the embedding hears (6fee79e's gain proof)
+# the floor every take gets before anything scores it: white noise over the
+# engine's numerical floor, which the embedding hears (6fee79e's gain proof)
 # and a listener can't (inaudible is opinion). It was calibrated at this RMS in dBFS
 # under takes at this integrated loudness, lofi_audition's `TARGET_LUFS` then,
-# and keeps that distance under each take's own loudness: the engines'
-# numerical floors scale with the music, and a pure gain change must move a
+# and keeps that distance under each take's own loudness: the engine's
+# numerical floor scales with the music, and a pure gain change must move a
 # take and its floor together, or FAD's loudness normalization hears the
 # floor move
 FLOOR_CALIBRATED_DBFS = -70.0
