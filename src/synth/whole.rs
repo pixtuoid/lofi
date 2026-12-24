@@ -241,6 +241,7 @@ mod tests {
     use crate::dsp::{band_energy_share, centroid_hz};
     use crate::score;
     use crate::style::HIPHOP;
+    use crate::synth::SR;
     use crate::synth::voices::bass_note;
 
     #[test]
@@ -335,6 +336,33 @@ mod tests {
             centroid_hz(&sparkle),
             centroid_hz(&pad)
         );
+    }
+
+    /// Taken before the tape instead, `out` moves no voice by as much as
+    /// `a_voice_sounds_its_note_at_its_level` lets it.
+    #[test]
+    fn masters_out_gain_moves_the_level_alone() {
+        let play = |out| {
+            // loud enough to saturate
+            let tone = (0..n_samples(0.1))
+                .map(|i| (std::f32::consts::TAU * 440.0 * i as f32 / SR).sin())
+                .collect();
+            master(
+                tone,
+                1.0,
+                Gains {
+                    into_tape: 1.0,
+                    out,
+                },
+            )
+        };
+        for (got, unity) in play(3.0).iter().zip(play(1.0)) {
+            assert!(
+                (got - 3.0 * unity).abs() < 1e-5,
+                "{got} for {}",
+                3.0 * unity
+            );
+        }
     }
 
     #[test]
@@ -535,13 +563,13 @@ mod tests {
             (Lane::Comp, Some(Instrument::Piano), -18.1),
         ];
         let sleep: &[Row] = &[
-            (Lane::Pad, None, -6.7),
+            (Lane::Pad, None, -10.7),
             (Lane::Drums, None, -7.5),
             (Lane::Texture, None, -33.2),
             (Lane::Bass, None, -11.2),
-            (Lane::Sparkle, Some(Instrument::Vibraphone), -11.8),
-            (Lane::Sparkle, Some(Instrument::EpVel), -14.3),
-            (Lane::Comp, Some(Instrument::EpVel), -15.0),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
+            (Lane::Sparkle, Some(Instrument::EpVel), -16.3),
+            (Lane::Comp, Some(Instrument::EpVel), -18.0),
         ];
         let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {

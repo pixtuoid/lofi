@@ -57,8 +57,7 @@ const BASS: Recipe = Recipe {
     },
 };
 
-/// The comp's lane by day, which the night's darkens: at one level in both, so
-/// sleep's keys, written softer and thinner than hiphop's, sound so.
+/// The comp's lane by day, which the night's darkens and sets back.
 const COMP: Recipe = Recipe {
     cutoff_hz: 2400.0,
     drive: DRIVE,
@@ -331,7 +330,7 @@ pub(crate) static SLEEP: Style = Style {
             swell_depth: 0.04,
             gains: Gains {
                 into_tape: 0.1639,
-                out: 0.7833,
+                out: 0.4942,
             },
         },
         chord: ChordTone {
@@ -347,11 +346,17 @@ pub(crate) static SLEEP: Style = Style {
             drive: DRIVE,
             gains: Gains {
                 into_tape: 1.1510,
-                out: 0.5543,
+                out: 0.4403,
             },
         },
         comp: Recipe {
             cutoff_hz: 2000.0,
+            gains: Gains {
+                // back with the pad, which covers its notes, as the lead is
+                // (`sleeps_notes_seldom_lift_its_mix`)
+                out: 0.5652,
+                ..COMP.gains
+            },
             ..COMP
         },
         bass: Recipe {
