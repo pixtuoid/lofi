@@ -64,9 +64,8 @@ pub(crate) fn stem_comp() -> Vec<f32> {
 }
 
 /// The day-1 anchor's kick/snare/swung-hat groove, its hat velocities the
-/// frozen score's, through the shipped drums' core; every hit's NOISE is
-/// fresh.
-pub(crate) fn stem_drums(rng: &mut NoiseStream) -> Vec<f32> {
+/// frozen score's.
+fn anchor_hits() -> Vec<Hit> {
     let swing = 0.10 * beat_s();
     let hit = |at, kind, gain| Hit { at, kind, gain };
     let mut hits = Vec::new();
@@ -86,9 +85,15 @@ pub(crate) fn stem_drums(rng: &mut NoiseStream) -> Vec<f32> {
             hits.push(hit(at, kind, score::DRUM_HAT_VELS[bar * 8 + eighth]));
         }
     }
+    hits
+}
+
+/// The anchor's groove through the shipped drums' core; every hit's NOISE is
+/// fresh.
+pub(crate) fn stem_drums(rng: &mut NoiseStream) -> Vec<f32> {
     drums_core(
         score::loop_secs(),
-        &hits,
+        &anchor_hits(),
         &Kit::UNIT,
         HIPHOP.sound.drums,
         rng,
@@ -224,10 +229,8 @@ pub(super) fn day_take_drums(take: &score::DayTake, rng: &mut NoiseStream) -> Ve
 mod tests {
     use super::*;
     use crate::dsp::{band_energy_share, centroid_hz};
+    use crate::synth::whole::ROLLOFF_HZ;
 
-    /// The least 3.5-6.5 kHz share a day drum stem holds with its hats, over
-    /// what its kick's click and its snare alone hold there.
-    const HATS_FLOOR: f32 = 0.0006;
     /// How far a stem's band share may stray from its pin: over a platform's
     /// last-bit `sin` and `exp`, which move the rendered stems (opinion).
     const BAND_TOLERANCE: f32 = 0.10;
@@ -289,12 +292,6 @@ mod tests {
         assert!(
             low > mid && mid > high,
             "drums must stay kick-dominant: {low:.3} > {mid:.3} > {high:.3}"
-        );
-        // 3.5-6.5k holds the hats, which the coarse octave bands cannot see
-        let hats = band_energy_share(&drums, 3500.0, 6500.0);
-        assert!(
-            hats > HATS_FLOOR,
-            "the swung-hat groove must be audible in 3.5-6.5k: {hats:.5}"
         );
     }
 
@@ -434,15 +431,48 @@ mod tests {
                     "{name} band {lo}-{hi}: {s:.3} vs ratified {ref_share}"
                 );
             }
-            // 3.5-6.5k holds the hats; night's few closed hats hold less than the floor under its
-            // kicks, so the day takes' check guards the voice
-            if name.ends_with("drums") {
-                let hats = band_energy_share(&buf, 3500.0, 6500.0);
-                assert!(
-                    hats > HATS_FLOOR,
-                    "{name} hats must be audible in 3.5-6.5k: {hats:.5}"
-                );
+        }
+    }
+
+    /// Each frozen take's hats sound in its drums, which hold more of their
+    /// power where the hats sit than with the hats struck at no gain, every
+    /// other hit the same to its noise.
+    #[test]
+    fn every_frozen_takes_hats_sound_in_its_drums() {
+        // from where the hats stand well clear of the rest of the kit, less so
+        // below, to where the chain stops, and how much more they must hold
+        // there (the PR that added this holds the measure)
+        const HATS_HZ: (f32, f32) = (4500.0, ROLLOFF_HZ);
+        const LEAST_RISE: f32 = 1.5;
+        let [day2, day3] = [&score::DAY2, &score::DAY3];
+        let [day, night] = [&HIPHOP, &SLEEP].map(|style| style.sound.drums);
+        for (name, hits, loop_secs, recipe) in [
+            ("anchor", anchor_hits(), score::loop_secs(), day),
+            ("day2", day2.drums.to_vec(), day2.loop_secs(), day),
+            ("day3", day3.drums.to_vec(), day3.loop_secs(), day),
+            (
+                "night",
+                score::NIGHT_DRUMS.to_vec(),
+                score::night_loop_secs(),
+                night,
+            ),
+        ] {
+            let share = |hits: &[Hit]| {
+                let rng = &mut NoiseStream::new(4);
+                let drums = drums_core(loop_secs, hits, &Kit::UNIT, recipe, rng);
+                band_energy_share(&drums, HATS_HZ.0, HATS_HZ.1)
+            };
+            let mut rest = hits.clone();
+            for h in &mut rest {
+                if matches!(h.kind, DrumKind::Hat | DrumKind::OpenHat) {
+                    h.gain = 0.0;
+                }
             }
+            let rise = share(&hits) / share(&rest);
+            assert!(
+                rise > LEAST_RISE,
+                "{name}'s hats raise their band {rise:.2} times"
+            );
         }
     }
 

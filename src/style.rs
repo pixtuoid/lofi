@@ -163,18 +163,17 @@ pub(crate) static HIPHOP: Style = Style {
             pickup_p: 0.05,
             lag: Spread::between(0.035, 0.05),
         },
-        // each factor's span is as wide, assuming its scorecard row scales
-        // with it, as the row's P25 to P75 before the drums were read again on
-        // 2026-12-23 (LOFI-BIBLE's Drums), and the voices are fitted so the
-        // songs' median piece sits at the tracks' (the PRs that set the spans
-        // and the voices hold the measures)
-        kit: Some(Kit {
-            kick_fall: Spread::between(1.0, 1.57),
-            snare_fall: Spread::between(0.77, 1.36),
-            snare_band: Spread::between(0.68, 1.27),
-            hat_fall: Spread::between(0.63, 1.08),
-            hat_band: Spread::between(0.41, 1.32),
-        }),
+        // each span ends where our kit, read as its playlist's tracks are,
+        // reads their P25 and P75 (the PR that set the spans holds the
+        // measures), but for the hats' band, whose highest draw keeps its
+        // center under the drums' low-pass (`a_hat_sounds_under_the_drums_chain`)
+        kit: Kit {
+            kick_fall: Spread::between(1.06, 1.43),
+            snare_fall: Spread::between(0.63, 1.34),
+            snare_band: Spread::between(0.73, 1.1),
+            hat_fall: Spread::between(0.95, 1.71),
+            hat_band: Spread::between(0.84, 1.65),
+        },
         form: FormStyle {
             // its playlist's tracks, counted (LOFI-BIBLE R11)
             phrases: &[(3, 17), (4, 28), (5, 34), (6, 29)],
@@ -306,8 +305,14 @@ pub(crate) static SLEEP: Style = Style {
             pickup_p: 0.0,
             lag: Spread::between(0.05, 0.07),
         },
-        // the voices' own kit: no spread is fitted to its tracks' kit yet
-        kit: None,
+        // set as hiphop's are
+        kit: Kit {
+            kick_fall: Spread::between(1.3, 1.61),
+            snare_fall: Spread::between(0.57, 0.98),
+            snare_band: Spread::between(0.76, 1.18),
+            hat_fall: Spread::between(0.76, 1.52),
+            hat_band: Spread::between(0.82, 1.65),
+        },
         form: FormStyle {
             // its playlist's tracks, counted (LOFI-BIBLE R11)
             phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],

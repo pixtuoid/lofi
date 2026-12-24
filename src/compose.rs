@@ -338,9 +338,8 @@ pub(crate) struct Writing {
     pub(crate) comp: &'static [(CompPart, u32)],
     pub(crate) drums: DrumPart,
     pub(crate) bass: BassPart,
-    /// The spread its songs' kits are drawn over; with none, each plays
-    /// [`Kit::UNIT`].
-    pub(crate) kit: Option<Kit<Spread>>,
+    /// The spread its songs' kits are drawn over.
+    pub(crate) kit: Kit<Spread>,
     pub(crate) form: FormStyle,
 }
 
@@ -474,8 +473,8 @@ impl Spread {
 }
 
 /// A song's own kit, as multiples of the drum voices' own falls and noise
-/// bands: how long each piece takes to fall, and where its noise's band sits. A style whose kits
-/// spread draws each from a [`Spread`].
+/// bands: how long each piece takes to fall, and where its noise's band sits.
+/// A style draws each from a [`Spread`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Kit<T = f32> {
     pub(crate) kick_fall: T,
@@ -485,6 +484,7 @@ pub(crate) struct Kit<T = f32> {
     pub(crate) hat_band: T,
 }
 
+#[cfg(test)]
 impl Kit {
     /// The drum voices' own kit, each factor 1.
     pub(crate) const UNIT: Self = Self {
@@ -1325,7 +1325,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
             notes: second_notes,
         },
     ];
-    let kit = (writing.kit).map_or(Kit::UNIT, |kit| kit.draw(&mut stream(Stage::Kit)));
+    let kit = writing.kit.draw(&mut stream(Stage::Kit));
     let score = Score {
         style,
         bpm,
