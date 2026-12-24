@@ -1,10 +1,8 @@
 """How a stem is heard and set against a style's references: per-song FAD over
 the judge's hearing (scripts/hearing.py), which `stemfad.py` runs. It imports
-the standard library and `grid` alone, so its tests run without a venv."""
+the standard library alone, so its tests run without a venv."""
 
 from statistics import median
-
-from grid import has_kit
 
 STEMS = ("drums", "bass", "other")
 # the middle of a track, where every stem plays, for a fraction of the whole
@@ -41,15 +39,6 @@ def heard(model, hearing, read):
         rows = embedding(model, hearing, *read(name))
         if rows is not None:
             frames[name] = rows
-    return frames
-
-
-def without_kitless_drums(frames, powers):
-    """`frames`, by track, with no drums for a track whose stems' `powers(key)`
-    hold no kit (`grid.has_kit`)."""
-    for key, rows in frames.items():
-        if not has_kit(powers(key)):
-            rows.pop("drums", None)
     return frames
 
 

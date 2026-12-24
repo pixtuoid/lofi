@@ -21,7 +21,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from grid import BEATS_PER_BAR, STEPS, has_kit, in_whole_bars, likeness, placement, whole_bars, with_kick, without_grid
+from grid import BEATS_PER_BAR, STEPS, in_whole_bars, likeness, placement, whole_bars, with_kick
 from lead import lead_among
 from stemsplit import indexed, picked, powers
 from workers import pool
@@ -457,27 +457,21 @@ def analysed(key, root, split_id, prior_bpm, tmp):
     its bounces written into `tmp`."""
     import numpy as np
 
-    held = powers(root)
     mix = bounce(root, ("drums", "bass", "other", "vocals"), tmp / "mix.wav")
     pitched = bounce(root, ("bass", "other"), tmp / "pitched.wav")
     drums = stem(root, "drums")
     times, voices, levels = drum_hits(drums)
-    if has_kit(held):
-        beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
-    else:
-        # no kit, no beat to track: a fixed grid at the prior's tempo segments
-        # the chords, so no tracker's choice moves them
-        beats, tempo, downbeat, four_four, grid_from = np.arange(0.0, drums.size / SR, 60.0 / prior_bpm), prior_bpm, 0, None, "fixed"
+    beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
     bar_times = beats[downbeat:]
     bass = bass_notes(root / "bass.flac")
     other = other_notes(root / "other.flac")
     beat_edges = bar_times.tolist()
     tonic, mode = key_of(chroma_of(other + bass, beat_edges[0], beat_edges[-1]))
     chords = chords_of(pitched, beat_edges)
-    row = {
+    return {
         "key": key,
         "split_id": split_id,
-        "powers": held,
+        "powers": powers(root),
         "tempo": round(tempo, 1),
         "four_four": four_four,
         "grid_from": grid_from,
@@ -492,7 +486,6 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),
         "melody": melody(lead_notes(root, tmp / "melodic.wav"), tonic, mode, bar_times),
     }
-    return row if has_kit(held) else without_grid(row)
 
 
 def main(directory, style, prefix):
