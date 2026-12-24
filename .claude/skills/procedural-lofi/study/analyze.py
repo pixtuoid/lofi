@@ -171,9 +171,9 @@ def prior_bpm_of(style):
 
 
 def beat_s(beats):
-    """The seconds from beat to beat: the mean of the gaps that agree with their
-    median, which is itself a whole number of the frames the beats are found in,
-    so at 120 BPM the nearest it reads is 5 BPM away."""
+    """The seconds from beat to beat: the mean of the gaps, which reads between
+    the frames the beats are found in as their median can't, but for the gaps
+    that disagree with it, where a beat was missed or heard twice."""
     import numpy as np
 
     gaps = np.diff(beats)
