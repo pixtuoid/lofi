@@ -7,6 +7,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "da417bfdb51f39077d0043f5b252e53b75585edeb82774d10127bceb758b66eb",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -376,6 +378,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "da417bfdb51f39077d0043f5b252e53b75585edeb82774d10127bceb758b66eb",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -745,6 +749,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "da417bfdb51f39077d0043f5b252e53b75585edeb82774d10127bceb758b66eb",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -1114,6 +1120,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "da417bfdb51f39077d0043f5b252e53b75585edeb82774d10127bceb758b66eb",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -1483,6 +1491,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "da417bfdb51f39077d0043f5b252e53b75585edeb82774d10127bceb758b66eb",
   "layers": {
    "1 harmony": {
     "triads %": [
