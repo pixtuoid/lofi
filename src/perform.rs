@@ -284,7 +284,8 @@ mod tests {
     use crate::compose::{ANTICIPATION_S, Edge, Form, Lane};
     use crate::dsp::NoiseStream;
     use crate::stream::master::lane_gain;
-    use crate::stream::schedule::bars_and_len;
+    use crate::stream::schedule::{bars_and_len, controls_of};
+    use crate::style::{HIPHOP, SLEEP, Style};
 
     /// The bars' first frames of song `k` of `seed`'s run under `c` playing
     /// [`Form::plain`], and its length.
@@ -377,22 +378,38 @@ mod tests {
 
     #[test]
     fn the_intensity_anchors_play_their_tiers_lane_for_lane() {
-        // `tier_gains`, each tier's lanes in `Lane::ALL` order
-        let tiers: [(f32, [f32; Lane::ALL.len()]); 3] = [
+        // `tier_gains`, each tier's lanes in `Lane::ALL` order: hiphop's pad
+        // sits further under its beat than sleep's
+        let hiphop: [(f32, [f32; Lane::ALL.len()]); 3] = [
             (0.0, [0.75, 0.70, 0.40, 0.0, 0.78, 0.60]),
-            (0.5, [0.45, 0.50, 0.60, 0.65, 0.84, 0.70]),
-            (1.0, [0.40, 0.55, 0.70, 0.80, 0.78, 0.75]),
+            (0.5, [0.225, 0.50, 0.60, 0.65, 0.84, 0.70]),
+            (1.0, [0.20, 0.55, 0.70, 0.80, 0.78, 0.75]),
         ];
-        // a phrase that strikes every lane, before any song but the first plays
-        let run = Run::Written(Arc::new(read(SONG)), 2);
-        let frames = phrase_frames(run.clone(), 0, Controls::default());
+        let sleep = std::array::from_fn(|i| {
+            let (intensity, mut gains) = hiphop[i];
+            gains[0] = [0.75, 0.45, 0.40][i];
+            (intensity, gains)
+        });
+        // each run's first phrase strikes every lane, before any song but the
+        // first plays
+        let written = Run::Written(Arc::new(read(SONG)), 2);
+        assert_plays_its_tiers(&written, &HIPHOP, hiphop);
+        assert_plays_its_tiers(&Run::Seed(2), &SLEEP, sleep);
+    }
+
+    /// Asserts that `run`'s first song, a `style` one, plays each lane at its gain
+    /// in `tiers` at each intensity there, and that [`lane_gain`] is midway
+    /// between two neighbours' at their midpoint.
+    fn assert_plays_its_tiers(run: &Run, style: &Style, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
+        let controls = controls_of(style);
+        let frames = phrase_frames(run.clone(), 0, controls);
         for (intensity, gains) in tiers {
+            let c = controls.with_intensity(intensity);
             assert_eq!(
-                Lane::ALL.map(|lane| lane_gain(lane, intensity)),
+                Lane::ALL.map(|lane| lane_gain(&style.sound, lane, intensity)),
                 gains,
-                "intensity {intensity}"
+                "{c:?}"
             );
-            let c = Controls::default().with_intensity(intensity);
             // only the lanes this tier plays, since a lane ducks only under a
             // kick that sounds
             let mut whole = Schedule::plain(run.clone(), 0, SAMPLE_RATE);
@@ -416,15 +433,12 @@ mod tests {
                     .sum();
                 got[i] != lanes
             });
-            assert_eq!(
-                first_diff, None,
-                "intensity {intensity}: lanes off their gains"
-            );
+            assert_eq!(first_diff, None, "{c:?}: lanes off their gains");
         }
         for ((below, low), (above, high)) in tiers.iter().zip(&tiers[1..]) {
             let between = f32::midpoint(*below, *above);
             assert_eq!(
-                Lane::ALL.map(|lane| lane_gain(lane, between)),
+                Lane::ALL.map(|lane| lane_gain(&style.sound, lane, between)),
                 std::array::from_fn(|i| f32::midpoint(low[i], high[i])),
                 "intensity {between} isn't halfway between its anchors' gains"
             );
