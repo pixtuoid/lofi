@@ -314,7 +314,12 @@ mod tests {
     fn a_sidechain_falls_to_its_floor_and_comes_back_whole() {
         let (floor, attack, release) = (0.5, 10, 100);
         assert_eq!(sidechain_gain(0, floor, attack, release), 1.0);
+        assert_eq!(sidechain_gain(attack / 2, floor, attack, release), 0.75);
         assert_eq!(sidechain_gain(attack, floor, attack, release), floor);
+        assert_eq!(
+            sidechain_gain(attack + release / 2, floor, attack, release),
+            0.75
+        );
         assert_eq!(
             sidechain_gain(attack + release, floor, attack, release),
             1.0
