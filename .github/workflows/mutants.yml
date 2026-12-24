@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # the PR's merge commit and its first parent, the base it is compared with
-          fetch-depth: 0
+          fetch-depth: 2
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       # as ci.yml's test job, whose tests these are
@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           status=0
-          just mutants a1e5127 || status=$?
+          just mutants 'HEAD^1' || status=$?
           # a mutant missed, or timed out; any other failure is the run's own
           case $status in 0 | 2 | 3) ;; *) exit "$status" ;; esac
       # a diff with no Rust line writes nothing to report
