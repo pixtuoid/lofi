@@ -671,7 +671,9 @@ mod tests {
         let leads = short(Score::lead_instrument_name, Score::lead_pool_names);
         assert_eq!(leads, [""; 0], "leads");
         let comps = short(Score::comp_instrument_name, Score::comp_pool_names);
-        assert_eq!(comps, [""; 0], "first comps");
+        // three songs are the nylon guitar's, as few as the playlist gives it:
+        // a change to it alone rests on the owner's ear
+        assert_eq!(comps, ["nylon"], "first comps");
     }
 
     /// Each working-room take is one seed, in its [`working_room`], and a
