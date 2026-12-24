@@ -743,7 +743,7 @@ fn sharps(pc: u8, minor: bool) -> u8 {
 }
 
 /// A pitch class's name, in flats or in sharps.
-fn pitch_name(pc: u8, flats: bool) -> &'static str {
+pub(super) fn pitch_name(pc: u8, flats: bool) -> &'static str {
     const SHARPS: [&str; OCTAVE as usize] = [
         "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
     ];
@@ -761,7 +761,7 @@ pub(super) fn note_name(midi: u8, flats: bool) -> String {
 
 /// `chord`'s symbol.
 pub(super) fn symbol(chord: harmony::Chord, flats: bool) -> String {
-    pitch_name(chord.root_pc, flats).to_owned() + &chord.quality()
+    pitch_name(chord.root_pc, flats).to_owned() + chord.quality()
 }
 
 /// `kick FALL, snare FALL BAND, hat FALL BAND`, in hundredths of the voices'
@@ -1049,6 +1049,25 @@ bass 4-10 = 3
             .map(|chord| symbol(chord.name, song.key.flats))
             .collect();
         assert_eq!(symbols, ["F#m", "Dmaj7", "E"]);
+    }
+
+    #[test]
+    fn a_chord_reads_back_by_the_symbol_it_was_written_with() {
+        for symbols in [
+            ["C#m7b5", "F#7b9"],
+            ["G#dim7", "A6/9"],
+            ["B9sus4", "E13"],
+            ["Dmaj9", "F#m6"],
+        ] {
+            let [first, second] = symbols;
+            let song = read(&SONG.replace(
+                "pad 12: 0 F#m ",
+                &format!("pad 12: 0 {first} | 8 {second} "),
+            ));
+            let read = song.chords[song.chords.len() - 2..].iter();
+            let read: Vec<String> = read.map(|c| symbol(c.name, song.key.flats)).collect();
+            assert_eq!(read, symbols);
+        }
     }
 
     #[test]

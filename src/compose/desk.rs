@@ -10,7 +10,8 @@ use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
 use super::form::runs;
 use super::harmony::{VOICING_FLOOR, muddy};
 use super::song::{
-    HUNDREDTHS, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name, symbol,
+    HUNDREDTHS, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke, note_name,
+    pitch_name, symbol,
 };
 use super::{LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Swing};
 
@@ -222,12 +223,12 @@ impl WrittenSong {
         }
     }
 
-    /// Chords the pad holds with too few or too many voices, without the third
+    /// Chords the pad holds with too few or too many voices, without the note
     /// that says which chord it is, with a note of another or too low.
     fn pad_misvoiced(&self, found: &mut Found) {
         for chord in self.chords.iter().filter(|chord| !chord.notes.is_empty()) {
             let (step, on) = (chord.steps.start, chord.steps.start % SIXTEENTHS_PER_BAR);
-            let (pcs, name) = (chord.name.pcs(), symbol(chord.name, self.key.flats));
+            let name = symbol(chord.name, self.key.flats);
             let voices = chord.notes.len();
             if !PAD_VOICES.contains(&voices) {
                 let (few, many) = (PAD_VOICES.start(), PAD_VOICES.end());
@@ -235,14 +236,13 @@ impl WrittenSong {
                     format!("the pad's {name} on {on} has {voices} voices, not {few} or {many}");
                 found.add(step, what);
             }
-            let third = (chord.name.root_pc + chord.name.third) % OCTAVE;
+            let third = chord.name.third();
             if !chord.notes.iter().any(|midi| midi % OCTAVE == third) {
-                found.add(
-                    step,
-                    format!("the pad's {name} on {on} is without its third"),
-                );
+                let third = pitch_name(third, self.key.flats);
+                let what = format!("the pad's {name} on {on} is without its {third}");
+                found.add(step, what);
             }
-            for &midi in (chord.notes.iter()).filter(|&&midi| !pcs.contains(&(midi % OCTAVE))) {
+            for &midi in (chord.notes.iter()).filter(|&&midi| !chord.name.names(midi)) {
                 let voice = note_name(midi, self.key.flats);
                 let what = format!("the pad's {voice} is not in the {name} on {on}");
                 found.add(step, what);
@@ -255,11 +255,10 @@ impl WrittenSong {
     fn lead_rubbed(&self, found: &mut Found) {
         let line = self.line();
         for chord in &self.chords {
-            let (start, pcs) = (chord.steps.start, chord.name.pcs());
-            let rubs = |midi: u8| pcs.iter().any(|pc| (midi + OCTAVE - pc) % OCTAVE == 1);
+            let start = chord.steps.start;
             for note in &line {
                 let into = note.steps.end.min(chord.steps.end).saturating_sub(start);
-                if note.steps.start < start && into > MOST_RUBBED && rubs(note.midi) {
+                if note.steps.start < start && into > MOST_RUBBED && chord.name.rubs(note.midi) {
                     let (name, chord) = (
                         note.name(self.key.flats),
                         symbol(chord.name, self.key.flats),
@@ -315,7 +314,8 @@ impl WrittenSong {
     }
 
     /// Notes a semitone apart, or one and up to two octaves, that sound
-    /// together, but two of the pad's: a writer means each or mends it.
+    /// together, but where their chord's symbol says so: a writer means each or
+    /// mends it.
     pub fn clashes(&self) -> Vec<String> {
         let loud = self.in_sixteenths(CLASHES_FOR_S);
         let mut notes = self.heard();
@@ -330,12 +330,11 @@ impl WrittenSong {
         for (i, first) in notes.iter().enumerate() {
             let sounding = |note: &&Heard| note.steps.start < first.steps.end;
             for second in notes[i + 1..].iter().take_while(sounding) {
-                let both_pad = first.part == WrittenPart::Pad && second.part == WrittenPart::Pad;
                 let apart = first.midi.abs_diff(second.midi);
-                if both_pad || apart % OCTAVE != 1 || apart > WIDEST_CLASH {
+                let start = second.steps.start;
+                if apart % OCTAVE != 1 || apart > WIDEST_CLASH || self.named(first, second) {
                     continue;
                 }
-                let start = second.steps.start;
                 let together = first.steps.end.min(second.steps.end) - start;
                 let before = start / SIXTEENTHS_PER_BAR - first.steps.start / SIXTEENTHS_PER_BAR;
                 let before = match before {
@@ -355,6 +354,17 @@ impl WrittenSong {
             }
         }
         found.lines().collect()
+    }
+
+    /// Whether the chord two notes a semitone apart sound over names the pair:
+    /// both of them, for one hand's chord, or the upper as what its symbol adds
+    /// to the lower, a flat ninth on its root.
+    fn named(&self, first: &Heard, second: &Heard) -> bool {
+        let (low, high) = (first.midi.min(second.midi), first.midi.max(second.midi));
+        (self.chord_at(second.steps.start)).is_some_and(|chord| {
+            let of_it = |midi| chord.name.names(midi);
+            of_it(low) && (chord.name.adds(high) || first.part == second.part && of_it(high))
+        })
     }
 
     /// What a writer listens for that no rule draws a line under: where the
@@ -693,7 +703,7 @@ mod tests {
                 "0 E E3 G#3 B3",
                 "0 E E3 B3",
                 "bars 2, 4, 6, 8, 10: the pad's E on 0 has 2 voices, not 3 or 4; \
-                 bars 2, 4, 6, 8, 10: the pad's E on 0 is without its third",
+                 bars 2, 4, 6, 8, 10: the pad's E on 0 is without its G#",
             ),
             (
                 "0 E E3 G#3 B3",
@@ -790,6 +800,30 @@ mod tests {
             ("lead 7-8 = 3", ""),
         ]);
         assert_eq!(cut.faults(), [""; 0]);
+    }
+
+    /// A lead's F5 held 3 sixteenths into bar 4 rubs on the tone a semitone
+    /// under it, and not on a ninth, which moves, nor where the symbol names it.
+    #[test]
+    fn a_note_its_chord_names_rubs_on_no_tone_but_a_major_seventh() {
+        for (chord, rubs) in [
+            ("E7 E3 G#3 D4", true),
+            ("E7b9 E3 G#3 D4", false),
+            ("Dm9 D3 F3 C4", false),
+            ("Fmaj7 F3 A3 E4", true),
+            ("F6 F3 A3 D4", false),
+        ] {
+            let pad = format!("0 {chord}");
+            let faults = song(&[
+                ("0 E E3 G#3 B3", &pad),
+                ("13 Cb5", "13:6 F5"),
+                ("2--:4 A4", "4--:4 A4"),
+                ("lead 7-8 = 3", ""),
+            ])
+            .faults();
+            let found = faults.iter().any(|fault| fault.contains("rubs on it"));
+            assert_eq!(found, rubs, "{chord}: {faults:#?}");
+        }
     }
 
     #[test]
@@ -909,6 +943,29 @@ mod tests {
                  before, for 2 sixteenths",
             ]
         );
+    }
+
+    /// What a hand strikes of its chord is meant, and so is a flat ninth over
+    /// the root it is named on.
+    #[test]
+    fn a_semitone_its_chord_names_is_no_clash() {
+        let listed = |changes: &[(&str, &str)], pair: &str| {
+            let found = song(changes).clashes();
+            found.iter().any(|clash| clash.contains(pair))
+        };
+        let inside = "the comp's D4 on 10 is a semitone from the comp's C#4";
+        let struck = ("10<+ D3 F#3 A3", "10<+ F#3 A3 C#4 D4");
+        let named = ("8 Dmaj7 C#4 D3 F#3 A3", "8 D D3 F#3 A3");
+        assert!(!listed(&[struck], inside));
+        assert!(listed(&[struck, named], inside));
+        let flat_ninth = "the comp's F4 on 6 is a semitone from the pad's E3";
+        let struck = ("6 B3", "6 F4");
+        let named = ("0 E E3 G#3 B3", "0 E7b9 E3 G#3 D4");
+        assert!(listed(&[struck], flat_ninth));
+        assert!(!listed(&[struck, named], flat_ninth));
+        // the root over the major seventh is the clash its name warns of
+        let root = "the comp2's D4 on 8 is a semitone from the pad's C#4";
+        assert!(listed(&[("12+ A3 C#4", "8 D4")], root));
     }
 
     #[test]
