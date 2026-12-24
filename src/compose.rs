@@ -1,5 +1,8 @@
-//! The theory-constrained COMPOSER — generative lofi as constrained sampling:
-//! a pure function `seed -> Score`. Harmony walks a measured loop grammar,
+//! The composer: a [`Score`] from a seed, or from a song written in a file
+//! ([`song`]) and the seed its hands strike it by ([`hands`]).
+//!
+//! From a seed alone it is generative lofi as constrained sampling, a pure
+//! function `seed -> Score`. Harmony walks a measured loop grammar,
 //! and the lead follows melody rules: chord tones on strong beats,
 //! diatonic passing tones, leaps bounded to a fifth and resolved by a step,
 //! and a statement and its answer, the answer quoting the statement, peaking,
@@ -12,11 +15,12 @@
 //! (`lofi_audition`, in `tools/`), and the generator as a whole passes or regresses.
 //! The frozen takes are `#[cfg(test)]` fingerprint anchors, not a fallback.
 //!
-//! The seed fully determines the song, so generation is DETERMINISTIC — a
-//! caller that wants a new song picks a new seed; the same seed composes the same
-//! score everywhere.
+//! The seed fully determines the song it composes, so generation is
+//! DETERMINISTIC: the same seed composes the same score everywhere, and a caller
+//! that wants a new song picks a new seed. A written song's notes are its
+//! file's, and its seed only strikes them afresh.
 
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 
 use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
@@ -25,8 +29,10 @@ mod bass;
 mod drums;
 mod form;
 mod guitar;
+mod hands;
 mod harmony;
 mod piano;
+pub(crate) mod song;
 
 pub use bass::BASS_LOW;
 pub(crate) use bass::BassPart;
@@ -112,11 +118,10 @@ impl Instrument {
     }
 }
 
-/// Which of its song's two comps plays a bar, as a band seats its first
-/// and second chairs: the one the song opens on, or the one the form hands
-/// the comp to, as a thinner core may
-/// replace "the brassy harmony with a lighter plucked one" (Fields-Meyer
-/// 2025, p.131).
+/// Which of its song's two comps plays a bar, as a band seats its first and
+/// second chairs: the form hands the comp from one to the other, as a thinner
+/// core may replace "the brassy harmony with a lighter plucked one"
+/// (Fields-Meyer 2025, p.131).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Chair {
     First,
@@ -194,19 +199,34 @@ pub(crate) struct HeldChord {
     pub(crate) notes: Vec<u8>,
 }
 
+impl HeldChord {
+    /// `notes` held through the sixteenths `steps`.
+    fn over(steps: &Range<usize>, notes: Vec<u8>, beat_s: f32) -> Self {
+        let seconds = |steps: usize| steps as f32 * SIXTEENTH_BEATS * beat_s;
+        Self {
+            at: seconds(steps.start),
+            dur: seconds(steps.len()),
+            notes,
+        }
+    }
+}
+
 /// One composed song — tempo, chords, every lane's events, and the instruments
 /// and kit they sound on — that `synth`'s voices play.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Score {
     pub(super) style: &'static Style,
     pub(super) bpm: f32,
+    /// Bars in its loop, which a longer song plays round.
+    pub(super) loop_bars: usize,
     /// The loop's chords, which the pad holds.
     pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
     /// Its two comps, at each [`Chair`]'s index: the second on another of its
-    /// pool's instruments, with a part of its own, or where the pool holds
-    /// one instrument, the first again.
+    /// pool's instruments, with a part of its own. Where the pool holds one
+    /// instrument the second is the first again, and where a written song
+    /// names one, silent.
     pub(super) comps: [Comp; Chair::ALL.len()],
     pub(super) drums: Vec<Hit>,
     pub(super) bass: Vec<Note>,
@@ -214,14 +234,14 @@ pub struct Score {
     pub(super) lead_instrument: Instrument,
     /// The kit the drums play.
     pub(super) kit: Kit,
-    /// [`Harmony`]'s tonic, which the scorecard's batch picks seeds by.
+    /// Its key's tonic, which the scorecard's batch picks seeds by.
     pub(super) tonic_pc: u8,
 }
 
-/// Bars in the loop every lane plays in lockstep, which each song's bars cut
-/// from: neither the form's phrase nor the lead's period, so it can lengthen
-/// alone (#86).
-pub(super) const GEN_LOOP_BARS: usize = 8;
+/// Bars in the loop `compose` writes every lane over in lockstep, which each
+/// song's bars cut from: neither the form's phrase nor the lead's period, so it
+/// can lengthen alone (#86).
+const GEN_LOOP_BARS: usize = 8;
 
 /// Bars in the lead's statement, and in its answer, and those the kick's
 /// figures run over.
@@ -257,7 +277,7 @@ impl Score {
     /// The loop's length in seconds: the material every bar of the song cuts
     /// from.
     pub fn loop_secs(&self) -> f32 {
-        self.bar_s() * GEN_LOOP_BARS as f32
+        self.bar_s() * self.loop_bars as f32
     }
 
     /// A phrase's length in seconds, `PHRASE_BARS` at the score's tempo:
@@ -267,12 +287,12 @@ impl Score {
         self.bar_s() * PHRASE_BARS as f32
     }
 
-    /// Display name of the lead instrument this score drew.
+    /// Display name of its lead instrument.
     pub fn lead_instrument_name(&self) -> &'static str {
         self.lead_instrument.name()
     }
 
-    /// Display name of the instrument the comp opens on in this score.
+    /// Display name of its first comp's instrument.
     pub fn comp_instrument_name(&self) -> &'static str {
         self.comps[Chair::First as usize].instrument.name()
     }
@@ -370,7 +390,7 @@ pub(crate) struct LeadStyle {
 }
 
 /// A comp's part: the instrument it plays on and how it is written for it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum CompPart {
     Keys(KeysPart),
     Guitar(GuitarPart),
@@ -387,6 +407,24 @@ impl CompPart {
         }
     }
 
+    /// The velocities the part strikes at.
+    const fn velocity(self) -> Spread {
+        match self {
+            CompPart::Keys(keys) => keys.velocity,
+            CompPart::Guitar(guitar) => guitar.velocity,
+            CompPart::Piano(piano) => piano.velocity,
+        }
+    }
+
+    /// How long each note is held, in seconds, or none where it rings until its
+    /// pitch is struck again or its chord ends.
+    const fn dur(self) -> Option<f32> {
+        match self {
+            CompPart::Keys(keys) => Some(keys.dur),
+            CompPart::Guitar(_) | CompPart::Piano(_) => None,
+        }
+    }
+
     /// The part over each of the loop's chords, drawn from its chair's stream.
     fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
         match self {
@@ -398,7 +436,7 @@ impl CompPart {
 }
 
 /// A keys part: struck on the eighths, as its `voicing` says.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct KeysPart {
     pub(crate) instrument: Instrument,
     /// The chance each eighth strikes.
@@ -410,7 +448,7 @@ pub(crate) struct KeysPart {
 }
 
 /// How a keys part sets its density.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Density {
     /// Drawn once a song.
     Drawn(Spread),
@@ -419,7 +457,7 @@ pub(crate) enum Density {
 }
 
 /// What a keys part strikes on an eighth.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Voicing {
     /// The chord's rolled [`shell`](Chord::shell), its 7th sometimes lifted to
     /// the 9th: comping means chords, and the pad and bass own the low end, so
@@ -454,7 +492,6 @@ impl Spread {
     }
 
     /// The draw's top end.
-    #[cfg(test)]
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
     }
@@ -711,13 +748,14 @@ const SKIP_P: f32 = 0.3;
 /// The peak note's velocity over its draw.
 const PEAK_ACCENT: f32 = 0.06;
 
-/// How far behind the grid a lead note sounds, in seconds, and how its
-/// velocity swells or softens as played.
+/// How far behind the grid a lead note sounds, in seconds, and how a hand's
+/// velocity swells or softens as it plays: the lead's, and a written song's
+/// comps' and bass's.
 const LEAD_LAG: Spread = Spread {
     base: 0.008,
     span: 0.014,
 };
-const LEAD_ACCENT: Spread = Spread {
+const HAND_ACCENT: Spread = Spread {
     base: 0.92,
     span: 0.16,
 };
@@ -763,7 +801,7 @@ fn lead(rng: &mut NoiseStream, harmony: &Harmony, style: &LeadStyle, beat_s: f32
             Note {
                 at,
                 midi: n.note,
-                vel: n.vel * LEAD_ACCENT.draw(rng),
+                vel: n.vel * HAND_ACCENT.draw(rng),
                 dur: style.dur,
             }
         })
@@ -939,25 +977,54 @@ fn melody(
     out
 }
 
-/// The comp's swing as [`swing_delay`] reads it, the median of hiphop's tracks'
-/// comps, apart from the drums': over those tracks the two show no link, and
-/// sleep's are too few to tell (LOFI-BIBLE §2).
-const SWING_COMP: f32 = 0.53;
-
-/// The delay of a pair's second note at swing `s`: the BIBLE's
-/// `(s − 0.5) × 8th`, which it gives for a 16th pair. An eighth pair spans a
-/// quarter, so an off-eighth delayed by this sits at `0.5 + (s − 0.5) / 2` of
-/// its pair.
-fn swing_delay(s: f32, eighth_s: f32) -> f32 {
-    (s - 0.5) * eighth_s
+/// Which notes of a pair fall late, and where in its pair the second falls: the
+/// share of it the first takes, which Roger Linn's drum machines count in
+/// percent, 50 straight and 66 a triplet's
+/// (<https://www.attackmagazine.com/features/interview/roger-linn-swing-groove-magic-mpc-timing/>).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Swing {
+    Straight,
+    /// Each off-eighth at this share of its beat, and each odd 16th still
+    /// halfway between its neighbours.
+    Eighths(f32),
+    /// Each odd 16th at this share of its eighth.
+    Sixteenths(f32),
 }
+
+impl Swing {
+    /// How late the second of a pair falls.
+    fn delay_s(self, beat_s: f32) -> f32 {
+        match self {
+            Self::Straight => 0.0,
+            Self::Eighths(at) => (at - 0.5) * beat_s,
+            Self::Sixteenths(at) => (at - 0.5) * beat_s / 2.0,
+        }
+    }
+
+    /// When 16th `step` falls.
+    fn at(self, step: usize, beat_s: f32) -> f32 {
+        // how much of the delay each 16th of a beat takes
+        let shares: [f32; STEPS_PER_BEAT] = match self {
+            Self::Straight => [0.0; STEPS_PER_BEAT],
+            Self::Eighths(_) => [0.0, 0.5, 1.0, 0.5],
+            Self::Sixteenths(_) => [0.0, 1.0, 0.0, 1.0],
+        };
+        let late = shares[step % STEPS_PER_BEAT] * self.delay_s(beat_s);
+        step as f32 * SIXTEENTH_BEATS * beat_s + late
+    }
+}
+
+/// The comp's swing, and a written lead's: the median of hiphop's tracks'
+/// comps, apart from the drums', since over those tracks the two show no link,
+/// and sleep's are too few to tell (LOFI-BIBLE §2).
+const SWING_COMP: Swing = Swing::Eighths(0.515);
 
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
 const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
 
-/// The comp's lag behind the grid, its roll between the shell's two voices,
-/// both in seconds, and the rolled voice's softer velocity.
+/// The comp's lag behind the grid, its roll from one voice to the next, both in
+/// seconds, and a rolled voice's softer velocity.
 const COMP_LAG: Spread = Spread {
     base: 0.010,
     span: 0.020,
@@ -971,38 +1038,29 @@ const ROLLED_SOFTER: f32 = 0.9;
 /// When a comp stroke set on the grid at `at` sounds: a pair's second
 /// `swung` late by the comp's swing, and every stroke late by a drawn
 /// [`COMP_LAG`].
-fn comp_onset(rng: &mut NoiseStream, at: f32, swung: bool, eighth_s: f32) -> f32 {
+fn comp_onset(rng: &mut NoiseStream, at: f32, swung: bool, beat_s: f32) -> f32 {
     let swing = if swung {
-        swing_delay(SWING_COMP, eighth_s)
+        SWING_COMP.delay_s(beat_s)
     } else {
         0.0
     };
     at + swing + COMP_LAG.draw(rng)
 }
 
-/// A dyad a hand strikes at `at`, `first` and then `second` [`ROLL`] after
-/// it and softer: a hand rolls the dyad; a sequencer stamps it.
-fn rolled(
-    rng: &mut NoiseStream,
-    at: f32,
-    (first, second): (u8, u8),
-    vel: f32,
-    dur: f32,
-) -> [Note; 2] {
-    [
-        Note {
-            at,
-            midi: first,
-            vel,
-            dur,
-        },
-        Note {
-            at: ROLL.after(at, rng),
-            midi: second,
-            vel: vel * ROLLED_SOFTER,
-            dur,
-        },
-    ]
+/// `keys`, low to high, struck by a hand from `at`: each [`ROLL`] after the one
+/// under it, and softer than the lowest, as a hand rolls a chord a sequencer
+/// stamps.
+fn rolled(rng: &mut NoiseStream, at: f32, keys: &[u8], vel: f32, dur: f32) -> Vec<Note> {
+    let mut at = at;
+    (keys.iter().enumerate())
+        .map(|(k, &midi)| {
+            if k > 0 {
+                at = ROLL.after(at, rng);
+            }
+            let vel = if k > 0 { vel * ROLLED_SOFTER } else { vel };
+            Note { at, midi, vel, dur }
+        })
+        .collect()
 }
 
 /// Holds each of a chord's `notes`, in the order struck, until its pitch is
@@ -1051,7 +1109,6 @@ impl KeysPart {
     /// The part over each of the loop's chords.
     fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
         let sixteenth = beat_s * SIXTEENTH_BEATS;
-        let eighth = 2.0 * sixteenth;
         let density = match self.density {
             Density::Drawn(spread) => spread.draw(rng),
             Density::Fixed(p) => p,
@@ -1063,7 +1120,7 @@ impl KeysPart {
                     continue;
                 }
                 let off_beat = !step.is_multiple_of(STEPS_PER_BEAT);
-                let at = comp_onset(rng, step as f32 * sixteenth, off_beat, eighth);
+                let at = comp_onset(rng, step as f32 * sixteenth, off_beat, beat_s);
                 match self.voicing {
                     Voicing::Shell => {
                         let (third, mut upper) = chord.shell();
@@ -1071,7 +1128,7 @@ impl KeysPart {
                             upper = in_octave_from(upper, (chord.root_pc + NINTH) % OCTAVE);
                         }
                         let vel = self.velocity.draw(rng);
-                        out.extend(rolled(rng, at, (third, upper), vel, self.dur));
+                        out.extend(rolled(rng, at, &[third, upper], vel, self.dur));
                     }
                     Voicing::Single => {
                         let notes = chord.notes();
@@ -1132,6 +1189,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let score = Score {
         style,
         bpm,
+        loop_bars: GEN_LOOP_BARS,
         chords: harmony.held(beat_s),
         sparkle,
         comps,

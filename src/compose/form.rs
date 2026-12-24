@@ -1,11 +1,14 @@
 //! A song's FORM: which layers strike in each bar of the window a song cuts
 //! from its tiled loop, which of its song's two comps plays there, and how its
-//! edges fade or filter. Its plan is one a listener can follow, the playlists'
-//! own (LOFI-BIBLE R11): the keys alone, the band, a rest two phrases in, or
-//! one in a three-phrase body, the band back, the keys alone. The weights are
-//! their tracks' counts, but where a const or a style says otherwise; a layer
-//! only ever drops out over the loop, and a hand-off only picks which of its
-//! score's comps plays, so a form adds nothing to the music.
+//! edges fade or filter. A layer only ever drops out over the loop, and a
+//! hand-off only picks which of its score's comps plays, so a form adds nothing
+//! to the music.
+//!
+//! A written song's plan is its file's. The one [`arrange`] draws for any other
+//! is one a listener can follow, the playlists' own (LOFI-BIBLE R11): the keys
+//! alone, the band, a rest two phrases in, or one in a three-phrase body, the
+//! band back, the keys alone. Its weights are their tracks' counts, but where a
+//! const or a style says otherwise.
 
 use std::fmt;
 use std::ops::Range;
@@ -178,29 +181,40 @@ impl Outro {
     }
 }
 
-/// One song's form: an intro, a body of whole phrases starting on loop bar 0,
-/// and an outro, each bar naming the layers and the comp that play in it.
+/// One song's form: an intro, a body and an outro, each bar naming the layers
+/// and the comp that play in it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Form {
+    starts_on: usize,
     intro: End,
-    phrases: usize,
     outro: Outro,
-    /// Whether the bar before the body's [`rest_phrase`] low-passes.
-    dip: bool,
+    /// The bar whose music lanes low-pass, if one does.
+    dip: Option<usize>,
     plays: Vec<Plays>,
 }
 
 impl Form {
-    fn new(intro: End, phrases: usize, outro: Outro, dip: bool, plays: Vec<Plays>) -> Self {
-        let form = Self {
-            intro,
-            phrases,
-            outro,
+    /// The form of a song written out bar by bar, the comp of each in its
+    /// `chairs`, its intro and its outro each a count of bars and what moves
+    /// them. A written part rests where nothing is written, so it mutes none.
+    pub(super) fn written(
+        intro: (usize, Option<Edge>),
+        outro: (usize, Option<Edge>),
+        dip: Option<usize>,
+        chairs: impl Iterator<Item = Chair>,
+    ) -> Self {
+        Self {
+            starts_on: 0,
+            intro: End::new(intro.0, intro.1),
+            outro: Outro::Ends(End::new(outro.0, outro.1)),
             dip,
-            plays,
-        };
-        debug_assert_eq!(form.bars(), form.parts()[2].end);
-        form
+            plays: chairs
+                .map(|chair| Plays {
+                    chair,
+                    ..Plays::ALL
+                })
+                .collect(),
+        }
     }
 
     /// Bars in the song.
@@ -213,9 +227,9 @@ impl Form {
         self.intro.bars
     }
 
-    /// Bars in the body, a whole number of phrases.
+    /// Bars in the body.
     pub fn body(&self) -> usize {
-        self.phrases * PHRASE_BARS
+        self.bars() - self.intro() - self.outro()
     }
 
     /// Bars after the body.
@@ -245,7 +259,7 @@ impl Form {
 
     /// The song bar whose music lanes low-pass for one bar, if any.
     pub(crate) fn dip(&self) -> Option<usize> {
-        (self.dip).then(|| self.intro() + rest_phrase(self.phrases) * PHRASE_BARS - 1)
+        self.dip
     }
 
     /// Whether the song closes on a ring-out, whose last bar the pad sits out.
@@ -254,10 +268,9 @@ impl Form {
         self.outro == Outro::RingOut
     }
 
-    /// The loop bar the song starts on: the intro ends where the loop does, so
-    /// the body's first beat is the loop's.
-    pub(crate) fn lead_in(&self) -> usize {
-        (GEN_LOOP_BARS - self.intro() % GEN_LOOP_BARS) % GEN_LOOP_BARS
+    /// The bar of its score the song starts on.
+    pub(crate) fn starts_on(&self) -> usize {
+        self.starts_on
     }
 
     /// What song bar `bar` plays.
@@ -272,7 +285,7 @@ impl Form {
 
     /// Whether the form fades or filters somewhere: an edge or a dip.
     pub(crate) fn edged(&self) -> bool {
-        self.intro_edge().is_some() || self.outro_edge().is_some() || self.dip
+        self.intro_edge().is_some() || self.outro_edge().is_some() || self.dip.is_some()
     }
 
     /// The form a band with no beat plays: the lead through its intro, its outro
@@ -295,7 +308,7 @@ impl Form {
         if let Outro::Ends(end) = self.outro {
             self.outro = Outro::Ends(end.with_edge(None));
         }
-        self.dip = false;
+        self.dip = None;
         self
     }
 
@@ -320,14 +333,13 @@ impl Form {
     /// for [`PLAIN_PHRASES`] phrases, as every song played before it had a form.
     #[cfg(test)]
     pub(crate) fn plain() -> Self {
-        let plays = vec![Plays::ALL; PLAIN_PHRASES * PHRASE_BARS];
-        Self::new(
-            End::new(0, None),
-            PLAIN_PHRASES,
-            Outro::Ends(End::new(0, None)),
-            false,
-            plays,
-        )
+        Self {
+            starts_on: 0,
+            intro: End::new(0, None),
+            outro: Outro::Ends(End::new(0, None)),
+            dip: None,
+            plays: vec![Plays::ALL; PLAIN_PHRASES * PHRASE_BARS],
+        }
     }
 }
 
@@ -356,7 +368,7 @@ pub fn spans_a_form<'a>(forms: impl IntoIterator<Item = &'a Form>) -> Result<(),
 }
 
 /// Each part's bar count, then each layer out in it as the bars it is out,
-/// then the one run of bars its song's second comp plays:
+/// then the bars its song's second comp plays:
 /// `intro 4: drums 0-3 · body 40: bass 20-27 · outro 4 fade · handed 20-27`.
 impl fmt::Display for Form {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -382,13 +394,8 @@ impl fmt::Display for Form {
                     .clone()
                     .filter(|&b| !self.plays[b].has(layer))
                     .collect();
-                for run in out.chunk_by(|a, b| a + 1 == *b) {
-                    let (first, last) = (run[0], run[run.len() - 1]);
-                    if first == last {
-                        write!(f, "{sep} {} {first}", layer.name())?;
-                    } else {
-                        write!(f, "{sep} {} {first}-{last}", layer.name())?;
-                    }
+                for run in runs(&out) {
+                    write!(f, "{sep} {} {run}", layer.name())?;
                     sep = ",";
                 }
             }
@@ -399,11 +406,22 @@ impl fmt::Display for Form {
         let handed: Vec<usize> = (0..self.bars())
             .filter(|&b| self.plays[b].chair == Chair::Second)
             .collect();
-        if let (Some(first), Some(last)) = (handed.first(), handed.last()) {
-            write!(f, " · handed {first}-{last}")?;
+        if !handed.is_empty() {
+            write!(f, " · handed {}", runs(&handed).join(", "))?;
         }
         Ok(())
     }
+}
+
+/// `bars`, in order, each run of them `FIRST-LAST`, or `BAR` for one alone.
+fn runs(bars: &[usize]) -> Vec<String> {
+    (bars.chunk_by(|a, b| a + 1 == *b))
+        .map(|run| match run {
+            [bar] => bar.to_string(),
+            [first, .., last] => format!("{first}-{last}"),
+            [] => String::new(),
+        })
+        .collect()
 }
 
 /// How a song closes.
@@ -519,7 +537,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     let phrases = kind(rng.unit(), style.phrases);
     let resting = kind(rng.unit(), style.rests);
     let whole = chance(&mut rng, WHOLE_REST_P);
-    let dip = chance(&mut rng, DIP_P);
+    let dips = chance(&mut rng, DIP_P);
     let closing = kind(rng.unit(), &OUTRO_KINDS);
     let outro_bars = kind(rng.unit(), &OUTRO_BARS);
     let outro_edge = kind(rng.unit(), &OUTRO_EDGES);
@@ -538,6 +556,7 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
     }
 
     let rest = body.start + rest_phrase(phrases) * PHRASE_BARS;
+    let dip = dips.then(|| rest - 1);
     let rest = rest..rest + if whole { PHRASE_BARS } else { HALF_PHRASE };
     for bar in &mut plays[rest.clone()] {
         for &layer in resting {
@@ -573,7 +592,15 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
             bar.chair = Chair::Second;
         }
     }
-    Form::new(End::new(intro_bars, intro_edge), phrases, outro, dip, plays)
+    // the intro ends where the loop does, so the body's first beat is the loop's
+    let starts_on = (GEN_LOOP_BARS - intro_bars % GEN_LOOP_BARS) % GEN_LOOP_BARS;
+    Form {
+        starts_on,
+        intro: End::new(intro_bars, intro_edge),
+        outro,
+        dip,
+        plays,
+    }
 }
 
 #[cfg(test)]
@@ -599,12 +626,16 @@ mod tests {
 
     /// The bars `form`'s rest may take.
     fn rest_bars(form: &Form) -> Range<usize> {
-        let start = form.intro() + rest_phrase(form.phrases) * PHRASE_BARS;
+        let start = form.intro() + rest_phrase(form.body() / PHRASE_BARS) * PHRASE_BARS;
         start..start + PHRASE_BARS
     }
 
-    /// The runs `(first, len)` of `form`'s bars where `out` holds, within `range`.
-    fn runs(form: &Form, range: Range<usize>, out: impl Fn(&Plays) -> bool) -> Vec<(usize, usize)> {
+    /// The stretches `(first, len)` of `form`'s bars where `out` holds, within `range`.
+    fn stretches(
+        form: &Form,
+        range: Range<usize>,
+        out: impl Fn(&Plays) -> bool,
+    ) -> Vec<(usize, usize)> {
         let mut runs: Vec<(usize, usize)> = Vec::new();
         for bar in range {
             if out(form.plays(bar)) {
@@ -637,10 +668,11 @@ mod tests {
     fn every_form_is_well_formed() {
         for (name, form) in forms() {
             assert_eq!(
-                (form.lead_in() + form.intro()) % GEN_LOOP_BARS,
+                (form.starts_on() + form.intro()) % GEN_LOOP_BARS,
                 0,
                 "body off loop bar 0: {name}"
             );
+            assert_eq!(form.body() % PHRASE_BARS, 0, "a phrase cut short: {name}");
             let last = form.bars() - 1;
             for bar in 0..form.bars() {
                 let silent = form.rings_out() && bar == last;
@@ -670,7 +702,7 @@ mod tests {
         let mut bass_enters = BTreeSet::new();
         for (name, form) in forms() {
             let [intro, body, outro] = form.parts();
-            let out = |layer: Layer, bars: Range<usize>| runs(&form, bars, |p| !p.has(layer));
+            let out = |layer: Layer, bars: Range<usize>| stretches(&form, bars, |p| !p.has(layer));
             assert!(
                 intro.clone().all(|bar| !form.plays(bar).has(Layer::Drums)),
                 "a kit in the intro: {name}"
@@ -686,7 +718,7 @@ mod tests {
             let kit = out(Layer::Drums, body.clone());
             let bass = out(Layer::Bass, enters.max(body.start)..body.end);
             let place = rest_bars(&form);
-            let before_rest = if form.phrases > 3 { 16 } else { 8 };
+            let before_rest = if form.body() / PHRASE_BARS > 3 { 16 } else { 8 };
             assert_eq!(
                 place.start - body.start,
                 before_rest,
@@ -789,7 +821,7 @@ mod tests {
                 (0..body.end).all(|bar| form.plays(bar).has(Layer::Comp)),
                 "the comp out before the outro: {name}"
             );
-            let sung = runs(&form, 0..form.bars(), |p| p.has(Layer::Lead));
+            let sung = stretches(&form, 0..form.bars(), |p| p.has(Layer::Lead));
             let enters = sung.first().expect("a lead sings").0;
             with_intro += usize::from(!intro.is_empty() && enters == 0);
             late += usize::from(enters > body.start);
@@ -799,12 +831,12 @@ mod tests {
                     || ends.contains(&enters),
                 "the lead enters at {enters}: {name}"
             );
-            for &(first, len) in &runs(&form, enters..body.end, |p| !p.has(Layer::Lead)) {
+            for &(first, len) in &stretches(&form, enters..body.end, |p| !p.has(Layer::Lead)) {
                 assert_eq!(first, place.start, "the lead leaves off the rest: {name}");
                 assert!(ends.contains(&(first + len)), "{len} bars: {name}");
                 rests += 1;
             }
-            let second = runs(&form, 0..form.bars(), |p| p.chair() == Chair::Second);
+            let second = stretches(&form, 0..form.bars(), |p| p.chair() == Chair::Second);
             assert!(second.len() <= 1, "the comp passes twice: {name}");
             if let Some(&(first, len)) = second.first() {
                 let end = first + len;
@@ -925,6 +957,11 @@ mod tests {
             cut.to_string(),
             "intro 0 · body 32: drums 3, drums 5-7 · outro 0 · handed 8-15"
         );
+        cut.plays[20].chair = Chair::Second;
+        assert_eq!(
+            cut.to_string(),
+            "intro 0 · body 32: drums 3, drums 5-7 · outro 0 · handed 8-15, 20"
+        );
     }
 
     #[test]
@@ -933,7 +970,6 @@ mod tests {
         // a hand-off mutes no layer, and an end with no edge fades or filters none
         let mut whole = Form {
             intro: phrase,
-            phrases: PLAIN_PHRASES - 2,
             outro: Outro::Ends(phrase),
             ..Form::plain()
         };
@@ -943,7 +979,7 @@ mod tests {
         let fades_in = whole.clone().with_edges(Some(Edge::Fade), None);
         let filters_out = whole.clone().with_edges(None, Some(Edge::Filter));
         let dips = Form {
-            dip: true,
+            dip: Some(0),
             ..whole.clone()
         };
 

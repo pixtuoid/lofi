@@ -551,8 +551,8 @@ pub fn solo(stem: &[f32]) -> Vec<Frame> {
     faded(stem.iter().map(|&x| [x; 2]).collect())
 }
 
-/// `score`'s comp as a listing names it: the instrument it opens on, then
-/// `>` and the one its form may hand it to, where that is another.
+/// `score`'s comp as a listing names it: its first comp's instrument, then `>`
+/// and its second's, where that is another.
 pub fn comp_names(score: &Score) -> String {
     let first = score.comp_instrument_name();
     match score.second_comp_instrument_name() {
