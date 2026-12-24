@@ -72,15 +72,18 @@ class Pending(unittest.TestCase):
 
     def pending(self, tracks):
         with takestore.run():
-            return pending(tracks)
+            found = pending(tracks)
+            self.used = Path(os.environ[takestore.TAKE_RUN_FILE]).read_text().split()
+            return found
 
-    def test_a_track_whose_bytes_the_store_holds_is_used_and_not_split_again(self):
+    def test_a_track_is_used_and_split_only_where_the_store_lacks_its_bytes(self):
         held, missing = self.store / "stems" / "aa", self.store / "stems" / "bb"
         held.mkdir(parents=True)
         os.utime(held, (1, 1))
         tracks = {"take-g1-card_a": (Path("a.wav"), held), "take-g2-card_b": (Path("b.wav"), missing)}
         self.assertEqual(self.pending(tracks), {missing: ("take-g2-card_b", Path("b.wav"))})
         self.assertGreater(held.stat().st_mtime, 1)
+        self.assertEqual(sorted(self.used), ["aa", "bb"])
 
     def test_tracks_of_identical_bytes_split_once(self):
         root = self.store / "stems" / "aa"

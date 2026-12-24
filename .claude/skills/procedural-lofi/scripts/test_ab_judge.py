@@ -175,16 +175,19 @@ class KeptFrames(unittest.TestCase):
             mock.patch("ab_judge.corpus_frames", return_value=(np.eye(4, 3, dtype=np.float32), {"0.wav": 0.5})),
             mock.patch("ab_judge.heard", side_effect=self.hear),
         ):
-            return Fad(Path("hiphop"), lufs, self.caches).embed(x, sr)
+            frames = Fad(Path("hiphop"), lufs, self.caches).embed(x, sr)
+            self.used = Path(os.environ[TAKE_RUN_FILE]).read_text().split()
+            return frames
 
     def test_a_take_heard_before_is_read_and_not_heard_again(self):
         for frames in (self.embed(take(1)), self.embed(take(1))):
             np.testing.assert_array_equal(frames, self.heard[0], strict=True)
         self.assertEqual(len(self.heard), 1)
 
-    def test_a_take_read_is_used_so_the_store_drops_it_last(self):
+    def test_a_take_heard_or_read_is_used_so_no_other_run_drops_it_and_it_goes_last(self):
         self.embed(take(1))
         [kept] = (self.caches / "takes" / "frames").iterdir()
+        self.assertEqual(self.used, [kept.name])
         os.utime(kept, (1, 1))
         self.embed(take(1))
         self.assertGreater(kept.stat().st_mtime, 1)
