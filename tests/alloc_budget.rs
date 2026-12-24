@@ -102,8 +102,8 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
 fn a_performance_plays_two_songs_and_a_transition_within_its_heap_budget() {
     let busy_day = Controls::default().with_intensity(1.0);
     let night = Controls::default().with_daylight(0.0);
-    // the heaviest pair the sweep that set the budget found, and its heaviest
-    // of composed songs alone
+    // the heaviest pairs the sweep that set the budget found: of the library as
+    // it was, which a song added to it deals anew, and of composed songs alone
     let runs = [
         (6, busy_day, busy_day.with_daylight(0.0)),
         (6, night, night),
