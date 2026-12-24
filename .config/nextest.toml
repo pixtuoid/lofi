@@ -1,6 +1,0 @@
-# nextest starts this long test's binary late, so the test goes first, lest it
-# end the run alone
-# (https://nexte.st/docs/configuration/test-priorities/).
-[[profile.default.overrides]]
-filter = 'test(=tests::every_sweeps_take_ends_with_its_last_song)'
-priority = 100

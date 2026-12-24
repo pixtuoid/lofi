@@ -40,41 +40,28 @@ jobs:
       - run: cargo package --locked
       - name: no dependency, as Cargo.toml's description promises
         run: test "$(cargo metadata --format-version 1 --no-deps --locked | jq '.packages[] | select(.name == "pixtuoid-lofi").dependencies | length')" = 0
-      # .gitignore is the one list of audio extensions; `-c -i` lists "only
+      # .gitignore is the one list of audio and video extensions; `-c -i` lists "only
       # those files matching an exclude pattern" (git-ls-files), any case
-      - name: no audio file is ever committed
+      - name: no audio or video file is ever committed
         run: |
           set -euo pipefail
           if git -c core.ignorecase=true ls-files -ci --exclude-standard | grep .; then
             echo "::error::files .gitignore ignores are tracked; references are copyrighted and takes are local"
             exit 1
           fi
-      - name: ab_judge.py's verdict gate holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/scripts/test_verdict.py
-      - name: the owner's blind listen holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/scripts/test_ab_listen.py
-      - name: the judge's batch validator holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/judge/test_validate_batch.py
-      - name: the judge's record holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/judge/test_record.py
-      - name: the corpus reader holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/judge/test_corpus.py
-      - name: the take store holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/judge/test_takestore.py
-      - name: the scorecard holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/study/test_scorecard.py
-      - name: the study's beat grid holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/study/test_grid.py
-      - name: the study's stem split holds its tests
-        run: python3 -I .claude/skills/procedural-lofi/study/test_stemsplit.py
-      - name: the study's kept embeddings hold their tests
-        run: python3 -I .claude/skills/procedural-lofi/study/test_embedded.py
-      - name: the study's workers hold their tests
-        run: python3 -I .claude/skills/procedural-lofi/study/test_workers.py
-      - name: the study's stem distances hold their tests
-        run: python3 -I .claude/skills/procedural-lofi/study/test_stemdistance.py
-      - name: the skill's uv projects hold Dependabot's cooldown
-        run: python3 -I .claude/skills/procedural-lofi/study/test_venvs.py
+      # so a new file runs without being listed; one that needs a venv or a
+      # Mac fails here until the step that gives it one names it
+      - name: every Python test no other step names
+        run: |
+          set -euo pipefail
+          tests=$(git ls-files ':(glob)**/test_*.py')
+          for test in $tests; do
+            # past a comment, which names a file without running it
+            if ! grep -q "^[^#]*${test#.claude/skills/procedural-lofi}" .github/workflows/ci.yml; then
+              echo "$test"
+              python3 -I "$test"
+            fi
+          done
 
   test:
     strategy:

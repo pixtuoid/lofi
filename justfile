@@ -100,7 +100,6 @@ msrv:
 
 # The wasm32 build, and the lints and docs of the items the host build compiles out
 wasm:
-    cargo build --lib --target wasm32-unknown-unknown
     cargo build --example lofi_bench --target wasm32-unknown-unknown
     cargo clippy --lib --example lofi_bench --target wasm32-unknown-unknown -- -D warnings
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --lib --example lofi_bench --target wasm32-unknown-unknown
