@@ -1,9 +1,11 @@
 //! The frozen takes and the fixtures that render them: fingerprint anchors,
 //! whose pins prove the voices and cores `render_lane` shares still render the
-//! ratified sound, the drums' rows the kit that replaced the ratified one.
+//! ratified sound, the drums' rows the kit that replaced the ratified one. The
+//! electric piano's fall and level replaced the ratified ones too, and no pin
+//! reads either: each reads a stem's spectrum.
 
 use super::recipe::Part;
-use super::voices::{chord, ep_pluck_h2, ep_pluck_vel};
+use super::voices::{chord, ep_note, ep_note_h2};
 use super::whole::{drums_core, events_stem_voiced, pad_core, render_part};
 use super::{SR, env_ar, midi_freq, n_samples, place};
 use crate::compose::{BEATS_PER_BAR, DrumKind, Hit, Kit, Note};
@@ -19,10 +21,10 @@ fn bar_s() -> f32 {
     score::beat_s() * BEATS_PER_BAR
 }
 
-/// The day-1 anchor's EP, Phase 0's: a fixed 2nd harmonic, where the voice
-/// that ships keys it to the velocity.
-fn ep_pluck(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
-    ep_pluck_h2(midi, dur_s, vel, 0.35, sr)
+/// The day-1 anchor's EP: the voice that ships at Phase 0's fixed 2nd harmonic,
+/// where songs key it to the velocity.
+fn anchor_ep_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+    ep_note_h2(midi, dur_s, vel, 0.35, sr)
 }
 
 /// How long the day-1 anchor's lead notes ring: its own, not the shipped day
@@ -55,12 +57,17 @@ pub(crate) fn stem_pad() -> Vec<f32> {
 pub(crate) fn stem_sparkle() -> Vec<f32> {
     let events = anchor_events(&score::SPARKLE_SCORE, ANCHOR_LEAD_DUR_S);
     let loop_s = score::loop_secs();
-    events_stem_voiced(loop_s, &events, HIPHOP.sound.sparkle, ep_pluck)
+    events_stem_voiced(loop_s, &events, HIPHOP.sound.sparkle, anchor_ep_note)
 }
 
 pub(crate) fn stem_comp() -> Vec<f32> {
     let events = anchor_events(&score::COMP_SCORE, score::DAY_COMP_DUR);
-    events_stem_voiced(score::loop_secs(), &events, HIPHOP.sound.comp, ep_pluck)
+    events_stem_voiced(
+        score::loop_secs(),
+        &events,
+        HIPHOP.sound.comp,
+        anchor_ep_note,
+    )
 }
 
 /// The day-1 anchor's kick/snare/swung-hat groove, its hat velocities the
@@ -152,7 +159,7 @@ fn night_part(part: &Part<'_>, rng: &mut NoiseStream) -> Vec<f32> {
 pub(crate) fn night_comp() -> Vec<f32> {
     let comp = Part::Notes {
         events: &score::NIGHT_COMP,
-        voice: ep_pluck_vel,
+        voice: ep_note,
         recipe: |sound| sound.comp,
         sound: &SLEEP.sound,
     };
@@ -162,7 +169,7 @@ pub(crate) fn night_comp() -> Vec<f32> {
 pub(crate) fn night_sparkle() -> Vec<f32> {
     let sparkle = Part::Notes {
         events: &score::NIGHT_SPARKLE,
-        voice: ep_pluck_vel,
+        voice: ep_note,
         recipe: |sound| sound.sparkle,
         sound: &SLEEP.sound,
     };
@@ -198,7 +205,7 @@ pub(super) fn day_take_pad(take: &score::DayTake) -> Vec<f32> {
 pub(super) fn day_take_sparkle(take: &score::DayTake) -> Vec<f32> {
     let sparkle = Part::Notes {
         events: take.sparkle,
-        voice: ep_pluck_vel,
+        voice: ep_note,
         recipe: |sound| sound.sparkle,
         sound: &HIPHOP.sound,
     };
@@ -208,7 +215,7 @@ pub(super) fn day_take_sparkle(take: &score::DayTake) -> Vec<f32> {
 pub(super) fn day_take_comp(take: &score::DayTake) -> Vec<f32> {
     let comp = Part::Notes {
         events: take.comp,
-        voice: ep_pluck_vel,
+        voice: ep_note,
         recipe: |sound| sound.comp,
         sound: &HIPHOP.sound,
     };
