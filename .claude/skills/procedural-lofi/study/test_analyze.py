@@ -358,6 +358,27 @@ def hats_read_among_pops():
     return analyze.drum_sound(stem.astype(np.float32), times, np.full(times.size, analyze.HAT), analyze.HAT, analyze.HAT_LENGTH_S)
 
 
+def snares_read_with_hats(hats_after):
+    """`analyze.drum_sound`'s reading of snares, a hat 22 dB under each struck
+    `hats_after` it, as far under as hiphop's sound."""
+    import numpy as np
+
+    t = np.arange(int(0.2 * analyze.SR)) / analyze.SR
+    falls = 10 ** (-analyze.DECAY_DB / 20 * t / (HAT_FALL_MS / 1000))
+    snare = np.sin(2 * np.pi * 1000 * t) * falls
+    rng = np.random.default_rng(0)
+    stem, rows = np.zeros(int(STEM_S * analyze.SR)), []
+    for at in HITS_AT_S:
+        for after, voice in ((0, analyze.SNARE), *((after, analyze.HAT) for after in hats_after)):
+            # white noise's difference has twice its power
+            hit = snare if voice == analyze.SNARE else np.diff(rng.normal(0, 10 ** (-22 / 20) / 2, t.size + 1)) * falls
+            first = int((at + after) * analyze.SR)
+            stem[first : first + t.size] += hit
+            rows.append((at + after, voice))
+    times, voices = map(np.array, zip(*sorted(rows)))
+    return analyze.drum_sound(stem.astype(np.float32), times, voices, analyze.SNARE, analyze.SNARE_LENGTH_S)
+
+
 def kicks_found_in_a_rumble():
     """What `analyze.drum_sound` reads of the kicks `analyze.drum_hits` finds in
     steady brown noise, and what it reads of them with any rise clear."""
@@ -403,6 +424,11 @@ class DrumSound(unittest.TestCase):
 
     def test_a_records_pops_are_not_read_for_its_hats(self):
         self.assertAlmostEqual(in_a_worker(hats_read_among_pops)["decay_ms"], HAT_FALL_MS, delta=10)
+
+    def test_a_snare_reads_with_hats_as_it_does_alone(self):
+        alone, with_hats = (in_a_worker(snares_read_with_hats, hats_after) for hats_after in ((), (0, 0.2)))
+        self.assertAlmostEqual(with_hats["centroid_hz"] / alone["centroid_hz"], 1, delta=0.1)
+        self.assertAlmostEqual(with_hats["decay_ms"], alone["decay_ms"], delta=5)
 
     def test_the_kicks_found_in_a_rumble_have_no_sound(self):
         read, at_any_rise = in_a_worker(kicks_found_in_a_rumble)
