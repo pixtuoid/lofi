@@ -28,6 +28,7 @@ fn take(
     };
     Score {
         bpm,
+        bars: score::LOOP_BARS,
         chords: (0..score::LOOP_BARS)
             .map(|bar| HeldChord {
                 at: bar as f32 * bar_s,

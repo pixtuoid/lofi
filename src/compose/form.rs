@@ -182,6 +182,8 @@ impl Outro {
 /// and an outro, each bar naming the layers and the comp that play in it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Form {
+    /// The bar of its score the song starts on.
+    lead_in: usize,
     intro: End,
     phrases: usize,
     outro: Outro,
@@ -191,8 +193,16 @@ pub struct Form {
 }
 
 impl Form {
-    fn new(intro: End, phrases: usize, outro: Outro, dip: bool, plays: Vec<Plays>) -> Self {
+    fn new(
+        lead_in: usize,
+        intro: End,
+        phrases: usize,
+        outro: Outro,
+        dip: bool,
+        plays: Vec<Plays>,
+    ) -> Self {
         let form = Self {
+            lead_in,
             intro,
             phrases,
             outro,
@@ -254,10 +264,9 @@ impl Form {
         self.outro == Outro::RingOut
     }
 
-    /// The loop bar the song starts on: the intro ends where the loop does, so
-    /// the body's first beat is the loop's.
+    /// The bar of its score the song starts on.
     pub(crate) fn lead_in(&self) -> usize {
-        (GEN_LOOP_BARS - self.intro() % GEN_LOOP_BARS) % GEN_LOOP_BARS
+        self.lead_in
     }
 
     /// What song bar `bar` plays.
@@ -310,6 +319,12 @@ impl Form {
         self
     }
 
+    /// The form over a score written through, whose first bar is the song's.
+    #[cfg(test)]
+    pub(crate) fn written_through(self) -> Self {
+        Self { lead_in: 0, ..self }
+    }
+
     /// What song bar `bar` plays, to change for a test.
     #[cfg(test)]
     pub(crate) fn plays_mut(&mut self, bar: usize) -> &mut Plays {
@@ -322,6 +337,7 @@ impl Form {
     pub(crate) fn plain() -> Self {
         let plays = vec![Plays::ALL; PLAIN_PHRASES * PHRASE_BARS];
         Self::new(
+            0,
             End::new(0, None),
             PLAIN_PHRASES,
             Outro::Ends(End::new(0, None)),
@@ -573,7 +589,10 @@ pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
             bar.chair = Chair::Second;
         }
     }
-    Form::new(End::new(intro_bars, intro_edge), phrases, outro, dip, plays)
+    // the intro ends where the loop does, so the body's first beat is the loop's
+    let lead_in = (GEN_LOOP_BARS - intro_bars % GEN_LOOP_BARS) % GEN_LOOP_BARS;
+    let intro = End::new(intro_bars, intro_edge);
+    Form::new(lead_in, intro, phrases, outro, dip, plays)
 }
 
 #[cfg(test)]
