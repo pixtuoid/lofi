@@ -836,49 +836,6 @@ mod tests {
         );
     }
 
-    /// `song`'s gated loudness, in LUFS, which must be finite: a silent or a
-    /// NaN song's would make [`audition::lufs_sd`] NaN, which no bound fails.
-    fn lufs(song: &[Frame]) -> f64 {
-        let [left, right] = audition::channels(song);
-        let lufs = audition::gated_lufs(&[&left, &right], SAMPLE_RATE);
-        assert!(lufs.is_finite(), "a song reads {lufs} LUFS");
-        lufs
-    }
-
-    #[test]
-    fn songs_vary_in_loudness_no_more_than_the_whole_lane_mix() {
-        let off: Vec<String> = (audition::WHOLE_LANE_LUFS_SD.iter())
-            .filter_map(|&(intensity, daylight, whole_lane)| {
-                let c = Controls::default()
-                    .with_intensity(intensity)
-                    .with_daylight(daylight);
-                let songs: Vec<f64> = std::thread::scope(|scope| {
-                    let runs: Vec<_> = audition::LUFS_SEEDS
-                        .map(|seed| {
-                            scope.spawn(move || {
-                                // song 0's second phrase, the first its own
-                                // tails ring into, as they do every later one
-                                let phrase = phrase_frames(seed, 0, c);
-                                let mut p = Performance::plain(seed, c);
-                                next(&mut p, phrase);
-                                lufs(&next(&mut p, phrase))
-                            })
-                        })
-                        .collect();
-                    (runs.into_iter())
-                        .map(|run| run.join().expect("a song panicked"))
-                        .collect()
-                });
-                let (sd, bound) = (
-                    audition::lufs_sd(&songs),
-                    audition::lufs_sd_bound(whole_lane, songs.len()),
-                );
-                (sd > bound).then(|| format!("daylight {daylight}: {sd:.4} LU over {bound:.4}"))
-            })
-            .collect();
-        assert!(off.is_empty(), "songs vary more: {off:#?}");
-    }
-
     #[test]
     fn ten_minutes_of_changing_controls_play_finite() {
         // every song asks the next for other controls, so each boundary

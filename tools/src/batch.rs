@@ -198,8 +198,11 @@ const JUDGE_SWEEPS: [Sweep; 2] = [Sweep::Twilight, Sweep::Rain];
 /// and a base and a candidate render differ only by their change.
 const LANE_SEED: u64 = 9;
 
+/// The seeds [`SOLO_SAFE_LUFS`] was measured over, each seed's first song.
+pub const SOLO_SEEDS: Range<u64> = 0..24;
+
 /// The loudest gated level at which every lane's solo take, both styles and
-/// [`audition::LUFS_SEEDS`], keeps its peak under full scale, rounded down:
+/// [`SOLO_SEEDS`], keeps its peak under full scale, rounded down:
 /// `lofi_measure --pins` prints it beside this.
 pub const SOLO_SAFE_LUFS: f64 = -28.3;
 
