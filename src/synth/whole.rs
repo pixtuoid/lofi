@@ -5,7 +5,7 @@ use super::voices::{chord, drum_hit};
 use super::wow_flutter::WowFlutter;
 use super::{NoteVoice, n_samples, place, samples_at};
 use crate::compose::kicks;
-use crate::compose::{Chair, Hit, Kit, Lane, Note, Score, Spread};
+use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score, Spread};
 use crate::dsp::onepole::Tilt;
 use crate::dsp::{NoiseStream, SAMPLE_RATE, bandpass, gain_of_db, lowpass, white_noise_gain};
 
@@ -138,17 +138,17 @@ fn brighten(buf: &mut [f32]) {
     }
 }
 
-/// A pad in `tone` over `loop_bars` bars `bar_s` long, `bar` giving each
-/// bar's sound.
+/// A pad in `tone` over the loop its `chords` fill, `voice` giving the sound
+/// of each by its index.
 pub(super) fn pad_core(
     tone: PadTone,
-    bar_s: f32,
-    loop_bars: usize,
-    bar: impl Fn(usize) -> Vec<f32>,
+    chords: &[HeldChord],
+    voice: impl Fn(usize) -> Vec<f32>,
 ) -> Vec<f32> {
-    let mut buf = vec![0.0f32; n_samples(bar_s * loop_bars as f32)];
-    for b in 0..loop_bars {
-        place(&mut buf, &bar(b), b as f32 * bar_s, 1.0);
+    let loop_s = chords.last().map_or(0.0, |last| last.at + last.dur);
+    let mut buf = vec![0.0f32; n_samples(loop_s)];
+    for (i, chord) in chords.iter().enumerate() {
+        place(&mut buf, &voice(i), chord.at, 1.0);
     }
     let mut buf = lowpass(&buf, tone.cutoff_hz);
     for (i, v) in buf.iter_mut().enumerate() {
@@ -207,17 +207,13 @@ pub fn render_lane(score: &Score, lane: Lane, rng: &mut NoiseStream) -> Vec<f32>
 }
 
 /// `part` through its whole-lane core, over a loop `loop_s` long unless the
-/// part sets its own length, as a pad does by its chords' bars: what
+/// part sets its own length, as a pad does by its chords: what
 /// [`render_lane`] brightens, and the frozen takes' parts.
 pub(super) fn render_part(part: &Part<'_>, loop_s: f32, rng: &mut NoiseStream) -> Vec<f32> {
     match *part {
         // the generated night pad renders NO baked sub — the bass lane owns that register
-        Part::Chords {
-            chords,
-            bar_s,
-            sound,
-        } => pad_core(sound.pad, bar_s, chords.len(), |bar| {
-            chord(sound.chord, &chords[bar], bar_s, SAMPLE_RATE)
+        Part::Chords { chords, sound } => pad_core(sound.pad, chords, |i| {
+            chord(sound.chord, &chords[i].notes, chords[i].dur, SAMPLE_RATE)
         }),
         Part::Notes {
             events,
@@ -296,10 +292,10 @@ mod tests {
     /// loop grows.
     #[test]
     fn a_pad_renders_the_bars_its_chords_hold() {
-        let (chords, bar_s) = ([score::chord_at_bar(0); 2], 2.0);
+        let bar_s = 2.0;
+        let chords = super::super::frozen::a_bar_each([score::chord_at_bar(0); 2], bar_s);
         let pad = Part::Chords {
             chords: &chords,
-            bar_s,
             sound: &HIPHOP.sound,
         };
         let rendered = render_part(&pad, 8.0 * bar_s, &mut NoiseStream::new(0));
@@ -492,10 +488,9 @@ mod tests {
                     Lane::Comp => double(&mut doubled.comps[0].notes, |n| n.at >= half),
                     Lane::Bass => double(&mut doubled.bass, |n| n.at >= half),
                     Lane::Drums => double(&mut doubled.drums, |h| h.at >= half),
-                    // `Score::bar_chords` is a chord a bar, of as many notes
-                    // in every song, and the crackle plays none: neither can
-                    // be struck twice
-                    Lane::Pad | Lane::Texture => continue,
+                    Lane::Pad => double(&mut doubled.chords, |c| c.at >= half),
+                    // the crackle plays no note to strike twice
+                    Lane::Texture => continue,
                 }
                 let render = |score| render_lane(score, lane, &mut NoiseStream::new(2));
                 let (once, twice) = (render(&score), render(&doubled));
@@ -540,10 +535,14 @@ mod tests {
         };
         let comp = note(60, 0.5, 1.0);
         let song = |style| Score {
-            // a tempo of its own: the pad's level moves with how long it
-            // holds a chord
+            // the crackle's pops are counted, and drawn, by the loop's length
             bpm: 80.0,
-            bar_chords: [[60, 64, 67, 71]; 8],
+            // the pad's level moves with how long it holds a chord
+            chords: vec![HeldChord {
+                at: 0.0,
+                dur: 3.0,
+                notes: vec![60, 64, 67, 71],
+            }],
             sparkle: vec![note(72, 0.35, 2.0)],
             bass: vec![note(33, 0.65, 0.5)],
             // a kick's sidechain would dip the others' notes

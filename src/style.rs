@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassPart, CompPart, Density, DrumPart, Edge, FormStyle, GuitarPart, HarmonyStyle, HatFigure,
-    Instrument, KeysPart, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart, Spread,
-    Voicing, Writing,
+    BassPart, CompPart, Degree, Density, DrumPart, Edge, FormStyle, GuitarPart, HarmonyStyle,
+    HatFigure, Instrument, KeysPart, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart,
+    Spread, Voicing, Writing,
 };
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
@@ -82,7 +82,18 @@ const HIPHOP_KEYS: KeysPart = KeysPart {
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     writing: Writing {
-        harmony: HarmonyStyle { major_share: 0.8 },
+        harmony: HarmonyStyle {
+            major_share: 0.8,
+            split_share: 0.4,
+            triad_p: |degree| match degree {
+                Degree::C => 0.72,
+                Degree::Dm => 0.20,
+                Degree::Em => 0.47,
+                Degree::F => 0.29,
+                Degree::G => 0.74,
+                Degree::Am => 0.42,
+            },
+        },
         bpm: Spread::between(62.0, 85.0),
         lead: LeadStyle {
             lo: 65,
@@ -247,7 +258,13 @@ pub(crate) static HIPHOP: Style = Style {
 pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     writing: Writing {
-        harmony: HarmonyStyle { major_share: 0.42 },
+        harmony: HarmonyStyle {
+            major_share: 0.42,
+            split_share: 0.2,
+            // the reader misses too many of its playlist's 7ths to give a
+            // share (LOFI-BIBLE R1)
+            triad_p: |_| 0.0,
+        },
         bpm: Spread::between(73.0, 77.0),
         lead: LeadStyle {
             lo: 60,

@@ -25,6 +25,7 @@ mod bass;
 mod drums;
 mod form;
 mod guitar;
+mod harmony;
 mod piano;
 
 pub use bass::BASS_LOW;
@@ -33,6 +34,8 @@ pub(crate) use drums::{DrumPart, HatFigure};
 pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 pub(crate) use guitar::GuitarPart;
+use harmony::{Chord, FIFTH, Harmony, MAJOR_THIRD, Span, VOICING_FLOOR};
+pub(crate) use harmony::{Degree, HarmonyStyle};
 pub(crate) use piano::PianoPart;
 
 /// One lane of a generated take. A take's lanes render in [`Lane::ALL`] order
@@ -44,7 +47,7 @@ pub enum Lane {
     Pad,
     /// The lead's melody.
     Sparkle,
-    /// The comp under the melody, over each bar's chord.
+    /// The comp under the melody, over the song's chords.
     Comp,
     /// The drum kit.
     Drums,
@@ -128,10 +131,9 @@ impl Chair {
 /// Beats in one bar (4/4).
 pub(super) const BEATS_PER_BAR: f32 = 4.0;
 
-/// Eighth notes in one bar: the keys' and a strum's slots.
+/// Eighth notes in one bar.
 const EIGHTHS_PER_BAR: usize = 8;
-/// Sixteenth notes in one bar: the bass's and the drums' steps and the piano's
-/// slots.
+/// Sixteenth notes in one bar, the steps the chords and the parts keep to.
 const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
 
 /// Drum event kinds. Sleep plays no open hat (the sleepy register).
@@ -183,14 +185,23 @@ pub(super) struct Hit {
     pub(super) gain: f32,
 }
 
+/// A chord the pad holds: when in the loop it strikes and how long it is
+/// held, in seconds, and its notes, lowest first.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct HeldChord {
+    pub(crate) at: f32,
+    pub(crate) dur: f32,
+    pub(crate) notes: Vec<u8>,
+}
+
 /// One composed song — tempo, chords, every lane's events, and the instruments
 /// and kit they sound on — that `synth`'s voices play.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Score {
     pub(super) style: &'static Style,
     pub(super) bpm: f32,
-    /// Each bar's chord, which the pad holds.
-    pub(super) bar_chords: [[u8; 4]; GEN_LOOP_BARS],
+    /// The loop's chords, which the pad holds.
+    pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
     /// Its two comps, at each [`Chair`]'s index: the second on another of its
@@ -350,12 +361,6 @@ impl Writing {
     }
 }
 
-pub(crate) struct HarmonyStyle {
-    /// The share of its songs a style writes over [`MAJOR_LOOPS`], the rest
-    /// over [`MINOR_LOOPS`].
-    pub(crate) major_share: f32,
-}
-
 pub(crate) struct LeadStyle {
     /// The lowest and highest notes the lead sings (MIDI): the span of the
     /// style's frozen take's lead, which LOFI-BIBLE R7's judging held.
@@ -391,12 +396,12 @@ impl CompPart {
         }
     }
 
-    /// The part over each bar's chord, drawn from its chair's stream.
-    fn write(self, rng: &mut NoiseStream, bars: &[Chord; GEN_LOOP_BARS], beat_s: f32) -> Vec<Note> {
+    /// The part over each of the loop's chords, drawn from its chair's stream.
+    fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
         match self {
-            CompPart::Keys(keys) => keys.write(rng, bars, beat_s),
-            CompPart::Guitar(guitar) => guitar.write(rng, bars, beat_s),
-            CompPart::Piano(piano) => piano.write(rng, bars, beat_s),
+            CompPart::Keys(keys) => keys.write(rng, spans, beat_s),
+            CompPart::Guitar(guitar) => guitar.write(rng, spans, beat_s),
+            CompPart::Piano(piano) => piano.write(rng, spans, beat_s),
         }
     }
 }
@@ -425,9 +430,9 @@ pub(crate) enum Density {
 /// What a keys part strikes on an eighth.
 #[derive(Clone, Copy)]
 pub(crate) enum Voicing {
-    /// A rolled rootless shell, the chord's 3rd and 7th, the 7th sometimes
-    /// lifted to the 9th: comping means chords, and the pad and bass own the
-    /// low end, so two voices keep 250-500 Hz controlled.
+    /// The chord's rolled [`shell`](Chord::shell), its 7th sometimes lifted to
+    /// the 9th: comping means chords, and the pad and bass own the low end, so
+    /// two voices keep 250-500 Hz controlled.
     Shell,
     /// One chord tone: the sleepy register must not thicken.
     Single,
@@ -525,33 +530,10 @@ impl Kit<Spread> {
     }
 }
 
-/// Intervals above a root, in semitones.
-const MINOR_THIRD: u8 = 3;
-const MAJOR_THIRD: u8 = 4;
-const FIFTH: u8 = 7;
-const MINOR_SEVENTH: u8 = 10;
-const MAJOR_SEVENTH: u8 = 11;
 /// A ninth's pitch class above the root's: a whole tone.
 const NINTH: u8 = 2;
 /// The pitch classes in an octave.
 pub const OCTAVE: u8 = 12;
-
-/// The lowest note each interval, in semitones up to a major tenth, sounds
-/// clear from as its lower note, 0 where none is set: Hoffmann's chart of low
-/// interval limits (<https://robin-hoffmann.com/dfsb/low-interval-limits/>).
-/// The 9 semitones are its major 6th's: its diminished 7th sits a semitone
-/// higher.
-const LOW_INTERVAL_LIMITS: [u8; 17] = [
-    0, 52, 51, 48, 46, 46, 46, 34, 43, 41, 41, 41, 0, 40, 39, 36, 34,
-];
-
-/// Whether two voices sound muddy together: the lower one under its
-/// interval's floor in [`LOW_INTERVAL_LIMITS`].
-#[cfg(test)]
-fn muddy(a: u8, b: u8) -> bool {
-    let (lo, hi) = (a.min(b), a.max(b));
-    (LOW_INTERVAL_LIMITS.get(usize::from(hi - lo))).is_some_and(|&floor| lo < floor)
-}
 
 /// The stages a song is composed in. Each draws from its own stream, keyed
 /// by its fixed id, so a change to one stage's draws moves no other stage's,
@@ -580,121 +562,13 @@ impl Stage {
     }
 }
 
-/// One chord: its notes and its root's pitch class, which the bass and the
-/// comp read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Chord {
-    notes: [u8; 4],
-    root_pc: u8,
-}
-
-/// The key's pentatonic, as pitch classes over its major tonic: LOFI-BIBLE
-/// R9's melody pool, which a major key and its relative minor share.
-const PENTATONIC: [u8; 5] = [0, 2, 4, 7, 9];
-
-/// A song's pool starts on its key's major tonic, which the tests read its key
-/// off.
-const _: () = assert!(PENTATONIC[0] == 0);
-
-/// One chord of the grammar in C: the loops name no key, so a song draws one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Degree {
-    root_pc: u8,
-    third: u8,
-    seventh: u8,
-}
-
-const C: Degree = Degree {
-    root_pc: 0,
-    third: MAJOR_THIRD,
-    seventh: MAJOR_SEVENTH,
-};
-const D_MIN: Degree = Degree {
-    root_pc: 2,
-    third: MINOR_THIRD,
-    seventh: MINOR_SEVENTH,
-};
-const E_MIN: Degree = Degree {
-    root_pc: 4,
-    third: MINOR_THIRD,
-    seventh: MINOR_SEVENTH,
-};
-const F: Degree = Degree {
-    root_pc: 5,
-    third: MAJOR_THIRD,
-    seventh: MAJOR_SEVENTH,
-};
-const G: Degree = Degree {
-    root_pc: 7,
-    third: MAJOR_THIRD,
-    seventh: MINOR_SEVENTH,
-};
-const A_MIN: Degree = Degree {
-    root_pc: 9,
-    third: MINOR_THIRD,
-    seventh: MINOR_SEVENTH,
-};
-
-/// The major loops, one bar a chord, every row as likely as the next: their
-/// lengths and roots hold the shares LOFI-BIBLE R3 measures.
-const MAJOR_LOOPS: [&[Degree]; 16] = [
-    &[C, F],
-    &[C, A_MIN],
-    &[C, C, F, F],
-    &[F, G, C, A_MIN],
-    &[C, A_MIN, F, G],
-    &[C, G, A_MIN, F],
-    &[C, D_MIN, F, C],
-    &[D_MIN, F, C, C],
-    &[C, E_MIN, F, C],
-    &[F, C, A_MIN, C],
-    &[F, E_MIN, D_MIN, C],
-    &[C, F, C, F, A_MIN, F, G, G],
-    &[C, D_MIN, F, C, C, E_MIN, F, G],
-    &[F, C, F, C, D_MIN, F, G, G],
-    &[C, C, F, F, D_MIN, D_MIN, G, G],
-    &[C, F, D_MIN, F, C, F, E_MIN, F],
-];
-
-/// The minor loops, on the same chords with A the home they turn on, by the
-/// same rule as [`MAJOR_LOOPS`].
-const MINOR_LOOPS: [&[Degree]; 15] = [
-    &[A_MIN, F],
-    &[A_MIN, D_MIN],
-    &[A_MIN, A_MIN, F, F],
-    &[A_MIN, F, D_MIN, A_MIN],
-    &[A_MIN, D_MIN, F, A_MIN],
-    &[A_MIN, F, G, A_MIN],
-    &[A_MIN, C, F, G],
-    &[A_MIN, D_MIN, F, G],
-    &[A_MIN, E_MIN, F, D_MIN],
-    &[F, G, A_MIN, A_MIN],
-    &[F, E_MIN, D_MIN, A_MIN],
-    &[A_MIN, F, A_MIN, F, D_MIN, F, G, G],
-    &[A_MIN, D_MIN, F, A_MIN, A_MIN, D_MIN, E_MIN, E_MIN],
-    &[A_MIN, F, D_MIN, A_MIN, F, C, G, E_MIN],
-    &[A_MIN, A_MIN, F, F, D_MIN, D_MIN, E_MIN, E_MIN],
-];
-
-/// The lowest a chord's root sits: as low as a minor third sounds clear.
-/// Every key folds into the octave above it, so a key moves no chord's
-/// register.
-const VOICING_FLOOR: u8 = LOW_INTERVAL_LIMITS[MINOR_THIRD as usize];
-
-impl Degree {
-    /// This chord in `key`, in root position with its 7th (LOFI-BIBLE R1, R8).
-    fn voiced(self, key: u8) -> Chord {
-        let root_pc = (self.root_pc + key) % OCTAVE;
-        let root = in_octave_from(VOICING_FLOOR, root_pc);
-        Chord {
-            notes: [root, root + self.third, root + FIFTH, root + self.seventh],
-            root_pc,
-        }
-    }
+/// Which of `n` as likely as each other one unit draw `u` falls on.
+fn nth(u: f32, n: usize) -> usize {
+    ((u * n as f32) as usize).min(n.saturating_sub(1))
 }
 
 fn pick(rng: &mut NoiseStream, n: usize) -> usize {
-    ((rng.unit() * n as f32) as usize).min(n.saturating_sub(1))
+    nth(rng.unit(), n)
 }
 
 fn chance(rng: &mut NoiseStream, p: f32) -> bool {
@@ -731,75 +605,9 @@ fn in_octave_from(lo: u8, pc: u8) -> u8 {
     lo + (pc + OCTAVE - lo % OCTAVE) % OCTAVE
 }
 
-/// A song's harmony: its key, and the bars every lane reads.
-#[derive(Debug)]
-struct Harmony {
-    /// The pitch classes the lead sings, LOFI-BIBLE R9's pool: the key's
-    /// [`PENTATONIC`], and over a major loop its major seventh.
-    melody_pcs: Vec<u8>,
-    /// The drawn loop's chords, cycled.
-    bars: [Chord; GEN_LOOP_BARS],
-    /// The key's tonic: the major tonic, or over a minor loop its relative
-    /// minor's.
-    tonic_pc: u8,
-}
-
-/// A loop of the grammar `style` weighs.
-fn drawn_loop(rng: &mut NoiseStream, style: &HarmonyStyle) -> &'static [Degree] {
-    let loops: &[&'static [Degree]] = if chance(rng, style.major_share) {
-        &MAJOR_LOOPS
-    } else {
-        &MINOR_LOOPS
-    };
-    loops[pick(rng, loops.len())]
-}
-
-/// The harmony stage: a loop in a drawn key.
-fn harmony(rng: &mut NoiseStream, style: &HarmonyStyle) -> Harmony {
-    let degrees = drawn_loop(rng, style);
-    let key = pick(rng, OCTAVE.into()) as u8;
-    let major = MAJOR_LOOPS.contains(&degrees);
-    let melody_pcs = melody_pcs(key, major);
-    let bars = std::array::from_fn(|bar| degrees[bar % degrees.len()].voiced(key));
-    let tonic = if major { C } else { A_MIN };
-    Harmony {
-        melody_pcs,
-        bars,
-        tonic_pc: (tonic.root_pc + key) % OCTAVE,
-    }
-}
-
-/// LOFI-BIBLE R9's pool in `key`: its [`PENTATONIC`], and over a `major`
-/// loop its major seventh.
-fn melody_pcs(key: u8, major: bool) -> Vec<u8> {
-    let colour = major.then_some(MAJOR_SEVENTH);
-    (PENTATONIC.into_iter().chain(colour))
-        .map(|pc| (pc + key) % OCTAVE)
-        .collect()
-}
-
-/// The rootless comp shell: the chord's 3rd and 7th, found degree-aware from
-/// the harmonic root.
-fn shell_of(chord: &Chord) -> (u8, u8) {
-    let find = |offsets: [u8; 2]| {
-        (chord.notes.iter().copied())
-            .find(|&n| {
-                offsets
-                    .iter()
-                    .any(|&o| n % OCTAVE == (chord.root_pc + o) % OCTAVE)
-            })
-            .expect("every chord sounds its third and seventh")
-    };
-    (
-        find([MINOR_THIRD, MAJOR_THIRD]),
-        find([MINOR_SEVENTH, MAJOR_SEVENTH]),
-    )
-}
-
-fn chord_tones_in(chord: &[u8; 4], lo: u8, hi: u8) -> Vec<u8> {
+fn chord_tones_in(chord: &Chord, lo: u8, hi: u8) -> Vec<u8> {
     let mut out = Vec::new();
-    for &c in chord {
-        let mut n = c;
+    for mut n in chord.notes() {
         while n < lo {
             n += OCTAVE;
         }
@@ -1050,7 +858,7 @@ fn melody(
         notes
     };
     let start_pool = sung(chord_tones_in(
-        &harmony.bars[0].notes,
+        harmony.chord_at(0),
         lo.max(hi.saturating_sub(OCTAVE)),
         hi,
     ));
@@ -1060,22 +868,21 @@ fn melody(
     let mut out: Vec<LeadNote> = Vec::new();
     let last_bar = rhythm.len() - 1;
     for (bar, beats) in rhythm.iter().enumerate() {
-        let chord = &harmony.bars[bar];
-        let tones = sung(chord_tones_in(&chord.notes, lo, hi));
-        // R9: a strong beat sings a chord tone other than its root, where the
-        // pool holds one
-        let rootless: Vec<u8> = (tones.iter().copied())
-            .filter(|n| n % OCTAVE != chord.root_pc)
-            .collect();
-        let strong_tones = if rootless.is_empty() {
-            &tones
-        } else {
-            &rootless
-        };
         for (i, &beat) in beats.iter().enumerate() {
             let last = bar == last_bar && i == beats.len() - 1;
-            // an anticipation is a pushed strong beat, not a passing tone
-            let strong = beat.fract() == 0.0 || beat.fract() == 1.0 - SIXTEENTH_BEATS;
+            // an anticipation is a pushed strong beat, not a passing tone, over
+            // the chord of the beat it anticipates
+            let pushed = beat.fract() == 1.0 - SIXTEENTH_BEATS;
+            let strong = beat.fract() == 0.0 || pushed;
+            let sung_beat = if pushed { beat.ceil() } else { beat };
+            let step = bar * SIXTEENTHS_PER_BAR + (sung_beat / SIXTEENTH_BEATS) as usize;
+            let chord = harmony.chord_at(step);
+            let tones = sung(chord_tones_in(chord, lo, hi));
+            // R9: a strong beat sings a chord tone other than its root, where
+            // the pool holds one near enough
+            let strong_tones: Vec<u8> = (tones.iter().copied())
+                .filter(|n| n % OCTAVE != chord.root_pc)
+                .collect();
             let role = if bar == STATEMENT_BARS && i < head.len() && !last {
                 Role::Quote
             } else if last {
@@ -1095,13 +902,20 @@ fn melody(
                 Role::Peak => {
                     let lift = *PEAK_LIFT.start() + pick(rng, PEAK_LIFT.count()) as i16;
                     nearest(
-                        strong_tones,
+                        &strong_tones,
                         (i16::from(prev) + lift).min(i16::from(hi)) as u8,
                     )
                 }
                 Role::Resolve => scale_step(prev, -last_leap.signum() as i8, pool, lo, hi),
                 Role::ChordTone => {
-                    let tones = if strong { strong_tones } else { &tones };
+                    // a triad may leave one such tone, over a fifth from the
+                    // last note: then the root may be sung
+                    let near = strong_tones.iter().any(|&n| n.abs_diff(prev) <= FIFTH);
+                    let tones = if strong && near {
+                        &strong_tones
+                    } else {
+                        &tones
+                    };
                     let drift = *DRIFT.start() + pick(rng, DRIFT.count()) as i16;
                     let target = (i16::from(prev) + drift).clamp(i16::from(lo), i16::from(hi));
                     nearest_unless_past_a_fifth(tones, prev, target as u8)
@@ -1148,6 +962,7 @@ fn swing_delay(s: f32, eighth_s: f32) -> f32 {
 
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
+const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
 
 /// The comp's lag behind the grid, its roll between the shell's two voices,
 /// both in seconds, and the rolled voice's softer velocity.
@@ -1198,8 +1013,8 @@ fn rolled(
     ]
 }
 
-/// Holds each of a bar's `notes`, in the order struck, until its pitch is
-/// struck again or the bar ends at `end`.
+/// Holds each of a chord's `notes`, in the order struck, until its pitch is
+/// struck again or the chord ends at `end`.
 fn hold_until_restruck(notes: &mut [Note], end: f32) {
     for i in 0..notes.len() {
         let next = (notes[i + 1..].iter())
@@ -1209,8 +1024,8 @@ fn hold_until_restruck(notes: &mut [Note], end: f32) {
     }
 }
 
-/// Whether each of a bar's `notes`, in the order struck, sounds until its
-/// pitch is struck again or the bar ends at `end`: what a part that calls
+/// Whether each of a chord's `notes`, in the order struck, sounds until its
+/// pitch is struck again or the chord ends at `end`: what a part that calls
 /// [`hold_until_restruck`] writes.
 #[cfg(test)]
 fn held_until_restruck(notes: &[Note], end: f32) -> bool {
@@ -1222,15 +1037,18 @@ fn held_until_restruck(notes: &[Note], end: f32) -> bool {
     })
 }
 
-/// The notes of `notes` in bar `bar`.
+/// The sixteenth of the loop `note` is struck on, which it lags by less than a
+/// sixteenth.
 #[cfg(test)]
-fn in_bar(notes: &[Note], bar: usize, beat_s: f32) -> Vec<Note> {
-    let bar_s = beat_s * BEATS_PER_BAR;
-    let range = bar as f32 * bar_s..(bar + 1) as f32 * bar_s;
-    notes
-        .iter()
-        .copied()
-        .filter(|n| range.contains(&n.at))
+fn struck_on(note: &Note, beat_s: f32) -> usize {
+    (note.at / (beat_s * SIXTEENTH_BEATS)) as usize
+}
+
+/// The notes of `notes` struck in the loop's sixteenths `steps`.
+#[cfg(test)]
+fn struck_in(notes: &[Note], steps: &std::ops::Range<usize>, beat_s: f32) -> Vec<Note> {
+    (notes.iter().copied())
+        .filter(|n| steps.contains(&struck_on(n, beat_s)))
         .collect()
 }
 
@@ -1238,42 +1056,36 @@ fn in_bar(notes: &[Note], bar: usize, beat_s: f32) -> Vec<Note> {
 const NINTH_P: f32 = 0.2;
 
 impl KeysPart {
-    /// The part over each bar's chord.
-    fn write(self, rng: &mut NoiseStream, bars: &[Chord; GEN_LOOP_BARS], beat_s: f32) -> Vec<Note> {
-        let bar_s = beat_s * BEATS_PER_BAR;
-        let eighth = beat_s / 2.0;
+    /// The part over each of the loop's chords.
+    fn write(self, rng: &mut NoiseStream, spans: &[Span], beat_s: f32) -> Vec<Note> {
+        let sixteenth = beat_s * SIXTEENTH_BEATS;
+        let eighth = 2.0 * sixteenth;
         let density = match self.density {
             Density::Drawn(spread) => spread.draw(rng),
             Density::Fixed(p) => p,
         };
         let mut out = Vec::new();
-        for (bar, chord) in bars.iter().enumerate() {
-            for e in 0..EIGHTHS_PER_BAR {
+        for Span { steps, chord } in spans {
+            for step in steps.clone().step_by(STEPS_PER_EIGHTH) {
                 if !chance(rng, density) {
                     continue;
                 }
-                let at = comp_onset(
-                    rng,
-                    bar as f32 * bar_s + e as f32 * eighth,
-                    e % 2 == 1,
-                    eighth,
-                );
+                let off_beat = !step.is_multiple_of(STEPS_PER_BEAT);
+                let at = comp_onset(rng, step as f32 * sixteenth, off_beat, eighth);
                 match self.voicing {
                     Voicing::Shell => {
-                        let (third, seventh) = shell_of(chord);
-                        let upper = if chance(rng, NINTH_P) {
-                            in_octave_from(seventh, (chord.root_pc + NINTH) % OCTAVE)
-                        } else {
-                            seventh
-                        };
+                        let (third, mut upper) = chord.shell();
+                        if chance(rng, NINTH_P) && chord.seventh.is_some() {
+                            upper = in_octave_from(upper, (chord.root_pc + NINTH) % OCTAVE);
+                        }
                         let vel = self.velocity.draw(rng);
                         out.extend(rolled(rng, at, (third, upper), vel, self.dur));
                     }
                     Voicing::Single => {
-                        let note = chord.notes[pick(rng, chord.notes.len())];
+                        let notes = chord.notes();
                         out.push(Note {
                             at,
-                            midi: note,
+                            midi: notes[pick(rng, notes.len())],
                             vel: self.velocity.draw(rng),
                             dur: self.dur,
                         });
@@ -1298,13 +1110,13 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let parts = comp_parts(style, seed);
     let writing = &style.writing;
     let stream = |stage: Stage| stage.stream(seed);
-    let harmony = harmony(&mut stream(Stage::Harmony), &writing.harmony);
+    let harmony = Harmony::draw(&mut stream(Stage::Harmony), &writing.harmony);
     let bpm = writing.bpm.draw(&mut stream(Stage::Tempo)).round();
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
-    let first_notes = parts[0].write(&mut stream(Stage::Comp), &harmony.bars, beat_s);
+    let first_notes = parts[0].write(&mut stream(Stage::Comp), &harmony.spans, beat_s);
     let drums = (writing.drums).write(&mut stream(Stage::Drums), beat_s);
-    let bass = (writing.bass).write(&mut stream(Stage::Bass), &harmony.bars, &drums, beat_s);
+    let bass = (writing.bass).write(&mut stream(Stage::Bass), &harmony.spans, &drums, beat_s);
     let lead_instrument = kind(
         stream(Stage::LeadInstrument).unit(),
         writing.lead.instruments,
@@ -1313,7 +1125,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let second_notes = if second == first {
         first_notes.clone()
     } else {
-        parts[1].write(&mut stream(Stage::SecondComp), &harmony.bars, beat_s)
+        parts[1].write(&mut stream(Stage::SecondComp), &harmony.spans, beat_s)
     };
     let comps = [
         Comp {
@@ -1329,7 +1141,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let score = Score {
         style,
         bpm,
-        bar_chords: harmony.bars.map(|c| c.notes),
+        chords: harmony.held(beat_s),
         sparkle,
         comps,
         drums,
