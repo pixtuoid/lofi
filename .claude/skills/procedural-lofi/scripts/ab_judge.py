@@ -19,10 +19,10 @@ Usage: $J -I ab_judge.py DIR --refs REFS [--cache CACHE] [--verdicts KEPT]
   too, read their verdict instead of scoring again.
 
 The verdict is the controller's proposal (opinion), `verdict.judged`'s, and
-this exits non-zero on REGRESSION, REPLACED or INSUFFICIENT. The owner's
-blind listen, when given, overrides it. Every third-octave band whose
-difference passes TO_EXPLAIN_DB is listed TO-EXPLAIN: a PR names its cause,
-but it fails nothing.
+this exits non-zero on those `verdict.exit_message` names. The owner's blind
+listen, when given, overrides it. Every third-octave band whose difference
+passes TO_EXPLAIN_DB is listed TO-EXPLAIN: a PR names its cause, but it fails
+nothing.
 
 A score is a guard against regression from a base batch to a candidate,
 never an objective to maximize: lofi's character is held by LOFI-BIBLE.md,
@@ -476,7 +476,11 @@ def main():
     print(record["table"])
     print(f"\nverdict: {record['overall']}  ({args.dir / SUMMARY})")
     if failure := exit_message(record):
-        sys.exit(failure)
+        # beside the verdict: `sys.exit` would write it to stderr, which a file
+        # that takes both gets before the block-buffered stdout
+        # (https://docs.python.org/3/library/sys.html#sys.stdout)
+        print(failure)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

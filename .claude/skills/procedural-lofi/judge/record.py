@@ -22,7 +22,7 @@ RECORD = "judge.json"
 SUMMARY = "summary.md"
 
 # what a DISSENT means, beside the groups it names
-DISSENT = "FAD significantly favours base on its own test in each group named, under the guard's margin, so none fails."
+DISSENT = "FAD significantly favours base there, with too few takes past the guard's margin to show a regression."
 
 # what a judge batch can't hear, so its verdict is silent on it
 UNSCORED = "Unscored: no take renders a song seam or a mid-song daylight or intensity change."
