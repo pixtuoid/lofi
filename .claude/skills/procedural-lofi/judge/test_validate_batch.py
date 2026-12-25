@@ -72,7 +72,7 @@ class Batches(unittest.TestCase):
 
     def test_takes_are_replaced_where_each_side_holds_some_past_a_librarys_growth_or_loss(self):
         empty, busy, rain = "gen_hiphop_empty_hiphop", "gen_hiphop_busy_hiphop", "gen_rain_moderate_hiphop"
-        dusk, quarter = "gen_dusk_moderate_hiphop", "gen_twilight_quarter_sleep"
+        dusk, intensity = "gen_dusk_moderate_hiphop", "gen_intensity_hiphop_hiphop"
         for new, gone, want in (
             ([empty, rain], [], False),
             ([], [empty, rain], False),
@@ -83,8 +83,8 @@ class Batches(unittest.TestCase):
             # nothing is left to pair a mix one side alone plays, so no song
             # joined it or left it
             ([dusk], [rain], False),
-            ([], [quarter], False),
-            ([dusk], [quarter], True),
+            ([], [intensity], False),
+            ([dusk], [intensity], True),
         ):
             takes = Takes(
                 [f"{mix}_000.wav" for mix in (empty, busy, rain)],
