@@ -180,7 +180,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh [--mix \| --fad] TREE REFS OUT`'s scorecard, `--mix` for the mix's rows alone, no split, `--fad` for the stems' FAD rows alone; one factor's A/B: `study/ab.sh` |
 | the chords a draft deals   | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
 | the songs                  | `src/songs`, a file each, which says its style; a new one, or another note in one, goes the way of the `write-songs` skill |
-| how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, how much softer a comp's answers are, the drums' gains, the bass's lag and strong 16ths, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing`; the register a comp keeps to: `compose::desk`'s `COMP` |
+| how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, how much softer a comp's answers are, the drums' gains, the shaker's hand, the bass's lag and strong 16ths, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing`; the register a comp keeps to: `compose::desk`'s `COMP` |
 | the instruments, harmony, groove and form a seed draws, for a song's draft | `style.rs`: the `SongChances` in its record's `draft` |
 | a style's lane tones and levels | `style.rs`: its record's `sound` |
 | how loud the rooms play | `stream::master`'s `ROOM_LUFS`, for every style and room; what holds a style's to it: `style.rs`'s `level_db`, which `lofi_measure --pins` prints |

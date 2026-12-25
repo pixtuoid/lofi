@@ -15,7 +15,7 @@ use super::song::{
     Ends, HUNDREDTHS, Hold, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong,
     WrittenStroke, bar_of, marks, note_name, pitch_name, symbol, to_a_tenth,
 };
-use super::{LeadStyle, OCTAVE, SIXTEENTHS_PER_BAR, Spread, Swing};
+use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTHS_PER_BAR, Spread, Swing};
 
 /// The notes a comp is written between: E2, a guitar's lowest string
 /// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
@@ -34,9 +34,7 @@ fn register(part: WrittenPart, lead: &LeadStyle) -> Option<RangeInclusive<u8>> {
         WrittenPart::Bass => BASS_LOW..=BASS_HIGH,
         // to the major 7th over the highest root
         WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + (OCTAVE - 1) + MAJOR_SEVENTH,
-        WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
-            return None;
-        }
+        WrittenPart::Drum(_) => return None,
     })
 }
 
@@ -350,9 +348,9 @@ impl WrittenSong {
             (WrittenPart::Bass.name(), leans_of(&self.bass)),
         ];
         let mut hands = BTreeMap::<Hand, (Vec<&str>, Vec<i8>)>::new();
-        for (part, drum) in WrittenPart::drums() {
+        for drum in DrumKind::ALL {
             let (names, _) = hands.entry(Hand::of(drum)).or_default();
-            names.push(part.name());
+            names.push(WrittenPart::Drum(drum).name());
         }
         for hit in &self.hits {
             let (_, leans) = hands.entry(Hand::of(hit.drum)).or_default();
@@ -428,9 +426,9 @@ impl WrittenSong {
         (together.clone()).all(|step| self.chord_at(step).is_some_and(excuses))
     }
 
-    /// What a writer listens for that no rule judges: where the comp sits, the
-    /// chords the pad leaves out, and the longest stretch no lead, comp or bass
-    /// strikes in.
+    /// What a writer listens for that no rule judges: where the comp sits, where
+    /// in the bar the lead's phrases enter, the chords the pad leaves out, and the
+    /// longest stretch no lead, comp or bass strikes in.
     pub fn habits(&self) -> Vec<String> {
         let mut comp: Vec<u8> = (self.comps.iter().flatten())
             .flat_map(|stroke| stroke.notes.clone())
@@ -458,7 +456,31 @@ impl WrittenSong {
             },
         );
         let bare = format!("in an empty room, whose drums are silent, {struck}");
-        (middle.into_iter().chain(left_out).chain([bare])).collect()
+        let told = [middle, self.phrases_enter(), left_out, Some(bare)];
+        told.into_iter().flatten().collect()
+    }
+
+    /// The 16th of the bar the lead's phrases enter on most often, or each that
+    /// ties. A phrase ends where half a bar passes with no new note.
+    fn phrases_enter(&self) -> Option<String> {
+        /// The fewest notes a listener knows a phrase by (opinion).
+        const FEWEST: usize = 3;
+        let phrases = (self.lead).chunk_by(|a, b| b.step - a.step < SIXTEENTHS_PER_BAR / 2);
+        let enters: Vec<usize> = phrases
+            .filter(|phrase| phrase.len() >= FEWEST)
+            .map(|phrase| phrase[0].step % SIXTEENTHS_PER_BAR)
+            .collect();
+        let times = |step| enters.iter().filter(|&&enter| enter == step).count();
+        let most = enters.iter().copied().map(times).max()?;
+        let on: BTreeSet<usize> = (enters.iter().copied())
+            .filter(|&step| times(step) == most)
+            .collect();
+        let on: Vec<String> = on.iter().map(usize::to_string).collect();
+        Some(format!(
+            "the lead's phrases of {FEWEST} notes or more enter most often on step {}, {most} of {}",
+            on.join(" or "),
+            enters.len()
+        ))
     }
 
     /// What the song strikes, a line each, as `lofi_desk list`'s help says. A
@@ -473,9 +495,9 @@ impl WrittenSong {
             let (part, at) = (note.part.name(), at(note.steps.start));
             format!("{part} {at} {} {}", note.midi, note.steps.len())
         });
-        let hits = WrittenPart::drums().flat_map(|(part, drum)| {
-            let hits = self.hits.iter().filter(move |hit| hit.drum == drum);
-            hits.map(move |hit| format!("{} {}", part.name(), at(hit.step)))
+        let hits = DrumKind::ALL.into_iter().flat_map(|drum| {
+            let struck = self.hits.iter().filter(move |hit| hit.drum == drum);
+            struck.map(move |hit| format!("{} {}", WrittenPart::Drum(drum).name(), at(hit.step)))
         });
         chords.chain(notes).chain(hits).collect()
     }
@@ -493,7 +515,7 @@ impl WrittenSong {
     /// Every note but the drums', a part after another, each part's in the
     /// order struck.
     pub(super) fn heard(&self) -> Vec<Heard> {
-        (WrittenPart::ALL.into_iter())
+        (WrittenPart::NOTES.into_iter())
             .flat_map(|part| self.sounded(part))
             .collect()
     }
@@ -552,7 +574,7 @@ impl WrittenSong {
 
 #[cfg(test)]
 mod tests {
-    use super::super::song::tests::{changed, read, song};
+    use super::super::song::tests::{changed, read, song, with_bars};
     use super::*;
 
     #[test]
@@ -1047,6 +1069,7 @@ mod tests {
             song(&[]).habits(),
             [
                 "the middle note of the comp and comp2 is A3",
+                "the lead's phrases of 3 notes or more enter most often on step 0, 2 of 2",
                 "the pad leaves out chords in bar 12",
                 "in an empty room, whose drums are silent, the lead, a comp or the bass strikes in \
                  every bar",
@@ -1061,6 +1084,7 @@ mod tests {
             .habits(),
             [
                 "the middle note of the comp and comp2 is G#3",
+                "the lead's phrases of 3 notes or more enter most often on step 0, 2 of 2",
                 "the pad leaves out chords in bars 1, 3, 5, 7, 9, 11",
                 "in an empty room, whose drums are silent, the longest stretch with no lead, comp \
                  or bass struck is bars 11-12",
@@ -1073,6 +1097,24 @@ mod tests {
         ]);
         assert_eq!(one_comp.faults(), [""; 0]);
         assert_eq!(one_comp.habits()[0], "the middle note of the comp is A3");
+    }
+
+    #[test]
+    fn a_habit_says_where_in_the_bar_the_leads_phrases_enter() {
+        let enters = |bars: &str| {
+            let habits = with_bars(bars).habits();
+            let says = habits.into_iter().find(|says| says.contains("enter"));
+            says.map(|says| says.split_once("on step ").expect("a step").1.to_owned())
+        };
+        // half a bar with no new note parts two
+        let two = "lead 3: 14 A4\nlead 4: 0 A4 | 2 A4 | 10 A4 | 12 A4 | 14 A4";
+        assert_eq!(enters(two).as_deref(), Some("10 or 14, 1 of 2"));
+        let one = two.replace("10 A4", "9 A4");
+        assert_eq!(enters(&one).as_deref(), Some("14, 1 of 1"));
+        let three = format!("{two}\nlead 6: 10 A4 | 12 A4 | 14 A4");
+        assert_eq!(enters(&three).as_deref(), Some("10, 2 of 3"));
+        // two notes are no phrase to know a song by
+        assert_eq!(enters("lead 3: 0 A4 | 2 A4"), None);
     }
 
     #[test]

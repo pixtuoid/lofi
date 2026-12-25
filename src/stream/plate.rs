@@ -58,7 +58,7 @@ pub(crate) const PLATE_T60_S: f64 = 1.5;
 
 /// The send's delay into the plate. Opinion: the short end of a lofi
 /// plate's 20–40 ms, so the reverb trails the note without parting from it.
-pub(crate) const PLATE_PREDELAY_S: f32 = 0.02;
+const PLATE_PREDELAY_S: f32 = 0.02;
 
 /// Table 1: "decay diffusion 2 = decay + 0.15, floor = 0.25, ceiling = 0.50".
 const DECAY_DIFFUSION_2_OVER_DECAY: f64 = 0.15;

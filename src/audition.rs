@@ -269,7 +269,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::compose::ANTICIPATION_S;
+    use crate::compose::HAT_JITTER_S;
     use crate::compose::song::tests::{SONG, read};
     use crate::dsp::bandpass;
     use crate::stream::plate;
@@ -287,9 +287,9 @@ mod tests {
         let mut out = vec![Frame::default(); bars[4]];
         let mut stems = Stems::default();
         stems.render(&mut performance(run, busy), &mut out);
-        // the ceiling plays late, and a downbeat may be struck a hair early
+        // the ceiling plays late, and a downbeat's hat may land a hair early
         let late = lookahead(SAMPLE_RATE);
-        let early = samples_at(ANTICIPATION_S, SAMPLE_RATE);
+        let early = samples_at(HAT_JITTER_S / 2.0, SAMPLE_RATE);
         for (lane, bar) in [
             (Lane::Pad, 0),
             (Lane::Comp, 0),

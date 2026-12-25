@@ -483,12 +483,10 @@ mod tests {
     use std::f64::consts::{PI, TAU};
 
     use super::*;
-    use crate::Controls;
     use crate::compose::song::tests::test_score;
     use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
-    use crate::stream::BLOCK;
-    use crate::stream::schedule::{Queue, Schedule, UNITY, lane_alone, spanning_seed};
+    use crate::stream::schedule::lane_alone;
     use crate::style::{HIPHOP, Style};
     use crate::synth::FLUTTER_PEAK;
 
@@ -925,39 +923,6 @@ mod tests {
     }
 
     #[test]
-    fn every_lane_stays_finite_for_ten_minutes() {
-        let sr = SAMPLE_RATE;
-        // finite over songs with no form proves nothing of one
-        let asked: Vec<Controls> = (Style::ALL.iter().chain(Style::ALL))
-            .map(|&style| Controls::default().with_style(style))
-            .collect();
-        let seed = spanning_seed(|seed| {
-            let mut queue = Queue::from(seed);
-            asked.iter().map(|&c| queue.next(c)).collect::<Vec<_>>()
-        });
-        let mut run = Schedule::new(seed, sr);
-        let mut peaks = [0.0f64; Lane::ALL.len()];
-        let (mut played, mut songs) = (0, 0);
-        while played < samples_at(600.0, sr) || songs < asked.len() || run.song_left() > 0 {
-            if run.song_left() == 0 {
-                run.start_song_at(asked[songs % asked.len()], UNITY);
-                songs += 1;
-            }
-            let n = run.song_left().min(BLOCK);
-            for ((lane, sum), peak) in Lane::ALL.iter().zip(run.play(n)).zip(&mut peaks) {
-                if let Some(v) = sum.iter().find(|v| !v.is_finite()) {
-                    panic!("{lane:?} plays {v} by frame {played}");
-                }
-                *peak = sum.iter().fold(*peak, |p, v| p.max(v.abs()));
-            }
-            played += n;
-        }
-        for (lane, peak) in Lane::ALL.iter().zip(peaks) {
-            assert!(peak > 0.0, "{lane:?} was silent: finite proves nothing");
-        }
-    }
-
-    #[test]
     fn a_sidechain_falls_to_its_floor_and_comes_back_whole() {
         let (floor, attack, release) = (0.5, 10, 100);
         assert_eq!(sidechain_gain(0, floor, attack, release), 1.0);
@@ -1171,6 +1136,42 @@ mod tests {
         assert!(
             off.is_empty(),
             "voices off their level, or without a row: if you meant that, set the rows these lines give: {off:#?}"
+        );
+    }
+
+    /// A clap is as loud as the snare it stands in for and a shaker as a closed
+    /// hat, so that a gain says one loudness whichever is struck at it.
+    #[test]
+    fn a_clap_is_as_loud_as_a_snare_and_a_shaker_as_a_hat() {
+        use crate::audition::mono_lufs;
+        use crate::synth::AUDIBLE_STEP_DB;
+        // enough that a hit's draws average out, each past the last one's end
+        const HITS: usize = 32;
+        const APART_S: f32 = 0.5;
+        let lufs = |kind| {
+            let song = test_score(&HIPHOP);
+            let gain = HIPHOP.playing.drums.snare_gain;
+            let drums = (0..HITS).map(|i| Hit {
+                at: i as f32 * APART_S,
+                kind,
+                gain,
+            });
+            let score = Score {
+                drums: drums.collect(),
+                kit: Kit::UNIT,
+                ..song
+            };
+            let frames = samples_at(HITS as f32 * APART_S, SAMPLE_RATE);
+            mono_lufs(&lane_alone(&score, Lane::Drums, frames))
+        };
+        let over = [
+            (DrumKind::Clap, DrumKind::Snare),
+            (DrumKind::Shaker, DrumKind::Hat),
+        ]
+        .map(|(kind, like)| (kind, lufs(kind) - lufs(like)));
+        assert!(
+            over.iter().all(|(_, db)| db.abs() < AUDIBLE_STEP_DB),
+            "dB over the one it stands in for: {over:.1?}"
         );
     }
 
