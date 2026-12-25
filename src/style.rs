@@ -442,7 +442,7 @@ pub(crate) static SLEEP: Style = Style {
             },
         },
         pop_peak_db: -53.5,
-        level_db: [2.0, 4.1, 3.7],
+        level_db: [2.1, 4.2, 3.7],
     },
 };
 
