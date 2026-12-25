@@ -48,7 +48,7 @@ if [ "$mode" = card ]; then
     analyze_python=$("$here/venv.sh" "$here/../venvs/analyze")
 fi
 
-# gen_STYLE_MIX_STYLE_SEED.wav
+# gen_STYLE_MIX_STYLE_SONG.wav
 styles=()
 for take in "$card/gen_"*.wav; do
     IFS=_ read -r _ style _ <<<"$(basename "$take")"

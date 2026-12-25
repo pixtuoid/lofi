@@ -103,19 +103,15 @@ pub(crate) struct Stands {
 }
 
 impl Stands {
-    /// How `song`'s B section in `bars`, counted from 1, stands as a room of
-    /// `controls` hears it.
+    /// How `song`'s B section in `bars`, counted from 1, stands.
     ///
     /// # Errors
     ///
     /// If the section holds no whole stretch of the song, or fewer than two lie
     /// between the song's intro and it.
-    pub(crate) fn of(
-        song: WrittenSong,
-        controls: Controls,
-        bars: RangeInclusive<usize>,
-    ) -> anyhow::Result<Self> {
+    pub(crate) fn of(song: WrittenSong, bars: RangeInclusive<usize>) -> anyhow::Result<Self> {
         within(&song, &bars)?;
+        let controls = Controls::default();
         let run = Run::Written(Arc::new(song), 0);
         // an intro is thin on purpose, so a section as thin would pass for it
         let intro = audition::song_form(run.clone(), 0, controls).intro();
@@ -229,7 +225,7 @@ mod tests {
     /// comp changes halfway, and four more in which the parts of `goes_on` play as
     /// the band's first four.
     fn asked(goes_on: &[&str], bars: RangeInclusive<usize>) -> anyhow::Result<Stands> {
-        const HEAD: &str = "key C major\ntempo 80\nswing none\nlead kalimba\ncomp guitar\n\
+        const HEAD: &str = "style hiphop\nkey C major\ntempo 80\nswing none\nlead kalimba\ncomp guitar\n\
              hats 80 40\nkick-late 0\nkit kick 110, snare 100 100, hat 100 100\n\
              intro 4\noutro 0\nbars 16\n\
              pad 1: 0 C C3 E3 G3\npad 2-16 = 1\n\
@@ -239,8 +235,8 @@ mod tests {
              kick 5: 0 10\nkick 6-12 = 5\nsnare 5: 4 12\nsnare 6-12 = 5\n";
         let on = goes_on.iter().map(|part| format!("{part} 13-16 = 5\n"));
         let text = HEAD.to_owned() + &on.collect::<String>();
-        let song = audition::read_song(&text, Controls::default()).expect("the song reads");
-        Stands::of(song, Controls::default(), bars)
+        let song = WrittenSong::read(&text).expect("the song reads");
+        Stands::of(song, bars)
     }
 
     /// The last four of [`asked`]'s bars.

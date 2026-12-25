@@ -519,6 +519,7 @@ pub(crate) enum LeadEntry {
 
 /// What of a form is its style's own; the rest of the grammar is every
 /// style's.
+#[derive(Clone, Copy)]
 pub(crate) struct FormStyle {
     /// The body's phrases, each count with its weight.
     pub(crate) phrases: &'static [(usize, u32)],

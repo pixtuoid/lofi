@@ -29,7 +29,7 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
         Ask::Check { files } => {
             let mut faulty = 0;
             for file in files {
-                let checked = check(&text(file)?, args.style);
+                let checked = check(&text(file)?);
                 writeln!(out, "{}\n{}", file.display(), checked.says)?;
                 faulty += usize::from(!checked.stands);
             }
@@ -40,18 +40,17 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
             );
         }
         Ask::Sheet { file, bars } => {
-            let song = args.song(file)?;
+            let song = song(file)?;
             let bars = bars.clone().unwrap_or(1..=song.bars());
             within(&song, &bars)?;
             write!(out, "{}", song.sheet(bars))?;
         }
-        Ask::List { file } => write!(out, "{}", lines("", &args.song(file)?.listing()))?,
+        Ask::List { file } => write!(out, "{}", lines("", &song(file)?.listing()))?,
         Ask::BSection { file, bars } => {
-            let song = args.song(file)?;
-            write!(out, "{}", Stands::of(song, args.style, bars.clone())?)?;
+            write!(out, "{}", Stands::of(song(file)?, bars.clone())?)?;
         }
-        Ask::Draft { seed, key } => {
-            write!(out, "{}", audition::draft(*seed, args.style, *key))?;
+        Ask::Draft { seed, style, key } => {
+            write!(out, "{}", audition::draft(*seed, *style, *key))?;
         }
     }
     Ok(())
@@ -62,15 +61,6 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
-    /// The style the songs are written in
-    #[arg(
-        long,
-        global = true,
-        default_value = STYLES[0].0,
-        value_parser = batch::index_in(STYLES.map(|(name, _)| name))
-            .map(|i| Controls::default().with_daylight(STYLES[i].1))
-    )]
-    style: Controls,
     #[command(subcommand)]
     ask: Ask,
 }
@@ -106,17 +96,23 @@ enum Ask {
     /// plays when
     Draft {
         seed: u64,
+        /// The style it is written in
+        #[arg(
+            long,
+            default_value = STYLES[0].0,
+            value_parser = batch::index_in(STYLES.map(|(name, _)| name))
+                .map(|i| Controls::default().with_daylight(STYLES[i].1))
+        )]
+        style: Controls,
         /// Move it whole onto this note, in place of the one the seed draws
         #[arg(long, value_name = "NOTE", value_parser = audition::key_note)]
         key: Option<KeyNote>,
     },
 }
 
-impl Args {
-    fn song(&self, file: &Path) -> anyhow::Result<WrittenSong> {
-        audition::read_song(&text(file)?, self.style)
-            .map_err(|faults| anyhow!("{}:\n{}", file.display(), lines("  ", &faults)))
-    }
+fn song(file: &Path) -> anyhow::Result<WrittenSong> {
+    WrittenSong::read(&text(file)?)
+        .map_err(|faults| anyhow!("{}:\n{}", file.display(), lines("  ", &faults)))
 }
 
 /// `13-20`, or `13`.
@@ -147,8 +143,8 @@ struct Checked {
     stands: bool,
 }
 
-fn check(text: &str, style: Controls) -> Checked {
-    let song = match audition::read_song(text, style) {
+fn check(text: &str) -> Checked {
+    let song = match WrittenSong::read(text) {
         Ok(song) => song,
         Err(faults) => {
             return Checked {
@@ -190,13 +186,9 @@ mod tests {
 
     const TEXT: &str = include_str!("../../../testdata/two-bars.txt");
 
-    fn checked(text: &str) -> Checked {
-        check(text, Controls::default())
-    }
-
     #[test]
     fn a_song_stands_until_a_fault_is_found() {
-        let song = checked(TEXT);
+        let song = check(TEXT);
         assert!(song.stands, "{}", song.says);
         assert!(
             song.says.starts_with("faults: none\nclashes"),
@@ -210,9 +202,9 @@ mod tests {
                 "E6",
                 "  bar 1: the lead's E6 on 0 is outside F4 to D6\n",
             ),
-            ("tempo 80", "tempo", "  line 3: "),
+            ("tempo 80", "tempo", "  line 4: "),
         ] {
-            let song = checked(&TEXT.replace(from, to));
+            let song = check(&TEXT.replace(from, to));
             assert!(!song.stands);
             assert!(song.says.contains(fault), "{}", song.says);
         }
@@ -261,6 +253,18 @@ mod tests {
         fs::remove_file(&file).expect("the song is removed");
     }
 
+    #[test]
+    fn a_draft_is_printed_and_listed_as_a_song_is() {
+        let file = written("draft", &asked(&["draft", "7"]).0);
+        let [sheet, list] = ["sheet", "list"].map(|ask| asked(&[ask, &file]));
+        fs::remove_file(&file).expect("the draft is removed");
+        assert!(sheet.1 && list.1);
+        assert!(sheet.0.contains("\nbar 1 "), "{}", sheet.0);
+        let strikes = |part: &str| list.0.lines().any(|line| line.starts_with(part));
+        assert!(strikes("chord ") && strikes("kick "), "{}", list.0);
+        assert!(!strikes("lead ") && !strikes("pad "), "{}", list.0);
+    }
+
     /// A script reads the lines, so none is indented and nothing stands between
     /// two.
     #[test]
@@ -278,27 +282,20 @@ mod tests {
         );
     }
 
+    /// A style named beside a file could only be the file's own, or wrong.
     #[test]
-    fn a_song_is_read_in_the_style_asked_for() {
-        // only sleep's songs lead with the vibes
-        let file = written(
-            "style",
-            &TEXT.replace("kalimba", "vibe").replace("guitar", "ep"),
-        );
-        for (style, reads) in [("sleep", true), ("hiphop", false)] {
-            let asked = |ask| asked(&[ask, &file, "--style", style]);
-            let checked = asked("check").0;
-            assert_eq!(!checked.contains("no such lead: vibe"), reads, "{checked}");
-            assert_eq!([asked("sheet").1, asked("list").1], [reads; 2], "{style}");
+    fn a_draft_alone_is_asked_for_in_a_style() {
+        for ask in ["check", "sheet", "list"] {
+            let flags = ["lofi_desk", ask, "a-song.txt", "--style", "hiphop"];
+            assert!(Args::try_parse_from(flags).is_err(), "{ask}");
         }
-        fs::remove_file(&file).expect("the song is removed");
     }
 
     #[test]
     fn a_draft_is_in_the_style_and_the_key_asked_for() {
         // a minor song, whose key on Eb would else be spelled D#
         let (moved, _) = asked(&["draft", "5053", "--key", "Eb"]);
-        assert!(moved.starts_with("key Eb minor\n"), "{moved}");
+        assert!(moved.starts_with("style hiphop\nkey Eb minor\n"), "{moved}");
         let night = Controls::default().with_daylight(0.0);
         assert_eq!(
             asked(&["draft", "7", "--style", "sleep"]).0,

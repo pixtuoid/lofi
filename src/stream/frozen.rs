@@ -6,7 +6,7 @@
 use super::lanes::ROLLOFF_HZ;
 use super::schedule::lane_alone;
 use crate::compose::{
-    BEATS_PER_BAR, Comp, DrumKind, HeldChord, Hit, Instrument, Kit, Lane, Note, Score, compose,
+    BEATS_PER_BAR, Comp, DrumKind, HeldChord, Hit, Instrument, Kit, Lane, Note, Score,
 };
 use crate::dsp::{SAMPLE_RATE, band_energy_share, centroid_hz};
 use crate::score::{self, DAY2, DAY3, DayTake};
@@ -44,7 +44,9 @@ fn take(
         bass: Vec::new(),
         drums: drums.to_vec(),
         kit: Kit::UNIT,
-        ..compose(style, 0)
+        style,
+        // only a scorecard's batch reads it
+        tonic_pc: 0,
     }
 }
 

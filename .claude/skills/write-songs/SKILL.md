@@ -5,7 +5,7 @@ description: "Writes songs for lofi's engine, note by note, as the text files it
 
 # Write songs
 
-A song is a text file in `src/songs/STYLE/`, and its name in the style's list in `src/songs.rs`. The engine plays what the file says and nothing else. An agent writes the notes, and agents who had no part in it decide whether they go in.
+A song is a text file in `src/songs`, which says its style, and its name in the list in `src/songs.rs`. The engine plays what the file says and nothing else. An agent writes the notes, and agents who had no part in it decide whether they go in.
 
 None of them can hear it. What stands in for the ear is what went wrong before: the briefs here hold what the owner said of songs they heard, and what readers named in song after song until it was asked for otherwise. Keep to a brief's words when you hand it on; most of its sentences were bought with a song.
 
@@ -22,16 +22,16 @@ Work in a folder of your own outside the checkout, a folder a song. Every reader
 
 A song of the library whose notes change starts from its own file: `DESK check` and, if it has a B section, `DESK b-section`, a look at its tune if the lead changed, then steps 5 and 6 (opinion).
 
-The words in capitals in a brief are yours to fill. DESK is `cargo run -q --release -p pixtuoid-lofi-tools --bin lofi_desk -- --style STYLE`, run in the checkout: without its style the desk holds a song to hiphop's numbers.
+The words in capitals in a brief are yours to fill. DESK is `cargo run -q --release -p pixtuoid-lofi-tools --bin lofi_desk --`, run in the checkout.
 
 ### 1. Draw
 
 One song's task is a seed's draft, a row of [rows.md](styles/rows.md), and how far it leaves home.
 
-1. **The draft**: `DESK draft SEED` prints the chords, the drums, the tempo, the instruments and who plays when. Take seeds in order, and pass over one whose
+1. **The draft**: `DESK draft SEED --style STYLE` prints the chords, the drums, the tempo, the instruments and who plays when. Take seeds in order, and pass over one whose
    - chord loop another song of the batch has, wherever in the loop it starts;
    - lead instrument more than half the batch has already;
-   - lead another song of the style has within 1 bpm of its tempo: voters called such pairs one song. `grep -E '^(key|tempo|(lead|comp) [a-z])' src/songs/STYLE/*.txt` shows what there is.
+   - lead another song of the style has within 1 bpm of its tempo: voters called such pairs one song. `grep -l '^style STYLE' src/songs/*.txt | xargs grep -E '^(key|tempo|(lead|comp) [a-z])'` shows what there is.
 
    Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp.
 2. **The row**: how the tune opens, how high it sits and where it peaks, and where the comp strikes. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar. The task holds the row under its columns' names, with that page's two tables of what they say. Take the row out in the pull request that adds the song.
@@ -63,7 +63,7 @@ Then the writer gets both reports with [repair.md](briefs/repair.md), once. A ph
 
 ### 4. Vote
 
-Three agents with [vote.md](briefs/vote.md), each with the same sheets: the batch's songs among three from `src/songs/STYLE/` that they are most like, the same lead at the nearest tempo first, numbered in an order you draw. Nothing says which are new.
+Three agents with [vote.md](briefs/vote.md), each with the same sheets: the batch's songs among three of the style's in `src/songs` that they are most like, the same lead at the nearest tempo first, numbered in an order you draw. Nothing says which are new.
 
 A song goes in with three keeps, none calling it the same as another. Of two new songs called one, one goes. A song voted out isn't mended and put again. Stop and say so if fewer than four of six go in: what is wrong then is the task or the brief.
 
@@ -73,7 +73,7 @@ A song goes in with three keeps, none calling it the same as another. Of two new
 
 ### 6. Add
 
-The file goes to `src/songs/STYLE/`, named by the song's name in lower case with hyphens, and that name into the list. Drop the draft's `// plays` lines, the writer's task, and the `// name` line, which the file's own name says. `just test` reads every file. The pull request's body gives, for each song, its votes, what any voter called it the same as, and what the look at its tune answered.
+The file goes to `src/songs`, named by the song's name in lower case with hyphens, and that name into the list. Drop the draft's `// plays` lines, the writer's task, and the `// name` line, which the file's own name says. `just test` reads every file. The pull request's body gives, for each song, its votes, what any voter called it the same as, and what the look at its tune answered.
 
 A new song changes what the engine plays, so the pull request also waits for the judge's verdict (`AGENTS.md`, "Changing the sound"), which only the owner's Mac gives.
 
