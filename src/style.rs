@@ -293,6 +293,7 @@ pub(crate) static HIPHOP: Style = Style {
             },
         },
         pop_peak_db: -41.5,
+        level_db: [-0.1, 2.8, 1.6],
     },
 };
 
@@ -454,6 +455,7 @@ pub(crate) static SLEEP: Style = Style {
             },
         },
         pop_peak_db: -53.5,
+        level_db: [2.0, 4.6, 4.4],
     },
 };
 

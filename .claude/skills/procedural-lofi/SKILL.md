@@ -183,6 +183,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | how a style's band plays (the lead's and the comps' instruments, registers, velocities and holds, the drums' gains, the bass's lag, which parts swing with the hats) | `style.rs`: its record's `playing` |
 | what a seed draws of a song, a hiphop one's draft or a sleep one (tempo, harmony, groove, kit, form) | `style.rs`: its record's `writing` |
 | a style's lane tones and levels | `style.rs`: its record's `sound` |
+| how loud the rooms play | `stream::master`'s `ROOM_LUFS`, for every style and room; what holds a style's to it: `style.rs`'s `level_db`, which `lofi_measure --pins` prints |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
 | sleep's melody rules       | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums a seed draws (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances` |

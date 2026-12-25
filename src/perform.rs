@@ -282,7 +282,7 @@ mod tests {
     use crate::audition;
     use crate::compose::song::tests::{SONG, read, song};
     use crate::compose::{ANTICIPATION_S, Edge, Form, Lane};
-    use crate::dsp::NoiseStream;
+    use crate::dsp::{NoiseStream, gain_of_db};
     use crate::stream::master::lane_gain;
     use crate::stream::schedule::{bars_and_len, controls_of};
     use crate::style::{HIPHOP, SLEEP, Style};
@@ -393,8 +393,14 @@ mod tests {
         // each run's first phrase strikes every lane, before any song but the
         // first plays
         let written = Run::Written(Arc::new(read(SONG)), 2);
-        assert_plays_its_tiers(&written, &HIPHOP, hiphop);
-        assert_plays_its_tiers(&Run::Seed(2), &SLEEP, sleep);
+        for (run, style, tiers) in [(written, &HIPHOP, hiphop), (Run::Seed(2), &SLEEP, sleep)] {
+            let raised = std::array::from_fn(|room| {
+                let (intensity, gains) = tiers[room];
+                let level = gain_of_db(style.sound.level_db[room]) as f32;
+                (intensity, gains.map(|gain| gain * level))
+            });
+            assert_plays_its_tiers(&run, style, raised);
+        }
     }
 
     /// Asserts that `run`'s first song, a `style` one, plays each lane at its gain

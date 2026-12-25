@@ -14,7 +14,7 @@ pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 pub use crate::compose::Lane;
 pub use crate::compose::song::{Fault, KeyNote, WrittenSong, key_note};
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
-pub use crate::stream::master::TIER_INTENSITIES;
+pub use crate::stream::master::{ROOM_LUFS, TIER_INTENSITIES};
 pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{
     Run, bar_frames, song_form, song_name, song_score, written_songs,
@@ -189,23 +189,60 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     (re, im)
 }
 
+/// Every song written for the style `controls` play, or the first of each of
+/// `LIBRARY_SEEDS`' runs where a seed composes its songs.
+fn library(controls: Controls) -> Vec<Run> {
+    match written_songs(controls) {
+        Some(songs) => songs.into_iter().map(|(_, run)| run).collect(),
+        None => LIBRARY_SEEDS.map(Run::from).collect(),
+    }
+}
+
+/// `read` of each of `runs`: a song a core, since each holds its own frames and
+/// a library grows.
+fn read_each<T: Send>(runs: &[Run], read: impl Fn(&Run) -> T + Sync) -> Vec<T> {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    std::thread::scope(|scope| {
+        let reads: Vec<_> = (runs.chunks(runs.len().div_ceil(cores)))
+            .map(|runs| scope.spawn(|| runs.iter().map(&read).collect::<Vec<_>>()))
+            .collect();
+        (reads.into_iter())
+            .flat_map(|read| read.join().expect("a reading panicked"))
+            .collect()
+    })
+}
+
+/// The gated loudness of `run`'s first song under `controls`, in LUFS: whole,
+/// since an opening is as quiet as its writer left it.
+fn song_lufs(run: &Run, controls: Controls) -> f64 {
+    let [left, right] = channels(&song(run.clone(), 0, controls, &[]));
+    gated_lufs(&[&left, &right], SAMPLE_RATE)
+}
+
+/// How loud the median song of the style `controls` play is under them, in
+/// LUFS, which each style's `level_db` is set from.
+pub fn style_lufs(controls: Controls) -> f64 {
+    median(read_each(&library(controls), |run| {
+        song_lufs(run, controls)
+    }))
+}
+
+/// The `level_db` of the style `controls` play.
+pub fn held_levels(controls: Controls) -> [f64; TIER_INTENSITIES.len()] {
+    song_style(controls).sound.level_db
+}
+
 /// How far each wet lane's plate return at unity reads under the lane on the
 /// fold, in LU, which the plate's sends are set from: the mean of the styles'
-/// medians, so neither's count of songs outweighs the other's. A style's is
-/// over every song written for it, or over the first of each of `PLATE_SEEDS`'
-/// runs. They are read in the empty room, where a form rests none of them and
-/// no kick dips one, and a song whose notes leave a lane silent reads nothing of
-/// it.
+/// medians, so neither's count of songs outweighs the other's. They are read in
+/// the empty room, where a form rests none of them and no kick dips one, and a
+/// song whose notes leave a lane silent reads nothing of it.
 pub fn returns_under() -> Vec<(Lane, f64)> {
     let styles = STYLES.map(|(_, daylight)| {
         let controls = Controls::default()
             .with_daylight(daylight)
             .with_intensity(TIER_INTENSITIES[0]);
-        let runs: Vec<Run> = match written_songs(controls) {
-            Some(songs) => songs.into_iter().map(|(_, run)| run).collect(),
-            None => PLATE_SEEDS.map(Run::from).collect(),
-        };
-        let read = |run: &Run| {
+        let songs = read_each(&library(controls), |run| {
             // over the song's second phrase, the first its own tails ring into
             let score = song_score(run.clone(), 0, controls);
             let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
@@ -215,16 +252,6 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
                     mono_lufs(&dry[phrase..]) - mono_lufs(&returned[phrase..])
                 })
                 .collect::<Vec<f64>>()
-        };
-        // a song a core, since each holds its lanes' phrases and a library grows
-        let cores = std::thread::available_parallelism().map_or(1, usize::from);
-        let songs: Vec<Vec<f64>> = std::thread::scope(|scope| {
-            let reads: Vec<_> = (runs.chunks(runs.len().div_ceil(cores)))
-                .map(|runs| scope.spawn(move || runs.iter().map(read).collect::<Vec<_>>()))
-                .collect();
-            (reads.into_iter())
-                .flat_map(|read| read.join().expect("a reading panicked"))
-                .collect()
         });
         move |lane: usize| {
             let gaps = songs.iter().map(|gaps| gaps[lane]);
@@ -258,9 +285,9 @@ pub fn median(mut values: Vec<f64>) -> f64 {
 /// target.
 pub const TARGET_LUFS: f64 = -16.0;
 
-/// The seeds the plate's sends are measured over in a style whose songs are
-/// composed, each seed's first song.
-const PLATE_SEEDS: Range<u64> = 0..6;
+/// The seeds whose first songs stand for the library of a style whose songs are
+/// composed.
+const LIBRARY_SEEDS: Range<u64> = 0..6;
 
 #[cfg(test)]
 mod tests {
@@ -493,6 +520,43 @@ mod tests {
                 lane.name()
             );
         }
+    }
+
+    /// A part turned up or down turns its style's rooms with it, which the judge
+    /// can't hear: its takes are all turned to one loudness.
+    #[test]
+    fn songs_play_every_room_near_its_loudness() {
+        // spread over the library: a song's distance from its style's median is
+        // much the same in every room, so a few tell a room that moved
+        const SONGS: usize = 4;
+        // the "±1.0 LU" a programme may stand off its target (EBU R 128 h,
+        // <https://tech.ebu.ch/docs/r/r128.pdf>), once for a style's level and
+        // once for a song off its style's median (opinion)
+        const MOST_OFF_LU: f64 = 2.0;
+        let mut off = Vec::new();
+        for (style, daylight) in STYLES {
+            let style_controls = Controls::default().with_daylight(daylight);
+            for intensity in TIER_INTENSITIES {
+                let room = style_controls.with_intensity(intensity);
+                let runs = library(room);
+                let every = runs.len().div_ceil(SONGS);
+                let songs: Vec<Run> = runs.into_iter().step_by(every).collect();
+                let read = read_each(&songs, |run| song_lufs(run, room));
+                off.extend(
+                    (read.into_iter().enumerate())
+                        .filter(|(_, lufs)| (lufs - ROOM_LUFS).abs() > MOST_OFF_LU)
+                        .map(|(i, lufs)| {
+                            let song = i * every;
+                            format!("{style}'s song {song} at intensity {intensity}: {lufs:.2}")
+                        }),
+                );
+            }
+        }
+        assert!(
+            off.is_empty(),
+            "songs over {MOST_OFF_LU} LU from {ROOM_LUFS} LUFS: {off:#?}; \
+             `lofi_measure --pins` prints the `level_db` that puts their style there"
+        );
     }
 
     #[test]
