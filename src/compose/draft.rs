@@ -7,21 +7,21 @@ use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
 use super::{
     Chair, Drawn, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, Playing, SIXTEENTHS_PER_BAR,
-    Writing,
+    SongChances,
 };
 
-/// `seed`'s song, drawn by `writing` to be played as `playing` says, as a file
+/// `seed`'s song, drawn by `chances` to be played as `playing` says, as a file
 /// with its notes yet to be written, in the key the seed draws or moved whole
 /// onto `tonic`.
 pub(crate) fn draft(
-    writing: &Writing,
+    chances: &SongChances,
     playing: &Playing,
     seed: u64,
     tonic: Option<KeyNote>,
 ) -> String {
-    let song = Drawn::of(writing, playing, seed);
-    let form = arrange(seed, &writing.form);
-    let (groove, _) = (writing.drums).groove(seed);
+    let song = Drawn::of(chances, playing, seed);
+    let form = arrange(seed, &chances.form);
+    let (groove, _) = (chances.drums).groove(seed);
 
     let (harmony, home) = (&song.harmony, song.harmony.tonic_pc);
     let drawn = KeyNote {
@@ -191,8 +191,8 @@ mod tests {
 
     #[test]
     fn a_draft_moves_whole_onto_a_key_note() {
-        for (style, writing) in drawn_styles() {
-            let draft = |seed, tonic| draft(writing, &style.playing, seed, tonic);
+        for (style, chances) in drawn_styles() {
+            let draft = |seed, tonic| draft(chances, &style.playing, seed, tonic);
             for seed in 0..4 {
                 let home = song(style, &draft(seed, None));
                 for tonic_pc in 0..OCTAVE {
@@ -223,8 +223,10 @@ mod tests {
     fn a_draft_is_spelled_as_the_key_note_asked_for_is() {
         let on = |seed, name| {
             let tonic = key_note(name).expect("a note");
-            let writing = HIPHOP.writing().expect("hiphop's writers are given drafts");
-            draft(writing, &HIPHOP.playing, seed, Some(tonic))
+            let chances = HIPHOP
+                .song_chances()
+                .expect("hiphop's writers are given drafts");
+            draft(chances, &HIPHOP.playing, seed, Some(tonic))
         };
         let seed = SEEDS
             .into_iter()
@@ -259,14 +261,14 @@ mod tests {
 
     #[test]
     fn a_draft_reads_back_as_the_seed_draws_it() {
-        for (style, writing) in drawn_styles() {
+        for (style, chances) in drawn_styles() {
             for seed in SEEDS {
-                let draft = draft(writing, &style.playing, seed, None);
+                let draft = draft(chances, &style.playing, seed, None);
                 let song = song(style, &draft);
-                let drawn = Drawn::of(writing, &style.playing, seed);
+                let drawn = Drawn::of(chances, &style.playing, seed);
                 let harmony = &drawn.harmony;
-                let form = arrange(seed, &writing.form);
-                let (groove, _) = writing.drums.groove(seed);
+                let form = arrange(seed, &chances.form);
+                let (groove, _) = chances.drums.groove(seed);
                 assert_eq!((song.bpm, song.key.tonic_pc), (drawn.bpm, harmony.tonic_pc));
                 let home = |chord: &Chord| chord.root_pc == harmony.tonic_pc;
                 let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));

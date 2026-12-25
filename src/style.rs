@@ -8,7 +8,7 @@ use std::fmt;
 use crate::compose::{
     BassChances, CompStyle, Composer, Degree, DrumStyle, Edge, FormChances, GrooveChances,
     HarmonyChances, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
-    PHRASE_BARS, PartSwing, Playing, Spread, Swing, Writing,
+    PHRASE_BARS, PartSwing, Playing, SongChances, Spread, Swing,
 };
 use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
@@ -34,7 +34,7 @@ pub(crate) enum Songs {
         /// Files, each a whole song.
         library: &'static [SongFile],
         /// What a seed draws its writer's draft by, in a style that has drafts.
-        draft: Option<Writing>,
+        draft: Option<SongChances>,
     },
     /// A seed, by these chances.
     Composed(Composer),
@@ -42,10 +42,10 @@ pub(crate) enum Songs {
 
 impl Style {
     /// What a seed draws a song or a draft of the style by, where one does.
-    pub(crate) fn writing(&self) -> Option<&Writing> {
+    pub(crate) fn song_chances(&self) -> Option<&SongChances> {
         match &self.songs {
             Songs::Written { draft, .. } => draft.as_ref(),
-            Songs::Composed(composer) => Some(&composer.writing),
+            Songs::Composed(composer) => Some(&composer.song),
         }
     }
 }
@@ -68,8 +68,8 @@ pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
 /// Those a seed draws songs or drafts in, and what it draws them by.
 #[cfg(test)]
-pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static Writing)> {
-    (STYLES.into_iter()).filter_map(|style| Some((style, style.writing()?)))
+pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static SongChances)> {
+    (STYLES.into_iter()).filter_map(|style| Some((style, style.song_chances()?)))
 }
 
 /// Sleep's record but for its parts' swing, each its song's, which a test of that
@@ -144,7 +144,7 @@ pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     songs: Songs::Written {
         library: songs::HIPHOP,
-        draft: Some(Writing {
+        draft: Some(SongChances {
             leads: &[
                 (Instrument::Pluck, 35),
                 (Instrument::Kalimba, 25),
@@ -320,7 +320,7 @@ pub(crate) static HIPHOP: Style = Style {
 pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     songs: Songs::Composed(Composer {
-        writing: Writing {
+        song: SongChances {
             leads: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
             comps: &[(Instrument::EpVel, 1)],
             harmony: HarmonyChances {

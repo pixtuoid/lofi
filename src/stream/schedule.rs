@@ -150,7 +150,7 @@ impl Source {
     fn form(&self, seed: u64) -> Form {
         match self {
             Self::Written(song) => song.form().clone(),
-            Self::Composed(_, composer) => arrange(seed, &composer.writing.form),
+            Self::Composed(_, composer) => arrange(seed, &composer.song.form),
         }
     }
 }
@@ -1320,8 +1320,8 @@ mod tests {
         for (controls, style) in [(day, &HIPHOP), (night, &SLEEP)] {
             assert_eq!(song_score(seed, k, controls).style, style);
         }
-        let writing = SLEEP.writing().expect("a seed draws sleep's songs");
-        let composed = arrange(song_seed(seed, k), &writing.form);
+        let chances = SLEEP.song_chances().expect("a seed draws sleep's songs");
+        let composed = arrange(song_seed(seed, k), &chances.form);
         assert_eq!(song_form(seed, k, night), composed);
         let [day_form, day_score] = [
             song_form(seed, k, day).bars(),

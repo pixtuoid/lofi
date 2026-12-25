@@ -181,7 +181,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the chord loops a seed draws | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
 | hiphop's songs             | `src/songs/hiphop`, a file each; `lofi_desk` drafts one, checks it and prints it |
 | how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the drums' gains, the bass's lag, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing`; the register a written comp keeps to: `compose::desk`'s `COMP` |
-| the instruments, harmony, groove and form a seed draws, for a hiphop song's draft or a sleep song | `style.rs`: the `Writing` in its record's `songs` |
+| the instruments, harmony, groove and form a seed draws, for a hiphop song's draft or a sleep song | `style.rs`: the `SongChances` in its record's `songs` |
 | a style's lane tones and levels | `style.rs`: its record's `sound` |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
 | sleep's melody rules       | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |

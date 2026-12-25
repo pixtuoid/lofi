@@ -39,8 +39,8 @@ pub struct WrittenSong {
     pub(super) chords: Vec<WrittenChord>,
     pub(super) lead_instrument: Instrument,
     pub(super) lead: Vec<WrittenStroke>,
-    /// Its comps' parts, at each [`Chair`]'s index: the first's again for a
-    /// song that names one.
+    /// How each of its comps is played, at its [`Chair`]'s index: the first's
+    /// again for a song that names one.
     pub(super) comp_styles: [CompStyle; Chair::ALL.len()],
     pub(super) comps: [Vec<WrittenStroke>; Chair::ALL.len()],
     pub(super) bass: Vec<WrittenStroke>,
@@ -514,8 +514,8 @@ impl<'t> Page<'t> {
             one_of("lead", says, leads.map(|&on| (on.name(), on)))
         });
         let comp = |says: &str| {
-            let parts = playing.comp.iter();
-            one_of("comp", says, parts.map(|&p| (p.instrument.name(), p)))
+            let comps = playing.comp.iter();
+            one_of("comp", says, comps.map(|&on| (on.instrument.name(), on)))
         };
         let first = self.word("comp", comp);
         let second = self.word_if_said("comp2", |says| {
