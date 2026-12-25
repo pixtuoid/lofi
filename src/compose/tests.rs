@@ -221,3 +221,23 @@ fn a_swing_bends_the_notes_it_names() {
         }
     }
 }
+
+#[test]
+fn a_score_plays_the_lanes_it_has_notes_for() {
+    let score = WrittenSong::read(SONG).expect("a song").strike(0);
+    for emptied in Lane::ALL {
+        let mut left = score.clone();
+        match emptied {
+            Lane::Pad => left.chords.clear(),
+            Lane::Sparkle => left.sparkle.clear(),
+            Lane::Comp => left.comps.iter_mut().for_each(|comp| comp.notes.clear()),
+            Lane::Drums => left.drums.clear(),
+            Lane::Bass => left.bass.clear(),
+            Lane::Texture => {}
+        }
+        for lane in Lane::ALL {
+            let plays = lane != emptied || lane == Lane::Texture;
+            assert_eq!(left.plays(lane), plays, "{lane:?} without {emptied:?}");
+        }
+    }
+}

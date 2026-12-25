@@ -19,10 +19,11 @@ const PAD_RETURN_UNDER_LU: f64 = 4.0;
 const COMP_RETURN_UNDER_LU: f64 = 6.0;
 const SPARKLE_RETURN_UNDER_LU: f64 = 9.6;
 
-/// Each wet lane's send into the plate, in dB on its mix level, set to put
-/// its return as far under its dry lane as its `*_RETURN_UNDER_LU`. A send
-/// sets its lane's wetness, so it moves as a sound change the judge scores;
-/// `lofi_measure --pins` prints each beside the send a run gives now.
+/// Each wet lane's send into the plate, in dB on its mix level, shared by every
+/// style, set to put its return about as far under its dry lane in each as its
+/// `*_RETURN_UNDER_LU`. A send sets its lane's wetness, so it moves as a sound
+/// change the judge scores; `lofi_measure --pins` prints each beside the send a
+/// run gives now.
 const PAD_SEND_DB: f64 = 1.8;
 const COMP_SEND_DB: f64 = -1.1;
 const SPARKLE_SEND_DB: f64 = -7.5;

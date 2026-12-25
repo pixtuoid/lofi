@@ -280,6 +280,19 @@ impl Score {
         self.bar_s() * PHRASE_BARS as f32
     }
 
+    /// Whether `lane` has anything to play in it. The crackle always has, and a
+    /// written song may leave any other out.
+    pub fn plays(&self, lane: Lane) -> bool {
+        match lane {
+            Lane::Pad => !self.chords.is_empty(),
+            Lane::Sparkle => !self.sparkle.is_empty(),
+            Lane::Comp => self.comps.iter().any(|comp| !comp.notes.is_empty()),
+            Lane::Drums => !self.drums.is_empty(),
+            Lane::Bass => !self.bass.is_empty(),
+            Lane::Texture => true,
+        }
+    }
+
     /// Display name of its lead instrument.
     pub fn lead_instrument_name(&self) -> &'static str {
         self.lead_instrument.name()
