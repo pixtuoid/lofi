@@ -189,8 +189,7 @@ class Guard(unittest.TestCase):
 
 
 class PerStyle(unittest.TestCase):
-    """A group may hold several styles' takes, each judged in its own
-    corpus's units."""
+    """Each pair is judged in its own style's units, whichever group it is in."""
 
     N = MIN_UNTIED * 2
 

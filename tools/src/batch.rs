@@ -349,16 +349,7 @@ fn library_takes<const N: usize>(style: usize, rooms: [Tier; N]) -> Option<Vec<T
 /// The judge batch's takes under `sweep`, whose daylight picks the style: each
 /// song written for it.
 fn swept_takes(sweep: Sweep) -> Vec<Take> {
-    let setting = Setting::Swept(sweep);
-    if let Some(written) = setting.written() {
-        return written;
-    }
-    // these takes play their style's lead and comp, so they cover the larger of
-    // the two floors, from the first seed: a floor's change adds or drops takes
-    // at their end alone, renaming none
-    let floor = |part| setting.floor_seeds(0, part).end;
-    let end = floor(Score::lead_instrument_name).max(floor(Score::comp_instrument_name));
-    (0..end).map(|seed| Take::new(seed, setting)).collect()
+    (Setting::Swept(sweep).written()).expect("the judge sweeps a written style")
 }
 
 /// The takes the scorecard reads: each song written for a style, in the working
@@ -706,7 +697,7 @@ mod tests {
         })
     }
 
-    /// The judge batch's takes under each start of its sweeps.
+    /// The judge batch's takes under each of its sweeps.
     fn judged_in_sweeps() -> Vec<Vec<Take>> {
         let swept: Vec<Take> = (takes(&["--batch", "judge"]).into_iter())
             .filter(|take| matches!(take.setting, Setting::Swept(_)))
@@ -767,9 +758,9 @@ mod tests {
     }
 
     /// A composed style's lead's floor is counted at empty and its comp's in the
-    /// working rooms; a sweep's takes play both, over as many seeds as the part
-    /// that needs more. A written style's group plays every song, so its floors
-    /// are the library's, and its drums' are the songs a working room plays.
+    /// working rooms. A written style's group plays every song, so its floors
+    /// are the library's, and its drums' are the songs a working room plays; a
+    /// sweep's plays the whole library again.
     #[test]
     fn the_judge_batch_gives_every_instrument_its_floor_and_no_more() {
         /// Each written style's instruments that fewer of its songs play: whether
@@ -838,20 +829,8 @@ mod tests {
             "if you meant that, list what few songs play"
         );
         for takes in judged_in_sweeps() {
-            let setting = takes[0].setting;
-            // the whole library again, whose floors its style's group holds
-            if let Some(songs) = library(&takes[0]) {
-                assert_eq!(takes.iter().map(Take::name).collect::<Vec<_>>(), songs);
-                continue;
-            }
-            for (part @ (part_name, ..), _) in parts {
-                assert_eq!(short(&takes, part), [""; 0], "{setting:?}'s {part_name}");
-            }
-            let one_fewer = &takes[..takes.len() - 1];
-            assert!(
-                (parts.iter()).any(|&(part, _)| !short(one_fewer, part).is_empty()),
-                "{setting:?} has spare seeds"
-            );
+            let songs = library(&takes[0]).expect("a written style");
+            assert_eq!(takes.iter().map(Take::name).collect::<Vec<_>>(), songs);
         }
     }
 

@@ -44,7 +44,7 @@ impl PadTone {
 /// The tape drive of the pad, and of every lane whose [`Recipe`] keeps it.
 pub(crate) const DRIVE: f32 = 1.6;
 
-/// A note or a hit lane's recipe: its low-pass corner, the tape's drive and
+/// A taped lane's recipe: its low-pass corner, the tape's drive and
 /// its gains.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Recipe {

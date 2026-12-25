@@ -2581,29 +2581,6 @@ mod tests {
     }
 
     #[test]
-    fn a_sweep_opens_no_lane_past_its_own_corner() {
-        // the night song's bass sits under the sweep's corner
-        for c in [Controls::default(), Controls::default().with_daylight(0.0)] {
-            let (mut filtered, mut open, body) = filtered_and_open(c);
-            let to = body + BLOCK;
-            let (got, want) = (corners(&mut filtered, to, c), corners(&mut open, to, c));
-            for (i, lane) in Lane::ALL
-                .iter()
-                .enumerate()
-                .filter(|(_, l)| **l != Lane::Texture)
-            {
-                for &(end, g) in &got {
-                    let (g, w) = (g[i].expect("a tape"), corner_at(&want, end - 1, i));
-                    assert!(g <= w, "{c:?} {lane:?} by {end}: {g} over its own {w}");
-                    if w <= FILTERED_HZ {
-                        assert_eq!(g, w, "{lane:?} under the sweep moved");
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
     fn the_dip_closes_and_reopens_within_a_beat() {
         let c = Controls::default();
         let mut song = Song::new(written(0), 0, c, SAMPLE_RATE);

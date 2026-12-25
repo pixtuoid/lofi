@@ -86,8 +86,8 @@ pub(crate) enum Chain {
 
 impl Chain {
     /// `lane`'s chain in a song of `score`'s at `sr`, picked by its [`part`],
-    /// in the recipe its part names; the sidechained lanes duck under each onset
-    /// in `kicks`.
+    /// in its lane's recipe; the sidechained lanes duck under each onset in
+    /// `kicks`.
     pub(crate) fn new(score: &Score, lane: Lane, kicks: &[usize], sr: u32) -> Self {
         // a chain reads its lane's recipe, which no chair moves
         let part = part(score, lane, Chair::First);
@@ -842,7 +842,9 @@ mod tests {
             (TAU * f64::from(hz) * n as f64 / f64::from(sr)).rem_euclid(TAU) as f32
         };
         let pad = HIPHOP.sound.pad;
-        let tape = tape(&HIPHOP, Lane::Pad, 0.0).tape;
+        let Chain::Tape(tape) = Chain::new(&test_score(&HIPHOP), Lane::Pad, &[], sr) else {
+            panic!("the pad plays through no tape");
+        };
         // a step and a half of f32 near 1, so a phase that rounds the other
         // way still passes
         let tolerance = 1.5 * f64::from(f32::EPSILON);
@@ -890,6 +892,14 @@ mod tests {
         for x in [0.0, 0.25, 0.5, 0.75, 1.0] {
             let octaves = f64::from(swept(own, x) / FILTERED_HZ).log2();
             assert!((octaves - 2.0 * x).abs() < 1e-6, "{x} open: {octaves}");
+        }
+    }
+
+    #[test]
+    fn a_corner_under_the_sweeps_stays_where_it_is() {
+        let own = FILTERED_HZ / 2.0;
+        for x in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            assert_eq!(swept(own, x), own, "{x} open");
         }
     }
 
