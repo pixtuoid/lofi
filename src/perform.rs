@@ -375,7 +375,7 @@ mod tests {
             assert_eq!(
                 Lane::ALL.map(|lane| lane_gain(&style.sound, lane, intensity)),
                 gains,
-                "{c:?}"
+                "{style:?} at intensity {intensity}"
             );
             // only the lanes this tier plays, since a lane ducks only under a
             // kick that sounds
@@ -390,7 +390,11 @@ mod tests {
             }
             for ((lane, sum), gain) in Lane::ALL.iter().zip(&unity).zip(gains) {
                 let sounds = sum.iter().any(|&x| x != 0.0);
-                assert_eq!(sounds, gain > 0.0, "{lane:?} at intensity {intensity}");
+                assert_eq!(
+                    sounds,
+                    gain > 0.0,
+                    "{style:?}'s {lane:?} at intensity {intensity}"
+                );
             }
             let (_, Parts { dry: got, .. }) =
                 mixed(&mut Performance::unedged(run.clone(), c), frames);
@@ -400,7 +404,10 @@ mod tests {
                     .sum();
                 got[i] != lanes
             });
-            assert_eq!(first_diff, None, "{c:?}: lanes off their gains");
+            assert_eq!(
+                first_diff, None,
+                "{style:?} at intensity {intensity}: lanes off their gains"
+            );
         }
         for room in 1..tiers.len() {
             let [(below, low), (above, high)] = [tiers[room - 1], tiers[room]];
@@ -409,7 +416,7 @@ mod tests {
             assert_eq!(
                 Lane::ALL.map(|lane| lane_gain(&style.sound, lane, between)),
                 std::array::from_fn(|i| f32::midpoint(low[i], high[i]) * level),
-                "intensity {between} isn't its anchors' gains, halfway, at one level"
+                "{style:?}'s intensity {between} isn't its anchors' gains, halfway, at one level"
             );
         }
     }
