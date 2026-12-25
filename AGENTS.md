@@ -25,7 +25,7 @@ The owner's bar: every change is best practice, the best architecture design and
 
 ## The goal
 
-Our own lofi, in several styles, each learned from a Lofi Girl playlist of its own, without leaving the genre. The A/B judge holds the genre; [`LOFI-BIBLE.md`](.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md)'s MEASURED tempo and the hiphop corpus's spectral spread are guard rails `lofi_measure` prints on every sound change, and a change that leaves them says so beside the judge's verdict. The first listener is [pixtuoid](https://github.com/pixtuoid/pixtuoid)'s office, which plays lofi for as long as it runs, so the music must not fatigue over hours.
+Our own lofi, in several styles, each learned from a Lofi Girl playlist of its own, without leaving the genre. The A/B judge holds the genre; the hiphop corpus's spectral spread is a guard rail `lofi_measure` prints on every sound change, and a change that leaves it says so beside the judge's verdict. The first listener is [pixtuoid](https://github.com/pixtuoid/pixtuoid)'s office, which plays lofi for as long as it runs, so the music must not fatigue over hours.
 
 ## Changing the sound
 
