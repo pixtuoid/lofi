@@ -32,8 +32,8 @@ anti-repetition row names the sources). Synthesizing it solves all three:
 - **Size**: a few kilobytes of constant tables + a synth function, and a few more
   for each written song, vs. megabytes of PCM.
 - **Never repeats (in practice)**, from stacked tricks: (1) a style holds many songs, written ones
-  (`songs`), all of which play before one comes round while the style holds, or a
-  new one a seed (`compose`), and within a composed song the musical lanes loop in lockstep on a loop made **long
+  (`songs`), all of which play before one comes round, whatever style plays in
+  between, or a new one a seed (`compose`), and within a composed song the musical lanes loop in lockstep on a loop made **long
   enough** not to fatigue (the day loop doubled from 4 to 8 bars because a short looped
   melody *was* audibly repetitive — "loop the bed" does not mean "make it short"); (2)
   each song has a form (LOFI-BIBLE R11) that mutes and restores lanes, and a

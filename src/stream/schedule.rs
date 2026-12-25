@@ -38,8 +38,8 @@ pub(crate) fn song_seed(seed: u64, k: u64) -> u64 {
     splitmix_draw(seed, k + 1)
 }
 
-/// The order `seed`'s run plays a library of `n` songs in, as Fisher and Yates
-/// shuffle one (<https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle>).
+/// The order `seed` shuffles `n` songs into, as Fisher and Yates do
+/// (<https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle>).
 fn order(seed: u64, n: usize) -> Vec<usize> {
     // hashed, or neighbouring seeds' streams would overlap
     let mut rng = NoiseStream::new(splitmix64(seed));
@@ -1214,6 +1214,13 @@ pub(crate) fn first(queue: impl Into<Queue>, controls: Controls) -> Pick {
     queue.into().next(controls)
 }
 
+/// The next songs `queue` gives, each started under its own of `asked`.
+#[cfg(test)]
+pub(crate) fn picks<const N: usize>(queue: impl Into<Queue>, asked: [Controls; N]) -> [Pick; N] {
+    let mut queue = queue.into();
+    asked.map(|c| queue.next(c))
+}
+
 /// `song`'s lanes from its first frame to `to`, each at its own level.
 #[cfg(test)]
 fn play_to(song: &mut Song, to: usize) -> [Vec<f64>; LANES] {
@@ -1402,7 +1409,7 @@ mod tests {
             }
             heard
         };
-        for seed in 0..8 {
+        for seed in 0..64 {
             let songs = heard(seed, NIGHT);
             let round: BTreeSet<&str> = songs[..n].iter().copied().collect();
             assert_eq!(round.len(), n, "seed {seed} repeats a song: {songs:?}");
@@ -1452,8 +1459,7 @@ mod tests {
     #[test]
     fn a_written_song_returns_the_same_song_struck_afresh() {
         let c = Controls::default();
-        let mut queue = Queue::from(written(5));
-        let [first, again] = [c; 2].map(|c| queue.next(c).score());
+        let [first, again] = picks(written(5), [c; 2]).map(|pick| pick.score());
         assert_ne!(first.sparkle, again.sparkle);
         let midis = |score: &Score| -> Vec<u8> { score.sparkle.iter().map(|n| n.midi).collect() };
         assert_eq!(midis(&first), midis(&again));
@@ -2018,18 +2024,14 @@ mod tests {
         let (c, sr) = (Controls::default().with_daylight(0.0), SAMPLE_RATE);
         // a seed whose two songs mute and edge, as only a composed one's form
         // does both, so their tails cross the join through a form
-        let two_of = |seed| {
-            let mut queue = Queue::from(seed);
-            [c; 2].map(|c| queue.next(c))
-        };
         let seed = (0..64)
-            .find(|&seed| spans_a_form(&two_of(seed).map(|pick| pick.form())).is_ok())
+            .find(|&seed| spans_a_form(&picks(seed, [c; 2]).map(|pick| pick.form())).is_ok())
             .expect("a seed's songs span a form");
         // levels that differ in every lane, so a tail heard at the next
         // song's levels shows
         let levels = [UNITY, [0.5; LANES]];
         let mut run = Schedule::new(seed, sr);
-        let picks = two_of(seed);
+        let picks = picks(seed, [c; 2]);
         let mut first = Song::new(&picks[0], sr).at_levels(levels[0]);
         let mut second = Song::new(&picks[1], sr).at_levels(levels[1]);
         let (mut alone, mut buf) = (Buses::new(), Scratch::new());

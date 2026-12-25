@@ -188,15 +188,15 @@ impl Performance {
     /// every bar: what a test of a mechanism a form would mute plays.
     #[cfg(test)]
     pub(crate) fn plain(queue: impl Into<Queue>, controls: Controls) -> Self {
-        Self::playing(Schedule::plain(queue, SAMPLE_RATE), controls)
+        Self::with_schedule(Schedule::plain(queue, SAMPLE_RATE), controls)
     }
 
     /// A performance of the songs `queue` gives.
     pub(crate) fn of(queue: impl Into<Queue>, controls: Controls) -> Self {
-        Self::playing(Schedule::new(queue, SAMPLE_RATE), controls)
+        Self::with_schedule(Schedule::new(queue, SAMPLE_RATE), controls)
     }
 
-    fn playing(schedule: Schedule, controls: Controls) -> Self {
+    fn with_schedule(schedule: Schedule, controls: Controls) -> Self {
         Self {
             asked: controls,
             position: 0,
@@ -286,7 +286,7 @@ mod tests {
     use crate::compose::{ANTICIPATION_S, Edge, Form, Lane};
     use crate::dsp::NoiseStream;
     use crate::stream::master::lane_gain;
-    use crate::stream::schedule::{Pick, Run, bars_and_len, controls_of, first};
+    use crate::stream::schedule::{Pick, Run, bars_and_len, controls_of, first, picks};
     use crate::style::{HIPHOP, SLEEP, Style};
 
     /// The bars' first frames of `seed`'s first song under `c` playing
@@ -298,12 +298,6 @@ mod tests {
     /// A phrase of `pick`, in frames.
     fn phrase_frames(pick: &Pick) -> usize {
         audition::samples_at(pick.score().phrase_secs(), SAMPLE_RATE)
-    }
-
-    /// The songs `seed`'s run plays, each started under its own of `asked`.
-    fn picks<const N: usize>(seed: u64, asked: [Controls; N]) -> [Pick; N] {
-        let mut queue = Queue::from(seed);
-        asked.map(|c| queue.next(c))
     }
 
     /// Whether `picks` span a form, so an invariance proven over them is proven
