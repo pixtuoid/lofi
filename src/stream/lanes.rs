@@ -65,11 +65,6 @@ fn next_block(n: usize, end: usize) -> usize {
     (block_of(n) + COEFF_BLOCK).min(end)
 }
 
-/// The corner a filtered edge or a dip low-passes a music lane at. Opinion: a
-/// muffle like Neal's verse piano, "run through a lowpass filter with a
-/// roll-off around 800 Hz" (Organised Sound 27(1), 2022, §3.1).
-pub(crate) const FILTERED_HZ: f32 = 800.0;
-
 /// One lane's chain for one song, from the song's first frame.
 #[derive(Debug)]
 pub(crate) enum Chain {
@@ -86,10 +81,13 @@ impl Chain {
     pub(crate) fn new(score: &Score, lane: Lane, kicks: &[usize], sr: u32) -> Self {
         // a chain reads its lane's recipe, which no chair moves
         let part = part(score, lane, Chair::First);
-        let darkens = rain::darkens(lane);
+        let moved = Moved {
+            rain: rain::darkens(lane),
+            filter: score.style.sound.filtered.contains(&lane),
+        };
         let duck_db = score.style.sound.duck_db.of(lane);
         let duck = duck_db.map(|db| Duck::new(kicks, db, sr));
-        let tape = |recipe, pad| Self::Tape(Box::new(Tape::new(recipe, pad, darkens, duck, sr)));
+        let tape = |recipe, pad| Self::Tape(Box::new(Tape::new(recipe, pad, moved, duck, sr)));
         match part {
             Part::Chords { sound, .. } => {
                 let pad = sound.pad;
@@ -108,7 +106,7 @@ impl Chain {
     /// Whether rain darkens the lane's tilt.
     #[cfg(test)]
     pub(crate) fn darkens(&self) -> bool {
-        matches!(self, Self::Tape(tape) if tape.darkens)
+        matches!(self, Self::Tape(tape) if tape.moved.rain)
     }
 
     /// The corner the lane's tone is tuned to, if it has one.
@@ -158,9 +156,9 @@ fn saturate(buf: &mut [f64], drive: f64) {
 /// What a song's chains play under, each one timeline on the song's clock,
 /// as an `AudioParam` "maintains a list of zero or more automation events"
 /// (<https://webaudio.github.io/web-audio-api/>) however many nodes it
-/// moves: the form's low-pass sweep, read once per coefficient block, and the
-/// rain the tilts darken by and the wow and flutter of the one tape the song is
-/// on, read on every frame.
+/// moves: the sweep of the form's filter, read once per coefficient block, and
+/// the rain the tilts darken by and the wow and flutter of the one tape the song
+/// is on, read on every frame.
 #[derive(Clone, Debug)]
 pub(crate) struct Automation {
     rain: Ramp,
@@ -200,18 +198,18 @@ impl Automation {
     }
 }
 
-/// A song's low-pass automation on its music lanes: how open each lane's tone
-/// is, from 0 at [`FILTERED_HZ`] to 1 at its own corner, at breakpoints in
-/// song frames, linear between them, open before the first and held past the
-/// last. Read once per coefficient block.
+/// A song's filter over the lanes its style's `filtered` names: the corner it
+/// stands at, at breakpoints in song frames, straight in octaves between two,
+/// and held before the first and past the last. Read once per coefficient block.
 #[derive(Clone, Debug)]
 pub(crate) struct Sweep(Vec<Point>);
 
-/// A sweep's breakpoint: `(frame in the song, openness)`.
-type Point = (usize, f64);
+/// A sweep's breakpoint: `(frame in the song, corner in hertz)`, with no corner
+/// where the filter stands open.
+type Point = (usize, Option<f32>);
 
 impl Sweep {
-    /// The sweep through `points`, `(frame, openness)` in frame order.
+    /// The sweep through `points`, in frame order.
     pub(crate) fn new(points: Vec<Point>) -> Self {
         debug_assert!(points.is_sorted_by_key(|&(at, _)| at));
         Self(points)
@@ -224,45 +222,47 @@ impl Sweep {
         (i.checked_sub(1).map(|i| self.0[i]), self.0.get(i).copied())
     }
 
-    /// How open frame `n` plays: its segment's at the start of `n`'s
-    /// coefficient block or of the segment, whichever is later, so a
-    /// breakpoint's openness is exact from its frame on.
-    fn at(&self, n: usize) -> f64 {
-        match self.around(n) {
-            (None, _) => 1.0,
-            (Some((_, x)), None) => x,
-            (Some((a, xa)), Some((b, xb))) => {
+    /// The corner a lane whose own is `own` plays frame `n` at: the lower of its
+    /// own, where an open filter stands for it, and the filter's, as FMOD
+    /// combines a cutoff automated twice ("The lowest curve value is used",
+    /// <https://fmod.com/docs/2.03/studio/advanced-topics.html#automation-curve-combination>).
+    /// The filter's is its segment's at the start of `n`'s coefficient block or
+    /// of the segment, whichever is later, so a breakpoint's is exact from its
+    /// frame on.
+    fn corner(&self, own: f32, n: usize) -> f32 {
+        let filters = match self.around(n) {
+            (None, None) => own,
+            (None, Some((_, hz))) | (Some((_, hz)), None) => hz.unwrap_or(own),
+            (Some((a, from)), Some((b, to))) => {
                 let m = block_of(n).max(a);
-                xa + (xb - xa) * (m - a) as f64 / (b - a) as f64
+                let t = (m - a) as f64 / (b - a) as f64;
+                between(from.unwrap_or(own), to.unwrap_or(own), t)
             }
-        }
+        };
+        filters.min(own)
     }
 
-    /// The frame after `n` from which [`at`](Self::at) may differ, or `None`
-    /// once it holds.
+    /// The frame after `n` from which [`corner`](Self::corner) may differ, or
+    /// `None` once it holds.
     fn next_change(&self, n: usize) -> Option<usize> {
         match self.around(n) {
             (_, None) => None,
             (None, Some((b, _))) => Some(b),
-            (Some((_, xa)), Some((b, xb))) if xa == xb => Some(b),
+            (Some((_, from)), Some((b, to))) if from == to => Some(b),
             (Some(_), Some((b, _))) => Some(next_block(n, b)),
         }
     }
 }
 
-/// A lane's tone corner `own`, opened `x` of the way from [`FILTERED_HZ`] to
-/// it in octaves: the lower of the lane's own corner and the sweep's, as FMOD
-/// combines a cutoff automated twice ("The lowest curve value is used",
-/// <https://fmod.com/docs/2.03/studio/advanced-topics.html#automation-curve-combination>).
-/// Its ends return without a `powf`, whose precision "is non-deterministic"
+/// The corner `t` of the way from `from` to `to`, short of it, in octaves. A
+/// corner that doesn't move returns without a `powf`, whose precision "is
+/// non-deterministic"
 /// (<https://doc.rust-lang.org/std/primitive.f64.html#method.powf>).
-fn swept(own: f32, x: f64) -> f32 {
-    if x >= 1.0 || FILTERED_HZ >= own {
-        own
-    } else if x <= 0.0 {
-        FILTERED_HZ
+fn between(from: f32, to: f32, t: f64) -> f32 {
+    if from == to || t <= 0.0 {
+        from
     } else {
-        (f64::from(own).powf(x) * f64::from(FILTERED_HZ).powf(1.0 - x)) as f32
+        (f64::from(from).powf(1.0 - t) * f64::from(to).powf(t)) as f32
     }
 }
 
@@ -287,6 +287,15 @@ fn pieces(
     })
 }
 
+/// Which of its song's automation moves a tape.
+#[derive(Clone, Copy, Debug)]
+struct Moved {
+    /// Whether the rain darkens its tilt.
+    rain: bool,
+    /// Whether the filter shuts its tone.
+    filter: bool,
+}
+
 /// A musical lane's chain: its own low-pass, then the tape's drive, head bump
 /// and rolloff, then the tilt.
 #[derive(Debug)]
@@ -294,8 +303,7 @@ pub(crate) struct Tape {
     tone: Lowpass,
     /// Its tone's own corner, its drive and its gains.
     recipe: Recipe,
-    /// Whether the song's rain darkens its tilt.
-    darkens: bool,
+    moved: Moved,
     /// The pad's slow swell.
     pad: Option<PadTone>,
     /// The sidechain it plays under, if any.
@@ -315,7 +323,7 @@ impl Tape {
     fn new(
         recipe: Recipe,
         pad: Option<PadTone>,
-        darkens: bool,
+        moved: Moved,
         duck: Option<Duck>,
         sr: u32,
     ) -> Self {
@@ -323,7 +331,7 @@ impl Tape {
             tone: butter_lowpass(recipe.cutoff_hz, ORDER, sr),
             recipe,
             tuned: recipe.cutoff_hz,
-            darkens,
+            moved,
             pad,
             duck,
             warp: DelayLine::new(2.0 * WowFlutter::REACH_S * f64::from(sr)),
@@ -350,9 +358,9 @@ impl Tape {
             gains: Gains { into_tape, out },
         } = self.recipe;
         let len = buf.len();
-        let sweep = automation.sweep.as_ref();
+        let sweep = automation.sweep.as_ref().filter(|_| self.moved.filter);
         for (range, n) in pieces(sweep, from, len) {
-            let corner = swept(cutoff_hz, sweep.map_or(1.0, |sweep| sweep.at(n)));
+            let corner = sweep.map_or(cutoff_hz, |sweep| sweep.corner(cutoff_hz, n));
             if corner != self.tuned {
                 self.tone.retune(corner, self.sr);
                 self.tuned = corner;
@@ -373,7 +381,7 @@ impl Tape {
         }
         self.rolloff.process(buf);
         let rain = automation.rain();
-        match self.darkens {
+        match self.moved.rain {
             true if rain.end() > from => {
                 self.tilt
                     .process_lifted(buf, |i| rain::lift(rain.at(from + i)));
@@ -485,7 +493,13 @@ mod tests {
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::schedule::lane_alone;
     use crate::style::{HIPHOP, Style, UNEVEN_LANES};
-    use crate::synth::FLUTTER_PEAK;
+    use crate::synth::{FLUTTER_PEAK, Sound};
+
+    /// A tape neither the rain nor the filter moves.
+    const UNMOVED: Moved = Moved {
+        rain: false,
+        filter: false,
+    };
 
     /// A tape played at the level it is given.
     const AS_IT_COMES: Gains = Gains {
@@ -657,11 +671,41 @@ mod tests {
         let make = || {
             let mut tape = tape(&HIPHOP, Lane::Drums, 0.0);
             // segments that start and end between coefficient blocks
-            let points = vec![(0, 0.0), (3001, 1.0), (7013, 1.0), (9029, 0.0)];
+            let points = vec![
+                (0, Some(800.0)),
+                (3001, None),
+                (7013, None),
+                (9029, Some(500.0)),
+            ];
             tape.automation.sweep = Some(Sweep::new(points));
             tape
         };
         crate::dsp::assert_chunk_invariant(1, make, |tape, buf| tape.process(buf));
+    }
+
+    #[test]
+    fn a_shut_filter_dulls_only_the_lanes_its_style_names() {
+        static PAD_ALONE: Style = Style {
+            draft: None,
+            sound: Sound {
+                filtered: &[Lane::Pad],
+                ..HIPHOP.sound
+            },
+            ..HIPHOP
+        };
+        for &lane in HIPHOP.sound.filtered {
+            let play = |corner_hz: Option<f32>| {
+                let mut tape = tape(&PAD_ALONE, lane, 0.0);
+                tape.automation.sweep = Some(Sweep::new(vec![(0, corner_hz)]));
+                let mut rng = NoiseStream::new(6);
+                let n = samples_at(0.1, SAMPLE_RATE);
+                let mut buf: Vec<f64> = (0..n).map(|_| f64::from(rng.norm())).collect();
+                tape.process(&mut buf);
+                buf
+            };
+            let dulled = play(Some(300.0)) != play(None);
+            assert_eq!(dulled, lane == Lane::Pad, "{lane:?}");
+        }
     }
 
     /// Taken before the tape instead, `out` moves no lane by as much as
@@ -676,7 +720,7 @@ mod tests {
                 drive: 1.0,
                 gains: Gains { out, ..AS_IT_COMES },
             };
-            let mut tape = Tape::new(recipe, None, false, None, sr);
+            let mut tape = Tape::new(recipe, None, UNMOVED, None, sr);
             // loud enough to saturate
             let mut buf: Vec<f64> = (0..samples_at(0.1, sr))
                 .map(|i| (2.0 * PI * 440.0 * i as f64 / f64::from(sr)).sin())
@@ -703,7 +747,7 @@ mod tests {
         };
         let play = |input: &[f32]| -> Vec<f32> {
             let automation = Automation::new(0.0, None, wow_flutter());
-            let mut tape = Tape::new(recipe, None, false, None, sr);
+            let mut tape = Tape::new(recipe, None, UNMOVED, None, sr);
             let mut buf: Vec<f64> = input.iter().map(|&v| f64::from(v)).collect();
             tape.process(&mut buf, 0, &automation, false, &mut Vec::new());
             buf.iter().map(|&v| v as f32).collect()
@@ -853,47 +897,63 @@ mod tests {
     }
 
     #[test]
-    fn a_sweep_runs_straight_between_its_points() {
+    fn a_sweep_runs_straight_in_octaves_between_its_points() {
         let block = COEFF_BLOCK;
-        // shutting, held, then opening from halfway through a block
+        // shutting two octaves from open, held, then opening one of them from
+        // halfway through a block
+        let own = 3200.0;
+        let shut = Some(own / 4.0);
         let sweep = Sweep::new(vec![
-            (4 * block, 1.0),
-            (12 * block, 0.25),
-            (20 * block + block / 2, 0.25),
-            (36 * block + block / 2, 0.75),
+            (4 * block, None),
+            (12 * block, shut),
+            (20 * block + block / 2, shut),
+            (36 * block + block / 2, Some(own / 2.0)),
         ]);
-        for (n, want) in [
-            (0, 1.0),
-            (4 * block, 1.0),
-            (8 * block, 0.625),
-            (9 * block - 1, 0.625),
-            (12 * block, 0.25),
-            (16 * block, 0.25),
-            (21 * block - 1, 0.25),
-            (28 * block, 0.25 + 0.5 * 7.5 / 16.0),
-            (36 * block + block / 2, 0.75),
-            (40 * block, 0.75),
+        for (n, down) in [
+            (0, 0.0),
+            (4 * block, 0.0),
+            (8 * block, 1.0),
+            (9 * block - 1, 1.0),
+            (12 * block, 2.0),
+            (16 * block, 2.0),
+            (21 * block - 1, 2.0),
+            (28 * block, 2.0 - 7.5 / 16.0),
+            (36 * block + block / 2, 1.0),
+            (40 * block, 1.0),
         ] {
-            assert_eq!(sweep.at(n), want, "at frame {n}");
-        }
-    }
-
-    /// Opening by equal steps moves a corner by equal intervals.
-    #[test]
-    fn a_swept_corner_moves_evenly_in_octaves() {
-        let own = 4.0 * FILTERED_HZ;
-        for x in [0.0, 0.25, 0.5, 0.75, 1.0] {
-            let octaves = f64::from(swept(own, x) / FILTERED_HZ).log2();
-            assert!((octaves - 2.0 * x).abs() < 1e-6, "{x} open: {octaves}");
+            let got = f64::from(own / sweep.corner(own, n)).log2();
+            assert!(
+                (got - down).abs() < 1e-6,
+                "at frame {n}: {got} octaves down"
+            );
         }
     }
 
     #[test]
-    fn a_corner_under_the_sweeps_stays_where_it_is() {
-        let own = FILTERED_HZ / 2.0;
-        for x in [0.0, 0.25, 0.5, 0.75, 1.0] {
-            assert_eq!(swept(own, x), own, "{x} open");
+    fn a_sweep_holds_before_its_first_point_and_past_its_last() {
+        let sweep = Sweep::new(vec![(100, Some(500.0)), (200, Some(1000.0))]);
+        assert_eq!([0, 99, 100].map(|n| sweep.corner(3200.0, n)), [500.0; 3]);
+        assert_eq!([200, 9999].map(|n| sweep.corner(3200.0, n)), [1000.0; 2]);
+    }
+
+    /// A lane under the filter's corner has nothing to shut, at a breakpoint or
+    /// on the way between two.
+    #[test]
+    fn a_lane_plays_no_higher_than_its_own_corner() {
+        let sweep = Sweep::new(vec![(0, Some(900.0)), (4 * COEFF_BLOCK, None)]);
+        for n in 0..5 {
+            assert_eq!(sweep.corner(700.0, n * COEFF_BLOCK), 700.0);
         }
+    }
+
+    /// A lane whose own corner the filter passes follows the filter up to it, as
+    /// a brighter lane does, not a slower line of its own.
+    #[test]
+    fn a_lane_follows_the_filter_until_it_passes_the_lanes_own_corner() {
+        let sweep = Sweep::new(vec![(0, Some(400.0)), (4 * COEFF_BLOCK, Some(1600.0))]);
+        let at = |n: usize| sweep.corner(900.0, n * COEFF_BLOCK);
+        assert_eq!([0, 3, 4].map(at), [400.0, 900.0, 900.0]);
+        assert!((at(2) - 800.0).abs() < 1e-3, "{} halfway", at(2));
     }
 
     /// The drums' presence holds from a latch to the next, so each kick takes

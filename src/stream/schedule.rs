@@ -605,7 +605,7 @@ impl PlateReturn {
     }
 }
 
-/// Whether a form's edges move `lane`: they do every lane but the crackle, which
+/// Whether a form's fades move `lane`: they do every lane but the crackle, which
 /// plays through each, one song into the next.
 fn fades(lane: Lane) -> bool {
     lane != Lane::Texture
@@ -628,6 +628,11 @@ fn edges(form: &Form, window: &Window) -> [Ramp; 2] {
     [entry, exit]
 }
 
+/// The corner a filtered edge or a dip low-passes a lane at. Opinion: a
+/// muffle like Neal's verse piano, "run through a lowpass filter with a
+/// roll-off around 800 Hz" (Organised Sound 27(1), 2022, §3.1).
+const FILTERED_HZ: f32 = 800.0;
+
 /// `form`'s low-pass automation in `window`, if it has one: a filtered intro
 /// opening to the body's first line, a dip shutting over `ramp` frames from
 /// its bar's line and opening over as many from the next, and a filtered
@@ -636,7 +641,7 @@ fn sweep(form: &Form, window: &Window, ramp: usize) -> Option<Sweep> {
     let [intro, _, outro] = window.parts.clone();
     let mut points = Vec::new();
     if form.intro_edge() == Some(Edge::Filter) {
-        points.extend([(intro.start, 0.0), (intro.end, 1.0)]);
+        points.extend([(intro.start, Some(FILTERED_HZ)), (intro.end, None)]);
     }
     if let Some(Range {
         start: line,
@@ -644,14 +649,14 @@ fn sweep(form: &Form, window: &Window, ramp: usize) -> Option<Sweep> {
     }) = window.dip.clone()
     {
         points.extend([
-            (line, 1.0),
-            (line + ramp, 0.0),
-            (next, 0.0),
-            (next + ramp, 1.0),
+            (line, None),
+            (line + ramp, Some(FILTERED_HZ)),
+            (next, Some(FILTERED_HZ)),
+            (next + ramp, None),
         ]);
     }
     if form.outro_edge() == Some(Edge::Filter) {
-        points.extend([(outro.start, 1.0), (outro.end, 0.0)]);
+        points.extend([(outro.start, None), (outro.end, Some(FILTERED_HZ))]);
     }
     (!points.is_empty()).then(|| Sweep::new(points))
 }
@@ -1149,8 +1154,7 @@ mod tests {
     use crate::compose::song::tests::{song, test_score};
     use crate::compose::{DrumKind, HAT_JITTER_S, Hit, Instrument, assert_golden};
     use crate::dsp::gain_of_db;
-    use crate::stream::lanes::SIDECHAIN_ATTACK_S;
-    use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
+    use crate::stream::lanes::{COEFF_BLOCK, SIDECHAIN_ATTACK_S};
     use crate::stream::master::TIER_INTENSITIES;
     use crate::style::{HIPHOP, SLEEP, TimeOfDay, UNEVEN_LANES};
     use crate::synth::AUDIBLE_STEP_DB;
@@ -1204,6 +1208,9 @@ mod tests {
                 assert_eq!(fades(*lane), !crackle, "{style:?}: {lane:?}");
                 let chain = matches!(chain, Chain::Crackle { .. });
                 assert_eq!(chain, crackle, "{lane:?}'s chain");
+                let filtered = song.score.style.sound.filtered.contains(lane);
+                // which of the others it moves is its style's choice
+                assert!(!(filtered && crackle), "{style:?}'s filter");
                 let mut spread = [0.0];
                 let width = song.score.style.sound.melodic_side_db;
                 Widener::new(width, SAMPLE_RATE).spread(*lane, &[1.0], &mut spread);

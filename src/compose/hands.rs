@@ -182,8 +182,8 @@ impl WrittenSong {
     }
 
     /// The lead's and the comps' swing.
-    pub(super) fn hands_swing(&self) -> Swing {
-        self.style.playing.hands_swing.within(self.touch.swing)
+    pub(super) fn comp_swing(&self) -> Swing {
+        self.style.playing.comp_swing.within(self.touch.swing)
     }
 
     /// `struck`, `part`'s notes in the order struck and the stroke each is of, held
@@ -213,7 +213,7 @@ impl WrittenSong {
         let mut struck: Vec<(&WrittenStroke, Note)> = Vec::new();
         for stroke in &self.lead {
             let rng = &mut Hand::Lead.stream(seed, stroke.step);
-            let at = LEAD_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
+            let at = LEAD_LAG.after(self.comp_swing().at(stroke.step, beat_s), rng);
             let vel = leant(lead.velocity, PEAK_ACCENT, stroke.lean) * HAND_ACCENT.draw(rng);
             let notes = together(at, &stroke.notes, vel);
             struck.extend(notes.into_iter().map(|note| (stroke, note)));
@@ -232,7 +232,7 @@ impl WrittenSong {
         let mut struck: Vec<(&WrittenStroke, Note)> = Vec::new();
         for stroke in self.strokes(written) {
             let rng = &mut hand.stream(seed, stroke.step);
-            let at = COMP_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
+            let at = COMP_LAG.after(self.comp_swing().at(stroke.step, beat_s), rng);
             let mut chords = self.chords.iter();
             let first = chords.any(|chord| chord.steps.start == stroke.step);
             let softer = if first { 1.0 } else { answer_gain };
@@ -341,12 +341,12 @@ mod tests {
     }
 
     #[test]
-    fn a_lead_note_lands_behind_the_hands_swing() {
+    fn a_lead_note_lands_behind_the_comps_swing() {
         for seed in SEEDS {
             let (song, score, sixteenth) = played(seed);
             assert_eq!(score.sparkle.len(), song.lead.len());
             for (stroke, note) in song.lead.iter().zip(&score.sparkle) {
-                let on = song.hands_swing().at(stroke.step, score.beat_s());
+                let on = song.comp_swing().at(stroke.step, score.beat_s());
                 assert!(lags(note.at, on, LEAD_LAG), "{stroke:?}: {note:?}");
                 assert_eq!([note.midi], stroke.notes[..]);
                 let held = stroke.held.map(|held| held as f32 * sixteenth);
@@ -451,7 +451,7 @@ mod tests {
 
     /// Each on a 16th its song swings, and the bass on one its kick strikes too.
     #[test]
-    fn the_hands_and_the_bass_swing_with_a_song_where_its_style_says() {
+    fn the_lead_the_comps_and_the_bass_swing_with_a_song_where_its_style_says() {
         let mut song =
             with_bars("lead 3: 2 C5\ncomp 1: 2 E3\ncomp2 2: 2 E3\nbass 3: 2 F#1 | 10 D2\n");
         song.style = &ALL_SWING;
