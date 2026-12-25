@@ -1,6 +1,7 @@
-//! A written song held to the rules its writer is, beyond what its file must
-//! say to be read, and listed. A rule reads the notes on the grid they are
-//! written on, so no draw of the hands moves a verdict.
+//! A written song on the grid it is written on: the sixteenths each note sounds
+//! on, which a [`sheet`](WrittenSong::sheet) prints and a listing lists, and the
+//! rules its writer is held to, beyond what its file must say to be read. A rule
+//! reads that grid, so no draw of the hands moves a verdict.
 
 use std::collections::BTreeSet;
 use std::ops::{Range, RangeInclusive};
@@ -1006,6 +1007,10 @@ mod tests {
                         on 6, for 6 sixteenths";
         let struck = song(&[("6 B3", "6 B3 C4")]).clashes();
         assert!(struck.contains(&one_comp.to_owned()), "{struck:#?}");
+        // two of the pad's are the chord's own
+        let pad = song(&[("C#4 D3 F#3 A3", "C#3 F#3 A3 D4")]).clashes();
+        let twice = |line: &String| line.matches("the pad's").count() == 2;
+        assert!(!pad.iter().any(twice), "{pad:#?}");
         // the bass's E1 is three octaves and a semitone under
         let far = song(&[("13 Cb5", "13:3 F4"), ("10:4 D2", "10:6 E1")]).clashes();
         assert!(!far.concat().contains("the bass's"), "{far:#?}");
