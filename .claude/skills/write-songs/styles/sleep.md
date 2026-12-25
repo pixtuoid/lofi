@@ -23,6 +23,6 @@ What the comps of its playlist's tracks do, measured off 33 of them on 2026-12-2
 
 **The bass** has one or two long notes in most bars, seldom three.
 
-**Touch**: nothing is struck hard. A `++` here is nearly always a mistake (opinion). The last bars are emptier than the ones before them.
+**Touch**: nothing is struck hard, and the hats stay shut. A `++` here is nearly always a mistake (opinion). The last bars are emptier than the ones before them.
 
 A song that goes far takes one of the B section's changes, and keeps it for eight bars or more. It has little beat to lose, so who leaves and what the tune does carry it.

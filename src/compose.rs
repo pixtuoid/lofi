@@ -143,7 +143,7 @@ const EIGHTHS_PER_BAR: usize = 8;
 /// Sixteenth notes in one bar, the steps the chords and the parts keep to.
 const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
 
-/// Drum event kinds. Sleep plays no open hat (the sleepy register).
+/// Drum event kinds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DrumKind {
     Kick,
@@ -581,9 +581,6 @@ fn in_octave_from(lo: u8, pc: u8) -> u8 {
 
 const SIXTEENTH_BEATS: f32 = 0.25;
 
-/// The peak note's velocity over its draw.
-const PEAK_ACCENT: f32 = 0.06;
-
 /// How far behind the grid a lead note sounds, in seconds, and how a hand's
 /// velocity swells or softens as it plays: the lead's, the comps' and the
 /// bass's.
@@ -717,8 +714,8 @@ fn comp_instruments(
     ]
 }
 
-/// Asserts that `words`, a record of what the songs play, still hash to
-/// `golden`, by FNV-1a's step taken a 64-bit word at a time, not an octet.
+/// Asserts that `words`, what a test keeps a record of, still hash to `golden`,
+/// by FNV-1a's step taken a 64-bit word at a time, not an octet.
 #[cfg(test)]
 #[track_caller]
 pub(crate) fn assert_golden(words: impl IntoIterator<Item = u64>, golden: u64) {
@@ -731,7 +728,7 @@ pub(crate) fn assert_golden(words: impl IntoIterator<Item = u64>, golden: u64) {
         .fold(OFFSET_BASIS, |h, w| (h ^ w).wrapping_mul(PRIME));
     assert_eq!(
         h, golden,
-        "the songs play something else now: if you meant that, set the golden this line names to {h:#018x}"
+        "what this golden records has changed: if you meant that, set the one this line names to {h:#018x}"
     );
 }
 
