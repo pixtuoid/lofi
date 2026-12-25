@@ -285,9 +285,7 @@ mod tests {
     use crate::compose::{ANTICIPATION_S, Edge, Lane};
     use crate::dsp::{NoiseStream, gain_of_db};
     use crate::stream::master::lane_gain;
-    use crate::stream::schedule::{
-        Pick, Run, controls_of, first, picks, span_a_form, spanning_seed,
-    };
+    use crate::stream::schedule::{Pick, Run, first, picks, span_a_form, spanning_seed};
     use crate::style::{HIPHOP, SLEEP, Style};
 
     /// A phrase of `pick`, in frames.
@@ -368,7 +366,7 @@ mod tests {
     /// at the midpoint of two neighbours [`lane_gain`] raises the gains midway
     /// between theirs by one level for every lane.
     fn assert_plays_its_tiers(run: &Run, style: &Style, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
-        let controls = controls_of(style);
+        let controls = Controls::default();
         let frames = phrase_frames(&first(run.clone(), controls));
         let levels = style.sound.level_db.map(|db| gain_of_db(db) as f32);
         for ((intensity, gains), level) in tiers.into_iter().zip(levels) {

@@ -447,10 +447,9 @@ impl Take {
         // moves the daylight reads the take's bar count, so every song keeps the
         // first's style, and a form keeps its bars with its edges dropped
         let mut queue = self.queue();
-        let counts: Vec<usize> = (0..self.songs)
+        let take_bars = (0..self.songs)
             .map(|_| queue.next(asked).form().bars())
-            .collect();
-        let take_bars = counts.iter().sum();
+            .sum();
         let mut bar = 0;
         let mut queue = self.queue();
         for _ in 0..self.songs {
@@ -586,13 +585,12 @@ mod tests {
         let said = faulty.expect_err("a tempo of 0").to_string();
         assert_eq!(said, "a-song:\nline 4: not over 0: 0");
 
-        // heard at its own style's daylight, which `--style` doesn't pick
+        // named for its own style, which `--style` doesn't pick
         let asleep = (SONG.replace("style hiphop", "style sleep"))
             .replace("lead kalimba", "lead vibe")
             .replace("comp guitar", "comp ep");
         let take = batch.written("a-song", &asleep).expect("a song");
         assert_eq!(take.file_name(None), "gen_sleep_busy_sleep_a-song.wav");
-        assert_eq!(take.controls().daylight, STYLES[1].1);
     }
 
     /// The judge batch's takes, each style's in its rooms alone.

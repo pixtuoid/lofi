@@ -1091,15 +1091,6 @@ impl Ring {
 #[cfg(test)]
 pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
 
-/// The controls a `style` song is chosen under.
-#[cfg(test)]
-pub(crate) fn controls_of(style: &Style) -> Controls {
-    let (_, daylight) = (crate::audition::STYLES.into_iter())
-        .find(|&(name, _)| name == style.name)
-        .expect("a daylight plays every style");
-    Controls::default().with_daylight(daylight)
-}
-
 /// The first song `queue` gives under `controls`.
 #[cfg(test)]
 pub(crate) fn first(queue: impl Into<Queue>, controls: Controls) -> Pick {
@@ -1153,10 +1144,10 @@ fn play_to(song: &mut Song, to: usize) -> [Vec<f64>; LANES] {
 /// rest at full level, no edge moving it and no kick ducking it.
 #[cfg(test)]
 pub(crate) fn lane_alone(score: &Score, lane: Lane, frames: usize) -> Vec<f32> {
-    let controls = controls_of(score.style);
     let levels = Lane::ALL.map(|its| f64::from(u8::from(its == lane)));
     let form = Form::plain(score.bars);
-    let mut song = Song::of(score.clone(), form, 0, controls, SAMPLE_RATE).at_levels(levels);
+    let mut song =
+        Song::of(score.clone(), form, 0, Controls::default(), SAMPLE_RATE).at_levels(levels);
     let stem = &play_to(&mut song, frames)[lane as usize];
     stem.iter().map(|&x| x as f32).collect()
 }
@@ -2453,10 +2444,9 @@ mod tests {
 
     /// `score` played plain at `sr`: each lane's first phrase.
     fn lanes_at(score: &Score, sr: u32) -> [Vec<f32>; LANES] {
-        let controls = controls_of(score.style);
         let phrase = samples_at(score.phrase_secs(), sr);
         let form = Form::plain(score.bars);
-        let mut song = Song::of(score.clone(), form, 0, controls, sr).at_levels(UNITY);
+        let mut song = Song::of(score.clone(), form, 0, Controls::default(), sr).at_levels(UNITY);
         (play_to(&mut song, phrase).each_ref()).map(|sum| sum.iter().map(|&v| v as f32).collect())
     }
 

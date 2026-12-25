@@ -483,11 +483,12 @@ mod tests {
     use std::f64::consts::{PI, TAU};
 
     use super::*;
+    use crate::Controls;
     use crate::compose::song::tests::test_score;
     use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::BLOCK;
-    use crate::stream::schedule::{Queue, Schedule, UNITY, controls_of, lane_alone, spanning_seed};
+    use crate::stream::schedule::{Queue, Schedule, UNITY, lane_alone, spanning_seed};
     use crate::style::{HIPHOP, Style};
     use crate::synth::FLUTTER_PEAK;
 
@@ -927,7 +928,9 @@ mod tests {
     fn every_lane_stays_finite_for_ten_minutes() {
         let sr = SAMPLE_RATE;
         // finite over songs with no form proves nothing of one
-        let two_a_style = [crate::style::STYLES.map(controls_of); 2];
+        let of_each = crate::audition::STYLES
+            .map(|(_, daylight)| Controls::default().with_daylight(daylight));
+        let two_a_style = [of_each; 2];
         let asked = two_a_style.as_flattened();
         let seed = spanning_seed(|seed| {
             let mut queue = Queue::from(seed);
