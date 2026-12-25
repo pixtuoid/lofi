@@ -56,6 +56,10 @@ PITCH = {
     "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11,
 }
 TEMPO_AGREES = 0.08
+# how far a gap between beats may lie from their median and still be one beat's
+# (opinion): over what a beat found a frame early and the next a frame late make
+# it at house's tempos, under what a beat missed or heard twice does
+GAP_AGREES = 0.15
 # the tempo prior a beat grid is checked against: `librosa.feature.tempo`'s
 # default, log-normal over log2 of the tempo
 # (https://github.com/librosa/librosa/blob/1.1.0/librosa/feature/rhythm.py#L527),
@@ -170,6 +174,16 @@ def prior_bpm_of(style):
     return STYLE_PRIOR_BPM.get(style, PRIOR_BPM)
 
 
+def beat_s(beats):
+    """The seconds from beat to beat: the mean of the gaps, which reads between
+    the frames the beats are found in as their median can't, but for the gaps
+    that disagree with it, where a beat was missed or heard twice."""
+    import numpy as np
+
+    gaps = np.diff(beats)
+    return float(np.mean(gaps[np.abs(gaps / np.median(gaps) - 1.0) <= GAP_AGREES]))
+
+
 def beat_grid(mix, drums, times, voices, prior_bpm):
     """Beats, tempo, the first downbeat's index, the share of 4-beat bars and
     who said so. Beat This! (Foscarin et al., ISMIR 2024) unless it disagrees
@@ -183,7 +197,7 @@ def beat_grid(mix, drums, times, voices, prior_bpm):
 
     beats, downbeats = File2Beats(checkpoint_path="final0", device="cpu", dbn=False)(str(mix))
     beats, downbeats = np.asarray(beats), np.asarray(downbeats)
-    ibi = float(np.median(np.diff(beats)))
+    ibi = beat_s(beats)
     onset = librosa.onset.onset_strength(y=drums, sr=SR, hop_length=HOP)
     prior = float(librosa.feature.tempo(onset_envelope=onset, sr=SR, hop_length=HOP, start_bpm=prior_bpm, std_bpm=PRIOR_OCTAVES)[0])
     if abs(60.0 / ibi / prior - 1.0) <= TEMPO_AGREES:
@@ -198,7 +212,7 @@ def beat_grid(mix, drums, times, voices, prior_bpm):
         return sum(float(np.min(np.abs(where - t))) < NEAR_S for t in hits_at) if where.size else 0
 
     score = [landed(kicks, beats[p::BEATS_PER_BAR]) + landed(snares, beats[(p + 1) % BEATS_PER_BAR :: 2]) for p in range(BEATS_PER_BAR)]
-    return beats, 60.0 / float(np.median(np.diff(beats))), int(np.argmax(score)), None, OVERRULED
+    return beats, 60.0 / beat_s(beats), int(np.argmax(score)), None, OVERRULED
 
 
 def drum_grid(times, voices, levels, beats, downbeat):
