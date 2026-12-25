@@ -171,6 +171,16 @@ pub fn index_in<const N: usize>(names: [&'static str; N]) -> impl TypedValuePars
     })
 }
 
+/// The place in [`STYLES`] of the style `song` says.
+///
+/// # Panics
+///
+/// Never, as a song's style is one of them.
+pub fn style_of(song: &WrittenSong) -> usize {
+    let style = (STYLES.iter()).position(|&(name, _)| name == song.style_name());
+    style.expect("a song's style is one of STYLES")
+}
+
 /// The flags that name a run's takes, of one `--style` heard at `--tier` or
 /// under a `--sweep`: each song written for it, or `--seeds` seeds from
 /// `--start`, each `--songs` songs from its run's first; or the `--batch` named.
@@ -179,7 +189,7 @@ pub struct Batch {
     /// The style each take plays
     #[arg(long, default_value = STYLES[0].0, value_parser = index_in(STYLES.map(|(name, _)| name)))]
     style: usize,
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default with --start or --songs: {DEFAULT_SEEDS}]"))]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default with --start, or more than one song a take: {DEFAULT_SEEDS}]"))]
     seeds: Option<u64>,
     /// The first seed, in place of each song written for the style
     #[arg(long, value_name = "SEED")]
@@ -256,10 +266,6 @@ impl Batch {
     /// # Errors
     ///
     /// If a take can't be named so, or `text` is no song.
-    ///
-    /// # Panics
-    ///
-    /// Never, as a song's style is one of [`STYLES`].
     pub fn written(&self, name: &str, text: &str) -> anyhow::Result<Take> {
         ensure!(
             name.starts_with(|c: char| c.is_ascii_lowercase())
@@ -270,9 +276,8 @@ impl Batch {
             let faults: Vec<String> = faults.iter().map(ToString::to_string).collect();
             anyhow!("{name}:\n{}", faults.join("\n"))
         })?;
-        let style = (STYLES.iter()).position(|&(name, _)| name == song.style_name());
         let setting = Setting::Room {
-            style: style.expect("a song's style is one of STYLES"),
+            style: style_of(&song),
             tier: self.tier,
         };
         let run = Run::Written(Arc::new(song), 0);
