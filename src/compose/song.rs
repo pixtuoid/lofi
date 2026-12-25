@@ -1189,8 +1189,13 @@ bass 4-10 = 3
     /// tempos and kits: a song that plays every part, for a test that asks no more
     /// of it, where the style's own songs may leave any out.
     pub(crate) fn song_in(style: &'static Style) -> WrittenSong {
+        song_on(style, style.playing.lead.instruments[0].0)
+    }
+
+    /// [`song_in`]'s song with its lead on `lead`.
+    pub(crate) fn song_on(style: &'static Style, lead: Instrument) -> WrittenSong {
         let (playing, writing) = (&style.playing, &style.writing);
-        let lead = playing.lead.instruments[0].0.name();
+        let lead = lead.name();
         let mut comps = playing.every_comp().map(|part| part.instrument.name());
         let [first, second] = [(); 2].map(|()| comps.next().expect("two comps"));
         let mid = |spread: Spread| spread.base + spread.span / 2.0;

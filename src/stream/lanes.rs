@@ -1469,20 +1469,16 @@ mod tests {
     #[test]
     fn a_styles_leads_sound_a_line_as_loud() {
         use crate::audition::mono_lufs;
+        use crate::compose::song::tests::song_on;
         use crate::style::STYLES;
         use crate::synth::AUDIBLE_STEP_DB;
         let mut apart = Vec::new();
         for style in STYLES {
-            let song = test_score(style);
-            let frames = samples_at(song.secs(), SAMPLE_RATE);
             let mut leads: Vec<_> = (style.playing.lead.instruments.iter())
-                .map(|&(lead_instrument, _)| {
-                    let on = Score {
-                        lead_instrument,
-                        ..song.clone()
-                    };
-                    let lane = lane_alone(&on, Lane::Sparkle, frames);
-                    (mono_lufs(&lane), lead_instrument)
+                .map(|&(lead, _)| {
+                    let song = song_on(style, lead).strike(0);
+                    let frames = samples_at(song.secs(), SAMPLE_RATE);
+                    (mono_lufs(&lane_alone(&song, Lane::Sparkle, frames)), lead)
                 })
                 .collect();
             leads.sort_by(|a, b| a.0.total_cmp(&b.0));
