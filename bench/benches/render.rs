@@ -15,18 +15,17 @@ use pixtuoid_lofi::audition::{performance, song_score, written_songs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame};
 
-/// The songs played, picked so that their openings leave nothing
-/// [`unheard`]. By name, since a song that joined the library would move the
-/// one a seed plays, and CodSpeed would compare two songs.
-const SONGS: [&str; 6] = [
-    // hiphop's
-    "got-here-first",
-    "lamp-between-rooms",
-    "same-page-again",
-    "slack-ferry-rope",
-    // sleep's
-    "bucket-finds-water",
-    "feather-takes-ages",
+/// The songs played of each of [`STYLES`], picked so that their openings leave
+/// nothing [`unheard`]. By name, since a song that joined the library would move
+/// the one a seed plays, and CodSpeed would compare two songs.
+const SONGS: [&[&str]; STYLES.len()] = [
+    &[
+        "got-here-first",
+        "lamp-between-rooms",
+        "same-page-again",
+        "slack-ferry-rope",
+    ],
+    &["bucket-finds-water", "feather-takes-ages"],
 ];
 
 /// How much of a song a run plays, in seconds: short, because CodSpeed runs a
@@ -43,9 +42,9 @@ const CHUNKS: usize = OPENING_S * SAMPLE_RATE as usize / CHUNK;
 
 fn render(c: &mut Criterion) {
     let mut group = c.benchmark_group("render");
-    for (style, daylight) in STYLES {
+    for ((style, daylight), names) in STYLES.into_iter().zip(SONGS) {
         let controls = (Controls::default().with_intensity(1.0)).with_daylight(daylight);
-        let runs = runs(controls);
+        let runs = runs(names, controls);
         for (i, (name, run)) in runs.iter().enumerate() {
             group.bench_function(format!("{style}/{name}"), |b| {
                 // once a style, in its first benchmark, since code outside the
@@ -71,11 +70,15 @@ fn render(c: &mut Criterion) {
     group.finish();
 }
 
-/// The runs whose first songs are played under `controls`, by name.
-fn runs(controls: Controls) -> Vec<(&'static str, Run)> {
-    (written_songs(controls).into_iter())
-        .filter(|(name, _)| SONGS.contains(name))
-        .collect()
+/// The runs that play the songs called `names` under `controls`, by name.
+fn runs(names: &[&'static str], controls: Controls) -> Vec<(&'static str, Run)> {
+    let songs = written_songs(controls);
+    let called = |&name: &&'static str| {
+        let song = songs.iter().find(|&&(listed, _)| listed == name);
+        song.unwrap_or_else(|| panic!("no song is called {name}"))
+            .clone()
+    };
+    names.iter().map(called).collect()
 }
 
 /// What sounds in none of the openings of `runs`: a lane, or an instrument its

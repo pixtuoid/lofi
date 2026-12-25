@@ -249,7 +249,7 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
 pub fn style_lufs(controls: Controls) -> f64 {
     median(read_library(controls, |run| {
         let [left, right] = channels(&song(run.clone(), 0, controls, &[]));
-        gated_lufs(&[&left, &right], SAMPLE_RATE)
+        gated_lufs(&[&left, &right])
     }))
 }
 
