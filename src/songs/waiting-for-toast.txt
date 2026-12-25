@@ -1,6 +1,7 @@
 // A long note leans over the bar line, a beat early, into the next chord, and three small
 // notes follow it. In the B section the piano sings, low and evenly, on the beat.
 
+style hiphop
 key D major
 tempo 72
 swing 8th 58

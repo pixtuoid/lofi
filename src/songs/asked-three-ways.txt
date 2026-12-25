@@ -1,6 +1,7 @@
 // Three steps up, begun just after the 1: a question, asked again another way. The B
 // section tells: a long note on the 1, a short one, a fall.
 
+style hiphop
 key C# minor
 tempo 79
 swing 8th 59.5

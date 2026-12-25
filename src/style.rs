@@ -10,7 +10,6 @@ use crate::compose::{
     HarmonyChances, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
     PHRASE_BARS, PartSwing, Playing, SongChances, Spread, Swing,
 };
-use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
@@ -18,9 +17,9 @@ use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 /// pointers to the static refer to the same allocation"
 /// (<https://doc.rust-lang.org/reference/items/static-items.html>).
 pub(crate) struct Style {
-    /// The playlist it learns from, which names it everywhere: its `Debug`
-    /// prints this in place of every knob, and the judge reads a take's
-    /// corpus from it.
+    /// The playlist it learns from, which names it everywhere: a song's file
+    /// says it, its `Debug` prints this in place of every knob, and the judge
+    /// reads a take's corpus from it.
     pub(crate) name: &'static str,
     pub(crate) songs: Songs,
     pub(crate) playing: Playing,
@@ -30,10 +29,9 @@ pub(crate) struct Style {
 /// Where a style's songs come from, one or the other, so that no song is mixed
 /// from both.
 pub(crate) enum Songs {
+    /// Those of `songs` whose files say the style.
     Written {
-        /// Files, each a whole song.
-        library: &'static [SongFile],
-        /// What a seed draws its writer's draft by, in a style that has drafts.
+        /// What a seed draws their writer's drafts by, in a style that has drafts.
         draft: Option<SongChances>,
     },
     /// A seed, by these chances.
@@ -44,7 +42,7 @@ impl Style {
     /// What a seed draws a song or a draft of the style by, where one does.
     pub(crate) fn song_chances(&self) -> Option<&SongChances> {
         match &self.songs {
-            Songs::Written { draft, .. } => draft.as_ref(),
+            Songs::Written { draft } => draft.as_ref(),
             Songs::Composed(composer) => Some(&composer.song),
         }
     }
@@ -62,8 +60,7 @@ impl fmt::Debug for Style {
     }
 }
 
-/// Every style, which the tests sweep.
-#[cfg(test)]
+/// Every style, one of which a song's file names.
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
 /// Those a seed draws songs or drafts in, and what it draws them by.
@@ -77,10 +74,7 @@ pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static S
 #[cfg(test)]
 pub(crate) static ALL_SWING: Style = Style {
     name: "all swing",
-    songs: Songs::Written {
-        library: &[],
-        draft: None,
-    },
+    songs: Songs::Written { draft: None },
     playing: Playing {
         hands_swing: PartSwing::Songs,
         drums: DrumStyle {
@@ -143,7 +137,6 @@ const HIPHOP_COMP: Spread = Spread {
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     songs: Songs::Written {
-        library: songs::HIPHOP,
         draft: Some(SongChances {
             leads: &[
                 (Instrument::Pluck, 35),

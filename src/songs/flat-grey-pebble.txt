@@ -1,6 +1,7 @@
 // A quick run that touches down twice on one note, short then long, as the kick does. The
 // B section is its opposite: low, slow, every note touched once.
 
+style hiphop
 key Bb minor
 tempo 74
 swing 8th 56

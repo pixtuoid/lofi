@@ -2,6 +2,7 @@
 // opposite: the guitar sings a long line over a walking bass and strikes no note twice
 // running.
 
+style hiphop
 key F# major
 tempo 63
 swing 8th 54.5

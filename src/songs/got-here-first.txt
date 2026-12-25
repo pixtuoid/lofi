@@ -2,6 +2,7 @@
 // the B section the chord is there first, and the kalimba comes a beat late, slow and
 // high.
 
+style hiphop
 key F major
 tempo 81
 swing none

@@ -8,7 +8,7 @@ use super::song::WrittenSong;
 use super::song::tests::SONG;
 use super::*;
 use crate::score;
-use crate::style::{ALL_SWING, HIPHOP, SLEEP, STYLES, Songs, drawn_styles};
+use crate::style::{ALL_SWING, SLEEP, STYLES, Songs, drawn_styles};
 
 pub(super) const SWEEP: u64 = 64;
 
@@ -133,7 +133,7 @@ fn each_instrument_shows_under_a_name_of_its_own() {
 #[test]
 fn a_score_names_its_second_comp_where_another_instrument_plays_it() {
     let named = |text: &str| {
-        let song = WrittenSong::read(&HIPHOP, text).expect("a song");
+        let song = WrittenSong::read(text).expect("a song");
         song.strike(0).second_comp_instrument_name()
     };
     assert_eq!(named(SONG), Some("piano"));

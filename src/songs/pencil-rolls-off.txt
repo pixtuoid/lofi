@@ -1,6 +1,7 @@
 // A long note tips into a roll that gathers speed. The B section takes the hurry out: the
 // tune is high and slow, and nothing rolls.
 
+style hiphop
 key B major
 tempo 68
 swing 8th 61.5

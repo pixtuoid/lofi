@@ -2,6 +2,7 @@
 // seventh. The B section is its opposite: the piano sings in even notes that walk to a
 // long one.
 
+style hiphop
 key E minor
 tempo 66
 swing 8th 60

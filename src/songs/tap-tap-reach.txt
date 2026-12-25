@@ -1,6 +1,7 @@
 // Two taps on one note, then a reach. The B section is the other way about: nobody taps;
 // the piano starts at the top and lets the tune fall in long notes.
 
+style hiphop
 key A major
 tempo 79
 swing 8th 54

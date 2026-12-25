@@ -1,6 +1,7 @@
 // A held note dips a step, then jumps a fifth, up or down: a coin that wobbles on its
 // edge. The B section lets it roll, up and down again with no jump in it.
 
+style hiphop
 key F# minor
 tempo 78
 swing none

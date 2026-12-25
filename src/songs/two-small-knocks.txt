@@ -2,6 +2,7 @@
 // it: the beat is only a clock, and over chords from another key the tune goes slowly up
 // and comes down a long stair.
 
+style hiphop
 key Db major
 tempo 62
 swing 8th 56
