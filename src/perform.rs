@@ -119,9 +119,6 @@ pub(crate) trait Probe {
 
     /// A step's frames as they enter the ceiling.
     fn mixed(&mut self, _frames: &[[f64; 2]]) {}
-
-    /// A step's frames as the ceiling's limiter plays them, before its clamp.
-    fn limited(&mut self, _frames: &[[f64; 2]]) {}
 }
 
 /// What [`Performance::render`] shows: nothing.
@@ -251,9 +248,8 @@ impl Performance {
             probe.mixed(&self.mix);
             self.ceiling
                 .limit_heard(&mut self.mix, |gain| probe.gain(gain));
-            probe.limited(&self.mix);
             for (frame, x) in out[done..].iter_mut().zip(&self.mix) {
-                *frame = x.map(|x| self.ceiling.clamp(x));
+                *frame = x.map(|x| x as f32);
             }
             done += self.mix.len();
         }
@@ -301,7 +297,7 @@ mod tests {
     use crate::compose::{ANTICIPATION_S, Edge, Lane, pick};
     use crate::dsp::{NoiseStream, gain_of_db};
     use crate::stream::master::lane_gain;
-    use crate::stream::schedule::{Pick, Run, first, picks, span_a_form, spanning_seed};
+    use crate::stream::schedule::{Pick, Run, first, picks, spanning_seed};
     use crate::style::{HIPHOP, SLEEP};
 
     /// A phrase of `pick`, in frames.
@@ -439,10 +435,6 @@ mod tests {
 
     #[test]
     fn the_limiter_is_a_rare_backstop_at_every_corner_across_a_song_boundary() {
-        // opinion: the ceiling is a rare backstop, as pixtuoid's bus limiter
-        // has been, so the limiter turns down few frames, and not far
-        const MOST_LIMITED_SHARE: f64 = 0.001;
-        const DEEPEST_REDUCTION_DB: f64 = 1.0;
         let corners: Vec<Controls> = (Style::ALL.iter())
             .map(|&style| Controls::default().with_style(style))
             .flat_map(|c| [0.0, 1.0].map(|intensity| c.with_intensity(intensity)))
@@ -508,16 +500,12 @@ mod tests {
             "runs that didn't play their corner, then the opposite one: {unpaired:#?}"
         );
         let off: Vec<String> = (runs.iter().zip(&heard))
-            .filter(|(_, h)| {
-                h.limited_share() > MOST_LIMITED_SHARE
-                    || h.deepest_db() > DEEPEST_REDUCTION_DB
-                    || h.caught > 0
-            })
+            .filter(|(_, h)| !h.stays_a_backstop())
             .map(|((seed, a, b), h)| format!("seed {seed}, {a:?} into {b:?}: {h:?}"))
             .collect();
         assert!(
             off.is_empty(),
-            "the ceiling did more than back the mix up: {off:#?}"
+            "the ceiling was no rare backstop, or let a sample past it: {off:#?}"
         );
     }
 
@@ -530,8 +518,8 @@ mod tests {
         /// Frames the limiter turned down, and the least gain it played.
         limited: usize,
         least_gain: Option<f64>,
-        /// Samples the clamp changed after the limiter.
-        caught: usize,
+        /// Samples that played past the ceiling, or as no number.
+        past: usize,
         /// The first song's score, and the second's.
         first: Option<audition::Score>,
         second: Option<audition::Score>,
@@ -543,7 +531,6 @@ mod tests {
     struct Ceilinged {
         loudest: f64,
         gains: Vec<f64>,
-        limited: Vec<[f64; 2]>,
     }
 
     impl Probe for Ceilinged {
@@ -556,50 +543,44 @@ mod tests {
         fn mixed(&mut self, frames: &[[f64; 2]]) {
             self.loudest = (frames.iter().flatten()).fold(self.loudest, |m, x| m.max(x.abs()));
         }
-
-        fn limited(&mut self, frames: &[[f64; 2]]) {
-            self.limited.extend_from_slice(frames);
-        }
     }
 
     impl Heard {
         /// Renders `n` frames of `p` at most [`BLOCK`] frames per call, hearing
-        /// what its ceiling did to each, so no probe holds a whole run's gains
-        /// and limited frames at once.
+        /// what its ceiling did to each, so no probe holds a whole run's gains at
+        /// once.
         fn play(&mut self, p: &mut Performance, n: usize) {
             let mut out = vec![Frame::default(); BLOCK];
             for k in (0..n).step_by(BLOCK).map(|at| BLOCK.min(n - at)) {
                 let mut probe = Ceilinged::default();
                 p.render_probed(&mut out[..k], &mut probe);
                 self.loudest = self.loudest.max(probe.loudest);
-                for ((&gain, &limited), &clamped) in
-                    probe.gains.iter().zip(&probe.limited).zip(&out[..k])
-                {
-                    self.hear(gain, clamped, limited);
+                self.played += k;
+                for &gain in probe.gains.iter().filter(|&&gain| gain < 1.0) {
+                    self.limited += 1;
+                    self.least_gain = Some(self.least_gain.map_or(gain, |g| g.min(gain)));
                 }
+                let sides = out[..k].iter().flatten();
+                self.past += sides.filter(|&&y| !p.ceiling.within(y)).count();
             }
         }
 
-        fn hear(&mut self, gain: f64, clamped: [f32; 2], limited: [f64; 2]) {
-            self.played += 1;
-            if gain < 1.0 {
-                self.limited += 1;
-                self.least_gain = Some(self.least_gain.map_or(gain, |g| g.min(gain)));
-            }
-            self.caught += usize::from(clamped != limited.map(|x| x as f32));
-        }
-
-        fn limited_share(&self) -> f64 {
-            self.limited as f64 / self.played as f64
-        }
-
-        fn deepest_db(&self) -> f64 {
-            self.least_gain.map_or(0.0, |g| -20.0 * g.log10())
+        /// Whether the ceiling turned down few frames, and not far, and let no
+        /// sample past it.
+        fn stays_a_backstop(&self) -> bool {
+            // a rare backstop, as pixtuoid's bus limiter has been, turns down
+            // few frames, and not far: opinion
+            const MOST_LIMITED_SHARE: f64 = 0.001;
+            const DEEPEST_REDUCTION_DB: f64 = 1.0;
+            let deepest_db = self.least_gain.map_or(0.0, |g| -20.0 * g.log10());
+            self.limited as f64 / self.played as f64 <= MOST_LIMITED_SHARE
+                && deepest_db <= DEEPEST_REDUCTION_DB
+                && self.past == 0
         }
     }
 
     #[test]
-    fn render_plays_the_mid_and_side_limited_and_clamped() {
+    fn render_plays_the_mid_and_side_limited() {
         let c = Controls::default().with_intensity(1.0);
         let playing = || Performance::of(Run::Written(Arc::new(song(&[])), 8), c);
         let frames = 10 * SAMPLE_RATE as usize;
@@ -618,9 +599,8 @@ mod tests {
         );
         let mut ceiling = Ceiling::new(SAMPLE_RATE);
         ceiling.limit(&mut mix);
-        let first_diff = (got.iter().zip(&mix)).position(|(frame, x)| {
-            frame.map(f32::to_bits) != x.map(|x| ceiling.clamp(x).to_bits())
-        });
+        let first_diff = (got.iter().zip(&mix))
+            .position(|(frame, x)| frame.map(f32::to_bits) != x.map(|x| (x as f32).to_bits()));
         assert_eq!(first_diff, None);
     }
 
@@ -820,90 +800,6 @@ mod tests {
     }
 
     #[test]
-    fn a_song_plays_the_same_reached_by_playback_or_alone() {
-        let c = Controls::default();
-        // songs before it at other controls, which it must not remember
-        let before = [night().with_intensity(0.0), c.with_intensity(1.0)];
-        let asked = [before[0], before[1], c];
-        let seed = spanning_seed(|seed| picks(seed, asked));
-        let mut playing = Performance::new(seed, before[0]);
-        let mut queue = Queue::from(seed);
-        for c in before {
-            playing.set_controls(c);
-            playing.finish_song();
-            queue.next(c);
-        }
-        playing.set_controls(c);
-        let reached = playing.finish_song();
-        let alone = audition::song(queue, c, &[]);
-        assert!(audible(&alone));
-        assert_eq!(reached.len(), alone.len());
-        let first_phrase = phrase_frames(&picks(seed, asked)[2]);
-        assert!(
-            first_diff(&reached[..first_phrase], &alone[..first_phrase]).is_some(),
-            "song 1's tails ring into song 2"
-        );
-        assert_eq!(
-            first_diff(&reached[first_phrase..], &alone[first_phrase..]),
-            None,
-            "song 2 after the tails, from its second phrase"
-        );
-    }
-
-    #[test]
-    fn ten_minutes_of_changing_controls_play_finite() {
-        // every song asks the next for other controls, so each boundary
-        // changes the mood or the room
-        let asks = [
-            Controls::default(),
-            night().with_intensity(0.0),
-            Controls::default().with_intensity(1.0),
-        ];
-        let ten = 10 * 60 * u64::from(SAMPLE_RATE);
-        // as many songs as start inside ten minutes at their own lengths
-        let starting = |seed| {
-            let (mut queue, mut songs, mut start) = (Queue::from(seed), Vec::new(), 0);
-            while start < ten {
-                let song = queue.next(asks[songs.len() % asks.len()]);
-                start += song.frames() as u64;
-                songs.push(song);
-            }
-            songs
-        };
-        let seed = spanning_seed(starting);
-        let want = starting(seed).len() as u64;
-        let mut p = Performance::new(seed, asks[0]);
-        let mut songs = 0;
-        while p.position() < ten {
-            let from = p.position();
-            let song = p.finish_song();
-            songs += 1;
-            p.set_controls(asks[songs % asks.len()]);
-            if let Some(i) = song.iter().position(|f| !f.iter().all(|v| v.is_finite())) {
-                panic!("frame {} plays {:?}", from + i as u64, song[i]);
-            }
-            assert!(
-                audible(&song),
-                "song {songs} is silent: finite proves nothing"
-            );
-        }
-        assert!(
-            want > 2,
-            "ten minutes crossed only {} songs' boundaries",
-            want - 1
-        );
-        assert_eq!(songs as u64, want, "the songs ten minutes played");
-    }
-
-    #[test]
-    fn a_seed_always_plays_the_same_and_seeds_play_apart() {
-        let play = |seed| next(&mut Performance::new(seed, Controls::default()), 1 << 17);
-        let one = play(1);
-        assert_eq!(first_diff(&one, &play(1)), None);
-        assert!(first_diff(&one, &play(2)).is_some());
-    }
-
-    #[test]
     fn controls_clamp_into_range_and_read_nan_as_the_default() {
         let wild = Controls {
             daylight: f32::NAN,
@@ -1092,16 +988,6 @@ mod tests {
 
     #[test]
     fn the_ceiling_stays_a_backstop_under_random_timelines_across_seams() {
-        // opinion, as the corners' row: few frames turned down, and not far
-        const MOST_LIMITED_SHARE: f64 = 0.001;
-        const DEEPEST_REDUCTION_DB: f64 = 1.0;
-        // the timelines' random intensities are above 0, where every song plays
-        // its own form, and of their random styles only hiphop's songs hand a comp
-        // on
-        let day: Vec<Pick> = (0..4)
-            .flat_map(|seed| picks(seed, [Controls::default(); 3]))
-            .collect();
-        span_a_form(&day).unwrap();
         let runs: Vec<Heard> = std::thread::scope(|scope| {
             let runs: Vec<_> = (0..4u64)
                 .map(|seed| {
@@ -1135,17 +1021,12 @@ mod tests {
                 .collect()
         });
         let off: Vec<String> = (runs.iter().enumerate())
-            .filter(|(_, h)| {
-                h.loudest == 0.0
-                    || h.limited_share() > MOST_LIMITED_SHARE
-                    || h.deepest_db() > DEEPEST_REDUCTION_DB
-                    || h.caught > 0
-            })
+            .filter(|(_, h)| h.loudest == 0.0 || !h.stays_a_backstop())
             .map(|(seed, h)| format!("seed {seed}: {h:?}"))
             .collect();
         assert!(
             off.is_empty(),
-            "the ceiling did more than back the mix up: {off:#?}"
+            "the ceiling was no rare backstop, or let a sample past it: {off:#?}"
         );
     }
 

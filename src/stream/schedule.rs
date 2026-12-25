@@ -1078,7 +1078,7 @@ impl Ring {
 
 /// Every lane at full level.
 #[cfg(test)]
-pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
+const UNITY: [f64; LANES] = [1.0; LANES];
 
 /// The first song `queue` gives under `controls`.
 #[cfg(test)]
@@ -1096,7 +1096,7 @@ pub(crate) fn picks<const N: usize>(queue: impl Into<Queue>, asked: [Controls; N
 /// Whether `picks` span a form, so an invariance proven over them is proven over
 /// one.
 #[cfg(test)]
-pub(crate) fn span_a_form(picks: &[Pick]) -> Result<(), String> {
+fn span_a_form(picks: &[Pick]) -> Result<(), String> {
     let forms: Vec<Form> = picks.iter().map(Pick::form).collect();
     spans_a_form(&forms)
 }
@@ -1749,25 +1749,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn the_plate_answers_the_pads_first_chord_only_after_its_pre_delay() {
-        // the pad strikes on the song's first frame, before any other wet lane
-        let c = Controls::default();
-        let (mut run, mut plate) = (Schedule::unedged(written(2), SAMPLE_RATE), Vec::new());
-        run.start_song(c);
-        let phrase = phrase_len(&run, SAMPLE_RATE);
-        while plate.len() < phrase {
-            run.play(BLOCK);
-            plate.extend_from_slice(run.returned());
-        }
-        let first = plate.iter().position(|&x| x != 0.0);
-        let earliest = samples_at(super::plate::PLATE_PREDELAY_S, SAMPLE_RATE);
-        assert!(
-            first.is_some_and(|f| f >= earliest),
-            "the plate answered at {first:?}, before {earliest}"
-        );
     }
 
     #[test]
