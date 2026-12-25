@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, ensure};
 use clap::Parser;
-use clap::builder::TypedValueParser as _;
 use hound::{SampleFormat, WavSpec, WavWriter};
 use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{Lane, TARGET_LUFS, frames_lufs, gain_of_db};
@@ -124,7 +123,7 @@ struct Args {
     #[arg(
         long,
         value_name = "LANE",
-        value_parser = batch::index_in(Lane::NAMES).map(|i| Lane::ALL[i]),
+        value_parser = batch::by_name(Lane::NAMES.into_iter().zip(Lane::ALL)),
         conflicts_with_all = ["tier", "sweep", "named"]
     )]
     solo: Option<Lane>,
@@ -275,7 +274,7 @@ mod tests {
     use clap::ValueEnum as _;
     use hound::WavReader;
     use pixtuoid_lofi::Controls;
-    use pixtuoid_lofi::audition::{self, Queue, STYLES};
+    use pixtuoid_lofi::audition::{self, Queue, Style};
     use pixtuoid_lofi_tools::batch::{Sweep, spelled};
 
     use super::*;
@@ -533,7 +532,7 @@ mod tests {
     /// one stopped short would compare at another level.
     #[test]
     fn every_lanes_solo_levels_to_its_target() {
-        for (style, _) in STYLES {
+        for style in Style::ALL.iter().map(|style| style.name()) {
             let stems = parsed(&["--style", style]).batch.takes()[0].stems();
             let lanes = Lane::ALL.into_iter().zip(stems.lanes());
             // a written song may leave a lane out

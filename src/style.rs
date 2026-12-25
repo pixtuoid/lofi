@@ -5,6 +5,7 @@
 
 use std::fmt;
 
+use crate::Controls;
 use crate::compose::{
     BassStyle, CompStyle, Degree, DrumStyle, Edge, FormChances, GrooveChances, HarmonyChances,
     HatFigure, Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PartSwing, Playing,
@@ -16,15 +17,52 @@ use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 /// records are `static`s, so a style is its record: "All references and raw
 /// pointers to the static refer to the same allocation"
 /// (<https://doc.rust-lang.org/reference/items/static-items.html>).
-pub(crate) struct Style {
+pub struct Style {
     /// The playlist it learns from, which names it everywhere: a song's file
     /// says it, its `Debug` prints this in place of every knob, and the judge
     /// reads a take's corpus from it.
     pub(crate) name: &'static str,
+    pub(crate) time_of_day: TimeOfDay,
     /// What a seed draws its writers' drafts by, in a style that has drafts.
     pub(crate) draft: Option<SongChances>,
     pub(crate) playing: Playing,
     pub(crate) sound: Sound,
+}
+
+/// When a style plays, shuffled together with every other of its time of day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TimeOfDay {
+    Day,
+    Night,
+}
+
+impl TimeOfDay {
+    fn of(daylight: f32) -> Self {
+        if daylight < Controls::DUSK {
+            Self::Night
+        } else {
+            Self::Day
+        }
+    }
+}
+
+impl Style {
+    /// Every style, one of which a song's file names.
+    pub const ALL: &'static [&'static Self] = &[&HIPHOP, &SLEEP];
+
+    /// Its name.
+    pub const fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// Whether a song of it may start under `controls`: one of the style they ask
+    /// for, or of any their time of day plays.
+    pub(crate) fn plays(&'static self, controls: Controls) -> bool {
+        match controls.style {
+            Some(asked) => self == asked,
+            None => self.time_of_day == TimeOfDay::of(controls.daylight),
+        }
+    }
 }
 
 impl PartialEq for Style {
@@ -39,13 +77,10 @@ impl fmt::Debug for Style {
     }
 }
 
-/// Every style, one of which a song's file names.
-pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
-
 /// Those a seed draws drafts in, and what it draws them by.
 #[cfg(test)]
 pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static SongChances)> {
-    (STYLES.into_iter()).filter_map(|style| Some((style, style.draft.as_ref()?)))
+    (Style::ALL.iter()).filter_map(|&style| Some((style, style.draft.as_ref()?)))
 }
 
 /// Sleep's band, but for its parts' swing, each its song's, in songs written with
@@ -136,8 +171,10 @@ const NYLON: CompStyle = CompStyle {
 /// same share, and what `++` is worth, are opinion.
 const MARK_GAINS: [f32; 2] = [1.0 / 3.0, 1.2];
 
-pub(crate) static HIPHOP: Style = Style {
+/// Hip-hop beats.
+pub static HIPHOP: Style = Style {
     name: "hiphop",
+    time_of_day: TimeOfDay::Day,
     draft: Some(SongChances {
         lead_instruments: &[
             (Instrument::Pluck, 35),
@@ -311,8 +348,10 @@ pub(crate) static HIPHOP: Style = Style {
     },
 };
 
-pub(crate) static SLEEP: Style = Style {
+/// Soft and slow.
+pub static SLEEP: Style = Style {
     name: "sleep",
+    time_of_day: TimeOfDay::Night,
     draft: Some(SongChances {
         lead_instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
         comp_instruments: &[(Instrument::EpVel, 1)],
@@ -468,7 +507,7 @@ mod tests {
 
     #[test]
     fn a_style_prints_its_name() {
-        for style in STYLES {
+        for &style in Style::ALL {
             assert_eq!(format!("{style:?}"), style.name);
         }
     }
