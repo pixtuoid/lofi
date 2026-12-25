@@ -50,7 +50,7 @@ A song about something, or on a carol, gets that in its task as well, and only t
 
 ### 2. Write
 
-An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `DESK check` finds no fault in, and whose B section `DESK b-section` hears, but for the one case write.md names. Readers of the notes don't replace that measure: they kept B sections nobody would hear, since the whole band played on through them.
+An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `DESK check` finds no fault in, and whose B section `DESK b-section` hears, but for the one case write.md names. Readers of the notes don't replace that measure: they kept B sections it doesn't hear, through which the whole band played on.
 
 ### 3. Read, and look at the tune
 
@@ -63,7 +63,7 @@ Then the writer gets both reports with [repair.md](briefs/repair.md), once. If a
 
 ### 4. Vote
 
-Three agents with [vote.md](briefs/vote.md), each with the same sheets: the batch's songs among three of the style's in `src/songs` that they are most like, the same lead at the nearest tempo first, numbered in an order you draw. Nothing says which are new. ROOM is the first sentence of the style's page.
+Three agents with [vote.md](briefs/vote.md), each with the same sheets, numbered in an order you draw: the batch's songs and, for each, the style's song in `src/songs` that is most like it, on the same lead at the nearest tempo. A small batch gets more of those, three at the least. Nothing says which are new. ROOM is the first sentence of the style's page.
 
 A song goes in with three keeps, none calling it the same as another. Of two new songs called one, one goes. A song voted out isn't mended and put again. Stop and say so if fewer than two in three of a batch go in (opinion): what is wrong then is the task or the brief.
 

@@ -1,7 +1,7 @@
 //! Whether somebody listening with half an ear hears a song's B section: how far
 //! it stands, as it sounds, from the bars before it, beside how far those stand
 //! from one another. A reader of the notes can't say: a new tune over the band
-//! that played on is new on the sheet and one long section to the ear.
+//! that played on is new on the sheet and one long section to the ear (opinion).
 
 use std::array;
 use std::fmt;
