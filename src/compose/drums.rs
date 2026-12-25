@@ -28,7 +28,7 @@ pub(crate) struct DrumStyle {
     pub(crate) snare_gain: f32,
     /// The gain of a written stroke marked `--`, and of one marked `++`, over the
     /// same stroke with no mark.
-    pub(crate) marks: [f32; 2],
+    pub(crate) mark_gains: [f32; 2],
 }
 
 /// How a seed draws a song's drums in a style. Its shares and chances are its
@@ -189,8 +189,8 @@ impl DrumStyle {
     }
 
     /// The gain of a written stroke of a `lean`, over the same one with none.
-    pub(super) fn marked(&self, lean: i8) -> f32 {
-        let [softest, hardest] = self.marks;
+    pub(super) fn lean_gain(&self, lean: i8) -> f32 {
+        let [softest, hardest] = self.mark_gains;
         let end = if lean < 0 { softest } else { hardest };
         1.0 + (end - 1.0) * f32::from(lean.abs()) / f32::from(MOST_LEAN)
     }

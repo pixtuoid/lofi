@@ -83,8 +83,8 @@ fn rolled(rng: &mut NoiseStream, at: f32, keys: &[u8], vel: f32) -> Vec<Note> {
 /// own, so strokes written on one land together, and a writer who mends one
 /// redraws no other's. These keys never change: a song is judged as they strike
 /// it.
-#[derive(Clone, Copy)]
-enum Hand {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Hand {
     Lead = 1,
     Comp = 2,
     SecondComp = 3,
@@ -97,6 +97,15 @@ enum Hand {
 }
 
 impl Hand {
+    /// The one that plays `drum`.
+    pub(super) fn of(drum: DrumKind) -> Self {
+        match drum {
+            DrumKind::Kick => Self::Kick,
+            DrumKind::Snare => Self::Snare,
+            DrumKind::Hat | DrumKind::OpenHat => Self::Hat,
+        }
+    }
+
     /// The stream it strikes `at` with, a 16th of the song or a bar of it, in
     /// the song seeded `seed`.
     fn stream(self, seed: u64, at: usize) -> NoiseStream {
@@ -268,17 +277,12 @@ impl WrittenSong {
         (self.hits.iter())
             .map(|&WrittenHit { step, drum, lean }| {
                 let (bar, slot) = (step / SIXTEENTHS_PER_BAR, step % SIXTEENTHS_PER_BAR);
-                let hand = match drum {
-                    DrumKind::Kick => Hand::Kick,
-                    DrumKind::Snare => Hand::Snare,
-                    DrumKind::Hat | DrumKind::OpenHat => Hand::Hat,
-                };
                 let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
                 let wobble = WOBBLE.draw(&mut Hand::Drummer.stream(seed, bar));
-                let rng = &mut hand.stream(seed, step);
+                let rng = &mut Hand::of(drum).stream(seed, step);
                 let hit = drum_style.strike(rng, &self.touch, drum, slot, (bar_at, wobble), beat_s);
                 Hit {
-                    gain: hit.gain * drum_style.marked(lean),
+                    gain: hit.gain * drum_style.lean_gain(lean),
                     ..hit
                 }
             })
@@ -546,7 +550,7 @@ mod tests {
         assert_ne!(marked, SONG);
         for seed in SEEDS {
             let (marked, plain) = (read(&marked).strike(seed), read(&plain).strike(seed));
-            let [softest, hardest] = marked.style.playing.drums.marks;
+            let [softest, hardest] = marked.style.playing.drums.mark_gains;
             let halfway = [softest, hardest].map(|end| end.midpoint(1.0));
             let bar = [halfway[0], 1.0, softest, halfway[1], hardest];
             let snares = |score: &Score| -> Vec<Hit> {
