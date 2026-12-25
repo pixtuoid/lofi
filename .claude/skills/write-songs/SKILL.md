@@ -20,7 +20,7 @@ Where the rest is said, so that it isn't said here:
 
 Work in a folder of your own outside the checkout, a folder a song. Every reader and voter is a fresh agent that gets a brief and the sheets it names, and is told nothing of what others found. Songs that wait for nothing run side by side.
 
-A song of the library whose notes change keeps its file and its place in the list. Run `DESK check` and, if it has a B section, `DESK b-section`. If a part that sings the tune changed, it gets step 3's look at the tune, and what follows from a yes there. Then its comments are held to the notes as in step 5, and it goes in by a pull request as step 6 says, with no row to take out (opinion).
+A song of the library whose notes change keeps its file and its place in the list. Run `DESK check` and, if it has a B section, `DESK b-section`. If a part that sings the tune changed, it gets step 3's look at the tune, and what follows from a yes there. Then its comments are held to the notes as in step 5, and it goes in by a pull request as step 6 says, with no row to take out and no votes to give (opinion).
 
 The words in capitals in a brief are yours to fill. STYLE is a style that has its page in `styles/`. DESK is `cargo run -q --release -p pixtuoid-lofi-tools --bin lofi_desk --`, run in the checkout.
 
@@ -43,14 +43,14 @@ A batch is the songs dealt together, of any number. One song's task is a seed's 
    | a little | four bars, with one change |
    | stays | no B section: only who plays changes, and the first tune and its return carry the song |
 
-   Deal the bars as well: they start as far after the intro as `DESK help b-section` asks or later, by fours, and leave eight to come home in; not always past the middle. Where the draft rests its drums or its bass in the body, the B section starts with that rest or before it, or the seed is passed over: a rest already heard spends it, `DESK b-section` holds it against the rested bars too, and the writer can't play through them. Then, from the three lists in [write.md](briefs/write.md#the-b-section), as many changes as its size takes, one player who keeps the time and one way back, so that neighbours differ. Other chords or a second tune move nobody, and a B section where nobody moves isn't heard: deal either with a player who leaves or comes in.
+   Deal the bars as well: they start as far after the intro as `DESK help b-section` asks or later, by fours, and leave eight to come home in; not always past the middle. Where the draft rests its drums or its bass between the intro and the ending, the B section starts no later than that rest: `DESK b-section` holds it against every bar before it, and the writer can't play through a rest there. Then, from the three lists in [write.md](briefs/write.md#the-b-section), as many changes as its size takes, one player who keeps the time and one way back, so that neighbours differ. Other chords or a second tune move nobody, and a B section where nobody moves isn't heard: deal either with a player who leaves or comes in.
 4. **The names taken**: those in `src/songs`, so that the writer gives another.
 
 A song about something, or on a carol, gets that in its task as well, and only tunes [known-tunes.md](known-tunes.md) lists may be used.
 
 ### 2. Write
 
-An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `DESK check` finds no fault in, and whose B section `DESK b-section` hears, but for the one case write.md names. Readers of the notes don't replace that measure: they had kept two songs whose B section it didn't hear, the whole band playing on through it.
+An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `DESK check` finds no fault in, and whose B section `DESK b-section` hears, but for the one case write.md names. Readers of the notes don't replace that measure: they had kept two songs whose whole band played on through the B section.
 
 ### 3. Read, and look at the tune
 

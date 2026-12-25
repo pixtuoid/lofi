@@ -6,4 +6,4 @@ Mend the cause, not only the note named. A mend can trade a clash for sameness, 
 
 Read the comments that speak of the bars you changed too, and delete each that isn't true any more; the song's idea, at the top, is said anew.
 
-Answer with what you changed, bar by bar, whether the lead changed, and what you left and why. You are the last to mend it.
+Answer with what you changed, bar by bar, whether a part that sings the tune changed, and what you left and why. You are the last to mend it.

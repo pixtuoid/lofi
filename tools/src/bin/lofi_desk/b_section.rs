@@ -47,9 +47,8 @@ const HOP: usize = WINDOW / 4;
 const BANDS: usize = 24;
 const SPAN_HZ: [f64; 2] = [60.0, 10_000.0];
 
-/// The level, the shape and the busyness that count as much as one another
-/// (opinion): 2 dB louder is as far as a spectrum 1 dB apart band for band, or
-/// as a fifth more struck.
+/// How much level, how much shape band for band and how much more or less struck
+/// count as much as one another (opinion).
 const LEVEL_DB: f64 = 2.0;
 const SHAPE_DB: f64 = 1.0;
 const BUSY_PCT: f64 = 20.0;
