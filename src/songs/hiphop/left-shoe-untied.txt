@@ -32,6 +32,7 @@ pad 36 = 35
 pad 37: 0 Gbm7 E3 A3 Db4
 pad 38 = 37
 pad 39: 0 B7 Eb3 Gb3 A3 B3
+
 pad 40: 0 B7 Eb3 Gb3 A3 B3 | 8 Dbmaj7 F3 Ab3 C4
 
 pad 41-47 = 1
@@ -45,6 +46,7 @@ pad 58-60 = 50
 // two stops so near would spend each other
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-32 = 9
+
 hat 40: 12 14
 
 hat 41-56 = 9
@@ -67,9 +69,11 @@ lead 19: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:8 Bb4
 lead 21: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:4 Ab4 | 10-:2 Bb4 | 12-:1 C5 | 13:3 C5
 lead 22: 0:6 Db5
 lead 23: 0:2 Eb5 | 2-:1 F5 | 3+:5 F5 | 8-:7 F4
+
 lead 29: 0:2 Eb5 | 2-:1 F5 | 3:3 F5 | 6+:9 Ab5
 lead 30: 0:6 Db5 | 10-:2 Db5 | 12-:1 Eb5 | 13:3 Eb5
 lead 31: 0:5 C5 | 6-:2 Ab4 | 8:7 Eb5
+// the turn
 lead 33: 0:4 Ab4 | 4-:2 A4 | 6:6 B4 | 12:12 Db5
 lead 35: 0-:4 Ab4 | 4-:2 A4 | 6:6 B4 | 12-:12 Gb4
 lead 37: 0-:4 A4 | 4-:2 B4 | 6:6 Db5 | 12:12 E5
@@ -85,6 +89,7 @@ lead 47: 2:4 C5 | 6-:9 Ab4
 // the falls shrink
 lead 49: 0:2 Eb5 | 2-:1 F5 | 3+:5 F5 | 8-:7 F4
 lead 51: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:4 Ab4 | 10-:5 Bb4
+
 lead 53: 0:4 Eb5 | 4-:2 F5 | 6:6 F5 | 12-:8 Ab4
 lead 54: 4-:2 Bb4 | 6:8 Db5
 

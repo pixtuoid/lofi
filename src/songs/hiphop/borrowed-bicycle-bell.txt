@@ -68,14 +68,16 @@ kick 33-40 = 13
 lead 13: 13+:5 A#5
 lead 14: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
 lead 15: 8:3 G#5 | 11-:3 C#5 | 14--:7 C#5
-// the figure again, and at once a second time, five sixteenths early and a tap short: it stays on the D#
+// the figure again, twice
 lead 17: 13+:5 A#5
 lead 18: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
 lead 19: 8+:5 A#5 | 13-:1 F5 | 14+:2 G#5
 lead 20: 1:2 G#5 | 3-:3 D#5 | 6--:6 D#5
+
 lead 21: 3-:2 C#5 | 6-:2 C#5 | 9:2 C#5 | 11:3 D#5 | 14+:6 G#5
 lead 22: 5++:6 C#6 | 11+:2 G#5 | 14:2 G#5
 lead 23: 1-:2 G#5 | 4-:3 F5 | 8--:7 A#4
+// home
 lead 32: 8-:4 B5 | 13:5 A#5
 lead 33: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
 lead 34: 11-:2 B5 | 13+:5 A#5

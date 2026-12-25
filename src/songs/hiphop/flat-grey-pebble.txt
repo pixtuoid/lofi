@@ -44,6 +44,7 @@ pad 49-56 = 1
 hat 9: 0 2 4 6 8 10 12 14
 // the beat goes on while the lead rests, so that the turn is the first place it goes
 hat 10-32 = 9
+
 hat 33: 4 12
 hat 34 = 33
 hat 40: 0 4 8 12
