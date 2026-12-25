@@ -16,14 +16,8 @@ pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{ROOM_LUFS, TIER_INTENSITIES};
 pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{Pick, Queue, Run, written_songs};
+pub use crate::style::{HIPHOP, SLEEP, Style};
 pub use crate::synth::samples_at;
-
-/// Each style's name, the tools' `--style` vocabulary, paired with a daylight
-/// that plays it.
-pub const STYLES: [(&str, f32); style::STYLES.len()] = {
-    let [hiphop, sleep] = style::STYLES;
-    [(hiphop.name, 1.0), (sleep.name, 0.0)]
-};
 
 /// `db` decibels as an amplitude gain, as the engine converts them.
 pub fn gain_of_db(db: f64) -> f64 {
@@ -34,15 +28,20 @@ use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
-use crate::stream::schedule::{WetLane, song_seed, song_style, wet_lanes};
-use crate::{Controls, Frame, Performance, style};
+use crate::stream::schedule::{WetLane, song_seed, wet_lanes};
+use crate::{Controls, Frame, Performance};
 
-/// The song `seed` draws in the style `controls` play, as its writer is given
-/// it: a file [`WrittenSong::read`] reads, its notes yet to be written. It is in
-/// the key it is drawn in, or moved whole onto `tonic`. `None` in a style no seed
-/// draws a song of.
-pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<String> {
-    crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
+/// `controls` with every song of `style`, whatever the time of day.
+pub const fn in_style(controls: Controls, style: &'static Style) -> Controls {
+    controls.with_style(style)
+}
+
+/// The song `seed` draws in `style`, as its writer is given it: a file
+/// [`WrittenSong::read`] reads, its notes yet to be written. It is in the key it
+/// is drawn in, or moved whole onto `tonic`. `None` in a style no seed draws a
+/// song of.
+pub fn draft(seed: u64, style: &'static Style, tonic: Option<KeyNote>) -> Option<String> {
+    crate::compose::draft::draft(style, song_seed(seed, 0), tonic)
 }
 
 /// A performance of the songs `queue` gives.
@@ -169,9 +168,9 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     (re, im)
 }
 
-/// Every song written for the style `controls` play.
-fn library(controls: Controls) -> Vec<Run> {
-    let songs = written_songs(controls).into_iter();
+/// Every song written for `style`.
+fn library(style: &'static Style) -> Vec<Run> {
+    let songs = written_songs(style).into_iter();
     songs.map(|(_, run)| run).collect()
 }
 
@@ -195,31 +194,27 @@ fn song_lufs(run: &Run, controls: Controls) -> f64 {
     frames_lufs(&song(run.clone(), controls, &[]))
 }
 
-/// How loud the median song of the style `controls` play is under them, in
-/// LUFS, which each style's `level_db` is set from.
-pub fn style_lufs(controls: Controls) -> f64 {
-    median(read_each(&library(controls), |run| {
-        song_lufs(run, controls)
-    }))
+/// How loud the median song of `style` is under `controls`, in LUFS, which each
+/// style's `level_db` is set from.
+pub fn style_lufs(style: &'static Style, controls: Controls) -> f64 {
+    median(read_each(&library(style), |run| song_lufs(run, controls)))
 }
 
-/// The `level_db` of the style `controls` play.
-pub fn held_levels(controls: Controls) -> [f64; TIER_INTENSITIES.len()] {
-    song_style(controls).sound.level_db
+/// `style`'s `level_db`.
+pub fn held_levels(style: &Style) -> [f64; TIER_INTENSITIES.len()] {
+    style.sound.level_db
 }
 
 /// How far each wet lane's plate return at unity reads under the lane on the
 /// fold, in LU, which the plate's sends are set from: the mean of the styles'
-/// medians, so neither's count of songs outweighs the other's. A style's is
+/// medians, so no style's count of songs outweighs another's. A style's is
 /// over every song written for it. They are read in the empty room, where no
 /// kick dips a lane, and a song whose notes leave a lane silent reads nothing
 /// of it.
 pub fn returns_under() -> Vec<(Lane, f64)> {
-    let styles = STYLES.map(|(_, daylight)| {
-        let controls = Controls::default()
-            .with_daylight(daylight)
-            .with_intensity(TIER_INTENSITIES[0]);
-        let songs = read_each(&library(controls), |run| {
+    let controls = Controls::default().with_intensity(TIER_INTENSITIES[0]);
+    let median_of = |&style: &&'static Style| {
+        let songs = read_each(&library(style), |run| {
             // over the song's second phrase, the first its own tails ring into
             let song = Queue::from(run.clone()).next(controls);
             let phrase = samples_at(song.score().phrase_secs(), SAMPLE_RATE);
@@ -234,7 +229,8 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
             let gaps = songs.iter().map(|gaps| gaps[lane]);
             median(gaps.filter(|gap| gap.is_finite()).collect())
         }
-    });
+    };
+    let styles: Vec<_> = Style::ALL.iter().map(median_of).collect();
     let wet = Lane::ALL
         .into_iter()
         .filter(|&lane| plate_wet(lane).is_some());
@@ -397,10 +393,8 @@ mod tests {
         const MOST: f64 = 0.002;
         // with the bass's fundamentals in, the comp turned back up would pass
         let level = |x: &[f32]| momentary_lufs(&bandpass(x, 100.0, 20_000.0));
-        let busy = Controls::default()
-            .with_daylight(0.0)
-            .with_intensity(TIER_INTENSITIES[2]);
-        let songs = read_each(&library(busy), |run| {
+        let busy = Controls::default().with_intensity(TIER_INTENSITIES[2]);
+        let songs = read_each(&library(&SLEEP), |run| {
             let song = first(run.clone(), busy);
             let body = song.bar_frames()[song.form().intro()];
             let mut out = vec![Frame::default(); body + BODY_S * SAMPLE_RATE as usize];
@@ -477,19 +471,17 @@ mod tests {
         // median, so a style at its level passes (the PR that added this holds
         // both readings)
         const MOST_OFF_LU: f64 = 1.0;
-        for (style, daylight) in STYLES {
+        for &style in Style::ALL {
+            let runs = library(style);
             for intensity in TIER_INTENSITIES {
-                let room = Controls::default()
-                    .with_daylight(daylight)
-                    .with_intensity(intensity);
-                let runs = library(room);
+                let room = Controls::default().with_intensity(intensity);
                 let songs: [Run; SONGS] =
                     std::array::from_fn(|i| runs[i * runs.len() / SONGS].clone());
                 let lufs = read_each(&songs, |run| song_lufs(run, room));
                 let mean = lufs.iter().sum::<f64>() / SONGS as f64;
                 assert!(
                     (mean - ROOM_LUFS).abs() <= MOST_OFF_LU,
-                    "{style} plays {mean:.2} LUFS at intensity {intensity}, for {ROOM_LUFS} ({lufs:.2?}): \
+                    "{style:?} plays {mean:.2} LUFS at intensity {intensity}, for {ROOM_LUFS} ({lufs:.2?}): \
                      `lofi_measure --pins` prints the `level_db` that puts it there"
                 );
             }

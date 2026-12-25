@@ -519,7 +519,7 @@ mod tests {
         };
         let (kick, gain) = part.note(0, &mut NoiseStream::new(9), sr);
         let mut echoes = Vec::new();
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let mut drums = vec![0.0; onset + kick.len()];
             for (slot, &s) in drums[onset..].iter_mut().zip(&kick) {
                 *slot = f64::from(s * gain);
@@ -640,7 +640,7 @@ mod tests {
 
     #[test]
     fn a_lane_plays_its_own_recipe_of_its_songs_sound() {
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let sound = &style.sound;
             for (lane, want) in [
                 (Lane::Sparkle, sound.sparkle),
@@ -806,7 +806,7 @@ mod tests {
         // opinion: how much of the depth it may miss by
         const WITHIN: f64 = 0.1;
         let mut off = Vec::new();
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let tone = style.sound.pad;
             let at = |turns: f32| samples_at(turns / tone.swell_hz, SAMPLE_RATE);
             let mut buf: Vec<f64> = (0..at(1.0))
@@ -928,10 +928,9 @@ mod tests {
     fn every_lane_stays_finite_for_ten_minutes() {
         let sr = SAMPLE_RATE;
         // finite over songs with no form proves nothing of one
-        let of_each = crate::audition::STYLES
-            .map(|(_, daylight)| Controls::default().with_daylight(daylight));
-        let two_a_style = [of_each; 2];
-        let asked = two_a_style.as_flattened();
+        let asked: Vec<Controls> = (Style::ALL.iter().chain(Style::ALL))
+            .map(|&style| Controls::default().with_style(style))
+            .collect();
         let seed = spanning_seed(|seed| {
             let mut queue = Queue::from(seed);
             asked.iter().map(|&c| queue.next(c)).collect::<Vec<_>>()
@@ -979,7 +978,7 @@ mod tests {
     /// low end, and the bass owns the sub.
     #[test]
     fn a_songs_lanes_keep_to_their_registers() {
-        for score in crate::style::STYLES.map(test_score) {
+        for score in Style::ALL.iter().map(|&style| test_score(style)) {
             let style = score.style;
             let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
             let stem = |lane| lane_alone(&score, lane, phrase);
@@ -1040,7 +1039,7 @@ mod tests {
             let twice: Vec<T> = events.iter().filter(|e| late(e)).cloned().collect();
             events.extend(twice);
         }
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let score = test_score(style);
             let late_s = score.phrase_secs() / 2.0;
             for lane in Lane::ALL {
@@ -1182,7 +1181,7 @@ mod tests {
     fn the_texture_is_silent_between_its_pops() {
         let sr = SAMPLE_RATE;
         let mut heard = Vec::new();
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let score = test_score(style);
             let frames = samples_at(score.secs(), sr);
             let texture = lane_alone(&score, Lane::Texture, frames);

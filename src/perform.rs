@@ -7,6 +7,7 @@ use crate::dsp::SAMPLE_RATE;
 use crate::stream::master::{Ceiling, TIER_INTENSITIES};
 use crate::stream::schedule::{Queue, Schedule};
 use crate::stream::{BLOCK, LANES};
+use crate::style::Style;
 
 /// One stereo frame, `[left, right]`, each from -1 to 1, at [`SAMPLE_RATE`].
 pub type Frame = [f32; 2];
@@ -25,7 +26,7 @@ pub type Frame = [f32; 2];
 #[non_exhaustive]
 pub struct Controls {
     /// 0 = night … 1 = full day: a song that starts below [`DUSK`](Self::DUSK)
-    /// is a sleepy one, any other a hip-hop one.
+    /// is a soft, slow one for the night, any other one for the day.
     pub daylight: f32,
     /// 0 = an empty room … 1 = a busy one, the music about as loud in each while
     /// it is dry: at 0 the drums are silent and the rhythm of the chords is at
@@ -35,6 +36,9 @@ pub struct Controls {
     /// drums softer, its notes and its tempo kept. lofi plays no rain sound
     /// itself.
     pub rain: f32,
+    /// The next song's style, or `None` for any of the time of day: lofi's own
+    /// tools hear a style alone, through `audition::in_style`.
+    pub(crate) style: Option<&'static Style>,
 }
 
 impl Default for Controls {
@@ -46,13 +50,14 @@ impl Default for Controls {
             daylight: 1.0,
             intensity: moderate,
             rain: 0.0,
+            style: None,
         }
     }
 }
 
 impl Controls {
-    /// The [`daylight`](Self::daylight) below which the next song is a sleepy
-    /// one. The song already playing keeps on as it is.
+    /// The [`daylight`](Self::daylight) below which the next song is one for the
+    /// night. The song already playing keeps on as it is.
     pub const DUSK: f32 = 0.5;
 
     /// These controls with `daylight` replaced.
@@ -73,6 +78,15 @@ impl Controls {
         Self { rain, ..self }
     }
 
+    /// These controls asking for `style`.
+    #[must_use]
+    pub(crate) const fn with_style(self, style: &'static Style) -> Self {
+        Self {
+            style: Some(style),
+            ..self
+        }
+    }
+
     fn clamped(self) -> Self {
         let default = Self::default();
         let unit = |v: f32, default: f32| {
@@ -86,6 +100,7 @@ impl Controls {
             daylight: unit(self.daylight, default.daylight),
             intensity: unit(self.intensity, default.intensity),
             rain: unit(self.rain, default.rain),
+            style: self.style,
         }
     }
 }
@@ -282,11 +297,11 @@ mod tests {
     use super::*;
     use crate::audition;
     use crate::compose::song::tests::{song, song_in};
-    use crate::compose::{ANTICIPATION_S, Edge, Lane};
+    use crate::compose::{ANTICIPATION_S, Edge, Lane, pick};
     use crate::dsp::{NoiseStream, gain_of_db};
     use crate::stream::master::lane_gain;
     use crate::stream::schedule::{Pick, Run, first, picks, span_a_form, spanning_seed};
-    use crate::style::{HIPHOP, SLEEP, Style};
+    use crate::style::{HIPHOP, SLEEP};
 
     /// A phrase of `pick`, in frames.
     fn phrase_frames(pick: &Pick) -> usize {
@@ -427,13 +442,9 @@ mod tests {
         // has been, so the limiter turns down few frames, and not far
         const MOST_LIMITED_SHARE: f64 = 0.001;
         const DEEPEST_REDUCTION_DB: f64 = 1.0;
-        let corners: Vec<Controls> = (0..4u8)
-            .map(|bits| {
-                let on = |bit: u8| f32::from((bits >> bit) & 1);
-                Controls::default()
-                    .with_daylight(on(0))
-                    .with_intensity(on(1))
-            })
+        let corners: Vec<Controls> = (Style::ALL.iter())
+            .map(|&style| Controls::default().with_style(style))
+            .flat_map(|c| [0.0, 1.0].map(|intensity| c.with_intensity(intensity)))
             .collect();
         // each corner's song into the opposite corner's, whose first phrase
         // the first one's tails ring over
@@ -897,6 +908,7 @@ mod tests {
             daylight: f32::NAN,
             intensity: 7.0,
             rain: f32::NAN,
+            style: Some(&SLEEP),
         };
         assert_eq!(
             wild.clamped(),
@@ -904,12 +916,14 @@ mod tests {
                 daylight: 1.0,
                 intensity: 1.0,
                 rain: 0.0,
+                style: Some(&SLEEP),
             }
         );
         let wild = Controls {
             daylight: -0.5,
             intensity: f32::NAN,
             rain: 3.0,
+            ..Controls::default()
         };
         assert_eq!(
             wild.clamped(),
@@ -917,6 +931,7 @@ mod tests {
                 daylight: 0.0,
                 intensity: 0.5,
                 rain: 1.0,
+                ..Controls::default()
             }
         );
         assert_eq!(Controls::default().rain, 0.0, "the default rains");
@@ -997,29 +1012,37 @@ mod tests {
     }
 
     #[test]
-    fn the_daylight_picks_the_next_songs_style_and_leaves_the_playing_song_alone() {
-        let seed = 6;
-        let [of_the_day, of_the_night] = picks(seed, [Controls::default(), night()]);
+    fn a_style_set_plays_at_any_daylight() {
+        for &style in Style::ALL {
+            let [noon, midnight] = [1.0, 0.0].map(|daylight| {
+                let c = Controls::default().with_daylight(daylight);
+                let mut p = Performance::new(4, c.with_style(style));
+                let heard = next(&mut p, 1 << 17);
+                assert_eq!(p.schedule.playing().map(|score| score.style), Some(style));
+                heard
+            });
+            assert_eq!(first_diff(&noon, &midnight), None, "{style:?}");
+        }
+    }
+
+    #[test]
+    fn a_change_of_style_waits_for_the_next_song() {
+        let (seed, day) = (6, Controls::default());
+        let of_the_day = first(seed, day);
         let (bars, boundary) = (of_the_day.bar_frames(), of_the_day.frames());
-        let mut p = Performance::unedged(seed, Controls::default());
-        let mut heard = next(&mut p, bars[8]);
-        p.set_controls(night());
-        heard.extend(next(&mut p, boundary - bars[8]));
-        let unasked = next(
-            &mut Performance::unedged(seed, Controls::default()),
-            boundary,
-        );
-        assert_eq!(
-            first_diff(&heard, &unasked),
-            None,
-            "nightfall moved the song"
-        );
-        next(&mut p, 1);
-        assert_eq!(
-            p.schedule.playing(),
-            Some(&of_the_night.score()),
-            "the next song isn't the night's"
-        );
+        let unasked = next(&mut Performance::unedged(seed, day), boundary);
+        for asleep in [night(), day.with_style(&SLEEP)] {
+            let [playing, following] = picks(seed, [day, asleep]).map(|pick| pick.score());
+            let mut p = Performance::unedged(seed, day);
+            let mut heard = next(&mut p, bars[8]);
+            p.set_controls(asleep);
+            heard.extend(next(&mut p, boundary - bars[8]));
+            assert_eq!(p.schedule.playing(), Some(&playing));
+            assert_eq!(first_diff(&heard, &unasked), None, "{asleep:?}");
+            next(&mut p, 1);
+            assert_eq!(p.schedule.playing(), Some(&following), "after {asleep:?}");
+            assert_eq!(following.style, &SLEEP);
+        }
     }
 
     #[test]
@@ -1072,8 +1095,8 @@ mod tests {
         const MOST_LIMITED_SHARE: f64 = 0.001;
         const DEEPEST_REDUCTION_DB: f64 = 1.0;
         // the timelines' random intensities are above 0, where every song plays
-        // its own form, and their random daylight picks each song's style, of
-        // which only hiphop's hand a comp on
+        // its own form, and of their random styles only hiphop's songs hand a comp
+        // on
         let day: Vec<Pick> = (0..4)
             .flat_map(|seed| picks(seed, [Controls::default(); 3]))
             .collect();
@@ -1090,9 +1113,10 @@ mod tests {
                         let mut next_call = 0;
                         while heard.played < span {
                             if heard.played >= next_call {
+                                let style = Style::ALL[pick(&mut rng, Style::ALL.len())];
                                 p.set_controls(
                                     Controls::default()
-                                        .with_daylight(rng.unit())
+                                        .with_style(style)
                                         .with_intensity(rng.unit())
                                         .with_rain(rng.unit()),
                                 );
