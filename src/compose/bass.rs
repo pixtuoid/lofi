@@ -14,7 +14,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// How a style's bass is struck.
-pub(crate) struct BassPart {
+pub(crate) struct BassStyle {
     /// How far behind its kick, or its place on the grid, each note lands, in
     /// seconds: about its tracks' median, its spread opinion.
     pub(crate) lag: Spread,
@@ -49,7 +49,7 @@ fn bass_pitch(pc: u8) -> u8 {
     in_octave_from(BASS_LOW, pc)
 }
 
-/// The velocity of a note on one of its part's strong 16ths (opinion).
+/// The velocity of a note on one of its style's strong 16ths (opinion).
 pub(super) const STRONG_VELOCITY: Spread = Spread::between(0.55, 0.75);
 
 /// How far under a strong 16th's another note's velocity is (opinion).
@@ -59,7 +59,7 @@ pub(super) const WEAK_VELOCITY: Spread = Spread {
     ..STRONG_VELOCITY
 };
 
-impl BassPart {
+impl BassStyle {
     /// The velocity of a note on the sixteenth `step`.
     pub(super) fn velocity(&self, step: usize) -> Spread {
         if self.strong.contains(&(step % SIXTEENTHS_PER_BAR)) {
@@ -125,7 +125,7 @@ impl BassChances {
         rng: &mut NoiseStream,
         spans: &[Span],
         drums: &[Hit],
-        bass: &BassPart,
+        bass: &BassStyle,
         beat_s: f32,
     ) -> Vec<Note> {
         let kicks = kicks_by_step(drums, beat_s);
@@ -694,7 +694,7 @@ mod tests {
 
     #[test]
     fn a_bass_strikes_its_styles_sixteenths_harder() {
-        let part = BassPart {
+        let bass = BassStyle {
             lag: SLEEP.playing.bass.lag,
             strong: &[0, 8],
         };
@@ -704,7 +704,7 @@ mod tests {
             } else {
                 WEAK_VELOCITY
             };
-            assert_eq!(part.velocity(step), velocity, "16th {step}");
+            assert_eq!(bass.velocity(step), velocity, "16th {step}");
         }
     }
 

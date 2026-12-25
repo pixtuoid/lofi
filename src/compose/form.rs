@@ -517,9 +517,9 @@ pub(crate) enum LeadEntry {
     Body(usize),
 }
 
-/// What of a form is its style's own; the rest of the grammar is every
-/// style's.
-pub(crate) struct FormStyle {
+/// The chances a seed draws a song's form by that are its style's own; the rest
+/// of the grammar is every style's.
+pub(crate) struct FormChances {
     /// The body's phrases, each count with its weight.
     pub(crate) phrases: &'static [(usize, u32)],
     /// How an intro moves the music lanes, each way with its weight.
@@ -539,24 +539,24 @@ pub(crate) struct FormStyle {
 const HAND_P: f32 = 0.6;
 const HAND_KEPT_P: f32 = 0.5;
 
-/// Song seed `seed`'s form as `style` says, from its own stream. Every draw is
+/// Song seed `seed`'s form by `chances`, from its own stream. Every draw is
 /// made whether or not its branch applies, so a change to one row of the
 /// grammar moves no other row's draws.
-pub(crate) fn arrange(seed: u64, style: &FormStyle) -> Form {
+pub(crate) fn arrange(seed: u64, chances: &FormChances) -> Form {
     let mut rng = Stage::Form.stream(seed);
     let intro_bars = kind(rng.unit(), &INTRO_BARS);
-    let intro_edge = kind(rng.unit(), style.intro_edges);
+    let intro_edge = kind(rng.unit(), chances.intro_edges);
     let bass_entry = kind(rng.unit(), &BASS_ENTRIES);
-    let phrases = kind(rng.unit(), style.phrases);
-    let resting = kind(rng.unit(), style.rests);
+    let phrases = kind(rng.unit(), chances.phrases);
+    let resting = kind(rng.unit(), chances.rests);
     let whole = chance(&mut rng, WHOLE_REST_P);
     let dips = chance(&mut rng, DIP_P);
     let closing = kind(rng.unit(), &OUTRO_KINDS);
     let outro_bars = kind(rng.unit(), &OUTRO_BARS);
     let outro_edge = kind(rng.unit(), &OUTRO_EDGES);
     let bass_stays = chance(&mut rng, BASS_STAYS_P);
-    let lead_entry = kind(rng.unit(), style.lead_entries);
-    let lead_rests = chance(&mut rng, style.lead_rest_p);
+    let lead_entry = kind(rng.unit(), chances.lead_entries);
+    let lead_rests = chance(&mut rng, chances.lead_rest_p);
     let hands_off = chance(&mut rng, HAND_P);
     let hand_kept = chance(&mut rng, HAND_KEPT_P);
 
@@ -621,17 +621,18 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+    use crate::compose::tests::composer;
     use crate::compose::{assert_golden, band};
-    use crate::style::{SLEEP, STYLES};
+    use crate::style::drawn_styles;
 
     /// How many seeds the sweeps here take.
     const FORMS: u64 = 512;
 
     /// Every style's forms, each with what a failure calls it.
     fn forms() -> impl Iterator<Item = (String, Form)> {
-        STYLES.into_iter().flat_map(|style| {
+        drawn_styles().flat_map(|(style, writing)| {
             (0..FORMS).map(move |seed| {
-                let form = arrange(seed, &style.writing.form);
+                let form = arrange(seed, &writing.form);
                 (format!("{style:?} seed {seed}: {form}"), form)
             })
         })
@@ -879,7 +880,7 @@ mod tests {
     #[test]
     fn sleeps_lead_plays_wherever_its_keys_play() {
         for seed in 0..FORMS {
-            let form = arrange(seed, &SLEEP.writing.form);
+            let form = arrange(seed, &composer().writing.form);
             for bar in 0..form.bars() {
                 let plays = form.plays(bar);
                 assert_eq!(
@@ -935,8 +936,9 @@ mod tests {
     #[test]
     fn every_seed_arranges_the_form_it_did() {
         let mut words = Vec::new();
-        for (seed, style) in (0..64).flat_map(|seed| STYLES.map(|style| (seed, style))) {
-            let form = arrange(seed, &style.writing.form);
+        let drawn = (0..64).flat_map(|seed| drawn_styles().map(move |drawn| (seed, drawn)));
+        for (seed, (_, writing)) in drawn {
+            let form = arrange(seed, &writing.form);
             words.extend([form.intro(), form.body(), form.outro()].map(|n| n as u64));
             for p in &form.plays {
                 let bits = Lane::ALL.map(|lane| p.strikes(lane));

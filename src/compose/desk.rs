@@ -142,29 +142,28 @@ impl WrittenSong {
         self.pad_misvoiced(&mut found);
         self.lead_rubbed(&mut found);
         self.comp_over_the_lead(&mut found);
-        (self.undrawn().into_iter())
+        (self.unlike_its_style().into_iter())
             .chain(self.unplayed())
             .chain(found.lines())
             .chain(self.marked_through())
             .collect()
     }
 
-    /// The header's tempo, 8th swing and drums' numbers outside what a seed draws
-    /// in the style, as a slipped digit is. No style draws a 16th swing, so none is
-    /// held to a range.
-    pub(super) fn undrawn(&self) -> Vec<String> {
-        let (writing, touch) = (&self.style.writing, &self.touch);
-        let mut undrawn = Vec::new();
+    /// The header's tempo, 8th swing and drums' numbers outside what its style
+    /// plays, as a slipped digit is. No style gives a 16th swing a range.
+    pub(super) fn unlike_its_style(&self) -> Vec<String> {
+        let (playing, touch) = (&self.style.playing, &self.touch);
+        let mut unlike = Vec::new();
         let mut hold = |word: &str, said: f32, spread: Spread, per: f32| {
             let said = to_a_tenth(said * per);
             let [low, high] = [spread.base, spread.hi()].map(|end| (end * per).round());
             if !(low..=high).contains(&said) {
-                undrawn.push(format!(
-                    "{word}: {said} is not from {low} to {high}, what its style draws"
+                unlike.push(format!(
+                    "{word}: {said} is not from {low} to {high}, what its style plays"
                 ));
             }
         };
-        hold("tempo", self.bpm, writing.bpm, 1.0);
+        hold("tempo", self.bpm, playing.bpm, 1.0);
         if let Swing::Eighths(first) = touch.swing {
             hold("swing", first, SWUNG, HUNDREDTHS);
         }
@@ -173,16 +172,16 @@ impl WrittenSong {
             hold(word, level, HAT_OVER_SNARE, HUNDREDTHS);
         }
         hold("kick-late", touch.kick_lag, KICK_LAG, MS_PER_S);
-        let factors = self.kit.factors().into_iter().zip(writing.kit.factors());
+        let factors = self.kit.factors().into_iter().zip(playing.kit.factors());
         for (word, (factor, spread)) in kit_words().zip(factors) {
             hold(&word, factor, spread, HUNDREDTHS);
         }
-        undrawn
+        unlike
     }
 
     /// Whether the header names a second comp.
     pub(super) fn has_second_comp(&self) -> bool {
-        let [first, second] = self.comp_parts.map(|part| part.instrument);
+        let [first, second] = self.comp_styles.map(|comp| comp.instrument);
         second != first
     }
 
@@ -488,8 +487,8 @@ impl WrittenSong {
         let part_holds_s = match part {
             WrittenPart::Pad => return self.pad(),
             WrittenPart::Lead => Some(self.style.playing.lead.dur),
-            WrittenPart::Comp => self.comp_parts[0].dur,
-            WrittenPart::Comp2 => self.comp_parts[1].dur,
+            WrittenPart::Comp => self.comp_styles[0].dur,
+            WrittenPart::Comp2 => self.comp_styles[1].dur,
             WrittenPart::Bass => None,
             WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
                 return Vec::new();
@@ -645,12 +644,12 @@ mod tests {
                 (
                     WrittenPart::Comp,
                     &score.comps[0].notes,
-                    song.comp_parts[0].dur,
+                    song.comp_styles[0].dur,
                 ),
                 (
                     WrittenPart::Comp2,
                     &score.comps[1].notes,
-                    song.comp_parts[1].dur,
+                    song.comp_styles[1].dur,
                 ),
                 (WrittenPart::Bass, &score.bass, None),
             ];
@@ -759,37 +758,37 @@ mod tests {
     }
 
     #[test]
-    fn a_number_outside_the_range_its_style_draws_from_is_a_fault() {
+    fn a_number_outside_what_its_style_plays_is_a_fault() {
         for (from, to, faults) in [
             ("tempo 80", "tempo 62", ""),
             (
                 "tempo 80",
                 "tempo 61",
-                "tempo: 61 is not from 62 to 85, what its style draws",
+                "tempo: 61 is not from 62 to 85, what its style plays",
             ),
             ("8th 55", "none", ""),
             ("8th 55", "8th 64", ""),
             (
                 "8th 55",
                 "8th 64.1",
-                "swing: 64.1 is not from 52 to 64, what its style draws",
+                "swing: 64.1 is not from 52 to 64, what its style plays",
             ),
             ("8th 55", "16th 66", ""),
             (
                 "hats 80 40",
                 "hats 89 23",
-                "hats on the beats: 89 is not from 24 to 88, what its style draws; \
-                 hats on the off-eighths: 23 is not from 24 to 88, what its style draws",
+                "hats on the beats: 89 is not from 24 to 88, what its style plays; \
+                 hats on the off-eighths: 23 is not from 24 to 88, what its style plays",
             ),
             (
                 "kick-late 5",
                 "kick-late 14",
-                "kick-late: 14 is not from 0 to 13, what its style draws",
+                "kick-late: 14 is not from 0 to 13, what its style plays",
             ),
             (
                 "hat 120 95",
                 "hat 120 950",
-                "kit's hat BAND: 950 is not from 84 to 165, what its style draws",
+                "kit's hat BAND: 950 is not from 84 to 165, what its style plays",
             ),
         ] {
             assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to:?}");

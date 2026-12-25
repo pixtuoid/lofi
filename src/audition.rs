@@ -53,9 +53,24 @@ pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Faul
 /// The song `seed` draws in the style `controls` play, as its writer is given
 /// it: a file [`read_song`] reads, its notes yet to be written. It is the first
 /// of `seed`'s run where the style's songs are composed, and in the key it is
-/// drawn in, or moved whole onto `tonic`.
-pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> String {
-    crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
+/// drawn in, or moved whole onto `tonic`. `None` in a style no seed draws a song
+/// of.
+pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<String> {
+    let style = song_style(controls);
+    let (writing, seed) = (style.writing()?, song_seed(seed, 0));
+    Some(crate::compose::draft::draft(
+        writing,
+        &style.playing,
+        seed,
+        tonic,
+    ))
+}
+
+/// The slowest and the fastest a song of the style `controls` play goes, in
+/// whole beats per minute.
+pub fn tempi(controls: Controls) -> [f32; 2] {
+    let bpm = song_style(controls).playing.bpm;
+    [bpm.base, bpm.hi()].map(f32::round)
 }
 
 /// A performance of `run`, from its first song.
@@ -278,7 +293,8 @@ mod tests {
     fn a_composed_styles_draft_is_the_first_song_of_its_seeds_run() {
         let controls = Controls::default().with_daylight(0.0);
         for seed in 0..8 {
-            let song = read_song(&draft(seed, controls, None), controls).expect("a draft reads");
+            let draft = draft(seed, controls, None).expect("a composed style's seeds draw");
+            let song = read_song(&draft, controls).expect("a draft reads");
             let (score, form) = (song_score(seed, 0, controls), song_form(seed, 0, controls));
             let drafted = song.strike(0);
             assert_eq!(drafted.bpm, score.bpm, "{seed}");

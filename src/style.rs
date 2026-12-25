@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    BassChances, BassPart, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
-    HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
-    PHRASE_BARS, Playing, Spread, Writing,
+    BassChances, BassStyle, CompStyle, Composer, Degree, DrumStyle, Edge, FormChances,
+    GrooveChances, HarmonyChances, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry,
+    LeadStyle, PHRASE_BARS, Playing, Spread, Writing,
 };
 use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
@@ -24,17 +24,30 @@ pub(crate) struct Style {
     pub(crate) name: &'static str,
     pub(crate) songs: Songs,
     pub(crate) playing: Playing,
-    pub(crate) writing: Writing,
     pub(crate) sound: Sound,
 }
 
 /// Where a style's songs come from, one or the other, so that no song is mixed
 /// from both.
 pub(crate) enum Songs {
-    /// Files, each a whole song.
-    Written(&'static [SongFile]),
+    Written {
+        /// Files, each a whole song.
+        library: &'static [SongFile],
+        /// What a seed draws its writer's draft by, in a style that has drafts.
+        draft: Option<Writing>,
+    },
     /// A seed, by these chances.
     Composed(Composer),
+}
+
+impl Style {
+    /// What a seed draws a song or a draft of the style by, where one does.
+    pub(crate) fn writing(&self) -> Option<&Writing> {
+        match &self.songs {
+            Songs::Written { draft, .. } => draft.as_ref(),
+            Songs::Composed(composer) => Some(&composer.writing),
+        }
+    }
 }
 
 impl PartialEq for Style {
@@ -52,6 +65,12 @@ impl fmt::Debug for Style {
 /// Every style, which the tests sweep.
 #[cfg(test)]
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
+
+/// Those a seed draws songs or drafts in, and what it draws them by.
+#[cfg(test)]
+pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static Writing)> {
+    (STYLES.into_iter()).filter_map(|style| Some((style, style.writing()?)))
+}
 
 /// The bass's lane by day, which the night's darkens.
 const BASS: Recipe = Recipe {
@@ -95,7 +114,78 @@ const HIPHOP_COMP: Spread = Spread {
 
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
-    songs: Songs::Written(songs::HIPHOP),
+    songs: Songs::Written {
+        library: songs::HIPHOP,
+        draft: Some(Writing {
+            leads: &[
+                (Instrument::Pluck, 35),
+                (Instrument::Kalimba, 25),
+                (Instrument::EpVel, 40),
+            ],
+            // each instrument's mean share of its playlist's typical tracks'
+            // melodic stems, the EP's that of the stem Logic Pro's split puts it
+            // in (the PR that added the guitar holds their stems' split)
+            comps: &[
+                (Instrument::EpVel, 29),
+                (Instrument::Guitar, 39),
+                (Instrument::Piano, 32),
+            ],
+            harmony: HarmonyChances {
+                major_share: 0.8,
+                split_share: 0.4,
+                triad_p: |degree| match degree {
+                    Degree::C => 0.72,
+                    Degree::Dm => 0.20,
+                    Degree::Em => 0.47,
+                    Degree::F => 0.29,
+                    Degree::G => 0.74,
+                    Degree::Am => 0.42,
+                },
+            },
+            drums: GrooveChances {
+                half_time_p: 0.1,
+                kick_p: [
+                    1.0, 0.02, 0.10, 0.08, 0.01, 0.01, 0.15, 0.08, 0.16, 0.09, 0.61, 0.04, 0.02,
+                    0.03, 0.03, 0.11,
+                ],
+                hat_figures: &[
+                    (HatFigure::Quarters, 11),
+                    (HatFigure::OffEighths, 4),
+                    (HatFigure::Eighths, 64),
+                    (HatFigure::Sixteenths, 21),
+                ],
+                swung_p: 0.49,
+                open_hat_p: 0.17,
+            },
+            form: FormChances {
+                // its playlist's tracks, counted (LOFI-BIBLE R11)
+                phrases: &[(3, 17), (4, 28), (5, 34), (6, 29)],
+                intro_edges: &[(None, 67), (Some(Edge::Fade), 27), (Some(Edge::Filter), 10)],
+                // but the 4 tracks whose kit and bass rest at different times
+                rests: &[
+                    (&[Layer::Drums, Layer::Bass], 38),
+                    (&[Layer::Bass], 21),
+                    (&[Layer::Drums], 12),
+                    (&[], 33),
+                ],
+                // an intro may open on a "melodic fragment" (Fields-Meyer 2025,
+                // p.140), practitioners bring in "one element at a time for four
+                // or eight bar phrases"
+                // (<https://www.native-instruments.com/blogs/blog/lo-fi-hip-hop-beats>),
+                // and LOFI-BIBLE R11's lead stems enter on a phrase's line, most
+                // often a phrase after the beat (opinion)
+                lead_entries: &[
+                    (LeadEntry::Intro, 1),
+                    (LeadEntry::Body(0), 1),
+                    (LeadEntry::Body(PHRASE_BARS / 2), 1),
+                    (LeadEntry::Body(PHRASE_BARS), 2),
+                ],
+                // most of LOFI-BIBLE R11's lead stems play less of the body than a
+                // late entry alone leaves, so most songs rest it too (opinion)
+                lead_rest_p: 0.75,
+            },
+        }),
+    },
     playing: Playing {
         lead: LeadStyle {
             // F4 to D6 (opinion, the song writers')
@@ -106,87 +196,42 @@ pub(crate) static HIPHOP: Style = Style {
                 span: 0.10,
             },
             dur: 2.0,
-            instruments: &[
-                (Instrument::Pluck, 35),
-                (Instrument::Kalimba, 25),
-                (Instrument::EpVel, 40),
-            ],
+            instruments: &[Instrument::Pluck, Instrument::Kalimba, Instrument::EpVel],
         },
-        // each instrument's mean share of its playlist's typical tracks'
-        // melodic stems, the EP's that of the stem Logic Pro's split puts it
-        // in (the PR that added the guitar holds their stems' split)
         comp: &[
-            (
-                CompPart {
-                    instrument: Instrument::EpVel,
-                    velocity: HIPHOP_COMP,
-                    dur: Some(0.9),
-                },
-                29,
-            ),
-            (
-                CompPart {
-                    instrument: Instrument::Guitar,
-                    velocity: HIPHOP_COMP,
-                    dur: None,
-                },
-                39,
-            ),
-            (
-                CompPart {
-                    instrument: Instrument::Piano,
-                    velocity: HIPHOP_COMP,
-                    dur: None,
-                },
-                32,
-            ),
+            CompStyle {
+                instrument: Instrument::EpVel,
+                velocity: HIPHOP_COMP,
+                dur: Some(0.9),
+            },
+            CompStyle {
+                instrument: Instrument::Guitar,
+                velocity: HIPHOP_COMP,
+                dur: None,
+            },
+            CompStyle {
+                instrument: Instrument::Piano,
+                velocity: HIPHOP_COMP,
+                dur: None,
+            },
+            CompStyle {
+                instrument: Instrument::Nylon,
+                velocity: HIPHOP_COMP,
+                dur: None,
+            },
         ],
-        written_comp: &[CompPart {
-            instrument: Instrument::Nylon,
-            velocity: HIPHOP_COMP,
-            dur: None,
-        }],
         comp_answer_gain: COMP_ANSWER_GAIN,
-        drums: DrumPart {
+        drums: DrumStyle {
             kick_swings: true,
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
         },
-        bass: BassPart {
+        bass: BassStyle {
             lag: Spread::between(0.035, 0.05),
             strong: DOWNBEAT,
         },
-    },
-    writing: Writing {
-        harmony: HarmonyStyle {
-            major_share: 0.8,
-            split_share: 0.4,
-            triad_p: |degree| match degree {
-                Degree::C => 0.72,
-                Degree::Dm => 0.20,
-                Degree::Em => 0.47,
-                Degree::F => 0.29,
-                Degree::G => 0.74,
-                Degree::Am => 0.42,
-            },
-        },
         bpm: Spread::between(62.0, 85.0),
-        drums: GrooveChances {
-            half_time_p: 0.1,
-            kick_p: [
-                1.0, 0.02, 0.10, 0.08, 0.01, 0.01, 0.15, 0.08, 0.16, 0.09, 0.61, 0.04, 0.02, 0.03,
-                0.03, 0.11,
-            ],
-            hat_figures: &[
-                (HatFigure::Quarters, 11),
-                (HatFigure::OffEighths, 4),
-                (HatFigure::Eighths, 64),
-                (HatFigure::Sixteenths, 21),
-            ],
-            swung_p: 0.49,
-            open_hat_p: 0.17,
-        },
         // each span ends where our kit, read as its playlist's tracks are,
         // reads their P25 and P75 (the PR that set the spans holds the
         // measures), but for the hats' band, whose highest draw keeps its
@@ -198,33 +243,6 @@ pub(crate) static HIPHOP: Style = Style {
             snare_band: Spread::between(0.73, 1.1),
             hat_fall: Spread::between(0.95, 1.71),
             hat_band: Spread::between(0.84, 1.65),
-        },
-        form: FormStyle {
-            // its playlist's tracks, counted (LOFI-BIBLE R11)
-            phrases: &[(3, 17), (4, 28), (5, 34), (6, 29)],
-            intro_edges: &[(None, 67), (Some(Edge::Fade), 27), (Some(Edge::Filter), 10)],
-            // but the 4 tracks whose kit and bass rest at different times
-            rests: &[
-                (&[Layer::Drums, Layer::Bass], 38),
-                (&[Layer::Bass], 21),
-                (&[Layer::Drums], 12),
-                (&[], 33),
-            ],
-            // an intro may open on a "melodic fragment" (Fields-Meyer 2025,
-            // p.140), practitioners bring in "one element at a time for four
-            // or eight bar phrases"
-            // (<https://www.native-instruments.com/blogs/blog/lo-fi-hip-hop-beats>),
-            // and LOFI-BIBLE R11's lead stems enter on a phrase's line, most
-            // often a phrase after the beat (opinion)
-            lead_entries: &[
-                (LeadEntry::Intro, 1),
-                (LeadEntry::Body(0), 1),
-                (LeadEntry::Body(PHRASE_BARS / 2), 1),
-                (LeadEntry::Body(PHRASE_BARS), 2),
-            ],
-            // most of LOFI-BIBLE R11's lead stems play less of the body than a
-            // late entry alone leaves, so most songs rest it too (opinion)
-            lead_rest_p: 0.75,
         },
     },
     sound: Sound {
@@ -274,6 +292,49 @@ pub(crate) static HIPHOP: Style = Style {
 pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     songs: Songs::Composed(Composer {
+        writing: Writing {
+            leads: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
+            comps: &[(Instrument::EpVel, 1)],
+            harmony: HarmonyChances {
+                major_share: 0.42,
+                split_share: 0.2,
+                // the reader misses too many of its playlist's 7ths to give a
+                // share (LOFI-BIBLE R1)
+                triad_p: |_| 0.0,
+            },
+            drums: GrooveChances {
+                half_time_p: 0.15,
+                kick_p: [
+                    1.0, 0.0, 0.06, 0.08, 0.0, 0.0, 0.15, 0.01, 0.06, 0.0, 0.53, 0.02, 0.0, 0.06,
+                    0.10, 0.10,
+                ],
+                hat_figures: &[
+                    (HatFigure::Quarters, 24),
+                    (HatFigure::OffEighths, 8),
+                    (HatFigure::Eighths, 62),
+                    (HatFigure::Sixteenths, 6),
+                ],
+                swung_p: 0.78,
+                open_hat_p: 0.0,
+            },
+            form: FormChances {
+                // its playlist's tracks, counted (LOFI-BIBLE R11)
+                phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],
+                intro_edges: &[(None, 17), (Some(Edge::Fade), 26), (Some(Edge::Filter), 3)],
+                // but the 2 tracks whose kit and bass rest at different times
+                rests: &[
+                    (&[Layer::Drums, Layer::Bass], 23),
+                    (&[Layer::Drums], 5),
+                    (&[], 18),
+                ],
+                // the lead plays wherever its keys play: the lead-stem read behind
+                // hiphop's can't read this playlist's (LOFI-BIBLE R11), and the
+                // judge scores this lead ahead of one with hiphop's lead entries
+                // and lead rests (the PR that set these two holds the run)
+                lead_entries: &[(LeadEntry::Intro, 1)],
+                lead_rest_p: 0.0,
+            },
+        },
         lead: LeadChances {
             rest_p: 0.25,
             // under LOFI-BIBLE R10, the sleepy register, but over the comp's
@@ -298,57 +359,29 @@ pub(crate) static SLEEP: Style = Style {
                 span: 0.12,
             },
             dur: 2.2,
-            instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
+            instruments: &[Instrument::Vibraphone, Instrument::EpVel],
         },
-        comp: &[(
-            CompPart {
-                instrument: Instrument::EpVel,
-                velocity: Spread {
-                    base: 0.35,
-                    span: 0.25,
-                },
-                dur: Some(1.1),
+        comp: &[CompStyle {
+            instrument: Instrument::EpVel,
+            velocity: Spread {
+                base: 0.35,
+                span: 0.25,
             },
-            1,
-        )],
-        written_comp: &[],
+            dur: Some(1.1),
+        }],
         comp_answer_gain: COMP_ANSWER_GAIN,
-        drums: DrumPart {
+        drums: DrumStyle {
             kick_swings: false,
             // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
             downbeat_gain: 0.5,
             kick_gain: 0.38,
             snare_gain: 0.43,
         },
-        bass: BassPart {
+        bass: BassStyle {
             lag: Spread::between(0.05, 0.07),
             strong: DOWNBEAT,
         },
-    },
-    writing: Writing {
-        harmony: HarmonyStyle {
-            major_share: 0.42,
-            split_share: 0.2,
-            // the reader misses too many of its playlist's 7ths to give a
-            // share (LOFI-BIBLE R1)
-            triad_p: |_| 0.0,
-        },
         bpm: Spread::between(73.0, 77.0),
-        drums: GrooveChances {
-            half_time_p: 0.15,
-            kick_p: [
-                1.0, 0.0, 0.06, 0.08, 0.0, 0.0, 0.15, 0.01, 0.06, 0.0, 0.53, 0.02, 0.0, 0.06, 0.10,
-                0.10,
-            ],
-            hat_figures: &[
-                (HatFigure::Quarters, 24),
-                (HatFigure::OffEighths, 8),
-                (HatFigure::Eighths, 62),
-                (HatFigure::Sixteenths, 6),
-            ],
-            swung_p: 0.78,
-            open_hat_p: 0.0,
-        },
         // set as hiphop's are
         kit: Kit {
             kick_fall: Spread::between(1.3, 1.61),
@@ -356,23 +389,6 @@ pub(crate) static SLEEP: Style = Style {
             snare_band: Spread::between(0.76, 1.18),
             hat_fall: Spread::between(0.76, 1.52),
             hat_band: Spread::between(0.82, 1.65),
-        },
-        form: FormStyle {
-            // its playlist's tracks, counted (LOFI-BIBLE R11)
-            phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],
-            intro_edges: &[(None, 17), (Some(Edge::Fade), 26), (Some(Edge::Filter), 3)],
-            // but the 2 tracks whose kit and bass rest at different times
-            rests: &[
-                (&[Layer::Drums, Layer::Bass], 23),
-                (&[Layer::Drums], 5),
-                (&[], 18),
-            ],
-            // the lead plays wherever its keys play: the lead-stem read behind
-            // hiphop's can't read this playlist's (LOFI-BIBLE R11), and the
-            // judge scores this lead ahead of one with hiphop's lead entries
-            // and lead rests (the PR that set these two holds the run)
-            lead_entries: &[(LeadEntry::Intro, 1)],
-            lead_rest_p: 0.0,
         },
     },
     sound: Sound {

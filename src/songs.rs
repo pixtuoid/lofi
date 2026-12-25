@@ -64,7 +64,7 @@ mod tests {
     /// Each style that plays written songs, with its list.
     fn listed() -> impl Iterator<Item = (&'static Style, &'static [SongFile])> {
         STYLES.into_iter().filter_map(|style| match style.songs {
-            Songs::Written(songs) => Some((style, songs)),
+            Songs::Written { library, .. } => Some((style, library)),
             Songs::Composed(_) => None,
         })
     }
