@@ -33,8 +33,8 @@ One song's task is a seed's draft, a row of [rows.md](styles/rows.md), and how f
    - lead instrument more than half the batch has already;
    - lead another song of the style has within 1 bpm of its tempo: voters called such pairs one song. `grep -l '^style STYLE' src/songs/*.txt | xargs grep -E '^(key|tempo|(lead|comp) [a-z])'` shows what there is.
 
-   Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp.
-2. **The row**: how the tune opens, how high it sits and where it peaks, and where the comp strikes. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar (opinion). The task holds the row under its columns' names, with all that page says above its rows. The pull request that adds the song takes the row out, so that no two songs are asked for the same.
+   Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp. No draft deals a comp of the style's `written_comp` (`src/style.rs`), hiphop's nylon guitar: put its name in the `comp` line yourself, in about one song of nine (opinion).
+2. **The row**: how the tune opens, how high it sits and where it peaks, and where the comp strikes. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar (opinion). The task holds the row under its columns' names, with all that page says above its rows.
 3. **How far it leaves home**: its B section, or none ([LOFI-BIBLE](../procedural-lofi/reference/LOFI-BIBLE.md)'s R11). Every song that goes away in one place for one length is a habit too, so deal it. Of four songs one goes far, two a little and one stays (opinion):
 
    | | |
@@ -73,13 +73,13 @@ Name the file by its `// name` line, in lower case with hyphens, and drop that l
 
 ### 6. Add
 
-The file goes to `src/songs` and its name into the list. `just test` reads every file. The pull request's body gives, for each song, its votes, what any voter called it the same as, and what the look at its tune answered.
+The file goes to `src/songs`, its name into the list, and its row out of [rows.md](styles/rows.md), so that no two songs are asked for the same. `just test` reads every file. The pull request's body gives, for each song, its votes, what any voter called it the same as, and what the look at its tune answered.
 
 A new song changes what the engine plays, so the pull request also waits for the judge's verdict (`AGENTS.md`, "Changing the sound"), which only the owner's Mac gives.
 
-Songs go in a pull request with nothing else in it, but for a number `just test` fails on once they are in. A few of the engine's numbers are read off a style's median song, which new songs move. `lofi_measure --pins`, run as DESK is, prints them as they read now: set the one the failing test names, run `just test` again, and say in the body what moved. It goes in with the songs: it can't be read before them, and without it main fails.
+Nothing else the engine plays changes in a pull request of songs, but for a number of the mix that a test then fails on and names `lofi_measure --pins` for. Such a number is read over the library's songs, so new ones move it. Run that command as DESK is, set the number to what it prints, and run `just test` again. The body says what moved, and in which styles: the plate's sends are every style's. The number goes in with the songs, since it can't be read before them and `just test` fails without it. One whose test passes stays, whatever `--pins` prints.
 
-A song that needs a new voice, or that sounds right only at another level, waits for that change's own.
+A song that needs a new voice, or that sounds right only at another level, waits for that change's own pull request.
 
 ## What needs the owner's Mac
 
