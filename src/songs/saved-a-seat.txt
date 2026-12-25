@@ -1,9 +1,8 @@
-// The tune gets to a note of the next chord first and waits on it;
-// when the chord sits down, the note hangs on or is struck again.
-// The comp climbs, short then long, while the chords walk down.
-// The turn is the other way about: the chords walk up and are there first, and the tune,
-// the keys' now, comes late to every one. Its last note is early again, and home sits down by it.
+// The tune gets to a note of the next chord first and waits on it. The B section is the
+// other way about: the chords are there first, and the tune, the comp's now, comes late
+// to them.
 
+style hiphop
 key E major
 tempo 71
 swing 8th 56.5
@@ -24,7 +23,7 @@ pad 5-6 = 1
 pad 7: 0 F#m7 C#3 F#3 A3 E4
 pad 8-10 = 4
 pad 11-32 = 3
-// the turn
+// B section
 pad 33: 0 Fmaj7 E3 A3 C4
 pad 34: 0 Em7 E3 G3 B3
 pad 35: 0 Am7 E3 G3 C4
@@ -54,7 +53,6 @@ snare 32: 4
 snare 41-56 = 9
 kick 9: 0 9 10
 kick 10-32 = 9
-// the kick keeps the time
 kick 33: 0 8
 kick 34-40 = 33
 
@@ -81,20 +79,18 @@ lead 44: 0-:6 G#5
 lead 45: 8:3 C#6 | 11+:7 B5
 lead 46: 2:4 G#5 | 6-:4 F#5 | 10:6 C#5
 lead 47: 0-:6 C#5 | 6:4 B4 | 10-:9 G#4
-
-// the second tune, kept for here
 lead 49: 0:6 F#5 | 6-:4 C#5 | 10-:6 D#5
 lead 50: 0-:6 D#5 | 6:9 F#5
 lead 51: 0+:6 A5 | 6-:4 F#5 | 10:9 G#5
-
 lead 53: 8-:3 A5 | 11+:7 G#5
 lead 54: 2:4 F#5 | 6-:4 D#5 | 10:6 C#5
 lead 55: 0-:6 C#5 | 6:4 D#5 | 10-:9 B4
+// outro
 lead 57: 8-:3 A5 | 11:7 G#5
 lead 58: 2-:4 F#5 | 6-:4 D#5 | 10:6 C#5
 lead 59: 0-:6 C#5 | 6:9 D#5
 lead 60: 0:14 E5
-// intro: the roots are the comp's own here, and the tune is hinted an octave down
+// intro
 comp 1: 0-:7 A2 E3 C#4 | 8--:3 A4 | 11-:7 G#4
 comp 2: 0--:9 G#2 D#3 B3 | 10--:6 C#4
 comp 3: 0-:9 F#2 C#3 A3 C#4 | 10--:6 E4
@@ -104,7 +100,6 @@ comp 6: 0--:9 G#2 D#3 B3 | 2-:4 F#4 | 6-:4 D#4 | 10-:6 C#4
 comp 7: 0-:9 F#2 C#3 A3 C#4 | 10-:6 E4
 comp 8: 0-:7 E2 B2 G#3 E4 | 8-:2 B3 | 10-:2 C#4 | 12:4 E4
 
-// the climb, a little sooner each bar
 comp 9: 0:8 C#4 E4 G#4 | 10-:2 A3 | 12-:4 B3
 comp 10: 0:6 B3 D#4 F#4 | 8-:2 B3 | 10-:6 C#4
 comp 11: 0:5 A3 C#4 E4 | 6-:2 C#4 | 8:7 E4
@@ -124,7 +119,6 @@ comp 22: 0-:6 B3 D#4 F#4
 comp 23: 0-:5 A3 C#4 E4
 comp 24: 0-:5 G#3 B3 E4 | 6-:2 B3 | 8-:7 C#4
 
-// the rest: the comp has the first half of the tune, the lead only its waiting
 comp 25: 0-:7 E3 C#4 E4 | 8-:3 A4 | 11:7 G#4
 comp 26: 0--:9 G#3 B3 | 2:4 F#4 | 6-:4 D#4
 comp 27: 0-:6 A3 C#4 E4
@@ -135,7 +129,7 @@ comp 31: 0-:6 A3 C#4 E4
 
 comp 32: 0--:6 G#3 B3 E4 | 8-:2 B3 | 10-:2 C#4 | 12:8 E4
 
-// the turn
+// B section
 comp 33: 0--:14 F2 C3 | 4:6 E4 | 10-:2 G4 | 12:8 A4
 comp 34: 0--:14 G2 D3 | 4:8 G4 | 12-:8 D4
 comp 35: 0--:14 A2 E3 | 4:6 C4 | 10--:2 D4 | 12-:8 E4
@@ -145,16 +139,15 @@ comp 38: 0--:14 E2 B2 G3 | 4:8 G4 | 12-:8 E4
 comp 39: 0--:14 F2 C3 A3 | 4-:8 C4 | 12:8 D4
 comp 40: 0--:12 G2 D3 B3 | 10:14 E4
 
+// home
 comp 41: 0-:8 E3 A3 C#4
 comp 42: 0-:8 B3 D#4 G#4 | 8-:7 D#4
-
 comp 43: 0-:8 A3 C#4
 comp 44: 0-:4 G#3 B3 E4 | 6-:2 G#4 | 8-:2 F#4 | 10-:6 E4
 comp 45: 0:8 E3 B3 C#4 E4
 comp 46: 0-:6 B3 D#4 F#4 | 12--:4 C#4
 comp 47: 0-:6 A3 C#4 E4
 comp 48: 0-:6 G#3 B3 E4 | 8-:2 B3 | 10-:2 C#4 | 12:4 E4
-
 comp 49: 0:8 C#4 E4 | 12-:2 A3 | 14-:2 B3
 comp 50: 0-:8 B3 D#4 F#4 | 12-:2 B3 | 14-:2 C#4
 comp 51: 0-:8 A3 C#4 E4 | 12-:2 C#4 | 14-:2 E4
@@ -164,10 +157,12 @@ comp 54: 0-:8 B3 D#4 G#4 | 8-:7 D#4
 comp 55: 0-:9 A3 C#4
 comp 56: 0-:5 G#3 B3 E4 | 6-:2 B3 | 8--:7 C#4
 
+// outro
 comp 57: 0-:9 A2 E3 C#4
 comp 58: 0--:9 G#2 D#3 B3
 comp 59: 0--:9 F#2 C#3 A3 | 12--:4 B3
 comp 60: 0-:15 E2 B2 G#3 B3 | 4--:2 E4 | 6--:9 G#4
+
 bass 9: 0 A1 | 10- A1
 bass 10: 0 G#1 | 10- D#2
 bass 11: 0 F#1 | 10- C#2

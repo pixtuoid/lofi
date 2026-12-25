@@ -8,7 +8,7 @@ use super::song::WrittenSong;
 use super::song::tests::SONG;
 use super::*;
 use crate::score;
-use crate::style::{ALL_SWING, HIPHOP, SLEEP, STYLES, Songs, drawn_styles};
+use crate::style::{ALL_SWING, SLEEP, STYLES, Songs, drawn_styles};
 
 pub(super) const SWEEP: u64 = 64;
 
@@ -36,10 +36,10 @@ pub(super) fn songs() -> impl Iterator<Item = (u64, Score, Harmony)> {
     })
 }
 
-/// What each of the sweep's seeds draws of each style's song.
+/// What each of the sweep's seeds draws of a song, in each style one draws in.
 pub(super) fn drawn() -> impl Iterator<Item = (&'static Style, u64, Drawn)> {
-    drawn_styles().flat_map(|(style, writing)| {
-        (0..SWEEP).map(move |seed| (style, seed, Drawn::of(writing, &style.playing, seed)))
+    drawn_styles().flat_map(|(style, chances)| {
+        (0..SWEEP).map(move |seed| (style, seed, Drawn::of(chances, &style.playing, seed)))
     })
 }
 
@@ -82,9 +82,9 @@ fn a_seed_draws_its_tempo_inside_its_styles_spread() {
 /// tracks each sound a kit of their own.
 #[test]
 fn a_seed_draws_its_kit_inside_its_styles_spread() {
-    for (style, writing) in drawn_styles() {
+    for (style, chances) in drawn_styles() {
         let kits: Vec<Kit> = (0..SWEEP)
-            .map(|seed| Drawn::of(writing, &style.playing, seed).kit)
+            .map(|seed| Drawn::of(chances, &style.playing, seed).kit)
             .collect();
         let spread = style.playing.kit;
         for kit in &kits {
@@ -133,7 +133,7 @@ fn each_instrument_shows_under_a_name_of_its_own() {
 #[test]
 fn a_score_names_its_second_comp_where_another_instrument_plays_it() {
     let named = |text: &str| {
-        let song = WrittenSong::read(&HIPHOP, text).expect("a song");
+        let song = WrittenSong::read(text).expect("a song");
         song.strike(0).second_comp_instrument_name()
     };
     assert_eq!(named(SONG), Some("piano"));
@@ -153,17 +153,36 @@ fn assert_drawn_at(what: &str, n: usize, p: f64) {
     );
 }
 
+/// An instrument the band lacks would play unheard by the tests of voices, lanes
+/// and recipes, which sweep the band's.
+#[test]
+fn a_seed_draws_no_instrument_its_style_doesnt_play() {
+    for (style, chances) in drawn_styles() {
+        let playing = &style.playing;
+        for (lead, _) in chances.lead_instruments {
+            assert!(
+                playing.lead.instruments.contains(lead),
+                "{style:?}'s lead on {lead:?}"
+            );
+        }
+        for (comp, _) in chances.comp_instruments {
+            let mut band = playing.comp.iter().map(|comp| comp.instrument);
+            assert!(band.any(|on| on == *comp), "{style:?}'s comp on {comp:?}");
+        }
+    }
+}
+
 /// Each instrument in the pool of a style's lead or comp is drawn for its
 /// weight's share of the songs seeds draw, and such a song's second comp
 /// instrument is another of its pool's, each drawn its weight's share of the
 /// rest, or, where the pool holds one, that one again.
 #[test]
 fn every_instrument_draws_its_pools_weight() {
-    for (style, writing) in drawn_styles() {
+    for (style, chances) in drawn_styles() {
         let songs: Vec<Drawn> = (0..SHARE_SEEDS)
-            .map(|seed| Drawn::of(writing, &style.playing, seed))
+            .map(|seed| Drawn::of(chances, &style.playing, seed))
             .collect();
-        let (leads, comps) = (writing.leads, writing.comps);
+        let (leads, comps) = (chances.lead_instruments, chances.comp_instruments);
         let share = |weight: u32, of: u32| f64::from(weight) / f64::from(of);
         let total = |pool: &[(Instrument, u32)]| pool.iter().map(|&(_, weight)| weight).sum();
         for &(instrument, weight) in leads {
@@ -537,7 +556,7 @@ fn a_composed_comp_and_bass_swing_with_the_song_where_its_style_says() {
     let playing = &SLEEP.playing;
     let (mut comps, mut basses) = (0, 0);
     for seed in 0..SWEEP {
-        let (groove, _) = composer().writing.drums.groove(seed);
+        let (groove, _) = composer().song.drums.groove(seed);
         let swing = groove.touch.swing;
         let [own, songs] = [&SLEEP, &ALL_SWING].map(|style| composed(style, composer(), seed).0);
         // how many notes of a part that keeps `kept` the song's swing moves

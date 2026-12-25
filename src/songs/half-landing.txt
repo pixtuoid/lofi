@@ -1,9 +1,8 @@
-// One long Eb waits in the middle of the bar like the landing between two flights of stairs:
-// the tune comes down from it, each fall coming to rest one step higher (Ab, Bb, C, Db).
-// Then the piano takes the stairs from the bar's first beat, down a flight and up the next,
-// through an A natural that the loop doesn't have. Home, the tune goes both ways in one breath, and the A
-// has come along.
+// One long Eb waits in the middle of the bar like the landing between two flights of
+// stairs, and the tune comes down from it. In the B section the piano takes the stairs
+// from the bar's first beat, down a flight and up the next.
 
+style hiphop
 key Db major
 tempo 76
 swing none
@@ -16,13 +15,11 @@ intro 8 filter
 outro 8 fade
 bars 56
 
-// ---- the pad: every voice stays or moves a step, but into the song's top and out of it
 pad 1: 0 Dbmaj7 Db3 F3 Ab3 C4
 pad 2 = 1
 pad 3: 0 Gb Db3 Gb3 Bb3 Db4
 pad 4 = 3
 pad 5-32 = 1
-// the top voice makes room for the piano
 pad 33: 0 F7 C3 F3 A3
 pad 34: 0 Bbm7 Db3 F3 Bb3
 pad 35: 0 Ebm7 Eb3 Gb3 Bb3
@@ -33,7 +30,6 @@ pad 37: 0 F7 Eb3 F3 A3
 pad 38: 0 Bbm7 Db3 F3 Bb3
 pad 39: 0 Gbm Db3 Gb3 A3
 pad 40: 0 Ab7 Eb3 Gb3 Ab3 C4 | 8 Ab7 Gb3 Ab3 C4 Eb4
-// the top of the song
 pad 41: 0 Dbmaj7 F3 Ab3 C4 F4
 pad 42 = 41
 pad 43: 0 Gb Gb3 Bb3 Db4 Gb4
@@ -69,7 +65,6 @@ kick 13-31 = 9
 kick 32: 0
 kick 41-48 = 9
 
-// what falls from the landing
 lead 17: 8+:6 Eb5 | 14-:2 Eb5
 lead 18: 0:3 Bb4 | 3-:6 Ab4
 lead 19: 8+:6 Eb5 | 14-:2 Eb5
@@ -78,14 +73,14 @@ lead 21: 8:6 Eb5 | 14+:2 Gb5
 lead 22: 0:3 F5 | 3-:7 C5
 lead 23: 8+:6 Eb5 | 14+:2 Ab5
 lead 24: 0:6 Eb5 | 6-:8 Db5
-// back after the rest: both fall a stair further
 lead 29: 8+:6 Eb5 | 14-:2 Eb5
 lead 30: 0:3 Bb4 | 3-:3 Ab4 | 6-:5 F4
 lead 31: 8+:6 Eb5 | 14-:2 Eb5
 
 lead 32: 0:3 C5 | 3-:3 Bb4 | 6-:4 Gb4
-// home
+// B section
 lead 40: 8:6 Eb5 | 14-:2 Eb5
+// home
 lead 41: 0:3 Bb4 | 3-:5 Ab4 | 8+:6 Eb5 | 14-:2 Eb5
 lead 42: 0:3 C5 | 3-:6 Bb4 | 14-:2 C5
 lead 43: 0:3 Db5 | 3-:5 Bb4 | 8+:6 F5 | 14:2 F5
@@ -94,7 +89,7 @@ lead 45: 0:3 C5 | 3:5 Eb5 | 8+:3 Bb5 | 11+:5 Ab5
 lead 46: 0:3 F5 | 3-:7 C5
 lead 47: 8+:6 Eb5 | 14:2 Ab5
 lead 48: 0:6 Eb5 | 6-:8 Db5
-// the notes between go missing, one each time, until the landing is a step from home
+// outro
 lead 49: 8:6 Eb5 | 14-:2 Eb5
 lead 50: 0-:3 Bb4 | 3--:7 Ab4
 lead 51: 8:8 Eb5
@@ -104,7 +99,7 @@ lead 54: 3--:9 C5
 lead 55: 8-:8 Eb5
 lead 56: 0-:14 Db5
 
-// intro: the chord's top climbs by step, and the same note waits at beat 3 each time
+// intro
 comp 1: 0-:8 Db3 Ab3 C4 F4 | 8-:8 Ab3 Eb4
 comp 2: 3--:9 F3 C4
 comp 3: 0-:8 Gb2 Db3 Bb3 Gb4 | 8-:8 Bb3 Eb4
@@ -113,7 +108,7 @@ comp 5: 0:8 Db3 Ab3 C4 Ab4 | 8:6 Ab3 Eb4 | 14-:2 Eb4
 comp 6: 3-:9 F3 C4
 comp 7: 0:8 Gb2 Db3 Bb3 Bb4 | 8:6 Bb3 Eb4 | 14:2 Ab4
 comp 8: 0:6 Bb3 Eb4 | 6-:8 Gb3 Db4
-// the drums come in, and the piano hints at the tune once
+// the band comes in
 comp 9: 0:7 Db3 Ab3 C4 F4 | 8:6 Ab3 Eb4 | 14-:2 Eb4
 comp 10: 0:3 Eb4 Bb4 | 3-:6 C4 Ab4 | 14-:2 F4
 comp 11: 0:7 Gb2 Db3 Bb3 Gb4 | 8:8 Bb3 Eb4
@@ -122,7 +117,6 @@ comp 13: 0+:6 F3 C4 Ab4 | 6-:2 F4 | 8:8 Ab3 Eb4
 comp 14: 3-:6 F3 C4 | 10:4 Ab3 F4 | 14:2 Ab4
 comp 15: 0+:8 Gb3 Db4 Bb4 | 8:3 Bb3 Gb4 | 11-:5 Eb4
 comp 16: 3-:8 Gb3 Bb3 Db4 | 14--:2 Eb4
-
 comp 17: 0:8 Ab3 C4 F4
 comp 18: 10-:4 Ab3 Eb4 | 14-:2 F4
 comp 19: 0:3 Bb3 Db4 Gb4 | 3-:5 Bb3 Eb4
@@ -131,22 +125,19 @@ comp 21: 0:8 F3 C4 Ab4
 comp 22: 11-:3 C4 F4 | 14:2 Ab4
 comp 23: 0:8 Gb3 Db4 Bb4
 comp 24: 8-:3 Bb3 Gb4 | 11-:3 Eb4 | 14-:2 Db4
-// the rest: the piano finds the way up first
 comp 25: 0-:16 Db3 F3 | 0:3 C4 | 3-:5 Ab3 | 8:12 Ab3 Eb4
 comp 26: 8--:5 F3 Ab3 | 14-:2 C4
 comp 27: 0-:16 Gb2 Db3 | 0:3 Db4 | 3-:5 Bb3 | 8:12 Bb3 F4
 comp 28: 10--:4 Gb3 Db4 | 14-:2 Eb4
-
 comp 29: 0:8 Ab3 C4 F4
 comp 30: 11-:3 Ab3 Eb4 | 14-:2 F4
 comp 31: 0:6 Bb3 Db4 Gb4 | 6-:2 Eb4
 comp 32: 12-:2 Gb4 | 14:2 Bb4
-// the piano sings
+// B section
 comp 33: 0--:8 F2 Eb3 | 0:4 A4 | 4:2 G4 | 6-:2 F4 | 8:4 C4 | 12-:2 F4 | 14:2 A4
 comp 34: 0--:8 Bb2 F3 | 0:6 Bb4 | 6-:2 Ab4 | 8:6 F4
 comp 35: 0--:8 Bb2 Gb3 | 0:4 Gb4 | 4:2 F4 | 6-:2 Eb4 | 8:4 Db4 | 12-:2 Gb4 | 14:2 Bb4
 comp 36: 0--:8 Ab2 Gb3 | 0:6 Ab4 | 6-:2 Gb4 | 8:3 Eb4 | 12-:2 Eb4 | 14:2 Gb4
-
 comp 37: 0:4 A4 | 4:2 G4 | 6-:2 F4 | 8:4 C4 | 12-:2 F4 | 14:2 A4
 comp 38: 0:4 Bb4 | 4:2 Ab4 | 6-:2 F4 | 8:4 Db4 | 12-:4 Bb3
 comp 39: 0-:4 Db4 | 4:4 Eb4 | 8:4 Gb4 | 12:4 A4
@@ -158,9 +149,9 @@ comp 43: 0:8 Bb3 Db4 Gb4
 comp 44: 8-:2 Db4 | 10-:2 Eb4 | 12:2 Gb4 | 14:2 A4
 comp 45: 0+:12 Db3 Ab3 C4 F4 Ab4
 comp 46: 8-:4 Ab4 | 12-:2 F4 | 14-:2 Eb4
-
 comp 47: 0:8 Gb3 Bb3 Db4
 comp 48: 8-:3 Bb3 Gb4 | 11-:5 Eb4
+// outro
 comp 49: 0-:8 Db3 Ab3 C4 F4
 comp 50: 10--:4 Ab3 Eb4 | 14--:2 F4
 comp 51: 0-:8 Gb2 Db3 Bb3 Gb4
@@ -182,7 +173,6 @@ bass 21: 0 Db2
 bass 22: 0- Db2 | 15 F1
 bass 23: 0 Gb1
 bass 24: 0- Gb1 | 10:6 Db2
-// while the lead rests the bass goes on under the piano, softly, so that nothing stops here
 bass 25: 0-:16 Db2
 bass 26: 0--:14 Db2
 bass 27: 0-:16 Gb1

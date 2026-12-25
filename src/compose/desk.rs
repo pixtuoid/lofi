@@ -3,18 +3,19 @@
 //! rules its writer is held to, beyond what its file must say to be read. A rule
 //! reads that grid, so no draw of the hands moves a verdict.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Range, RangeInclusive};
 
 use super::bass::BASS_LOW;
 use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
 use super::form::{in_a_row, runs};
+use super::hands::Hand;
 use super::harmony::{MAJOR_SEVENTH, VOICING_FLOOR, muddy};
 use super::song::{
     Ends, HUNDREDTHS, Hold, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong,
     WrittenStroke, bar_of, marks, note_name, symbol, to_a_tenth,
 };
-use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTHS_PER_BAR, Spread, Swing};
+use super::{LeadStyle, OCTAVE, SIXTEENTHS_PER_BAR, Spread, Swing};
 
 /// The notes a comp is written between: E2, a guitar's lowest string
 /// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
@@ -49,11 +50,11 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 /// over a tone of (opinion, the song writers').
 const MOST_RUBBED: usize = 2;
 
-/// The leans that move a part and not a stroke of it, once over half its strokes
-/// have them (opinion).
+/// The harder leans that move a part and not a stroke of it, once over half its
+/// strokes have them (opinion).
 const LOUD: RangeInclusive<i8> = 1..=MOST_LEAN;
-/// Not `-`: a lead marked with it throughout is still no softer on the whole than
-/// a seed's may be.
+/// The softer leans that do. Not `-`: a lead marked with it throughout is still no
+/// softer on the whole than a seed's may be.
 const FAINT: RangeInclusive<i8> = -MOST_LEAN..=-MOST_LEAN;
 
 /// The semitones past which two notes are too far apart to clash (opinion).
@@ -350,20 +351,18 @@ impl WrittenSong {
             (self.comps_named(), leans_of(&self.comps.concat())),
             (WrittenPart::Bass.name(), leans_of(&self.bass)),
         ];
-        let part_of = |drum| match drum {
-            DrumKind::OpenHat => DrumKind::Hat,
-            drum => drum,
-        };
+        let mut hands = BTreeMap::<Hand, (Vec<&str>, Vec<i8>)>::new();
+        for (part, drum) in WrittenPart::drums() {
+            let (names, _) = hands.entry(Hand::of(drum)).or_default();
+            names.push(part.name());
+        }
+        for hit in &self.hits {
+            let (_, leans) = hands.entry(Hand::of(hit.drum)).or_default();
+            leans.push(hit.lean);
+        }
         // not held to `FAINT`: most of a snare's strokes may be ghosts
-        let drums = WrittenPart::drums().filter_map(move |(_, drum)| {
-            let names: Vec<&str> = WrittenPart::drums()
-                .filter(|&(_, of)| part_of(of) == drum)
-                .map(|(part, _)| part.name())
-                .collect();
-            let struck = self.hits.iter().filter(|hit| part_of(hit.drum) == drum);
-            let leans: Vec<i8> = struck.map(|hit| hit.lean).collect();
-            through(&names.join(" and "), &leans, LOUD)
-        });
+        let drums = (hands.into_values())
+            .filter_map(move |(names, leans)| through(&names.join(" and "), &leans, LOUD));
         (notes.into_iter())
             .flat_map(move |(part, leans)| {
                 [LOUD, FAINT]

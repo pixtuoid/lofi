@@ -21,11 +21,12 @@ pub use crate::stream::schedule::{
 };
 pub use crate::synth::samples_at;
 
-use crate::style::{HIPHOP, SLEEP};
-
 /// Each style's name, the tools' `--style` vocabulary, paired with a daylight
 /// that plays it.
-pub const STYLES: [(&str, f32); 2] = [(HIPHOP.name, 1.0), (SLEEP.name, 0.0)];
+pub const STYLES: [(&str, f32); style::STYLES.len()] = {
+    let [hiphop, sleep] = style::STYLES;
+    [(hiphop.name, 1.0), (sleep.name, 0.0)]
+};
 
 /// `db` decibels as an amplitude gain, as the engine converts them.
 pub fn gain_of_db(db: f64) -> f64 {
@@ -37,33 +38,15 @@ use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
 use crate::stream::schedule::{WetLane, song_seed, song_style, wet_lanes};
-use crate::{Controls, Frame, Performance};
-
-/// The song `text` writes in the style `controls` play, or what is wrong with
-/// it.
-///
-/// # Errors
-///
-/// If a line of it doesn't read or doesn't fit the rest, a stroke may start too
-/// late to sound, or it lacks a line.
-pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Fault>> {
-    WrittenSong::read(song_style(controls), text)
-}
+use crate::{Controls, Frame, Performance, style};
 
 /// The song `seed` draws in the style `controls` play, as its writer is given
-/// it: a file [`read_song`] reads, its notes yet to be written. It is the first
-/// of `seed`'s run where the style's songs are composed, and in the key it is
-/// drawn in, or moved whole onto `tonic`. `None` in a style no seed draws a song
-/// of.
+/// it: a file [`WrittenSong::read`] reads, its notes yet to be written. It is the
+/// first of `seed`'s run where the style's songs are composed, and in the key it
+/// is drawn in, or moved whole onto `tonic`. `None` in a style no seed draws a
+/// song of.
 pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<String> {
-    let style = song_style(controls);
-    let (writing, seed) = (style.writing()?, song_seed(seed, 0));
-    Some(crate::compose::draft::draft(
-        writing,
-        &style.playing,
-        seed,
-        tonic,
-    ))
+    crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
 }
 
 /// A performance of `run`, from its first song.
@@ -276,7 +259,7 @@ mod tests {
 
     use super::*;
     use crate::compose::ANTICIPATION_S;
-    use crate::compose::song::tests::SONG;
+    use crate::compose::song::tests::{SONG, read};
     use crate::dsp::bandpass;
     use crate::stream::plate;
     use crate::synth::AUDIBLE_STEP_DB;
@@ -287,7 +270,7 @@ mod tests {
         let controls = Controls::default().with_daylight(0.0);
         for seed in 0..8 {
             let draft = draft(seed, controls, None).expect("a composed style's seeds draw");
-            let song = read_song(&draft, controls).expect("a draft reads");
+            let song = WrittenSong::read(&draft).expect("a draft reads");
             let (score, form) = (song_score(seed, 0, controls), song_form(seed, 0, controls));
             let drafted = song.strike(0);
             assert_eq!(drafted.bpm, score.bpm, "{seed}");
@@ -301,25 +284,12 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_tools_name_every_style() {
-        let named = STYLES.map(|(name, _)| name);
-        assert_eq!(named, crate::style::STYLES.map(|style| style.name));
-    }
-
-    #[test]
-    fn a_song_is_read_in_the_style_its_controls_play() {
-        let night = Controls::default().with_daylight(Controls::DUSK.next_down());
-        let asleep = WrittenSong::read(&crate::style::SLEEP, SONG).expect_err("it is hiphop's");
-        assert_eq!(read_song(SONG, night).err(), Some(asleep));
-    }
-
     /// A lane of a written song is silent until its first stroke's bar, and
     /// sounds in it.
     #[test]
     fn a_written_songs_lanes_enter_where_they_are_written() {
         let busy = Controls::default().with_intensity(TIER_INTENSITIES[2]);
-        let song = Arc::new(read_song(SONG, busy).expect("the test song reads"));
+        let song = Arc::new(read(SONG));
         let run = Run::Written(song, 3);
         let bars = bar_frames(run.clone(), 0, busy);
         let mut out = vec![Frame::default(); bars[4]];

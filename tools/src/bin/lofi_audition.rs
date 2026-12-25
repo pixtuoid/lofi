@@ -114,7 +114,7 @@ struct Args {
     #[arg(
         long = "song",
         value_name = "FILE",
-        conflicts_with_all = ["seeds", "start", "sweep", "named"]
+        conflicts_with_all = ["style", "seeds", "start", "sweep", "named"]
     )]
     written: Vec<PathBuf>,
     /// Where the takes go
@@ -205,11 +205,11 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
     let lufs_at = |gain: f64| {
         let scaled =
             |channel: &[f32]| -> Vec<f32> { channel.iter().map(|v| v * gain as f32).collect() };
-        gated_lufs(&[&scaled(&left), &scaled(&right)], SAMPLE_RATE)
+        gated_lufs(&[&scaled(&left), &scaled(&right)])
     };
     // the absolute gate counts a block by its level, so a gain moves which
     // blocks count and one pass can land off target
-    let mut to_target = gain_of_db(target - gated_lufs(&[&left, &right], SAMPLE_RATE));
+    let mut to_target = gain_of_db(target - gated_lufs(&[&left, &right]));
     for _ in 1..LEVEL_PASSES {
         let lufs = lufs_at(to_target);
         if (target - lufs).abs() <= LEVEL_TOLERANCE_LU {
@@ -330,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn a_songs_file_names_its_take_and_no_seeds_flag_goes_with_it() {
+    fn a_songs_file_names_its_take_and_no_flag_that_picks_a_song_goes_with_it() {
         const SONG: [&str; 2] = [
             "--song",
             concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/two-bars.txt"),
@@ -342,6 +342,7 @@ mod tests {
         assert_eq!(missing.expect_err("no file").to_string(), "no-song.txt");
 
         for flag in [
+            ["--style", "hiphop"],
             ["--seeds", "2"],
             ["--start", "2"],
             ["--sweep", "rain"],
@@ -392,7 +393,7 @@ mod tests {
     fn a_take_levels_to_its_target_or_to_full_scale() {
         let lufs = |take: &[Frame]| {
             let [left, right] = channels(take);
-            gated_lufs(&[&left, &right], SAMPLE_RATE)
+            gated_lufs(&[&left, &right])
         };
         let peak = |take: &[Frame]| take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
         let second = usize::try_from(SAMPLE_RATE).expect("a rate fits");
@@ -430,7 +431,7 @@ mod tests {
             .map(|frame| frame.map(|x| f32::from(pcm(x)) / f32::from(i16::MAX)))
             .collect();
         let [left, right] = channels(&written);
-        let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
+        let lufs = gated_lufs(&[&left, &right]);
         assert!((lufs - TARGET_LUFS).abs() <= 0.1, "{lufs:.3} LUFS");
     }
 
@@ -545,7 +546,7 @@ mod tests {
             for (lane, stem) in lanes.filter(|(_, stem)| stem.iter().any(|&x| x != 0.0)) {
                 let target = solo_target_lufs(lane);
                 let [left, right] = channels(&levelled(batch::solo(stem), target).0);
-                let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
+                let lufs = gated_lufs(&[&left, &right]);
                 assert!(
                     (lufs - target).abs() <= 0.1,
                     "{style} {lane:?}: {lufs:.3} LUFS, for {target}"
