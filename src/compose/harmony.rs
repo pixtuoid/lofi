@@ -25,9 +25,7 @@ pub(crate) struct HarmonyStyle {
 
 /// Intervals above a root, in semitones.
 pub(super) const MINOR_THIRD: u8 = 3;
-pub(super) const MAJOR_THIRD: u8 = 4;
 pub(super) const FIFTH: u8 = 7;
-const MINOR_SEVENTH: u8 = 10;
 pub(super) const MAJOR_SEVENTH: u8 = 11;
 
 /// The lowest note each interval, in semitones up to a major tenth, sounds
@@ -51,56 +49,120 @@ pub(super) fn muddy(a: u8, b: u8) -> bool {
 /// register.
 pub(super) const VOICING_FLOOR: u8 = LOW_INTERVAL_LIMITS[MINOR_THIRD as usize];
 
-/// A chord as its symbol names it: its root's pitch class, and over it its
-/// third, a perfect fifth and its 7th, where it has one.
+/// What a chord's symbol says after its root, and the notes it names
+/// (<https://en.wikipedia.org/wiki/Chord_notation>).
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Quality {
+    pub(super) suffix: &'static str,
+    /// In semitones over the root, lowest first: the root, the third or the
+    /// fourth in its place, the fifth and any sixth or seventh, then, past the
+    /// octave, the ninth and the thirteenth it adds.
+    intervals: &'static [u8],
+}
+
+static MAJOR: Quality = Quality {
+    suffix: "",
+    intervals: &[0, 4, 7],
+};
+static MINOR: Quality = Quality {
+    suffix: "m",
+    intervals: &[0, 3, 7],
+};
+static MAJ7: Quality = Quality {
+    suffix: "maj7",
+    intervals: &[0, 4, 7, 11],
+};
+static MIN7: Quality = Quality {
+    suffix: "m7",
+    intervals: &[0, 3, 7, 10],
+};
+static DOMINANT: Quality = Quality {
+    suffix: "7",
+    intervals: &[0, 4, 7, 10],
+};
+
+/// Every quality a chord is written with: those the loops draw, then those a
+/// writer alone names.
+#[rustfmt::skip] // a quality a line
+static QUALITIES: [&Quality; 17] = [
+    &MAJOR,
+    &MINOR,
+    &MAJ7,
+    &MIN7,
+    &DOMINANT,
+    &Quality { suffix: "mmaj7", intervals: &[0, 3, 7, 11] },
+    &Quality { suffix: "6",     intervals: &[0, 4, 7, 9] },
+    &Quality { suffix: "m6",    intervals: &[0, 3, 7, 9] },
+    &Quality { suffix: "6/9",   intervals: &[0, 4, 7, 9, 14] },
+    &Quality { suffix: "maj9",  intervals: &[0, 4, 7, 11, 14] },
+    &Quality { suffix: "m9",    intervals: &[0, 3, 7, 10, 14] },
+    &Quality { suffix: "9",     intervals: &[0, 4, 7, 10, 14] },
+    // without the 11th a 13 implies, which clashes with the third (the page above)
+    &Quality { suffix: "13",    intervals: &[0, 4, 7, 10, 14, 21] },
+    &Quality { suffix: "7b9",   intervals: &[0, 4, 7, 10, 13] },
+    &Quality { suffix: "9sus4", intervals: &[0, 5, 7, 10, 14] },
+    &Quality { suffix: "m7b5",  intervals: &[0, 3, 6, 10] },
+    &Quality { suffix: "dim7",  intervals: &[0, 3, 6, 9] },
+];
+
+/// A chord as its symbol names it, by its root's pitch class and its quality.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Chord {
     pub(super) root_pc: u8,
-    pub(super) third: u8,
-    pub(super) seventh: Option<u8>,
+    pub(super) quality: &'static Quality,
 }
 
 impl Chord {
     /// The chord a symbol names by its root's pitch class and what it says
-    /// after it, or none where it names none of a third, a fifth and maybe a
-    /// 7th.
-    pub(super) fn named(root_pc: u8, quality: &str) -> Option<Self> {
-        let sevenths = [None, Some(MINOR_SEVENTH), Some(MAJOR_SEVENTH)];
-        ([MAJOR_THIRD, MINOR_THIRD].into_iter())
-            .flat_map(|third| {
-                sevenths.map(|seventh| Self {
-                    root_pc,
-                    third,
-                    seventh,
-                })
-            })
-            .find(|chord| chord.quality() == quality)
+    /// after it, or none where that is no quality of [`QUALITIES`].
+    pub(super) fn named(root_pc: u8, suffix: &str) -> Option<Self> {
+        let quality = QUALITIES.into_iter().find(|q| q.suffix == suffix)?;
+        Some(Self { root_pc, quality })
     }
 
-    /// What its symbol says after its root.
-    pub(super) fn quality(&self) -> String {
-        let third = if self.third == MINOR_THIRD { "m" } else { "" };
-        let seventh = match self.seventh {
-            None => "",
-            Some(MAJOR_SEVENTH) => "maj7",
-            Some(_) => "7",
-        };
-        third.to_owned() + seventh
-    }
-
-    /// The chord in root position from [`VOICING_FLOOR`], lowest first: its
-    /// root, third, fifth and, where it has one, 7th (LOFI-BIBLE R8).
+    /// The chord in root position from [`VOICING_FLOOR`], lowest first
+    /// (LOFI-BIBLE R8).
     pub(super) fn notes(&self) -> Vec<u8> {
         let root = in_octave_from(VOICING_FLOOR, self.root_pc);
-        ([0, self.third, FIFTH].into_iter())
-            .chain(self.seventh)
-            .map(|interval| root + interval)
-            .collect()
+        let intervals = self.quality.intervals.iter();
+        intervals.map(|interval| root + interval).collect()
     }
 
-    /// Its tones' pitch classes, in [`notes`](Self::notes)' order.
+    /// Its notes' pitch classes, in [`notes`](Self::notes)' order.
     pub(super) fn pcs(&self) -> Vec<u8> {
         self.notes().into_iter().map(|n| n % OCTAVE).collect()
+    }
+
+    /// The pitch class that says major, minor or suspended.
+    pub(super) fn third_or_fourth(&self) -> u8 {
+        (self.root_pc + self.quality.intervals[1]) % OCTAVE
+    }
+
+    /// Whether `midi` is a note its symbol names.
+    pub(super) fn names(&self, midi: u8) -> bool {
+        self.pcs().contains(&(midi % OCTAVE))
+    }
+
+    /// Whether `midi` is a ninth or thirteenth its symbol adds.
+    pub(super) fn adds(&self, midi: u8) -> bool {
+        let over = self.over_root(midi);
+        let mut added = (self.quality.intervals.iter()).filter(|&&interval| interval > OCTAVE);
+        added.any(|interval| interval % OCTAVE == over)
+    }
+
+    /// Whether `midi` stands a semitone over one of its notes, in any octave,
+    /// and its symbol doesn't add it: an avoid note
+    /// (<https://en.wikipedia.org/wiki/Avoid_note>). Nothing rubs on a ninth or
+    /// a thirteenth (opinion): what stands over a m9's and a 13's is their own
+    /// third and seventh.
+    pub(super) fn rubs(&self, midi: u8) -> bool {
+        let over = self.over_root(midi);
+        let mut within = (self.quality.intervals.iter()).filter(|&&interval| interval < OCTAVE);
+        within.any(|interval| (interval + 1) % OCTAVE == over) && !self.adds(midi)
+    }
+
+    fn over_root(&self, midi: u8) -> u8 {
+        (midi + OCTAVE - self.root_pc) % OCTAVE
     }
 }
 
@@ -134,20 +196,19 @@ impl Degree {
 
     /// The degree's chord in `key`, a `triad` or with its key's 7th.
     pub(super) fn chord(self, key: u8, triad: bool) -> Chord {
-        let (third, seventh) = match self {
-            Self::C | Self::F => (MAJOR_THIRD, MAJOR_SEVENTH),
-            Self::G => (MAJOR_THIRD, MINOR_SEVENTH),
-            Self::Dm | Self::Em | Self::Am => (MINOR_THIRD, MINOR_SEVENTH),
+        let (three, seventh) = match self {
+            Self::C | Self::F => (&MAJOR, &MAJ7),
+            Self::G => (&MAJOR, &DOMINANT),
+            Self::Dm | Self::Em | Self::Am => (&MINOR, &MIN7),
         };
         Chord {
             root_pc: self.root_pc(key),
-            third,
-            seventh: (!triad).then_some(seventh),
+            quality: if triad { three } else { seventh },
         }
     }
 }
 
-/// Every chord a song can play: each degree in every key, a triad and with
+/// Every chord a seed can draw: each degree in every key, a triad and with
 /// its 7th.
 #[cfg(test)]
 pub(super) fn chords() -> impl Iterator<Item = Chord> {
@@ -394,18 +455,44 @@ mod tests {
     }
 
     #[test]
-    fn every_chord_a_song_can_play_has_a_symbol_of_its_own() {
-        // no seed draws it, and a writer may
-        let minor_major = Chord {
-            root_pc: 0,
-            third: MINOR_THIRD,
-            seventh: Some(MAJOR_SEVENTH),
-        };
-        assert_eq!(minor_major.quality(), "mmaj7");
-        for chord in chords().chain([minor_major]) {
-            assert_eq!(Chord::named(chord.root_pc, &chord.quality()), Some(chord));
+    fn every_quality_has_a_suffix_of_its_own() {
+        for quality in QUALITIES {
+            let chord = Chord {
+                root_pc: 0,
+                quality,
+            };
+            assert_eq!(Chord::named(0, quality.suffix), Some(chord));
         }
         assert_eq!(Chord::named(0, "dim"), None);
+    }
+
+    /// A quality's intervals climb from the root, each to a note of its own:
+    /// [`Chord::third_or_fourth`] takes the second.
+    #[test]
+    fn a_qualitys_intervals_climb_from_its_root() {
+        for quality in QUALITIES {
+            let chord = Chord {
+                root_pc: 0,
+                quality,
+            };
+            let notes = chord.notes();
+            assert_eq!(notes[0] % OCTAVE, 0, "{quality:?}");
+            assert!(notes.is_sorted(), "{quality:?}: {notes:?}");
+            let pcs: BTreeSet<u8> = chord.pcs().into_iter().collect();
+            assert_eq!(pcs.len(), notes.len(), "{quality:?}");
+        }
+    }
+
+    /// A song's file can name MIDI's lowest notes, whose numbers are under a
+    /// root's pitch class: the desk says they are out of their register, and must
+    /// not panic on them.
+    #[test]
+    fn a_chord_judges_a_note_alike_in_every_octave() {
+        let chord = Chord::named(11, "7b9").expect("a chord's name");
+        let judged = |midi| (chord.rubs(midi), chord.adds(midi));
+        for midi in 0..OCTAVE {
+            assert_eq!(judged(midi), judged(midi + 2 * OCTAVE), "{midi}");
+        }
     }
 
     /// The chart's own pairs: an interval at its floor sounds clear, a
@@ -472,7 +559,7 @@ mod tests {
                     let played = h.spans.iter().find(|span| span.chord.root_pc == root_pc);
                     if let Some(span) = played {
                         *drawn += 1;
-                        *triad += u32::from(span.chord.seventh.is_none());
+                        *triad += u32::from([&MAJOR, &MINOR].contains(&span.chord.quality));
                     }
                 }
             }
