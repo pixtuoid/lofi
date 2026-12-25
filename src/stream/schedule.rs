@@ -43,7 +43,7 @@ pub(crate) fn song_seed(seed: u64, k: u64) -> u64 {
 /// It is the same each time round: only so are any `n` songs in a row all
 /// different, where a new order could open on the song the last one closed on.
 fn order(seed: u64, n: usize) -> Vec<usize> {
-    // hashed, or neighbouring seeds' streams would overlap
+    // hashed, or its draws would be the run's own [`song_seed`]s
     let mut rng = NoiseStream::new(splitmix64(seed));
     let mut order: Vec<usize> = (0..n).collect();
     for last in (1..n).rev() {
@@ -1349,6 +1349,22 @@ mod tests {
             assert_eq!(names(seed, 0), names(seed, n), "seed {seed}");
         }
         assert_ne!(names(0, 0), names(1, 0));
+    }
+
+    #[test]
+    fn a_run_plays_the_song_it_names() {
+        const SEED: u64 = 3;
+        let c = Controls::default();
+        let library = written_songs(c).expect("the day's are written");
+        for k in 0..library.len() as u64 {
+            let name = song_name(SEED, k, c).expect("a written song has a name");
+            let (_, run) = (library.iter().find(|&&(listed, _)| listed == name)).expect("listed");
+            let Run::Written(song, _) = run else {
+                panic!("{name} is written");
+            };
+            let alone = Run::Written(Arc::clone(song), SEED);
+            assert_eq!(song_score(SEED, k, c), song_score(alone, k, c), "{name}");
+        }
     }
 
     #[test]
@@ -2879,8 +2895,8 @@ mod tests {
             .collect()
     }
 
-    /// The test song of `style` on each instrument its lead and its comps can
-    /// play, in as few scores as the more of the two has instruments.
+    /// [`test_score`]'s score in `style` on each instrument its lead and its comps
+    /// can play, in as few scores as the more of the two has instruments.
     fn scores_on_every_instrument(style: &'static Style) -> Vec<Score> {
         let leads = (style.playing.lead.instruments.iter()).map(|&(lead, _)| lead);
         let comps = style.playing.every_comp().map(|part| part.instrument);
