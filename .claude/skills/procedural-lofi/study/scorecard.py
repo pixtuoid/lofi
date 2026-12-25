@@ -10,24 +10,31 @@ apart two songs are.
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
-stems came from, the `stemsplit.provenance` its run recorded (the pin of the
-corpus it split, and the sha256 of every lock the skill holds), and each
-row's quartiles, nothing else, so no track
-is in this public repo, and null for a row none of its tracks measures. `score` reads the takes whose keys start with PREFIX, as
-`score.sh` leaves them in DIR, against STYLE's, and refuses targets whose
-stems were split another way than the takes'. Every card refuses targets
-measured under other than this checkout's `pinned`. A row is off when our median leaves the tracks' interquartile range,
-and its gap counts those ranges from their median. `mix` prints only the rows
-the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
-split decides. `fad` prints only the stems' FAD rows, from DIR's
-stemfad.json alone.
+stems came from, the `stemsplit.provenance` its run recorded, the digest of this
+file, which makes the rows, and each row's quartiles, nothing else, so no track
+is in this public repo. It refuses a row none of the tracks measures.
+
+`score` reads the takes whose keys start with PREFIX, as `score.sh` leaves them
+in DIR, against STYLE's, and refuses targets whose stems were split another way
+than the takes'. Every card refuses targets made under other than this
+checkout's `pinned`. A row is off when our median leaves the tracks'
+interquartile range, and its gap counts those ranges from their median. `mix`
+prints only the rows the takes' mixes measure, from DIR's timbre.json alone,
+which no stem and so no split decides. `fad` prints only the stems' FAD rows,
+from DIR's stemfad.json alone.
 
 The lead's rows read the notes `lead.py` picks. It misses some and picks some of
 the comp's, most where the two share a sound and a register, so a small gap on
 these rows is no evidence; and it picks a line whether or not a track has a
-lead. A drum's fall reads no longer than the window `analyze.py` reads it in, so
+lead. Where a lead sings inside its comp, as jazz lofi's saxophones do, the line
+it picks lies above the lead, so `lead median MIDI` is no evidence there.
+
+A drum's fall reads no longer than the window `analyze.py` reads it in, so
 where a quartile is that window, a take that reads it too is no evidence
 either, and a gap there gives its side and not its size.
+
+House's `off-eighth` is no evidence: the beats of its tracks are found after the
+click that starts each kick, so their straight off-beats read early.
 
 A row of two songs apart (`Apart`) reads every pair of a style's tracks, and
 every pair of our takes: a style whose songs vary as its playlist's do sits
@@ -39,7 +46,10 @@ from our takes even where the two play the same: the reader takes many of the
 tracks' 7ths for triads and few of our takes' (LOFI-BIBLE R1).
 
 The judge's FAD reads a mono fold, so the side rows are the card's alone. That
-it reads harmony poorly is opinion, from #65's factor runs.
+it reads harmony poorly is opinion, from #65's factor runs. Every reference has
+been through Opus and no take has, and the codec leaves a little side of its own
+under 125 Hz, which #312 measures: a take whose `side <125 dB` is low by no more
+than that is no evidence.
 """
 
 import json
@@ -54,11 +64,12 @@ from typing import Any, NamedTuple
 
 # `-I` keeps the script's own directory off the path
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
-# analyze.py, grid.py and stemsplit.py, and the judge's corpus.py, are put on it
+# modules and the judge's are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
 from analyze import PITCH_CLASSES, REGISTER_PERCENTILES, REPEAT_LAGS
 from corpus import MANIFESTS
-from grid import STEPS, STEPS_PER_BEAT, has_kit
+from grid import STEPS, STEPS_PER_BEAT
+from record import identity
 from stemsplit import indexed_provenance, provenance
 
 HERE = Path(__file__).resolve().parent
@@ -107,19 +118,19 @@ def percent_of(counts, picked):
 
 def quality_share(*names):
     def read(row):
-        return percent_of((row.get("harmony") or {}).get("qualities") or {}, lambda k: k in names)
+        return percent_of(row["harmony"]["qualities"], lambda k: k in names)
 
     return read
 
 
 def outside_key(row):
-    scale = MAJOR_SCALE if row.get("mode") == "major" else MINOR_SCALE
-    return percent_of((row.get("harmony") or {}).get("roots") or {}, lambda k: int(k) not in scale)
+    scale = MAJOR_SCALE if row["mode"] == "major" else MINOR_SCALE
+    return percent_of(row["harmony"]["roots"], lambda k: int(k) not in scale)
 
 
 def stem_share(name):
     def read(row):
-        return percent_of(row.get("powers") or {}, lambda k: k == name)
+        return percent_of(row["powers"], lambda k: k == name)
 
     return read
 
@@ -141,9 +152,9 @@ def chords(row):
     """The share of a track's chorded bars each chord holds, its root over the
     key's major tonic, so a major key and its relative minor name a chord
     alike."""
-    shift = RELATIVE_MINOR if row.get("mode") == "minor" else 0
+    shift = RELATIVE_MINOR if row["mode"] == "minor" else 0
     held = Counter()
-    for token, bars in ((row.get("harmony") or {}).get("bar_tokens") or {}).items():
+    for token, bars in row["harmony"]["bar_tokens"].items():
         root, _, quality = token.partition(":")
         # `analyze.py`'s `N`, a bar without a chord, has none
         if quality:
@@ -154,10 +165,9 @@ def chords(row):
 def kicks_and_snares(row):
     """The kick's and the snare's hits on each step of a bar. The hat's are
     left out: too many of our own takes' are missed for two songs' to compare,
-    as the commit that left them out records."""
-    drums = row.get("drums")
-    hits = drums and {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(drums[voice]["steps"])}
-    return hits if hits and any(hits.values()) else None
+    as the PR that left them out, #228, records."""
+    hits = {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(row["drums"][voice]["steps"])}
+    return hits if any(hits.values()) else None
 
 
 def ratio_apart(a, b):
@@ -233,7 +243,7 @@ LAYERS = [
         ("bass centroid Hz", BASS, path("centroid_hz")),
         ("bass overtones dB", BASS, path("overtone_db")),
         ("bass under 45 Hz %", BASS, path("shares", "20-45")),
-        ("bass 62-90 Hz %", BASS, path("shares", "62-90")),
+        ("bass 63.5-90 Hz %", BASS, path("shares", "63.5-90")),
         ("bass occupancy", BASS, path("occupancy")),
     ]),
     ("5 balance", [
@@ -242,6 +252,7 @@ LAYERS = [
         ("other %", STUDY, stem_share("other")),
     ]),
     ("6 dynamics", [
+        ("loudness range LU", TIMBRE, path("loudness_range_lu")),
         ("crest dB", TIMBRE, path("peak_rms_db")),
         ("body swing dB", TIMBRE, path("body_swing_db")),
         ("low punch dB", TIMBRE, path("low_punch_db")),
@@ -292,40 +303,30 @@ def quartiles(values):
 
 
 def targets(sources):
-    """Each row's quartiles over a style's tracks, `sources` keyed by track.
-    Where most of them have no kit, a row only its kit tracks measure is null
-    too: it would describe the few, not the style (opinion)."""
-    study = sources[STUDY]
-    kitless = {key for key, row in study.items() if not has_kit(row["powers"])}
-    few_kits = len(kitless) > len(study) / 2
+    """Each row's quartiles over a style's tracks, `sources` keyed by track."""
     out = {}
     for layer, rows in LAYERS:
         out[layer] = {}
         for label, source, read in rows:
-            tracks = set(measures(read, sources[source]))
-            # `timbre.json` keys its rows by path, so they can't say which track has a kit
-            kits_only = few_kits and tracks <= set(study) and not tracks & kitless
             values = population(read, sources[source])
-            out[layer][label] = [round(q, 3) for q in quartiles(values)] if values and not kits_only else None
+            if not values:
+                sys.exit(f"no track measures {label}, so it has no target")
+            out[layer][label] = [round(q, 3) for q in quartiles(values)]
     return out
 
 
 def row(quartile, values):
     """Our median, whether it holds, and its gap: None where the tracks' range
-    is flat, which has no width to count in, or where they hold no such
-    measure, which our takes then leave."""
+    is flat, which has no width to count in."""
     ours = median(values)
-    if quartile is None:
-        return ours, False, None
     low, mid, high = quartile
     return ours, low <= ours <= high, abs(ours - mid) / (high - low) if high > low else None
 
 
 def card(target, sources):
     """`(layer, label, quartiles, ours, (counted, of))` a row of each source in
-    `sources`, `quartiles` None where the style's tracks hold no such measure,
-    `ours` None where the takes don't, and `counted` of all `of` takes the ones
-    the row was read on."""
+    `sources`, `ours` None where the takes hold no such measure, and `counted`
+    of all `of` takes the ones the row was read on."""
     for layer, rows in LAYERS:
         for label, source, read in rows:
             if label in target.get(layer, {}) and source in sources:
@@ -336,7 +337,7 @@ def card(target, sources):
 
 
 def show(lines):
-    held = total = lacked = 0
+    held = total = 0
     shown = None
     for layer, label, quartile, ours, (counted, of) in lines:
         if layer != shown:
@@ -344,10 +345,6 @@ def show(lines):
             shown = layer
         # a median over a few of the takes reads like one over them all
         short = f"  read on {counted} of {of} takes" if counted < of else ""
-        if quartile is None:
-            lacked += ours is not None
-            print(f"{label:24}{'':27}{'' if ours is None else f'{ours[0]:9.2f}'}  not in the style's tracks{short}")
-            continue
         low, mid, high = quartile
         if ours is None:
             print(f"{label:24}{low:9.2f}{mid:9.2f}{high:9.2f}  not measured")
@@ -357,7 +354,7 @@ def show(lines):
         held += holds
         width = "flat" if gap is None else f"{gap:4.1f}"
         print(f"{label:24}{low:9.2f}{mid:9.2f}{high:9.2f}{value:9.2f}  {'ok ' if holds else 'OFF'} {width}{short}")
-    print(f"\n{held} of {total} rows inside the tracks' interquartile range; {lacked} measured that the style's tracks lack")
+    print(f"\n{held} of {total} rows inside the tracks' interquartile range")
 
 
 def load(file):
@@ -389,18 +386,28 @@ def split_id(found):
     return ids.pop() if len(ids) == 1 else None
 
 
+def own_digest():
+    """This file's digest, as an entry of `targets.json` keeps it: apart from
+    the measuring modules', since an edit here moves no measure a run left in its
+    DIR."""
+    return {"scorecard": identity([Path(__file__)])}
+
+
 def pinned(style):
-    """The `provenance` this checkout's cards hold `style`'s targets to: the
-    corpus it pins, and its locks, whose venvs measure the takes."""
-    return provenance(MANIFESTS[style])
+    """What this checkout's cards hold `style`'s targets to: the `provenance` of
+    a run here, and the code that makes the rows."""
+    return {**provenance(MANIFESTS[style]), **own_digest()}
 
 
 def target(style):
-    """`style`'s entry in `targets.json`, refused when its tracks were measured
-    under other than this checkout's `pinned`."""
+    """`style`'s entry in `targets.json`, refused when it was made under other
+    than this checkout's `pinned`."""
     entry = load(TARGETS)[style]
-    if any(entry.get(key) != value for key, value in pinned(style).items()):
-        sys.exit(f"{style}'s tracks were measured under other locks or from another corpus than this checkout's: targets.sh measures them anew")
+    if other := [key for key, value in pinned(style).items() if entry.get(key) != value]:
+        sys.exit(
+            f"{style}'s targets and this checkout differ in {', '.join(other)}: targets.sh measures its tracks anew,"
+            " or, where only scorecard differs, scorecard.py targets reads the OUT that targets.sh last left"
+        )
     return entry
 
 
@@ -410,8 +417,10 @@ def main(args):
         found = measured(folder, f"{style}-")
         if split_id(found) is None:
             sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
+        if failed := sum("error" in row for row in found[TIMBRE].values()):
+            sys.exit(f"{failed} of {len(found[TIMBRE])} of {style}'s mixes weren't measured: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), "layers": targets(found)}
+        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), **own_digest(), "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]

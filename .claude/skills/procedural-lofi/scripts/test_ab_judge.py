@@ -533,7 +533,8 @@ class Judging(unittest.TestCase):
         self.assertRegex(self.printed, r"\nhiphop_empty_hiphop_001 +identical")
         self.assertRegex(self.printed, r"\nhiphop +0 +1 +1 +UNHEARD")
         self.assertRegex(self.printed, r"\nsleep +0 +0 +1 +UNCHANGED")
-        self.assertIn("\nmoved: ", self.printed)
+        # `study/ab.sh` leaves the takes out down to the blank line
+        self.assertRegex(self.printed, r"\ntake .*\n([a-z]+_.*\n)+\nmoved: ")
 
     def test_pairs_the_judge_hears_no_move_in_dont_outvote_those_that_got_worse(self):
         for name in self.NAMES[:2]:

@@ -3,16 +3,19 @@
 `$J -I test_timbre.py`, $J the venv's Python as SKILL.md's "Judging a change"
 gets it."""
 
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 import soundfile as sf
+import timbre
 from timbre import EDGE_S, EDGES_MIN, SR, features
 from workers import pool
 
@@ -92,6 +95,13 @@ class Timbre(unittest.TestCase):
         self.assertAlmostEqual(got["low_punch_db"], 9, delta=0.3)
         self.assertAlmostEqual(got["body_swing_db"], 12, delta=0.3)
 
+    def test_a_loudness_range_counts_a_long_tracks_soft_ends(self):
+        soft, full = 10 ** (-30 / 20) * tone(1000, EDGE_S), 10 ** (-20 / 20) * tone(1000, EDGES_MIN * EDGE_S)
+        track = np.concatenate([soft, full, soft])
+        # the tones and the tolerance of the first of the EBU's test signals
+        # (https://tech.ebu.ch/docs/tech/tech3342.pdf, table 1)
+        self.assertAlmostEqual(self.read(track, track)["loudness_range_lu"], 10, delta=1)
+
     def test_a_click_is_percussive_and_a_tone_is_not(self):
         hits = clicks(2)
         held = np.sqrt(2 * np.mean(hits**2)) * tone(300)
@@ -109,6 +119,15 @@ class Timbre(unittest.TestCase):
         got = self.read(np.concatenate([faded, held, faded]), np.concatenate([-faded, held, -faded]))
         self.assertAlmostEqual(got["lr_correlation"], 1, places=3)
         self.assertAlmostEqual(got["peak_rms_db"], SINE_PEAK_RMS_DB, places=1)
+
+    def test_a_file_that_wont_read_fails_the_run_and_its_row_says_why(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, junk = Path(tmp, "timbre.json"), Path(tmp, "junk.wav")
+            junk.write_bytes(b"not audio")
+            with mock.patch.object(sys, "argv", ["timbre.py", str(out), str(junk)]), self.assertRaisesRegex(SystemExit, str(out)):
+                timbre.main()
+            # the key `scorecard.py` refuses a playlist's row by
+            self.assertEqual(json.loads(out.read_text())[str(junk)].keys(), {"error"})
 
 
 if __name__ == "__main__":

@@ -90,8 +90,8 @@ def judged(pairs, calibration, replaced):
     its takes are `identical` and, if the judge scored it, its `gain`, its fall
     in per-song FAD to its style's corpus; `calibration` each style's
     references' FADs, each from the others; `replaced` whether cand plays takes
-    in place of base's (`validate_batch.replaced`). A pair is read in its own style's units, since
-    each style is judged against its own corpus.
+    in place of base's (`validate_batch.replaced`). A pair is read in its own
+    style's units, since each style is judged against its own corpus.
 
     Each group with a scored pair gets the `guard`'s sign test, at ALPHA
     split Bonferroni over every such group: its gains past its style's

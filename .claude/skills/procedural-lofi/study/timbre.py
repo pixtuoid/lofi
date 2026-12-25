@@ -1,5 +1,5 @@
-"""What a track's spectrum doesn't show: stereo, transients, drum weight
-and swing, the same way for a reference and for a take.
+"""What a track's spectrum doesn't show: stereo, transients, drum weight,
+swing and loudness range, the same way for a reference and for a take.
 
 usage: timbre.py OUT.json FILE...   in the judge's venv
 """
@@ -10,6 +10,7 @@ from pathlib import Path
 
 import librosa
 import numpy as np
+import pyloudnorm
 from scipy import signal
 
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
@@ -54,6 +55,8 @@ def features(path):
     y, _ = librosa.load(path, sr=SR, mono=False)
     if y.ndim == 1:
         y = np.stack([y, y])
+    # before the cut below, which would take off a song's soft opening and ending
+    out = {"loudness_range_lu": pyloudnorm.Meter(SR).loudness_range(y.T)}
     # the fades aren't the track's sound
     edge = int(EDGE_S * SR)
     if y.shape[1] > EDGES_MIN * edge:
@@ -61,7 +64,7 @@ def features(path):
     left, right = y[0].astype(np.float64), y[1].astype(np.float64)
     mid, side = (left + right) / 2, (left - right) / 2
     rms = np.sqrt(power(mid))
-    out = {"peak_rms_db": 20 * np.log10(np.abs(mid).max() / rms)}
+    out["peak_rms_db"] = 20 * np.log10(np.abs(mid).max() / rms)
     for name, (lo, hi) in WIDTH_BANDS.items():
         out[f"side_mid_db {name}"] = 10 * np.log10(power(band(side, lo, hi)) / power(band(mid, lo, hi)))
     out["lr_correlation"] = float(np.corrcoef(left, right)[0, 1])
@@ -87,7 +90,7 @@ def features(path):
 def one(path):
     try:
         return str(path), features(path)
-    except Exception as err:  # one bad file mustn't lose the run
+    except Exception as err:  # its row holds the error, and main fails the run
         return str(path), {"error": repr(err)}
 
 
@@ -99,7 +102,7 @@ def main():
     failed = sum("error" in r for r in rows.values())
     print(len(rows), "read,", failed, "failed")
     if failed:
-        sys.exit(1)
+        sys.exit(f"timbre.py: {out} holds each failure under its file")
 
 
 if __name__ == "__main__":

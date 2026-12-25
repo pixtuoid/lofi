@@ -1,19 +1,18 @@
-"""Which stem sits furthest from a style's Lofi Girl playlist: per-song FAD
-over the judge's hearing (`hearing.heard`), one stem at a time, each take's
-stem against the style's references'.
+"""How far each stem of a track sits from a style's Lofi Girl playlist: per-song
+FAD over the judge's hearing (`hearing.heard`), one stem at a time, against the
+style's references'.
 
   stemfad.py DIR STYLE PREFIX
 
 DIR holds `split.py`'s index of STYLE's references, `STYLE-NNN`, and of the
 takes PREFIX picks, none for an empty PREFIX. It runs in the judge's venv and
-writes DIR's stemfad.json: the held-out references' distances and the
-takes', each track's beside the ID of the split its stems came from.
+writes DIR's stemfad.json, each track's distances beside the ID of the split
+its stems came from: the takes', or, with none, each reference's from all the
+others, which says what a real track scores. A take's distance means something
+only beside those, which `scorecard.py` sets it against.
 
-Held-out references say what a real track scores, stem by stem, so a take's
-distance reads against that and not against a number on its own. A track
-without a kit (`grid.has_kit`) has no drums to measure, in the references'
-statistics or as a distance. The references' embeddings are kept in the venv
-under the key of what decided them, so a card embeds only its takes.
+The references' embeddings are kept in the venv under the key of what decided
+them, so a card embeds only its takes.
 """
 
 import json
@@ -30,8 +29,8 @@ import hearing
 import stemdistance
 from embedded import flattened, nested
 from record import identity, written
-from stemdistance import distances, heard, printed, without_kitless_drums
-from stemsplit import indexed, picked, powers
+from stemdistance import distances, heard
+from stemsplit import indexed, picked
 
 # the references' embeddings, as `ab_judge.corpus_file` keeps a corpus's frames:
 # in the venv, whose packages compute them as much as the model
@@ -86,8 +85,7 @@ def main(directory, style, prefix):
     refs = picked(stems, f"{style}-")
     takes = picked(stems, prefix) if prefix else []
     frames = references(split_id, {key: stems[key] for key in refs}) | embedded_frames({key: stems[key] for key in takes})
-    by_track, report = distances(without_kitless_drums(frames, lambda key: powers(stems[key])), refs, takes, against)
-    printed(report)
+    by_track = distances(frames, refs, takes, against)
     for row in by_track.values():
         row["split_id"] = split_id
     (directory / "stemfad.json").write_text(json.dumps(by_track, indent=0) + "\n")

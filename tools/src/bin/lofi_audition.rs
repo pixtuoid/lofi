@@ -1,19 +1,19 @@
-//! The generator's STATISTICAL gate: render N random-seed takes to wav so
-//! `ab_judge.py` judges the COMPOSER, not one take. A take is the first
-//! `--songs` songs of a seed's run at one of pixtuoid's tiers, or under a named
-//! `--sweep` of control calls, as a `Performance` plays them; with `--solo`,
-//! one lane of that, dry and centred.
+//! Renders takes to wav: what `ab_judge.py` scores a sound change on, and what
+//! a listener hears one by. A take is a written song, or the first `--songs`
+//! songs of a seed's run, at one of pixtuoid's tiers or under a named `--sweep`
+//! of control calls, as a `Performance` plays them; with `--song`, a song its
+//! writer's file holds; with `--solo`, one lane of that, dry and centred.
 
 use std::fs::{self, File};
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};
 
-use anyhow::ensure;
+use anyhow::{Context as _, ensure};
 use clap::Parser;
 use clap::builder::TypedValueParser as _;
 use hound::{SampleFormat, WavSpec, WavWriter};
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{Lane, TARGET_LUFS, channels, gain_of_db, gated_lufs};
+use pixtuoid_lofi::audition::{self, Lane, TARGET_LUFS, channels, gain_of_db, gated_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
@@ -39,14 +39,14 @@ const LEVEL_TOLERANCE_LU: f64 = 0.01;
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     fs::create_dir_all(&args.out)?;
-    let takes = args.batch.takes();
+    let takes = args.takes()?;
     let names = distinct(takes.iter().map(|t| t.file_name(args.solo)).collect())?;
     let files = match args.shuffle {
         Some(_) => shuffled_names(takes.len()),
         None => names.clone(),
     };
     let mut order: Vec<_> = files.iter().zip(names.iter().zip(&takes)).collect();
-    // rendered in file-name order, so the files' times don't give the seeds away
+    // rendered in file-name order, so the files' times don't give the takes away
     order.sort_by_key(|&(file, _)| file);
     args.each(&order, |&(file, (_, take))| {
         let (frames, short_db) = args.render(take);
@@ -67,16 +67,12 @@ fn main() -> anyhow::Result<()> {
         println!("\nblind-audition:");
     } else {
         for &(file, (_, take)) in &order {
-            let (seed, score) = (take.seed(), take.score());
-            println!(
-                "  seed {seed:3}  {:>3.0} bpm  lead={:7}  comp={:13}  {}",
-                score.bpm(),
-                score.lead_instrument_name(),
-                batch::comp_names(&score),
-                args.out.join(file).display()
-            );
+            println!("  {}", args.out.join(file).display());
+            for line in listed(take) {
+                println!("    {line}");
+            }
         }
-        println!("\nblind-audition (--shuffle KEYFILE hides the seeds):");
+        println!("\nblind-audition (--shuffle KEYFILE hides which is which):");
     }
     for (file, ..) in &order {
         println!("  afplay {}", args.out.join(file).display());
@@ -84,12 +80,43 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Renders takes to wav files: each the first songs of a seed's run.
+/// `take`'s songs, a line each: when it starts in the take, to the second, its
+/// name, and what it plays on.
+fn listed(take: &Take) -> Vec<String> {
+    let mut start = 0;
+    (0..)
+        .zip(take.timeline().songs)
+        .map(|(k, (controls, len))| {
+            let at = start / SAMPLE_RATE as usize;
+            start += len;
+            let score = audition::song_score(take.run(), k, controls);
+            format!(
+                "{:2}:{:02}  {:24}  {:>3.0} bpm  lead={:7}  comp={}",
+                at / 60,
+                at % 60,
+                take.song_name(k, controls),
+                score.bpm(),
+                score.lead_instrument_name(),
+                batch::comp_names(&score),
+            )
+        })
+        .collect()
+}
+
+/// Renders takes to wav files: each a written song, or the first songs of a
+/// seed's run.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
     #[command(flatten)]
     batch: Batch,
+    /// Play the song written in this file alone
+    #[arg(
+        long = "song",
+        value_name = "FILE",
+        conflicts_with_all = ["seeds", "start", "sweep", "named"]
+    )]
+    written: Vec<PathBuf>,
     /// Where the takes go
     #[arg(long, value_name = "DIR", default_value = "audio-demos")]
     out: PathBuf,
@@ -107,6 +134,19 @@ struct Args {
 }
 
 impl Args {
+    /// The takes asked for, each written song's named for its file.
+    fn takes(&self) -> anyhow::Result<Vec<Take>> {
+        if self.written.is_empty() {
+            return Ok(self.batch.takes());
+        }
+        let take = |file: &PathBuf| {
+            let text = fs::read_to_string(file).with_context(|| file.display().to_string())?;
+            let name = file.file_stem().unwrap_or_default().to_string_lossy();
+            self.batch.written(&name, &text)
+        };
+        self.written.iter().map(take).collect()
+    }
+
     /// `take`, or its solo lane, [`levelled`] to its target loudness.
     fn render(&self, take: &Take) -> (Vec<Frame>, Option<f64>) {
         let frames = match self.solo {
@@ -154,17 +194,22 @@ fn distinct(names: Vec<String>) -> anyhow::Result<Vec<String>> {
 /// weighs a track's headroom against its target
 /// (<https://support.spotify.com/us/artists/article/loudness-normalization/>),
 /// and a clipped take would be a different take. Also returns how many dB under
-/// `target` that leaves it, if it does.
+/// `target` that leaves it, if it does, or none for a silent take, which no gain
+/// lifts.
 fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
+    let peak = take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
+    if peak == 0.0 {
+        return (take, None);
+    }
     let [left, right] = channels(&take);
     let lufs_at = |gain: f64| {
         let scaled =
             |channel: &[f32]| -> Vec<f32> { channel.iter().map(|v| v * gain as f32).collect() };
-        gated_lufs(&[&scaled(&left), &scaled(&right)], SAMPLE_RATE)
+        gated_lufs(&[&scaled(&left), &scaled(&right)])
     };
     // the absolute gate counts a block by its level, so a gain moves which
     // blocks count and one pass can land off target
-    let mut to_target = gain_of_db(target - gated_lufs(&[&left, &right], SAMPLE_RATE));
+    let mut to_target = gain_of_db(target - gated_lufs(&[&left, &right]));
     for _ in 1..LEVEL_PASSES {
         let lufs = lufs_at(to_target);
         if (target - lufs).abs() <= LEVEL_TOLERANCE_LU {
@@ -172,7 +217,6 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
         }
         to_target *= gain_of_db(target - lufs);
     }
-    let peak = take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
     let gain = (to_target as f32).min(peak.recip());
     for v in take.iter_mut().flatten() {
         *v *= gain;
@@ -233,7 +277,7 @@ mod tests {
     use clap::ValueEnum as _;
     use hound::WavReader;
     use pixtuoid_lofi::Controls;
-    use pixtuoid_lofi::audition::{self, STYLES};
+    use pixtuoid_lofi::audition::STYLES;
     use pixtuoid_lofi_tools::batch::{Sweep, spelled};
 
     use super::*;
@@ -286,6 +330,49 @@ mod tests {
     }
 
     #[test]
+    fn a_songs_file_names_its_take_and_no_seeds_flag_goes_with_it() {
+        const SONG: [&str; 2] = [
+            "--song",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/two-bars.txt"),
+        ];
+        let takes = parsed(&SONG).takes().expect("the song reads");
+        let names: Vec<String> = takes.iter().map(|take| take.file_name(None)).collect();
+        assert_eq!(names, ["gen_hiphop_moderate_hiphop_two-bars.wav"]);
+        let missing = parsed(&["--song", "no-song.txt"]).takes();
+        assert_eq!(missing.expect_err("no file").to_string(), "no-song.txt");
+
+        for flag in [
+            ["--seeds", "2"],
+            ["--start", "2"],
+            ["--sweep", "rain"],
+            ["--batch", "judge"],
+        ] {
+            let flags = [SONG, flag].concat();
+            assert!(read(&flags).is_err(), "{flags:?} parsed");
+        }
+    }
+
+    /// Whoever tires of a song a player played names it off this list, by the
+    /// time it was heard at.
+    #[test]
+    fn a_runs_list_names_each_song_at_its_start() {
+        let take = &parsed(&["--seeds", "1", "--songs", "3"]).batch.takes()[0];
+        let mut start = 0;
+        let mut want = Vec::new();
+        for k in 0..3 {
+            let secs = start / SAMPLE_RATE as usize;
+            let name = audition::song_name(0, k, take.controls()).expect("a written song");
+            want.push(format!("{:2}:{:02}  {name} ", secs / 60, secs % 60));
+            start += audition::song_len(0, k, take.controls());
+        }
+        let lines = listed(take);
+        assert_eq!(lines.len(), want.len());
+        for (line, want) in lines.iter().zip(&want) {
+            assert!(line.starts_with(want), "{line:?} isn't {want:?}");
+        }
+    }
+
+    #[test]
     fn a_shuffled_run_renders_one_take_after_another() {
         let threads = Mutex::new(Vec::new());
         (parsed(&["--shuffle", "key.txt"]).each(&[(); 64], |()| {
@@ -305,7 +392,7 @@ mod tests {
     fn a_take_levels_to_its_target_or_to_full_scale() {
         let lufs = |take: &[Frame]| {
             let [left, right] = channels(take);
-            gated_lufs(&[&left, &right], SAMPLE_RATE)
+            gated_lufs(&[&left, &right])
         };
         let peak = |take: &[Frame]| take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
         let second = usize::try_from(SAMPLE_RATE).expect("a rate fits");
@@ -330,13 +417,20 @@ mod tests {
         );
     }
 
+    /// A written song may leave the lane soloed out.
+    #[test]
+    fn a_silent_take_stays_silent() {
+        let silent = vec![[0.0; 2]; SAMPLE_RATE as usize];
+        assert_eq!(levelled(silent.clone(), TARGET_LUFS), (silent, None));
+    }
+
     #[test]
     fn a_take_is_written_at_the_target_loudness() {
-        let written: Vec<Frame> = (rendered(&["--start", "1"]).iter())
+        let written: Vec<Frame> = (rendered(&["--style", "sleep", "--start", "1"]).iter())
             .map(|frame| frame.map(|x| f32::from(pcm(x)) / f32::from(i16::MAX)))
             .collect();
         let [left, right] = channels(&written);
-        let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
+        let lufs = gated_lufs(&[&left, &right]);
         assert!((lufs - TARGET_LUFS).abs() <= 0.1, "{lufs:.3} LUFS");
     }
 
@@ -391,19 +485,19 @@ mod tests {
     /// first phrase the song before rings into: song lengths the timeline got
     /// wrong would end it mid-song, or in the next.
     fn take_len(take: &Take) -> Option<usize> {
-        let (seed, played, timeline) = (take.seed(), take.perform(), take.timeline());
+        let (run, played, timeline) = (take.run(), take.perform(), take.timeline());
         let k = timeline.songs.len() - 1;
         let starts: usize = timeline.songs[..k].iter().map(|&(_, len)| len).sum();
         let calls: Vec<(usize, Controls)> = (timeline.calls.iter())
             .filter(|&&(at, _)| at >= starts)
             .map(|&(at, controls)| (at - starts, controls))
             .collect();
-        let alone = audition::song(seed, k as u64, timeline.songs[k].0, &calls);
+        let alone = audition::song(run.clone(), k as u64, timeline.songs[k].0, &calls);
         let rung = if k == 0 {
             0
         } else {
             audition::samples_at(
-                audition::song_score(seed, k as u64, timeline.songs[k].0).phrase_secs(),
+                audition::song_score(run, k as u64, timeline.songs[k].0).phrase_secs(),
                 SAMPLE_RATE,
             )
         };
@@ -440,16 +534,18 @@ mod tests {
         assert!(rendered(&["--solo", "texture"]) == want);
     }
 
-    /// Seed 0's solos all reach [`solo_target_lufs`] before full scale: one
-    /// stopped short would compare at another level.
+    /// The first take's solos all reach [`solo_target_lufs`] before full scale:
+    /// one stopped short would compare at another level.
     #[test]
     fn every_lanes_solo_levels_to_its_target() {
         for (style, _) in STYLES {
             let stems = parsed(&["--style", style]).batch.takes()[0].stems();
-            for (lane, stem) in Lane::ALL.into_iter().zip(stems.lanes()) {
+            let lanes = Lane::ALL.into_iter().zip(stems.lanes());
+            // a written song may leave a lane out
+            for (lane, stem) in lanes.filter(|(_, stem)| stem.iter().any(|&x| x != 0.0)) {
                 let target = solo_target_lufs(lane);
                 let [left, right] = channels(&levelled(batch::solo(stem), target).0);
-                let lufs = gated_lufs(&[&left, &right], SAMPLE_RATE);
+                let lufs = gated_lufs(&[&left, &right]);
                 assert!(
                     (lufs - target).abs() <= 0.1,
                     "{style} {lane:?}: {lufs:.3} LUFS, for {target}"
