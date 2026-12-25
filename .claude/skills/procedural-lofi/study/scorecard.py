@@ -26,7 +26,10 @@ from DIR's stemfad.json alone.
 The lead's rows read the notes `lead.py` picks. It misses some and picks some of
 the comp's, most where the two share a sound and a register, so a small gap on
 these rows is no evidence; and it picks a line whether or not a track has a
-lead. A drum's fall reads no longer than the window `analyze.py` reads it in, so
+lead. Where a lead sings inside its comp, as jazz lofi's saxophones do, the line
+it picks lies above the lead, so `lead median MIDI` is no evidence there.
+
+A drum's fall reads no longer than the window `analyze.py` reads it in, so
 where a quartile is that window, a take that reads it too is no evidence
 either, and a gap there gives its side and not its size.
 
