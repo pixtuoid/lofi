@@ -3,7 +3,6 @@
 //! chooses a note.
 
 use super::bass::{STRONG_VELOCITY, WEAK_VELOCITY};
-use super::drums::WOBBLE;
 use super::song::{
     Ends, Hold, MOST_LEAN, Way, WrittenHit, WrittenPart, WrittenSong, WrittenStroke,
 };
@@ -62,23 +61,18 @@ fn strum(at: f32, strings: &[u8], way: Way, vel: f32, beat_s: f32) -> Vec<Note> 
     }
 }
 
-/// A chord's roll from one voice to the next, in seconds, and a rolled voice's
-/// softer velocity.
-const ROLL: Spread = Spread {
-    base: 0.012,
-    span: 0.008,
-};
+/// A rolled voice's softer velocity.
 const ROLLED_SOFTER: f32 = 0.9;
 
 /// `keys`, low to high, struck from `at`, their holds yet to be set: each
-/// [`ROLL`] after the one under it, and softer than the lowest, as a hand rolls a
+/// `roll` after the one under it, and softer than the lowest, as a hand rolls a
 /// chord a sequencer stamps.
-fn rolled(rng: &mut NoiseStream, at: f32, keys: &[u8], vel: f32) -> Vec<Note> {
+fn rolled(rng: &mut NoiseStream, at: f32, keys: &[u8], vel: f32, roll: Spread) -> Vec<Note> {
     let mut at = at;
     (keys.iter().enumerate())
         .map(|(k, &midi)| {
             if k > 0 {
-                at = ROLL.after(at, rng);
+                at = roll.after(at, rng);
             }
             Note {
                 at,
@@ -131,18 +125,19 @@ impl Hand {
 
 impl CompStyle {
     /// How far past its 16th `midi`, a note of a comp's `stroke`, may start in
-    /// `swing`, as [`WrittenSong::comp`] strikes it.
+    /// `swing` where its style's chords `roll`, as [`WrittenSong::comp`] strikes it.
     pub(super) fn late_s(
         self,
         stroke: &WrittenStroke,
         midi: u8,
         swing: Swing,
+        roll: Spread,
         beat_s: f32,
     ) -> Spread {
         let gap = match stroke.way {
             Some(_) => Spread::only(STRING_GAP * beat_s),
             None if self.instrument.strums() => Spread::only(0.0),
-            None => ROLL,
+            None => roll,
         };
         let struck_before = |&&other: &&u8| match stroke.way {
             Some(Way::Up) => other > midi,
@@ -247,7 +242,7 @@ impl WrittenSong {
             let notes = match stroke.way {
                 Some(way) => strum(at, &stroke.notes, way, vel, beat_s),
                 None if comp_style.instrument.strums() => together(at, &stroke.notes, vel),
-                None => rolled(rng, at, &stroke.notes, vel),
+                None => rolled(rng, at, &stroke.notes, vel, self.style.playing.roll),
             };
             struck.extend(notes.into_iter().map(|note| (stroke, note)));
         }
@@ -281,7 +276,8 @@ impl WrittenSong {
             .map(|&WrittenHit { step, drum, lean }| {
                 let (bar, slot) = (step / SIXTEENTHS_PER_BAR, step % SIXTEENTHS_PER_BAR);
                 let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
-                let wobble = WOBBLE.draw(&mut Hand::Drummer.stream(seed, bar));
+                let wobble =
+                    (drum_style.looseness.wobble).draw(&mut Hand::Drummer.stream(seed, bar));
                 let rng = &mut Hand::of(drum).stream(seed, step);
                 let hit = drum_style.strike(rng, &self.touch, drum, slot, (bar_at, wobble), beat_s);
                 Hit {
@@ -295,14 +291,13 @@ impl WrittenSong {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
 
-    use super::super::drums::HIT_ACCENT;
     use super::super::song::tests::{SONG, read, with_bars};
-    use super::super::{Playing, SIXTEENTH_BEATS, assert_golden};
+    use super::super::{DrumStyle, Looseness, Playing, SIXTEENTH_BEATS, assert_golden};
     use super::*;
     use crate::compose::tests::words;
-    use crate::style::{ALL_SWING, Style};
+    use crate::style::{ALL_SWING, SLOW_ROLL, Style};
 
     const SEEDS: std::ops::Range<u64> = 0..16;
     const SLACK_S: f32 = 1e-4;
@@ -382,7 +377,8 @@ mod tests {
 
     #[test]
     fn keys_roll_a_chord_from_the_bottom() {
-        let song = with_bars("lead 3: 0 C5\ncomp 1: 0 E3\ncomp2 2: 0 E3 G#3 B3\n");
+        let mut song = with_bars("lead 3: 0 C5\ncomp 1: 0 E3\ncomp2 2: 0 E3 G#3 B3\n");
+        song.style = &SLOW_ROLL;
         for seed in SEEDS {
             let score = song.strike(seed);
             let notes = &score.comps[1].notes;
@@ -393,7 +389,7 @@ mod tests {
                 [52, 56, 59]
             );
             for pair in notes.windows(2) {
-                assert!(lags(pair[1].at, pair[0].at, ROLL));
+                assert!(lags(pair[1].at, pair[0].at, SLOW_ROLL.playing.roll));
                 assert!(pair[1].vel <= notes[0].vel * ROLLED_SOFTER);
             }
         }
@@ -476,6 +472,49 @@ mod tests {
                 (score.bass[1], kick_at(&song, &score, 42), bass_lag),
             ] {
                 assert!(lags(note.at, on, lag), "seed {seed}: {note:?}, not by {on}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_written_kit_strays_as_far_as_its_styles_record_says() {
+        static MACHINE: Style = Style {
+            name: "machine",
+            draft: None,
+            playing: Playing {
+                drums: DrumStyle {
+                    looseness: Looseness {
+                        kick_s: Spread::only(0.0),
+                        snare_s: Spread::only(0.0),
+                        hat_s: Spread::only(0.0),
+                        wobble: Spread::only(1.0),
+                        accent: Spread::only(1.0),
+                    },
+                    ..ALL_SWING.playing.drums
+                },
+                ..ALL_SWING.playing
+            },
+            ..ALL_SWING
+        };
+        let mut song = read(SONG);
+        song.style = &MACHINE;
+        for seed in SEEDS {
+            let score = song.strike(seed);
+            let mut gains = BTreeMap::new();
+            for (&WrittenHit { step, lean, .. }, hit) in song.hits.iter().zip(&score.drums) {
+                let (bar, step) = (step / SIXTEENTHS_PER_BAR, step % SIXTEENTHS_PER_BAR);
+                let lag = match hit.kind {
+                    DrumKind::Kick => song.touch.kick_lag,
+                    _ => 0.0,
+                };
+                let swung = song.touch.swing.at(step, score.beat_s());
+                let slot = bar as f32 * score.bar_s() + swung + lag;
+                assert!((hit.at - slot).abs() < SLACK_S, "{hit:?}, not at {slot}");
+                // as loud as its like in every bar that marks it alike
+                let first = *gains
+                    .entry((hit.kind as usize, step, lean))
+                    .or_insert(hit.gain);
+                assert_eq!(hit.gain, first, "bar {bar}, 16th {step}");
             }
         }
     }
@@ -589,9 +628,6 @@ mod tests {
     #[test]
     fn a_bars_drums_share_the_drummers_level() {
         const ROUNDING: f32 = 1e-4;
-        // how far accents alone set two hits apart, and two read over two others
-        let accent = HIT_ACCENT.hi() / HIT_ACCENT.base + ROUNDING;
-        let accents = accent * accent;
         let song = SONG.replace(
             "shaker 5: 2 6 10 14\nclap 6: 4 12\n",
             "shaker 3: 2 6 10 14\nshaker 4-10 = 3\nclap 3: 4 12\nclap 4-10 = 3\n",
@@ -600,6 +636,10 @@ mod tests {
         let mut wobbling = 0;
         for seed in SEEDS {
             let score = song.strike(seed);
+            // how far accents alone set two hits apart, and two read over two others
+            let accent = song.style.playing.drums.looseness.accent;
+            let accent = accent.hi() / accent.base + ROUNDING;
+            let accents = accent * accent;
             let struck = |bar: usize| {
                 (song.hits.iter().zip(&score.drums))
                     .filter(move |(written, _)| written.step / SIXTEENTHS_PER_BAR == bar)

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Range, RangeInclusive};
 
 use super::bass::BASS_LOW;
-use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
+use super::drums::{KICK_LAG, SWUNG};
 use super::form::{in_a_row, runs};
 use super::hands::Hand;
 use super::harmony::{MAJOR_SEVENTH, VOICING_FLOOR, muddy};
@@ -15,25 +15,21 @@ use super::song::{
     Ends, HUNDREDTHS, Hold, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong,
     WrittenStroke, bar_of, marks, note_name, pitch_name, symbol, to_a_tenth,
 };
-use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTHS_PER_BAR, Spread, Swing};
+use super::{DrumKind, OCTAVE, Playing, SIXTEENTHS_PER_BAR, Spread, Swing};
 
-/// The notes a comp is written between: E2, a guitar's lowest string
-/// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
-/// writers').
-const COMP: RangeInclusive<u8> = 40..=70;
+/// The lowest note a comp is written on: E2, a guitar's lowest string
+/// (<https://en.wikipedia.org/wiki/Guitar_tunings>).
+const COMP_LOW: u8 = 40;
 
-/// The highest note of a bass, F2 (opinion, the song writers').
-const BASS_HIGH: u8 = 41;
-
-/// The notes a part is written between (opinion, the song writers'), the lead's
-/// its style's, or none for a drum.
-fn register(part: WrittenPart, lead: &LeadStyle) -> Option<RangeInclusive<u8>> {
+/// The notes a part is written between in a style whose band is `playing`, or
+/// none for a drum.
+fn register(part: WrittenPart, playing: &Playing) -> Option<RangeInclusive<u8>> {
     Some(match part {
-        WrittenPart::Lead => lead.lo..=lead.hi,
-        WrittenPart::Comp | WrittenPart::Comp2 => COMP,
-        WrittenPart::Bass => BASS_LOW..=BASS_HIGH,
-        // to the major 7th over the highest root
-        WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + (OCTAVE - 1) + MAJOR_SEVENTH,
+        WrittenPart::Lead => playing.lead.lo..=playing.lead.hi,
+        WrittenPart::Comp | WrittenPart::Comp2 => COMP_LOW..=playing.comp_hi,
+        WrittenPart::Bass => BASS_LOW..=playing.bass.hi,
+        // to the major 7th over the highest root (opinion, the song writers')
+        WrittenPart::Pad => playing.pad_lo..=VOICING_FLOOR + (OCTAVE - 1) + MAJOR_SEVENTH,
         WrittenPart::Drum(_) => return None,
     })
 }
@@ -171,7 +167,7 @@ impl WrittenSong {
         }
         let levels = ["hats on the beats", "hats on the off-eighths"];
         for (word, level) in levels.into_iter().zip(touch.hats_over_snare) {
-            hold(word, level, HAT_OVER_SNARE, HUNDREDTHS);
+            hold(word, level, playing.drums.hats_over_snare, HUNDREDTHS);
         }
         hold("kick-late", touch.kick_lag, KICK_LAG, MS_PER_S);
         let factors = self.kit.factors().into_iter().zip(playing.kit.factors());
@@ -215,7 +211,7 @@ impl WrittenSong {
     /// tell apart.
     fn notes_misplaced(&self, found: &mut Found) {
         for note in self.heard() {
-            if let Some(register) = register(note.part, &self.style.playing.lead)
+            if let Some(register) = register(note.part, &self.style.playing)
                 && !register.contains(&note.midi)
             {
                 let [low, high] =
@@ -575,7 +571,9 @@ impl WrittenSong {
 #[cfg(test)]
 mod tests {
     use super::super::song::tests::{changed, read, song, with_bars};
+    use super::super::{BassStyle, DrumStyle};
     use super::*;
+    use crate::style::{HIPHOP, Style};
 
     #[test]
     fn a_note_is_heard_until_it_stops() {
@@ -721,6 +719,52 @@ mod tests {
             ),
         ] {
             assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to:?}");
+        }
+    }
+
+    #[test]
+    fn a_song_is_held_to_its_own_styles_bounds() {
+        const HATS: Spread = HIPHOP.playing.drums.hats_over_snare;
+        // each bound a semitone, or a hundredth, further out than hiphop's
+        static WIDER: Style = Style {
+            playing: Playing {
+                pad_lo: HIPHOP.playing.pad_lo - 1,
+                comp_hi: HIPHOP.playing.comp_hi + 1,
+                bass: BassStyle {
+                    hi: HIPHOP.playing.bass.hi + 1,
+                    ..HIPHOP.playing.bass
+                },
+                drums: DrumStyle {
+                    hats_over_snare: Spread::between(HATS.base - 0.01, HATS.hi() + 0.01),
+                    ..HIPHOP.playing.drums
+                },
+                ..HIPHOP.playing
+            },
+            draft: None,
+            ..HIPHOP
+        };
+        for (pad, comp, bass, hats, faults) in [
+            ("B2", "B4", "F#2", "89 23", ""),
+            (
+                "G#2",
+                "C5",
+                "G2",
+                "90 22",
+                "hats on the beats: 90 is not from 23 to 89, what its style plays; \
+                 hats on the off-eighths: 22 is not from 23 to 89, what its style plays; \
+                 bars 2, 4, 6, 8, 10: the pad's G#2 on 0 is outside B2 to A#4; \
+                 bars 1, 3, 5: the comp's C5 on 0 is outside E2 to B4; \
+                 bars 3-10: the bass's G2 on 10 is outside E1 to F#2",
+            ),
+        ] {
+            let mut song = song(&[
+                ("0 E E3 G#3 B3", &format!("0 E {pad} E3 G#3 B3")),
+                ("0>:9 F#2 C#3 A3", &format!("0>:9 F#2 {comp}")),
+                ("10:4 D2", &format!("10:4 {bass}")),
+                ("hats 80 40", &format!("hats {hats}")),
+            ]);
+            song.style = &WIDER;
+            assert_eq!(song.faults().join("; "), faults);
         }
     }
 

@@ -260,8 +260,8 @@ impl WrittenSong {
     /// has to start before what stops it, and any stroke before its song ends,
     /// where the next song starts, as the pad's always do; a comp's also before
     /// the bar after its own latches, which the other comp may play. How far the
-    /// bass lags and which parts swing are the style's, so their limits move when
-    /// it is fitted again.
+    /// bass lags and the drums stray, how fast the keys roll a chord and which parts
+    /// swing are the style's, so their limits move when it is fitted again.
     fn too_late(&self) -> Vec<(WrittenPart, usize)> {
         let beat_s = self.beat_s();
         let song_ends_s = |step| self.apart_s(step, self.form.bars() * SIXTEENTHS_PER_BAR);
@@ -304,9 +304,11 @@ impl WrittenSong {
             }
         }
 
+        let roll = self.style.playing.roll;
         for chair in Chair::ALL {
             let (part, comp) = (WrittenPart::comp(chair), self.comp_styles[chair as usize]);
-            let late_s = |stroke: &WrittenStroke, midi| comp.late_s(stroke, midi, swing, beat_s);
+            let late_s =
+                |stroke: &WrittenStroke, midi| comp.late_s(stroke, midi, swing, roll, beat_s);
             for stroke in self.strokes(part) {
                 let bar = bar_of(stroke.step);
                 let mut before_s = self.apart_s(stroke.step, bar * SIXTEENTHS_PER_BAR);
@@ -1214,7 +1216,7 @@ fn no_strings(step: usize) -> String {
 pub(crate) mod tests {
     use super::*;
     use crate::compose::Score;
-    use crate::style::{ALL_SWING, HIPHOP, SLEEP};
+    use crate::style::{ALL_SWING, HIPHOP, SLEEP, SLOW_ROLL};
 
     /// A song with every word and mark a file has.
     pub(crate) const SONG: &str = "\
@@ -1785,6 +1787,24 @@ clap 6: 4 12
             });
             assert!(songs < own, "{on:?}: {songs:?} and {own:?}");
         }
+    }
+
+    /// Read by another roll than it is struck with, a chord would be let through too
+    /// late for its last voice to sound, or refused in time.
+    #[test]
+    fn a_chord_rolled_slower_has_the_less_time() {
+        const LAST: usize = SIXTEENTHS_PER_BAR - 1;
+        let mut song = with_bars(&format!("comp2 7: {LAST} A3 C#4 E4 A4"));
+        let on = (WrittenPart::Comp2, 6 * SIXTEENTHS_PER_BAR + LAST);
+        // the slowest tempo it is too late at
+        let [slow, own] = [&SLOW_ROLL, &HIPHOP].map(|style| {
+            song.style = style;
+            (80_u16..).find(|&bpm| {
+                song.bpm = f32::from(bpm);
+                song.too_late().contains(&on)
+            })
+        });
+        assert!(slow < own, "{slow:?} and {own:?}");
     }
 
     /// A note held back past its next, or past its chord's end, would be silent.
