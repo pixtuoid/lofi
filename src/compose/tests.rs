@@ -5,20 +5,21 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::song::WrittenSong;
 use super::song::tests::SONG;
 use super::*;
-use crate::style::STYLES;
+use crate::style::{STYLES, drawn_styles};
 
 pub(super) const SWEEP: u64 = 64;
 
-/// What each of the sweep's seeds draws of each style's song.
+/// What each of the sweep's seeds draws of a song, in each style one draws in.
 pub(super) fn drawn() -> impl Iterator<Item = (&'static Style, u64, Drawn)> {
-    (STYLES.into_iter())
-        .flat_map(|style| (0..SWEEP).map(move |seed| (style, seed, Drawn::of(style, seed))))
+    drawn_styles().flat_map(|(style, chances)| {
+        (0..SWEEP).map(move |seed| (style, seed, Drawn::of(chances, &style.playing, seed)))
+    })
 }
 
 #[test]
 fn a_seed_draws_its_tempo_inside_its_styles_spread() {
     for (style, seed, Drawn { bpm, .. }) in drawn() {
-        let spread = style.writing.bpm;
+        let spread = style.playing.bpm;
         assert!(
             (spread.base..=spread.hi()).contains(&bpm),
             "{style:?} seed {seed}: bpm {bpm}"
@@ -30,9 +31,11 @@ fn a_seed_draws_its_tempo_inside_its_styles_spread() {
 /// tracks each sound a kit of their own.
 #[test]
 fn a_seed_draws_its_kit_inside_its_styles_spread() {
-    for style in STYLES {
-        let kits: Vec<Kit> = (0..SWEEP).map(|seed| Drawn::of(style, seed).kit).collect();
-        let spread = style.writing.kit;
+    for (style, chances) in drawn_styles() {
+        let kits: Vec<Kit> = (0..SWEEP)
+            .map(|seed| Drawn::of(chances, &style.playing, seed).kit)
+            .collect();
+        let spread = style.playing.kit;
         for kit in &kits {
             for (factor, s) in kit.factors().into_iter().zip(spread.factors()) {
                 assert!(
@@ -62,8 +65,8 @@ pub(super) const BAND_SIGMAS: f64 = 3.5;
 fn each_instrument_shows_under_a_name_of_its_own() {
     let mut instruments = BTreeMap::new();
     for playing in STYLES.map(|style| &style.playing) {
-        let leads = playing.lead.instruments.iter().map(|&(on, _)| on);
-        let comps = playing.every_comp().map(|part| part.instrument);
+        let leads = playing.lead.instruments.iter().copied();
+        let comps = playing.comp.iter().map(|comp| comp.instrument);
         for instrument in leads.chain(comps) {
             let named = *instruments.entry(instrument.name()).or_insert(instrument);
             assert_eq!(
@@ -99,20 +102,36 @@ fn assert_drawn_at(what: &str, n: usize, p: f64) {
     );
 }
 
+/// An instrument the band lacks would play unheard by the tests of voices, lanes
+/// and recipes, which sweep the band's.
+#[test]
+fn a_seed_draws_no_instrument_its_style_doesnt_play() {
+    for (style, chances) in drawn_styles() {
+        let playing = &style.playing;
+        for (lead, _) in chances.lead_instruments {
+            assert!(
+                playing.lead.instruments.contains(lead),
+                "{style:?}'s lead on {lead:?}"
+            );
+        }
+        for (comp, _) in chances.comp_instruments {
+            let mut band = playing.comp.iter().map(|comp| comp.instrument);
+            assert!(band.any(|on| on == *comp), "{style:?}'s comp on {comp:?}");
+        }
+    }
+}
+
 /// Each instrument in the pool of a style's lead or comp is drawn for its
 /// weight's share of the songs seeds draw, and such a song's second comp
 /// instrument is another of its pool's, each drawn its weight's share of the
 /// rest, or, where the pool holds one, that one again.
 #[test]
 fn every_instrument_draws_its_pools_weight() {
-    for style in STYLES {
+    for (style, chances) in drawn_styles() {
         let songs: Vec<Drawn> = (0..SHARE_SEEDS)
-            .map(|seed| Drawn::of(style, seed))
+            .map(|seed| Drawn::of(chances, &style.playing, seed))
             .collect();
-        let leads = style.playing.lead.instruments;
-        let comps: Vec<(Instrument, u32)> = (style.playing.comp.iter())
-            .map(|&(part, weight)| (part.instrument, weight))
-            .collect();
+        let (leads, comps) = (chances.lead_instruments, chances.comp_instruments);
         let share = |weight: u32, of: u32| f64::from(weight) / f64::from(of);
         let total = |pool: &[(Instrument, u32)]| pool.iter().map(|&(_, weight)| weight).sum();
         for &(instrument, weight) in leads {
@@ -120,11 +139,11 @@ fn every_instrument_draws_its_pools_weight() {
             let what = format!("{}'s lead on {instrument:?}", style.name);
             assert_drawn_at(&what, n.count(), share(weight, total(leads)));
         }
-        let of = total(&comps);
-        for &(instrument, weight) in &comps {
+        let of = total(comps);
+        for &(instrument, weight) in comps {
             let on = |chair: Chair| {
                 (songs.iter())
-                    .filter(|song| song.comp_parts[chair as usize].instrument == instrument)
+                    .filter(|song| song.comp_styles[chair as usize].instrument == instrument)
                     .count()
             };
             let what = format!("{}'s comp on {instrument:?}", style.name);
@@ -140,7 +159,7 @@ fn every_instrument_draws_its_pools_weight() {
             assert_drawn_at(&what, on(Chair::Second), if alone { 1.0 } else { second });
         }
         for song in &songs {
-            let [first, second] = song.comp_parts.map(|part| part.instrument);
+            let [first, second] = song.comp_styles.map(|comp| comp.instrument);
             assert_eq!(first == second, comps.len() == 1, "{}", style.name);
         }
     }

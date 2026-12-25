@@ -41,8 +41,9 @@ use crate::{Controls, Frame, Performance, style};
 
 /// The song `seed` draws in the style `controls` play, as its writer is given
 /// it: a file [`WrittenSong::read`] reads, its notes yet to be written. It is in
-/// the key it is drawn in, or moved whole onto `tonic`.
-pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> String {
+/// the key it is drawn in, or moved whole onto `tonic`. `None` in a style no seed
+/// draws a song of.
+pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<String> {
     crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
 }
 

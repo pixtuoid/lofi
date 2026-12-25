@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    CompPart, Degree, DrumPart, Edge, FormStyle, GrooveChances, HarmonyStyle, HatFigure,
-    Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PartSwing, Playing, Spread, Swing,
-    Writing,
+    CompStyle, Degree, DrumStyle, Edge, FormChances, GrooveChances, HarmonyChances, HatFigure,
+    Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PartSwing, Playing, SongChances,
+    Spread, Swing,
 };
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
@@ -21,8 +21,9 @@ pub(crate) struct Style {
     /// says it, its `Debug` prints this in place of every knob, and the judge
     /// reads a take's corpus from it.
     pub(crate) name: &'static str,
+    /// What a seed draws its writers' drafts by, in a style that has drafts.
+    pub(crate) draft: Option<SongChances>,
     pub(crate) playing: Playing,
-    pub(crate) writing: Writing,
     pub(crate) sound: Sound,
 }
 
@@ -41,14 +42,21 @@ impl fmt::Debug for Style {
 /// Every style, one of which a song's file names.
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
+/// Those a seed draws drafts in, and what it draws them by.
+#[cfg(test)]
+pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static SongChances)> {
+    (STYLES.into_iter()).filter_map(|style| Some((style, style.draft.as_ref()?)))
+}
+
 /// Sleep's record but for its parts' swing, each its song's, which a test of that
 /// choice plays.
 #[cfg(test)]
 pub(crate) static ALL_SWING: Style = Style {
     name: "all swing",
+    draft: None,
     playing: Playing {
         hands_swing: PartSwing::Songs,
-        drums: DrumPart {
+        drums: DrumStyle {
             kick_swing: PartSwing::Songs,
             snare_swing: PartSwing::Songs,
             ..SLEEP.playing.drums
@@ -108,7 +116,7 @@ const FITTED_COMP: Spread = Spread {
 
 /// The nylon-string guitar's part, the same in every style whose writers may pick
 /// it.
-const NYLON: CompPart = CompPart {
+const NYLON: CompStyle = CompStyle {
     instrument: Instrument::Nylon,
     velocity: FITTED_COMP,
     dur: None,
@@ -116,65 +124,21 @@ const NYLON: CompPart = CompPart {
 
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
-    playing: Playing {
-        lead: LeadStyle {
-            // F4 to D6 (opinion, the song writers')
-            lo: 65,
-            hi: 86,
-            velocity: Spread {
-                base: 0.34,
-                span: 0.10,
-            },
-            dur: 2.0,
-            instruments: &[
-                (Instrument::Pluck, 35),
-                (Instrument::Kalimba, 25),
-                (Instrument::EpVel, 40),
-            ],
-        },
+    draft: Some(SongChances {
+        lead_instruments: &[
+            (Instrument::Pluck, 35),
+            (Instrument::Kalimba, 25),
+            (Instrument::EpVel, 40),
+        ],
         // each instrument's mean share of its playlist's typical tracks'
         // melodic stems, the EP's that of the stem Logic Pro's split puts it
         // in (the PR that added the guitar holds their stems' split)
-        comp: &[
-            (
-                CompPart {
-                    instrument: Instrument::EpVel,
-                    velocity: FITTED_COMP,
-                    dur: Some(0.9),
-                },
-                29,
-            ),
-            (
-                CompPart {
-                    instrument: Instrument::Guitar,
-                    velocity: FITTED_COMP,
-                    dur: None,
-                },
-                39,
-            ),
-            (
-                CompPart {
-                    instrument: Instrument::Piano,
-                    velocity: FITTED_COMP,
-                    dur: None,
-                },
-                32,
-            ),
+        comp_instruments: &[
+            (Instrument::EpVel, 29),
+            (Instrument::Guitar, 39),
+            (Instrument::Piano, 32),
         ],
-        written_comp: &[NYLON],
-        hands_swing: HANDS_SWING,
-        drums: DrumPart {
-            kick_swing: PartSwing::Songs,
-            snare_swing: SNARE_SWING,
-            downbeat_gain: 0.82,
-            kick_gain: 0.70,
-            snare_gain: 0.85,
-        },
-        bass_swing: BASS_SWING,
-        bass_lag: Spread::between(0.035, 0.05),
-    },
-    writing: Writing {
-        harmony: HarmonyStyle {
+        harmony: HarmonyChances {
             major_share: 0.8,
             split_share: 0.4,
             triad_p: |degree| match degree {
@@ -186,8 +150,6 @@ pub(crate) static HIPHOP: Style = Style {
                 Degree::Am => 0.42,
             },
         },
-        // an even spread whose quartiles are about its playlist's
-        bpm: Spread::between(62.0, 85.0),
         drums: GrooveChances {
             half_time_p: 0.1,
             kick_p: [
@@ -203,19 +165,7 @@ pub(crate) static HIPHOP: Style = Style {
             swung_p: 0.49,
             open_hat_p: 0.17,
         },
-        // each span ends where our kit, read as its playlist's tracks are,
-        // reads their P25 and P75 (the PR that set the spans holds the
-        // measures), but for the hats' band, whose highest draw keeps its
-        // center under the drums' low-pass, as
-        // `a_hat_sounds_under_the_drums_chain` holds the written songs'
-        kit: Kit {
-            kick_fall: Spread::between(1.06, 1.43),
-            snare_fall: Spread::between(0.63, 1.34),
-            snare_band: Spread::between(0.73, 1.1),
-            hat_fall: Spread::between(0.95, 1.71),
-            hat_band: Spread::between(0.84, 1.65),
-        },
-        form: FormStyle {
+        form: FormChances {
             // its playlist's tracks, counted (LOFI-BIBLE R11)
             phrases: &[(3, 17), (4, 28), (5, 34), (6, 29)],
             intro_edges: &[(None, 67), (Some(Edge::Fade), 27), (Some(Edge::Filter), 10)],
@@ -241,6 +191,61 @@ pub(crate) static HIPHOP: Style = Style {
             // most of LOFI-BIBLE R11's lead stems play less of the body than a
             // late entry alone leaves, so most songs rest it too (opinion)
             lead_rest_p: 0.75,
+        },
+    }),
+    playing: Playing {
+        lead: LeadStyle {
+            // F4 to D6 (opinion, the song writers')
+            lo: 65,
+            hi: 86,
+            velocity: Spread {
+                base: 0.34,
+                span: 0.10,
+            },
+            dur: 2.0,
+            instruments: &[Instrument::Pluck, Instrument::Kalimba, Instrument::EpVel],
+        },
+        comp: &[
+            CompStyle {
+                instrument: Instrument::EpVel,
+                velocity: FITTED_COMP,
+                dur: Some(0.9),
+            },
+            CompStyle {
+                instrument: Instrument::Guitar,
+                velocity: FITTED_COMP,
+                dur: None,
+            },
+            CompStyle {
+                instrument: Instrument::Piano,
+                velocity: FITTED_COMP,
+                dur: None,
+            },
+            NYLON,
+        ],
+        hands_swing: HANDS_SWING,
+        drums: DrumStyle {
+            kick_swing: PartSwing::Songs,
+            snare_swing: SNARE_SWING,
+            downbeat_gain: 0.82,
+            kick_gain: 0.70,
+            snare_gain: 0.85,
+        },
+        bass_swing: BASS_SWING,
+        bass_lag: Spread::between(0.035, 0.05),
+        // an even spread whose quartiles are about its playlist's
+        bpm: Spread::between(62.0, 85.0),
+        // each span ends where our kit, read as its playlist's tracks are,
+        // reads their P25 and P75 (the PR that set the spans holds the
+        // measures), but for the hats' band, whose highest draw keeps its
+        // center under the drums' low-pass, as
+        // `a_hat_sounds_under_the_drums_chain` holds the written songs'
+        kit: Kit {
+            kick_fall: Spread::between(1.06, 1.43),
+            snare_fall: Spread::between(0.63, 1.34),
+            snare_band: Spread::between(0.73, 1.1),
+            hat_fall: Spread::between(0.95, 1.71),
+            hat_band: Spread::between(0.84, 1.65),
         },
     },
     sound: Sound {
@@ -290,52 +295,16 @@ pub(crate) static HIPHOP: Style = Style {
 
 pub(crate) static SLEEP: Style = Style {
     name: "sleep",
-    playing: Playing {
-        lead: LeadStyle {
-            // C4 to D6 (LOFI-BIBLE R7)
-            lo: 60,
-            hi: 86,
-            velocity: Spread {
-                base: 0.25,
-                span: 0.12,
-            },
-            dur: 2.2,
-            instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
-        },
-        comp: &[(
-            CompPart {
-                instrument: Instrument::EpVel,
-                velocity: Spread {
-                    base: 0.35,
-                    span: 0.25,
-                },
-                dur: Some(1.1),
-            },
-            1,
-        )],
-        written_comp: &[NYLON],
-        hands_swing: HANDS_SWING,
-        drums: DrumPart {
-            kick_swing: PartSwing::Own(Swing::Straight),
-            snare_swing: SNARE_SWING,
-            // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
-            downbeat_gain: 0.5,
-            kick_gain: 0.38,
-            snare_gain: 0.43,
-        },
-        bass_swing: BASS_SWING,
-        bass_lag: Spread::between(0.05, 0.07),
-    },
-    writing: Writing {
-        harmony: HarmonyStyle {
+    draft: Some(SongChances {
+        lead_instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
+        comp_instruments: &[(Instrument::EpVel, 1)],
+        harmony: HarmonyChances {
             major_share: 0.42,
             split_share: 0.2,
             // the reader misses too many of its playlist's 7ths to give a
             // share (LOFI-BIBLE R1)
             triad_p: |_| 0.0,
         },
-        // an even spread whose quartiles are about its playlist's
-        bpm: Spread::between(56.0, 76.0),
         drums: GrooveChances {
             half_time_p: 0.15,
             kick_p: [
@@ -351,15 +320,7 @@ pub(crate) static SLEEP: Style = Style {
             swung_p: 0.78,
             open_hat_p: 0.0,
         },
-        // set as hiphop's are
-        kit: Kit {
-            kick_fall: Spread::between(1.3, 1.61),
-            snare_fall: Spread::between(0.57, 0.98),
-            snare_band: Spread::between(0.76, 1.18),
-            hat_fall: Spread::between(0.76, 1.52),
-            hat_band: Spread::between(0.82, 1.65),
-        },
-        form: FormStyle {
+        form: FormChances {
             // its playlist's tracks, counted (LOFI-BIBLE R11)
             phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],
             intro_edges: &[(None, 17), (Some(Edge::Fade), 26), (Some(Edge::Filter), 3)],
@@ -375,6 +336,51 @@ pub(crate) static SLEEP: Style = Style {
             // and lead rests (the PR that set these two holds the run)
             lead_entries: &[(LeadEntry::Intro, 1)],
             lead_rest_p: 0.0,
+        },
+    }),
+    playing: Playing {
+        lead: LeadStyle {
+            // C4 to D6 (LOFI-BIBLE R7)
+            lo: 60,
+            hi: 86,
+            velocity: Spread {
+                base: 0.25,
+                span: 0.12,
+            },
+            dur: 2.2,
+            instruments: &[Instrument::Vibraphone, Instrument::EpVel],
+        },
+        comp: &[
+            CompStyle {
+                instrument: Instrument::EpVel,
+                velocity: Spread {
+                    base: 0.35,
+                    span: 0.25,
+                },
+                dur: Some(1.1),
+            },
+            NYLON,
+        ],
+        hands_swing: HANDS_SWING,
+        drums: DrumStyle {
+            kick_swing: PartSwing::Own(Swing::Straight),
+            snare_swing: SNARE_SWING,
+            // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
+            downbeat_gain: 0.5,
+            kick_gain: 0.38,
+            snare_gain: 0.43,
+        },
+        bass_swing: BASS_SWING,
+        bass_lag: Spread::between(0.05, 0.07),
+        // an even spread whose quartiles are about its playlist's
+        bpm: Spread::between(56.0, 76.0),
+        // set as hiphop's are
+        kit: Kit {
+            kick_fall: Spread::between(1.3, 1.61),
+            snare_fall: Spread::between(0.57, 0.98),
+            snare_band: Spread::between(0.76, 1.18),
+            hat_fall: Spread::between(0.76, 1.52),
+            hat_band: Spread::between(0.82, 1.65),
         },
     },
     sound: Sound {

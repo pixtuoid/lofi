@@ -166,10 +166,9 @@ pub(crate) enum LeadEntry {
     Body(usize),
 }
 
-/// What of an arrangement is its style's own; the rest of the grammar is every
-/// style's.
-#[derive(Clone, Copy)]
-pub(crate) struct FormStyle {
+/// The chances a seed draws an arrangement by that are its style's own; the rest
+/// of the grammar is every style's.
+pub(crate) struct FormChances {
     /// The body's phrases, each count with its weight.
     pub(crate) phrases: &'static [(usize, u32)],
     /// How an intro moves the music lanes, each way with its weight.
@@ -189,24 +188,24 @@ pub(crate) struct FormStyle {
 const HAND_P: f32 = 0.6;
 const HAND_KEPT_P: f32 = 0.5;
 
-/// Song seed `seed`'s arrangement as `style` says, from its own stream. Every
+/// Song seed `seed`'s arrangement by `chances`, from its own stream. Every
 /// draw is made whether or not its branch applies, so a change to one row of the
 /// grammar moves no other row's draws.
-pub(super) fn arrange(seed: u64, style: &FormStyle) -> Arrangement {
+pub(super) fn arrange(seed: u64, chances: &FormChances) -> Arrangement {
     let mut rng = Stage::Form.stream(seed);
     let intro_bars = kind(rng.unit(), &INTRO_BARS);
-    let intro_edge = kind(rng.unit(), style.intro_edges);
+    let intro_edge = kind(rng.unit(), chances.intro_edges);
     let bass_entry = kind(rng.unit(), &BASS_ENTRIES);
-    let phrases = kind(rng.unit(), style.phrases);
-    let resting = kind(rng.unit(), style.rests);
+    let phrases = kind(rng.unit(), chances.phrases);
+    let resting = kind(rng.unit(), chances.rests);
     let whole = chance(&mut rng, WHOLE_REST_P);
     let dips = chance(&mut rng, DIP_P);
     let closing = kind(rng.unit(), &OUTRO_KINDS);
     let outro_bars = kind(rng.unit(), &OUTRO_BARS);
     let outro_edge = kind(rng.unit(), &OUTRO_EDGES);
     let bass_stays = chance(&mut rng, BASS_STAYS_P);
-    let lead_entry = kind(rng.unit(), style.lead_entries);
-    let lead_rests = chance(&mut rng, style.lead_rest_p);
+    let lead_entry = kind(rng.unit(), chances.lead_entries);
+    let lead_rests = chance(&mut rng, chances.lead_rest_p);
     let hands_off = chance(&mut rng, HAND_P);
     let hand_kept = chance(&mut rng, HAND_KEPT_P);
 
@@ -270,16 +269,16 @@ mod tests {
 
     use super::*;
     use crate::compose::{assert_golden, band};
-    use crate::style::{SLEEP, STYLES};
+    use crate::style::{SLEEP, drawn_styles};
 
     /// How many seeds the sweeps here take.
     const FORMS: u64 = 512;
 
-    /// Every style's arrangements, each with what a failure calls it.
+    /// The arrangements seeds draw, each with what a failure calls it.
     fn songs() -> impl Iterator<Item = (String, Arrangement)> {
-        STYLES.into_iter().flat_map(|style| {
+        drawn_styles().flat_map(|(style, chances)| {
             (0..FORMS).map(move |seed| {
-                let song = arrange(seed, &style.writing.form);
+                let song = arrange(seed, &chances.form);
                 (format!("{style:?} seed {seed}: {}", song.form), song)
             })
         })
@@ -534,8 +533,9 @@ mod tests {
     /// says why).
     #[test]
     fn sleeps_lead_plays_wherever_its_keys_play() {
+        let chances = (SLEEP.draft.as_ref()).expect("a seed draws sleep's drafts");
         for seed in 0..FORMS {
-            let song = arrange(seed, &SLEEP.writing.form);
+            let song = arrange(seed, &chances.form);
             for (bar, plays) in song.plays.iter().enumerate() {
                 assert_eq!(
                     plays.has(Layer::Lead),
@@ -571,8 +571,9 @@ mod tests {
     #[test]
     fn every_seed_arranges_the_form_it_did() {
         let mut words = Vec::new();
-        for (seed, style) in (0..64).flat_map(|seed| STYLES.map(|style| (seed, style))) {
-            let song = arrange(seed, &style.writing.form);
+        let drawn = (0..64).flat_map(|seed| drawn_styles().map(move |drawn| (seed, drawn)));
+        for (seed, (_, chances)) in drawn {
+            let song = arrange(seed, &chances.form);
             let form = &song.form;
             words.extend([form.intro(), form.body(), form.outro()].map(|n| n as u64));
             for bar in 0..form.bars() {

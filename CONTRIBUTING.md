@@ -55,7 +55,7 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
 
 1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played, and how many numbers make a second of sound, and it returns those numbers. Start from how the real thing makes its sound, then tune it by ear. Beside each number you choose, say where it comes from: a measurement, a paper, or your own ear.
 2. **Give it a name.** Add it to `Instrument` in `src/compose.rs`, and to the lists the compiler then asks you for: its name, the function you wrote, and whether a hand strums a chord on it, as on a guitar, or rolls it, as on keys.
-3. **Let a song play it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, with a number for how often a new song is dealt it beside the others. Then open one of the style's songs in `src/songs` and put your instrument, by its name from step 2, on the line that says `lead`.
+3. **Let a song play it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, and to the style's `lead_instruments`, with a number for how often a new song is dealt it beside the others. Then open one of the style's songs in `src/songs` and put your instrument, by its name from step 2, on the line that says `lead`.
 4. **Hear it.** This saves the same songs as they are now, and prints which instrument has the `lead` in each:
 
    ```sh
@@ -83,7 +83,7 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
 
 The chords play under the tune for most of a song, and often pass from one instrument to another partway. So how they are played matters as much as how they sound.
 
-- In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompPart`: the instrument, how hard it is played, and how long a note rings. A song names it on the line that says `comp`.
+- In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompStyle`: the instrument, how hard it is played, and how long a note rings. Add the instrument to the style's `comp_instruments` too, with its number. A song names it on the line that says `comp`.
 - In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays the chords alone, on whichever has them.
 - In step 5, the test doesn't compare the chords' instruments, because each plays a part of its own. Play a song that has yours from `before` beside the same one from `after` instead: its chords should sound as loud as they do on the first instrument in the style's list.
 
