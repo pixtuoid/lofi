@@ -11,7 +11,7 @@ A song sings one of these on purpose, where its task names it. Each was printed 
 | [God Rest Ye Merry, Gentlemen](https://en.wikipedia.org/wiki/God_Rest_Ye_Merry,_Gentlemen) | 1815, whole in 1855; traditional |
 | [Good King Wenceslas](https://en.wikipedia.org/wiki/Good_King_Wenceslas) | 1582, "Piae Cantiones" |
 | [Hark! The Herald Angels Sing](https://en.wikipedia.org/wiki/Hark!_The_Herald_Angels_Sing) | 1840, Mendelssohn's "Festgesang"; Willcocks's arrangement is of 1961 |
-| [Jingle Bells](https://en.wikipedia.org/wiki/Jingle_Bells) | 1857, Boston, by Pierpont; the refrain sung today is another, known since 1898 |
+| [Jingle Bells](https://en.wikipedia.org/wiki/Jingle_Bells) | 1857, Boston, by Pierpont. The verse alone is listed: the refrain sung today is another, and the page names no printing of it, only a recording of 1898 |
 | [Jolly Old Saint Nicholas](https://en.wikipedia.org/wiki/Jolly_Old_Saint_Nicholas) | 1874, Cleveland; Ray Smith's version is of 1949 |
 | [Joy to the World](https://en.wikipedia.org/wiki/Joy_to_the_World) | 1836 or 1848, Mason's "Antioch", near ones since 1832 |
 | [O Come, All Ye Faithful](https://en.wikipedia.org/wiki/O_Come,_All_Ye_Faithful) | 1751, Wade's "Cantus Diversi" |

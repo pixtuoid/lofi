@@ -24,7 +24,7 @@ These are relations, not recipes. No song has them all, and each was built round
 - It breathes: there is silence between phrases.
 - It moves mostly by step or strikes its note again, with a leap where it means one, and turns back after it.
 - A note struck again isn't always soft and then loud: the second may be the echo, or neither the louder.
-- Its phrases don't all close alike. The songs that were liked come down by two steps at the end of four phrases in ten at most.
+- Its phrases don't all close alike. In the songs that were liked, four in ten at most close on two falling steps in a row.
 - It comes back by more than one door: on another note, in another place of the bar, or after a phrase that is something else.
 - Where the bar or the loop is entered matters: a pickup into it, a note held over it, or plain silence before it.
 - Your task's row wins where it pulls against a line here. A little outside it is near enough. If a good line and the row can't live together, keep the line and say so.
@@ -39,7 +39,7 @@ How far apart songs may be, not a list to choose from: a long line that hardly s
 - It goes on under the lead, as busy while the lead moves as in its gaps. The lead speaks, it stops, the comp fills the hole: readers named that in every song that did it. What leaves the lead room is place and touch: lower, softer, one note at a time.
 - Its strikes keep their places whatever the lead does, so some land on a lead note. Don't dodge them.
 - An answer, a small tune of its own that takes up what the lead said, is an event: once or twice in a song. In a bar where the lead is out, the comp is what one hears.
-- Its top note is a line: it stays or steps from chord to chord. Its middle note lies about B3 to C4.
+- Its top note is a line: it stays or steps from chord to chord. The middle one of all its notes lies about B3 to C4 (opinion).
 - Write what the player's hands would do. A guitarist has six strings and one hand on the neck, and can leave the root to the bass.
 
 **The bass**: with the kick on the chord's root, then somewhere: a step, a semitone or a fifth that leads into the next root. It moves in the bars the lead leaves alone. Few notes, and most of them on a kick.
@@ -53,7 +53,7 @@ How far apart songs may be, not a list to choose from: a long line that hardly s
 - Harder and softer strokes follow the phrase: up to its top, away after it. No note is much louder than its line.
 - The end comes to rest.
 
-**What the ear forgives least**: two notes a semitone apart from different parts, held together; the desk lists them, and each is there because you mean it, or it goes. And a note that hangs on over the ones after it: write every length, and the silence after it.
+**What the ear forgives least**: two notes a semitone apart from different parts, held together. And a note that hangs on over the ones after it: write every length, and the silence after it.
 
 ## The B section
 

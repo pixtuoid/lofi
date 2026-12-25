@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use anyhow::ensure;
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, Run, WrittenSong, fold};
+use pixtuoid_lofi::audition::{self, Run, STYLES, WrittenSong, fold};
+use pixtuoid_lofi_tools::batch;
 use pixtuoid_lofi_tools::spectrum::Spectrum;
 
 use crate::within;
@@ -69,7 +70,7 @@ impl Sound {
     }
 
     /// How far this is from `other`.
-    fn from(&self, other: &Self) -> Apart {
+    fn apart_from(&self, other: &Self) -> Apart {
         let bands = self.shape_db.iter().zip(&other.shape_db);
         Apart {
             level_db: self.level_db - other.level_db,
@@ -92,8 +93,15 @@ impl Apart {
     }
 }
 
+/// What `song` is heard under: the daylight of its style, which the tones of its
+/// lanes start from.
+fn heard_under(song: &WrittenSong) -> Controls {
+    let (_, daylight) = STYLES[batch::style_of(song)];
+    Controls::default().with_daylight(daylight)
+}
+
 /// Where a B section stands beside the bars before it.
-pub(crate) struct Stands {
+pub(crate) struct Contrast {
     /// Each stretch of the section, its bars and how far it is from the nearest
     /// stretch before the section.
     section: Vec<(RangeInclusive<usize>, Apart)>,
@@ -102,7 +110,7 @@ pub(crate) struct Stands {
     own: f64,
 }
 
-impl Stands {
+impl Contrast {
     /// How `song`'s B section in `bars`, counted from 1, stands.
     ///
     /// # Errors
@@ -111,7 +119,7 @@ impl Stands {
     /// between the song's intro and it.
     pub(crate) fn of(song: WrittenSong, bars: RangeInclusive<usize>) -> anyhow::Result<Self> {
         within(&song, &bars)?;
-        let controls = Controls::default();
+        let controls = heard_under(&song);
         let run = Run::Written(Arc::new(song), 0);
         // an intro is thin on purpose, so a section as thin would pass for it
         let intro = audition::song_form(run.clone(), 0, controls).intro();
@@ -150,13 +158,13 @@ impl Stands {
 
     /// How many times as far as the song's own bars the section stands, at
     /// its furthest stretch.
-    fn over(&self) -> f64 {
+    fn ratio(&self) -> f64 {
         let furthest = self.section.iter().map(|(_, apart)| apart.far());
         furthest.fold(0.0, f64::max) / self.own
     }
 }
 
-impl fmt::Display for Stands {
+impl fmt::Display for Contrast {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (bars, apart) in &self.section {
             writeln!(
@@ -169,11 +177,11 @@ impl fmt::Display for Stands {
                 apart.busy_pct
             )?;
         }
-        let over = self.over();
-        let heard = if over < HEARD { "not heard" } else { "heard" };
+        let ratio = self.ratio();
+        let heard = if ratio < HEARD { "not heard" } else { "heard" };
         writeln!(
             f,
-            "{heard}: {over:.1} times as far as the song's own bars stand, and {HEARD} is heard"
+            "{heard}: {ratio:.1} times as far as the song's own bars stand, and {HEARD} is heard"
         )
     }
 }
@@ -194,7 +202,7 @@ fn stretches(bars: RangeInclusive<usize>) -> Vec<RangeInclusive<usize>> {
 /// If there are none.
 fn nearest<'a>(sound: &Sound, others: impl Iterator<Item = &'a Sound>) -> Apart {
     others
-        .map(|other| sound.from(other))
+        .map(|other| sound.apart_from(other))
         .min_by(|a, b| a.far().total_cmp(&b.far()))
         .expect("a stretch to be near")
 }
@@ -221,11 +229,11 @@ mod tests {
 
     use super::*;
 
-    /// Bars `bars` of four of intro on the pad alone, eight of the band, whose
-    /// comp changes halfway, and four more in which the parts of `goes_on` play as
-    /// the band's first four.
-    fn asked(goes_on: &[&str], bars: RangeInclusive<usize>) -> anyhow::Result<Stands> {
-        const HEAD: &str = "style hiphop\nkey C major\ntempo 80\nswing none\nlead kalimba\ncomp guitar\n\
+    /// A song in `style` of four bars of intro on the pad alone, eight of the band,
+    /// whose comp changes halfway, and four more in which the parts of `goes_on`
+    /// play as the band's first four.
+    fn song_in(style: &str, goes_on: &[&str]) -> WrittenSong {
+        const REST: &str = "key C major\ntempo 80\nswing none\nlead ep\ncomp ep\n\
              hats 80 40\nkick-late 0\nkit kick 110, snare 100 100, hat 100 100\n\
              intro 4\noutro 0\nbars 16\n\
              pad 1: 0 C C3 E3 G3\npad 2-16 = 1\n\
@@ -234,28 +242,39 @@ mod tests {
              comp 9: 0 E3 G3 | 4 C4 | 8 E3 G3 | 12 C4\ncomp 10-12 = 9\n\
              kick 5: 0 10\nkick 6-12 = 5\nsnare 5: 4 12\nsnare 6-12 = 5\n";
         let on = goes_on.iter().map(|part| format!("{part} 13-16 = 5\n"));
-        let text = HEAD.to_owned() + &on.collect::<String>();
-        let song = WrittenSong::read(&text).expect("the song reads");
-        Stands::of(song, bars)
+        let text = format!("style {style}\n{REST}") + &on.collect::<String>();
+        WrittenSong::read(&text).expect("the song reads")
+    }
+
+    /// Bars `bars` of [`song_in`]'s song in hiphop.
+    fn asked(goes_on: &[&str], bars: RangeInclusive<usize>) -> anyhow::Result<Contrast> {
+        Contrast::of(song_in(STYLES[0].0, goes_on), bars)
     }
 
     /// The last four of [`asked`]'s bars.
-    fn stands(goes_on: &[&str]) -> Stands {
+    fn contrast(goes_on: &[&str]) -> Contrast {
         asked(goes_on, 13..=16).expect("a section of the song")
     }
 
     #[test]
     fn a_section_is_heard_where_the_band_leaves_and_not_where_it_plays_on() {
-        let on = stands(&["lead", "comp", "kick", "snare"]);
-        assert!(on.over() < 1.0, "{on}");
+        let on = contrast(&["lead", "comp", "kick", "snare"]);
+        assert!(on.ratio() < 1.0, "{on}");
         assert!(on.to_string().contains("\nnot heard: "), "{on}");
         // as thin as the intro, which it isn't held against
-        let alone = stands(&[]);
-        assert!(alone.over() > HEARD, "{alone}");
+        let alone = contrast(&[]);
+        assert!(alone.ratio() > HEARD, "{alone}");
         assert!(alone.section[0].1.level_db < 0.0, "{alone}");
         let says = alone.to_string();
         assert!(says.starts_with("bars 13-16: -"), "{says}");
         assert!(says.contains("\nheard: "), "{says}");
+    }
+
+    #[test]
+    fn a_song_is_heard_at_its_own_styles_daylight() {
+        for (style, daylight) in STYLES {
+            assert_eq!(heard_under(&song_in(style, &[])).daylight, daylight);
+        }
     }
 
     #[test]
@@ -267,8 +286,8 @@ mod tests {
         };
         // its own bars 1 dB apart, its section 3 and then 5 from the nearest
         let section = vec![(sound(-3.0), 9..=12), (sound(6.0), 13..=16)];
-        let stands = Stands::beside(&[sound(0.0), sound(1.0)], section);
-        assert_eq!(stands.over(), 5.0);
+        let contrast = Contrast::beside(&[sound(0.0), sound(1.0)], section);
+        assert_eq!(contrast.ratio(), 5.0);
     }
 
     #[test]
@@ -297,9 +316,9 @@ mod tests {
         };
         let low = Sound::of(&tone(200.0, 0.1));
         // ten times the amplitude is 20 dB, of level alone
-        let louder = Sound::of(&tone(200.0, 1.0)).from(&low);
+        let louder = Sound::of(&tone(200.0, 1.0)).apart_from(&low);
         assert!((louder.level_db - 20.0).abs() < 0.01, "{}", louder.level_db);
-        let higher = Sound::of(&tone(2000.0, 0.1)).from(&low);
+        let higher = Sound::of(&tone(2000.0, 0.1)).apart_from(&low);
         assert!(higher.level_db.abs() < 0.1, "{}", higher.level_db);
         assert!(higher.sound_db > SOUND_DB, "{}", higher.sound_db);
         // struck anew every eighth of a second
@@ -308,7 +327,7 @@ mod tests {
         for (i, x) in struck.iter_mut().enumerate() {
             *x *= 1.0 - (i % eighth) as f32 / eighth as f32;
         }
-        let struck = Sound::of(&struck).from(&low);
+        let struck = Sound::of(&struck).apart_from(&low);
         assert!(struck.busy_pct > BUSY_PCT, "{}", struck.busy_pct);
     }
 

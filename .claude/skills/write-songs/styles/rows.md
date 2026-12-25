@@ -1,21 +1,19 @@
 # The rows a song is dealt
 
-[Hiphop's](#hiphop), [sleep's](#sleep), after what their columns say.
-
-A song takes a row whole, and the pull request that adds the song takes the row out, so that no two songs are asked for the same.
+[Hiphop's](#hiphop), after what the columns say. A song takes a row whole.
 
 **The tune's six columns are ours, not the playlist's**: each choice comes as often as its column's others, and no two rows of a style open alike (opinion). The first four say how the main figure opens, the figure the song is known by. A note is long when the next one starts a beat or more after it, and a phrase ends where half a bar passes with no new note.
 
 | column | says |
 |---|---|
 | enters | where in the bar: `1` on steps 0 to 1, `1+` on 2 to 3, `2` on 4 to 7, `3` on 8 to 11, `4` on 12 to 15, leading into the next bar |
-| holds | how many notes |
-| starts | `ssL` two short notes, then a long one or silence; `sss` short notes that run on; `sL` a short note, then a long one; `L` a long note |
+| notes | how many it has |
+| starts | `ssL` two short notes, then a long one; `sss` short notes that run on; `sL` a short note, then a long one; `L` a long note |
 | again | whether one of its first four notes is the one before it struck again |
-| sits | where the middle one of all the tune's notes lies: `low` under C5, `mid` from C5 to E5, `high` over E5. Left alone, 40 of our first 47 tunes sat in `mid` |
-| peaks | in which third of the song the tune's highest note comes, the middle one where it is struck more than once |
+| sits | where the middle one of all the tune's notes lies: `low` under C5, `mid` from C5 to E5, `high` over E5. Left alone, 37 of our first 47 tunes sat in `mid` |
+| peaks | in which third of the song the tune's highest note comes. Where it is struck more than once, its middle strike counts |
 
-**The comp's three are one track's of the style's playlist**, one we have written no song to, measured 2026-12-24 as a transcriber hears it with its usual error taken off, as shares of all the comp's strikes. Within a tenth is near enough.
+**The comp's three are one track's of the style's playlist**, one we have written no song to, measured 2026-12-24 as [basic-pitch](https://github.com/spotify/basic-pitch) hears it, its usual error on takes of ours taken off, as shares of all the comp's strikes. Within a tenth is near enough (opinion).
 
 | column | says |
 |---|---|
@@ -25,7 +23,7 @@ A song takes a row whole, and the pull request that adds the song takes the row 
 ## hiphop
 
 ```text
-enters  holds  starts  again  sits  peaks  comp on  comp odd  comp after
+enters  notes  starts  again  sits  peaks  comp on  comp odd  comp after
 1       3      ssL     no     low   early  0.44     0.21      0.12
 1       3      ssL     yes    mid   early  0.46     0.15      0.02
 1       3      sL      no     mid   mid    0.41     0.29      0.17
@@ -88,23 +86,4 @@ enters  holds  starts  again  sits  peaks  comp on  comp odd  comp after
 4       9+     sss     no     high  early  0.28     0.60      0.33
 4       9+     sss     yes    low   mid    0.34     0.30      0.13
 4       9+     sL      no     low   mid    0.41     0.15      0.12
-```
-
-## sleep
-
-```text
-enters  holds  starts  again  sits  peaks  comp on  comp odd  comp after
-1       4-5    ssL     no     low   late   0.27     0.50      0.25
-1       6-8    ssL     yes    low   mid    0.20     0.55      0.29
-1       9+     sss     yes    high  early  0.40     0.22      0.07
-1+      3      sL      yes    mid   mid    0.40     0.30      0.15
-1+      4-5    L       no     high  early  0.38     0.23      0.11
-1+      6-8    sss     yes    low   late   0.26     0.45      0.20
-2       3      L       no     mid   early  0.37     0.24      0.11
-2       4-5    sL      no     high  early  0.42     0.11      0.06
-2       9+     sss     no     low   mid    0.53     0.27      0.13
-3       3      sL      yes    low   early  0.45     0.43      0.21
-3       6-8    L       no     high  late   0.37     0.38      0.22
-4       3      ssL     no     mid   late   0.34     0.38      0.13
-4       9+     ssL     yes    mid   mid    0.58     0.23      0.13
 ```

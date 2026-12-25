@@ -179,7 +179,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | the chord loops a seed draws | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
-| hiphop's songs             | `src/songs`, a file each, which says its style; `lofi_desk` drafts one, checks it and prints it |
+| hiphop's songs             | `src/songs`, a file each, which says its style; a new one, or another note in one, goes the way of the `write-songs` skill |
 | how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the drums' gains, the bass's lag, which parts swing with the hats) | `style.rs`: its record's `playing`; the register a written comp keeps to: `compose::desk`'s `COMP` |
 | what a seed draws of a song, a hiphop one's draft or a sleep one (tempo, harmony, groove, kit, form) | `style.rs`: its record's `writing` |
 | a style's lane tones and levels | `style.rs`: its record's `sound` |

@@ -17,7 +17,7 @@ use pixtuoid_lofi::Controls;
 use pixtuoid_lofi::audition::{self, KeyNote, STYLES, WrittenSong};
 use pixtuoid_lofi_tools::batch;
 
-use b_section::Stands;
+use b_section::Contrast;
 
 fn main() -> anyhow::Result<()> {
     run(&Args::parse(), &mut io::stdout().lock())
@@ -47,7 +47,7 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
         }
         Ask::List { file } => write!(out, "{}", lines("", &song(file)?.listing()))?,
         Ask::BSection { file, bars } => {
-            write!(out, "{}", Stands::of(song(file)?, bars.clone())?)?;
+            write!(out, "{}", Contrast::of(song(file)?, bars.clone())?)?;
         }
         Ask::Draft { seed, style, key } => {
             write!(out, "{}", audition::draft(*seed, *style, *key))?;
