@@ -26,7 +26,7 @@ const EP_REF_MIDI: f32 = 61.0;
 const EP_PITCH_POW: f32 = 0.7;
 /// The 3rd harmonic's weight, which is opinion.
 const EP_H3_LEVEL: f32 = 0.12;
-/// The electric piano's level: at the median song each of its parts sounds as
+/// The electric piano's level: at the median song each of its parts sounded as
 /// loud, within a dB, as when its notes fell faster, the loudness the guitar's
 /// and the piano's levels were set against (the PR that set `EP_RATE`).
 const EP_LEVEL: f32 = 0.53;
@@ -342,8 +342,8 @@ const PLUCK_PICK: Strike = Strike {
     decay: 700.0,
     level: 0.10,
 };
-/// The pluck's level: a style's leads, each played on it, sound as loud as on
-/// the electric piano, at the median song (the PR that set it).
+/// The pluck's level: a song's tune sounds as loud on it as on the electric
+/// piano, at a style's median song (the PR that set it).
 const PLUCK_LEVEL: f32 = 0.66;
 
 /// The least [`fall_k`] scales a fall, so a low note still dies away.

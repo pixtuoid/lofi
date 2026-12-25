@@ -76,7 +76,7 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
    cargo test a_styles_leads_sound_a_line_as_loud
    ```
 
-   If it says that yours is apart from the others, multiply every number your function returns by a constant of its own, as `PLUCK_LEVEL` does for the pluck, and run it again until it doesn't. Then save the songs again with step 4's first command, and listen to one whose `lead` is your instrument. If the tune still sounds too loud or too soft beside the rest of the song, tell us.
+   If it says that yours is apart from the others, change how loud your function plays. The one you copied ends by multiplying every number by `KALIMBA_LEVEL`: give your instrument a constant of its own there, and change it until the test passes. Then save the songs again with step 4's first command, and listen to one whose `lead` is your instrument. If the tune still sounds too loud or too soft beside the rest of the song, tell us.
 6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do. One is `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. The other is `the_judge_batch_gives_every_instrument_its_floor`, because few songs play yours yet.
 
 ### If it plays the chords
@@ -85,7 +85,7 @@ The chords play under the tune for most of a song, and often pass from one instr
 
 - In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompStyle`: the instrument, how hard it is played, and how long a note rings. Add the instrument to the style's `comp_instruments` too, with its number. A song names it on the line that says `comp`.
 - In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays the chords alone, on whichever has them.
-- In step 5, the test doesn't compare the chords' instruments, because each plays a part of its own. Play a song that has yours from `before` beside the same one from `after` instead: its chords should sound as loud as they do on the first instrument in the style's list.
+- In step 5, the test doesn't compare the chords' instruments, because each plays a part of its own. Play a song that has yours from `before` beside the same one from `after` instead: its chords should sound as loud as they did.
 
 ## Send it to us
 
