@@ -11,8 +11,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// The chances a seed draws a song's harmony by in a style.
-#[derive(Clone, Copy)]
-pub(crate) struct HarmonyStyle {
+pub(crate) struct HarmonyChances {
     /// The share of songs drawn over [`MAJOR_LOOPS`], the rest over
     /// [`MINOR_LOOPS`].
     pub(crate) major_share: f32,
@@ -340,17 +339,17 @@ impl Harmony {
     /// The harmony stage: a loop in a drawn key, and which degrees are triads,
     /// tossed once a song, as a track mostly keeps a chord's kind each time the
     /// chord returns (LOFI-BIBLE R1).
-    pub(super) fn draw(rng: &mut NoiseStream, style: &HarmonyStyle) -> Self {
-        let (major, row) = (chance(rng, style.major_share), rng.unit());
+    pub(super) fn draw(rng: &mut NoiseStream, chances: &HarmonyChances) -> Self {
+        let (major, row) = (chance(rng, chances.major_share), rng.unit());
         let key = pick(rng, OCTAVE.into()) as u8;
-        let split = chance(rng, style.split_share);
+        let split = chance(rng, chances.split_share);
         let loops: Vec<Loop> = if major { MAJOR_LOOPS } else { MINOR_LOOPS }
             .into_iter()
             .filter(|bars| splits(bars) == split)
             .collect();
         let bars = loops[nth(row, loops.len())];
         let triads: Vec<Degree> = (Degree::ALL.into_iter())
-            .filter(|&degree| chance(rng, (style.triad_p)(degree)))
+            .filter(|&degree| chance(rng, (chances.triad_p)(degree)))
             .collect();
         let mut spans: Vec<Span> = Vec::new();
         for (bar, chords) in bars.iter().cycle().take(GEN_LOOP_BARS).enumerate() {
@@ -398,7 +397,7 @@ mod tests {
     use super::super::tests::{BAND_SIGMAS, SWEEP, drawn, songs};
     use super::super::{Drawn, SIXTEENTH_BEATS, chord_tones_in};
     use super::*;
-    use crate::style::{SLEEP, STYLES};
+    use crate::style::{SLEEP, drawn_styles};
 
     #[test]
     fn a_whole_number_of_every_loop_fills_the_song_loop() {
@@ -506,9 +505,9 @@ mod tests {
     /// tracks sit in all twelve.
     #[test]
     fn seeds_draw_every_key() {
-        for style in STYLES {
+        for (style, chances) in drawn_styles() {
             let keys: BTreeSet<u8> = (0..SWEEP)
-                .map(|seed| Drawn::of(style, seed).harmony.melody_pcs[0])
+                .map(|seed| Drawn::of(chances, &style.playing, seed).harmony.melody_pcs[0])
                 .collect();
             assert_eq!(keys.len(), usize::from(OCTAVE), "{style:?}");
         }
@@ -597,8 +596,8 @@ mod tests {
     #[test]
     fn seeds_draw_their_styles_shares() {
         const DRAWS: u32 = 8000;
-        for style in STYLES {
-            let harmony = &style.writing.harmony;
+        for (style, chances) in drawn_styles() {
+            let harmony = &chances.harmony;
             let mut rng = NoiseStream::new(1);
             // what a song drew: how often it could, and how often it did
             let mut counts = [
