@@ -92,7 +92,7 @@ static QUALITIES: [&Quality; 17] = [
     &quality("maj9",  &[0, 4, 7, 11], &[14]),
     &quality("m9",    &[0, 3, 7, 10], &[14]),
     &quality("9",     &[0, 4, 7, 10], &[14]),
-    // without the 11th of the full stack, which players leave out
+    // without the 11th a 13 implies, which clashes with the third (the page above)
     &quality("13",    &[0, 4, 7, 10], &[14, 21]),
     &quality("7b9",   &[0, 4, 7, 10], &[13]),
     &quality("9sus4", &[0, 5, 7, 10], &[14]),
