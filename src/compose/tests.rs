@@ -33,7 +33,7 @@ pub(super) fn songs() -> impl Iterator<Item = (u64, Score, Harmony)> {
     })
 }
 
-/// Every song a style draws in the sweep, before a note of it is chosen.
+/// What each of the sweep's seeds draws of each style's song.
 pub(super) fn drawn() -> impl Iterator<Item = (&'static Style, u64, Drawn)> {
     drawn_styles().flat_map(|(style, writing)| {
         (0..SWEEP).map(move |seed| (style, seed, Drawn::of(writing, &style.playing, seed)))
@@ -65,7 +65,7 @@ fn a_bars_lead_notes_keep_their_gap() {
 }
 
 #[test]
-fn a_song_draws_its_tempo_inside_its_styles_spread() {
+fn a_seed_draws_its_tempo_inside_its_styles_spread() {
     for (style, seed, Drawn { bpm, .. }) in drawn() {
         let spread = style.playing.bpm;
         assert!(
@@ -78,7 +78,7 @@ fn a_song_draws_its_tempo_inside_its_styles_spread() {
 /// Each seed draws a kit of its own, inside its style's spread: the playlist's
 /// tracks each sound a kit of their own.
 #[test]
-fn a_song_draws_its_kit_inside_its_styles_spread() {
+fn a_seed_draws_its_kit_inside_its_styles_spread() {
     for (style, writing) in drawn_styles() {
         let kits: Vec<Kit> = (0..SWEEP)
             .map(|seed| Drawn::of(writing, &style.playing, seed).kit)
@@ -96,7 +96,7 @@ fn a_song_draws_its_kit_inside_its_styles_spread() {
         assert_eq!(
             distinct.len(),
             kits.len(),
-            "{style:?}: every song a kit of its own"
+            "{style:?}: every seed a kit of its own"
         );
     }
 }
@@ -114,7 +114,7 @@ fn each_instrument_shows_under_a_name_of_its_own() {
     let mut instruments = BTreeMap::new();
     for playing in STYLES.map(|style| &style.playing) {
         let leads = playing.lead.instruments.iter().copied();
-        let comps = playing.comp.iter().map(|part| part.instrument);
+        let comps = playing.comp.iter().map(|comp| comp.instrument);
         for instrument in leads.chain(comps) {
             let named = *instruments.entry(instrument.name()).or_insert(instrument);
             assert_eq!(
@@ -151,9 +151,9 @@ fn assert_drawn_at(what: &str, n: usize, p: f64) {
 }
 
 /// Each instrument in the pool of a style's lead or comp is drawn for its
-/// weight's share of the style's songs, and a song's second comp instrument is
-/// another of its pool's, each drawn its weight's share of the rest, or, where
-/// the pool holds one, that one again.
+/// weight's share of the songs seeds draw, and such a song's second comp
+/// instrument is another of its pool's, each drawn its weight's share of the
+/// rest, or, where the pool holds one, that one again.
 #[test]
 fn every_instrument_draws_its_pools_weight() {
     for (style, writing) in drawn_styles() {
@@ -172,7 +172,7 @@ fn every_instrument_draws_its_pools_weight() {
         for &(instrument, weight) in comps {
             let on = |chair: Chair| {
                 (songs.iter())
-                    .filter(|song| song.comp_parts[chair as usize].instrument == instrument)
+                    .filter(|song| song.comp_styles[chair as usize].instrument == instrument)
                     .count()
             };
             let what = format!("{}'s comp on {instrument:?}", style.name);
@@ -188,7 +188,7 @@ fn every_instrument_draws_its_pools_weight() {
             assert_drawn_at(&what, on(Chair::Second), if alone { 1.0 } else { second });
         }
         for song in &songs {
-            let [first, second] = song.comp_parts.map(|part| part.instrument);
+            let [first, second] = song.comp_styles.map(|comp| comp.instrument);
             assert_eq!(first == second, comps.len() == 1, "{}", style.name);
         }
     }

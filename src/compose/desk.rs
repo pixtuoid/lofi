@@ -183,7 +183,7 @@ impl WrittenSong {
 
     /// Whether the header names a second comp.
     pub(super) fn has_second_comp(&self) -> bool {
-        let [first, second] = self.comp_parts.map(|part| part.instrument);
+        let [first, second] = self.comp_styles.map(|comp| comp.instrument);
         second != first
     }
 
@@ -508,8 +508,8 @@ impl WrittenSong {
         let part_holds_s = match part {
             WrittenPart::Pad => return self.pad(),
             WrittenPart::Lead => Some(self.style.playing.lead.dur),
-            WrittenPart::Comp => self.comp_parts[0].dur,
-            WrittenPart::Comp2 => self.comp_parts[1].dur,
+            WrittenPart::Comp => self.comp_styles[0].dur,
+            WrittenPart::Comp2 => self.comp_styles[1].dur,
             WrittenPart::Bass => None,
             WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
                 return Vec::new();
@@ -665,12 +665,12 @@ mod tests {
                 (
                     WrittenPart::Comp,
                     &score.comps[0].notes,
-                    song.comp_parts[0].dur,
+                    song.comp_styles[0].dur,
                 ),
                 (
                     WrittenPart::Comp2,
                     &score.comps[1].notes,
-                    song.comp_parts[1].dur,
+                    song.comp_styles[1].dur,
                 ),
                 (WrittenPart::Bass, &score.bass, None),
             ];

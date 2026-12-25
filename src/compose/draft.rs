@@ -65,7 +65,7 @@ fn header(song: &Drawn, form: &Form, groove: &Groove) -> Vec<String> {
     let hundredths = |x: f32| (x * HUNDREDTHS).round();
     let [on_beat, off_eighth] = groove.touch.hats_over_snare.map(hundredths);
     let kit = &song.kit;
-    let [first, second] = song.comp_parts.map(|part| part.instrument.name());
+    let [first, second] = song.comp_styles.map(|comp| comp.instrument.name());
     let end = |bars: usize, edge: Option<Edge>| match edge {
         Some(edge) => format!("{bars} {edge}"),
         None => bars.to_string(),
@@ -137,7 +137,7 @@ fn cast(song: &Drawn, form: &Form) -> Vec<String> {
 /// The bars `lane` plays, counted from 1, and of a comp's those `chair`'s
 /// instrument does.
 fn bars_of(song: &Drawn, form: &Form, lane: Lane, chair: Option<Chair>) -> Vec<usize> {
-    let [first, second] = song.comp_parts.map(|part| part.instrument);
+    let [first, second] = song.comp_styles.map(|comp| comp.instrument);
     let seated = |bar: usize| match chair {
         // one instrument in both chairs is one part to a writer
         Some(chair) if first == second => chair == Chair::First,
@@ -329,7 +329,7 @@ mod tests {
                 };
                 let read = (song.hits.iter()).map(|hit| (hit.step, hit.drum, hit.lean));
                 assert_eq!(in_order(read.collect()), in_order(hits), "{seed}");
-                let [first, second] = drawn.comp_parts.map(|part| part.instrument);
+                let [first, second] = drawn.comp_styles.map(|comp| comp.instrument);
                 for (part, lane, chair) in [
                     ("lead", Lane::Sparkle, None),
                     ("comp", Lane::Comp, Some(Chair::First)),

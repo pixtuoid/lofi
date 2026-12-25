@@ -25,7 +25,6 @@ pad 6 = 5
 pad 7: 0 Dmaj7 D3 F#3 C#4 F#4
 pad 8 = 7
 pad 9-24 = 1
-// the loop's hands move a step or so each, and one note changes in the chord that comes back
 pad 25: 0 F#m7 C#3 F#3 A3 E4
 pad 26 = 25
 pad 27: 0 C#m7 C#3 G#3 B3 E4
@@ -33,15 +32,12 @@ pad 28: 0 F#7 C#3 F#3 A#3 E4
 pad 29: 0 Bm7 D3 F#3 A3 D4
 pad 30 = 29
 pad 31: 0 C#m7 C#3 E3 B3 E4
-// over the bass's E the first half only leans on the chord that leads home, the second is it
 pad 32: 0 Bm7 D3 F#3 A3 D4 | 8 E7 E3 G#3 B3 D4
 
 pad 33-44 = 1
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-23 = 9
-// into the turn the hat halves and one snare is missing; in it the snare is gone at once, the hat
-// a little after, and the kick alone keeps the time
 hat 24: 0 4 8 12
 hat 25 = 24
 hat 26: 4 12
@@ -94,8 +90,7 @@ bass 14: 0:7 A1 | 8:2 A1 | 10:5 C#2
 bass 15: 0:9 D2
 bass 16: 0:9 D2 | 10:5 E1
 
-// ---- the rest, the tune's alone: beat and bass go on, so that it doesn't spend the turn's.
-// The lead says an upper step, the guitar a lower, twice
+// ---- the rest, the tune's alone: beat and bass play on, so that the beat first lets go at the turn.
 lead 17: 8:1 F#5 | 9-:2 F#5 | 11-:5 E5
 lead 19: 8:1 C#5 | 9-:2 C#5 | 11-:5 B4
 comp 17: 0-:8 E3 A3 C#4 | 14+:2 G#4
@@ -107,7 +102,7 @@ bass 18: 0:9 A1 | 10-:5 C#2
 bass 19: 0:12 D2
 bass 20: 0:9 D2 | 10:5 E1
 
-// ---- it comes back whole, and goes on, down to its lowest, and the turn starts from there
+// ---- it comes back whole
 lead 21: 8+:1 F#5 | 9:2 F#5 | 11:3 E5 | 14:2 G#4
 lead 22: 0:3 F#4 | 4-:5 F#4 | 10:4 B4
 lead 23: 0:9 C#5 | 10-:5 B4
@@ -121,25 +116,20 @@ bass 22: 0:9 A1 | 10:5 C#2
 bass 23: 0:9 D2
 bass 24: 0:9 D2 | 10:3 B1 | 14-:2 E1
 
-// ---- the turn: the kite goes up. The bass's low E, which has always led home to the A, goes
-// one step up instead. The climb comes twice, the second time a fourth higher
+// ---- the turn
 lead 25: 0:2 A4 | 2-:4 A4 | 6:6 B4 | 12:4 G#5
 lead 26: 0:12 A5
 lead 27: 0:6 G#5 | 6-:13 E5
 lead 29: 0:2 D5 | 2-:4 D5 | 6:6 E5 | 12:4 C#6
 lead 30: 0-:6 D6
-// from the top it comes down by steps to the note the tune starts on
 lead 31: 0:6 C#6 | 6-:9 B5
 lead 32: 0:8 A5 | 8-:6 G#5
-// the guitar lets its chords ring, and between them walks slowly down three notes of the chord;
-// the second time the last of them is a semitone higher, and opens the door to the next climb
 comp 25: 0>-:14 F#2 C#3 A3 E4
 comp 26: 4:4 E4 | 8-:4 C#4 | 12--:4 A3
 comp 27: 8--:8 G#3 B3
 comp 28: 4:4 E4 | 8:4 C#4 | 12-:4 A#3
 comp 29: 0>-:14 B2 F#3 A3 D4
 comp 30: 4:4 A4 | 8-:4 F#4 | 12--:4 D4
-// it finds its sixths again, and steps up into home while the lead steps down
 comp 31: 0:7 C#3 G#3 E4 | 8-:3 A3 F#4 | 11-:5 G#3 E4
 comp 32: 0:8 E3 A3 D4 | 12-:2 F#3 D4 | 14:2 G#3 E4
 
@@ -152,15 +142,13 @@ bass 30 = 29
 bass 31: 0:14 C#2
 bass 32: 0:10 E1 | 12-:4 G#1
 
-// ---- home. The call falls, and is answered by the turn's climb in the tune's own quick gait;
-// from up there the call comes a fourth higher, the tune's own top, and settles before the next
+// ---- home
 lead 33: 4+:1 F#5 | 5:2 F#5 | 7:3 E5 | 10:2 G#4 | 12-:4 F#4
 lead 34: 8:1 A4 | 9:2 A4 | 11:3 B4 | 14:2 G#5
 lead 35: 0:7 A5
 lead 36: 8+:1 B5 | 9:2 B5 | 11:3 A5 | 14:7 C#5
 lead 37: 8:1 F#5 | 9:2 F#5 | 11:3 E5 | 14:2 G#4
 lead 38: 0:7 F#4
-// from the low F#'s A it climbs back to where the tune starts: no goodbye yet, the last is the one
 lead 39: 4:3 A4 | 7-:6 B4 | 14:7 C#5
 lead 40: 8-:2 B4 | 10:4 C#5 | 14:7 E5
 
@@ -169,7 +157,6 @@ comp 34: 0:4 E3 G#3 C#4 | 4-:2 G#3 E4 | 6:2 A3 F#4
 comp 35: 0:7 A3 C#4 F#4 | 10:2 A3 F#4 | 12:4 C#4 A4
 comp 36: 0:6 C#4 F#4 A4
 comp 37: 0+:9 E3 A3 C#4
-// the guitar's walk out of the turn, twice as fast, once the lead has come down
 comp 38: 0-:8 E3 A3 C#4 | 8:2 E4 | 10-:2 C#4 | 12-:4 A3
 
 comp 39: 0:7 A3 C#4 F#4
