@@ -113,6 +113,7 @@ pub(crate) static HIPHOP: Style = Style {
         lead: LeadStyle {
             lo: 65,
             hi: 81,
+            written_hi: 86,
             rest_p: None,
             note_p: 0.45,
             velocity: Spread {
@@ -254,7 +255,7 @@ pub(crate) static HIPHOP: Style = Style {
             drive: 2.2,
             gains: Gains {
                 into_tape: 0.5398,
-                out: 0.9418,
+                out: 1.3303,
             },
         },
         pop_peak_db: -41.5,
@@ -275,6 +276,7 @@ pub(crate) static SLEEP: Style = Style {
         lead: LeadStyle {
             lo: 60,
             hi: 79,
+            written_hi: 79,
             rest_p: Some(0.25),
             // under R10, the sleepy register, but over the comp's single tones,
             // so the lead stays the top line
