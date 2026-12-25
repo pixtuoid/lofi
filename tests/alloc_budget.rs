@@ -5,13 +5,14 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
+use pixtuoid_lofi::audition::Queue;
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance, audition};
 
 /// The most heap a `Performance` may hold at once, in bytes: the highest
 /// high-water this test measured plus 25 % (opinion), both of which the
 /// commit that set it records.
-const BUDGET: usize = 13_273_240;
+const BUDGET: usize = 12_980_959;
 
 /// Bytes allocated and not yet freed, and the most there have been.
 static LIVE: AtomicUsize = AtomicUsize::new(0);
@@ -58,7 +59,10 @@ fn fingerprint(frames: &[Frame]) -> u64 {
 /// `a`, `b` from its second bar, then song 1 under `b`; panics unless it
 /// played those two songs.
 fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
-    let span = audition::song_len(seed, 0, a) + audition::song_len(seed, 1, b);
+    let mut queue = Queue::from(seed);
+    let first = queue.next(a);
+    let after_first = queue.clone();
+    let span = first.frames() + queue.next(b).frames();
     // a chunk as a player renders ahead, allocated before the count starts
     let mut chunk = vec![Frame::default(); SAMPLE_RATE as usize / 2];
     let before = LIVE.load(Relaxed);
@@ -82,7 +86,7 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
     let mut first_alone = vec![Frame::default(); opening.0];
     Performance::new(seed, a).render(&mut first_alone);
     // past its first phrase, song 1 plays as it does alone
-    let second_alone = audition::song(seed, 1, b, &[]);
+    let second_alone = audition::song(after_first, b, &[]);
     assert_eq!(
         (
             fingerprint(&first_alone),
@@ -98,22 +102,22 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
 fn a_performance_plays_two_songs_and_a_transition_within_its_heap_budget() {
     let busy_day = Controls::default().with_intensity(1.0);
     let night = Controls::default().with_daylight(0.0);
-    // a sweep of seeds' heaviest pair from the day into the night, which hands a
-    // comp on, and its heaviest of all: of the libraries as they were, which a song
-    // added to one deals anew
-    let runs = [
-        (0, busy_day, busy_day.with_daylight(0.0)),
-        (1, night, night),
-    ];
-    // the budget holds for songs that hand on, fade and filter
-    let forms =
-        runs.map(|(seed, a, b)| [(0, a), (1, b)].map(|(k, c)| audition::song_form(seed, k, c)));
-    audition::spans_a_form(forms.as_flattened()).unwrap();
-    let over: Vec<String> = runs
+    let pairs = [(busy_day, busy_day.with_daylight(0.0)), (night, night)];
+    // the budget holds for a song's form, not only for one that hands no comp on and
+    // neither fades nor filters
+    let spans = |&seed: &u64| {
+        let forms = pairs.map(|(a, b)| {
+            let mut queue = Queue::from(seed);
+            [a, b].map(|c| queue.next(c).form())
+        });
+        audition::spans_a_form(forms.as_flattened()).is_ok()
+    };
+    let seed = (0..64).find(spans).expect("a seed's songs span a form");
+    let over: Vec<String> = pairs
         .into_iter()
-        .map(|(seed, a, b)| (seed, a, b, high_water(seed, a, b)))
+        .map(|(a, b)| (a, b, high_water(seed, a, b)))
         .filter(|&(.., bytes)| bytes > BUDGET)
-        .map(|(seed, a, b, bytes)| format!("seed {seed}, {a:?} into {b:?}: {bytes} bytes"))
+        .map(|(a, b, bytes)| format!("seed {seed}, {a:?} into {b:?}: {bytes} bytes"))
         .collect();
     assert!(
         over.is_empty(),

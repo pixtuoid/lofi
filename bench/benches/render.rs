@@ -11,13 +11,13 @@ use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use pixtuoid_lofi::audition::{Lane, Run, STYLES, Score, Stems};
-use pixtuoid_lofi::audition::{performance, song_score, written_songs};
+use pixtuoid_lofi::audition::{Queue, performance, written_songs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame};
 
 /// The songs played of each of [`STYLES`], picked so that their openings leave
-/// nothing [`unheard`]. By name, since a song that joined the library would move
-/// the one a seed plays, and CodSpeed would compare two songs.
+/// nothing [`unheard`]. By name, since a song that joined the library could take
+/// the place of the one a seed plays, and CodSpeed would compare two songs.
 const SONGS: [&[&str]; STYLES.len()] = [
     &[
         "got-here-first",
@@ -90,7 +90,7 @@ fn unheard(runs: &[(&'static str, Run)], controls: Controls) -> Vec<String> {
         for _ in 0..CHUNKS {
             stems.render(&mut music, &mut buf);
         }
-        (song_score(run.clone(), 0, controls), stems)
+        (Queue::from(run.clone()).next(controls).score(), stems)
     };
     let openings: Vec<(Score, Stems)> = runs.iter().map(opening).collect();
     // the scores of the openings `lane` sounds in

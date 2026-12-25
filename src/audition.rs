@@ -6,18 +6,16 @@ use std::collections::VecDeque;
 
 mod loudness;
 
-pub use loudness::{channels, fold, gated_lufs, mono_lufs};
+pub use loudness::{fold, frames_lufs, mono_lufs};
 #[cfg(test)]
 pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
 pub use crate::compose::song::{Fault, KeyNote, WrittenSong, key_note};
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
-pub use crate::stream::master::TIER_INTENSITIES;
+pub use crate::stream::master::{ROOM_LUFS, TIER_INTENSITIES};
 pub use crate::stream::plate::wet as plate_wet;
-pub use crate::stream::schedule::{
-    Run, bar_frames, song_form, song_name, song_score, written_songs,
-};
+pub use crate::stream::schedule::{Pick, Queue, Run, written_songs};
 pub use crate::synth::samples_at;
 
 /// Each style's name, the tools' `--style` vocabulary, paired with a daylight
@@ -47,13 +45,13 @@ pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<St
     crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
 }
 
-/// A performance of `run`, from its first song.
-pub fn performance(run: impl Into<Run>, controls: Controls) -> Performance {
-    Performance::from_song(run, 0, controls)
+/// A performance of the songs `queue` gives.
+pub fn performance(queue: impl Into<Queue>, controls: Controls) -> Performance {
+    Performance::of(queue, controls)
 }
 
-/// Song `k` of `run`, from its first bar to the next song's, played from
-/// `controls` with no earlier song ringing into it, each of `calls` made to
+/// The next song `queue` gives, from its first bar to the next song's, played
+/// from `controls` with no earlier song ringing into it, each of `calls` made to
 /// [`Performance::set_controls`] once its frame of the song has played.
 ///
 /// # Panics
@@ -61,12 +59,11 @@ pub fn performance(run: impl Into<Run>, controls: Controls) -> Performance {
 /// If `calls` aren't in order, or one falls at or past the song's end, which
 /// would render a frame twice or another song's.
 pub fn song(
-    run: impl Into<Run>,
-    k: u64,
+    queue: impl Into<Queue>,
     controls: Controls,
     calls: &[(usize, Controls)],
 ) -> Vec<Frame> {
-    let run = run.into();
+    let queue = queue.into();
     assert!(calls.is_sorted_by_key(|&(at, _)| at), "calls out of order");
     // a call before the first render picks the song, as `set_controls` says
     let first = calls.iter().take_while(|&&(at, _)| at == 0).count();
@@ -74,12 +71,12 @@ pub fn song(
         calls[..first].last().map_or(controls, |&(_, c)| c),
         &calls[first..],
     );
-    let len = song_len(run.clone(), k, controls);
+    let len = queue.clone().next(controls).frames();
     assert!(
         calls.iter().all(|&(at, _)| at < len),
         "a call at or past the song's {len} frames"
     );
-    let mut performance = Performance::from_song(run, k, controls);
+    let mut performance = Performance::of(queue, controls);
     let mut played = Vec::new();
     for &(at, controls) in calls {
         let mut frames = vec![Frame::default(); at - played.len()];
@@ -89,12 +86,6 @@ pub fn song(
     }
     played.extend(performance.finish_song());
     played
-}
-
-/// How many frames song `k` of `run` lasts under `controls`: where the next
-/// song's first bar falls, without rendering a frame.
-pub fn song_len(run: impl Into<Run>, k: u64, controls: Controls) -> usize {
-    crate::stream::schedule::song_len(run, k, controls, SAMPLE_RATE)
 }
 
 /// A performance's mix as the sum it is, on the fold a spectrum reads:
@@ -166,24 +157,33 @@ impl Probe for Stems {
     }
 }
 
+/// `buf` under [`dsp`](crate::dsp)'s Hann window, for a [`transform`] of a stretch
+/// cut from a longer take.
+pub fn hann(buf: &[f32]) -> Vec<f64> {
+    crate::dsp::hann(buf)
+}
+
 /// `buf` zero-padded to the next power of two through [`dsp`](crate::dsp)'s
-/// FFT in f64, `(re, im)`: a whole take's spectrum, whose millions of bins a
-/// tool sums past what f32 would keep.
-pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
+/// FFT, `(re, im)`: in f64, since a tool sums a whole take's millions of bins
+/// past what f32 would keep.
+pub fn transform<T: Copy + Into<f64>>(buf: &[T]) -> (Vec<f64>, Vec<f64>) {
     let n = buf.len().next_power_of_two();
-    let mut re: Vec<f64> = buf.iter().map(|&v| f64::from(v)).collect();
+    let mut re: Vec<f64> = buf.iter().map(|&v| v.into()).collect();
     re.resize(n, 0.0);
     let mut im = vec![0.0; n];
     crate::dsp::fft(&mut re, &mut im, &crate::dsp::twiddles(n), false);
     (re, im)
 }
 
-/// `read` of every song written for the style `controls` play.
-fn read_library<T: Send>(controls: Controls, read: impl Fn(&Run) -> T + Sync) -> Vec<T> {
-    let runs: Vec<Run> = (written_songs(controls).into_iter())
-        .map(|(_, run)| run)
-        .collect();
-    // a song a core, since each holds its own frames and a library grows
+/// Every song written for the style `controls` play.
+fn library(controls: Controls) -> Vec<Run> {
+    let songs = written_songs(controls).into_iter();
+    songs.map(|(_, run)| run).collect()
+}
+
+/// `read` of each of `runs`: a song a core, since each holds its own frames and
+/// a library grows.
+fn read_each<T: Send>(runs: &[Run], read: impl Fn(&Run) -> T + Sync) -> Vec<T> {
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     std::thread::scope(|scope| {
         let reads: Vec<_> = (runs.chunks(runs.len().div_ceil(cores)))
@@ -193,6 +193,25 @@ fn read_library<T: Send>(controls: Controls, read: impl Fn(&Run) -> T + Sync) ->
             .flat_map(|read| read.join().expect("a reading panicked"))
             .collect()
     })
+}
+
+/// The gated loudness of `run`'s first song under `controls`, in LUFS: whole,
+/// since an opening is as quiet as its writer left it.
+fn song_lufs(run: &Run, controls: Controls) -> f64 {
+    frames_lufs(&song(run.clone(), controls, &[]))
+}
+
+/// How loud the median song of the style `controls` play is under them, in
+/// LUFS, which each style's `level_db` is set from.
+pub fn style_lufs(controls: Controls) -> f64 {
+    median(read_each(&library(controls), |run| {
+        song_lufs(run, controls)
+    }))
+}
+
+/// The `level_db` of the style `controls` play.
+pub fn held_levels(controls: Controls) -> [f64; TIER_INTENSITIES.len()] {
+    song_style(controls).sound.level_db
 }
 
 /// How far each wet lane's plate return at unity reads under the lane on the
@@ -206,11 +225,11 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
         let controls = Controls::default()
             .with_daylight(daylight)
             .with_intensity(TIER_INTENSITIES[0]);
-        let songs = read_library(controls, |run| {
+        let songs = read_each(&library(controls), |run| {
             // over the song's second phrase, the first its own tails ring into
-            let score = song_score(run.clone(), 0, controls);
-            let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
-            wet_lanes(run, controls, 2 * phrase)
+            let song = Queue::from(run.clone()).next(controls);
+            let phrase = samples_at(song.score().phrase_secs(), SAMPLE_RATE);
+            wet_lanes(&song, 2 * phrase)
                 .into_iter()
                 .map(|WetLane { dry, returned, .. }| {
                     mono_lufs(&dry[phrase..]) - mono_lufs(&returned[phrase..])
@@ -231,25 +250,6 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
             (lane, sum / styles.len() as f64)
         })
         .collect()
-}
-
-/// How loud the style `controls` play is under them, in LUFS, which each style's
-/// `level_db` is set from: the median of every
-/// song written for it, whole, since an opening is as quiet as its writer left
-/// it.
-pub fn style_lufs(controls: Controls) -> f64 {
-    median(read_library(controls, |run| {
-        let [left, right] = channels(&song(run.clone(), 0, controls, &[]));
-        gated_lufs(&[&left, &right])
-    }))
-}
-
-/// The `level_db` held by the style `daylight`
-/// plays.
-pub fn held_level(daylight: f32) -> f64 {
-    song_style(Controls::default().with_daylight(daylight))
-        .sound
-        .level_db
 }
 
 /// The median of `values`, the middle two's mean when they are even.
@@ -277,6 +277,7 @@ mod tests {
     use crate::compose::song::tests::{SONG, read};
     use crate::dsp::bandpass;
     use crate::stream::plate;
+    use crate::stream::schedule::first;
     use crate::synth::AUDIBLE_STEP_DB;
 
     /// A lane of a written song is silent until its first stroke's bar, and
@@ -286,7 +287,7 @@ mod tests {
         let busy = Controls::default().with_intensity(TIER_INTENSITIES[2]);
         let song = Arc::new(read(SONG));
         let run = Run::Written(song, 3);
-        let bars = bar_frames(run.clone(), 0, busy);
+        let bars = first(run.clone(), busy).bar_frames();
         let mut out = vec![Frame::default(); bars[4]];
         let mut stems = Stems::default();
         stems.render(&mut performance(run, busy), &mut out);
@@ -314,19 +315,19 @@ mod tests {
     #[should_panic(expected = "calls out of order")]
     fn a_song_refuses_calls_out_of_order() {
         let c = Controls::default();
-        song(1, 0, c, &[(2000, c), (1000, c)]);
+        song(1, c, &[(2000, c), (1000, c)]);
     }
 
     #[test]
     fn a_call_at_frame_0_picks_the_song_and_bounds_its_calls() {
         let (day, night) = (Controls::default(), Controls::default().with_daylight(0.0));
         let seed = (0..512)
-            .find(|&seed| song_len(seed, 0, day) < song_len(seed, 0, night))
+            .find(|&seed| first(seed, day).frames() < first(seed, night).frames())
             .expect("a seed whose night song is the longer");
-        let night_len = song_len(seed, 0, night);
+        let night_len = first(seed, night).frames();
         // the last of the frame-0 calls wins, as before any latch
         let late = [(0, day), (0, night), (night_len - 1, night)];
-        assert_eq!(song(seed, 0, day, &late), song(seed, 0, night, &late[2..]));
+        assert_eq!(song(seed, day, &late), song(seed, night, &late[2..]));
     }
 
     #[test]
@@ -406,8 +407,9 @@ mod tests {
         let busy = Controls::default()
             .with_daylight(0.0)
             .with_intensity(TIER_INTENSITIES[2]);
-        let songs = read_library(busy, |run| {
-            let body = bar_frames(run.clone(), 0, busy)[song_form(run.clone(), 0, busy).intro()];
+        let songs = read_each(&library(busy), |run| {
+            let song = first(run.clone(), busy);
+            let body = song.bar_frames()[song.form().intro()];
             let mut out = vec![Frame::default(); body + BODY_S * SAMPLE_RATE as usize];
             let mut stems = Stems::default();
             stems.render(&mut performance(run.clone(), busy), &mut out);
@@ -443,7 +445,7 @@ mod tests {
     #[should_panic(expected = "a call at or past the song's")]
     fn a_song_refuses_a_call_past_its_end() {
         let c = Controls::default();
-        song(1, 0, c, &[(song_len(1, 0, c), c)]);
+        song(1, c, &[(first(1, c).frames(), c)]);
     }
 
     /// The targets are the depth the judge took the plate to: a send edited
@@ -467,6 +469,37 @@ mod tests {
                  `lofi_measure --pins` prints the send that puts it there",
                 lane.name()
             );
+        }
+    }
+
+    /// A part turned up or down turns its style's rooms with it, which the judge
+    /// can't hear: its takes are all turned to one loudness.
+    #[test]
+    fn every_style_plays_every_room_near_one_loudness() {
+        // few, since each is played whole, and spread over the library, whose
+        // median their mean stands for
+        const SONGS: usize = 4;
+        // opinion: under what #300's change of a pad moved a room by, which nothing
+        // noticed, and over what so few songs' mean strays from their library's
+        // median, so a style at its level passes (the PR that added this holds
+        // both readings)
+        const MOST_OFF_LU: f64 = 1.0;
+        for (style, daylight) in STYLES {
+            for intensity in TIER_INTENSITIES {
+                let room = Controls::default()
+                    .with_daylight(daylight)
+                    .with_intensity(intensity);
+                let runs = library(room);
+                let songs: [Run; SONGS] =
+                    std::array::from_fn(|i| runs[i * runs.len() / SONGS].clone());
+                let lufs = read_each(&songs, |run| song_lufs(run, room));
+                let mean = lufs.iter().sum::<f64>() / SONGS as f64;
+                assert!(
+                    (mean - ROOM_LUFS).abs() <= MOST_OFF_LU,
+                    "{style} plays {mean:.2} LUFS at intensity {intensity}, for {ROOM_LUFS} ({lufs:.2?}): \
+                     `lofi_measure --pins` prints the `level_db` that puts it there"
+                );
+            }
         }
     }
 
