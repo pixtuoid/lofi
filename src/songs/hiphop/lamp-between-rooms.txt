@@ -118,6 +118,7 @@ comp2 20: 0:8 Gb3 Eb4 | 8:12 F4
 // the guitar stays low, to let the tune come home
 comp2 21: 4:8 Db3 Ab3 | 12-:4 Ab3 Db4
 comp2 22: 0:8 Gb3 Bb3 Eb4 | 8:7 Bb3 Db4
+
 comp2 23: 0>:8 Db3 Bb3 F4 | 4+:4 Ab4 | 8:2 Gb4 | 10+:5 F4
 
 comp2 24: 0- F3 Ab3 Db4 | 14<:8 Ab3 Db4 F4

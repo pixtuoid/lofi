@@ -1,7 +1,7 @@
 // idea: a held note dips a step, then jumps a fifth, up or down: a coin that wobbles on its
-// edge. The bass walks the same: F#-E-B, D-C#-F#. The turn lets the coin roll: slow and even,
-// high up, no jump in it, over a floor a semitone higher. Home keeps that climb and its even
-// steps. The dip that comes to rest is saved for the end.
+// edge. The bass walks the same: F#-E-B, D-C#-F#. The turn lets the coin roll: slowly and
+// evenly up, and down again, no jump in it, over a floor a semitone higher. Home keeps the climb.
+// The dip that comes to rest is saved for the end.
 
 key F# minor
 tempo 78
@@ -93,6 +93,7 @@ comp 29: 0-:6 D3 | 2-:2 B3 | 4--:2 G3 | 6-:6 D3 | 8-:2 B3 | 10--:2 A3 | 12-:4 D3
 comp 30: 0-:2 D4 | 2-:6 E3 | 4-:2 D4 | 6--:2 B3 | 8-:6 E3 | 10-:2 D4 | 12--:4 B3
 comp 31: 0-:6 F#3 | 2-:2 D4 | 4--:2 A3 | 6-:6 F#3 | 8-:2 D4 | 10--:2 A3 | 14--:2 A3
 comp 32: 0-:6 G#3 | 2-:2 C#4 | 4--:2 B3 | 6-:6 G#3 | 8-:2 C#4 | 10--:2 B3 | 12-:4 B3 E#4
+// home
 comp 33: 0:4 F#3 C#4 F#4 | 4-:2 C#4 | 6--:2 A3 | 8-:6 F#3 | 10-:2 C#4 | 12--:2 A3 | 14-:2 C#4
 comp 34: 0-:4 F#3 D4 | 2--:2 B3 | 4-:2 D4 | 6:2 C#4 E4 | 8-:6 F#3 | 10-:2 D4 | 12--:4 B3
 comp 35: 0:6 D3 A3 F#4 | 4--:2 C#4 | 6--:2 A3 | 8-:6 D3 | 10--:2 F#3 | 12-:4 A3

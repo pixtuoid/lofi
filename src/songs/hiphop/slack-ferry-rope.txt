@@ -37,6 +37,7 @@ pad 29: 0 Dm7
 pad 30: 0 Am7
 pad 31: 0 Gm7 F3 Bb3 D4
 pad 32: 0 C7 E3 Bb3 C4
+
 pad 33-36 = 1
 // no high F under the guitar's climb: it would rub
 pad 37-40 = 1
@@ -47,6 +48,7 @@ hat 9: 0 2 4 6 8 10 12 14
 hat 10-23 = 9
 // the beat thins before the turn, so that it isn't cut off
 hat 24: 0 2 4 6 8 12
+
 hat 32: 8 10 12 14
 hat 33-39 = 17
 hat 40 = 9
@@ -142,6 +144,7 @@ comp 24: 0 Bb3 D4 F4 | 6-:4 D4 Bb4
 
 // with the bass out, the guitar's low strings are the bass
 comp 25: 0:16 D3 A3 F4 | 8-:8 C4
+
 comp 26: 0-:16 A2 E3 C4 | 6-:4 A4 | 10-:2 G4 | 12-:4 E4
 
 comp 27: 0:16 G2 D3 Bb3 | 8-:8 F4

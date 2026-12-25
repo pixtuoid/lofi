@@ -49,6 +49,7 @@ hat 32: 0 2 4 6 8
 // only a foot on the second and fourth beats, so that the time goes on without the kick and the snare
 hat 33: 4 12
 hat 34-38 = 33
+
 hat 39: 0 4 8 12
 hat 40: 0 2 4 6 8 10 12 14
 
@@ -152,11 +153,11 @@ lead 38: 0:2 B5 | 2:2 A5 | 4-:2 F#5 | 6-:2 E#5 | 8:6 G#5
 lead 39: 2:2 A5 | 4-:2 F#5 | 6:6 E5 | 12-:4 C#5
 lead 40: 0:8 D5 | 8-:4 C#5 | 12-:3 A4
 
-// two notes held, so that the room is another one and not empty; the note from outside
-// the key is left for the lead to say
+// two notes held, so that the room is another one and not empty
 comp 33: 0-:16 A3 C#4
 comp 34: 0-:16 G#3 B3
 comp 35: 0-:16 A3 C#4
+
 comp 36: 0-:8 A3 D4 | 8:2 F#4 | 10-:2 D4 | 12-:2 C#4 | 14-:2 B3
 comp 37: 0-:8 A3 | 2-:2 A4 | 4:2 F#4 | 6-:2 E4 | 8-:4 C#4 | 12-:2 E4 | 14:2 F#4
 comp 38: 0:2 G#4 | 2-:2 F#4 | 4-:2 D4 | 6-:2 C#4 | 8:6 B3 E#4
@@ -167,6 +168,7 @@ comp 40: 0- F#3 A3 | 6-:1 B3 | 7:3 C#4 | 10-:1 E4 | 11:5 F#4
 bass 33: 0:4 F#1 | 4:4 A1 | 8:4 C#2 | 12:4 D2
 bass 34: 0:4 C#2 | 4:4 B1 | 8:4 G#1 | 12:4 E#1
 bass 35: 0:4 F#1 | 4:4 C#2 | 8:4 E2 | 12:4 C#2
+
 bass 36: 0:4 B1 | 4:2 D2 | 6:2 C#2 | 8:4 B1 | 12:4 C#2
 
 bass 37: 0:4 F#1 | 4:4 A1 | 8:4 C#2 | 12:2 E2 | 14:2 D2
@@ -191,7 +193,6 @@ comp 45: 0:5 E3 B3 G#4 | 8-:2 E3 C#4 E4
 comp 46: 0-:8 F#3 A3 | 2-:2 F#4 | 4-:2 E4 | 6-:6 C#4 | 12-:4 A3
 
 comp 47: 0 E3 B3 E4 | 12- E3 A3 C#4
-// the piano's way down has no quick note now, for no verse follows
 comp 48: 0- F#3 C#4 | 6:2 F#4 | 8-:4 E4 | 12-:2 C#4 | 14-:2 B3
 
 bass 41: 0 E2 | 8 A1

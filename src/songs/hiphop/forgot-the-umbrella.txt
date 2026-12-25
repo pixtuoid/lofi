@@ -83,15 +83,17 @@ lead 17: 6-:2 D5 | 8+:6 G5 | 14-:2 F5
 lead 18: 0:6 D5 | 6-:2 F5 | 8:6 C5
 lead 19: 8+:2 D5 | 10:1 Eb5 | 11:2 D5 | 13-:1 C5 | 14:2 A4
 lead 20: 0-:10 Bb4
+
 lead 21 = 13
 lead 22: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6:2 D5 | 8:2 G4 | 10-:1 A4 | 11:2 C5 | 13:3 D5
 lead 23: 0+:6 Eb5 | 13-:1 G4 | 14:1 A4 | 15-:1 G4
 lead 24 = 12
-// the turn, then the long notes' gait, up to A5; then the figure a step higher, over the Cm7
+// the turn and the long notes in one line, then the figure a step higher
 lead 25 = 21
 lead 26: 0:6 D5 | 6-:2 F5 | 8+:6 A5
 lead 27: 5-:1 G5 | 6-:1 F5 | 7:1 G5 | 8+:2 Eb5 | 10-:1 D5 | 11:2 Bb4 | 13-:1 D5 | 14:2 Eb5
 lead 28: 0-:8 D5
+// the middle
 lead 29: 4-:4 D5 | 8:8 Bb5
 lead 30: 4-:4 Bb5 | 8-:6 G5
 lead 31: 4-:4 D5 | 8:8 C6
@@ -150,7 +152,7 @@ comp 25: 0:6 G3 Bb3 D4 | 6:2 F4 | 8:4 Bb3 G4
 comp 26: 0-:6 F3 A3 C4 | 10:3 A3 D4 F4 | 14:2 D4
 comp 27: 0:5 G3 Bb3 Eb4
 comp 28: 0-:7 F3 Bb3 D4 | 9:3 F3 C4 | 12-:8 D4
-// back only for the top, so that home still grows after the figure and the beat are there
+// it comes back after the figure and the beat, so that home still grows
 comp 41: 0:8 G3 D4 F4 | 10-:4 Bb3 D4 G4
 comp 42: 0-:8 A3 C4 F4 | 10-:4 F3 A3 D4
 comp 43 = 11
@@ -158,6 +160,7 @@ comp 44: 0-:8 F3 Bb3 D4 | 10-:3 F3 C4
 comp 45: 0:6 Bb3 D4 G4 | 6-:2 F4 | 8:4 G3 D4
 comp 46 = 10
 comp 47: 0:5 G3 Bb3 D4 | 10-:4 G3 C4 Eb4
+
 comp 48: 0-:7 F3 Bb3 D4 | 8:4 Bb3 F4 | 12-:4 F3 D4
 
 comp 49: 0:6 G3 Bb3 D4 | 6-:3 Bb3 F4

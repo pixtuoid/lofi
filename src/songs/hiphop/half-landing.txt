@@ -26,6 +26,7 @@ pad 5-32 = 1
 pad 33: 0 F7 C3 F3 A3
 pad 34: 0 Bbm7 Db3 F3 Bb3
 pad 35: 0 Ebm7 Eb3 Gb3 Bb3
+
 pad 36: 0 Ab7 Eb3 Gb3 Ab3 C4
 
 pad 37: 0 F7 Eb3 F3 A3
@@ -36,6 +37,7 @@ pad 40: 0 Ab7 Eb3 Gb3 Ab3 C4 | 8 Ab7 Gb3 Ab3 C4 Eb4
 pad 41: 0 Dbmaj7 F3 Ab3 C4 F4
 pad 42 = 41
 pad 43: 0 Gb Gb3 Bb3 Db4 Gb4
+
 pad 44: 0 Gb Gb3 Bb3 Db4 Gb4 | 8 Gbm Gb3 A3 Db4 Gb4
 
 pad 45-46 = 41
@@ -80,7 +82,9 @@ lead 24: 0:6 Eb5 | 6-:8 Db5
 lead 29: 8+:6 Eb5 | 14-:2 Eb5
 lead 30: 0:3 Bb4 | 3-:3 Ab4 | 6-:5 F4
 lead 31: 8+:6 Eb5 | 14-:2 Eb5
+
 lead 32: 0:3 C5 | 3-:3 Bb4 | 6-:4 Gb4
+// home
 lead 40: 8:6 Eb5 | 14-:2 Eb5
 lead 41: 0:3 Bb4 | 3-:5 Ab4 | 8+:6 Eb5 | 14-:2 Eb5
 lead 42: 0:3 C5 | 3-:6 Bb4 | 14-:2 C5
@@ -118,6 +122,7 @@ comp 13: 0+:6 F3 C4 Ab4 | 6-:2 F4 | 8:8 Ab3 Eb4
 comp 14: 3-:6 F3 C4 | 10:4 Ab3 F4 | 14:2 Ab4
 comp 15: 0+:8 Gb3 Db4 Bb4 | 8:3 Bb3 Gb4 | 11-:5 Eb4
 comp 16: 3-:8 Gb3 Bb3 Db4 | 14--:2 Eb4
+
 comp 17: 0:8 Ab3 C4 F4
 comp 18: 10-:4 Ab3 Eb4 | 14-:2 F4
 comp 19: 0:3 Bb3 Db4 Gb4 | 3-:5 Bb3 Eb4
@@ -141,10 +146,12 @@ comp 33: 0--:8 F2 Eb3 | 0:4 A4 | 4:2 G4 | 6-:2 F4 | 8:4 C4 | 12-:2 F4 | 14:2 A4
 comp 34: 0--:8 Bb2 F3 | 0:6 Bb4 | 6-:2 Ab4 | 8:6 F4
 comp 35: 0--:8 Bb2 Gb3 | 0:4 Gb4 | 4:2 F4 | 6-:2 Eb4 | 8:4 Db4 | 12-:2 Gb4 | 14:2 Bb4
 comp 36: 0--:8 Ab2 Gb3 | 0:6 Ab4 | 6-:2 Gb4 | 8:3 Eb4 | 12-:2 Eb4 | 14:2 Gb4
+
 comp 37: 0:4 A4 | 4:2 G4 | 6-:2 F4 | 8:4 C4 | 12-:2 F4 | 14:2 A4
 comp 38: 0:4 Bb4 | 4:2 Ab4 | 6-:2 F4 | 8:4 Db4 | 12-:4 Bb3
 comp 39: 0-:4 Db4 | 4:4 Eb4 | 8:4 Gb4 | 12:4 A4
 comp 40: 0-:14 Ab4
+// home
 comp 41: 0:8 Ab3 C4 F4
 comp 42: 10-:6 Ab3 F4
 comp 43: 0:8 Bb3 Db4 Gb4
