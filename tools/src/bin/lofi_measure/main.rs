@@ -96,15 +96,20 @@ fn measure(batch: &Batch) {
         let mix = fold(&frames);
         // rendered again, so the render's time is the shipped one's
         let stems = take.stems();
-        let loop_len = audition::samples_at(score.loop_secs(), SAMPLE_RATE);
+        // none for a written song, whose score spans it whole
+        let loop_len = Some(audition::samples_at(score.loop_secs(), SAMPLE_RATE))
+            .filter(|&len| len < mix.len());
         println!(
-            "{} {}: {}; lead {}, comp {}, loop {:.2} s; song {:.1} s: {}",
+            "{} {}: {}; lead {}, comp {}; {}song {:.1} s: {}",
             take.group_name(),
             take.name(),
             rail(f64::from(score.bpm()), bpm_rail(&score), " bpm"),
             score.lead_instrument_name(),
             batch::comp_names(&score),
-            loop_len as f64 / SR,
+            loop_len.map_or(String::new(), |len| format!(
+                "loop {:.2} s; ",
+                len as f64 / SR
+            )),
             song.frames() as f64 / SR,
             song.form()
         );
@@ -143,9 +148,8 @@ fn measure(batch: &Batch) {
             "",
         );
         let slope = spectrum.ltas_slope();
-        // a written song's score spans it whole, so none of it comes round
-        let repeats = (loop_len < mix.len()).then(|| {
-            let alike = loop_autocorrelation(&mix, loop_len);
+        let repeats = loop_len.map(|len| {
+            let alike = loop_autocorrelation(&mix, len);
             format!("; autocorrelation at the loop {alike:.4}")
         });
         println!(

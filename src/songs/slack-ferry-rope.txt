@@ -18,7 +18,7 @@ outro 4 fade
 dip 24
 bars 44
 
-// ---- the pad: in the loop an F stays and the hands move a step
+// ---- the pad
 pad 1: 0 F F3 A3 C4
 pad 2: 0 Bb F3 Bb3 D4
 pad 3 = 1
@@ -28,17 +28,17 @@ pad 6: 0 Bb Bb3 D4 F4
 pad 7 = 5
 pad 8 = 4
 pad 9-24 = 1
-// the loop's chords are left behind; the pad stays, so that the drums and the bass don't take the
-// whole room with them and the boldest chords aren't bare, and goes when the bass is back
+// the pad stays, so that the drums and the bass don't take the whole room with them
+// and the boldest chords aren't bare
 pad 25: 0 Dm7 F3 A3 C4 F4
 pad 26: 0 Am7 E3 A3 C4 E4
 pad 27: 0 Gm7 F3 Bb3 D4
 pad 28: 0 A7 E3 A3 C#4
 pad 29: 0 Dm7
 pad 30: 0 Am7
-// back under the way home, no voice more than a step from the loop's first chord
 pad 31: 0 Gm7 F3 Bb3 D4
 pad 32: 0 C7 E3 Bb3 C4
+
 pad 33-36 = 1
 // no high F under the guitar's climb: it would rub
 pad 37-40 = 1
@@ -47,9 +47,9 @@ pad 41-44 = 1
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-23 = 9
-// the beat thins before the turn: it walks off, it isn't cut
+// the beat thins before the turn, so that it isn't cut off
 hat 24: 0 2 4 6 8 12
-// of the drums the hat comes back first, by itself, and counts through the tune's breath
+
 hat 32: 8 10 12 14
 hat 33-39 = 17
 hat 40 = 9
@@ -92,7 +92,7 @@ lead 22 = 2
 lead 23: 8:4 D5 | 12:4 C5
 lead 24: 2+:5 F5 | 8:2 F5 | 10-:1 D5 | 11-:1 C5 | 12-:4 C5
 
-// the turn: on the beat and up, where the song comes in late and sinks; then a long note
+// the turn
 lead 25: 0:4 D5 | 4-:2 E5 | 6:4 A5 | 10-:2 G5 | 12:4 E5
 lead 26: 0:10 C5
 lead 27: 0:4 D5 | 4-:2 F5 | 6:4 Bb5 | 10-:2 A5 | 12:4 F5
@@ -100,8 +100,6 @@ lead 28: 0:9 E5 | 10-:2 D5 | 12-:4 C#5
 lead 29: 0:4 D5 | 4-:2 E5 | 6:9 A5
 lead 30: 0:4 G5 | 4-:2 E5 | 6:4 C5 | 10-:2 D5 | 12-:4 A4
 lead 31: 0:4 Bb4 | 4-:2 A4 | 6-:6 G4
-// the climb's own leap once more, soft and low, and a breath: the song's own long note is a step
-// above it, and waits for the band
 lead 32: 4-:2 G4 | 6-:5 C5
 
 lead 33 = 1
@@ -147,7 +145,7 @@ comp 24: 0 Bb3 D4 F4 | 6-:4 D4 Bb4
 
 // with the bass out, the guitar's low strings are the bass
 comp 25: 0:16 D3 A3 F4 | 8-:8 C4
-// while the tune rests it says the end of the climb over, an octave down
+
 comp 26: 0-:16 A2 E3 C4 | 6-:4 A4 | 10-:2 G4 | 12-:4 E4
 
 comp 27: 0:16 G2 D3 Bb3 | 8-:8 F4
@@ -155,15 +153,12 @@ comp 28: 0-:16 A2 E3 G3 | 6-:4 C#4 | 10-:6 E4
 comp 29: 0:16 F3 A3 C4 | 8-:4 E4 | 12-:4 F4
 comp 30: 0-:8 G3 E4 | 8-:8 C4
 comp 31: 0-:16 F3 Bb3 D4 | 8-:4 D4 | 12-:4 F4
-// one stroke, and it leaves the way home to the tune
 comp 32: 0-:12 Bb3 E4
 
 comp 33: 0 C3 A3 E4 | 6-:4 C4 G4 | 14-:2 E4
 comp 34: 0- F3 Bb3 D4 | 6-:4 Bb3 F4 | 14-:2 D4
 comp 35: 0:3 C3 A3 C4 | 3-:3 D4 | 6:5 E4
 comp 36: 0- Bb2 F3 D4 | 10-:4 Bb3 G4
-// the turn's climb stays with the guitar, whole and on the beat as it was, an octave down; the
-// lead leaves it the bar
 comp 37: 0:16 F3 A3 | 0:4 D4 | 4-:2 E4 | 6:4 A4 | 10-:2 G4 | 12-:4 E4
 
 comp 38 = 14
