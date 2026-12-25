@@ -342,8 +342,8 @@ const PLUCK_PICK: Strike = Strike {
     decay: 700.0,
     level: 0.10,
 };
-/// The pluck's level: a song's tune sounds as loud on it as on the electric
-/// piano, at a style's median song (the PR that set it).
+/// The pluck's level: a song's lead sounds as loud on it as on the electric
+/// piano, at its style's median song (the PR that set it).
 const PLUCK_LEVEL: f32 = 0.66;
 
 /// The least [`fall_k`] scales a fall, so a low note still dies away.
