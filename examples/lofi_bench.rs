@@ -1,6 +1,6 @@
 //! Local gates for what CI can't hold: the share of a core
-//! `Performance::render` takes in real time, and the wasm32 build playing
-//! finite, which CI builds and never runs. Never in CI, which would spend
+//! `Performance::render` takes in real time, and the wasm32 build, which CI
+//! builds and never runs, playing finite sound. Never in CI, which would spend
 //! minutes on them and whose shared runners' clocks time their neighbors too
 //! (opinion). Exits non-zero when a gate fails, and names the machine, since
 //! the times are only its.
@@ -51,7 +51,7 @@ const REPEATS: usize = 5;
 /// rather than past it.
 const MID_SONG_DAYLIGHT: f32 = f32::midpoint(Controls::DUSK, 1.0);
 
-/// How long each room plays, in seconds, to the end of its last song.
+/// How long each room plays, in seconds.
 /// The mean settles within minutes, and this spans many song transitions.
 const ROOM_S: u32 = 20 * 60;
 
@@ -209,36 +209,38 @@ fn plays_day_then_night(
 
 /// Plays [`ROOM_S`] of `room` under `controls` in `buf`-long chunks, and
 /// says whether it passed its gates: the mean real-time factor within
-/// [`MEAN_RTF`], and every frame finite.
+/// [`MEAN_RTF`], every frame finite, and not all of them silent, as a build
+/// that plays nothing would be.
 fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
-    let seed = SEEDS.start;
-    let mut music = Performance::new(seed, controls);
-    let (mut took, mut songs) = (0.0, 0);
+    let mut music = Performance::new(SEEDS.start, controls);
+    let (mut took, mut sounded) = (0.0, false);
     while music.position() < u64::from(ROOM_S) * u64::from(SAMPLE_RATE) {
-        let end = music.position() + audition::song_len(seed, songs, controls) as u64;
-        while music.position() < end {
-            let n = buf.len().min((end - music.position()) as usize);
-            let clock = Clock::start();
-            music.render(&mut buf[..n]);
-            took += clock.secs();
-            if let Some(i) = buf[..n]
-                .iter()
-                .position(|f| !f.iter().all(|v| v.is_finite()))
-            {
-                let frame = music.position() - (n - i) as u64;
-                say(&format!("{room}: frame {frame} plays {:?}", buf[i]));
-                return false;
-            }
+        let at = music.position();
+        let clock = Clock::start();
+        music.render(buf);
+        took += clock.secs();
+        if let Some(i) = buf.iter().position(|f| !f.iter().all(|v| v.is_finite())) {
+            say(&format!(
+                "{room}: frame {} plays {:?}",
+                at + i as u64,
+                buf[i]
+            ));
+            return false;
         }
-        songs += 1;
+        sounded |= buf.iter().flatten().any(|&v| v != 0.0);
     }
     let played = music.position() as f64 / f64::from(SAMPLE_RATE);
     let rtf = took / played;
+    let heard = if sounded {
+        "every frame finite"
+    } else {
+        "silent"
+    };
     say(&format!(
-        "{room}, {:.1} min: mean real-time factor {rtf:.4} (gate {MEAN_RTF}); {songs} songs, every frame finite",
+        "{room}, {:.0} min: mean real-time factor {rtf:.4} (gate {MEAN_RTF}), {heard}",
         played / 60.0
     ));
-    rtf <= MEAN_RTF
+    rtf <= MEAN_RTF && sounded
 }
 
 /// What the host lends the bench: std's clock and stdout natively.
