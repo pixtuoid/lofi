@@ -2,6 +2,7 @@
 // to Eb, a moment before the chord does. The B section is the other way about: the
 // electric piano sings a moment after the chord, and its half step goes up.
 
+style hiphop
 key Eb major
 tempo 85
 swing none

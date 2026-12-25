@@ -2,6 +2,7 @@
 // B section is the other way about: a long note stays over the line and the floor tips
 // under it, in a tune that never sings the D.
 
+style hiphop
 key D major
 tempo 77
 swing none

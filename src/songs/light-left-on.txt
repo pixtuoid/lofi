@@ -3,6 +3,7 @@
 // walking bass the lead sings long notes on the beat, low, and sits down a semitone too
 // low.
 
+style hiphop
 key C major
 tempo 84
 swing none
