@@ -24,7 +24,7 @@ use std::ops::Range;
 use super::drums::Touch;
 use super::form::Form;
 use super::{
-    ANTICIPATION_S, Chair, CompPart, DrumKind, Edge, Instrument, Kit, LEAD_LAG, OCTAVE,
+    ANTICIPATION_S, Chair, CompStyle, DrumKind, Edge, Instrument, Kit, LEAD_LAG, OCTAVE,
     SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Spread, Swing, harmony,
 };
 use crate::style::{STYLES, Style};
@@ -39,9 +39,9 @@ pub struct WrittenSong {
     pub(super) chords: Vec<WrittenChord>,
     pub(super) lead_instrument: Instrument,
     pub(super) lead: Vec<WrittenStroke>,
-    /// Its comps' parts, at each [`Chair`]'s index: the first's again for a
-    /// song that names one.
-    pub(super) comp_parts: [CompPart; Chair::ALL.len()],
+    /// How each of its comps is played, at its [`Chair`]'s index: the first's
+    /// again for a song that names one.
+    pub(super) comp_styles: [CompStyle; Chair::ALL.len()],
     pub(super) comps: [Vec<WrittenStroke>; Chair::ALL.len()],
     pub(super) bass: Vec<WrittenStroke>,
     /// The 16ths of the song its drums strike.
@@ -82,7 +82,7 @@ pub(super) struct WrittenStroke {
     pub(super) way: Option<Way>,
     /// How far over or under its part's middle strength, at most [`MOST_LEAN`].
     pub(super) lean: i8,
-    /// The 16ths it is held, or none where its part says.
+    /// The 16ths it is held, or none where its song doesn't say.
     pub(super) held: Option<usize>,
     /// Its notes, lowest first.
     pub(super) notes: Vec<u8>,
@@ -189,8 +189,8 @@ impl WrittenSong {
             );
         }
 
-        let drums = &self.style.playing.drums;
-        let drum_late_s = |kind, step| drums.late_s(&self.touch, kind, step, beat_s);
+        let drum_style = &self.style.playing.drums;
+        let drum_late_s = |kind, step| drum_style.late_s(&self.touch, kind, step, beat_s);
         for (part, kind) in WrittenPart::drums() {
             for &(step, _) in self.hits.iter().filter(|&&(_, of)| of == kind) {
                 judge(
@@ -215,7 +215,7 @@ impl WrittenSong {
             );
         }
 
-        let comps = self.comp_parts.into_iter().zip(&self.comps);
+        let comps = self.comp_styles.into_iter().zip(&self.comps);
         for (part, (comp, strokes)) in [WrittenPart::Comp, WrittenPart::Comp2]
             .into_iter()
             .zip(comps)
@@ -526,17 +526,17 @@ impl<'t> Page<'t> {
         let style = self.word(STYLE, style)?;
         let playing = &style.playing;
         let key = self.word("key", key);
-        // no number is refused for lying outside what its style draws: a style
+        // no number is refused for lying outside what its style plays: a style
         // fitted again would refuse a song that read before
         let bpm = self.word("tempo", |says| over_zero(says, 1.0));
         let swing = self.word("swing", swing);
         let lead = self.word("lead", |says| {
-            let pool = playing.lead.instruments.iter();
-            one_of("lead", says, pool.map(|&(on, _)| (on.name(), on)))
+            let leads = playing.lead.instruments.iter();
+            one_of("lead", says, leads.map(|&on| (on.name(), on)))
         });
         let comp = |says: &str| {
-            let parts = playing.every_comp();
-            one_of("comp", says, parts.map(|p| (p.instrument.name(), p)))
+            let comps = playing.comp.iter();
+            one_of("comp", says, comps.map(|&on| (on.instrument.name(), on)))
         };
         let first = self.word("comp", comp);
         let second = self.word_if_said("comp2", |says| {
@@ -620,7 +620,7 @@ impl<'t> Page<'t> {
             chords: self.chords(),
             lead_instrument: lead?,
             lead: self.strokes(WrittenPart::Lead).collect(),
-            comp_parts: [first, second.unwrap_or(first)],
+            comp_styles: [first, second.unwrap_or(first)],
             comps: [WrittenPart::Comp, WrittenPart::Comp2].map(|comp| self.strokes(comp).collect()),
             bass: self.strokes(WrittenPart::Bass).collect(),
             hits: self.hits(),
@@ -679,7 +679,7 @@ impl<'t> Page<'t> {
     }
 
     /// Finds what of a page whose every line reads doesn't fit the rest of it.
-    fn misfits(&mut self, first: CompPart, second: Option<CompPart>, bars: usize) {
+    fn misfits(&mut self, first: CompStyle, second: Option<CompStyle>, bars: usize) {
         let chords = self.chords();
         let mut misfits: Vec<(usize, String)> = Vec::new();
         for (&(part, bar), (line, strokes)) in &self.bars {
@@ -1189,16 +1189,16 @@ bass 4-10 = 3
     /// tempos and kits: a song that plays every part, for a test that asks no more
     /// of it, where the style's own songs may leave any out.
     pub(crate) fn song_in(style: &'static Style) -> WrittenSong {
-        let (playing, writing) = (&style.playing, &style.writing);
-        let lead = playing.lead.instruments[0].0.name();
-        let mut comps = playing.every_comp().map(|part| part.instrument.name());
+        let playing = &style.playing;
+        let lead = playing.lead.instruments[0].name();
+        let mut comps = playing.comp.iter().map(|comp| comp.instrument.name());
         let [first, second] = [(); 2].map(|()| comps.next().expect("two comps"));
         let mid = |spread: Spread| spread.base + spread.span / 2.0;
         let [kick, snare, band, hat, hats] =
-            (writing.kit.factors()).map(|spread| (mid(spread) * HUNDREDTHS).round());
+            (playing.kit.factors()).map(|spread| (mid(spread) * HUNDREDTHS).round());
         let text = changed(&[
             ("style hiphop", &format!("style {}", style.name)),
-            ("tempo 80", &format!("tempo {}", mid(writing.bpm).round())),
+            ("tempo 80", &format!("tempo {}", mid(playing.bpm).round())),
             ("lead kalimba", &format!("lead {lead}")),
             ("comp guitar", &format!("comp {first}")),
             ("comp2 piano", &format!("comp2 {second}")),
@@ -1341,7 +1341,7 @@ bass 4-10 = 3
         assert_eq!((song.key.tonic_pc, song.bpm), (6, 80.0));
         assert_eq!(song.lead_instrument, Instrument::Kalimba);
         assert_eq!(
-            song.comp_parts.map(|part| part.instrument),
+            song.comp_styles.map(|comp| comp.instrument),
             [Instrument::Guitar, Instrument::Piano]
         );
         assert_eq!(song.touch.hats_over_snare, [0.8, 0.4]);
@@ -1448,7 +1448,7 @@ bass 4-10 = 3
     /// A style's spreads are fitted to its playlist again and again, so no number
     /// is refused for lying outside them.
     #[test]
-    fn a_song_may_play_what_its_style_never_draws() {
+    fn a_song_reads_outside_what_its_style_plays() {
         for (from, to) in [
             ("tempo 80", "tempo 40"),
             ("tempo 80", "tempo 180"),
@@ -1526,7 +1526,7 @@ bass 4-10 = 3
             assert_eq!(faults, lines.map(fault), "{to}");
         }
         // its bottom starts long before, and a note with a length of its own,
-        // written or its part's, isn't stopped
+        // written or its instrument's `dur`, isn't stopped
         for (from, to) in [
             ("| 1 A4", "| 1 C#3"),
             ("7: 0 C#3", "7: 0:1 C#3"),
@@ -1718,7 +1718,7 @@ bass 4-10 = 3
             .collect();
         let song = read(&text);
         assert_eq!(
-            song.comp_parts.map(|part| part.instrument),
+            song.comp_styles.map(|comp| comp.instrument),
             [Instrument::Guitar; 2]
         );
         assert!(song.comps[1].is_empty());
