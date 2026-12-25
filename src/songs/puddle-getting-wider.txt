@@ -1,6 +1,7 @@
 // A note waits over the bar line and jumps; the jump widens from a fourth to an octave,
 // and dries up again. In the B section the lead sings slow and high.
 
+style hiphop
 key C major
 tempo 80
 swing none

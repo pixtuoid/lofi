@@ -2,6 +2,7 @@
 // other way about: the chords are there first, and the tune, the comp's now, comes late
 // to them.
 
+style hiphop
 key E major
 tempo 71
 swing 8th 56.5

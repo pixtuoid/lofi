@@ -1,6 +1,7 @@
 // One F is held over the bar line, chord after chord. In the B section it gives way: E
 // stands in its place, the home chord goes minor, and the guitar sings a slow walk down.
 
+style hiphop
 key Db major
 tempo 84
 swing none

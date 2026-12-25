@@ -456,8 +456,8 @@ pub(crate) struct LeadChances {
 fn most(said: fn(&song::WrittenSong) -> f32, drawn: fn(&Writing) -> Spread) -> f32 {
     use super::style::{STYLES, Songs};
     let of = |style: &'static Style| match style.songs {
-        Songs::Written(library) => (library.iter())
-            .map(|file| song::WrittenSong::read(style, file.text).expect("a song reads"))
+        Songs::Written => (super::songs::written_in(style).into_iter())
+            .map(|file| song::WrittenSong::read(file.text).expect("a song reads"))
             .map(|song| said(&song))
             .fold(0.0, f32::max),
         Songs::Composed(_) => drawn(&style.writing).hi(),

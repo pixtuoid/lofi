@@ -2,6 +2,7 @@
 // shoe: another key, only the kick for time, and the stumble at half its speed is a step,
 // low down and rising.
 
+style hiphop
 key Db major
 tempo 79
 swing none

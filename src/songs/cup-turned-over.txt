@@ -2,6 +2,7 @@
 // that it lands on another chord each time. In the B section the guitar makes a slow tune
 // of a falling fourth.
 
+style hiphop
 key B minor
 tempo 67
 swing none

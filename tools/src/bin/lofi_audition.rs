@@ -114,7 +114,7 @@ struct Args {
     #[arg(
         long = "song",
         value_name = "FILE",
-        conflicts_with_all = ["seeds", "start", "sweep", "named"]
+        conflicts_with_all = ["style", "seeds", "start", "sweep", "named"]
     )]
     written: Vec<PathBuf>,
     /// Where the takes go
@@ -330,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn a_songs_file_names_its_take_and_no_seeds_flag_goes_with_it() {
+    fn a_songs_file_names_its_take_and_no_flag_that_picks_a_song_goes_with_it() {
         const SONG: [&str; 2] = [
             "--song",
             concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/two-bars.txt"),
@@ -342,6 +342,7 @@ mod tests {
         assert_eq!(missing.expect_err("no file").to_string(), "no-song.txt");
 
         for flag in [
+            ["--style", "hiphop"],
             ["--seeds", "2"],
             ["--start", "2"],
             ["--sweep", "rain"],
