@@ -4,19 +4,19 @@
 
 use super::bass::{STRONG_VELOCITY, WEAK_VELOCITY};
 use super::drums::WOBBLE;
-use super::song::{Way, WrittenSong, WrittenStroke};
+use super::song::{MOST_LEAN, Way, WrittenSong, WrittenStroke};
 use super::{
-    BEATS_PER_BAR, COMP_LAG, Chair, Comp, DrumKind, HAND_ACCENT, HeldChord, Hit, LEAD_LAG, Note,
-    PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
+    BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompPart, DrumKind, HAND_ACCENT, HeldChord, Hit,
+    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
-/// A velocity of `spread` by a stroke's `lean`, -2 to 2: evenly from its softest
-/// to its hardest, and `peak` over that.
+/// A velocity of `spread` by a stroke's `lean`: from its middle, evenly down to
+/// its softest, and evenly up to `peak` over its hardest.
 fn leant(spread: Spread, peak: f32, lean: i8) -> f32 {
     let reach = spread.span / 2.0;
     let reach = if lean > 0 { reach + peak } else { reach };
-    spread.base + spread.span / 2.0 + reach * f32::from(lean) / 2.0
+    spread.base + spread.span / 2.0 + reach * f32::from(lean) / f32::from(MOST_LEAN)
 }
 
 /// The share of a strum's period between one string and the next: "2.2% of
@@ -100,10 +100,31 @@ impl Hand {
     }
 }
 
+impl CompPart {
+    /// How far past its 16th `midi`, a note of a comp's `stroke`, may start, as
+    /// [`WrittenSong::comp`] strikes it.
+    pub(super) fn late_s(self, stroke: &WrittenStroke, midi: u8, beat_s: f32) -> Spread {
+        let gap = match stroke.way {
+            Some(_) => Spread::only(STRING_GAP * beat_s),
+            None if self.instrument.strums() => Spread::only(0.0),
+            None => ROLL,
+        };
+        let struck_before = |&&other: &&u8| match stroke.way {
+            Some(Way::Up) => other > midi,
+            Some(Way::Down) | None => other < midi,
+        };
+        let gaps = stroke.notes.iter().filter(struck_before).count() as f32;
+        Spread {
+            base: SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.base + gaps * gap.base,
+            span: COMP_LAG.span + gaps * gap.span,
+        }
+    }
+}
+
 impl WrittenSong {
     /// The song struck, as unevenly as `seed` draws.
     pub(crate) fn strike(&self, seed: u64) -> Score {
-        let beat_s = 60.0 / self.bpm;
+        let beat_s = self.beat_s();
         let drums = self.drums(seed, beat_s);
         Score {
             style: self.style,
@@ -369,8 +390,6 @@ mod tests {
         assert!(held_until_restruck(&second.notes, 4.0 * half));
     }
 
-    /// An electric piano's notes are held as long as its part's, whose voice
-    /// fades by then.
     #[test]
     fn an_eps_note_is_held_as_its_parts() {
         let text = SONG.replace("comp2 piano", "comp2 ep");

@@ -142,7 +142,7 @@ fn measure(batch: &Batch) {
             "",
         );
         let slope = spectrum.ltas_slope();
-        // a written song is no longer than its loop, which never comes round
+        // a written song's score spans it whole, so none of it comes round
         let repeats = (loop_len < mix.len()).then(|| {
             let alike = loop_autocorrelation(&mix, loop_len);
             format!("; autocorrelation at the loop {alike:.4}")
@@ -708,7 +708,7 @@ mod tests {
         let mut frames = vec![Frame::default(); 10 * SAMPLE_RATE as usize];
         let mut stems = Stems::default();
         stems.render(
-            &mut audition::perform(take.run(), take.controls()),
+            &mut audition::performance(take.run(), take.controls()),
             &mut frames,
         );
         let mix = Transform::of(&fold(&frames));

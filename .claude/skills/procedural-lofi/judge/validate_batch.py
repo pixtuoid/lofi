@@ -1,6 +1,5 @@
 """Pairs an A/B batch's takes before the judge reads them, in the standard
-library alone, so every tool that pairs a batch's takes pairs them here:
-`ab_judge.py`, and `ab_listen.py`'s sittings."""
+library alone, so its tests need no venv."""
 
 import re
 import sys
@@ -21,8 +20,7 @@ def take_of(name):
 
 # a valid batch's take names, each sorted: on both sides, then on cand's or
 # base's alone, as a run of seeds that changed length leaves them, or takes
-# that were `replaced`; then the pairs whose sides differ, which a judge scores
-# and a listener hears, since a byte-identical pair can only tie
+# that were `replaced`; then the pairs whose sides differ
 Takes = namedtuple("Takes", "paired new gone differ")
 
 

@@ -6,8 +6,10 @@
 #   targets.sh STYLE REFS OUT
 #
 # REFS holds each style's corpus at REFS/STYLE, its audio/ and manifest.json,
-# never committed; OUT stays outside the repo, and two runs at once need two,
-# since each writes the same files there.
+# never committed; OUT stays outside the repo, one for each style and each
+# checkout, since a run writes over the last one's files. Keep it: after an edit
+# of scorecard.py alone, `scorecard.py targets STYLE OUT` makes the quartiles
+# anew.
 set -euo pipefail
 
 style=$1 corpus=$(cd "$2/$1" && pwd) out=$3
@@ -18,6 +20,9 @@ split_python=$("$here/venv.sh" "$here/../venvs/split")
 analyze_python=$("$here/venv.sh" "$here/../venvs/analyze")
 judge_python=$("$here/venv.sh" "$here/../venvs/judge")
 
+# the split names the code that measures, so a run that stops short leaves no
+# measure of the last run's beside it
+rm -f "$out/study-$style.json" "$out"/{basstone,form,stemfad,timbre}.json
 "$split_python" -I "$here/split.py" "$out" --corpus "$corpus"
 "$analyze_python" -I "$here/analyze.py" "$out" "$style" "$style-"
 "$judge_python" -I "$here/basstone.py" "$out" "$style-"

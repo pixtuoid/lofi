@@ -14,13 +14,12 @@ from pathlib import Path
 from statistics import fmean, quantiles
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from grid import has_kit
 from stemsplit import indexed, picked, powers
 
 STEP_S = 0.5
 # a bar at 60 BPM, so at any faster tempo a kit that strikes once a bar plays
 # through it. The width and the depth were set against the forms our own takes
-# were written with, as the commit that set them records
+# were written with, as the PR that set them, #228, records
 WINDOW_S = 4.0
 PLAYS_DB = -15
 # what a level is read against: a stem's loud tenth, and the mix's loud
@@ -48,9 +47,9 @@ def plays(levels, silence):
     return [level > floor for level in around]
 
 
-def laid_out(levels, kit):
+def laid_out(levels):
     """A track's form from its stems' `levels`, each stem's as `plays` reads
-    them; without a `kit`, none to place."""
+    them."""
     mix = [sum(step) for step in zip(*levels.values())]
     silence = under(mix, LOUD_TWENTIETH, SOUNDS_DB)
     sounding = [i for i, level in enumerate(mix) if level > silence]
@@ -58,8 +57,8 @@ def laid_out(levels, kit):
     drums, bass = (plays(levels[name][start:end], silence) for name in ("drums", "bass"))
     return {
         "length_s": (end - start) * STEP_S,
-        "kit_pct": 100 * fmean(drums) if kit else None,
-        "kit_enters_s": drums.index(True) * STEP_S if kit and any(drums) else None,
+        "kit_pct": 100 * fmean(drums),
+        "kit_enters_s": drums.index(True) * STEP_S if any(drums) else None,
         "bass_pct": 100 * fmean(bass),
     }
 
@@ -75,9 +74,8 @@ def levels_of(path):
 
 
 def one(root, split_id):
-    held = powers(root)
-    levels = {name: levels_of(root / f"{name}.flac") for name in held}
-    return {**laid_out(levels, has_kit(held)), "split_id": split_id}
+    levels = {name: levels_of(root / f"{name}.flac") for name in powers(root)}
+    return {**laid_out(levels), "split_id": split_id}
 
 
 def main(directory, prefix):
