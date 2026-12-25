@@ -20,7 +20,7 @@ Where the rest is said, so that it isn't said here:
 
 Work in a folder of your own outside the checkout, a folder a song. Every reader and voter is a fresh agent that gets a brief and the sheets it names, and is told nothing of what others found. Songs that wait for nothing run side by side.
 
-A song of the library whose notes change keeps its file and its place in the list. Run `DESK check` and, if it has a B section, `DESK b-section`, which hears it if it did before. If a part that sings the tune changed, it gets step 3's look at the tune, and what follows from a yes there. Then its comments are held to the notes as in step 5, and it goes in by a pull request as step 6 says, with no row to take out and no votes to give (opinion).
+A song of the library whose notes change keeps its file and its place in the list. Run `DESK check` and, if it has a B section, `DESK b-section` before the change and after it: a section heard before is still heard. If a part that sings the tune changed, it gets step 3's look at the tune, and what follows from a yes there. Then its comments are held to the notes as in step 5, and it goes in by a pull request as step 6 says, with no row to take out and no votes to give (opinion).
 
 The words in capitals in a brief are yours to fill. STYLE is a style that has its page in `styles/`. DESK is `cargo run -q --release -p pixtuoid-lofi-tools --bin lofi_desk --`, run in the checkout.
 
@@ -59,7 +59,7 @@ An agent a song, with [write.md](briefs/write.md), the style's page and its task
 Two agents, neither told of the other:
 
 - [read.md](briefs/read.md), with the song's sheet (`DESK sheet FILE`) and nothing else;
-- [tune.md](briefs/tune.md), whether its tune is a song's in copyright. A song goes back only when it sings a phrase of a song in copyright, notes and rhythm both, that a listener would name (the owner's rule). A stricter one was tried: counting notes alone, more than half of our songs shared five in a row with some famous line, and what was mended for it got worse.
+- [tune.md](briefs/tune.md), whether its tune is a song's in copyright. A song goes back only when it sings a phrase of a song in copyright, notes and rhythm both, that a listener would name (the owner's rule).
 
 Then the writer gets both reports with [repair.md](briefs/repair.md), once. If a part that sings the tune changed in that repair, for whatever reason, a fresh agent looks at the tune once more with [tune.md](briefs/tune.md); on a yes then the song doesn't go in.
 
