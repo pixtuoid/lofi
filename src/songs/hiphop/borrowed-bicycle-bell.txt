@@ -1,0 +1,141 @@
+// One bell note, G#, that all three chords can hold: it is rung in threes while the
+// chords turn under it, and come to and left by one gesture: a long note, a flick, the landing.
+// The guitar's answer rings C# and climbs.
+
+key F# major
+tempo 63
+swing 8th 54.5
+lead ep
+comp nylon
+hats 52 72
+kick-late 12
+kit kick 108, snare 67 106, hat 133 161
+intro 8 fade
+outro 2
+bars 42
+
+// ---- the pad: every voice stays or steps, and a top one comes and goes
+pad 1: 0 C# F3 G#3 C#4 | 8 F# F#3 A#3 C#4
+pad 2: 0 Bmaj7 F#3 A#3 D#4
+pad 3-4 = 1
+pad 5: 0 C# F3 G#3 C#4 F4 | 8 F# F#3 A#3 C#4 F#4
+pad 6: 0 Bmaj7 F#3 A#3 D#4 F#4
+pad 7 = 5
+pad 8 = 4
+pad 9-41 = 1
+
+hat 9: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+hat 10-24 = 9
+hat 29-40 = 13
+snare 9: 4 12
+snare 10-24 = 9
+snare 29-40 = 13
+kick 9: 0 10
+kick 10: 0 2 7
+kick 11 = 9
+kick 12: 0
+kick 13-24 = 9
+kick 29-40 = 13
+
+// the figure: a long note, a flick, the bell in threes, and out the way it came in, just before the
+// chord turns under it
+lead 13: 13+:5 A#5
+lead 14: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
+lead 15: 8:3 G#5 | 11-:3 C#5 | 14--:7 C#5
+// the figure again, and at once a second time, five sixteenths early and a tap short: it stays on the D#
+lead 17: 13+:5 A#5
+lead 18: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
+lead 19: 8+:5 A#5 | 13-:1 F5 | 14+:2 G#5
+lead 20: 1:2 G#5 | 3-:3 D#5 | 6--:6 D#5
+// the guitar's climb, taken by the lead, up to the song's one C#6; the bell falls from there
+lead 21: 3-:2 C#5 | 6-:2 C#5 | 9:2 C#5 | 11:3 D#5 | 14+:6 G#5
+lead 22: 5++:6 C#6 | 11+:2 G#5 | 14:2 G#5
+lead 23: 1-:2 G#5 | 4-:3 F5 | 8--:7 A#4
+// the song's rest: the bell's own note is the long one, and the bell is a fourth lower
+lead 24: 13:5 G#5
+lead 25: 3:2 D#5 | 6-:2 D#5 | 9-:2 D#5 | 11-:5 F#5
+lead 26: 0-:3 C#5 | 3:2 D#5 | 6-:2 D#5 | 9--:7 A#4
+// the return, by the other chord: the figure's last D# is held over as the next one's door, then up to A#
+lead 28: 13++:5 A#5
+lead 29: 2-:1 F5 | 3+:2 G#5 | 6+:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:4 D#5
+lead 30: 3:2 G#5 | 6-:2 G#5 | 9-:6 D#5
+lead 31: 3-:3 F5 | 6:2 G#5 | 8+:9 A#5
+// the lead rings the guitar's note, then climbs into its own figure
+lead 33: 0-:2 C#5 | 3-:2 C#5 | 6:2 C#5 | 8:3 F#5 | 11:2 D#5 | 13+:5 A#5
+lead 34: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
+lead 35: 8:3 A#5 | 11-:3 D#5 | 14--:7 D#5
+// the last time: the guitar rings the third tap, nothing follows it, the F goes home, and the bell is F#
+lead 37: 13+:5 A#5
+lead 38: 2-:1 F5 | 3+:2 G#5 | 6-:2 G#5
+lead 39: 0:7 F5 | 8:8 F#5
+lead 40: 3-:2 F#5 | 6-:2 F#5 | 9--:7 F#5
+
+comp 1: 0-:8 C#3 G#3 F4 | 8-:8 F#2 A#3 C#4
+comp 2: 0:11 B2 F#3 D#4 | 11-:5 C#4
+comp 3: 0:8 C#3 G#3 | 0:3 C#4 | 3-:3 C#4 | 6:2 C#4 | 8:8 F#2 A#3 | 8:3 C#4 | 11:3 D#4 | 14+:2 F4
+comp 4: 0:16 B2 F#3 A#3 | 0:6 F#4 | 6-:3 D#4 | 9-:7 C#4
+comp 5: 0:8 C#3 G#3 F4 | 8:8 F#2 A#3 | 8:4 F#4 | 12-:4 C#4
+comp 6: 0:16 B2 F#3 A#3 | 0:9 D#4 | 9-:3 C#4 | 12:4 D#4
+comp 7: 0:8 C#3 G#3 | 0:3 F4 | 3:3 G#4 | 6-:2 G#4 | 8:8 F#2 A#3 C#4 F#4
+comp 8: 0-:16 B2 F#3 A#3 | 0-:6 D#4 | 6-:5 F#4 | 11-:5 D#4
+comp 9: 0>:6 G#3 C#4 F4 | 6-:2 G#3 C#4 | 10:6 A#3 C#4 F#4
+comp 10: 0:7 A#3 D#4 F#4 | 7-:8 A#3 D#4 | 9-:2 G#4 | 11:5 A#4
+comp 11: 0:3 G#3 C#4 F4 | 3-:3 C#4 | 6:2 C#4 | 9:2 A#3 C#4 | 11:3 D#4 | 14+:2 F4
+comp 12: 0:6 A#3 D#4 F#4 | 6-:3 F#4 | 9:3 D#4 | 12-:4 C#4
+comp 13: 0:8 G#3 C#4 F4 | 10-:6 A#3 C#4 F#4
+comp 14: 0-:16 A#3 D#4 F#4
+comp 15: 0-:8 G#3 C#4 F4 | 10-:6 A#3 C#4 F#4
+comp 16: 0:6 A#3 D#4 F#4 | 6:3 D#4 | 9-:3 C#4 | 12:4 D#4
+comp 17: 0:3 G#3 C#4 F4 | 3:3 G#4 | 6:2 G#4 | 8-:8 A#3 C#4 F#4
+comp 18: 0-:7 A#3 D#4 F#4 | 7-:8 A#3 D#4
+comp 19: 0-:8 G#3 C#4 F4 | 10-:2 A#3 F#4 | 12-:4 C#4
+comp 20: 0:9 A#3 D#4 F#4 | 9:3 F#4 | 12:4 D#4
+comp 21: 0-:8 G#3 C#4 F4 | 8-:8 A#3 C#4 F#4
+comp 22: 0>+:7 F#3 A#3 D#4 F#4 | 7:6 A#3 D#4 F#4
+comp 23: 0-:8 G#3 C#4 F4 | 10-:6 F#3 A#3 C#4
+comp 24: 0:3 A#3 D#4 F#4 | 3-:3 F#4 | 6:2 F#4 | 8-:3 D#4 | 11-:5 C#4
+comp 25: 0-:8 C#3 G#3 F4 | 8-:8 F#2 A#3 C#4
+comp 26: 0-:12 B2 F#3 D#4 | 12-:4 C#4
+comp 27: 0-:8 C#3 G#3 | 0-:3 C#4 | 3-:3 C#4 | 6:2 C#4 | 8:8 F#2 A#3 | 8:3 C#4 | 11:3 D#4 | 14:2 F4
+comp 28: 0:16 B2 F#3 A#3 | 0:3 F#4 | 3:3 F#4 | 6:2 F#4 | 8+:3 G#4 | 11+:5 A#4
+comp 29: 0>+:8 G#3 C#4 F4 | 10:6 A#3 C#4 F#4
+comp 30: 0-:7 A#3 D#4 F#4 | 7-:6 A#3 D#4 | 14-:2 C#4
+comp 31: 0-:8 G#3 C#4 F4 | 10-:3 A#3 C#4 | 13:3 C#4 F#4
+comp 32: 0:3 A#3 D#4 F#4 | 3:3 A#4 | 6:2 G#4 | 8-:3 G#4 | 11:5 A#4
+comp 33: 0:8 G#3 C#4 F4 | 10-:6 A#3 C#4 F#4
+comp 34: 0-:7 A#3 D#4 F#4 | 7-:8 A#3 D#4
+comp 35: 0-:8 G#3 C#4 F4 | 10-:6 A#3 C#4 F#4
+comp 36: 0:3 A#3 D#4 F#4 | 3-:3 D#4 | 6:3 D#4 | 9:2 F#4 | 11:5 G#4
+comp 37: 0:3 G#3 C#4 F4 | 3-:5 G#4 | 8-:8 A#3 C#4 F#4
+comp 38: 0-:9 A#3 D#4 F#4 | 9:3 G#4
+comp 39: 0-:8 G#3 C#4 F4 | 8>:8 F#3 A#3 C#4 F#4
+comp 40: 0>-:12 B2 F#3 A#3 D#4 | 12--:4 C#4
+
+bass 9: 0:8 C#2 | 10:4 F#1 | 14-:2 A#1
+bass 10: 0:6 B1 | 7:5 F#1 | 14-:2 B1
+bass 11: 0:8 C#2 | 10:4 F#1 | 14-:2 A#1
+bass 12: 0:10 B1 | 10-:6 D#2
+bass 13: 0:8 C#2 | 10:6 F#1
+bass 14: 0:6 B1 | 7-:8 F#1
+bass 15: 0:8 C#2 | 10:4 F#1 | 14-:2 A#1
+bass 16: 0:8 B1 | 8-:4 F#1 | 14-:2 B1
+bass 17: 0:8 C#2 | 10:6 F#1
+bass 18: 0:2 B1 | 2-:4 B1 | 7:8 F#1
+bass 19: 0:8 C#2 | 10:6 F#1
+bass 20: 0:8 B1 | 8-:4 F#1 | 14-:2 B1
+bass 21: 0:8 C#2 | 10:2 F#1 | 12-:2 G#1 | 14:2 A#1
+bass 22: 0+:6 B1 | 7:8 D#2
+bass 23: 0:8 C#2 | 10-:6 F#1
+bass 24: 0:8 B1 | 8-:8 F#1
+bass 29: 0+:8 C#2 | 10:4 F#1 | 14-:2 A#1
+bass 30: 0:2 B1 | 2-:4 B1 | 7:5 F#1 | 14-:2 B1
+bass 31: 0:8 C#2 | 10:6 F#1
+bass 32: 0:8 B1 | 8-:4 F#1 | 12-:4 B1
+bass 33: 0:8 C#2 | 10:6 F#1
+bass 34: 0:6 B1 | 7-:8 F#1
+bass 35: 0:8 C#2 | 10:4 F#1 | 14-:2 A#1
+bass 36: 0:10 B1 | 10-:6 D#2
+bass 37: 0:8 C#2 | 10:6 F#1
+bass 38: 0:6 B1 | 7-:8 F#1
+bass 39: 0:8 C#2 | 8:8 F#1
+bass 40: 0-:15 B1
