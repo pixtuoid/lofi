@@ -91,7 +91,7 @@ It brings in no other crates, and it doesn't play the sound itself: your program
 
 [The docs of `Controls`](https://docs.rs/pixtuoid-lofi/latest/pixtuoid_lofi/struct.Controls.html) say what each one changes in the music.
 
-The same seed, given the same `Controls` at the same moments, plays the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do.
+The same seed, given the same `Controls` at the same moments, plays the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do. This holds within one release of lofi. Any new release, even a patch, may bring new songs, and the seed then plays others.
 
 ## Work on it
 
