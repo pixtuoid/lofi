@@ -28,7 +28,6 @@ pad 17: 0 Cmaj7 C3 G3 E4 | 8 C
 pad 18: 0 G
 pad 19: 0 Am7
 pad 20: 0 G
-// back as the bass turns to climb
 pad 21: 0 Am7 C3 G3 A3 E4
 pad 22: 0 G D3 G3 B3 D4
 pad 23: 0 Cmaj7 C3 G3 E4
@@ -56,7 +55,6 @@ hat 36: 0 8
 snare 5: 4 12
 snare 6-15 = 5
 snare 16: 4
-// half as fast: one stroke in the middle of the bar
 snare 21: 8
 snare 22-23 = 21
 // the backbeat is back in its old place one beat before home, and that is all the fill there is
@@ -68,7 +66,6 @@ kick 6: 0
 kick 7 = 5
 kick 8: 0 10
 kick 9-16 = 5
-// a heartbeat under the bass, one to a bar, and at first the only drum
 kick 17: 0
 kick 18-23 = 17
 
@@ -100,7 +97,6 @@ lead 21: 0:6 C5 | 6:6 D5 | 12-:10 A4
 lead 22: 8:4 B4 | 12:4 D5
 // this time it does not come to rest: the last note hangs over the line, and the chord that comes makes it its own
 lead 23: 0:12 E5 | 12-:8 D5
-// awake again, on the second beat as it used to be
 lead 25: 4:3 F#5 | 7+:3 G5 | 10:6 D5
 lead 26: 4:3 C5 | 8-:3 C5 | 11:3 D5 | 14:5 E5
 // the highest nod, not heard since the opening: there it dropped at once, here it stays up and walks down
@@ -145,7 +141,6 @@ comp 22: 0:4 G3 | 4:4 D4 | 6-:4 B3 | 10:3 G3 | 12:4 D4 | 14:2 B3
 comp 23: 2:3 G3 | 4:4 E4 | 6-:4 B3 | 10:3 G3 | 12:4 E4
 // the cradle slows and stands still, so that home has a breath before it
 comp 24: 0:4 A3 | 4:4 D4 | 8:7 F#3 A3
-// once, at the homecoming, the comp nods with the tune, a tenth below it
 comp 25: 0+:4 E3 G3 | 4-:3 D4 | 7:3 E4 | 10:4 B3 | 14-:3 G3
 
 comp 26: 2:3 C4 | 4-:3 G3 | 8+:4 C4 | 10:3 A3 | 12:3 G3 | 14:2 C4
@@ -179,7 +174,6 @@ bass 13: 0:14 E2
 bass 14: 0:14 A1
 bass 15: 0:12 C2
 bass 16: 0:10 E1 | 10:5 B1
-// long notes: down the stairs, then back up them and on past where it began, into home
 bass 17: 0:15 C2
 bass 18: 0:15 B1
 bass 19: 0:15 A1

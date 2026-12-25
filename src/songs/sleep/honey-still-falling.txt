@@ -37,12 +37,10 @@ pad 42: 0 F#m7
 
 hat 9: 0 4 8 12
 hat 10-24 = 9
-// only the hat is left, on two and four
 hat 25: 4 12
 hat 26-32 = 25
 
 hat 33-39 = 17
-// the drums thin out before they go, where before the turn it was the hand that stopped
 hat 40: 0 4 8
 
 snare 9: 4 12
@@ -87,7 +85,6 @@ lead 29: 0:4 G#4 | 4-:4 B4 | 8:8 E5
 lead 30: 0:8 F#5 | 8-:6 E5
 // the last note is held until the chord changes under it and makes it lean home
 lead 31: 0:8 E5 | 8-:12 C5
-// a breath, and the old figure's own first note comes in by itself
 lead 32: 12:6 E5
 lead 33: 2:1 G#5 | 3-:1 F#5 | 4+:4 D#5 | 8-:7 C#5
 lead 34: 4+:3 A5 | 7-:1 G#5 | 8+:4 G#5 | 14-:2 F#5
@@ -121,7 +118,6 @@ comp 21: 0+:4 G#4 | 1:4 E4 | 5:3 B3 | 8:3 C#4 | 11:3 G#3 | 15:1 E4
 comp 22: 0:4 F#4 | 1:5 A3 | 6-:2 C#4 | 8:5 E4 | 13-:2 A3 | 15:3 C#4
 // while the tune rests the hand says its two quick drops once more, before all that is left behind
 comp 23: 2:1 G#4 | 3-:1 F#4 | 4+:4 E4 | 8:5 C#4 | 9-:4 E3 | 14-:2 A3
-// the hand stops in the middle of its figure and lets one note ring on over the line
 comp 24: 0+:6 C#4 | 1:5 G#3 | 6:2 B3 | 8:12 E4
 // it comes back by finishing the chord the tune has stopped on, so the breath has a floor;
 // then two notes at a time, without its rolling
@@ -130,7 +126,6 @@ comp 29: 4-:6 G#3 B3 | 12-:4 B3 E4
 comp 30: 4-:6 A3 C#4 | 12-:4 C#4 E4
 comp 31: 4-:10 A3 C4
 comp 32: 0-:10 G#3 C4
-// home, and for once the hand falls together with the tune, as its second voice
 comp 33: 0:6 C#3 G#3 | 2:1 E4 | 3-:1 D#4 | 4:4 B3 | 8-:6 G#3 | 15:2 C#4
 
 comp 34: 2-:2 A3 | 4+:4 E4 | 5:3 C#4 | 8+:3 A3 | 11:3 E3 | 14-:2 C#4

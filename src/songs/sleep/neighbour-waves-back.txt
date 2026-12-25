@@ -44,12 +44,10 @@ hat 31-35 = 30
 
 hat 36 = 29
 hat 37-47 = 9
-// the band leaves for the ending as it left for the turn
 hat 48 = 28
 
 snare 9: 4 12
 snare 10-27 = 9
-// its second stroke is left out, and it is not heard again before home
 snare 28: 4
 
 snare 37-47 = 9
@@ -86,19 +84,14 @@ lead 23: 6:4 B4 | 10-:1 B4 | 11:3 B4 | 14+:2 F#5
 lead 24: 0:11 E5
 lead 25: 0:3 B4 | 3:2 C5 | 6-:1 A4 | 7:3 A4 | 10:5 A4
 lead 26: 0:3 D5 | 3+:3 E5 | 6-:1 B4 | 7:3 B4 | 10:5 B4
-// the wave is left out here: a bar without the tune, then only the two notes of an old answer
 lead 28 = 10
 // the wave in slow motion: the note the last phrase left hanging is a chord's third now, and climbs from there
 lead 29: 0:8 A4 | 8-:2 C5 | 10:6 E5
 lead 30: 0-:4 D5 | 4:10 C5
-// the same rhythm answers from lower down, comes to rest, and takes a breath before it is said again
 lead 31: 0:8 G4 | 8-:2 A4 | 10:6 C5
 lead 32: 0-:4 B4 | 4-:7 A4
-// said again, but the top of the stair is held and nothing falls after it
 lead 33: 0:8 A4 | 8-:2 C5 | 10:16 E5
-// one step farther than the stair went, on the note only this room has, and down the other side
 lead 35: 0:8 F5 | 8-:2 E5 | 10-:6 D5
-// the last note is held over the line, and home comes in under it
 lead 36: 0-:8 A4 | 8:12 B4
 
 lead 37 = 1
@@ -142,9 +135,7 @@ comp 24: 0:12 E3 | 1:11 B3 | 7-:5 G3
 comp 25: 0:7 E3 | 1:5 G3 | 5-:3 D4 | 8:7 F#3 | 9-:5 C4 | 11-:3 E4 | 14-:2 C4
 comp 26: 0:6 G3 | 1:4 D4 | 6-:6 E3 | 10-:4 D4 | 14:2 B3
 comp 27: 0+:7 E3 | 1:5 G3 | 5-:3 B3 | 8:6 G3 | 9-:4 D4 | 11-:3 E4 | 14-:2 G3
-// its last stroke runs over the line, and the new chord takes it in
 comp 28: 0:9 E3 | 1:4 B3 | 3-:3 D4 | 6-:4 G3 | 13-:1 E4 | 14:6 E4
-// its ripple slows with the tune: one figure lasts two bars
 comp 29: 0:12 F3 | 2-:10 C4 | 6:9 E4 | 12-:4 A3
 comp 30: 4-:7 F3 A3 | 12:4 C4
 comp 31: 0:8 E4 | 2-:10 A3 | 6:8 C4 | 12-:4 G3
@@ -156,7 +147,6 @@ comp 34: 4:6 A3 | 10-:2 C4 | 12:4 E4
 comp 35: 0:11 C4 | 2-:9 F3 | 6:8 A3 | 12-:4 D4
 // it stops before the bar does, to leave the held note its room
 comp 36: 0:12 D3 | 2-:9 G3 | 6:5 D4
-// quick again, and for the first time the two of them wave together
 comp 37: 0:6 C3 E4 | 1-:5 G3 | 3:4 B3 | 8:7 F#3 | 10-:4 D4 | 14-:1 D4 | 15-:3 D4
 comp 38: 0:9 E3 | 1:5 G3 | 2-:2 E4 | 4-:5 D4 | 11+:3 G3 | 15:2 D4
 comp 39: 1:6 G3 | 2+:5 B3 | 4:2 D4 | 8:6 E3 | 10-:4 B3 | 14-:2 G3
@@ -195,9 +185,7 @@ bass 24: 0:14 E1
 bass 25: 0+:7 C2 | 8:7 D2
 bass 26: 0:12 E2
 bass 27: 0:13 C2
-// it holds its lowest note, and the floor rises by a semitone
 bass 28: 0:14 E1
-// long and low, moving only where the chord is about to
 bass 29: 0:15 F1
 bass 30: 0:11 F1 | 12-:4 G1
 bass 31: 0:15 A1

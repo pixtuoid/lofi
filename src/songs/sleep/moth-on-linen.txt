@@ -34,14 +34,11 @@ pad 33-40 = 1
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-19 = 9
-// the beat thins before it goes; the hat is the last to leave, with the end of the walk's first
-// long note, and the first to come back
 hat 20: 0 2 4 6 8 12
 hat 21: 0 2 4 8 10 12
 hat 22: 0 2 4 8
 hat 27: 0 4 8 12
 hat 28-31 = 9
-// the beat thins for the ending as it did for the turn
 hat 32 = 20
 
 snare 9: 4 12
@@ -72,7 +69,6 @@ lead 14: 8-:2 Ab4 | 10:2 Ab4 | 12:4 Bb4
 lead 15: 0+:5 Db5 | 6-:2 Db5 | 10+:6 F5
 lead 16: 0:11 Eb5
 
-// a pickup and a long note, three times: the pickup climbs to the F and turns back before the Gb
 lead 17: 2-:2 Ab4 | 4+:5 Bb4 | 10-:3 Bb4 | 14-:2 Eb5
 lead 18: 0+:5 B4 | 6-:6 B4 | 14-:2 F5
 lead 19: 0+:5 Db5 | 6-:6 Db5
@@ -84,7 +80,6 @@ lead 21: 0:6 F4 | 6-:2 Gb4 | 8:4 Ab4 | 12:12 Db5
 lead 23: 0:6 Gb4 | 6-:2 Ab4 | 8:4 Bb4 | 12:8 Eb5
 lead 24: 4-:8 Db5
 lead 25: 0:6 Db5 | 6-:2 Bb4 | 8:4 Ab4 | 12-:15 F4
-// only the walk's end is left, and then a breath
 lead 27: 8-:4 Bb4 | 12:8 Eb5
 lead 28: 4-:5 Db5
 
@@ -164,8 +159,6 @@ bass 17: 0:6 Eb2 | 6-:9 Eb2
 bass 18: 0:14 Ab1
 bass 19: 0:14 Eb2
 bass 20: 0:13 Ab1
-// the Db that was a step on the way to Eb is where it stops now, two slow steps to a bar;
-// from the Gb on it climbs, a step at a time, till it stands on the Eb again
 bass 21: 0:7 Db2 | 8-:7 Db2
 bass 22: 0:7 Db2 | 8-:7 Ab1
 bass 23: 0:7 Gb1 | 8-:7 Gb1

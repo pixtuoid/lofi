@@ -15,7 +15,6 @@ bars 48
 
 hat 5: 0 4 8 12
 hat 6-24 = 5
-// of the kit only the hat stays, and for a while it thins too
 hat 25-26 = 5
 hat 27: 4 12
 hat 28-30 = 27
@@ -24,7 +23,6 @@ hat 31-40 = 5
 hat 41-48 = 40
 snare 5: 4 12
 snare 6-23 = 5
-// one stroke, and the other is left out: the kit is on its way off
 snare 24: 4
 
 snare 33-40 = 5
@@ -69,14 +67,12 @@ pad 47: 0 Bbmaj7 D3 F3 A3
 pad 48: 0 Ebmaj7 D3 G3 Bb3
 
 lead 1: 6-:1 C5 | 7+:3 F5 | 10:9 D5
-// the same, a step lower
 lead 3: 6-:1 Bb4 | 7:3 Eb5 | 10:7 C5
 
 lead 5: 6-:1 C5 | 7+:3 F5 | 10:3 D5 | 14-:1 C5 | 15+:2 C5
 lead 6: 2+:2 Bb4 | 4-:6 G4
 lead 9: 6-:1 C5 | 7+:3 F5 | 10:6 D5
 lead 10: 4:2 Bb4 | 6-:1 Bb4 | 7+:6 D5
-// a step higher
 lead 11: 2-:1 D5 | 3+:3 G5 | 6+:12 Eb5
 
 lead 12: 8:1 F5 | 10-:1 F5 | 11+:4 Eb5 | 15:4 D5
@@ -94,7 +90,6 @@ lead 25: 0-:12 Bb5 | 12-:4 A5
 lead 26: 0:12 G5
 lead 27: 0:12 A5 | 12-:4 G5
 lead 28: 0:12 F5
-// said again, and it doesn't stop: down to the step above the figure's first note
 lead 29: 0-:12 Bb5 | 12-:4 A5
 lead 30: 0:8 G5 | 8:8 F5
 lead 31: 0:13 Eb5
@@ -107,7 +102,6 @@ lead 36: 0:12 A5 | 12-:4 G5
 lead 37: 0:9 F5
 // the comp has walked down to F, and the lead takes the steps left to the figure's first note
 lead 40: 0-:8 Eb5 | 8-:7 D5
-// the figure, a step lower each time; two end again on the 1, the last lands on a beat
 lead 41: 6-:1 C5 | 7:3 F5 | 10:5 D5
 lead 42: 0-:6 D5
 lead 43: 6-:1 Bb4 | 7:3 Eb5 | 10:5 C5
@@ -148,7 +142,6 @@ comp 27: 4:11 A3 F4
 comp 28: 4:11 F3 D4 | 10-:5 A3
 comp 29: 4:11 Bb3 G4
 comp 30: 4:11 F3 D4 | 10-:5 A3
-// the old hand comes back before the kit does
 comp 31: 4:6 Eb3 C4 | 9-:4 G3 | 11:4 Bb3
 comp 32: 0:6 F3 | 1-:5 C4 | 3:4 Eb4 | 7-:4 A3 | 10:4 C4
 comp 33: 0+:6 G3 | 1:4 D4 | 3+:4 F4 | 8-:4 Bb3 | 11-:3 D4 | 14-:4 G3

@@ -33,12 +33,10 @@ pad 43-48 = 35
 
 hat 1: 0 2 4 6 8 10 12 14
 hat 2-23 = 1
-// The kit goes a stroke at a time before it lets go, and leaves for the ending the same way.
 hat 24: 0 2 4 6 8 12
 // Only the beats are left, so that somebody keeps the time while the tune goes at half its speed.
 hat 25: 0 4 8 12
 hat 26-30 = 25
-// The beat is home before the tune is: the hat first, then the kick.
 hat 31-32 = 1
 
 hat 33-40 = 17
@@ -73,7 +71,6 @@ lead 23: 2:10 G4
 lead 25: 0:12 Eb5 | 12-:4 D5
 lead 26: 0-:4 Bb4 | 4:11 C5
 lead 27: 0-:4 C5 | 4:11 D5
-// The same again over another chord, and now it steps down, to a note the song's key hasn't got.
 lead 29: 0:12 Eb5 | 12-:4 D5
 lead 30: 0-:4 Bb4 | 4:11 C5
 lead 31: 0-:6 Bb4 | 6:10 Ab4
@@ -87,7 +84,6 @@ lead 35: 0-:4 Bb4 | 4:6 C5 | 10+:10 D5
 lead 37: 0+:6 C5 | 6-:1 Bb4 | 7-:1 D5 | 8:6 D5 | 14:8 F5
 lead 38: 8:4 D5 | 12-:4 C5
 lead 39: 0+:5 Bb4 | 7-:1 A4 | 8:10 Bb4
-// It neither falls nor rises any more.
 lead 41: 0:6 C5 | 6-:1 Bb4 | 7-:1 D5 | 8:9 D5
 
 lead 43: 4-:2 A4 | 6:8 A4
@@ -120,7 +116,6 @@ comp 22: 0:5 F3 | 3:3 A3 | 10:3 Eb4 | 11-:4 C4
 comp 23: 0:5 G3 | 5:4 Bb3 | 7:4 D4 | 11:4 Bb3 | 14-:2 D4
 // Its last note hangs into the turn, so that the hands don't stop when the snare does.
 comp 24: 0:5 G3 | 3:5 D4 | 6:4 F4 | 10:8 G4
-// The wave slowed down, and mostly falling where it used to climb.
 comp 25: 2-:8 Eb4 | 6-:8 C4 | 12-:6 G3
 comp 26: 2-:8 Eb4 | 8:8 Bb3 | 12-:4 G3
 comp 27: 0:9 F4 | 6-:8 D4 | 12-:4 A3
@@ -140,7 +135,6 @@ comp 37 = 17
 comp 38: 0:5 F3 | 2:4 A3 | 5:4 Eb4 | 11-:4 C4
 // No whole chord here, or it would be taken for the last one.
 comp 39: 2:4 D4 | 5:4 F4 | 9:4 Bb3 | 12-:4 D4
-// The band thins as before the turn, and the comp leaves the chord open.
 comp 40: 3:5 D4 | 7:6 F4 | 14:2 C4
 
 comp 41: 0-:11 Eb3 | 2:6 Bb3 | 5:6 G4 | 10-:5 Bb3
@@ -175,7 +169,6 @@ bass 21: 0:14 Eb2
 bass 22: 0:11 F1 | 12:4 A1
 bass 23: 0:14 G1
 bass 24: 0:10 G1 | 12:4 D2
-// Long and low, down with the chords; the step that so often led into the loop leads home.
 bass 25: 0:16 C2
 bass 26: 0:14 C2
 bass 27: 0:16 Bb1

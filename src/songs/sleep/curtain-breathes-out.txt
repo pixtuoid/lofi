@@ -183,7 +183,6 @@ bass 24: 0+:5 A1 | 6-:10 A1
 bass 28: 8-:8 B1
 bass 29: 0:14 E2
 bass 30: 0:14 D#2
-// Two steps a bar: the floor's last two notes, and under each its chord's fifth.
 bass 31: 0:7 D2 | 8-:7 A1
 bass 32: 0:7 C#2 | 8-:7 G#1
 

@@ -49,10 +49,8 @@ hat 24: 0 2 4 6 8 12
 // kick and snare leave for the turn, and the hat, on the beats alone, is what keeps the time there
 hat 25: 0 4 8 12
 hat 26-31 = 25
-// its eighths come back before the tune does
 hat 32: 0 4 8 10 12 14
 hat 33-43 = 5
-// for the ending they leave one after the other: the snare, then the kick, and the hat last
 hat 44: 0 2 4 6 8 10 12
 
 snare 5: 4 12
@@ -64,7 +62,6 @@ snare 44: 4
 kick 5: 0 10
 kick 6-23 = 5
 kick 24: 0
-// back one at a time on the way home, the kick a bar before the snare
 kick 31: 0
 kick 32-43 = 5
 kick 44: 0 10
@@ -78,39 +75,30 @@ lead 7: 0+:3 F#5 | 3:3 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12+:8 D#5
 lead 8: 4:10 B4
 lead 10 = 2
 lead 11: 0+:3 F#5 | 3:3 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12+:5 D#5
-// the dip alone, not tossed
 lead 12: 2+:3 D#5 | 5-:1 B4 | 6:8 A#4
-// a step higher, held at its top, then down the figure's own fall to the root
 lead 14: 12:2 E5 | 14-:1 C#5 | 15:1 B4
 lead 15: 0+:3 G#5 | 3:7 A#5 | 10-:2 F#5 | 12:4 E5
 lead 16: 0+:6 D#5 | 6:9 B4
-// the dip slow, then the figure at its highest
 lead 21: 8:6 A#5 | 14-:2 F#5
 lead 22: 0:9 E5 | 12:2 A#5 | 14-:1 F#5 | 15:1 E5
 lead 23: 0:3 C#6 | 3:3 B5 | 6:2 A#5 | 8:3 F#5 | 11:1 E5 | 12:7 C#6
-// its last note hangs on into the turn, and the comp climbs to the same one, an octave under it
 lead 24: 4-:3 C#6 | 7-:1 B5 | 8:12 F#5
 // home: tossed up to the note the comp is holding, an octave over it. It is over the key's own chord for
 // the first time, and stays up longer before it falls
 lead 32 = 2
 lead 33: 0+:5 F#5 | 5-:1 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12:7 D#5
-// half way up, by another door, a note gone from its fall
 lead 36: 12:2 F#5 | 14-:1 D#5 | 15:1 C#5
 lead 37: 0+:3 A#5 | 3:5 G#5 | 8:3 D#5 | 11-:1 C#5 | 12+:6 F#5
-// from its highest once more, and this time not tossed again: it comes all the way down to the root
 lead 38: 12:2 A#5 | 14-:1 F#5 | 15:1 E5
 lead 39: 0:3 C#6 | 3:3 B5 | 6:2 A#5 | 8:3 F#5 | 11-:1 E5 | 12:4 D#5
 lead 40: 0:10 B4
-// as it was, its last note let down a step
 lead 42 = 2
 lead 43: 0+:3 F#5 | 3:3 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12+:5 D#5
 lead 44: 2:4 D#5 | 6-:7 C#5
-// and the second dip stops half way, on the root
 lead 46 = 2
 lead 47: 0+:3 F#5 | 3:3 E5 | 6-:9 D#5
 lead 48: 0-:14 B4
 
-// the dip is here before the tune is
 comp 1: 0:12 B2 | 2-:6 F#3 | 5:3 A#3 | 8+:3 D#4 | 11-:1 B3 | 12:4 A#3
 
 comp 2: 0:12 D#3 | 2-:5 A#3 | 7-:1 C#4 | 8+:2 F#4 | 10:4 C#4
@@ -146,7 +134,6 @@ comp 25: 0+:4 C#4 | 4+:4 D#4 | 8+:8 F#4
 comp 26: 0+:6 G#4 | 6:2 F#4 | 8+:8 D#4
 comp 27: 0+:6 E4 | 6:4 D#4 | 10+:6 C#4
 comp 28: 0:13 D#4
-// said again: the same climb, but the chord it reaches is the one from outside
 comp 29: 0+:4 C#4 | 4+:4 D#4 | 8+:8 F#4
 comp 30: 0+:6 G#4 | 6:2 F#4 | 8+:8 E4
 // and it goes on up instead of down, to its top, and settles on a note that it keeps until home is under it
@@ -164,7 +151,6 @@ comp 37: 2:6 F#3 | 4:4 A#3 | 5-:3 D#4 | 8:2 F#4 | 10:4 D#4 | 14:2 A#3
 comp 38: 0:6 G#3 | 2-:4 B3 | 6:2 E4 | 9:3 G#3 | 10+:4 E4 | 14:2 B3
 comp 39: 0:6 G#3 | 1-:5 B3 | 6:2 D#4 | 9:3 B3 | 12:2 D#4 | 14:2 B3
 comp 40: 2:6 F#3 | 4:4 B3 | 5-:3 D#4 | 8+:2 F#4 | 10:4 D#4
-// the climb once more, late and quicker, and all of it over the key's own chord
 comp 41: 0:8 F#3 | 2-:2 C#4 | 4:4 D#4 | 8+:6 F#4 | 10-:4 A#3 | 14-:2 C#4
 
 comp 42 = 10
@@ -192,12 +178,9 @@ bass 18: 0:9 D#2 | 10:5 A#1
 bass 19: 0:14 E2
 bass 20: 0:16 F#1
 bass 21-23 = 5
-// down by step into the turn, one long root there, and then it is gone until the comp's tune rests on its
-// long note: it comes back softly under that
 bass 24: 0:9 B1 | 12-:4 A#1
 bass 25: 0-:14 G#1
 bass 28: 0-:12 D#2 | 12-:4 A#1
-// two even steps to a bar, and a long note where it waits for home
 bass 29: 0:7 G#1 | 8-:7 B1
 bass 30: 0:7 A1 | 8-:7 E2
 bass 31: 0:7 C#2 | 8-:7 G#1

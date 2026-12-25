@@ -30,7 +30,6 @@ pad 25-27 = 21
 pad 28: 0 C7 E3 G3 Bb3 C4
 
 pad 29-36 = 1
-// at the end the top voice is gone
 pad 37: 0 Fmaj7 F3 A3 C4
 pad 38: 0 Am7 G3 A3 C4
 pad 39: 0 Bbmaj7 F3 A3 D4
@@ -38,13 +37,10 @@ pad 40 = 37
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-20 = 9
-// into the turn the kick goes first, then the snare, and the hat walks on a little by itself
 hat 21: 0 4 8 12
 hat 22 = 21
-// and it is the first one back
 hat 27 = 21
 hat 28-31 = 9
-// for the ending nobody goes ahead of the others: the kit plays on, and leaves only the last beat empty
 hat 32: 0 2 4 6 8 10
 
 snare 9: 4 12
@@ -63,17 +59,14 @@ lead 1: 0-:2 D5 | 2+:6 E5 | 8-:2 A4 | 10:1 D5 | 11:4 D5 | 15+:5 E5
 lead 2: 4-:2 C5 | 6:1 D5 | 7:4 D5 | 11+:5 E5
 lead 3: 2-:2 A4 | 4:4 D5 | 8-:2 D5 | 10:8 C5
 
-// home, on A
 lead 5 = 1
 lead 6 = 2
 lead 7: 2-:2 A4 | 4:4 C5 | 8-:2 C5 | 10:10 A4
 
-// back with the bass; this time it gets one higher
 lead 13 = 1
 lead 14 = 2
 lead 15: 2-:2 A4 | 4:2 D5 | 6:2 D5 | 8+:6 F5
 
-// the short note comes before the bar, the long one on its 1; the last three on beats
 lead 16: 14-:2 D5
 lead 17: 0+:7 E5 | 8-:2 A4 | 10:1 D5 | 11:4 D5 | 15+:5 E5
 lead 18 = 2
@@ -85,7 +78,6 @@ lead 22: 0:8 F4 | 8-:2 G4 | 10:6 A4
 lead 23: 0:8 Bb4 | 8-:2 A4 | 10-:2 G4 | 12:4 F4
 lead 24: 0:8 G4 | 10-:2 A4 | 12:4 C5
 
-// again, and this time it climbs by step, to a note held over into the last chord
 lead 25: 0:8 D5 | 8-:2 C5 | 10-:2 Bb4 | 12:4 C5
 lead 26: 0:12 A4 | 12:4 F4
 lead 27: 0:8 G4 | 8-:2 A4 | 10-:2 Bb4 | 12:12 C5
@@ -98,12 +90,10 @@ lead 30: 4-:2 C5 | 6:2 D5 | 8+:8 E5
 lead 31: 0:2 F5 | 2+:6 G5 | 8:8 D5
 lead 32: 0-:2 C5 | 2-:2 Bb4 | 4:7 A4
 
-// with its taps, as it was, and home
 lead 33: 0-:2 D5 | 2:6 E5 | 8-:2 A4 | 10:1 D5 | 11:4 D5 | 15:5 E5
 lead 34 = 2
 lead 35 = 7
 
-// its last two notes, once more
 lead 37: 0-:2 C5 | 2:12 A4
 
 comp 1: 0:9 F2 | 3-:3 A3 | 5:3 C4 | 6+:5 E4 | 8-:3 C4 | 11-:3 A3 | 13-:3 C4
@@ -129,7 +119,6 @@ comp 16: 0:4 F3 C4 | 1-:3 E4 | 3:2 G4 | 5+:5 A4 | 8:3 E4 | 10-:3 C4 | 12:2 A3
 comp 17: 0:3 F3 | 2-:3 A3 | 3:4 C4 | 5+:5 E4 | 8-:3 C4 | 10-:3 A3 | 13-:3 C4
 comp 18: 0:3 G3 C4 | 3+:4 E4 | 5-:3 C4 | 7-:3 G3 | 10-:2 C4 | 13-:1 D4 | 14:2 E4
 comp 19: 0:4 F3 | 3-:2 A3 | 4+:4 D4 | 7-:3 A3 | 9-:3 F3 | 12:4 A3
-// its rolling stops here, on a note that hangs over into the turn
 comp 20: 4+:4 E4 | 5-:4 C4 | 7:3 A3 | 10-:2 C4 | 12:8 E4
 
 // no rolling under the new tune: low notes, then two above them on the beat the snare has left, and they ring;
@@ -141,7 +130,6 @@ comp 24: 0-:15 D3 G3 | 4-:4 Bb3 D4 | 8--:7 G3 C4
 comp 25 = 21
 comp 26: 0-:15 D3 F3 | 4-:4 C4 E4 | 8--:7 A3 D4
 comp 27 = 23
-// the rolling is back before the main figure is
 comp 28: 0-:4 G3 | 3-:3 Bb3 | 5:5 E4 | 9-:3 C4 | 11-:3 G3 | 13-:3 Bb3
 
 comp 29: 0:3 F3 A3 C4 E4 | 3-:3 A3 | 5-:3 C4 | 7+:4 E4 | 10-:3 A3 | 12:3 C4 | 15-:1 A3
@@ -166,7 +154,6 @@ bass 16: 0:8 F1 | 10-:6 C2
 bass 17: 0+:13 F1
 bass 18: 0:12 A1
 bass 19: 0:13 Bb1
-// the note that led home before; this time it goes on up
 bass 20: 0:8 F1 | 10-:6 C2
 // twice a bar, where the kick was
 bass 21: 0:8 D2 | 8-:7 A1
@@ -175,7 +162,6 @@ bass 23: 0:8 G1 | 8-:7 D2
 bass 24: 0:8 G1 | 8-:7 Bb1
 bass 25-26 = 21
 bass 27 = 23
-// from below, a semitone under home
 bass 28: 0:9 C2 | 10-:6 E1
 
 bass 29: 0:13 F1

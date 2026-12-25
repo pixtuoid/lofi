@@ -44,11 +44,8 @@ hat 10-24 = 9
 // The beat isn't cut off, it thins out, and the comp's rocking has the time from there.
 hat 25: 0 4 8 12
 hat 26: 0 8
-// two light strokes, and the band is back on the 1
 hat 32: 8 12
 hat 33-39 = 9
-// Before the ending the hat and the snare go together and the kick a beat after them, while the
-// bass holds to the line. Before the turn the hat was the last.
 hat 40: 0 4
 
 snare 9: 4 12
@@ -80,11 +77,9 @@ lead 13: 2-:2 Ab4 | 4:5 C5 | 10-:2 C5 | 12:5 Ab4
 lead 14: 2--:6 Ab4 | 10:2 F5 | 12+:6 C5
 lead 15: 2:3 Bb4 | 6-:2 Bb4 | 8:5 Bb4 | 14:3 F5
 lead 16: 2-:2 F5 | 4+:5 F5 | 10:3 C5 | 14--:4 C5
-// Three beats a turn, each struck twice: two fall back to the same note and the third rises.
 lead 21: 2-:2 Eb5 | 4:5 Eb5 | 10-:3 C5 | 14:2 F5
 lead 22: 0+:5 F5 | 6-:3 C5 | 10:2 F5 | 12+:5 F5
 lead 23: 2+:3 G5 | 6:2 G5 | 8+:10 G5
-// The good night breaks off before its last word.
 lead 24: 6:2 F5 | 8:8 C5
 // The other tune takes that C an octave down. It is the figure walked backwards, up a step and up a
 // fourth, and it sits where that one stands: long notes, on the beat, low, none of them struck twice.
@@ -95,11 +90,9 @@ lead 27: 0:18 Eb4
 lead 29: 0-:4 D4 | 4:4 Eb4 | 8:11 Ab4
 lead 30: 4-:7 G4 | 12-:4 Eb4
 lead 31: 0:12 F4
-// Said again from the start, an octave over that F, nearly alone; its last word is the first at home.
 lead 32: 10-:2 F5 | 12:6 C5
 lead 33: 2:9 Bb4
 lead 34: 2-:2 Eb5 | 4:5 Eb5 | 10-:3 F5 | 14:3 F5
-// The G that was struck three times over is struck once, and stays.
 lead 35: 2:10 G5
 
 lead 37: 2-:2 Ab4 | 4:5 C5 | 10-:2 C5 | 12-:7 Ab4
@@ -148,7 +141,6 @@ comp 32: 0-:6 G3 | 2--:4 Bb3 | 6-:4 D4
 
 comp 33: 0:5 C3 Bb3 Eb4 | 3--:3 G3 | 7--:1 Bb3 | 8-:4 C4 | 12--:2 Bb3 | 14--:2 Eb4
 comp 34: 0-:4 C4 | 1--:5 G3 | 6:4 Eb4 | 11--:1 C4 | 12-:3 G3 | 15--:1 Bb3
-// The rocking once more: it sets in ahead of the words it belongs to, and runs out after them.
 comp 35: 0-:5 Eb3 | 1--:4 C4 | 4:3 Eb4 | 8-:4 Eb3 | 10--:2 Ab3 | 12-:4 Eb3 | 14-:2 Ab3
 // The lead is still, and the comp has the other tune's first words, on the chord they were first
 // said on; the lead goes on from their last note, a step up.

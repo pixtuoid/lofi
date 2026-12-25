@@ -63,20 +63,16 @@ kick 6-19 = 5
 kick 20: 0
 kick 29-36 = 5
 
-// first saying: down a fifth, and the same a step lower on the other chord
 lead 5: 0+:2 F5 | 2-:1 G5 | 3+:7 C5 | 10-:1 C5 | 11:8 C5
 lead 6: 6-:1 Eb5 | 7:2 Eb5 | 9:1 F5 | 10+:7 Bb4
 lead 7: 1:1 Bb4 | 2:7 Bb4
-// again, and the second fall goes up instead
 lead 9: 0:2 F5 | 2-:1 G5 | 3+:7 C5 | 10:1 C5 | 11+:8 C5
 lead 10: 6-:1 Eb5 | 7:2 Eb5 | 9:1 F5 | 10+:6 Bb5
 lead 11: 1-:6 Bb5 | 7+:4 G5 | 11-:1 D5 | 12:4 D5
 lead 12: 0-:9 Eb5
-// from the top, only down, to C
 lead 14: 6:1 Bb5 | 7:4 Bb5 | 11+:5 G5
 lead 15: 2+:4 G5 | 7-:1 F5 | 8:4 F5 | 12-:5 D5
 lead 16: 2:1 C5 | 3:8 C5
-// the fall is an octave
 lead 17: 0:2 F5 | 2-:1 G5 | 3+:7 G4 | 10-:4 G4
 lead 18: 1-:1 G4 | 2:9 G4
 // the turn takes up the low note the octave left lying and goes up from it by the smallest step: a long
@@ -95,7 +91,6 @@ lead 29: 0:2 F5 | 2-:1 G5 | 3+:7 C5 | 10-:1 C5 | 11+:8 C5
 lead 30: 6-:1 Eb5 | 7:2 Eb5 | 9:1 F5 | 10+:7 G5
 lead 31: 1-:1 G5 | 2:8 G5 | 10-:2 Ab5 | 12-:7 Bb5
 lead 32: 3:4 G5 | 7-:1 Eb5 | 8:6 Eb5
-// once unbroken
 lead 33: 0+:2 F5 | 2-:1 G5 | 3+:12 C5
 
 lead 34: 6:1 Eb5 | 7-:2 Eb5 | 9:1 F5 | 10:7 Bb4
@@ -134,10 +129,8 @@ comp 24: 4-:4 D4 F4 | 10-:2 Bb3 | 12-:2 C4 | 14-:2 D4
 
 comp 25: 4-:4 Eb4 Ab4 | 12-:4 C4 F4
 comp 26: 4-:4 D4 Bb4 | 10-:2 D4 | 12-:4 Bb3 F4
-// the old hand again, softly, before the others are back
 comp 27: 0-:7 Eb3 | 3-:4 C4 | 5:4 Eb4 | 9:4 G4 | 13-:3 Eb4
 comp 28: 1-:6 F3 | 3:5 Ab3 | 5:4 C4 | 9:4 F4 | 11-:4 D4 | 14-:2 Ab3
-// at home it rolls, and keeps the turn's pairs
 comp 29: 0-:6 Eb3 | 1:5 Bb3 | 4:4 D4 G4 | 9:3 D4 | 12-:3 Bb3 D4
 comp 30: 1:6 G3 | 4:4 C4 Eb4 | 8-:4 Bb3 | 12-:3 C4 Eb4
 comp 31: 0:6 Eb3 | 1-:5 Bb3 | 4:5 D4 G4 | 9:3 Bb3 | 12-:4 D4 G4
@@ -168,7 +161,6 @@ bass 17: 0:14 Eb2
 bass 18: 0:14 C2
 bass 19: 0:6 Eb2 | 6:6 Bb1 | 14-:2 Bb1
 bass 20: 0-:14 C2
-// two steps a bar, a root and its fifth, and then nothing but steps, all the way up into the home chord
 bass 21: 0:8 F1 | 8-:7 C2
 bass 22: 0:8 G1 | 8-:7 D2
 bass 23: 0:8 Ab1 | 8-:7 Eb2
