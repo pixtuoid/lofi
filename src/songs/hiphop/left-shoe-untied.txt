@@ -24,8 +24,7 @@ pad 5-6 = 1
 pad 7: 0 Fm7 Eb3 Ab3 C4
 pad 8-10 = 4
 pad 11-32 = 3
-// with the guitar and most of the beat gone the pad tells the tune where it is, so it
-// holds throughout
+// with most of the beat gone the pad tells the tune where it is, so it holds throughout
 pad 33: 0 Amaj7 E3 A3 Db4
 pad 34 = 33
 pad 35: 0 Emaj7 E3 Ab3 B3

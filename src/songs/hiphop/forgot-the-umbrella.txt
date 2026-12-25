@@ -169,7 +169,7 @@ comp 54: 0-:8 D3 A3 F4 | 10-:5 A3 C4
 comp 55: 0-:4 C3 G3 Eb4 | 4:2 Bb3 | 6-:2 C4 | 8:2 Bb3
 comp 56: 0-:16 Bb2 F3 D4
 
-// ---- comp, guitar: off the beat, out of the tune's way
+// ---- comp, guitar: after its low note, off the beat, out of the tune's way
 comp2 29: 0:6 G2 D3 | 2:4 Bb3 | 6:4 F4 | 10:4 D4 | 14-:2 Bb3
 comp2 30: 0:6 G2 F3 Bb3 | 6:4 D4 | 10:4 F4 | 14-:2 D4
 comp2 31: 0:6 D3 A3 | 2:4 C4 | 6:4 F#4 | 10:4 D4 | 14-:2 C4
