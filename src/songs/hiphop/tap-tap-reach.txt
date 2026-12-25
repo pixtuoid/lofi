@@ -1,5 +1,7 @@
 // Two taps on one note, then a reach. The lead reaches up, and wider each time the
-// tune comes round (A5, B5, C#6), then walks home; the comp taps and reaches down.
+// tune comes round (A5, B5, C#6), then walks home; the comp's reach mostly falls.
+// The turn is the other way about: nobody taps. The piano has the tune, starts at the top
+// and lets it fall in long notes, over chords from the minor.
 // In the last bars the lead reaches down too, and is home.
 
 key A major
@@ -23,23 +25,56 @@ pad 4: 0 Dmaj7 D3 F#3 A3 C#4
 pad 5-6 = 1
 pad 7: 0 F#m C#3 F#3 A3 C#4
 pad 8-10 = 4
-pad 11-44 = 3
+pad 11-24 = 3
+// the last two chords have a bar each, so that the way back moves
+pad 25: 0 Fmaj7 C3 F3 A3 E4
+pad 26 = 25
+pad 27: 0 Cmaj7 C3 G3 B3 E4
+pad 28 = 27
+pad 29: 0 Dm7 C3 F3 A3 D4
+pad 30 = 29
+
+pad 31: 0 Dm D3 F3 A3 D4
+
+pad 32: 0 E7 E3 G#3 B3 D4
+pad 33-35 = 9
+pad 36: 0 Dmaj7 D3 F#3 A3 C#4 | 8 Dm D3 F3 A3 D4
+pad 37-39 = 13
+pad 40 = 36
+
+pad 41-44 = 9
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-15 = 9
 hat 16: 0 2 4 6 8 10 12
-hat 17-40 = 9
+hat 17-23 = 9
+hat 24: 0 2 4 6 8
+hat 25: 0 4 8 12
+hat 26-30 = 25
+hat 31: 0 4 8 12 14
+hat 32: 0 4 8 10 12
+
+hat 33-40 = 9
 open 16: 14
-open 24 = 16
-open 32 = 24
-open 40 = 32
+open 32 = 16
+open 40 = 16
 snare 9: 4 12
-snare 10-40 = 9
+snare 10-23 = 9
+snare 24: 4
+snare 25: 8
+snare 26-32 = 25
+snare 33-40 = 9
 kick 9: 0 10
 kick 10: 0 2
 kick 11 = 9
 kick 12: 0
-kick 13-40 = 9
+kick 13-24 = 9
+kick 25: 0
+kick 26: 0 10
+kick 27-30 = 25
+kick 31: 0 10
+kick 32 = 31
+kick 33-40 = 9
 
 // ---- intro: the taps, and a reach into the next chord
 comp 1: 0>:16 A2 E3 A3 | 0:8 C#4 | 8:3 C#4 | 11- C#4
@@ -78,8 +113,7 @@ bass 14: 0 E1 | 14- G#1
 bass 15: 0 F#1 | 10 C#2
 bass 16: 0+ D2 | 12 E2
 
-// ---- second time: the taps come early, and the last reach is a fifth;
-// the guitar stays put, off the 1 under the lead and on it where it answers
+// ---- second time
 lead 17: 0:3 C#5 | 3+:8 E5
 lead 18: 13-:3 C#5
 lead 19: 0:3 C#5 | 3+:7 F#5 | 10:2 E5 | 12-:9 C#5
@@ -96,7 +130,7 @@ comp 20: 0-:6 D3 F#3 A3 | 6:2 A3 | 8:2 B3 | 10:3 C#4
 comp 21: 3>+ A3 C#4 E4
 comp 22: 0-:10 G#3 B3 E4 | 10- B3
 comp 23: 6- F#3 A3 C#4
-comp 24: 0-:10 D3 F#3 A3 | 10 C#4 | 12- A3 | 14- F#3
+comp2 24: 0--:12 D3 F#3 A3 | 14+:8 A4
 
 bass 17: 0+ A1 | 10 A1 | 14- F#1
 bass 18: 0:2 E1 | 2 E1 | 12- G#1
@@ -107,43 +141,51 @@ bass 22: 0:2 E1 | 2 E1
 bass 23: 0 F#1 | 10- C#2
 bass 24: 0- D2
 
-// ---- the rest: the piano has the answer for its tune, then the call, and goes home from E to A. Then only
-// the two taps, which the lead picks up
-comp2 25: 0-:16 A2 E3 A3 | 4+:3 E4 | 7:3 E4 | 10:6 C#4
-comp2 26: 0-:16 E2 B2 | 4:6 B3 | 10-:6 G#3
-comp2 27: 0:16 F#2 C#3 | 0+:3 C#4 | 3:3 C#4 | 6:10 A3
-comp2 28: 0-:16 D3 F#3 | 4:4 A3 | 8-:2 B3 | 10:6 C#4
-comp2 29: 0-:16 A2 E3 A3 | 4:3 C#4 | 7:3 C#4 | 10+:6 E4
-comp2 30: 0-:16 E2 B2 G#3 | 4+:10 E4 | 14- D4
-comp2 31: 0-:16 F#2 C#3 | 0:8 C#4 | 8:2 B3 | 10-:6 A3
-comp2 32: 0-:10 D3 F#3 A3 | 4:3 C#4 | 7-:3 C#4
+// ---- the turn: the piano sings
+comp2 25: 0-:16 F2 C3 | 6+:6 G4 | 8--:8 A3 | 12+:12 E4
+comp2 26: 0--:16 F2 C3 | 8:3 C4 | 11:3 D4 | 14+:8 G4
+comp2 27: 0-:16 G2 E3 | 6+:6 E4 | 8--:8 B3 | 12:12 D4
+comp2 28: 0--:16 G2 E3 | 8:3 B3 | 11:3 D4 | 14+:8 A4
+comp2 29: 0-:16 A2 F3 | 6+:6 G4 | 12+:12 F4 | 12-:12 A3
 
-// ---- the return: the same call; it climbs on, then reaches a sixth, to the top
-// and walks home in one breath, the taps let go
-lead 33 = 9
+comp2 30: 0--:16 A2 F3 | 8+:3 E4 | 11:3 D4 | 14:8 B3
+comp2 31: 0-:16 B2 F3 | 6+:6 D4 | 8--:8 A3 | 12+:4 F4
+comp2 32: 0-:16 E2 B2 | 0+:6 E4 | 0-:6 G#3 | 6+:10 G#4 | 8--:8 B3
+
+bass 25: 0:16 F1
+bass 26: 0-:10 F1 | 10-:6 A1
+bass 27: 0:16 C2
+bass 28: 0-:10 C2 | 10-:6 E2
+bass 29: 0:16 D2
+bass 30: 0-:10 D2 | 10-:6 C2
+bass 31: 0:10 B1 | 10-:6 F1
+bass 32: 0:10 E1 | 10:3 F#1 | 13:3 G#1
+
+// ---- the return: nobody has tapped since the piano took over, so the two taps are the door
+lead 33: 0:3 C#5 | 3-:3 C#5 | 6+:8 E5
 lead 35: 0:3 C#5 | 3-:3 C#5 | 6+:6 F#5 | 12:2 G#5 | 14+:8 A5
 lead 37: 0:3 E5 | 3+:3 E5 | 6++:6 C#6 | 12+:2 B5 | 14:2 A5
 lead 38: 0:6 G#5 | 6-:2 F#5 | 8:8 E5
 lead 39: 0:6 C#5 | 6-:10 B4
 lead 40: 0-:10 A4
 
-comp 33: 0>+ A2 E3 A3 C#4
-comp 34: 0-:12 E3 G#3 B3 | 6+:3 E4 | 9:3 E4 | 12- C#4
-comp 35: 8- F#3 A3 C#4
-comp 36: 0-:14 D3 F#3 A3 | 8+:3 C#4 | 11:3 B3 | 14- A3
+comp 33: 0>+:14 A2 E3 A3 C#4 | 14+:8 G#4
+comp 34: 0-:16 E2 B2 | 6+:6 F#4 | 12:4 D4 | 12-:4 G#3
+comp 35: 0-:8 F#2 C#3 C#4 | 8-:8 F#3 A3 C#4
+comp 36: 0-:7 D3 F#3 | 2:6 A4 | 8+:6 F4 | 8-:6 D3 A3 | 14:8 E4
 comp 37: 6>+ A3 C#4 E4
 comp 38: 2-:8 E3 G#3 B3 | 10 B3 | 12+ D4
 comp 39: 0- F#3 A3 C#4
-comp 40: 2-:8 D3 F#3 A3 | 10:3 C#4 | 13- A3
+comp 40: 2-:5 D3 F#3 A3 | 8:5 F4 | 8-:5 D3 A3 | 13-:3 E4
 
 bass 33: 0+ A1 | 10 A1 | 14- F#1
 bass 34: 0:2 E1 | 2 E1 | 12 G#1
 bass 35: 0+ F#1 | 10 C#2
-bass 36: 0+ D2 | 12 E2
+bass 36: 0+:14 D2 | 14-:2 B1
 bass 37: 0+ A1 | 10- F#1
 bass 38: 0:2 E1 | 2 E1 | 14- G#1
 bass 39: 0 F#1 | 10 C#2
-bass 40: 0- D2
+bass 40: 0-:16 D2
 
 // ---- outro: the call, its answer, and the taps once more, reaching down
 lead 41: 0:3 C#5 | 3-:3 C#5 | 6:6 E5

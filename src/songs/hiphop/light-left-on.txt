@@ -1,7 +1,10 @@
 // "Leave the light on": four notes climb G C E and sit down one step too high, on D.
 // The comp answers with the same chord falling, E C G, and sits a step too high too, on A.
-// The second time round the D turns back up to E, then falls to the G the call starts from;
-// it steps down to C once, at the very end.
+// The second time round the D turns back up to E, and the long way down from B ends on the call's
+// own E and D. That D steps down to C once, at the very end.
+// The turn is the opposite, the light off: the pad and the backbeat go, and over a walking bass the
+// lead sings long notes on the beat, low, climbing by step, in A minor, and sits down a semitone
+// too low, on G#. That G# slides to the G the call starts from, and stays in the answer.
 
 key C major
 tempo 84
@@ -26,25 +29,53 @@ pad 5: 0 C E3 G3 C4
 pad 6 = 5
 pad 7: 0 F F3 A3 C4
 pad 8 = 7
-pad 9-36 = 1
+pad 9-28 = 1
+
+// the turn
+pad 29: 0 Am7
+pad 30: 0 E7
+pad 31: 0 Am7
+pad 32: 0 Em7
+pad 33: 0 Am7
+pad 34: 0 D7
+pad 35: 0 E7 G#3 B3 D4 E4
+pad 36: 0 G G3 B3 D4
+
 // the last time round it opens a third higher
 pad 37: 0 C G3 C4 E4
-pad 38 = 37
+
+pad 38: 0 C G3 C4 E4 | 8 E7 G#3 B3 D4
 pad 39: 0 F A3 C4 F4
-pad 40 = 39
+// no C here: the piano sings a B
+pad 40: 0 F F3 A3 F4
+
 pad 41: 0 Dm7 A3 C4 D4 F4
 pad 42 = 41
 
-pad 43-44 = 35
+pad 43-44 = 3
 pad 45: 0 C C3 G3 C4 E4
 
 hat 5: 0 2 4 6 8 10 12 14
-hat 6-44 = 5
+hat 6-27 = 5
+hat 28: 0 2 4 6 8 10
+hat 29: 4 12
+hat 30-34 = 29
+hat 35: 0 4 7 8 12 15
+hat 36-44 = 5
+
 snare 5: 4 12
-snare 6-44 = 5
+snare 6-27 = 5
+snare 28: 4
+snare 36-44 = 5
 kick 5: 0
 kick 6: 0 10
-kick 7-44 = 5
+kick 7-27 = 5
+kick 28: 0
+kick 33: 0
+kick 34 = 33
+kick 35: 0 8
+kick 36: 0 10
+kick 37-44 = 5
 
 // ---- intro: the call puts itself together, two notes, then three; so does the answer
 lead 1: 8:3 E5 | 11-:9 D5
@@ -54,7 +85,7 @@ lead 3: 6-:2 C5 | 8:3 E5 | 11-:9 D5
 comp 3: 0>- G2 D3 G3
 comp 4: 6:2 B3 | 8:3 G3 | 11-:5 A3
 
-// ---- first time: the whole call, four notes; the whole answer, four notes
+// ---- first time
 lead 5: 4-:2 G4 | 6:2 C5 | 8+:3 E5 | 11:8 D5
 comp 5: 0 C3 G3 C4
 comp 6: 4:2 E4 | 6:2 C4 | 8+:3 G3 | 11-:5 A3
@@ -80,55 +111,13 @@ comp 15: 0> F3 A3 C4 E4
 comp 16: 6:4 C4 E4 | 10:4 A3 C4 | 14-:2 G3
 lead 17: 6+:2 A5 | 8:3 F5 | 11-:3 C5 | 14:6 D5
 comp 17: 0> D3 A3 D4
-// the call again, slow, on the G chord
 lead 18: 8:3 D5 | 11+:7 G5
 comp 18: 4-:2 E4 | 6-:8 C4
 lead 19: 8+:3 B5 | 11:6 A5
 comp 19: 0>:14 D3 G3 | 4-:10 B3 | 6:8 D4
-lead 20: 4:2 G5 | 6:2 F5 | 8-:2 E5 | 10-:4 D5 | 14-:10 G4
+// it stops on the D, so that the G is new when the call comes back
+lead 20: 4:2 G5 | 6:2 F5 | 8-:3 E5 | 11-:5 D5
 comp 20: 0>- D3 G3 B3
-
-// ---- the rest: the piano has the call an octave down and at half the pace, then the answer
-comp2 21: 0:8 C3 E3 | 8:4 G3 | 12:4 C4
-comp2 22: 0+:6 G3 E4 | 6:10 G3 D4
-comp2 23: 0:8 C3 F3 | 8:4 G3 | 12:4 C4
-comp2 24: 0+:6 A3 E4 | 6:10 A3 C4
-comp2 25: 0:4 D3 F3 | 4:2 E4 | 6:2 C4 | 8+:3 G3 | 11-:9 A3
-comp2 26: 8:3 D4 | 11-:5 C4
-comp2 27: 0- D3 G3 B3 | 8:3 G3 E4 | 11-:9 G3 D4
-
-// ---- the return: the same call, then the second one comes half a bar sooner
-lead 29: 4:2 G4 | 6:2 C5 | 8+:3 E5 | 11:5 D5
-comp2 29: 0 C3 G3 C4 E4
-lead 30: 14:2 D5
-comp2 30: 0:2 G3 E4 | 2:2 E3 C4 | 4:3 G3 | 7-:5 A3
-lead 31: 0+:3 E5 | 3:9 F5
-comp2 31: 0 F3 A3 C4
-comp2 32: 4:2 A3 E4 | 6:2 C4 | 8+:3 G3 | 11-:5 F3 A3
-lead 33: 2-:2 F5 | 4+:4 A5 | 8:3 F5 | 11-:3 C5 | 14:6 D5
-comp2 33: 0 D3 A3 C4
-lead 34: 6:2 E5 | 8+:3 G5 | 11-:6 F5
-comp2 34: 4-:6 A3 C4
-lead 35: 6-:2 F5 | 8:3 E5 | 11-:8 D5
-comp2 35: 0:16 D3 G3 | 2-:14 B3
-comp2 36: 4:2 B3 D4 | 6:2 G3 B3 | 8-:4 D3 G3
-
-// ---- the last time: the call lands on the 1, the one C6, the long way home
-lead 36: 12-:2 G4 | 14:2 C5
-lead 37: 0+:3 E5 | 3:8 D5
-comp2 37: 0+ C3 G3 C4 E4 | 8:2 E4 | 10:2 C4 | 12:3 G3 | 15-:4 A3
-comp2 38: 4-:2 E3 | 6-:2 C3 | 8:3 G3 | 11-:5 A3
-lead 39: 4-:2 C5 | 6:2 D5 | 8:3 F5 | 11:3 E5 | 14+:8 G5
-comp2 39: 0 C3 F3 A3 C4
-comp2 40: 8:3 F3 A3 | 11:3 A3 C4 | 14:2 A3 D4
-lead 41: 4:2 C5 | 6:2 F5 | 8:3 G5 | 11+:3 A5 | 14++:7 C6
-comp2 41: 0 D3 F3 A3 C4
-lead 42: 6:2 A5 | 8:3 G5 | 11-:6 F5
-comp2 42: 4-:6 F3 C4
-lead 43: 8:4 E5 | 12-:6 D5
-comp2 43: 0- D3 G3 B3
-lead 44: 4-:2 G4 | 6-:2 C5 | 8:3 E5 | 11-:3 D5 | 14-:18 C5
-comp2 44: 0-:14 G2 D3 G3 | 14-:18 G3 E4
 
 // ---- the bass: the root with the kick, then on the second bar's late kick a way to the next
 bass 5: 0:12 C2
@@ -147,24 +136,80 @@ bass 17: 0:12 D2
 bass 18: 0:8 D2 | 10:6 A1
 bass 19: 0:12 G1
 bass 20: 0-:16 G1
-bass 21: 0:14 C2
-bass 22: 0:8 C2 | 10:6 G1
-bass 23: 0:14 F1
+
+// ---- third time
+lead 21: 4:2 G4 | 6:2 C5 | 8+:3 E5 | 11:5 D5
+comp2 21: 0 C3 G3 C4 E4
+lead 22: 14:2 D5
+comp2 22: 0:2 G3 E4 | 2:2 E3 C4 | 4:3 G3 | 7-:5 A3
+lead 23: 0+:3 E5 | 3:9 F5
+comp2 23: 0 F3 A3 C4
+comp2 24: 4:2 A3 E4 | 6:2 C4 | 8+:3 G3 | 11-:5 F3 A3
+lead 25: 2-:2 F5 | 4+:4 A5 | 8:3 F5 | 11-:3 C5 | 14:6 D5
+comp2 25: 0 D3 A3 C4
+lead 26: 6:2 E5 | 8+:3 G5 | 11-:6 F5
+comp2 26: 4-:6 A3 C4
+lead 27: 6-:2 F5 | 8:3 E5 | 11-:8 D5
+comp2 27: 0:16 D3 G3 | 2-:14 B3
+comp2 28: 4:2 B3 D4 | 6:2 G3 B3 | 8-:4 D3 G3
+
+lead 28: 12:4 G4
+
+bass 21: 0+:12 C2
+bass 22: 0:8 C2 | 10:4 C2 | 14:2 G1
+bass 23: 0:12 F1
 bass 24: 0:8 F1 | 10:6 C2
-bass 25: 0:14 D2
-bass 26: 0:8 D2 | 10:6 A1
-bass 27: 0:14 G1
-bass 28: 0:8 G1 | 10:4 A1 | 14+:2 B1
-bass 29: 0+:12 C2
-bass 30: 0:8 C2 | 10:4 C2 | 14:2 G1
-bass 31: 0:12 F1
-bass 32: 0:8 F1 | 10:6 C2
-bass 33: 0:12 D2
-bass 34: 0:8 D2 | 10:4 D2 | 14:2 A1
-bass 35: 0:12 G1
-bass 36: 0:8 G1 | 10:6 G1
+bass 25: 0:12 D2
+bass 26: 0:8 D2 | 10:4 D2 | 14:2 A1
+bass 27: 0:12 G1
+bass 28: 0:12 G1
+
+// ---- the turn: a second tune
+lead 29: 0+:8 A4 | 8-:4 B4 | 12:4 C5
+lead 30: 0+:13 G#4
+lead 31: 0:8 A4 | 8-:4 B4 | 12:4 C5
+lead 32: 0+:8 D5 | 8-:6 B4
+lead 33: 0:8 C5 | 8:4 D5 | 12+:4 E5
+lead 34: 0+:8 F#5 | 8:4 D5 | 12-:4 A4
+lead 35: 0:14 G#4
+lead 36: 0-:10 G4 | 12-:2 G4 | 14:2 C5
+
+comp 29: 0>+:16 A2 G3 C4
+comp 30: 0>:16 B2 G#3 D4
+comp 31: 0>:16 A2 E3 C4
+comp 32: 0>:16 G2 E3 B3
+comp 33: 0>:16 A2 G3 C4
+comp 34: 0>+:16 A2 F#3 C4
+comp 35: 0:3 E3 B3 | 3:3 D4 | 6:2 G#3 | 8+:3 E4 | 11:3 D4 | 14-:2 B3
+comp 36: 0:3 G3 D4 | 3:3 B3 | 6-:2 G3 | 8-:3 D4 | 11-:3 B3
+
+bass 29: 0+:4 A1 | 4:4 C2 | 8:4 E2 | 12:4 F2
+bass 30: 0:4 E2 | 4:4 D2 | 8:4 B1 | 12:4 G#1
+bass 31: 0:4 A1 | 4-:4 A1 | 8:4 G1 | 12:4 F#1
+bass 32: 0:4 E1 | 4:4 G1 | 8:4 B1 | 12:4 G1
+bass 33: 0:4 A1 | 4:4 C2 | 8:4 E2 | 12:4 C2
+bass 34: 0+:4 D2 | 4:4 C2 | 8:4 A1 | 12:4 F#1
+bass 35: 0:4 E1 | 4:4 B1 | 8:4 E1 | 12:4 F#1
+bass 36: 0:4 G1 | 4-:4 G1 | 8:4 A1 | 12+:4 B1
+
+// ---- home
+lead 37: 0+:3 E5 | 3:8 D5
+comp 37: 0>+:6 C3 G3 C4 E4 | 6-:2 G3 | 8:3 C4 | 11-:3 E4 | 14-:2 C4
+comp2 38: 4:2 E4 | 6:2 C4 | 8:8 E3 G#3
+lead 39: 4-:2 C5 | 6:2 D5 | 8:3 F5 | 11:3 E5 | 14+:8 G5
+comp 39: 0>:6 C3 F3 A3 | 6-:2 C4 | 8:3 A3 | 11-:3 C4 | 14-:2 F3
+comp2 40: 0:8 F3 A3 | 8:4 B3 | 12:4 A3 C4
+
+lead 41: 4:2 C5 | 6:2 F5 | 8:3 G5 | 11+:3 A5 | 14+:7 C6
+comp 41: 0>+:6 D3 A3 D4 | 6:2 F4 | 8:3 C4 | 11:3 F4 | 14:2 D4
+lead 42: 6:2 A5 | 8:3 G5 | 11-:6 F5
+comp2 42: 4-:6 F3 C4
+lead 43: 8:4 E5 | 12-:6 D5
+comp2 43: 0- D3 G3 B3
+lead 44: 4-:2 G4 | 6-:2 C5 | 8:3 E5 | 11-:3 D5 | 14-:18 C5
+comp2 44: 0-:14 G2 D3 G3 | 14-:18 G3 E4
 bass 37: 0+:12 C2
-bass 38: 0:8 C2 | 10:6 G1
+bass 38: 0:8 C2 | 10:6 E1
 bass 39: 0:12 F1
 bass 40: 0:8 F1 | 10:4 A1 | 14:2 C2
 bass 41: 0+:12 D2
