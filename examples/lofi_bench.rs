@@ -15,7 +15,7 @@ use std::hint::black_box;
 use std::ops::Range;
 use std::process::ExitCode;
 
-use pixtuoid_lofi::audition::{self, TIER_INTENSITIES};
+use pixtuoid_lofi::audition::{self, Queue, TIER_INTENSITIES};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
@@ -111,8 +111,11 @@ fn slowest_chunk(buf: &mut [Frame]) -> Result<(f64, u64, u64), String> {
     let day = Controls::default().with_intensity(1.0);
     let night = day.with_daylight(0.0).with_rain(1.0);
     // songs with no form would time a render of less than the forms play
-    let forms: Vec<_> = (SEEDS.flat_map(|seed| [(seed, 0, day), (seed, 1, night)]))
-        .map(|(seed, k, c)| audition::song_form(seed, k, c))
+    let forms: Vec<_> = SEEDS
+        .flat_map(|seed| {
+            let mut queue = Queue::from(seed);
+            [day, night].map(|c| queue.next(c).form())
+        })
         .collect();
     audition::spans_a_form(&forms).map_err(|e| format!("the timed songs: {e}"))?;
     let mut worst = (0.0, SEEDS.start, 0);
@@ -153,11 +156,13 @@ fn timed_chunks(
     night: Controls,
     buf: &mut [Frame],
 ) -> (Vec<(u64, f64)>, [Vec<Frame>; 2]) {
-    let span = audition::song_len(seed, 0, day) + audition::song_len(seed, 1, night);
+    let mut queue = Queue::from(seed);
+    let [first, second] = [day, night].map(|c| queue.next(c));
+    let span = first.frames() + second.frames();
     // each mid-bar, so it latches at the next bar line: the night is asked
     // for in song 0's second-to-last bar, so its last bar grades toward
     // night and song 1 starts a night song
-    let bars = audition::bar_frames(seed, 0, day);
+    let bars = first.bar_frames();
     let mid = |bar: usize| bars[bar].midpoint(bars[bar + 1]);
     let calls = [
         (mid(8), day.with_intensity(TIER_INTENSITIES[0])),
@@ -200,7 +205,9 @@ fn plays_day_then_night(
     let mut day_alone = vec![Frame::default(); opening.len()];
     Performance::new(seed, day).render(&mut day_alone);
     // past its first phrase, song 1 plays as it does alone
-    let night_alone = audition::song(seed, 1, night, &[]);
+    let mut queue = Queue::from(seed);
+    queue.next(day);
+    let night_alone = audition::song(queue, night, &[]);
     if day_alone != *opening || night_alone[night_alone.len() - closing.len()..] != closing[..] {
         return Err(format!(
             "seed {seed} didn't play a day's song, then a rainy night's"
@@ -218,9 +225,10 @@ fn plays_day_then_night(
 fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
     let seed = SEEDS.start;
     let mut music = Performance::new(seed, controls);
-    let (mut took, mut songs) = (0.0, Vec::new());
+    let (mut queue, mut took, mut songs) = (Queue::from(seed), 0.0, Vec::new());
     while music.position() < u64::from(ROOM_S) * u64::from(SAMPLE_RATE) {
-        let len = audition::song_len(seed, songs.len() as u64, controls);
+        let alone = queue.clone();
+        let len = queue.next(controls).frames();
         let mut song = Vec::with_capacity(len);
         while song.len() < len {
             let n = buf.len().min(len - song.len());
@@ -237,18 +245,19 @@ fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
             }
             song.extend_from_slice(&buf[..n]);
         }
-        songs.push(lufs(&song));
+        songs.push((alone, lufs(&song)));
     }
     let played = music.position() as f64 / f64::from(SAMPLE_RATE);
     let rtf = took / played;
-    let offs: Vec<f64> = (songs.iter().enumerate())
-        .map(|(k, &run)| (run - lufs(&audition::song(seed, k as u64, controls, &[]))).abs())
+    let count = songs.len();
+    let offs: Vec<f64> = (songs.into_iter())
+        .map(|(alone, run)| (run - lufs(&audition::song(alone, controls, &[]))).abs())
         .collect();
     let worst = worst(&offs);
     say(&format!(
         "{room} room, {:.1} min: mean real-time factor {rtf:.4} (gate {MEAN_RTF}); {} songs, every frame finite, each within {worst:.3} LU of itself played alone (gate {SONG_LEVEL_TOLERANCE_LU})",
         played / 60.0,
-        songs.len()
+        count
     ));
     // `<=`, which the NaN a silent song's -inf LUFS leaves fails
     rtf <= MEAN_RTF && offs.iter().all(|&off| off <= SONG_LEVEL_TOLERANCE_LU)

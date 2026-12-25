@@ -87,7 +87,8 @@ fn measure(batch: &Batch) {
     let pct = |share: f64| format!("{:.2}%", 100.0 * share);
     let mut loudness = Vec::new();
     for take in batch.takes() {
-        let score = take.score();
+        let song = take.queue().next(take.controls());
+        let score = song.score();
         let started = Instant::now();
         let frames = take.perform();
         let took = started.elapsed();
@@ -104,8 +105,8 @@ fn measure(batch: &Batch) {
             score.lead_instrument_name(),
             batch::comp_names(&score),
             loop_len as f64 / SR,
-            audition::song_len(take.run(), 0, take.controls()) as f64 / SR,
-            audition::song_form(take.run(), 0, take.controls())
+            song.frames() as f64 / SR,
+            song.form()
         );
         let header = cells(&|lo, hi| band_label((lo, hi)));
         print_row("lane", "LUFS", &header, "centroid", "ms");
@@ -557,7 +558,9 @@ mod tests {
             let drafts = (0..512).map(|seed| {
                 let text = audition::draft(seed, controls, None);
                 let song = audition::WrittenSong::read(&text).expect("a draft reads");
-                audition::song_score(audition::Run::Written(song.into(), 0), 0, controls)
+                audition::Queue::from(audition::Run::Written(song.into(), 0))
+                    .next(controls)
+                    .score()
             });
             let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);
             for score in drafts {
@@ -708,7 +711,7 @@ mod tests {
         let mut frames = vec![Frame::default(); 10 * SAMPLE_RATE as usize];
         let mut stems = Stems::default();
         stems.render(
-            &mut audition::performance(take.run(), take.controls()),
+            &mut audition::performance(take.queue(), take.controls()),
             &mut frames,
         );
         let mix = Transform::of(&fold(&frames));

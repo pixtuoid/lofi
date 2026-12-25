@@ -5,6 +5,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
+use pixtuoid_lofi::audition::{Pick, Queue};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance, audition};
 
@@ -60,9 +61,12 @@ fn fingerprint(frames: &[Frame]) -> u64 {
 fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
     // the budget holds for a song's form, not only for one that plays every
     // layer throughout
-    audition::spans_a_form(&[(0, a), (1, b)].map(|(k, c)| audition::song_form(seed, k, c)))
-        .unwrap();
-    let span = audition::song_len(seed, 0, a) + audition::song_len(seed, 1, b);
+    let mut queue = Queue::from(seed);
+    let first = queue.next(a);
+    let after_first = queue.clone();
+    let songs = [first, queue.next(b)];
+    audition::spans_a_form(&songs.each_ref().map(Pick::form)).unwrap();
+    let span = songs.iter().map(Pick::frames).sum::<usize>();
     // a chunk as a player renders ahead, allocated before the count starts
     let mut chunk = vec![Frame::default(); SAMPLE_RATE as usize / 2];
     let before = LIVE.load(Relaxed);
@@ -86,7 +90,7 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
     let mut first_alone = vec![Frame::default(); opening.0];
     Performance::new(seed, a).render(&mut first_alone);
     // past its first phrase, song 1 plays as it does alone
-    let second_alone = audition::song(seed, 1, b, &[]);
+    let second_alone = audition::song(after_first, b, &[]);
     assert_eq!(
         (
             fingerprint(&first_alone),

@@ -637,9 +637,7 @@ mod tests {
     use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note, spans_a_form};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::BLOCK;
-    use crate::stream::schedule::{
-        Schedule, UNITY, controls_of, lane_alone, song_form, song_score,
-    };
+    use crate::stream::schedule::{Queue, Schedule, UNITY, controls_of, first, lane_alone};
     use crate::style::{HIPHOP, Style};
     use crate::synth::{FLUTTER_PEAK, Sound};
 
@@ -1221,7 +1219,7 @@ mod tests {
     fn every_lane_stays_finite_for_ten_minutes() {
         let sr = SAMPLE_RATE;
         const SEED: u64 = 11;
-        let mut run = Schedule::new(SEED, 0, sr);
+        let (mut run, mut queue) = (Schedule::new(SEED, sr), Queue::from(SEED));
         let mut styles = crate::style::STYLES.into_iter().cycle();
         let mut peaks = [0.0f64; Lane::ALL.len()];
         let (mut played, mut forms) = (0, Vec::new());
@@ -1229,7 +1227,7 @@ mod tests {
             if run.song_left() == 0 {
                 let c = controls_of(styles.next().unwrap());
                 run.start_song_at(c, UNITY);
-                forms.push(song_form(SEED, forms.len() as u64, c));
+                forms.push(queue.next(c).form());
             }
             let n = run.song_left().min(BLOCK);
             for ((lane, sum), peak) in Lane::ALL.iter().zip(run.play(n)).zip(&mut peaks) {
@@ -1270,7 +1268,7 @@ mod tests {
     fn a_songs_lanes_keep_to_their_registers() {
         let night = Controls::default().with_daylight(0.0);
         let scores = crate::style::STYLES.map(test_score).into_iter();
-        for score in scores.chain([song_score(7, 0, night)]) {
+        for score in scores.chain([first(7, night).score()]) {
             let style = score.style;
             let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
             let stem = |lane| lane_alone(&score, lane, phrase);

@@ -429,6 +429,7 @@ impl CompPart {
 }
 
 /// The chances a style's songs' notes are composed by, from a seed.
+#[derive(Debug)]
 pub(crate) struct Composer {
     pub(crate) lead: LeadChances,
     /// The chance each eighth strikes one of its chord's tones on the comp: one,
@@ -437,6 +438,7 @@ pub(crate) struct Composer {
     pub(crate) bass: BassChances,
 }
 
+#[derive(Debug)]
 pub(crate) struct LeadChances {
     /// The chance a statement bar rests.
     pub(crate) rest_p: f32,

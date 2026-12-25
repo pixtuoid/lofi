@@ -14,6 +14,13 @@ pub(crate) struct SongFile {
     pub(crate) text: &'static str,
 }
 
+impl SongFile {
+    /// The style its file says it is written in.
+    pub(crate) fn style(&self) -> Option<&'static Style> {
+        WrittenSong::style_of(self.text)
+    }
+}
+
 /// The songs `src/songs` holds under these names, so that no name can stand
 /// beside another song's text.
 macro_rules! songs {
@@ -25,7 +32,7 @@ macro_rules! songs {
     };
 }
 
-static SONGS: &[SongFile] = songs!(
+pub(crate) static SONGS: &[SongFile] = songs!(
     "a-moment-early",
     "asked-three-ways",
     "borrowed-bicycle-bell",
@@ -58,7 +65,7 @@ static SONGS: &[SongFile] = songs!(
 /// The songs written in `style`, in their list's order.
 pub(crate) fn written_in(style: &'static Style) -> Vec<&'static SongFile> {
     (SONGS.iter())
-        .filter(|song| WrittenSong::style_of(song.text) == Some(style))
+        .filter(|song| song.style() == Some(style))
         .collect()
 }
 
@@ -94,9 +101,10 @@ mod tests {
     #[test]
     fn every_song_reads_in_the_style_a_run_finds_it_by() {
         let mut found = Vec::new();
-        for SongFile { name, text } in SONGS {
-            match WrittenSong::read(text) {
-                Ok(song) => assert_eq!(WrittenSong::style_of(text), Some(song.style()), "{name}"),
+        for file in SONGS {
+            let name = file.name;
+            match WrittenSong::read(file.text) {
+                Ok(song) => assert_eq!(file.style(), Some(song.style()), "{name}"),
                 Err(faults) => found.extend(faults.iter().map(|fault| format!("{name}: {fault}"))),
             }
         }
