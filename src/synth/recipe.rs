@@ -196,7 +196,7 @@ mod tests {
             played == instrument.voice()(n.midi, n.dur, n.vel, SAMPLE_RATE)
         };
         for style in crate::style::STYLES {
-            for &(instrument, _) in style.playing.lead.instruments {
+            for &instrument in style.playing.lead.instruments {
                 let score = Score {
                     lead_instrument: instrument,
                     ..test_score(style)
@@ -209,8 +209,8 @@ mod tests {
                     );
                 }
             }
-            let comps: Vec<_> = (style.playing.every_comp())
-                .map(|part| part.instrument)
+            let comps: Vec<_> = (style.playing.comp.iter())
+                .map(|comp| comp.instrument)
                 .collect();
             for (&first, &second) in comps.iter().zip(comps.iter().cycle().skip(1)) {
                 let mut score = test_score(style);
