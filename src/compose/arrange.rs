@@ -563,14 +563,7 @@ mod tests {
             let form = &song.form;
             words.extend([form.intro(), form.body(), form.outro()].map(|n| n as u64));
             for bar in 0..form.bars() {
-                let bits = Lane::ALL.map(|lane| match lane {
-                    Lane::Pad => song.strikes(bar, Layer::Pad),
-                    Lane::Sparkle => song.strikes(bar, Layer::Lead),
-                    Lane::Comp => song.strikes(bar, Layer::Comp),
-                    Lane::Drums => song.strikes(bar, Layer::Drums),
-                    Lane::Bass => song.strikes(bar, Layer::Bass),
-                    Lane::Texture => true,
-                });
+                let bits = Layer::ALL.map(|layer| song.strikes(bar, layer));
                 words.push(bits.iter().fold(0, |w, &b| w << 1 | u64::from(b)));
                 words.push(form.chair(bar) as u64);
             }
@@ -581,5 +574,5 @@ mod tests {
         assert_golden(words, FORM_GOLDEN);
     }
 
-    const FORM_GOLDEN: u64 = 0xf3aa_575b_3093_f362;
+    const FORM_GOLDEN: u64 = 0x8897_0581_2669_ddea;
 }
