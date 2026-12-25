@@ -5,6 +5,7 @@
 // The turn is that idea with the hurry taken out: the ground itself slips a semitone too far, under a B that stays,
 // and there the tune is high, slow and even, and nothing rolls. Then a B stays again, and the chord steps back up under it.
 
+style hiphop
 key B major
 tempo 68
 swing 8th 61.5

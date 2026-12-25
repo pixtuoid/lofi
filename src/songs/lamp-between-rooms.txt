@@ -5,6 +5,7 @@
 // The turn is what happens when that F gives way: E stands in its place, the home chord goes minor,
 // and the guitar sings: a slow walk down, where the song leaps. Its last note finds the F again.
 
+style hiphop
 key Db major
 tempo 84
 swing none

@@ -7,6 +7,7 @@
 // a walk down from it, over chords with F, C and Bb where the song has F#, C# and B. Then the
 // long note leans home as it always has, and the piano's walk goes on under it, in D.
 
+style hiphop
 key D major
 tempo 72
 swing 8th 58

@@ -4,6 +4,7 @@
 // The turn is the bell's opposite: the guitar sings a long line on the beat, on the minor side, over a
 // walking bass, and strikes no note twice running. Its walk down by steps is what the lead brings home.
 
+style hiphop
 key F# major
 tempo 63
 swing 8th 54.5

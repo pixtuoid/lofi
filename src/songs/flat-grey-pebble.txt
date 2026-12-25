@@ -3,6 +3,7 @@
 // The turn is its opposite: low, slow, every note touched once, and the key's dark notes a semitone brighter.
 // Home, the second touch finds one of those, and the guitar has learnt the slow tune.
 
+style hiphop
 key Bb minor
 tempo 74
 swing 8th 56

@@ -4,6 +4,7 @@
 // speed is no stumble but a step, low down and rising. Home again it trips as before, but now
 // it can also walk; at the end the falls shrink until the tune stands at home.
 
+style hiphop
 key Db major
 tempo 79
 swing none

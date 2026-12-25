@@ -27,7 +27,7 @@ use super::{
     ANTICIPATION_S, Chair, CompPart, DrumKind, Edge, Instrument, Kit, LEAD_LAG, OCTAVE,
     SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Spread, Swing, harmony,
 };
-use crate::style::Style;
+use crate::style::{STYLES, Style};
 
 /// A song as its file has it, each stroke on the grid and none struck yet.
 #[derive(Debug)]
@@ -106,27 +106,44 @@ impl fmt::Display for Fault {
 }
 
 impl WrittenSong {
-    /// The song `text` writes in `style`, or what is wrong with it: every line
-    /// that doesn't read, or once each does, what doesn't fit the rest, or once it
-    /// all does, what may start too late to sound.
-    pub(crate) fn read(style: &'static Style, text: &str) -> Result<Self, Vec<Fault>> {
+    /// The song `text` writes, or what is wrong with it: every line that doesn't
+    /// read, or once each does, what doesn't fit the rest, or once it all does,
+    /// what may start too late to sound. A header that names no style there is gets
+    /// that one fault, since its other words are read by it.
+    ///
+    /// # Errors
+    ///
+    /// If a line of it doesn't read or doesn't fit the rest, a stroke may start too
+    /// late to sound, or it lacks a line.
+    pub fn read(text: &str) -> Result<Self, Vec<Fault>> {
         let mut page = Page::default();
-        for (i, line) in text.lines().enumerate() {
-            let line = line.split_once("//").map_or(line, |(said, _)| said).trim();
-            if !line.is_empty() {
-                page.line(i + 1, line);
-            }
+        for (n, line) in said(text) {
+            page.line(n, line);
         }
-        page.song(style).ok_or_else(|| {
+        page.song().ok_or_else(|| {
             page.faults.sort();
             page.faults.dedup();
             page.faults
         })
     }
 
+    /// The style `text` says it is written in, if it says one there is: what
+    /// [`read`](Self::read) reads it in, without reading the rest.
+    pub(crate) fn style_of(text: &str) -> Option<&'static Style> {
+        let (_, says) = (said(text))
+            .map(|(_, line)| header_word(line))
+            .find(|&(word, _)| word == STYLE)?;
+        style(says).ok()
+    }
+
     /// The style the song is written in.
     pub(crate) fn style(&self) -> &'static Style {
         self.style
+    }
+
+    /// The name of the style the song is written in.
+    pub fn style_name(&self) -> &'static str {
+        self.style.name
     }
 
     /// What of the song sounds in each bar.
@@ -353,9 +370,13 @@ impl WrittenPart {
     }
 }
 
+/// The header's word for the style the song is written in, by its name.
+const STYLE: &str = "style";
+
 /// The words of a header, which each file has once, but for `comp2` and `dip`,
 /// which a song may lack.
-const WORDS: [&str; 13] = [
+const WORDS: [&str; 14] = [
+    STYLE,
     // `NOTE major`, or `NOTE minor`
     "key",
     // beats a minute
@@ -416,12 +437,12 @@ impl<'t> Page<'t> {
 
     /// `WORD WHAT IT SAYS`.
     fn header_line(&mut self, n: usize, line: &'t str) -> Result<(), String> {
-        let (word, says) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+        let (word, says) = header_word(line);
         one_of("word", word, WORDS.map(|word| (word, ())))?;
         if let Some((first, _)) = self.words.get(word) {
             return Err(format!("a second `{word}`, after line {first}'s"));
         }
-        self.words.insert(word, (n, says.trim()));
+        self.words.insert(word, (n, says));
         Ok(())
     }
 
@@ -500,8 +521,9 @@ impl<'t> Page<'t> {
         (self.words.contains_key(word)).then(|| self.word(word, read))?
     }
 
-    /// The song the page writes in `style`, or none, and its faults.
-    fn song(&mut self, style: &'static Style) -> Option<WrittenSong> {
+    /// The song the page writes, or none, and its faults.
+    fn song(&mut self) -> Option<WrittenSong> {
+        let style = self.word(STYLE, style)?;
         let playing = &style.playing;
         let key = self.word("key", key);
         // no number is refused for lying outside what its style draws: a style
@@ -717,6 +739,30 @@ impl<'t> Page<'t> {
 /// The strokes of a bar, `|` between them.
 fn written(bar: &str) -> impl Iterator<Item = &str> {
     (bar.split('|')).filter(|stroke| !stroke.trim().is_empty())
+}
+
+/// Each line of `text` that says something, its remark cut off, and its number.
+fn said(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    (1..)
+        .zip(text.lines())
+        .map(|(n, line)| {
+            (
+                n,
+                line.split_once("//").map_or(line, |(said, _)| said).trim(),
+            )
+        })
+        .filter(|(_, line)| !line.is_empty())
+}
+
+/// A header line's word, and what it says of it.
+fn header_word(line: &str) -> (&str, &str) {
+    let (word, says) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+    (word, says.trim())
+}
+
+/// The style `says` names.
+fn style(says: &str) -> Result<&'static Style, String> {
+    one_of(STYLE, says, STYLES.map(|style| (style.name, style)))
 }
 
 /// The one of `pool` that `name` names, a `what`.
@@ -1091,7 +1137,7 @@ pub(crate) mod tests {
 
     /// A song with every word and mark a file has.
     pub(crate) const SONG: &str = "\
-// a comment, then the header
+style hiphop     // a comment, after a word of the header
 key F# minor
 tempo 80
 swing 8th 55
@@ -1135,9 +1181,9 @@ bass 3: 0:6 F#1 | 10:4 D2
 bass 4-10 = 3
 ";
 
-    /// The song `text` writes in hiphop, which has no fault.
+    /// The song `text` writes, which has no fault.
     pub(crate) fn read(text: &str) -> WrittenSong {
-        match WrittenSong::read(&HIPHOP, text) {
+        match WrittenSong::read(text) {
             Ok(song) => song,
             Err(faults) => panic!("{faults:#?}"),
         }
@@ -1147,7 +1193,7 @@ bass 4-10 = 3
     /// it: not one of the style's own songs, which may leave any out.
     pub(crate) fn test_score(style: &'static Style) -> Score {
         match &style.songs {
-            Songs::Written(_) => read(SONG).strike(0),
+            Songs::Written => read(SONG).strike(0),
             Songs::Composed(composer) => compose(style, composer, 0),
         }
     }
@@ -1177,7 +1223,7 @@ bass 4-10 = 3
 
     /// What is wrong with [`changed`]'s song.
     fn faults(changes: &[(&str, &str)]) -> Vec<String> {
-        let faults = WrittenSong::read(&HIPHOP, &changed(changes))
+        let faults = WrittenSong::read(&changed(changes))
             .err()
             .unwrap_or_default();
         faults.iter().map(Fault::to_string).collect()
@@ -1212,6 +1258,57 @@ bass 4-10 = 3
             .map(|chord| symbol(chord.name, song.key.flats))
             .collect();
         assert_eq!(symbols, ["F#m", "Dmaj7", "E"]);
+    }
+
+    #[test]
+    fn a_song_is_read_in_the_style_its_file_names() {
+        let read = |says: &str| WrittenSong::read(&changed(&[("style hiphop", says)]));
+        assert_eq!(read("style  hiphop").map(|song| song.style), Ok(&HIPHOP));
+        // the test song's lead is one that sleep doesn't have
+        let asleep = read("style sleep").expect_err("it is hiphop's");
+        assert!(
+            asleep[0]
+                .to_string()
+                .starts_with("line 5: no such lead: kalimba (")
+        );
+    }
+
+    /// What a header may say is its style's, so a file whose style isn't known is
+    /// told that alone.
+    #[test]
+    fn a_style_missing_or_unknown_is_the_one_fault_of_its_header() {
+        for (says, fault) in [
+            ("", "no `style`".to_owned()),
+            (
+                "style polka",
+                format!(
+                    "line 1: no such style: polka ({})",
+                    STYLES.map(|style| style.name).join(", ")
+                ),
+            ),
+        ] {
+            assert_eq!(
+                faults(&[("style hiphop", says), ("lead kalimba", "lead tuba")]),
+                [fault]
+            );
+        }
+    }
+
+    /// A run finds its style's songs by it, without reading the rest.
+    #[test]
+    fn a_files_style_is_found_as_its_song_is_read() {
+        for says in ["style hiphop", "style\thiphop", "style sleep"] {
+            let text = changed(&[("style hiphop", says)]);
+            let named = says.split_whitespace().nth(1);
+            assert_eq!(WrittenSong::style_of(&text).map(|style| style.name), named);
+        }
+        for says in ["", "// style hiphop", "style polka"] {
+            assert_eq!(
+                WrittenSong::style_of(&changed(&[("style hiphop", says)])),
+                None,
+                "{says:?}"
+            );
+        }
     }
 
     #[test]
@@ -1397,7 +1494,7 @@ bass 4-10 = 3
                     }
                 }
             }
-            let refused = WrittenSong::read(&HIPHOP, &at(latest + 1)).err();
+            let refused = WrittenSong::read(&at(latest + 1)).err();
             let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();
             let fault = |line| format!("line {line}: the {on} may start too late to sound");
             assert_eq!(faults, lines.map(fault), "{to}");
@@ -1468,7 +1565,7 @@ bass 4-10 = 3
                     "{part}, seed {seed}"
                 );
             }
-            let refused = WrittenSong::read(&HIPHOP, &at(latest + 1)).err();
+            let refused = WrittenSong::read(&at(latest + 1)).err();
             let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();
             let line = bare.len() + last_bar.lines().count();
             let fault = format!("line {line}: the {part} on 15 may start too late to sound");
@@ -1503,7 +1600,7 @@ bass 4-10 = 3
                 let bass = song.strike(seed).bass;
                 assert!(bass.iter().all(|n| n.dur > 0.0), "{swing}, seed {seed}");
             }
-            let refused = WrittenSong::read(&HIPHOP, &late(latest + 1)).err();
+            let refused = WrittenSong::read(&late(latest + 1)).err();
             let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();
             // the bar as written, then its copies
             let fault = |line| format!("line {line}: the bass on {on} may start too late to sound");
@@ -1518,7 +1615,7 @@ bass 4-10 = 3
         // with no kick, a fast song's 16th can still be shorter than the bass's lag
         let fast = (SONG.replace("tempo 80", "tempo 320"))
             .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 7 F#1");
-        assert!(WrittenSong::read(&HIPHOP, &fast).is_err());
+        assert!(WrittenSong::read(&fast).is_err());
         // no kick holds back a bass it doesn't share a 16th with
         let apart = (SONG.replace("kick-late 5", "kick-late 1000"))
             .replace("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 2 F#1 | 3 F#1");
@@ -1533,7 +1630,7 @@ bass 4-10 = 3
             let bass = read(&both("8th 93")).strike(seed).bass;
             assert!(bass.iter().all(|n| n.dur > 0.0), "seed {seed}");
         }
-        assert!(WrittenSong::read(&HIPHOP, &both("8th 94")).is_err());
+        assert!(WrittenSong::read(&both("8th 94")).is_err());
     }
 
     #[test]
@@ -1594,7 +1691,7 @@ bass 4-10 = 3
             (
                 "tempo 80",
                 "temp 80",
-                "no `tempo`; line 3: no such word: temp (key, tempo, swing, lead, comp, comp2, hats, kick-late, kit, intro, outro, dip, bars)",
+                "no `tempo`; line 3: no such word: temp (style, key, tempo, swing, lead, comp, comp2, hats, kick-late, kit, intro, outro, dip, bars)",
             ),
             (
                 "swing 8th 55",

@@ -4,6 +4,7 @@
 // The turn is the other way about: the chords walk up and are there first, and the tune,
 // the keys' now, comes late to every one. Its last note is early again, and home sits down by it.
 
+style hiphop
 key E major
 tempo 71
 swing 8th 56.5

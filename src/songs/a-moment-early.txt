@@ -5,6 +5,7 @@
 // half step goes up, in Eb minor. Home keeps its answer and its half step up,
 // and the last thing to happen is that D goes up to Eb.
 
+style hiphop
 key Eb major
 tempo 85
 swing none

@@ -3,6 +3,7 @@
 // Then the piano reads on, a whole page and no word twice running, and stops on the note the first line
 // begins with.
 
+style hiphop
 key D major
 tempo 64
 swing none

@@ -556,7 +556,7 @@ mod tests {
             // the BPM its style's `bpm` spans
             let drafts = (0..512).map(|seed| {
                 let text = audition::draft(seed, controls, None);
-                let song = audition::read_song(&text, controls).expect("a draft reads");
+                let song = audition::WrittenSong::read(&text).expect("a draft reads");
                 audition::song_score(audition::Run::Written(song.into(), 0), 0, controls)
             });
             let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);

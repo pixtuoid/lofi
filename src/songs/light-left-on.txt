@@ -6,6 +6,7 @@
 // lead sings long notes on the beat, low, climbing by step, in A minor, and sits down a semitone
 // too low, on G#. That G# slides to the G the call starts from, and stays in the answer.
 
+style hiphop
 key C major
 tempo 84
 swing none

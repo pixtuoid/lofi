@@ -5,6 +5,7 @@
 // In the middle the lead looks up and makes a tune of that answer, slow and high, over chords the loop never
 // stands on; the bass sinks under it by semitones, and the next one down is the loop's own first chord.
 
+style hiphop
 key C major
 tempo 80
 swing none

@@ -4,6 +4,7 @@
 // through an A natural that the loop doesn't have. Home, the tune goes both ways in one breath, and the A
 // has come along.
 
+style hiphop
 key Db major
 tempo 76
 swing none

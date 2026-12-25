@@ -4,6 +4,7 @@
 // to drop one, and rocks long-short, long-short over the minor side, with no beat under it.
 // Home, the tug hauls higher each time, up to the A the turn found.
 
+style hiphop
 key F major
 tempo 70
 swing 8th 57.5

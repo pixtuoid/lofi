@@ -7,6 +7,7 @@
 // hadn't had. It climbs back on the ask's own three steps, and the lead takes them up from it.
 // What stays: the comp's telling, now an answer, and that D, once, on the last way home.
 
+style hiphop
 key C# minor
 tempo 79
 swing 8th 59.5

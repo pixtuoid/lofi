@@ -3,6 +3,7 @@
 // high up, no jump in it, over a floor a semitone higher. Home keeps that climb and its even
 // steps. The dip that comes to rest is saved for the end.
 
+style hiphop
 key F# minor
 tempo 78
 swing none

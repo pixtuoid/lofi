@@ -4,6 +4,7 @@
 // step up, off the A that the low F# is given. Home keeps the climb as an answer, and the
 // last bar gives the F# its A once more, and leaves it there.
 
+style hiphop
 key A major
 tempo 81
 swing 8th 57.5

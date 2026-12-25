@@ -5,6 +5,7 @@
 // sentence, and the piano learns to say it along. At home it says the lead's flick with
 // it too, forwards, and so gets its G#; and the running line stays with them both.
 
+style hiphop
 key A major
 tempo 83
 swing none

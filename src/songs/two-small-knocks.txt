@@ -5,6 +5,7 @@
 // over chords from another key the tune goes slowly up and comes down a long stair.
 // Home keeps that stair, and one of those chords.
 
+style hiphop
 key Db major
 tempo 62
 swing 8th 56

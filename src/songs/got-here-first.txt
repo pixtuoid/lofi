@@ -4,6 +4,7 @@
 // there first, and it comes a beat late, slow and high, in F minor's light; then they come
 // home together, on the one, and so they end.
 
+style hiphop
 key F major
 tempo 81
 swing none

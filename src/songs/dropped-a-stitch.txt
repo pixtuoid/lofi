@@ -5,6 +5,7 @@
 // to a long one. E gives way to E flat, and that note is the way back as well: called
 // D sharp, it leads home.
 
+style hiphop
 key E minor
 tempo 66
 swing 8th 60

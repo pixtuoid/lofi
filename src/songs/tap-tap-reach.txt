@@ -4,6 +4,7 @@
 // and lets it fall in long notes, over chords from the minor.
 // In the last bars the lead reaches down too, and is home.
 
+style hiphop
 key A major
 tempo 79
 swing 8th 54

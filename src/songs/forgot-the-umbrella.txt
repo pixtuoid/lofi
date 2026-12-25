@@ -5,6 +5,7 @@
 // higher. At half speed the figure lands with the chord, and in the last bar the little
 // turn alone comes home. The comp answers with that turn upside down.
 
+style hiphop
 key Bb major
 tempo 65
 swing 8th 62

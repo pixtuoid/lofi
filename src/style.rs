@@ -10,7 +10,6 @@ use crate::compose::{
     HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
     PHRASE_BARS, Playing, Spread, Writing,
 };
-use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
@@ -18,9 +17,9 @@ use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 /// pointers to the static refer to the same allocation"
 /// (<https://doc.rust-lang.org/reference/items/static-items.html>).
 pub(crate) struct Style {
-    /// The playlist it learns from, which names it everywhere: its `Debug`
-    /// prints this in place of every knob, and the judge reads a take's
-    /// corpus from it.
+    /// The playlist it learns from, which names it everywhere: a song's file
+    /// says it, its `Debug` prints this in place of every knob, and the judge
+    /// reads a take's corpus from it.
     pub(crate) name: &'static str,
     pub(crate) songs: Songs,
     pub(crate) playing: Playing,
@@ -31,8 +30,8 @@ pub(crate) struct Style {
 /// Where a style's songs come from, one or the other, so that no song is mixed
 /// from both.
 pub(crate) enum Songs {
-    /// Files, each a whole song.
-    Written(&'static [SongFile]),
+    /// Those of `songs` whose files say the style.
+    Written,
     /// A seed, by these chances.
     Composed(Composer),
 }
@@ -49,8 +48,7 @@ impl fmt::Debug for Style {
     }
 }
 
-/// Every style, which the tests sweep.
-#[cfg(test)]
+/// Every style, one of which a song's file names.
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
 /// The bass's lane by day, which the night's darkens.
@@ -88,7 +86,7 @@ const HIPHOP_COMP: Spread = Spread {
 
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
-    songs: Songs::Written(songs::HIPHOP),
+    songs: Songs::Written,
     playing: Playing {
         lead: LeadStyle {
             // F4 to D6 (opinion, the song writers')
