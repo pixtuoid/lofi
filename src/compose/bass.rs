@@ -218,11 +218,6 @@ mod tests {
         shared as f64 * n * p * (1.0 - p)
     }
 
-    /// A chance every song draws alike.
-    fn always(p: f32) -> Spread {
-        Spread { base: p, span: 0.0 }
-    }
-
     /// Whether `values`, from a spread as wide as `range`, span more than
     /// `LEAST_SHARE` of it, as a song's own draws all but always do and one draw
     /// for them all, rounded or not, never does.
@@ -260,8 +255,8 @@ mod tests {
     #[test]
     fn every_kick_and_free_eighth_may_have_a_bass_note() {
         let part = BassChances {
-            on_kick_p: always(1.0),
-            off_kick_p: always(1.0),
+            on_kick_p: Spread::only(1.0),
+            off_kick_p: Spread::only(1.0),
             tone_p: 0.0,
         };
         for (seed, s, h) in songs() {
@@ -325,11 +320,11 @@ mod tests {
         let parts: [fn(Spread) -> BassChances; 2] = [
             |on_kick_p| BassChances {
                 on_kick_p,
-                off_kick_p: always(0.0),
+                off_kick_p: Spread::only(0.0),
                 tone_p: 0.0,
             },
             |off_kick_p| BassChances {
-                on_kick_p: always(0.0),
+                on_kick_p: Spread::only(0.0),
                 off_kick_p,
                 tone_p: 0.0,
             },
@@ -341,7 +336,7 @@ mod tests {
                 let shares: Vec<f64> = (songs.iter())
                     .filter_map(|(seed, (s, h))| {
                         let later = |p| written(&part(p), *seed, s, h).len() - h.spans.len();
-                        let places = later(always(1.0));
+                        let places = later(Spread::only(1.0));
                         (places > 0).then(|| later(p) as f64 / places as f64)
                     })
                     .collect();
@@ -350,7 +345,7 @@ mod tests {
                 shares.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n
             };
             let own = variance(Spread::between(0.0, 1.0));
-            let shared = variance(always(0.5));
+            let shared = variance(Spread::only(0.5));
             // a variance read off n normal draws has a relative one of 2 / n,
             // and the ratio of two such readings of one variance twice that
             let ratio_sd = (2.0 * 2.0 / SHARE_SEEDS as f64).sqrt();
@@ -370,8 +365,8 @@ mod tests {
         // reach only its table's first weights, shows
         const LEAVES_P: f32 = 0.5;
         let part = BassChances {
-            on_kick_p: always(1.0),
-            off_kick_p: always(1.0),
+            on_kick_p: Spread::only(1.0),
+            off_kick_p: Spread::only(1.0),
             tone_p: LEAVES_P,
         };
         // how often each tone played, how often its weight says, and that
@@ -410,8 +405,8 @@ mod tests {
     #[test]
     fn each_16th_draws_its_own_start_and_its_own_tone() {
         let part = BassChances {
-            on_kick_p: always(0.5),
-            off_kick_p: always(0.0),
+            on_kick_p: Spread::only(0.5),
+            off_kick_p: Spread::only(0.0),
             tone_p: 0.5,
         };
         // the pairs of a bar's 16ths some bar strikes the first of alone, and
@@ -545,8 +540,8 @@ mod tests {
     fn a_bass_repeats_its_figures() {
         // chances that leave each draw as likely one way as the other
         let part = BassChances {
-            on_kick_p: always(0.5),
-            off_kick_p: always(0.5),
+            on_kick_p: Spread::only(0.5),
+            off_kick_p: Spread::only(0.5),
             tone_p: 0.5,
         };
         let mut over_the_same_chords = 0;
@@ -587,13 +582,13 @@ mod tests {
         // a part whose bars differ in where their notes start alone, and one
         // whose bars over the same kicks differ in their tones alone
         let starts = BassChances {
-            on_kick_p: always(0.5),
-            off_kick_p: always(0.5),
+            on_kick_p: Spread::only(0.5),
+            off_kick_p: Spread::only(0.5),
             tone_p: 0.0,
         };
         let tones = BassChances {
-            on_kick_p: always(1.0),
-            off_kick_p: always(1.0),
+            on_kick_p: Spread::only(1.0),
+            off_kick_p: Spread::only(1.0),
             tone_p: 0.5,
         };
         for (one, two) in [(0, 1), (0, 3), (0, 7), (1, 3), (1, 7), (3, 7)] {

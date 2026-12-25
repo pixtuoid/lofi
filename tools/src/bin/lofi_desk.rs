@@ -1,5 +1,6 @@
 //! A song writer's desk: drafts the file a writer fills in, checks it by the
-//! rules a song is written to, and draws it on its sixteenths for a reader.
+//! rules a song is written to, prints it on its sixteenths for a reader, and
+//! lists what it strikes for a script.
 
 use std::fs;
 use std::io::{self, Write};
@@ -27,7 +28,11 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
                 writeln!(out, "{}\n{}", file.display(), checked.says)?;
                 faulty += usize::from(!checked.stands);
             }
-            ensure!(faulty == 0, "{faulty} of {} songs have faults", files.len());
+            ensure!(
+                faulty == 0,
+                "songs with faults: {faulty} of {}",
+                files.len()
+            );
         }
         Ask::Sheet { file, bars } => {
             let song = args.song(file)?;
@@ -39,7 +44,7 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
             );
             write!(out, "{}", song.sheet(bars))?;
         }
-        Ask::Notes { file } => write!(out, "{}", lines("", &args.song(file)?.notes()))?,
+        Ask::List { file } => write!(out, "{}", lines("", &args.song(file)?.listing()))?,
         Ask::Draft { seed, key } => {
             write!(out, "{}", audition::draft(*seed, args.style, *key))?;
         }
@@ -47,7 +52,8 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Drafts, checks and draws songs written in files.
+/// Drafts a song's file from a seed, and checks, prints and lists songs written
+/// in files.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
@@ -72,16 +78,16 @@ enum Ask {
         #[arg(required = true, value_name = "FILE")]
         files: Vec<PathBuf>,
     },
-    /// Draw a song bar by bar
+    /// Print a song bar by bar
     Sheet {
         file: PathBuf,
-        /// The bars to draw, every one if none is named
+        /// The bars to print, every one if none is named
         #[arg(value_name = "FIRST-LAST", value_parser = bars)]
         bars: Option<RangeInclusive<usize>>,
     },
     /// List what a song or a draft strikes, for a script: `chord BAR SIXTEENTH
     /// NAME LASTS`, `PART BAR SIXTEENTH MIDI LASTS`, `DRUM BAR SIXTEENTH`
-    Notes { file: PathBuf },
+    List { file: PathBuf },
     /// Print the file a writer fills in: a seed's chords and drums, and who
     /// plays when
     Draft {
@@ -93,7 +99,6 @@ enum Ask {
 }
 
 impl Args {
-    /// The song written in `file`.
     fn song(&self, file: &Path) -> anyhow::Result<WrittenSong> {
         audition::read_song(&text(file)?, self.style)
             .map_err(|faults| anyhow!("{}:\n{}", file.display(), lines("  ", &faults)))
@@ -159,23 +164,7 @@ fn lines(margin: &str, what: &[impl ToString]) -> String {
 mod tests {
     use super::*;
 
-    /// A song with little more than a file must say.
-    const TEXT: &str = "\
-key C major
-tempo 80
-swing 8th 57
-lead kalimba
-comp guitar
-hats 80 40
-kick-late 5
-kit kick 110, snare 100 100, hat 100 100
-intro 0
-outro 0
-bars 1
-pad 1: 0 C C3 E3 G3
-lead 1: 0:4 E5
-comp 1: 0 E3 G3
-";
+    const TEXT: &str = include_str!("../../testdata/two-bars.txt");
 
     fn checked(text: &str) -> Checked {
         check(text, Controls::default())
@@ -197,7 +186,7 @@ comp 1: 0 E3 G3
                 "E6",
                 "  bar 1: the lead's E6 on 0 is outside F4 to D6\n",
             ),
-            ("tempo 80", "tempo", "  line 2: "),
+            ("tempo 80", "tempo", "  line 3: "),
         ] {
             let song = checked(&TEXT.replace(from, to));
             assert!(!song.stands);
@@ -235,11 +224,61 @@ comp 1: 0 E3 G3
     }
 
     #[test]
-    fn a_sheet_draws_no_bar_the_song_lacks() {
+    fn a_sheet_is_of_the_bars_named_or_every_one() {
         let file = written("sheet", TEXT);
+        let (whole, ends_well) = asked(&["sheet", &file]);
+        let head = "80 bpm, 4/4, key of C major, 2 bars. Lead: kalimba. Comp: guitar.\n";
+        assert!(ends_well && whole.starts_with(head), "{whole}");
+        assert!(whole.contains("\nbar 1 ") && whole.contains("\nbar 2 "));
         let sheet = |bars| asked(&["sheet", &file, bars]);
         assert!(sheet("1").0.contains("\nbar 1 ") && sheet("1").1);
-        assert!(!sheet("0").1 && !sheet("0-1").1 && !sheet("1-2").1);
+        assert!(!sheet("1").0.contains("\nbar 2 "));
+        assert!(!sheet("0").1 && !sheet("0-1").1 && !sheet("1-3").1);
+        fs::remove_file(&file).expect("the song is removed");
+    }
+
+    #[test]
+    fn a_draft_is_printed_and_listed_as_a_song_is() {
+        let file = written("draft", &asked(&["draft", "7"]).0);
+        let [sheet, list] = ["sheet", "list"].map(|ask| asked(&[ask, &file]));
+        fs::remove_file(&file).expect("the draft is removed");
+        assert!(sheet.1 && list.1);
+        assert!(sheet.0.contains("\nbar 1 "), "{}", sheet.0);
+        let strikes = |part: &str| list.0.lines().any(|line| line.starts_with(part));
+        assert!(strikes("chord ") && strikes("kick "), "{}", list.0);
+        assert!(!strikes("lead ") && !strikes("pad "), "{}", list.0);
+    }
+
+    /// A script reads the lines, so none is indented and nothing stands between
+    /// two.
+    #[test]
+    fn a_list_is_what_the_song_strikes_a_line_each() {
+        let file = written("list", TEXT);
+        let (says, ends_well) = asked(&["list", &file]);
+        fs::remove_file(&file).expect("the song is removed");
+        assert!(ends_well);
+        assert_eq!(
+            says,
+            "chord 1 0 C 16\nchord 2 0 C 16\n\
+             pad 1 0 48 16\npad 1 0 52 16\npad 1 0 55 16\n\
+             pad 2 0 48 16\npad 2 0 52 16\npad 2 0 55 16\n\
+             lead 1 0 76 11\ncomp 1 0 52 16\ncomp 1 0 55 16\n"
+        );
+    }
+
+    #[test]
+    fn a_song_is_read_in_the_style_asked_for() {
+        // only sleep's songs lead with the vibes
+        let file = written(
+            "style",
+            &TEXT.replace("kalimba", "vibe").replace("guitar", "ep"),
+        );
+        for (style, reads) in [("sleep", true), ("hiphop", false)] {
+            let asked = |ask| asked(&[ask, &file, "--style", style]);
+            let checked = asked("check").0;
+            assert_eq!(!checked.contains("no such lead: vibe"), reads, "{checked}");
+            assert_eq!([asked("sheet").1, asked("list").1], [reads; 2], "{style}");
+        }
         fs::remove_file(&file).expect("the song is removed");
     }
 

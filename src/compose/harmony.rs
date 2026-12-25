@@ -1,5 +1,5 @@
-//! A song's harmony: a short loop of its key's chords, a bar each or, in some
-//! songs, two to some of its bars. A song's chords on a degree are all triads
+//! The harmony a seed draws: a short loop of its key's chords, a bar each or, in
+//! some songs, two to some of its bars. A song's chords on a degree are all triads
 //! or all carry their 7th, by the degree's chance in its style. A [`Chord`] is
 //! its symbol alone: each part voices it for its own hands.
 
@@ -27,7 +27,7 @@ pub(crate) struct HarmonyStyle {
 pub(super) const MINOR_THIRD: u8 = 3;
 pub(super) const MAJOR_THIRD: u8 = 4;
 pub(super) const FIFTH: u8 = 7;
-const MAJOR_SEVENTH: u8 = 11;
+pub(super) const MAJOR_SEVENTH: u8 = 11;
 
 /// The lowest note each interval, in semitones up to a major tenth, sounds
 /// clear from as its lower note, 0 where none is set: Hoffmann's chart of low
@@ -326,7 +326,7 @@ pub(super) struct Harmony {
     /// The key's tonic: the major tonic, or over a minor loop its relative
     /// minor's.
     pub(super) tonic_pc: u8,
-    /// Whether that is a minor key's.
+    /// Whether the key is minor.
     pub(super) minor: bool,
 }
 

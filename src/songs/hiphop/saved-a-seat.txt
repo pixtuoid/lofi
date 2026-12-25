@@ -1,6 +1,8 @@
-// The tune gets to a note of the next chord before the chord does and waits on it;
-// when the chord sits down, the note is struck again.
+// The tune gets to a note of the next chord first and waits on it;
+// when the chord sits down, the note hangs on or is struck again.
 // The comp climbs, short then long, while the chords walk down.
+// The turn is the other way about: the chords walk up and are there first, and the tune,
+// the keys' now, comes late to every one. Its last note is early again, and home sits down by it.
 
 key E major
 tempo 71
@@ -21,17 +23,47 @@ pad 4: 0 E E3 G#3 B3 E4
 pad 5-6 = 1
 pad 7: 0 F#m7 C#3 F#3 A3 E4
 pad 8-10 = 4
-pad 11-54 = 3
+pad 11-32 = 3
+// the turn: the loop's last chord always goes home; here it slips up a semitone instead,
+// and climbs: an Em7 over the bass's G is a G with its sixth, the step between F and A.
+// The pad's lowest note stays where it was while the others go
+pad 33: 0 Fmaj7 E3 A3 C4
+pad 34: 0 Em7 E3 G3 B3
+pad 35: 0 Am7 E3 G3 C4
+pad 36 = 35
+pad 37: 0 Dm7 F3 A3 C4
+pad 38: 0 Em7 E3 G3 B3
+pad 39 = 33
+// the last step up goes by the semitone, the loop's own way back to its first chord
+pad 40: 0 Em7 E3 G3 B3 D4 | 12 E7 E3 G#3 B3 D4
+
+pad 41-54 = 9
 pad 55-60 = 51
 
 hat 9: 0 2 4 6 8 10 12 14
-hat 10-56 = 9
-snare 9: 4 12
-snare 10-56 = 9
-kick 9: 0 9 10
-kick 10-56 = 9
+hat 10-31 = 9
+hat 32: 0 2 4 6 8 12
+hat 33: 0 4 8 12
+hat 34: 4 12
+hat 39: 4 12
+hat 40: 0 4 8 12
 
-// ---- lead
+hat 41-55 = 9
+hat 56: 0 2 4
+
+snare 9: 4 12
+snare 10-31 = 9
+snare 32: 4
+snare 41-56 = 9
+kick 9: 0 9 10
+kick 10-32 = 9
+// the kick keeps the time, low and even
+kick 33: 0 8
+kick 34-40 = 33
+
+kick 41-55 = 9
+kick 56: 0 10
+
 lead 17: 8-:3 A5 | 11+:7 G#5
 lead 18: 2:4 F#5 | 6-:4 D#5 | 10:6 C#5
 lead 19: 0-:6 C#5 | 6:4 D#5 | 10-:9 B4
@@ -44,24 +76,23 @@ lead 27: 0-:6 C#5 | 6:4 D#5 | 10-:9 B4
 lead 30: 10:6 C#5
 lead 31: 0-:6 C#5 | 6-:9 G#4
 
-lead 33: 8:3 A5 | 11+:5 G#5
-lead 34: 0:4 G#5 | 4:6 F#5 | 10-:6 C#5
-lead 35: 0-:6 C#5 | 6:4 D#5 | 10-:9 B4
-lead 37: 0:4 F#5 | 4-:6 C#5 | 10:6 B4
-lead 38: 0:4 D#5 | 4-:6 C#5 | 10:6 F#5
-lead 39: 0+:6 A5 | 6-:4 F#5 | 10:9 G#5
-
-lead 41: 8:3 C#6 | 11+:5 B5
-lead 42: 0:4 B5 | 4:6 F#5 | 10-:6 C#5
+// home: the first tune, but its second note has learned to stay too long and fall late,
+// and the end of it goes up and waits
+lead 41: 8:3 A5 | 11+:9 G#5
+lead 42: 4:6 F#5 | 10-:6 C#5
 lead 43: 0-:6 C#5 | 6:4 D#5 | 10:6 G#5
 lead 44: 0-:6 G#5
+// the song's highest place, once home has settled
 lead 45: 8:3 C#6 | 11+:7 B5
 lead 46: 2:4 G#5 | 6-:4 F#5 | 10:6 C#5
 lead 47: 0-:6 C#5 | 6:4 B4 | 10-:9 G#4
 
-lead 49: 0:4 F#5 | 4-:6 C#5 | 10:6 B4
-lead 50: 0:4 D#5 | 4-:6 C#5 | 10:6 F#5
-lead 51: 0:4 F#5 | 4-:4 C#5 | 8-:2 A4 | 10-:9 G#4
+// the second tune, kept for here: a dip and a step back up, a climb, and the dip again from the top;
+// here too each bar's last note is early for its chord
+lead 49: 0:6 F#5 | 6-:4 C#5 | 10-:6 D#5
+lead 50: 0-:6 D#5 | 6:9 F#5
+lead 51: 0+:6 A5 | 6-:4 F#5 | 10:9 G#5
+
 lead 53: 8-:3 A5 | 11+:7 G#5
 lead 54: 2:4 F#5 | 6-:4 D#5 | 10:6 C#5
 lead 55: 0-:6 C#5 | 6:4 D#5 | 10-:9 B4
@@ -69,7 +100,6 @@ lead 57: 8-:3 A5 | 11:7 G#5
 lead 58: 2-:4 F#5 | 6-:4 D#5 | 10:6 C#5
 lead 59: 0-:6 C#5 | 6:9 D#5
 lead 60: 0:14 E5
-// ---- comp: a climb, short then long: A-B, B-C#, C#-E, E-G#, against the falling chords
 // intro: the roots are the comp's own here, and the tune is hinted an octave down
 comp 1: 0-:7 A2 E3 C#4 | 8--:3 A4 | 11-:7 G#4
 comp 2: 0--:9 G#2 D#3 B3 | 10--:6 C#4
@@ -88,6 +118,7 @@ comp 12: 0-:4 G#3 B3 E4 | 4-:2 E4 | 6:9 G#4
 comp 13: 0:8 C#4 E4 G#4 | 10-:2 A3 | 12-:4 B3
 comp 14: 0:6 B3 D#4 F#4 | 8-:2 B3 | 10:6 C#4
 comp 15: 0:5 A3 C#4 E4 | 6-:2 E4 | 8:7 G#4
+
 comp 16: 0-:7 G#3 B3 E4 G#4 | 8-:3 F#4 | 11:5 G#4
 
 comp 17: 0:8 C#4 E4 G#4
@@ -107,21 +138,26 @@ comp 28: 0-:6 G#3 B3 E4 | 10-:2 B3 | 12-:4 C#4
 comp 29: 0-:7 E3 C#4 E4 | 8-:3 A4 | 11:7 G#4
 comp 30: 0--:9 G#3 B3 | 2:4 F#4 | 6:4 G#4
 comp 31: 0-:6 A3 C#4 E4
-comp 32: 0--:6 G#3 B3 E4 | 8-:2 B3 | 10-:2 C#4 | 12:4 E4
+comp 32: 0--:6 G#3 B3 E4 | 8-:2 B3 | 10-:2 C#4 | 12:8 E4
 
-comp 33: 0:8 E3 C#4 E4 G#4
-comp 34: 0-:6 B3 D#4 F#4
-comp 35: 0-:5 A3 C#4 E4
-comp 36: 0-:4 G#3 B3 E4 | 4-:2 E4 | 6:6 G#4 | 12-:4 F#4
-// the second tune climbs to G#5 here; in 49-51 it starts the same and goes down to G#4
-comp 37: 0:8 C#4 E4 | 12-:4 B3
-comp 38: 0-:8 B3 D#4 F#4
-comp 39: 0-:8 A3 C#4 E4
-comp 40: 0-:5 G#3 B3 E4 | 6-:2 E4 | 8:8 G#4
+// the turn: the keys sing in long notes, open fifths under them. The chord is there
+// a beat before the tune is, and the bar's last note hangs over into the next
+comp 33: 0--:14 F2 C3 | 4:6 E4 | 10-:2 G4 | 12:8 A4
+comp 34: 0--:14 G2 D3 | 4:8 G4 | 12-:8 D4
+comp 35: 0--:14 A2 E3 | 4:6 C4 | 10--:2 D4 | 12-:8 E4
+comp 36: 0--:14 A2 E3 | 4-:6 D4 | 10-:8 A3
+comp 37: 0--:14 A2 F3 | 4:6 D4 | 10:10 A4
+comp 38: 0--:14 E2 B2 G3 | 4:8 G4 | 12-:8 E4
+comp 39: 0--:14 F2 C3 A3 | 4-:8 C4 | 12:8 D4
+// one breath, then a note both chords hold, early for once: it is kept, and home comes in under it
+comp 40: 0--:12 G2 D3 B3 | 10:14 E4
 
-comp 41: 0:8 E3 C#4 E4 G#4
-comp 42: 0-:6 B3 D#4 F#4 | 12--:4 F#4
-comp 43: 0-:5 A3 C#4 E4
+// the lead has the homecoming to itself; then the fall of the turn's tune goes on under it,
+// in the home key and in time with the chords
+comp 41: 0-:8 E3 A3 C#4
+comp 42: 0-:8 B3 D#4 G#4 | 8-:7 D#4
+
+comp 43: 0-:8 A3 C#4
 comp 44: 0-:4 G#3 B3 E4 | 6-:2 G#4 | 8-:2 F#4 | 10-:6 E4
 comp 45: 0:8 E3 B3 C#4 E4
 comp 46: 0-:6 B3 D#4 F#4 | 12--:4 C#4
@@ -132,16 +168,17 @@ comp 49: 0:8 C#4 E4 | 12-:2 A3 | 14-:2 B3
 comp 50: 0-:8 B3 D#4 F#4 | 12-:2 B3 | 14-:2 C#4
 comp 51: 0-:8 A3 C#4 E4 | 12-:2 C#4 | 14-:2 E4
 comp 52: 0-:5 G#3 B3 E4 | 6-:2 E4 | 8:8 G#4
-comp 53: 0:8 C#4 E4 G#4
-comp 54: 0-:6 B3 D#4 F#4 | 12--:4 F#4
-comp 55: 0-:5 A3 C#4 E4
+// the two tunes once more, the keys' whole this time: they reach their top note first,
+// and the lead takes it from them an octave up
+comp 53: 0-:8 A3 C#4 E4 | 4:4 A4
+comp 54: 0-:8 B3 D#4 G#4 | 8-:7 D#4
+comp 55: 0-:9 A3 C#4
 comp 56: 0-:5 G#3 B3 E4 | 6-:2 B3 | 8--:7 C#4
 
 comp 57: 0-:9 A2 E3 C#4
 comp 58: 0--:9 G#2 D#3 B3
 comp 59: 0--:9 F#2 C#3 A3 | 12--:4 B3
 comp 60: 0-:15 E2 B2 G#3 B3 | 4--:2 E4 | 6--:9 G#4
-// ---- bass
 bass 9: 0 A1 | 10- A1
 bass 10: 0 G#1 | 10- D#2
 bass 11: 0 F#1 | 10- C#2
@@ -167,16 +204,17 @@ bass 28: 0- E1 | 10- B1
 bass 29: 0- A1
 bass 30: 0- G#1
 bass 31: 0- F#1 | 10- C#2
-bass 32: 0- E1 | 10- F#1 | 14 G#1
+// it stays on its low note where it used to lead home, and the next is a semitone up
+bass 32: 0-:16 E1
 
-bass 33: 0 A1
-bass 34: 0 G#1 | 10- D#2
-bass 35: 0 F#1 | 10- C#2
-bass 36: 0 E1 | 10- B1 | 14- G#1
-bass 37: 0 A1 | 10- C#2
-bass 38: 0 G#1 | 10- D#2
-bass 39: 0 F#1 | 10- C#2
-bass 40: 0 E1 | 10- F#1 | 14- G#1
+bass 33: 0-:15 F1
+bass 34: 0-:15 G1
+bass 35: 0-:15 A1
+bass 36: 0-:15 A1
+bass 37: 0-:15 D2
+bass 38: 0-:15 E1
+bass 39: 0-:15 F1
+bass 40: 0-:12 G1 | 12-:4 G#1
 
 bass 41: 0 A1
 bass 42: 0 G#1 | 10- D#2

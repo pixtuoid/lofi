@@ -8,7 +8,7 @@ use std::fmt;
 use crate::compose::{
     BassChances, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
     HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
-    PHRASE_BARS, PartSwing, Playing, Spread, Swing, Writing,
+    PHRASE_BARS, Playing, Spread, Writing,
 };
 use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
@@ -79,10 +79,6 @@ const COMP: Recipe = Recipe {
     },
 };
 
-/// The median of hiphop's tracks' comps, apart from the drums', since over those
-/// tracks the two show no link, and sleep's are too few to tell (LOFI-BIBLE §2).
-const HANDS_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
-
 /// Hiphop's comps' velocities, which the guitar's string and cabinet and the
 /// piano's hammer were fitted at.
 const HIPHOP_COMP: Spread = Spread {
@@ -143,9 +139,8 @@ pub(crate) static HIPHOP: Style = Style {
             velocity: HIPHOP_COMP,
             dur: None,
         }],
-        hands_swing: HANDS_SWING,
         drums: DrumPart {
-            kick_swing: PartSwing::Songs,
+            kick_swings: true,
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
@@ -184,7 +179,8 @@ pub(crate) static HIPHOP: Style = Style {
         // each span ends where our kit, read as its playlist's tracks are,
         // reads their P25 and P75 (the PR that set the spans holds the
         // measures), but for the hats' band, whose highest draw keeps its
-        // center under the drums' low-pass (`a_hat_sounds_under_the_drums_chain`)
+        // center under the drums' low-pass, as
+        // `a_hat_sounds_under_the_drums_chain` holds the written songs'
         kit: Kit {
             kick_fall: Spread::between(1.06, 1.43),
             snare_fall: Spread::between(0.63, 1.34),
@@ -230,6 +226,9 @@ pub(crate) static HIPHOP: Style = Style {
                 into_tape: 0.1376,
                 out: 0.7424,
             },
+            // at Moderate by the owner's ear: louder, it fills the gaps the
+            // beat leaves; Busy keeps sleep's ratio to it, which is opinion
+            tier_gains: [0.75, 0.225, 0.20],
         },
         chord: ChordTone {
             ring_s: 0.9,
@@ -254,7 +253,7 @@ pub(crate) static HIPHOP: Style = Style {
             drive: 2.2,
             gains: Gains {
                 into_tape: 0.5398,
-                out: 0.9418,
+                out: 1.3303,
             },
         },
         pop_peak_db: -41.5,
@@ -302,9 +301,8 @@ pub(crate) static SLEEP: Style = Style {
             1,
         )],
         written_comp: &[],
-        hands_swing: HANDS_SWING,
         drums: DrumPart {
-            kick_swing: PartSwing::Own(Swing::Straight),
+            kick_swings: false,
             // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
             downbeat_gain: 0.5,
             kick_gain: 0.38,
@@ -372,6 +370,9 @@ pub(crate) static SLEEP: Style = Style {
                 into_tape: 0.1639,
                 out: 0.4942,
             },
+            // the fall from Empty is set on hiphop's playlist and not read on
+            // sleep's: what holds the pad to sleep's is `gains.out`
+            tier_gains: [0.75, 0.45, 0.40],
         },
         chord: ChordTone {
             ring_s: 1.2,

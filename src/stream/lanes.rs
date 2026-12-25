@@ -637,7 +637,9 @@ mod tests {
     use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note, spans_a_form};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::BLOCK;
-    use crate::stream::schedule::{Schedule, UNITY, controls_of, lane_alone, song_form};
+    use crate::stream::schedule::{
+        Schedule, UNITY, controls_of, lane_alone, song_form, song_score,
+    };
     use crate::style::{HIPHOP, Style};
     use crate::synth::{FLUTTER_PEAK, Sound};
 
@@ -1266,8 +1268,10 @@ mod tests {
     /// low end, and the bass owns the sub.
     #[test]
     fn a_songs_lanes_keep_to_their_registers() {
-        for style in crate::style::STYLES {
-            let score = test_score(style);
+        let night = Controls::default().with_daylight(0.0);
+        let scores = crate::style::STYLES.map(test_score).into_iter();
+        for score in scores.chain([song_score(7, 0, night)]) {
+            let style = score.style;
             let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
             let stem = |lane| lane_alone(&score, lane, phrase);
             let [pad, lead] = [Lane::Pad, Lane::Sparkle].map(|lane| centroid_hz(&stem(lane)));
@@ -1394,11 +1398,11 @@ mod tests {
         type Row = (Lane, Option<Instrument>, f64);
         let hiphop: &[Row] = &[
             (Lane::Pad, None, -8.6),
-            (Lane::Drums, None, -9.2),
+            (Lane::Drums, None, -6.2),
             (Lane::Bass, None, -10.2),
             (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
             (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
-            (Lane::Sparkle, Some(Instrument::EpVel), -15.3),
+            (Lane::Sparkle, Some(Instrument::EpVel), -15.8),
             (Lane::Comp, Some(Instrument::EpVel), -14.7),
             (Lane::Comp, Some(Instrument::Guitar), -17.9),
             (Lane::Comp, Some(Instrument::Piano), -17.9),
@@ -1409,7 +1413,7 @@ mod tests {
             (Lane::Drums, None, -7.3),
             (Lane::Bass, None, -10.2),
             (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
-            (Lane::Sparkle, Some(Instrument::EpVel), -16.3),
+            (Lane::Sparkle, Some(Instrument::EpVel), -16.7),
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
         ];
         let mut off = Vec::new();

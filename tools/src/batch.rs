@@ -1,7 +1,7 @@
 //! What both listening tools select and play: a batch's flags, and the list of
-//! takes they name, each the first songs of a seed's run, heard in one of
-//! pixtuoid's office tiers or under a sweep; and a written song's take, which
-//! `lofi_audition` plays.
+//! takes they name, each a song written for a style or the first songs of a
+//! seed's run, heard in one of pixtuoid's office tiers or under a sweep; and the
+//! take of a song in a file, which `lofi_audition` plays.
 
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
@@ -223,7 +223,7 @@ pub struct Batch {
     /// The style each take plays
     #[arg(long, default_value = STYLES[0].0, value_parser = index_in(STYLES.map(|(name, _)| name)))]
     style: usize,
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default in a style with none: {DEFAULT_SEEDS}]"))]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default where seeds pick the takes: {DEFAULT_SEEDS}]"))]
     seeds: Option<u64>,
     /// The first seed, in place of each song written for the style
     #[arg(long, value_name = "SEED")]
@@ -234,10 +234,11 @@ pub struct Batch {
     /// Controls that move as each take plays
     #[arg(long, value_enum, conflicts_with_all = ["style", "tier"])]
     sweep: Option<Sweep>,
-    /// How many songs each take plays [default: the sweep's, or 1]
+    /// How many songs each take plays; more than one plays seeds' runs in place
+    /// of each song written for the style [default: the sweep's, or 1]
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
     songs: Option<u64>,
-    /// A set of takes that picks its own styles, tiers and seeds
+    /// A set of takes that picks its own styles, tiers and songs
     #[arg(
         long = "batch",
         value_name = "BATCH",
@@ -282,7 +283,7 @@ impl Batch {
     /// so more ask for seeds' runs.
     fn over(&self, setting: Setting) -> Vec<Take> {
         let songs = self.songs.unwrap_or(setting.songs());
-        let seeded = self.seeds.is_some() || self.start.is_some() || self.songs.is_some();
+        let seeded = self.seeds.is_some() || self.start.is_some();
         if !seeded
             && songs == 1
             && let Some(written) = setting.written()
@@ -633,7 +634,7 @@ impl Take {
         mut render: impl FnMut(&mut Performance, &mut [Frame]),
     ) -> Vec<Frame> {
         let mut frames = vec![Frame::default(); timeline.songs.iter().map(|&(_, len)| len).sum()];
-        let mut performance = audition::perform(self.run(), self.controls());
+        let mut performance = audition::performance(self.run(), self.controls());
         let mut done = 0;
         for &(at, controls) in &timeline.calls {
             render(&mut performance, &mut frames[done..at]);
@@ -712,15 +713,15 @@ mod tests {
         let batch = Batch::from_flags(&["--tier", "busy", "--songs", "2"]).expect("flags parse");
         let take = batch.written("a-song-2", SONG).expect("a song");
         assert_eq!(take.file_name(None), "gen_hiphop_busy_hiphop_a-song-2.wav");
-        assert_eq!(take.score().bpm(), 90.0);
-        // two bars of four beats at 90, twice
-        let frames = 2.0 * 8.0 * 60.0 / 90.0 * SAMPLE_RATE as f32;
+        assert_eq!(take.score().bpm(), 80.0);
+        // two bars of four beats at 80, twice
+        let frames = 2.0 * 8.0 * 60.0 / 80.0 * SAMPLE_RATE as f32;
         assert!((take.perform().len() as f32 - frames).abs() <= 2.0);
 
         for name in ["7", "7-up", "Song", "a song", "a_song", ""] {
             assert!(batch.written(name, SONG).is_err(), "{name:?} names a take");
         }
-        let faulty = batch.written("a-song", &SONG.replace("tempo 90", "tempo 0"));
+        let faulty = batch.written("a-song", &SONG.replace("tempo 80", "tempo 0"));
         let said = faulty.expect_err("a tempo of 0").to_string();
         assert_eq!(said, "a-song:\nline 3: not over 0: 0");
     }
@@ -803,30 +804,27 @@ mod tests {
         /// Each written style's instruments that fewer of its songs play: whether
         /// a change to one of them alone is better rests on the owner's ear.
         const FEW_SONGS: [(&str, &str); 1] = [("hiphop", "nylon")];
-        /// A part's name, the instrument a score draws for it, and its pool.
+        /// A part's name, the instrument a score plays it on, and each it can be.
         type Part = (
             &'static str,
             fn(&Score) -> &'static str,
             fn(&Score) -> Vec<&'static str>,
         );
         /// The instruments of `part` that fewer than [`JUDGE_MIN_UNTIED`] of
-        /// `takes` play: its pool's too, so one it holds but never draws is short.
-        fn short(takes: &[Take], (_, drawn, pool): Part) -> Vec<&'static str> {
-            let played: Vec<&str> = takes.iter().map(|take| drawn(&take.score())).collect();
-            let all: BTreeSet<&str> = (played.iter().copied())
-                .chain(pool(&takes[0].score()))
-                .collect();
-            (all.into_iter())
+        /// `takes` play: each it can be, so one that none of them plays is short.
+        fn short(takes: &[Take], (_, instrument, playable): Part) -> Vec<&'static str> {
+            let played: Vec<&str> = takes.iter().map(|take| instrument(&take.score())).collect();
+            (playable(&takes[0].score()).into_iter())
                 .filter(|v| played.iter().filter(|&w| w == v).count() < JUDGE_MIN_UNTIED)
                 .collect()
         }
         let parts: [(Part, &[Tier]); 2] = [
             (
-                ("lead", Score::lead_instrument_name, Score::lead_pool_names),
+                ("lead", Score::lead_instrument_name, Score::playable_leads),
                 &[Tier::Empty],
             ),
             (
-                ("comp", Score::comp_instrument_name, Score::comp_pool_names),
+                ("comp", Score::comp_instrument_name, Score::playable_comps),
                 &WORKING_ROOMS,
             ),
         ];
@@ -1052,6 +1050,19 @@ mod tests {
             .map(|take| (seed_of(take), take.songs))
             .collect();
         assert_eq!(played, [(2, 4), (3, 4), (4, 4)]);
+    }
+
+    #[test]
+    fn a_written_styles_takes_are_its_songs_unless_the_flags_ask_for_runs() {
+        let named = |flags: &[&str]| -> Vec<String> {
+            takes(flags).iter().map(|t| t.name().to_owned()).collect()
+        };
+        let songs = library(&takes(&[])[0]).expect("hiphop's songs are written");
+        assert_eq!(named(&[]), songs);
+        assert_eq!(named(&["--songs", "1"]), songs);
+        assert_eq!(named(&["--start", "3", "--seeds", "2"]), ["003", "004"]);
+        assert_eq!(named(&["--songs", "2", "--seeds", "1"]), ["000"]);
+        assert_eq!(named(&["--songs", "2"]).len() as u64, DEFAULT_SEEDS);
     }
 
     /// Every take each sweep renders.

@@ -4,10 +4,10 @@
 
 use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, onset, velocity};
 use super::drums::WOBBLE;
-use super::song::{Way, WrittenSong, WrittenStroke};
+use super::song::{MOST_LEAN, Way, WrittenSong, WrittenStroke};
 use super::{
-    BEATS_PER_BAR, COMP_LAG, Chair, Comp, DrumKind, HAND_ACCENT, HeldChord, Hit, LEAD_LAG, Note,
-    PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Score, Spread, Swing, rolled,
+    BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompPart, DrumKind, HAND_ACCENT, HeldChord, Hit,
+    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -16,12 +16,12 @@ use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 /// over the mix where the lead rests (opinion).
 const ANSWER_SOFTER: f32 = 0.8;
 
-/// A velocity of `spread` by a stroke's `lean`, -2 to 2: evenly from its softest
-/// to its hardest, and `peak` over that.
+/// A velocity of `spread` by a stroke's `lean`: from its middle, evenly down to
+/// its softest, and evenly up to `peak` over its hardest.
 fn leant(spread: Spread, peak: f32, lean: i8) -> f32 {
     let reach = spread.span / 2.0;
     let reach = if lean > 0 { reach + peak } else { reach };
-    spread.base + spread.span / 2.0 + reach * f32::from(lean) / 2.0
+    spread.base + spread.span / 2.0 + reach * f32::from(lean) / f32::from(MOST_LEAN)
 }
 
 /// The share of a strum's period between one string and the next: "2.2% of
@@ -51,6 +51,34 @@ fn strum(at: f32, strings: &[u8], way: Way, vel: f32, beat_s: f32) -> Vec<Note> 
     }
 }
 
+/// A chord's roll from one voice to the next, in seconds, and a rolled voice's
+/// softer velocity.
+const ROLL: Spread = Spread {
+    base: 0.012,
+    span: 0.008,
+};
+const ROLLED_SOFTER: f32 = 0.9;
+
+/// `keys`, low to high, struck from `at`, their holds yet to be set: each
+/// [`ROLL`] after the one under it, and softer than the lowest, as a hand rolls a
+/// chord a sequencer stamps.
+fn rolled(rng: &mut NoiseStream, at: f32, keys: &[u8], vel: f32) -> Vec<Note> {
+    let mut at = at;
+    (keys.iter().enumerate())
+        .map(|(k, &midi)| {
+            if k > 0 {
+                at = ROLL.after(at, rng);
+            }
+            Note {
+                at,
+                midi,
+                vel: if k > 0 { vel * ROLLED_SOFTER } else { vel },
+                dur: 0.0,
+            }
+        })
+        .collect()
+}
+
 /// What strikes a stroke. Each 16th a hand strikes draws from a stream of its
 /// own, so strokes written on one land together, and a writer who mends one
 /// redraws no other's. These keys never change: a song is judged as they strike
@@ -77,10 +105,31 @@ impl Hand {
     }
 }
 
+impl CompPart {
+    /// How far past its 16th `midi`, a note of a comp's `stroke`, may start, as
+    /// [`WrittenSong::comp`] strikes it.
+    pub(super) fn late_s(self, stroke: &WrittenStroke, midi: u8, beat_s: f32) -> Spread {
+        let gap = match stroke.way {
+            Some(_) => Spread::only(STRING_GAP * beat_s),
+            None if self.instrument.strums() => Spread::only(0.0),
+            None => ROLL,
+        };
+        let struck_before = |&&other: &&u8| match stroke.way {
+            Some(Way::Up) => other > midi,
+            Some(Way::Down) | None => other < midi,
+        };
+        let gaps = stroke.notes.iter().filter(struck_before).count() as f32;
+        Spread {
+            base: SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.base + gaps * gap.base,
+            span: COMP_LAG.span + gaps * gap.span,
+        }
+    }
+}
+
 impl WrittenSong {
     /// The song struck, as unevenly as `seed` draws.
     pub(crate) fn strike(&self, seed: u64) -> Score {
-        let beat_s = 60.0 / self.bpm;
+        let beat_s = self.beat_s();
         let drums = self.drums(seed, beat_s);
         Score {
             style: self.style,
@@ -108,17 +157,12 @@ impl WrittenSong {
             .collect()
     }
 
-    /// The lead's and the comps' swing.
-    fn hands_swing(&self) -> Swing {
-        self.style.playing.hands_swing.within(self.touch.swing)
-    }
-
     fn lead(&self, seed: u64, beat_s: f32) -> Vec<Note> {
         let lead = &self.style.playing.lead;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let sung = |stroke: &WrittenStroke| {
             let rng = &mut Hand::Lead.stream(seed, stroke.step);
-            let at = LEAD_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
+            let at = LEAD_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
             let vel = leant(lead.velocity, PEAK_ACCENT, stroke.lean) * HAND_ACCENT.draw(rng);
             let dur = (stroke.held).map_or(lead.dur, |held| held as f32 * sixteenth);
             let notes = stroke.notes.clone().into_iter();
@@ -141,7 +185,7 @@ impl WrittenSong {
             let mut holds: Vec<Option<f32>> = Vec::new();
             for stroke in strokes.iter().filter(|s| chord.steps.contains(&s.step)) {
                 let rng = &mut hand.stream(seed, stroke.step);
-                let at = COMP_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
+                let at = COMP_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
                 let first = stroke.step == chord.steps.start;
                 let softer = if first { 1.0 } else { ANSWER_SOFTER };
                 let vel = leant(part.velocity, 0.0, stroke.lean) * softer;
@@ -157,7 +201,7 @@ impl WrittenSong {
                             dur: 0.0,
                         })
                         .collect(),
-                    None => rolled(rng, at, &stroke.notes, vel, 0.0),
+                    None => rolled(rng, at, &stroke.notes, vel),
                 });
                 let hold = stroke.held.map(|held| held as f32 * sixteenth);
                 holds.resize(notes.len(), hold);
@@ -223,7 +267,7 @@ impl WrittenSong {
 mod tests {
     use super::super::drums::kicks_by_step;
     use super::super::song::tests::{SONG, read, with_bars};
-    use super::super::{ROLL, ROLLED_SOFTER, assert_golden, held_until_restruck};
+    use super::super::{assert_golden, held_until_restruck};
     use super::*;
     use crate::compose::tests::words;
 
@@ -259,12 +303,12 @@ mod tests {
     }
 
     #[test]
-    fn a_lead_note_lands_behind_the_hands_swing() {
+    fn a_lead_note_lands_behind_the_comps_swing() {
         for seed in SEEDS {
             let (song, score, sixteenth) = played(seed);
             assert_eq!(score.sparkle.len(), song.lead.len());
             for (stroke, note) in song.lead.iter().zip(&score.sparkle) {
-                let on = song.hands_swing().at(stroke.step, score.beat_s());
+                let on = SWING_COMP.at(stroke.step, score.beat_s());
                 assert!(lags(note.at, on, LEAD_LAG), "{stroke:?}: {note:?}");
                 assert_eq!([note.midi], stroke.notes[..]);
                 let held = stroke.held.map(|held| held as f32 * sixteenth);
@@ -350,8 +394,6 @@ mod tests {
         assert!(held_until_restruck(&second.notes, 4.0 * half));
     }
 
-    /// An electric piano's notes are held as long as its part's, whose voice
-    /// fades by then.
     #[test]
     fn an_eps_note_is_held_as_its_parts() {
         let text = SONG.replace("comp2 piano", "comp2 ep");

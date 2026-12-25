@@ -1,6 +1,6 @@
 //! What `Performance::render` costs, for CodSpeed to compare a PR with main:
 //! the openings of a few songs of each style, at full intensity, so every lane
-//! plays, on every instrument its style draws from.
+//! plays, on every instrument its style has.
 //! `lofi_bench` holds the gates on real time.
 #![expect(
     missing_docs,
@@ -11,14 +11,19 @@ use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use pixtuoid_lofi::audition::{Lane, Run, STYLES, Score, Stems};
-use pixtuoid_lofi::audition::{perform, song_score, written_songs};
+use pixtuoid_lofi::audition::{performance, song_score, written_songs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame};
 
 /// The written songs played, picked so that their openings leave nothing
 /// [`unheard`]. By name, since a song that joined the library would move the
 /// one a seed plays, and CodSpeed would compare two songs.
-const SONGS: [&str; 3] = ["got-here-first", "lamp-between-rooms", "same-page-again"];
+const SONGS: [&str; 4] = [
+    "got-here-first",
+    "lamp-between-rooms",
+    "same-page-again",
+    "slack-ferry-rope",
+];
 
 /// The seeds whose first songs are played in a style with none written, picked
 /// likewise.
@@ -51,7 +56,7 @@ fn render(c: &mut Criterion) {
                     assert!(unheard.is_empty(), "{style} goes unmeasured on {unheard:?}");
                 }
                 b.iter_batched_ref(
-                    || (perform(run.clone(), controls), silence()),
+                    || (performance(run.clone(), controls), silence()),
                     |(music, buf)| {
                         for _ in 0..CHUNKS {
                             music.render(buf);
@@ -78,10 +83,10 @@ fn runs(controls: Controls) -> Vec<(String, Run)> {
 }
 
 /// What sounds in none of the openings of `runs`: a lane, or an instrument its
-/// lane could have drawn.
+/// lane can play.
 fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
     let opening = |(_, run): &(String, Run)| {
-        let (mut music, mut stems) = (perform(run.clone(), controls), Stems::default());
+        let (mut music, mut stems) = (performance(run.clone(), controls), Stems::default());
         let mut buf = silence();
         for _ in 0..CHUNKS {
             stems.render(&mut music, &mut buf);
@@ -99,10 +104,10 @@ fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
     let lanes = (Lane::ALL.into_iter())
         .filter(|&lane| heard(lane).is_empty())
         .map(|lane| format!("{lane:?}"));
-    let missing = |lane, drawn: fn(&Score) -> &'static str, pool: Vec<&'static str>| {
-        let drawn: Vec<&str> = heard(lane).into_iter().map(drawn).collect();
-        (pool.into_iter())
-            .filter(move |name| !drawn.contains(name))
+    let missing = |lane, instrument: fn(&Score) -> &'static str, playable: Vec<&'static str>| {
+        let played: Vec<&str> = heard(lane).into_iter().map(instrument).collect();
+        (playable.into_iter())
+            .filter(move |name| !played.contains(name))
             .map(move |name| format!("{lane:?} on {name}"))
     };
     let (score, _) = &openings[0];
@@ -110,12 +115,12 @@ fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
         .chain(missing(
             Lane::Sparkle,
             Score::lead_instrument_name,
-            score.lead_pool_names(),
+            score.playable_leads(),
         ))
         .chain(missing(
             Lane::Comp,
             Score::comp_instrument_name,
-            score.comp_pool_names(),
+            score.playable_comps(),
         ))
         .collect()
 }
