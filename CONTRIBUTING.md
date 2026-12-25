@@ -70,7 +70,13 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
 
    The tune plays where its song brings it in, which can be about a minute from the start, so a silent start doesn't mean your instrument is broken.
 
-5. **Set how loud it is.** Pick a song whose `lead` is your instrument, and play it from `before` beside the same one from `after`. The tune should sit as well in the mix as it did. If it's too loud or too soft, multiply every number your function returns by a constant of its own, as `PIANO_LEVEL` does for the piano, then save the songs again with step 4's first command and listen again. Nothing else evens it out. If you aren't sure, leave it as it is and tell us.
+5. **Set how loud it is.** A style's songs play the tune equally hard on any instrument, so each one has to sound as loud as the others. This test plays one note on each of them, and fails if one is louder or softer:
+
+   ```sh
+   cargo test a_voice_sounds_its_note_at_its_level
+   ```
+
+   If it says that yours is apart from the others, multiply every number your function returns by a constant of its own, as `PLUCK_LEVEL` does for the pluck, and run it again until it doesn't. Then save the songs again with step 4's first command, and listen to one whose `lead` is your instrument. If the tune still sounds too loud or too soft beside the rest of the song, tell us.
 6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do. One is `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. The other is `the_judge_batch_gives_every_instrument_its_floor`, because few songs play yours yet.
 
 ### If it plays the chords
@@ -79,7 +85,7 @@ The chords play under the tune for most of a song, and often pass from one instr
 
 - In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompPart`: the instrument, how hard it is played, and how long a note rings. A song names it on the line that says `comp`.
 - In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays the chords alone, on whichever has them.
-- In step 5, the chords should sound as loud as they do on the first instrument in the style's list.
+- In step 5, the test doesn't compare the chords' instruments, because each plays a part of its own. Play a song that has yours from `before` beside the same one from `after` instead: its chords should sound as loud as they do on the first instrument in the style's list.
 
 ## Send it to us
 

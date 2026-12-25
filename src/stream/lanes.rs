@@ -1360,9 +1360,10 @@ mod tests {
 
     /// How loud each voice sounds one note through its lane's chain: what a mix
     /// is balanced on, so a voice retuned at its lane's old gains moves the
-    /// mix, and a part rewritten doesn't. A row holds its own voice alone: over
-    /// the 400 ms it is read, two voices rank otherwise than a model of the ear
-    /// ranks them (#242 holds both readings).
+    /// mix, and a part rewritten doesn't. A row holds its own voice alone, but
+    /// the voices a style's lead is drawn from are held level with each other
+    /// too: its [`LeadStyle`](crate::compose::LeadStyle) strikes them all at
+    /// one velocity.
     #[test]
     fn a_voice_sounds_its_note_at_its_level() {
         use crate::audition::loudest_lufs;
@@ -1396,8 +1397,8 @@ mod tests {
             (Lane::Pad, None, -8.6),
             (Lane::Drums, None, -6.2),
             (Lane::Bass, None, -10.2),
-            (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
-            (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
+            (Lane::Sparkle, Some(Instrument::Pluck), -16.1),
+            (Lane::Sparkle, Some(Instrument::Kalimba), -15.9),
             (Lane::Sparkle, Some(Instrument::EpVel), -15.8),
             (Lane::Comp, Some(Instrument::EpVel), -14.7),
             (Lane::Comp, Some(Instrument::Guitar), -17.9),
@@ -1408,13 +1409,14 @@ mod tests {
             (Lane::Pad, None, -11.2),
             (Lane::Drums, None, -7.3),
             (Lane::Bass, None, -10.2),
-            (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -17.0),
             (Lane::Sparkle, Some(Instrument::EpVel), -16.7),
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
             (Lane::Comp, Some(Instrument::Nylon), -17.6),
         ];
-        let mut off = Vec::new();
+        let (mut off, mut uneven) = (Vec::new(), Vec::new());
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
+            let mut leads = Vec::new();
             let song = song(style);
             let kick = Score {
                 drums: vec![Hit {
@@ -1446,6 +1448,9 @@ mod tests {
             }
             for (lane, instrument, score) in strikes {
                 let got = loudest_lufs(&lane_alone(&score, lane, frames));
+                if let (Lane::Sparkle, Some(lead)) = (lane, instrument) {
+                    leads.push((got, lead));
+                }
                 let row = rows.iter().find(|&&(l, i, _)| (l, i) == (lane, instrument));
                 if row.is_none_or(|&(.., want)| (got - want).abs() > AUDIBLE_STEP_DB) {
                     let instrument = instrument
@@ -1455,7 +1460,16 @@ mod tests {
                     ));
                 }
             }
+            leads.sort_by(|a, b| a.0.total_cmp(&b.0));
+            if leads[leads.len() - 1].0 - leads[0].0 > AUDIBLE_STEP_DB {
+                uneven.push(format!("{style:?}: {leads:.1?}"));
+            }
         }
+        assert!(
+            uneven.is_empty(),
+            "a lead's voices apart at one velocity: set each new one's level constant in \
+             `synth::voices` until it reads as the others do, in LUFS: {uneven:#?}"
+        );
         assert!(
             off.is_empty(),
             "voices off their level, or without a row: if you meant that, set the rows these lines give: {off:#?}"
