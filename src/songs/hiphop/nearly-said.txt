@@ -27,9 +27,7 @@ pad 8-12 = 2
 pad 13-28 = 5
 pad 29: 0 E E3 G#3 B3 | 8 Amaj7 E3 A3 C#4
 pad 30-31 = 14
-// a last beat outside the key, every voice held or a step away, tips it into the minor
 pad 32: 0 Dmaj7 F#3 A3 C#4 | 12 C#7 E#3 B3 C#4
-// the pad is out of the turn until two of its voices can climb home by semitones
 pad 33: 0 F#m7
 pad 34: 0 C#7
 pad 35: 0 F#m7
@@ -144,9 +142,7 @@ bass 30: 0 D2
 bass 31: 0 E1 | 8:2 A1 | 10 A1
 bass 32: 0 D2 | 8:4 A1 | 12:4 G#1
 
-// ---- the turn. Lead and bass, with a foot on the hat and two soft notes of the piano's: the
-// line starts after the 1 and runs in even eighths, from higher than the song has been, and
-// stops on a note the key doesn't have
+// ---- the turn
 lead 33: 2:2 C#6 | 4-:2 A5 | 6:2 G#5 | 8:4 F#5 | 12-:2 G#5 | 14:2 A5
 lead 34: 0:2 B5 | 2:2 A5 | 4-:2 G#5 | 6-:2 F#5 | 8:6 E#5
 lead 35: 2:2 A5 | 4:2 F#5 | 6-:2 E5 | 8-:5 C#5 | 14-:2 B4
@@ -161,29 +157,24 @@ lead 40: 0:8 D5 | 8-:4 C#5 | 12-:3 A4
 comp 33: 0-:16 A3 C#4
 comp 34: 0-:16 G#3 B3
 comp 35: 0-:16 A3 C#4
-// while the lead breathes, the piano takes the running line over from the bass
 comp 36: 0-:8 A3 D4 | 8:2 F#4 | 10-:2 D4 | 12-:2 C#4 | 14-:2 B3
 comp 37: 0-:8 A3 | 2-:2 A4 | 4:2 F#4 | 6-:2 E4 | 8-:4 C#4 | 12-:2 E4 | 14:2 F#4
 comp 38: 0:2 G#4 | 2-:2 F#4 | 4-:2 D4 | 6-:2 C#4 | 8:6 B3 E#4
 comp 39: 2-:2 F#4 | 4-:6 C#4 | 10-:2 B3 | 12:4 A#3
-// its old word again, its F# a step under the note the lead is coming down to
 comp 40: 0- F#3 A3 | 6-:1 B3 | 7:3 C#4 | 10-:1 E4 | 11:5 F#4
 
-// the bass walks on every beat: the time is its own while kick and snare are out
+// the bass keeps the time while kick and snare are out
 bass 33: 0:4 F#1 | 4:4 A1 | 8:4 C#2 | 12:4 D2
 bass 34: 0:4 C#2 | 4:4 B1 | 8:4 G#1 | 12:4 E#1
 bass 35: 0:4 F#1 | 4:4 C#2 | 8:4 E2 | 12:4 C#2
-// under the lead's held note the bass starts the running line, and the piano goes on with it
 bass 36: 0:4 B1 | 4:2 D2 | 6:2 C#2 | 8:4 B1 | 12:4 C#2
 
 bass 37: 0:4 F#1 | 4:4 A1 | 8:4 C#2 | 12:2 E2 | 14:2 D2
 bass 38: 0:4 C#2 | 4:4 B1 | 8:4 G#1 | 12:4 E#1
-// one climb, hardly a step left out, to the root home opens on
 bass 39: 0:4 F#1 | 4:4 G#1 | 8:4 A1 | 12:4 A#1
 bass 40: 0:4 B1 | 4:4 C#2 | 8:4 D2 | 12:4 D#2
 
-// ---- home. The lead comes down onto its G#, and from there the long note climbs; at the
-// top it says the piano's word, and then the turn's line, in the major
+// ---- home
 lead 41: 0+:9 G#4 | 10:1 C#5 | 11-:5 B4
 lead 43: 0:9 B4 | 10:1 E5 | 11-:8 C#5
 lead 44: 10-:1 B4 | 11:4 C#5
@@ -191,9 +182,7 @@ lead 45: 0+:5 E5 | 6:1 G#5 | 7:2 F#5 | 10:1 B5 | 11+:7 C#6
 lead 46: 2:2 A5 | 4-:2 G#5 | 6:2 F#5 | 8:4 E5 | 12-:2 C#5 | 14-:2 B4
 lead 47: 0:9 G#4 | 10-:2 B4 | 12:8 A4
 
-// the piano says the flick with the lead, a third under it, and is on its G# at last
 comp 41: 0:8 E3 B3 E4 | 8-:8 E3 C#4 | 10-:1 A4 | 11:5 G#4
-// where it used to stop short, the piano now answers with the line from the turn
 comp 42: 0-:8 F#3 A3 | 2:2 A4 | 4:2 F#4 | 6-:2 E4 | 8:6 C#4
 
 comp 43: 0:8 E3 B3 G#4 | 8- C#4 G#4
@@ -225,7 +214,6 @@ comp 50: 0- D3 A3 | 6-:1 B3 | 7:3 C#4 | 10:6 F#4
 comp 51: 0- E2 B2 | 4- G#3 E4 | 8- A2 E3 C#4
 comp 52: 0- D3 A3 | 10-:1 B3 | 11:3 C#4 | 14-:2 E4
 comp 53: 0- E2 B2 E4 | 8- A2 E3 | 10-:1 C#4 | 11-:5 B3
-// a piece of the turn's line comes to rest where the piano used to stop
 comp 54: 0-:8 D3 A3 | 4-:2 A4 | 6--:2 G#4 | 8-:8 F#4
 
 comp 55: 0- E2 B2 E4 | 8- A2 E3 C#4

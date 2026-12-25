@@ -31,7 +31,6 @@ pad 47: 0 Bbm Db3 F3 Bb3 Db4
 pad 48: 0 C7 C3 E3 Bb3 C4
 
 pad 49 = 1
-// the turn's D flat stays in the loop once, over the G the bass always had there
 pad 50: 0 Am7 C3 G3 A3 C4 | 8 Bbm Db3 F3 Bb3 Db4
 
 pad 51-64 = 3
@@ -171,11 +170,9 @@ bass 36: 0 C2 | 8 D2 | 14:2 C2
 bass 37: 0:5 F2 | 6:4 C2 | 10:4 A1 | 14:2 G1
 bass 38: 0 A1 | 8 G1
 bass 39: 0:9 F1 | 14:2 Bb1
-// it stays on the D, for the guitar to go on from the D flat
 bass 40: 0 C2 | 8:8 D2
 
-// ---- the turn: a second tune, long and then short and always after the chord. It opens on the
-// first one's last two notes (C A), high and darkened, and closes on that one's figure, slowly
+// ---- the turn: a second tune
 lead 41: 4:8 C6 | 12-:4 Ab5
 lead 42: 4:8 Bb5 | 12-:4 G5
 lead 43: 4:8 Ab5 | 12:4 Bb5
@@ -185,12 +182,11 @@ lead 46: 4-:4 Ab5 | 8:4 Bb5 | 12:4 C6
 lead 47: 4:8 Bb5 | 12-:4 G5
 lead 48: 4-:9 E5
 
-// the guitar keeps the time: a low note rocks with its tenth, and both walk down
+// the guitar keeps the time
 comp 41: 0:6 Db3 | 2-:4 F4 | 6-:2 C4 | 8:6 Ab3 | 10-:4 F4 | 14-:2 C4
 comp 42: 0:6 C3 | 2-:4 Eb4 | 6-:2 C4 | 8:6 Ab3 | 10-:4 Eb4 | 14-:2 C4
 comp 43: 0:6 Bb2 | 2-:4 Db4 | 6-:2 Ab3 | 8:6 F3 | 10-:4 Db4 | 14-:2 Ab3
 comp 44: 0:6 Ab2 | 2-:4 C4 | 6-:4 F3 | 10-:2 C4 | 12:2 Db4 | 14:2 Eb4
-// with the pad back it takes the two at once, and goes up under the tune's walk
 comp 45: 0:6 Db3 F4 | 6-:2 C4 | 8:6 Ab3 | 10-:4 F4 | 14-:2 C4
 comp 46: 0:6 C3 Eb4 | 6-:2 C4 | 8:4 Ab3 | 10-:2 C4 | 12-:4 Eb4
 
@@ -200,9 +196,7 @@ comp 48: 0:6 C3 | 2-:4 E4 | 6-:2 Bb3 | 8:6 G3 | 10-:4 E4 | 14-:2 Bb3
 bass 47: 0-:12 G1
 bass 48: 0-:9 C2 | 10-:5 C2
 
-// ---- home: the figure with its chord for once. It falls through the turn's D flat and stops
-// a step short, on B flat; the slow tune brings the A, natural now; then the
-// opening's climb finds the figure, and it goes up a step where it used to fall
+// ---- home
 lead 49: 0:2 F5 | 2+:6 G5 | 8:6 D5
 lead 50: 2-:5 D5 | 8:2 Db5 | 10-:2 C5 | 12:4 Bb4
 lead 51: 4-:8 C6 | 12-:6 A5
@@ -230,7 +224,7 @@ bass 54: 0 A1 | 8 G1
 bass 55: 0:9 F1 | 14:2 Bb1
 bass 56: 0 C2 | 8 D2
 
-// ---- the outro: the figure as it was, early; and the last note on the one
+// ---- the outro
 lead 57: 10-:2 F5 | 12:6 G5
 lead 58: 2-:9 D5
 lead 61: 10-:2 D5 | 12:6 E5
