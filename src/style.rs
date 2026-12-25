@@ -135,8 +135,8 @@ const HIPHOP_COMP: Spread = Spread {
 };
 
 /// `--` is a ghost note: a third of hiphop's snare is inside LOFI-BIBLE §2's 25
-/// to 50% of full velocity. What `++` is worth, and that sleep's softer snare
-/// takes the same share, are opinion.
+/// to 50% of full velocity. That its other drums and sleep's softer kit take the
+/// same share, and what `++` is worth, are opinion.
 const MARK_GAINS: [f32; 2] = [1.0 / 3.0, 1.2];
 
 pub(crate) static HIPHOP: Style = Style {
