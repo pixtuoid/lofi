@@ -542,6 +542,17 @@ mod tests {
         }
     }
 
+    /// A song's file can name any MIDI note, one under every root too: the desk
+    /// says it is out of its register, and must not stop on it.
+    #[test]
+    fn a_chord_judges_a_note_alike_in_every_octave() {
+        let chord = Chord::named(11, "7b9").expect("a chord's name");
+        let judged = |midi| (chord.rubs(midi), chord.adds(midi));
+        for midi in 0..OCTAVE {
+            assert_eq!(judged(midi), judged(midi + 2 * OCTAVE), "{midi}");
+        }
+    }
+
     /// The chart's own pairs: an interval at its floor sounds clear, a
     /// semitone under muddy, and a unison or an octave at any height clear.
     #[test]
