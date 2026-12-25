@@ -1224,7 +1224,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
     (score, harmony)
 }
 
-/// The parts a song's comps draw from `pool`, by weight.
+/// The parts a seed's comps draw from `pool`, by weight.
 fn comp_parts(rng: &mut NoiseStream, pool: &[(CompPart, u32)]) -> [CompPart; Chair::ALL.len()] {
     let (first, u) = (kind(rng.unit(), pool), rng.unit());
     let rest: Vec<(CompPart, u32)> = (pool.iter().copied())
