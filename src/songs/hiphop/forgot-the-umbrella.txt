@@ -1,9 +1,5 @@
-// Idea: a little turn (there and back) drops a third and runs on, one chord
-// too early. Its opposite is the middle: on the minor side, the beat down to a kick
-// and a tick, two slow notes wait for the chord and leap, wider each time. A line walks
-// back down to the note the figure starts on, and home keeps the leap and goes a step
-// higher. At half speed the figure lands with the chord, and in the last bar the little
-// turn alone comes home. The comp answers with that turn upside down.
+// A little figure, there and back, drops a third and runs on, one chord too early. In the
+// B section slow notes wait for the chord.
 
 key Bb major
 tempo 65
@@ -61,24 +57,20 @@ kick 5: 0 10 14
 kick 6-7 = 5
 kick 8: 0 9
 kick 9-28 = 5
-// low and even, so that somebody keeps the time while the rest is slow
 kick 29: 0 8
 kick 30-36 = 29
 
 kick 37-52 = 5
 
-// first statement: the figure falls a fifth at its end; low answer, turn upside down
 lead 9: 13-:1 F5 | 14-:1 Eb5 | 15:1 F5
 lead 10: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6+:2 D5 | 8:10 G4
 lead 11: 13-:1 G4 | 14:1 A4 | 15-:1 G4
 lead 12: 0+:2 Bb4 | 2-:1 A4 | 3:7 F4
-// the same, its last note thrown up instead of down
 lead 13 = 9
 lead 14: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6:2 D5 | 8+:9 G5
 
 lead 15: 8:2 Eb5 | 10-:1 F5 | 11:2 Eb5 | 13-:1 C5 | 14:2 D5
 lead 16: 0+:7 F5
-// something else: long notes, and the way home
 lead 17: 6-:2 D5 | 8+:6 G5 | 14-:2 F5
 lead 18: 0:6 D5 | 6-:2 F5 | 8:6 C5
 lead 19: 8+:2 D5 | 10:1 Eb5 | 11:2 D5 | 13-:1 C5 | 14:2 A4
@@ -88,12 +80,11 @@ lead 21 = 13
 lead 22: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6:2 D5 | 8:2 G4 | 10-:1 A4 | 11:2 C5 | 13:3 D5
 lead 23: 0+:6 Eb5 | 13-:1 G4 | 14:1 A4 | 15-:1 G4
 lead 24 = 12
-// the turn and the long notes in one line, then the figure a step higher
 lead 25 = 21
 lead 26: 0:6 D5 | 6-:2 F5 | 8+:6 A5
 lead 27: 5-:1 G5 | 6-:1 F5 | 7:1 G5 | 8+:2 Eb5 | 10-:1 D5 | 11:2 Bb4 | 13-:1 D5 | 14:2 Eb5
 lead 28: 0-:8 D5
-// the middle
+// B section
 lead 29: 4-:4 D5 | 8:8 Bb5
 lead 30: 4-:4 Bb5 | 8-:6 G5
 lead 31: 4-:4 D5 | 8:8 C6
@@ -118,7 +109,7 @@ lead 49: 10-:2 F5 | 12-:2 Eb5 | 14:2 F5
 lead 50: 0+:4 D5 | 4-:2 C5 | 6:4 A4 | 10-:2 C5 | 12:4 D5
 lead 51: 0:6 G4 | 8+:2 D5 | 10:1 Eb5 | 11:2 D5 | 13-:1 C5 | 14:2 A4
 lead 52 = 20
-// the turn alone, and the turn at home
+// outro
 lead 53 = 45
 lead 54: 0:10 D5
 lead 55: 10-:2 D5 | 12--:2 C5 | 14-:2 D5
@@ -152,7 +143,6 @@ comp 25: 0:6 G3 Bb3 D4 | 6:2 F4 | 8:4 Bb3 G4
 comp 26: 0-:6 F3 A3 C4 | 10:3 A3 D4 F4 | 14:2 D4
 comp 27: 0:5 G3 Bb3 Eb4
 comp 28: 0-:7 F3 Bb3 D4 | 9:3 F3 C4 | 12-:8 D4
-// it comes back after the figure and the beat, so that home still grows
 comp 41: 0:8 G3 D4 F4 | 10-:4 Bb3 D4 G4
 comp 42: 0-:8 A3 C4 F4 | 10-:4 F3 A3 D4
 comp 43 = 11
@@ -172,7 +162,6 @@ comp 54: 0-:8 D3 A3 F4 | 10-:5 A3 C4
 comp 55: 0-:4 C3 G3 Eb4 | 4:2 Bb3 | 6-:2 C4 | 8:2 Bb3
 comp 56: 0-:16 Bb2 F3 D4
 
-// ---- comp, guitar: after its low note, off the beat, out of the tune's way
 comp2 29: 0:6 G2 D3 | 2:4 Bb3 | 6:4 F4 | 10:4 D4 | 14-:2 Bb3
 comp2 30: 0:6 G2 F3 Bb3 | 6:4 D4 | 10:4 F4 | 14-:2 D4
 comp2 31: 0:6 D3 A3 | 2:4 C4 | 6:4 F#4 | 10:4 D4 | 14-:2 C4
@@ -216,7 +205,6 @@ bass 34: 0:12 C2 | 12-:4 E1
 bass 35: 0:16 F1
 bass 36: 0:8 F1 | 8-:8 F2
 bass 37-38 = 5
-// up from F and not from A, which would grind under the tune's long Bb
 bass 39 = 19
 
 bass 40 = 16

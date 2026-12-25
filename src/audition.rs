@@ -57,9 +57,9 @@ pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Faul
 /// of.
 pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<String> {
     let style = song_style(controls);
-    let (writing, seed) = (style.writing()?, song_seed(seed, 0));
+    let (chances, seed) = (style.song_chances()?, song_seed(seed, 0));
     Some(crate::compose::draft::draft(
-        writing,
+        chances,
         &style.playing,
         seed,
         tonic,

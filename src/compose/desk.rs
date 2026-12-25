@@ -635,7 +635,7 @@ mod tests {
     #[test]
     fn a_note_is_heard_as_the_hands_strike_it() {
         // with no length written, a guitar's or a piano's note rings until struck
-        // again or its chord ends, an ep's as its part says, and a bass note until
+        // again or its chord ends, an ep's for its `dur`, and a bass note until
         // the next or its chord's end
         let slow = ("tempo 80", "tempo 70");
         let first = [

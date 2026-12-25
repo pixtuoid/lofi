@@ -303,14 +303,14 @@ impl Groove {
     }
 
     /// The groove over the loop.
-    pub(super) fn lay(&self, rng: &mut NoiseStream, style: &DrumStyle, beat_s: f32) -> Vec<Hit> {
+    pub(super) fn lay(&self, rng: &mut NoiseStream, drums: &DrumStyle, beat_s: f32) -> Vec<Hit> {
         let mut out = Vec::new();
         for bar in 0..GEN_LOOP_BARS {
             let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
             let wobble = WOBBLE.draw(rng);
             for step in 0..SIXTEENTHS_PER_BAR {
                 for kind in self.drums_on(bar, step) {
-                    out.push(style.strike(rng, &self.touch, kind, step, (bar_at, wobble), beat_s));
+                    out.push(drums.strike(rng, &self.touch, kind, step, (bar_at, wobble), beat_s));
                 }
             }
         }
@@ -353,9 +353,11 @@ mod tests {
     /// The groove a draft of `seed` gives its writer in `style`, played, whoever
     /// writes the style's songs.
     fn drums(style: &Style, seed: u64) -> Drums {
-        let writing = style.writing().expect("a seed draws the style's drums");
-        let beat_s = 60.0 / Drawn::of(writing, &style.playing, seed).bpm;
-        let (groove, mut rng) = writing.drums.groove(seed);
+        let chances = style
+            .song_chances()
+            .expect("a seed draws the style's drums");
+        let beat_s = 60.0 / Drawn::of(chances, &style.playing, seed).bpm;
+        let (groove, mut rng) = chances.drums.groove(seed);
         let hits = groove.lay(&mut rng, &style.playing.drums, beat_s);
         Drums { hits, beat_s }
     }
@@ -425,10 +427,10 @@ mod tests {
     /// beside the kick, not with it.
     #[test]
     fn a_kick_is_read_on_the_16th_its_figure_strikes() {
-        for (style, writing) in drawn_styles() {
+        for (style, chances) in drawn_styles() {
             let bpm = style.playing.bpm;
             for seed in 0..SONGS {
-                let (groove, mut rng) = writing.drums.groove(seed);
+                let (groove, mut rng) = chances.drums.groove(seed);
                 let struck: Vec<usize> = (0..GEN_LOOP_BARS * SIXTEENTHS_PER_BAR)
                     .filter(|step| {
                         let bar = step / SIXTEENTHS_PER_BAR;
@@ -697,9 +699,11 @@ mod tests {
                 [80, 0, 6, 6, 1, 0, 13, 1, 5, 0, 44, 2, 1, 5, 8, 8],
             ),
         ] {
-            let writing = style.writing().expect("a seed draws the style's drums");
+            let chances = style
+                .song_chances()
+                .expect("a seed draws the style's drums");
             let grooves: Vec<Groove> = (0..SONGS)
-                .map(|seed| writing.drums.groove(seed).0)
+                .map(|seed| chances.drums.groove(seed).0)
                 .collect();
             for (step, n) in tracks.into_iter().enumerate() {
                 if step == 0 || BACKBEAT.contains(&step) {

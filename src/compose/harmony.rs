@@ -443,9 +443,9 @@ mod tests {
     /// tracks sit in all twelve.
     #[test]
     fn seeds_draw_every_key() {
-        for (style, writing) in drawn_styles() {
+        for (style, chances) in drawn_styles() {
             let keys: BTreeSet<u8> = (0..SWEEP)
-                .map(|seed| Drawn::of(writing, &style.playing, seed).harmony.melody_pcs[0])
+                .map(|seed| Drawn::of(chances, &style.playing, seed).harmony.melody_pcs[0])
                 .collect();
             assert_eq!(keys.len(), usize::from(OCTAVE), "{style:?}");
         }
@@ -508,8 +508,8 @@ mod tests {
     #[test]
     fn seeds_draw_their_styles_shares() {
         const DRAWS: u32 = 8000;
-        for (style, writing) in drawn_styles() {
-            let harmony = &writing.harmony;
+        for (style, chances) in drawn_styles() {
+            let harmony = &chances.harmony;
             let mut rng = NoiseStream::new(1);
             // what a song drew: how often it could, and how often it did
             let mut counts = [

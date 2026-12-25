@@ -188,7 +188,7 @@ impl WrittenSong {
     }
 
     fn comp(&self, seed: u64, chair: Chair, beat_s: f32) -> Vec<Note> {
-        let (style, strokes) = (
+        let (comp_style, strokes) = (
             self.comp_styles[chair as usize],
             &self.comps[chair as usize],
         );
@@ -207,12 +207,12 @@ impl WrittenSong {
                 let at = COMP_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
                 let first = stroke.step == chord.steps.start;
                 let softer = if first { 1.0 } else { ANSWER_SOFTER };
-                let vel = leant(style.velocity, 0.0, stroke.lean) * softer;
+                let vel = leant(comp_style.velocity, 0.0, stroke.lean) * softer;
                 // an uneven hand strikes no harder than its voice was fitted at
-                let vel = (vel * HAND_ACCENT.draw(rng)).min(style.velocity.hi());
+                let vel = (vel * HAND_ACCENT.draw(rng)).min(comp_style.velocity.hi());
                 notes.extend(match stroke.way {
                     Some(way) => strum(at, &stroke.notes, way, vel, beat_s),
-                    None if style.instrument.strums() => (stroke.notes.iter())
+                    None if comp_style.instrument.strums() => (stroke.notes.iter())
                         .map(|&midi| Note {
                             at,
                             midi,
@@ -225,7 +225,7 @@ impl WrittenSong {
                 let hold = stroke.held.map(|held| held as f32 * sixteenth);
                 holds.resize(notes.len(), hold);
             }
-            style.hold(&mut notes, chord.steps.end as f32 * sixteenth);
+            comp_style.hold(&mut notes, chord.steps.end as f32 * sixteenth);
             for (note, hold) in notes.iter_mut().zip(holds) {
                 note.dur = hold.unwrap_or(note.dur);
             }
@@ -380,9 +380,9 @@ mod tests {
         }
     }
 
-    /// A comp has no floor: its answers may fall under its style's softest.
+    /// A comp has no floor: its answers may fall under its velocity's softest.
     #[test]
-    fn a_comp_is_struck_no_harder_than_its_part_and_a_bass_no_softer_either() {
+    fn a_comp_is_struck_no_harder_than_its_velocity_and_a_bass_no_softer_either() {
         let song =
             with_bars("lead 3: 0 C5\ncomp 1: 0++ E3\ncomp2 2: 0 E3\nbass 3: 0++ F#1 | 7-- F#1\n");
         let hardest = [
@@ -419,12 +419,10 @@ mod tests {
     }
 
     #[test]
-    fn an_eps_note_is_held_as_its_parts() {
+    fn an_eps_note_is_held_for_its_dur() {
         let text = SONG.replace("comp2 piano", "comp2 ep");
         let (song, score) = (read(&text), read(&text).strike(0));
-        let dur = song.comp_styles[1]
-            .dur
-            .expect("an ep's part holds its notes");
+        let dur = song.comp_styles[1].dur.expect("an ep holds its notes");
         let open = score.comps[1].notes.iter().filter(|n| n.dur == dur);
         assert!(open.count() > 0);
     }

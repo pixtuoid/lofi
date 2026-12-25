@@ -1634,7 +1634,7 @@ mod tests {
         let mut played = Vec::new();
         for style in crate::style::STYLES {
             let leads = style.playing.lead.instruments.iter().copied();
-            let comps = style.playing.comp.iter().map(|part| part.instrument);
+            let comps = style.playing.comp.iter().map(|comp| comp.instrument);
             for instrument in leads.chain(comps) {
                 if !played.contains(&instrument) {
                     played.push(instrument);

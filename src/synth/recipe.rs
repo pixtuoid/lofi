@@ -210,7 +210,7 @@ mod tests {
                 }
             }
             let comps: Vec<_> = (style.playing.comp.iter())
-                .map(|part| part.instrument)
+                .map(|comp| comp.instrument)
                 .collect();
             for (&first, &second) in comps.iter().zip(comps.iter().cycle().skip(1)) {
                 let mut score = test_score(style);

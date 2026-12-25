@@ -628,11 +628,11 @@ mod tests {
     /// How many seeds the sweeps here take.
     const FORMS: u64 = 512;
 
-    /// Every style's forms, each with what a failure calls it.
+    /// The forms seeds draw, each with what a failure calls it.
     fn forms() -> impl Iterator<Item = (String, Form)> {
-        drawn_styles().flat_map(|(style, writing)| {
+        drawn_styles().flat_map(|(style, chances)| {
             (0..FORMS).map(move |seed| {
-                let form = arrange(seed, &writing.form);
+                let form = arrange(seed, &chances.form);
                 (format!("{style:?} seed {seed}: {form}"), form)
             })
         })
@@ -880,7 +880,7 @@ mod tests {
     #[test]
     fn sleeps_lead_plays_wherever_its_keys_play() {
         for seed in 0..FORMS {
-            let form = arrange(seed, &composer().writing.form);
+            let form = arrange(seed, &composer().song.form);
             for bar in 0..form.bars() {
                 let plays = form.plays(bar);
                 assert_eq!(
@@ -937,8 +937,8 @@ mod tests {
     fn every_seed_arranges_the_form_it_did() {
         let mut words = Vec::new();
         let drawn = (0..64).flat_map(|seed| drawn_styles().map(move |drawn| (seed, drawn)));
-        for (seed, (_, writing)) in drawn {
-            let form = arrange(seed, &writing.form);
+        for (seed, (_, chances)) in drawn {
+            let form = arrange(seed, &chances.form);
             words.extend([form.intro(), form.body(), form.outro()].map(|n| n as u64));
             for p in &form.plays {
                 let bits = Lane::ALL.map(|lane| p.strikes(lane));
