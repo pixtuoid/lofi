@@ -352,9 +352,9 @@ impl WrittenSong {
     }
 
     /// Notes a semitone apart, or that and whole octaves up to `WIDEST_CLASH`,
-    /// that sound together: a writer means each or mends it. Left out are two
-    /// notes one part strikes that every chord they sound over names, and a flat
-    /// ninth over a root that each of those chords adds.
+    /// that sound together: a writer means each or mends it. Left out are those
+    /// each chord they sound over excuses: two of its notes in one part, or a flat
+    /// ninth it adds over its root.
     pub fn clashes(&self) -> Vec<String> {
         let loud = self.in_sixteenths(CLASHES_FOR_S);
         let mut notes = self.heard();
