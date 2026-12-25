@@ -27,7 +27,7 @@ DISSENT = "FAD significantly favours base there, with too few takes past the gua
 # what a judge batch can't hear, so its verdict is silent on it
 UNJUDGED = (
     "The judge hears neither a take's width nor its level, and no take renders a song seam"
-    " or a mid-song daylight or intensity change."
+    " or a mid-song intensity change."
 )
 
 

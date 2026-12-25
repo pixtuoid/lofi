@@ -328,16 +328,15 @@ mod tests {
     fn a_takes_stems_sum_to_its_fold() {
         // f32's rounding, of each stem and of the frame it sums to
         let rounding = 8.0 * f64::from(f32::EPSILON);
-        let busy = Controls::default().with_intensity(1.0);
-        let night = busy.with_daylight(0.0);
+        let night = Controls::default().with_intensity(1.0).with_daylight(0.0);
         let frames = 20 * SAMPLE_RATE as usize;
-        // in two renders, day asked for between them
+        // in two renders, rain asked for between them
         let take = |render: &mut dyn FnMut(&mut Performance, &mut [Frame])| {
             let mut performance = Performance::new(8, night);
             let mut out = vec![Frame::default(); frames];
             let (head, tail) = out.split_at_mut(frames / 2);
             render(&mut performance, head);
-            performance.set_controls(busy);
+            performance.set_controls(night.with_rain(1.0));
             render(&mut performance, tail);
             out
         };
