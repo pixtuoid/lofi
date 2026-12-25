@@ -197,8 +197,8 @@ impl Performance {
         Self::of(seed, controls)
     }
 
-    /// [`new`](Self::new), every song's form unedged, for a test of a mechanism an
-    /// edge or a dip would move.
+    /// [`new`](Self::new), every song's form unedged, for a test of a mechanism a
+    /// fade or a filter would move.
     #[cfg(test)]
     pub(crate) fn unedged(queue: impl Into<Queue>, controls: Controls) -> Self {
         Self::with_schedule(Schedule::unedged(queue, SAMPLE_RATE), controls)
@@ -293,8 +293,8 @@ mod tests {
 
     use super::*;
     use crate::audition;
-    use crate::compose::song::tests::{song, song_in};
-    use crate::compose::{ANTICIPATION_S, Edge, Lane, pick};
+    use crate::compose::song::tests::{OPENS, song, song_in};
+    use crate::compose::{ANTICIPATION_S, Lane, pick};
     use crate::dsp::{NoiseStream, gain_of_db};
     use crate::stream::master::lane_gain;
     use crate::stream::schedule::{Pick, Run, first, picks, spanning_seed};
@@ -735,21 +735,21 @@ mod tests {
     #[test]
     fn every_edge_plays_the_same_however_it_is_chunked() {
         let c = Controls::default();
-        // the test song plays a filtered intro, a dip and a fade-out, and its
-        // twin the edges it leaves
+        // the test song's filter opens across its intro and dips, and it fades
+        // out; its twin fades in and its filter shuts to its end
         let twin = [
-            ("intro 2 filter", "intro 2 fade"),
-            ("outro 2 fade", "outro 2 filter"),
+            ("intro 2\n", "intro 2 fade\n"),
+            ("outro 2 fade", "outro 2"),
+            (OPENS, "filter 11: 0 open\nfilter 13: 0 800\n"),
         ];
         let runs = [&[][..], &twin].map(|with| Run::Written(Arc::new(song(with)), 0));
-        let edges = runs.each_ref().map(|run| {
+        let ends = runs.each_ref().map(|run| {
             let form = first(run.clone(), c).form();
-            (form.intro_edge(), form.dip().is_some(), form.outro_edge())
+            (form.fades_in(), form.fades_out(), form.filter().len())
         });
-        let (fade, filter) = (Some(Edge::Fade), Some(Edge::Filter));
-        assert_eq!(edges, [(filter, true, fade), (fade, true, filter)]);
+        assert_eq!(ends, [(false, true, 6), (true, false, 6)]);
         let mut rng = NoiseStream::new(2);
-        for (run, edges) in runs.into_iter().zip(edges) {
+        for (run, ends) in runs.into_iter().zip(ends) {
             let whole = audition::song(run.clone(), c, &[]);
             let mut p = Performance::of(run, c);
             let mut chunked = Vec::with_capacity(whole.len());
@@ -757,7 +757,7 @@ mod tests {
                 let size = (1 + (rng.unit() * 6000.0) as usize).min(whole.len() - chunked.len());
                 chunked.extend(next(&mut p, size));
             }
-            assert_eq!(first_diff(&chunked, &whole), None, "{edges:?}");
+            assert_eq!(first_diff(&chunked, &whole), None, "{ends:?}");
         }
     }
 
@@ -765,7 +765,11 @@ mod tests {
     fn a_cold_start_after_a_ringing_or_fading_close_plays_as_it_does_alone() {
         let c = Controls::default();
         for (name, outro) in [("ringing", "outro 2"), ("fading", "outro 2 fade")] {
-            let cold = song(&[("intro 2 filter", "intro 0"), ("outro 2 fade", outro)]);
+            let cold = song(&[
+                ("intro 2\n", "intro 0\n"),
+                (OPENS, ""),
+                ("outro 2 fade", outro),
+            ]);
             let run = Run::Written(Arc::new(cold), 0);
             let mut playing = Performance::of(run.clone(), c);
             let closing = playing.finish_song();

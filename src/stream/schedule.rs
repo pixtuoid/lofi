@@ -17,7 +17,10 @@ use super::{BLOCK, LANES};
 use crate::Controls;
 #[cfg(test)]
 use crate::compose::spans_a_form;
-use crate::compose::{ANTICIPATION_S, Chair, Edge, Form, Lane, Score, kicks, song};
+use crate::compose::{
+    ANTICIPATION_S, Chair, FilterPoint, Form, Lane, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Score,
+    kicks, song,
+};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
 use crate::songs::{SONGS, SongFile, written_in};
 use crate::style::Style;
@@ -171,10 +174,10 @@ impl Pick {
         self.song.strike(self.seed)
     }
 
-    /// The form it plays: the one it is written in, with no edge and no dip where
-    /// its first bar's intensity plays no beat. There either thins a band already
-    /// without its kit, and the judge's Empty takes heard an edge as worse (the
-    /// figures are in the PR that made this rule, #30).
+    /// The form it plays: the one it is written in, with no fade and no filter
+    /// where its first bar's intensity plays no beat. There either thins a band
+    /// already without its kit, and the judge's Empty takes heard either over an
+    /// end as worse (the figures are in the PR that made this rule, #30).
     pub fn form(&self) -> Form {
         let form = self.song.form().clone();
         let sound = &self.song.style().sound;
@@ -258,9 +261,8 @@ struct Window {
     len: usize,
     /// How far before its line a bar latches.
     anticipation: usize,
-    /// The frames the form's intro, body and outro span, and its dip's bar.
+    /// The frames the form's intro, body and outro span.
     parts: [Range<usize>; 3],
-    dip: Option<Range<usize>>,
 }
 
 impl Window {
@@ -280,7 +282,6 @@ impl Window {
             len,
             anticipation: samples_at(ANTICIPATION_S, sr),
             parts: form.parts().map(span),
-            dip: form.dip().map(|bar| span(bar..bar + 1)),
         }
     }
 
@@ -389,8 +390,8 @@ pub(crate) struct Schedule {
     /// What the step just played played into.
     buses: Buses,
     scratch: Scratch,
-    /// Whether every song plays its form unedged, for a test of a mechanism an
-    /// edge or a dip would move.
+    /// Whether every song plays its form unedged, for a test of a mechanism a
+    /// fade or a filter would move.
     #[cfg(test)]
     unedged: bool,
 }
@@ -411,7 +412,7 @@ impl Schedule {
     }
 
     /// A schedule whose every song plays its form [`unedged`](Form::unedged), for
-    /// a test of a mechanism an edge or a dip would move.
+    /// a test of a mechanism a fade or a filter would move.
     #[cfg(test)]
     pub(crate) fn unedged(queue: impl Into<Queue>, sr: u32) -> Self {
         Self {
@@ -617,47 +618,28 @@ fn fades(lane: Lane) -> bool {
 fn edges(form: &Form, window: &Window) -> [Ramp; 2] {
     let [intro, _, outro] = window.parts.clone();
     let mut entry = Ramp::held(1.0, Shape::Linear);
-    if form.intro_edge() == Some(Edge::Fade) {
+    if form.fades_in() {
         entry = Ramp::held(0.0, Shape::Linear);
         entry.toward(intro.start, 1.0, intro.len());
     }
     let mut exit = Ramp::held(1.0, Shape::Linear);
-    if form.outro_edge() == Some(Edge::Fade) {
+    if form.fades_out() {
         exit.toward(outro.start, 0.0, outro.len());
     }
     [entry, exit]
 }
 
-/// The corner a filtered edge or a dip low-passes a lane at. Opinion: a
-/// muffle like Neal's verse piano, "run through a lowpass filter with a
-/// roll-off around 800 Hz" (Organised Sound 27(1), 2022, §3.1).
-const FILTERED_HZ: f32 = 800.0;
-
-/// `form`'s low-pass automation in `window`, if it has one: a filtered intro
-/// opening to the body's first line, a dip shutting over `ramp` frames from
-/// its bar's line and opening over as many from the next, and a filtered
-/// outro shutting to the song's end.
-fn sweep(form: &Form, window: &Window, ramp: usize) -> Option<Sweep> {
-    let [intro, _, outro] = window.parts.clone();
-    let mut points = Vec::new();
-    if form.intro_edge() == Some(Edge::Filter) {
-        points.extend([(intro.start, Some(FILTERED_HZ)), (intro.end, None)]);
-    }
-    if let Some(Range {
-        start: line,
-        end: next,
-    }) = window.dip.clone()
-    {
-        points.extend([
-            (line, None),
-            (line + ramp, Some(FILTERED_HZ)),
-            (next, Some(FILTERED_HZ)),
-            (next + ramp, None),
-        ]);
-    }
-    if form.outro_edge() == Some(Edge::Filter) {
-        points.extend([(outro.start, None), (outro.end, Some(FILTERED_HZ))]);
-    }
+/// `form`'s filter in `window`, whose beats last `beat_s`, if it has one.
+fn sweep(form: &Form, window: &Window, beat_s: f32, sr: u32) -> Option<Sweep> {
+    let points = form
+        .filter()
+        .iter()
+        .map(|&FilterPoint { step, corner_hz }| {
+            let line = window.line(step / SIXTEENTHS_PER_BAR);
+            let into = (step % SIXTEENTHS_PER_BAR) as f32 * SIXTEENTH_BEATS;
+            (line + samples_at(into * beat_s, sr), corner_hz)
+        });
+    let points: Vec<_> = points.collect();
     (!points.is_empty()).then(|| Sweep::new(points))
 }
 
@@ -688,7 +670,7 @@ impl Song {
         // of their draws
         let automation = Automation::new(
             controls.rain,
-            sweep(&form, &window, level_ramp),
+            sweep(&form, &window, score.beat_s(), sr),
             WowFlutter::new(&mut noise),
         );
         let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, &kicks, sr));
@@ -1151,7 +1133,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::compose::song::tests::{song, test_score};
+    use crate::compose::song::tests::{DIPS, OPENS, song, test_score};
     use crate::compose::{DrumKind, HAT_JITTER_S, Hit, Instrument, assert_golden};
     use crate::dsp::gain_of_db;
     use crate::stream::lanes::{COEFF_BLOCK, SIDECHAIN_ATTACK_S};
@@ -1363,7 +1345,7 @@ mod tests {
     }
 
     #[test]
-    fn a_written_song_with_no_beat_moves_no_edge() {
+    fn a_written_song_with_no_beat_has_no_fade_or_filter() {
         let form = |tier| {
             let c = Controls::default().with_intensity(TIER_INTENSITIES[tier]);
             first(written(5), c).form()
@@ -1816,8 +1798,8 @@ mod tests {
     #[test]
     fn a_run_is_its_songs_each_played_alone() {
         let (c, sr) = (Controls::default(), SAMPLE_RATE);
-        // a song that hands its comp on, filters in and dips, and ends at its full
-        // level, so its tails cross the join into the next one's edge
+        // a song that hands its comp on, opens under its filter, and ends at its
+        // full level, so its tails cross the join into the next one's opening
         let twice = written_with(&[("outro 2 fade", "outro 2")], 0);
         let picks = picks(twice.clone(), [c; 2]);
         span_a_form(&picks[..1]).unwrap();
@@ -2198,7 +2180,7 @@ mod tests {
 
     /// The test song with an intro that fades in, as its outro fades out.
     fn faded_both_ends() -> Run {
-        written_with(&[("intro 2 filter", "intro 2 fade")], 0)
+        written_with(&[("intro 2\n", "intro 2 fade\n"), (OPENS, "")], 0)
     }
 
     #[test]
@@ -2264,13 +2246,15 @@ mod tests {
         step.1[i].expect("a tape tunes")
     }
 
+    /// The corner the test song's filter shuts to.
+    const SHUT_HZ: f32 = 800.0;
+
     #[test]
-    fn a_filtered_intro_opens_to_the_lanes_own_corner() {
+    fn a_filter_opens_to_each_lanes_own_corner() {
         let c = Controls::default();
-        let pick = first(written(0), c);
-        let form = pick.form();
-        assert_eq!(form.intro_edge(), Some(Edge::Filter));
-        let mut song = Song::new(&pick, SAMPLE_RATE);
+        let form = first(written(0), c).form();
+        assert_eq!(form.filter()[0].corner_hz, Some(SHUT_HZ));
+        let mut song = Song::new(&first(written(0), c), SAMPLE_RATE);
         let own = song.chains.each_ref().map(Chain::tuned_hz);
         let body = song.window.line(form.intro());
         let got = corners(&mut song, body + BLOCK);
@@ -2284,11 +2268,7 @@ mod tests {
                 .iter()
                 .map(|&(_, c)| c[i].expect("a tape tunes"))
                 .collect();
-            assert_eq!(
-                path[0],
-                FILTERED_HZ.min(own),
-                "{lane:?} opens from elsewhere"
-            );
+            assert_eq!(path[0], SHUT_HZ.min(own), "{lane:?} opens from elsewhere");
             assert!(path.is_sorted(), "{lane:?} closes somewhere in the intro");
             assert_eq!(
                 path[path.len() - 1],
@@ -2299,9 +2279,12 @@ mod tests {
     }
 
     #[test]
-    fn a_filtered_outro_shuts_the_music_lanes_evenly_to_the_songs_end() {
+    fn a_filter_shuts_the_music_lanes_evenly_to_the_songs_end() {
         let c = Controls::default();
-        let filtered = written_with(&[("outro 2 fade", "outro 2 filter")], 0);
+        // lower than the corner every other filter here shuts to
+        let shut_hz = 450.0;
+        let points = format!("filter 11: 0 open\nfilter 13: 0 {shut_hz}\n");
+        let filtered = written_with(&[(DIPS, &points)], 0);
         let mut song = Song::new(&first(filtered, c), SAMPLE_RATE);
         let [_, _, outro] = song.window.parts.clone();
         let path = corners(&mut song, outro.end + COEFF_BLOCK);
@@ -2310,7 +2293,7 @@ mod tests {
             .enumerate()
             .filter(|(_, l)| **l != Lane::Texture)
         {
-            let octaves = |n: usize| f64::from(corner_at(&path, n, i) / FILTERED_HZ).log2();
+            let octaves = |n: usize| f64::from(corner_at(&path, n, i) / shut_hz).log2();
             // a step may run on into the outro, so one that ends before it
             let own = octaves(outro.start - COEFF_BLOCK);
             assert!(own > 0.0, "{lane:?} has nothing to shut");
@@ -2326,24 +2309,37 @@ mod tests {
     }
 
     #[test]
-    fn the_dip_closes_and_reopens_within_a_beat() {
+    fn a_filter_reaches_each_point_on_its_sixteenth() {
         let c = Controls::default();
         let mut song = Song::new(&first(written(0), c), SAMPLE_RATE);
-        let dip = first(written(0), c).form().dip().expect("a dip");
+        // the bar over whose first beat the test song's filter shuts, to open
+        // over the next bar's
+        let dip = 3;
         let beat = samples_at(song.score.beat_s(), SAMPLE_RATE);
         let (line, next) = (song.window.bars[dip], song.window.bars[dip + 1]);
         let comp = index(Lane::Comp);
         let path = corners(&mut song, next + beat + 2 * COEFF_BLOCK);
         let own = corner_at(&path, line - COEFF_BLOCK, comp);
+        // halfway to a point the corner is half its octaves down, short of the
+        // block it is read once over: one that moved early would be past it
+        let shut = f64::from(own / SHUT_HZ).log2();
+        let a_block = shut * COEFF_BLOCK as f64 / beat as f64;
+        for halfway in [line + beat / 2, next + beat / 2] {
+            let down = f64::from(own / corner_at(&path, halfway, comp)).log2();
+            assert!(
+                (down - shut / 2.0).abs() <= a_block,
+                "{down} octaves down of {shut} at frame {halfway}"
+            );
+        }
         assert_eq!(
             corner_at(&path, line + beat + COEFF_BLOCK, comp),
-            FILTERED_HZ,
-            "the dip never closed"
+            SHUT_HZ,
+            "the filter never shut"
         );
         assert_eq!(
             corner_at(&path, next + beat + COEFF_BLOCK, comp),
             own,
-            "the dip never reopened"
+            "the filter never opened again"
         );
     }
 
@@ -2351,7 +2347,7 @@ mod tests {
     fn every_lane_plays_through_the_edges_but_the_crackle() {
         let c = Controls::default();
         let mut faded = Song::new(&first(faded_both_ends(), c), SAMPLE_RATE).at_levels(UNITY);
-        let ends = [("intro 2 filter", "intro 2"), ("outro 2 fade", "outro 2")];
+        let ends = [(OPENS, ""), ("outro 2 fade", "outro 2")];
         let mut twin = Song::new(&first(written_with(&ends, 0), c), SAMPLE_RATE).at_levels(UNITY);
         let edges = faded.edges;
         let len = faded.window.len;
@@ -2375,7 +2371,7 @@ mod tests {
     fn a_fade_out_leaves_its_tails_silent() {
         let c = Controls::default();
         let form = first(written(0), c).form();
-        assert_eq!(form.outro_edge(), Some(Edge::Fade));
+        assert!(form.fades_out());
         let mut faded = Song::new(&first(written(0), c), SAMPLE_RATE).at_levels(UNITY);
         let unfaded = written_with(&[("outro 2 fade", "outro 2")], 0);
         let mut twin = Song::new(&first(unfaded, c), SAMPLE_RATE).at_levels(UNITY);

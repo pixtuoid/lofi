@@ -28,7 +28,7 @@ The words in capitals in a brief are yours to fill. STYLE is a style that has it
 
 A batch is the songs dealt together, no more than the style has rows left. One song's task is a seed's draft, a row of [rows.md](styles/rows.md), how far it leaves home, and the names already taken.
 
-1. **The draft**: `DESK draft SEED --style STYLE` prints the chords, the drums, the tempo, the instruments and who plays when. Take seeds in order from 1, and pass over one whose
+1. **The draft**: `DESK draft SEED --style STYLE` prints the chords, the drums, the filter, the tempo, the instruments and who plays when. Take seeds in order from 1, and pass over one whose
    - chord loop another song of the batch has, wherever in the loop it starts;
    - lead instrument more than half the batch has already, while another has a tempo left;
    - lead another song of the style has within 1 bpm of its tempo, or within 2 while any of the style's leads has a tempo left that is farther off: voters called half of the first pairs one song, and some of the second. `grep -l '^style STYLE' src/songs/*.txt | xargs grep -E '^(key|tempo|(lead|comp) [a-z])'` shows what there is.

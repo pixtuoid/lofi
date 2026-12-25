@@ -6,10 +6,11 @@ use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
 use super::desk::{bars_named, counted};
+use super::form::{FilterPoint, corner_name};
 use super::song::{
     MOST_LEAN, WrittenChord, WrittenHit, WrittenPart, WrittenSong, bar_of, note_name, symbol,
 };
-use super::{DrumKind, Edge, SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT};
+use super::{DrumKind, SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT};
 
 /// What a [`sheet`](WrittenSong::sheet)'s marks say.
 fn legend() -> String {
@@ -97,10 +98,12 @@ impl WrittenSong {
             self.key,
             counted(self.bars(), "bar")
         );
-        let head = [&[song, String::new(), "FORM".into()][..], &self.cast()].concat();
+        let head = [song, String::new(), "FORM".into()];
+        let form = self.cast().into_iter().chain(self.filter());
         let grid_head = ["".into(), "GRID".into(), legend()];
         let grids = bars.flat_map(|bar| self.bar_lines(bar));
-        let lines: Vec<String> = head.into_iter().chain(grid_head).chain(grids).collect();
+        let lines = head.into_iter().chain(form).chain(grid_head).chain(grids);
+        let lines: Vec<String> = lines.collect();
         lines.join("\n") + "\n"
     }
 
@@ -149,18 +152,43 @@ impl WrittenSong {
     /// What the form makes of a bar, where it is more than one of the body's.
     fn place(&self, bar: usize) -> Option<String> {
         let [intro, _, outro] = self.form.parts();
-        let end = |name: &str, fades: &str, edge: Option<Edge>| match edge {
-            Some(Edge::Fade) => format!("{name}, fading {fades}"),
-            Some(Edge::Filter) => format!("{name}, through a filter"),
-            None => name.to_owned(),
-        };
-        if intro.contains(&(bar - 1)) {
-            Some(end("intro", "in", self.form.intro_edge()))
-        } else if outro.contains(&(bar - 1)) {
-            Some(end("outro", "out", self.form.outro_edge()))
-        } else {
-            (self.form.dip() == Some(bar - 1)).then(|| "the band goes dull".into())
+        let ends = [
+            ("intro", intro, self.form.fades_in(), "fading in"),
+            ("outro", outro, self.form.fades_out(), "fading out"),
+        ];
+        let mut words = Vec::new();
+        for (name, bars, fades, fading) in ends {
+            if bars.contains(&(bar - 1)) {
+                words.push(name.to_owned());
+                words.extend(fades.then(|| fading.to_owned()));
+            }
         }
+        (!words.is_empty()).then(|| words.join(", "))
+    }
+
+    /// Where the filter goes, if it ever shuts.
+    fn filter(&self) -> Option<String> {
+        let points = self.form.filter();
+        let point = |&FilterPoint { step, corner_hz }: &FilterPoint| {
+            let hz = corner_hz.map_or("", |_| " Hz");
+            let on = match step % SIXTEENTHS_PER_BAR {
+                0 => String::new(),
+                into => format!(" on {into}"),
+            };
+            let at = if bar_of(step) > self.bars() {
+                "the end".to_owned()
+            } else {
+                format!("bar {}{on}", bar_of(step))
+            };
+            format!("{}{hz} at {at}", corner_name(corner_hz))
+        };
+        (points.iter().any(|point| point.corner_hz.is_some())).then(|| {
+            let points: Vec<String> = points.iter().map(point).collect();
+            format!(
+                "  filter, straight from each to the next and held outside them: {}",
+                points.join(", ")
+            )
+        })
     }
 
     /// The bars a part that strikes on `struck` rests in: before its first,
@@ -245,7 +273,7 @@ impl WrittenSong {
 
 #[cfg(test)]
 mod tests {
-    use super::super::song::tests::song;
+    use super::super::song::tests::{DIPS, OPENS, song};
     use super::*;
 
     fn sheet(song: &WrittenSong, bars: RangeInclusive<usize>) -> Vec<String> {
@@ -265,32 +293,38 @@ mod tests {
             "80 bpm, 4/4, key of F# minor, 12 bars. Lead: kalimba. Comp: guitar. Comp2: piano."
         );
         // an intro as loud and as open as the body
+        assert_eq!(form(&[(OPENS, "")])[0], "  bars 1-2: pad, comp [intro]");
         assert_eq!(
-            form(&[("intro 2 filter", "intro 2")])[0],
-            "  bars 1-2: pad, comp [intro]"
-        );
-        assert_eq!(
-            form(&[("intro 2 filter", "intro 2 fade")])[0],
+            form(&[(OPENS, ""), ("intro 2\n", "intro 2 fade\n")])[0],
             "  bars 1-2: pad, comp [intro, fading in]"
         );
         assert_eq!(
             form(&[]),
             [
-                "  bars 1-2: pad, comp [intro, through a filter]",
-                "  bar 3: pad, comp, bass, drums, lead",
-                "  bar 4: pad, comp, bass, drums, lead [the band goes dull]",
-                "  bars 5-6: pad, comp, bass, drums, lead",
+                "  bars 1-2: pad, comp [intro]",
+                "  bars 3-6: pad, comp, bass, drums, lead",
                 "  bars 7-8: pad, comp2, bass, drums, lead",
                 "  bars 9-10: pad, comp2, bass, drums",
                 "  bar 11: pad, comp2 [outro, fading out]",
                 "  bar 12: comp2 [outro, fading out]",
+                "  filter, straight from each to the next and held outside them: 800 Hz at bar 1, open at bar 3, open at \
+                 bar 4, 800 Hz at bar 4 on 4, 800 Hz at bar 5, open at bar 5 on 4",
             ]
         );
-        let silent = form(&[("comp2 8-12 = 7", "comp2 8-11 = 7")]);
+        let last = |changes: &[(&str, &str)]| form(changes).pop().expect("a form");
+        let shuts = (DIPS, "filter 11: 0 open\nfilter 13: 0 450\n");
         assert_eq!(
-            silent.last().expect("a form"),
-            "  bar 12: nobody [outro, fading out]"
+            last(&[(OPENS, ""), shuts]),
+            "  filter, straight from each to the next and held outside them: open at bar 11, 450 Hz at the end"
         );
+        // no filter, and one that never shuts
+        for never in ["", "filter 1: 0 open\n"] {
+            let silent = ("comp2 8-12 = 7", "comp2 8-11 = 7");
+            assert_eq!(
+                last(&[silent, (OPENS, never), (DIPS, "")]),
+                "  bar 12: nobody [outro, fading out]"
+            );
+        }
         // a part plays on through fewer than `REST_BARS` empty bars, and rests in as many
         let rests = |returns: RangeInclusive<usize>| {
             let bass = "bass 3: 0:6 F#1 | 10:4 D2\n";
@@ -300,7 +334,7 @@ mod tests {
                 &(bass.to_owned() + &written),
             )]);
             form.iter()
-                .any(|line| line == "  bars 5-6: pad, comp, drums, lead")
+                .any(|line| line == "  bars 4-6: pad, comp, drums, lead")
         };
         assert!(!rests(7..=10));
         assert!(rests(8..=10));

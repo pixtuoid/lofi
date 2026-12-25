@@ -1,6 +1,7 @@
 //! A written song's file, read into the strokes [`hands`](super::hands) plays:
 //! a header of what the song keeps throughout, then a line for each bar of
-//! each part. A bar plays what is written in it, and nothing else plays.
+//! each part and of the filter. A part plays what is written in a bar and
+//! nothing else, where the filter carries on from one point to the next.
 //!
 //! ```text
 //! tempo 79                       a word of the header
@@ -11,6 +12,10 @@
 //! comp 1: 0>:9 A2 E3 | 10+ C#4   strokes: a 16th, a strum down (`>`) or up
 //!                                (`<`), how hard, how many 16ths it is held,
 //!                                its notes
+//! filter 9: 0 open | 8 1200      the filter's corner on a 16th, in hertz or
+//!                                `open`, straight in octaves to the next, and
+//!                                held before the first and past the last; 0 of
+//!                                the bar after the last is the song's end
 //! ```
 //!
 //! A `//` starts a comment, to its line's end.
@@ -22,10 +27,10 @@ use std::iter;
 use std::ops::Range;
 
 use super::drums::Touch;
-use super::form::Form;
+use super::form::{End, FilterPoint, Form, OPEN};
 use super::{
-    ANTICIPATION_S, Chair, CompStyle, DrumKind, Edge, Instrument, Kit, LEAD_LAG, OCTAVE,
-    SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Spread, Swing, harmony,
+    ANTICIPATION_S, Chair, CompStyle, DrumKind, Instrument, Kit, LEAD_LAG, OCTAVE, SIXTEENTH_BEATS,
+    SIXTEENTHS_PER_BAR, Spread, Swing, harmony,
 };
 use crate::style::Style;
 
@@ -433,9 +438,9 @@ impl WrittenPart {
 /// The header's word for the style the song is written in, by its name.
 const STYLE: &str = "style";
 
-/// The words of a header, which each file has once, but for `comp2` and `dip`,
-/// which a song may lack.
-const WORDS: [&str; 14] = [
+/// The words of a header, which each file has once, but for `comp2`, which a
+/// song may lack.
+const WORDS: [&str; 13] = [
     STYLE,
     // `NOTE major`, or `NOTE minor`
     "key",
@@ -455,22 +460,29 @@ const WORDS: [&str; 14] = [
     "kick-late",
     // in hundredths of the voices' own
     "kit",
-    // bars, and how they come in and go out, if they fade or filter
+    // bars, and whether the music lanes' level rises or falls across them
     "intro",
     "outro",
-    // the bar of the body the lanes its style filters low-pass in
-    "dip",
     // in the song, its intro and its outro among them
     "bars",
 ];
+
+/// What the lines of a song's filter are called.
+pub(super) const FILTER: &str = "filter";
+
+/// What each bar that is written holds of one part, or of the filter, counted
+/// from 1, and on which line.
+type Bars<T> = BTreeMap<usize, (usize, Vec<T>)>;
 
 /// A file's lines as read so far.
 #[derive(Default)]
 struct Page<'t> {
     /// What the header says of each word, and on which line.
     words: BTreeMap<&'t str, (usize, &'t str)>,
-    /// What each part strikes in each bar, counted from 1, and on which line.
-    bars: BTreeMap<(WrittenPart, usize), (usize, Vec<WrittenStroke>)>,
+    /// What each part strikes.
+    parts: BTreeMap<WrittenPart, Bars<WrittenStroke>>,
+    /// The filter's points, each on its bar's 16th.
+    filter: Bars<FilterPoint>,
     faults: Vec<Fault>,
 }
 
@@ -506,61 +518,20 @@ impl<'t> Page<'t> {
         Ok(())
     }
 
-    /// `PART BAR: STROKES`, or `PART BARS = BAR` for a copy from that bar on.
+    /// `PART BAR: STROKES`, `filter BAR: POINTS`, or either's `BARS = BAR` for a
+    /// copy from that bar on.
     fn bar_line(&mut self, n: usize, head: &str, tail: &str) -> Result<(), String> {
         let (name, bars) = head.split_once(char::is_whitespace).unwrap_or((head, ""));
         let drums = DrumKind::ALL.map(WrittenPart::Drum);
         let parts = WrittenPart::NOTES.into_iter().chain(drums);
-        let part = one_of("part", name, parts.map(|part| (part.name(), part)))?;
-        let bars = bars.trim();
-        if let Some(text) = tail.strip_prefix(':') {
-            let bar = number(bars)?;
-            // a bar whose strokes don't read is still written, or each copy of
-            // it would be a fault of its own
-            let (strokes, read) = match part.bar(text) {
-                Ok(strokes) => (strokes, Ok(())),
-                Err(what) => (Vec::new(), Err(what)),
-            };
-            self.write(n, part, bar, strokes)?;
-            return read;
+        let parts = parts.map(|part| (part.name(), Some(part)));
+        match one_of("part", name, parts.chain([(FILTER, None)]))? {
+            Some(part) => {
+                let written = self.parts.entry(part).or_default();
+                write_bars(written, n, name, bars, tail, |text| part.bar(text))
+            }
+            None => write_bars(&mut self.filter, n, name, bars, tail, points),
         }
-        let (first, last) = match bars.split_once('-') {
-            Some((first, last)) => (number(first)?, number(last)?),
-            None => (number(bars)?, number(bars)?),
-        };
-        if last < first {
-            return Err(format!("no bars from {first} to {last}"));
-        }
-        let from: usize = number(tail[1..].trim())?;
-        for bar in first..=last {
-            let source = from + (bar - first);
-            let Some((_, strokes)) = self.bars.get(&(part, source)) else {
-                return Err(format!(
-                    "bar {source} of the {} is not written yet",
-                    part.name()
-                ));
-            };
-            self.write(n, part, bar, strokes.clone())?;
-        }
-        Ok(())
-    }
-
-    fn write(
-        &mut self,
-        n: usize,
-        part: WrittenPart,
-        bar: usize,
-        strokes: Vec<WrittenStroke>,
-    ) -> Result<(), String> {
-        if bar == 0 {
-            return Err("no bar 0".into());
-        }
-        if let Some((line, _)) = self.bars.get(&(part, bar)) {
-            let part = part.name();
-            return Err(format!("bar {bar} of the {part} is written on line {line}"));
-        }
-        self.bars.insert((part, bar), (n, strokes));
-        Ok(())
     }
 
     /// What `read` makes of what the header says of `word`: none, and a fault,
@@ -629,29 +600,16 @@ impl<'t> Page<'t> {
         let intro = self.word("intro", end);
         let outro = self.word("outro", end);
         let bars = self.word("bars", number::<usize>);
-        // the body's bars but its last: a dip opens into the bar after it, and an
-        // outro's filter shuts from its own first
-        let mut dips = None;
-        if let (Some((intro, _)), Some((outro, _)), Some(bars)) = (intro, outro, bars) {
-            if intro + outro < bars {
-                dips = Some(intro + 1..bars - outro);
-            } else {
-                self.word("bars", |_| {
-                    Err::<(), _>(format!(
-                        "{bars} bars leave none between an intro of {intro} and an outro of {outro}"
-                    ))
-                });
-            }
+        if let (Some(End { bars: intro, .. }), Some(End { bars: outro, .. }), Some(bars)) =
+            (intro, outro, bars)
+            && intro + outro >= bars
+        {
+            self.word("bars", |_| {
+                Err::<(), _>(format!(
+                    "{bars} bars leave none between an intro of {intro} and an outro of {outro}"
+                ))
+            });
         }
-        let dip = self.word_if_said("dip", |says| {
-            let bar = number(says)?;
-            if dips.is_some_and(|dips| !dips.contains(&bar)) {
-                return Err(format!(
-                    "a dip takes a bar of the body before its last: {bar}"
-                ));
-            }
-            Ok(bar)
-        });
         if !self.faults.is_empty() {
             return None;
         }
@@ -665,10 +623,17 @@ impl<'t> Page<'t> {
             form: Form::new(
                 intro?,
                 outro?,
-                dip.map(|bar| bar - 1),
+                (self.filter.iter())
+                    .flat_map(|(bar, (_, points))| {
+                        points.iter().map(move |point| FilterPoint {
+                            step: (bar - 1) * SIXTEENTHS_PER_BAR + point.step,
+                            ..*point
+                        })
+                    })
+                    .collect(),
                 (1..=bars)
                     .map(|bar| {
-                        if self.bars.contains_key(&(WrittenPart::Comp2, bar)) {
+                        if self.plays(WrittenPart::Comp2, bar) {
                             Chair::Second
                         } else {
                             Chair::First
@@ -690,24 +655,27 @@ impl<'t> Page<'t> {
         };
         for (part, step) in song.too_late() {
             let (bar, on) = (bar_of(step), step % SIXTEENTHS_PER_BAR);
-            let (line, _) = self.bars[&(part, bar)];
+            let (line, _) = self.parts[&part][&bar];
             let part = part.name();
             self.fault(line, format!("the {part} on {on} may start too late"));
         }
         self.faults.is_empty().then_some(song)
     }
 
+    /// Whether `part` has bar `bar` written.
+    fn plays(&self, part: WrittenPart, bar: usize) -> bool {
+        (self.parts.get(&part)).is_some_and(|bars| bars.contains_key(&bar))
+    }
+
     /// `part`'s strokes in the song, each on its 16th of it.
     fn strokes(&self, part: WrittenPart) -> impl Iterator<Item = WrittenStroke> {
-        (self.bars.iter())
-            .filter(move |((p, _), _)| *p == part)
-            .flat_map(|((_, bar), (_, strokes))| {
-                let line = (bar - 1) * SIXTEENTHS_PER_BAR;
-                strokes.iter().map(move |stroke| WrittenStroke {
-                    step: line + stroke.step,
-                    ..stroke.clone()
-                })
+        (self.parts.get(&part).into_iter().flatten()).flat_map(|(bar, (_, strokes))| {
+            let line = (bar - 1) * SIXTEENTHS_PER_BAR;
+            strokes.iter().map(move |stroke| WrittenStroke {
+                step: line + stroke.step,
+                ..stroke.clone()
             })
+        })
     }
 
     /// The song's chords, each until the next or its bar's end.
@@ -747,14 +715,26 @@ impl<'t> Page<'t> {
     fn misfits(&mut self, first: CompStyle, second: Option<CompStyle>, bars: usize) {
         let chords = self.chords();
         let mut misfits: Vec<(usize, String)> = Vec::new();
-        for (&(part, bar), (line, strokes)) in &self.bars {
+        let no_bar = |bar| format!("no bar {bar} in a song of {bars}");
+        for (&bar, (line, points)) in &self.filter {
+            // the last may stand on the line the song ends on
+            let ends = bar == bars + 1 && points.iter().all(|point| point.step == 0);
+            if bar > bars && !ends {
+                misfits.push((*line, no_bar(bar)));
+            }
+        }
+        let parts = (self.parts.iter()).flat_map(|(&part, bars)| {
+            (bars.iter()).map(move |(&bar, (line, strokes))| (part, bar, line, strokes))
+        });
+        for (part, bar, line, strokes) in parts {
             if bar > bars {
-                misfits.push((*line, format!("no bar {bar} in a song of {bars}")));
+                misfits.push((*line, no_bar(bar)));
                 continue;
             }
             let fits = match part {
                 WrittenPart::Drum(DrumKind::OpenHat) => {
-                    let closed = self.bars.get(&(WrittenPart::Drum(DrumKind::Hat), bar));
+                    let closed = self.parts.get(&WrittenPart::Drum(DrumKind::Hat));
+                    let closed = closed.and_then(|h| h.get(&bar));
                     let closed: Vec<usize> = (closed.into_iter())
                         .flat_map(|(_, hats)| hats.iter().map(|hat| hat.step))
                         .collect();
@@ -782,7 +762,7 @@ impl<'t> Page<'t> {
             let fits = fits.and_then(|()| {
                 let on = match part {
                     WrittenPart::Comp => first,
-                    WrittenPart::Comp2 if self.bars.contains_key(&(WrittenPart::Comp, bar)) => {
+                    WrittenPart::Comp2 if self.plays(WrittenPart::Comp, bar) => {
                         return Err(format!("the comp plays bar {bar} too"));
                     }
                     WrittenPart::Comp2 => second.ok_or("a comp2 with no instrument")?,
@@ -801,9 +781,87 @@ impl<'t> Page<'t> {
     }
 }
 
-/// The strokes of a bar, `|` between them.
+/// Puts line `n`'s `BARS: WHAT` or `BARS = BAR` in `written`, the bars of what
+/// `name` names, each `read` from what is written in it. `tail` is the line from
+/// its mark on.
+fn write_bars<T: Clone>(
+    written: &mut Bars<T>,
+    n: usize,
+    name: &str,
+    bars: &str,
+    tail: &str,
+    read: impl FnOnce(&str) -> Result<Vec<T>, String>,
+) -> Result<(), String> {
+    let write = |written: &mut Bars<T>, bar: usize, what: Vec<T>| {
+        if bar == 0 {
+            return Err("no bar 0".into());
+        }
+        if let Some((line, _)) = written.get(&bar) {
+            return Err(format!("bar {bar} of the {name} is written on line {line}"));
+        }
+        written.insert(bar, (n, what));
+        Ok(())
+    };
+    let bars = bars.trim();
+    if let Some(text) = tail.strip_prefix(':') {
+        let bar = number(bars)?;
+        // a bar that doesn't read is still written, or each copy of it would be
+        // a fault of its own
+        let (what, read) = match read(text) {
+            Ok(what) => (what, Ok(())),
+            Err(fault) => (Vec::new(), Err(fault)),
+        };
+        write(written, bar, what)?;
+        return read;
+    }
+    let (first, last) = match bars.split_once('-') {
+        Some((first, last)) => (number(first)?, number(last)?),
+        None => (number(bars)?, number(bars)?),
+    };
+    if last < first {
+        return Err(format!("no bars from {first} to {last}"));
+    }
+    let from: usize = number(tail[1..].trim())?;
+    for bar in first..=last {
+        let source = from + (bar - first);
+        let Some((_, what)) = written.get(&source) else {
+            return Err(format!("bar {source} of the {name} is not written yet"));
+        };
+        write(written, bar, what.clone())?;
+    }
+    Ok(())
+}
+
+/// What is written in a bar, stroke by stroke or point by point, `|` between.
 fn written(bar: &str) -> impl Iterator<Item = &str> {
     (bar.split('|')).filter(|stroke| !stroke.trim().is_empty())
+}
+
+/// The points of the filter's bar, `16TH CORNER`, in order.
+fn points(text: &str) -> Result<Vec<FilterPoint>, String> {
+    let point = |says: &str| {
+        let (step, corner) = (says.trim().split_once(char::is_whitespace))
+            .ok_or_else(|| format!("not a 16th and a corner: {}", says.trim()))?;
+        let corner_hz = match corner.trim() {
+            OPEN => None,
+            hz => Some(over_zero(hz, 1.0)?),
+        };
+        Ok(FilterPoint {
+            step: sixteenth(step)?,
+            corner_hz,
+        })
+    };
+    let mut points = written(text)
+        .map(point)
+        .collect::<Result<Vec<_>, String>>()?;
+    if points.is_empty() {
+        return Err("nothing written".into());
+    }
+    points.sort_by_key(|point| point.step);
+    match points.windows(2).find(|pair| pair[0].step == pair[1].step) {
+        Some(pair) => Err(format!("two points on {}", pair[0].step)),
+        None => Ok(points),
+    }
 }
 
 /// Each line of `text` that says something, its comment cut off, and its number.
@@ -1056,22 +1114,21 @@ fn kit(says: &str) -> Result<Kit, String> {
     })
 }
 
-/// `BARS`, `BARS fade` or `BARS filter`: an intro or an outro.
-fn end(says: &str) -> Result<(usize, Option<Edge>), String> {
-    let (bars, edge) = first_word(says);
-    let edge = match edge {
-        "" => None,
-        "fade" => Some(Edge::Fade),
-        "filter" => Some(Edge::Filter),
+/// `BARS` or `BARS fade`: an intro or an outro.
+fn end(says: &str) -> Result<End, String> {
+    let (bars, how) = first_word(says);
+    let fades = match how {
+        "" => false,
+        "fade" => true,
         _ => {
             return Err(format!(
-                "not a number of bars, then `fade` or `filter` or neither: {says}"
+                "not a number of bars, then `fade` or nothing: {says}"
             ));
         }
     };
-    match (number(bars)?, edge) {
-        (0, Some(_)) => Err("no bars to filter or fade over".into()),
-        end => Ok(end),
+    match number(bars)? {
+        0 if fades => Err("no bars to fade over".into()),
+        bars => Ok(End { bars, fades }),
     }
 }
 
@@ -1231,9 +1288,8 @@ comp2 piano
 hats 80 40
 kick-late 5
 kit kick 110, snare 90 100, hat 120 95
-intro 2 filter
+intro 2
 outro 2 fade
-dip 4
 bars 12
 
 pad 1: 0 F#m C#3 F#3 A3 | 8 Dmaj7 C#4 D3 F#3 A3
@@ -1264,10 +1320,19 @@ comp2 8-12 = 7
 bass 3: 0:6 F#1 | 10:4 D2
 bass 4-10 = 3
 
+filter 1: 0 800
+filter 3: 0 open
+filter 4: 0 open | 4 800
+filter 5: 0 800 | 4 open
 shaker 5: 2 6 10 14
 clap 6: 4 12
 stick 6: 7
 ";
+
+    /// The lines of [`SONG`]'s filter that open it across the intro, and those
+    /// that shut it over a bar of the body.
+    pub(crate) const OPENS: &str = "filter 1: 0 800\nfilter 3: 0 open\n";
+    pub(crate) const DIPS: &str = "filter 4: 0 open | 4 800\nfilter 5: 0 800 | 4 open\n";
 
     /// The song `text` writes, which has no fault.
     pub(crate) fn read(text: &str) -> WrittenSong {
@@ -1445,29 +1510,45 @@ stick 6: 7
         assert_eq!(song.kit.factors(), [1.1, 0.9, 1.0, 1.2, 0.95]);
         assert_eq!(
             song.form().to_string(),
-            "intro 2 filter · body 8 · outro 2 fade · dip 3 · handed 6-11"
+            "intro 2 · body 8 · outro 2 fade · filter 0:0 800, 2:0 open, 3:0 open, 3:4 800, \
+             4:0 800, 4:4 open · handed 6-11"
         );
         assert_eq!(song.form().bars(), 12);
     }
 
     #[test]
     fn an_end_may_move_nothing_and_leave_the_body_one_bar() {
-        let ends = [("intro 2 filter", "intro 4"), ("outro 2 fade", "outro 7")];
-        let text = (ends.iter()).fold(SONG.replace("dip 4\n", ""), |text, (from, to)| {
-            text.replace(from, to)
-        });
+        let ends = [
+            ("intro 2\n", "intro 4\n"),
+            ("outro 2 fade", "outro 7"),
+            (OPENS, ""),
+            (DIPS, ""),
+        ];
         assert_eq!(
-            read(&text).form().to_string(),
+            song(&ends).form().to_string(),
             "intro 4 · body 1 · outro 7 · handed 6-11"
         );
     }
 
     #[test]
-    fn a_dip_takes_any_bar_of_the_body_but_its_last() {
-        for bar in [3, 9] {
-            let song = read(&SONG.replace("dip 4", &format!("dip {bar}")));
-            assert_eq!(song.form().dip(), Some(bar - 1));
-        }
+    fn a_filters_points_read_as_written() {
+        let points = |lines: &str| {
+            let song = song(&[(OPENS, lines), (DIPS, "")]);
+            let points = song.form().filter().iter();
+            points.map(|p| (p.step, p.corner_hz)).collect::<Vec<_>>()
+        };
+        assert_eq!(points(""), []);
+        // in the bar's order, whatever the file's, a copy, and the song's last line
+        assert_eq!(
+            points("filter 2: 8 1200 | 0 open\nfilter 9 = 2\nfilter 13: 0 450\n"),
+            [
+                (16, None),
+                (24, Some(1200.0)),
+                (128, None),
+                (136, Some(1200.0)),
+                (192, Some(450.0))
+            ]
+        );
     }
 
     #[test]
@@ -1628,10 +1709,13 @@ stick 6: 7
 
     #[test]
     fn a_header_reads_however_its_words_are_spaced() {
-        let spaced = (SONG.replace("F# minor", "F#  minor"))
-            .replace("8th 55", "8th\t55")
-            .replace("2 filter", "2   filter")
-            .replace("kick 110", "kick\t110");
+        let spaced = changed(&[
+            ("F# minor", "F#  minor"),
+            ("8th 55", "8th\t55"),
+            ("2 fade", "2   fade"),
+            ("kick 110", "kick\t110"),
+            ("| 4 800", "|  4\t800"),
+        ]);
         assert_eq!(format!("{:?}", read(&spaced)), format!("{:?}", read(SONG)));
     }
 
@@ -1645,9 +1729,9 @@ stick 6: 7
         // each at the fastest tempo that leaves its last note time
         for (from, to, on, latest, lines) in [
             // a roll on its bar's last 16th
-            (piano, "15 A3 C#4 E4 A4", "comp2 on 15", 112, [38, 39]),
+            (piano, "15 A3 C#4 E4 A4", "comp2 on 15", 112, [37, 38]),
             // one whose chord ends on 8
-            (piano, "7 A3 C#4 E4 A4", "comp2 on 7", 161, [38, 39]),
+            (piano, "7 A3 C#4 E4 A4", "comp2 on 7", 161, [37, 38]),
             // the top of a roll, whose chord ends before it is struck again: that
             // stroke has a length of its own, so its chord doesn't end it
             (
@@ -1655,20 +1739,20 @@ stick 6: 7
                 "6 C#3 F#3 A3 C#4 E4 A4 | 7:4 C#3 F#3 A3 C#4 E4 A4",
                 "comp2 on 6",
                 223,
-                [38, 39],
+                [37, 38],
             ),
             // a guitar's chord on its bar's last 16th, plucked at once
-            (guitar, "15 F#2 C#3 F#3 A3 C#4", "comp on 15", 210, [35, 37]),
+            (guitar, "15 F#2 C#3 F#3 A3 C#4", "comp on 15", 210, [34, 36]),
             // the lowest string, which an upstroke strikes last, struck again
             (
                 guitar,
                 "0< F#2 C#3 F#3 A3 C#4 | 1 F#2",
                 "comp on 0",
                 508,
-                [35, 37],
+                [34, 36],
             ),
             // the top of a roll, struck again
-            (piano, struck_again, "comp2 on 0", 128, [38, 39]),
+            (piano, struck_again, "comp2 on 0", 128, [37, 38]),
         ] {
             let at = |tempo: u32| {
                 (SONG.replace("tempo 80", &format!("tempo {tempo}"))).replace(from, to)
@@ -1846,7 +1930,7 @@ stick 6: 7
             let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();
             // the bar as written, then its copies
             let fault = |line| format!("line {line}: the bass on {on} may start too late");
-            assert_eq!(faults, [fault(41), fault(42)], "{swing}, {bass}");
+            assert_eq!(faults, [fault(40), fault(41)], "{swing}, {bass}");
         }
         // a chord's end stops no note written with its length
         let held = SONG
@@ -1926,14 +2010,14 @@ stick 6: 7
                 "line 3: not a whole number up to 65535: 79.5",
             ),
             (
-                "intro 2 filter",
-                "intro 65536 filter",
+                "intro 2",
+                "intro 65536",
                 "line 11: not a whole number up to 65535: 65536",
             ),
             (
                 "tempo 80",
                 "temp 80",
-                "no `tempo`; line 3: no such word: temp (style, key, tempo, swing, lead, comp, comp2, hats, kick-late, kit, intro, outro, dip, bars)",
+                "no `tempo`; line 3: no such word: temp (style, key, tempo, swing, lead, comp, comp2, hats, kick-late, kit, intro, outro, bars)",
             ),
             (
                 "swing 8th 55",
@@ -1971,34 +2055,19 @@ stick 6: 7
                 "line 10: not `kick FALL, snare FALL BAND, hat FALL BAND`: kick 110, snare 90 100, hat 120",
             ),
             (
-                "intro 2 filter",
-                "intro 2 slowly",
-                "line 11: not a number of bars, then `fade` or `filter` or neither: 2 slowly",
+                "intro 2\n",
+                "intro 2 slowly\n",
+                "line 11: not a number of bars, then `fade` or nothing: 2 slowly",
             ),
             (
-                "intro 2 filter",
-                "intro 0 filter",
-                "line 11: no bars to filter or fade over",
+                "outro 2 fade",
+                "outro 0 fade",
+                "line 12: no bars to fade over",
             ),
             (
-                "intro 2 filter",
-                "intro 10 filter",
-                "line 14: 12 bars leave none between an intro of 10 and an outro of 2",
-            ),
-            (
-                "dip 4",
-                "dip 13",
-                "line 13: a dip takes a bar of the body before its last: 13",
-            ),
-            (
-                "dip 4",
-                "dip 2",
-                "line 13: a dip takes a bar of the body before its last: 2",
-            ),
-            (
-                "dip 4",
-                "dip 10",
-                "line 13: a dip takes a bar of the body before its last: 10",
+                "intro 2\n",
+                "intro 10\n",
+                "line 13: 12 bars leave none between an intro of 10 and an outro of 2",
             ),
             (
                 "swing 8th 55",
@@ -2041,94 +2110,130 @@ stick 6: 7
             ("snare 90 100", "snare 90 0", "line 10: not over 0: 0"),
             ("hat 120 95", "hat 0 95", "line 10: not over 0: 0"),
             ("hat 120 95", "hat 120 0", "line 10: not over 0: 0"),
-            ("pad 12: 0 F#m ", "pad 0: 0 F#m", "line 19: no bar 0"),
+            ("pad 12: 0 F#m ", "pad 0: 0 F#m", "line 18: no bar 0"),
             (
                 "pad 12: 0 F#m ",
                 "pad 12: 0 F#3",
-                "line 19: no such chord: F#3",
+                "line 18: no such chord: F#3",
             ),
-            ("pad 12: 0 F#m ", "pad 12: ", "line 19: nothing written"),
+            ("pad 12: 0 F#m ", "pad 12: ", "line 18: nothing written"),
             (
                 "bass 4-10 = 3",
                 "bass 3 = 3",
-                "line 42: bar 3 of the bass is written on line 41",
+                "line 41: bar 3 of the bass is written on line 40",
             ),
             (
                 "bass 4-10 = 3",
                 "bass 4 = 5",
-                "line 42: bar 5 of the bass is not written yet",
+                "line 41: bar 5 of the bass is not written yet",
             ),
             (
                 "bass 4-10 = 3",
                 "bass 10-4 = 3",
-                "line 42: no bars from 10 to 4",
+                "line 41: no bars from 10 to 4",
             ),
             (
                 "bass 4-10 = 3",
                 "sax 4-10 = 3",
-                "line 42: no such part: sax (pad, lead, comp, comp2, bass, kick, snare, hat, open, shaker, clap, stick)",
+                "line 41: no such part: sax (pad, lead, comp, comp2, bass, kick, snare, hat, open, shaker, clap, stick, filter)",
             ),
             (
                 "bass 4-10 = 3",
                 "bass 13: 0 E1",
-                "line 42: no bar 13 in a song of 12",
+                "line 41: no bar 13 in a song of 12",
             ),
             (
                 "kick 3: 0 10",
                 "kick 3: 0 16",
-                "line 27: no 16th 16 in a bar",
+                "line 26: no 16th 16 in a bar",
             ),
-            ("kick 3: 0 10", "kick 3: 0 0", "line 27: two strokes on 0"),
-            ("kick 3: 0 10", "kick 3: 0 0-", "line 27: two strokes on 0"),
-            ("kick 3: 0 10", "kick 3: 0 -", "line 27: not a stroke: -"),
+            ("kick 3: 0 10", "kick 3: 0 0", "line 26: two strokes on 0"),
+            ("kick 3: 0 10", "kick 3: 0 0-", "line 26: two strokes on 0"),
+            ("kick 3: 0 10", "kick 3: 0 -", "line 26: not a stroke: -"),
             (
                 "kick 3: 0 10",
                 "kick 3: 0 10>",
-                "line 27: not a stroke: 10>",
+                "line 26: not a stroke: 10>",
             ),
             (
                 "kick 3: 0 10",
                 "kick 3: 0 10:4",
-                "line 27: not a stroke: 10:4",
+                "line 26: not a stroke: 10:4",
             ),
             (
                 "open 4: 14",
                 "open 4: 13",
-                "line 24: a hat both open and closed on 13",
+                "line 23: a hat both open and closed on 13",
             ),
-            ("13 Cb5", "13 Cb", "line 31: no such note: Cb"),
-            ("13 Cb5", "13 Cb10", "line 31: no such note: Cb10"),
-            ("13 Cb5", "13", "line 31: no note on 13"),
+            ("13 Cb5", "13 Cb", "line 30: no such note: Cb"),
+            ("13 Cb5", "13 Cb10", "line 30: no such note: Cb10"),
+            ("13 Cb5", "13", "line 30: no note on 13"),
             (
                 "2--:4 A4",
                 "2--:193 A4",
-                "line 32: held longer than its song on 2; line 33: held longer than its song on 2",
+                "line 31: held longer than its song on 2; line 32: held longer than its song on 2",
             ),
             (
                 "13 Cb5",
                 "13 C5 E5",
-                "line 31: more than one note at once on 13",
+                "line 30: more than one note at once on 13",
             ),
-            ("13 Cb5", "6 C5", "line 31: two strokes on 6"),
-            ("13 Cb5", "13> C5", "line 31: no strings to strum on 13"),
-            ("6++:6 E5", "6+-:6 E5", "line 31: not a stroke: 6+-:6"),
-            ("6++:6 E5", "6+++:6 E5", "line 31: not a stroke: 6+++:6"),
-            ("6++:6 E5", "6++:0 E5", "line 31: not a stroke: 6++:0"),
+            ("13 Cb5", "6 C5", "line 30: two strokes on 6"),
+            ("13 Cb5", "13> C5", "line 30: no strings to strum on 13"),
+            ("6++:6 E5", "6+-:6 E5", "line 30: not a stroke: 6+-:6"),
+            ("6++:6 E5", "6+++:6 E5", "line 30: not a stroke: 6+++:6"),
+            ("6++:6 E5", "6++:0 E5", "line 30: not a stroke: 6++:0"),
             (
                 "0 E3 G#3 B3 |",
                 "0 E3 E3 B3 |",
-                "line 36: a note twice on 0",
+                "line 35: a note twice on 0",
             ),
-            ("0:4 C#4", "0:4 A3", "line 35: a note twice on 0"),
+            ("0:4 C#4", "0:4 A3", "line 34: a note twice on 0"),
             (
                 "comp2 8-12 = 7",
                 "comp2 6 = 7",
-                "line 39: the comp plays bar 6 too",
+                "line 38: the comp plays bar 6 too",
             ),
             (
                 "pad 12: 0 F#m ",
                 "pad 12: 8 F#m ",
-                "line 39: no chord under 0 of bar 12",
+                "line 38: no chord under 0 of bar 12",
+            ),
+            (
+                "filter 3: 0 open",
+                "filter 3: 0",
+                "line 44: not a 16th and a corner: 0",
+            ),
+            (
+                "filter 3: 0 open",
+                "filter 3: 0 shut",
+                "line 44: not a whole number up to 65535: shut",
+            ),
+            (
+                "filter 3: 0 open",
+                "filter 3: 0 0",
+                "line 44: not over 0: 0",
+            ),
+            (
+                "filter 3: 0 open",
+                "filter 3: 0 open | 0 800",
+                "line 44: two points on 0",
+            ),
+            ("filter 3: 0 open", "filter 3:", "line 44: nothing written"),
+            (
+                "filter 3: 0 open",
+                "filter 1: 0 open",
+                "line 44: bar 1 of the filter is written on line 43",
+            ),
+            (
+                "filter 3: 0 open",
+                "filter 13: 1 open",
+                "line 44: no bar 13 in a song of 12",
+            ),
+            (
+                "filter 3: 0 open",
+                "filter 14: 0 open",
+                "line 44: no bar 14 in a song of 12",
             ),
         ] {
             assert_eq!(faults(&[(from, to)]).join("; "), fault, "{to:?}");
@@ -2165,8 +2270,8 @@ stick 6: 7
         assert_eq!(
             faults(&[("comp2 piano\n", "")]),
             [
-                "line 37: a comp2 with no instrument",
-                "line 38: a comp2 with no instrument"
+                "line 36: a comp2 with no instrument",
+                "line 37: a comp2 with no instrument"
             ]
         );
     }
@@ -2184,8 +2289,8 @@ stick 6: 7
         assert_eq!(
             faults(&[("12+ A3 C#4", "12<+ A3 C#4")]),
             [
-                "line 38: no strings to strum on 12",
-                "line 39: no strings to strum on 12"
+                "line 37: no strings to strum on 12",
+                "line 38: no strings to strum on 12"
             ]
         );
         assert_eq!(
@@ -2194,8 +2299,8 @@ stick 6: 7
                 ("comp2 piano", "comp2 guitar")
             ]),
             [
-                "line 35: no strings to strum on 0",
-                "line 37: no strings to strum on 0"
+                "line 34: no strings to strum on 0",
+                "line 36: no strings to strum on 0"
             ]
         );
     }
@@ -2209,10 +2314,10 @@ stick 6: 7
                 ("| 6 B3", "| 6< B3"),
             ]),
             [
-                "line 35: no strings to strum on 0",
-                "line 36: no strings to strum on 6",
-                "line 37: no strings to strum on 0",
-                "line 37: no strings to strum on 6"
+                "line 34: no strings to strum on 0",
+                "line 35: no strings to strum on 6",
+                "line 36: no strings to strum on 0",
+                "line 36: no strings to strum on 6"
             ]
         );
     }
@@ -2230,8 +2335,8 @@ stick 6: 7
             [
                 "no `bars`",
                 "line 3: not a whole number up to 65535: fast",
-                "line 26: no 16th 99 in a bar",
-                "line 31: no such note: H4",
+                "line 25: no 16th 99 in a bar",
+                "line 30: no such note: H4",
             ]
         );
     }

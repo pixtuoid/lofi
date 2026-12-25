@@ -5,8 +5,11 @@
 //! body, the band back, the keys alone. Its weights are their tracks' counts, but
 //! where a const or a style says otherwise.
 
-use super::form::PHRASE_BARS;
-use super::{Chair, Edge, Form, GEN_LOOP_BARS, Stage, chance, kind};
+use super::form::{End, PHRASE_BARS};
+use super::{
+    Chair, FilterPoint, Form, GEN_LOOP_BARS, SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, Stage, chance,
+    kind,
+};
 
 /// What an arrangement brings in and takes out: R11's layers, its keys split into
 /// the lead and the comp, which enter and leave apart.
@@ -123,6 +126,21 @@ const OUTRO_KINDS: [(Closing, u32); 4] = [
 const OUTRO_BARS: [(usize, u32); 2] = [(HALF_PHRASE, 66), (PHRASE_BARS, 53)];
 const OUTRO_EDGES: [(Option<Edge>, u32); 3] =
     [(Some(Edge::Fade), 75), (Some(Edge::Filter), 6), (None, 38)];
+
+/// How a dealt song's intro or outro moves its lanes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Edge {
+    Fade,
+    /// The filter opens from [`DULL_HZ`] across the intro, or shuts to it across
+    /// the outro.
+    Filter,
+}
+
+/// The corner a dealt song's filter shuts to. Opinion: a muffle like Neal's
+/// verse piano, "run through a lowpass filter with a roll-off around 800 Hz"
+/// (Organised Sound 27(1), 2022, §3.1).
+const DULL_HZ: f32 = 800.0;
+
 /// The bass plays on with the keys with this chance: of the playlists' tracks
 /// that end on their keys and hold a bass, those whose bass outlasts the kit
 /// (R11).
@@ -143,9 +161,12 @@ fn rest_phrase(phrases: usize) -> usize {
 /// playlists' long rests, those that last six bars or more (R11).
 const WHOLE_REST_P: f32 = 57.0 / 105.0;
 
-/// A song low-passes the bar before its [`rest_phrase`] with this chance: the
-/// archive.org corpus's tracks that filter mid-track (R11).
+/// A song's filter shuts over the bar before its [`rest_phrase`] with this
+/// chance: the archive.org corpus's tracks that filter mid-track (R11).
 const DIP_P: f32 = 0.2;
+
+/// How long a dip takes to shut, and to open again after its bar (opinion).
+const DIP_STEPS: usize = STEPS_PER_BEAT;
 
 /// Where the lead enters.
 #[derive(Clone, Copy)]
@@ -226,25 +247,57 @@ pub(super) fn arrange(seed: u64, chances: &FormChances) -> Arrangement {
         Closing::Keys => {
             let keys = Plays::KEYS.with(Layer::Bass, bass_stays);
             plays.resize(body.end + outro_bars, keys);
-            (outro_bars, outro_edge)
+            End {
+                bars: outro_bars,
+                fades: outro_edge == Some(Edge::Fade),
+            }
         }
         Closing::RingOut => {
             plays.extend(RING_OUT);
-            (RING_OUT.len(), None)
+            End {
+                bars: RING_OUT.len(),
+                fades: false,
+            }
         }
         Closing::Band => {
             plays.resize(body.end + HALF_PHRASE, Plays::ALL);
-            (HALF_PHRASE, Some(Edge::Fade))
+            End {
+                bars: HALF_PHRASE,
+                fades: true,
+            }
         }
-        Closing::Cold => (0, None),
+        Closing::Cold => End::NONE,
     };
     let mut chairs = vec![Chair::First; plays.len()];
     if hands_off {
         let end = if hand_kept { plays.len() } else { rest.end };
         chairs[rest.start..end].fill(Chair::Second);
     }
+    let mut filter = Vec::new();
+    let mut point = |bar: usize, step: usize, corner_hz: Option<f32>| {
+        let step = bar * SIXTEENTHS_PER_BAR + step;
+        filter.push(FilterPoint { step, corner_hz });
+    };
+    if intro_edge == Some(Edge::Filter) && intro_bars > 0 {
+        point(0, 0, Some(DULL_HZ));
+        point(body.start, 0, None);
+    }
+    if let Some(dip) = dip {
+        point(dip, 0, None);
+        point(dip, DIP_STEPS, Some(DULL_HZ));
+        point(dip + 1, 0, Some(DULL_HZ));
+        point(dip + 1, DIP_STEPS, None);
+    }
+    if matches!(closing, Closing::Keys) && outro_edge == Some(Edge::Filter) {
+        point(body.end, 0, None);
+        point(plays.len(), 0, Some(DULL_HZ));
+    }
+    let intro = End {
+        bars: intro_bars,
+        fades: intro_edge == Some(Edge::Fade) && intro_bars > 0,
+    };
     Arrangement {
-        form: Form::new((intro_bars, intro_edge), outro, dip, chairs),
+        form: Form::new(intro, outro, filter, chairs),
         plays,
     }
 }
@@ -336,7 +389,14 @@ mod tests {
                     assert_eq!(into, 0, "a change off the line at {bar}: {name}");
                 }
             }
-            if let Some(dip) = form.dip() {
+            let steps: Vec<usize> = form.filter().iter().map(|point| point.step).collect();
+            assert!(steps.is_sorted_by(|a, b| a < b), "{name}");
+            // shut within the body, a dealt filter opens as the rest begins
+            let [_, body, _] = form.parts();
+            let mut shut = (form.filter().iter())
+                .filter(|point| point.corner_hz.is_some())
+                .map(|point| point.step / SIXTEENTHS_PER_BAR);
+            if let Some(dip) = shut.find(|bar| body.contains(bar)) {
                 assert_eq!(dip + 1, rest_bars(form).start, "{name}");
                 assert!(song.plays[dip].has(Layer::Drums), "a dip on a rest: {name}");
             }
@@ -410,17 +470,31 @@ mod tests {
     /// last bar that stops.
     #[test]
     fn a_song_opens_and_closes_each_way_the_tables_hold() {
+        let edge = |form: &Form, bars: Range<usize>, fades| {
+            let [start, end] = [bars.start, bars.end].map(|bar| bar * SIXTEENTHS_PER_BAR);
+            let filters = form.filter().windows(2).any(|pair| {
+                let moves = pair[0].corner_hz != pair[1].corner_hz;
+                moves && pair[0].step < end && pair[1].step > start
+            });
+            match (fades, filters) {
+                (false, false) => "level",
+                (true, false) => "fades",
+                (false, true) => "filters",
+                (true, true) => "fades and filters",
+            }
+        };
         let (mut opens, mut closes) = (BTreeSet::new(), BTreeSet::new());
         let mut bass_stays = BTreeSet::new();
         for (name, song) in songs() {
             let form = &song.form;
             let [intro, _, outro] = form.parts();
-            opens.insert(if intro.is_empty() {
+            let open = if intro.is_empty() {
                 assert!(song.plays[0].has(Layer::Drums), "no kit opens: {name}");
-                format!("the band, {:?}", form.intro_edge())
+                "the band"
             } else {
-                format!("the keys, {:?}", form.intro_edge())
-            });
+                "the keys"
+            };
+            opens.insert((open, edge(form, intro, form.fades_in())));
             let close = if rings_out(&song) {
                 "a chord"
             } else if outro.is_empty() {
@@ -431,25 +505,25 @@ mod tests {
                 bass_stays.insert(song.plays[outro.start].has(Layer::Bass));
                 "the keys"
             };
-            closes.insert(format!("{close}, {:?}", form.outro_edge()));
+            closes.insert((close, edge(form, outro, form.fades_out())));
         }
         assert!(
-            opens.iter().eq([
-                "the band, None",
-                "the keys, None",
-                "the keys, Some(Fade)",
-                "the keys, Some(Filter)",
+            opens.iter().eq(&[
+                ("the band", "level"),
+                ("the keys", "fades"),
+                ("the keys", "filters"),
+                ("the keys", "level"),
             ]),
             "{opens:?}"
         );
         assert!(
-            closes.iter().eq([
-                "a chord, None",
-                "nothing, None",
-                "the band, Some(Fade)",
-                "the keys, None",
-                "the keys, Some(Fade)",
-                "the keys, Some(Filter)",
+            closes.iter().eq(&[
+                ("a chord", "level"),
+                ("nothing", "level"),
+                ("the band", "fades"),
+                ("the keys", "fades"),
+                ("the keys", "filters"),
+                ("the keys", "level"),
             ]),
             "{closes:?}"
         );
@@ -569,12 +643,16 @@ mod tests {
                 words.push(bits.iter().fold(0, |w, &b| w << 1 | u64::from(b)));
                 words.push(form.chair(bar) as u64);
             }
-            let edge = |edge: Option<Edge>| edge.map_or(0, |edge| edge as u64 + 1);
-            words.extend([edge(form.intro_edge()), edge(form.outro_edge())]);
-            words.push(form.dip().map_or(u64::MAX, |d| d as u64));
+            words.extend([form.fades_in(), form.fades_out()].map(u64::from));
+            for point in form.filter() {
+                let corner = point
+                    .corner_hz
+                    .map_or(u64::MAX, |hz| u64::from(hz.to_bits()));
+                words.extend([point.step as u64, corner]);
+            }
         }
         assert_golden(words, FORM_GOLDEN);
     }
 
-    const FORM_GOLDEN: u64 = 0x8897_0581_2669_ddea;
+    const FORM_GOLDEN: u64 = 0x0b54_02ff_19a5_66fe;
 }

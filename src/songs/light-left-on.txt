@@ -13,10 +13,14 @@ comp2 piano
 hats 27 49
 kick-late 9
 kit kick 119, snare 119 73, hat 140 135
-intro 4 filter
+intro 4
 outro 2
-dip 20
 bars 46
+
+filter 1: 0 800
+filter 5: 0 open
+filter 20: 0 open | 4 800
+filter 21: 0 800 | 4 open
 
 pad 1: 0 Dm7 F3 A3 C4 D4
 pad 2 = 1

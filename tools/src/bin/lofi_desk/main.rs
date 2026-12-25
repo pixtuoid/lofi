@@ -93,8 +93,8 @@ enum Ask {
         #[arg(value_name = "FIRST-LAST", value_parser = bars)]
         bars: RangeInclusive<usize>,
     },
-    /// Print the file a writer fills in: a seed's chords and drums, and who
-    /// plays when
+    /// Print the file a writer fills in: a seed's chords, drums and filter, and
+    /// who plays when
     Draft {
         seed: u64,
         /// The style it is written in
