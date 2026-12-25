@@ -4,12 +4,10 @@
 //! Whoever adds or edits one runs `lofi_desk check` on it. No test does: a song
 //! is accepted once, and a rule of the desk's may get stricter after.
 
-/// A song's file.
 #[derive(Debug)]
 pub(crate) struct SongFile {
     /// The file's name, without its ending.
     pub(crate) name: &'static str,
-    /// What it says.
     pub(crate) text: &'static str,
 }
 
@@ -24,7 +22,6 @@ macro_rules! songs {
     };
 }
 
-/// Hiphop's songs.
 pub(crate) static HIPHOP: &[SongFile] = songs!("hiphop":
     "a-moment-early",
     "asked-three-ways",
@@ -64,7 +61,6 @@ mod tests {
     use crate::compose::song::WrittenSong;
     use crate::style::{self, Style};
 
-    /// Each style whose songs are listed, with its list.
     fn listed() -> [(&'static Style, &'static [SongFile]); 1] {
         [(&style::HIPHOP, HIPHOP)]
     }
