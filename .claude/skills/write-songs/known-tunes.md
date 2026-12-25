@@ -21,6 +21,6 @@ To add a tune: its page, the year and place of its first printing, and what a la
 
 ## How a task names one
 
-> The song sings "Deck the Halls": its first two lines are the main figure, in the song's own rhythm where that helps it. Whoever knows it recognises it at once, and hears it in this room for the first time.
+> The song sings "Deck the Halls": its first two lines are the main figure, in the song's own rhythm where that helps it. Whoever knows it recognises it at once, and hears it in this room for the first time. Where the row pulls against it, the tune stays as it is known.
 
 The look at the tune ([briefs/tune.md](briefs/tune.md)) is told: `It is meant to sing "Deck the Halls". Any other song in copyright is a yes, and so is a part of a later arrangement of this one.` The song's opening lines say which tune it is. Where the list takes a part of a tune, or one tune of two, the task and the look both say so beside its name: `"Jingle Bells", its verse alone`.
