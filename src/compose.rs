@@ -225,7 +225,7 @@ impl HeldChord {
     }
 }
 
-/// One composed song — tempo, chords, every lane's events, and the instruments
+/// One song — tempo, chords, every lane's events, and the instruments
 /// and kit they sound on — that `synth`'s voices play.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Score {
