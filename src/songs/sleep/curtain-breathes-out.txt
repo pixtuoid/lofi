@@ -129,11 +129,11 @@ comp 23: 0:6 G#3 | 4:4 B3 | 5+:2 D#4 | 7:4 D#4 | 10-:3 B3 | 15:6 E3
 comp 24: 4-:3 G#3 | 7+:3 G#4 | 10:11 B3
 // It comes back under the phrase's last note, so that the note isn't taken for the end.
 comp 28: 12-:4 B2
+
 comp 29: 0:12 E3 | 4-:6 B3 | 10-:5 G#3
 comp 30: 0:12 D#3 | 4-:6 B3 | 10-:5 G#3
 comp 31: 0:12 D3 | 4-:5 A3 | 5:2 E4 | 7:4 E4 | 12-:3 A3
 comp 32: 0:12 C#3 | 3-:5 G#3 | 4:3 B3 | 7:4 B3 | 12-:3 G#3
-
 comp 33: 0:7 F#3 A3 E4 | 7:4 E4 | 12-:2 A3 | 15:5 E3
 
 comp 34: 4:5 G#3 | 5-:3 C#4 | 8+:3 E4 | 11-:4 C#4 | 14-:2 B3
@@ -169,6 +169,7 @@ bass 23: 0+:7 C#2 | 8-:5 G#1
 bass 24: 0+:5 A1 | 6-:10 A1
 // On the chord's fifth and not its root, so that the close leans on into the next bar.
 bass 28: 8-:8 B1
+
 bass 29: 0:14 E2
 bass 30: 0:14 D#2
 bass 31: 0:7 D2 | 8-:7 A1

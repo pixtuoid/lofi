@@ -46,7 +46,7 @@ pad 48: 0 Bmaj7 D#3 F#3 B3 D#4
 hat 5: 0 2 4 6 8 10 12 14
 hat 6-23 = 5
 hat 24: 0 2 4 6 8 12
-// it stays, to keep the time while the kick and the snare are out
+// it stays, to keep the time while the snare is out
 hat 25: 0 4 8 12
 hat 26-31 = 25
 

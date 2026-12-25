@@ -43,7 +43,7 @@ snare 33-35 = 5
 snare 36: 4
 kick 5: 0 10
 kick 6-24 = 5
-// It keeps the time while the other drums are out.
+// It keeps the time while the snare is out.
 kick 25: 0 8
 kick 26-32 = 25
 
@@ -147,6 +147,7 @@ bass 23: 0:15 D2
 bass 24: 0:15 E2
 // The first A goes without its root, which would sound like an ending there.
 bass 26: 0-:15 D2
+
 bass 27: 0-:15 A1
 bass 28: 0-:15 D2
 bass 29: 0:8 A1 | 8-:7 C#2

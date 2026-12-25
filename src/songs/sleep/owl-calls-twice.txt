@@ -133,7 +133,7 @@ bass 13: 0:13 Bb1 | 14:2 Bb1
 bass 14: 0:15 C2
 bass 15: 0:15 Eb2
 bass 16: 0:12 Bb1 | 14:2 A1
-// it keeps the time while the kick is out
+// it keeps the time while the snare is out
 bass 17: 0:7 G1 | 8:7 Bb1
 bass 18: 0:7 D2 | 8:7 F2
 bass 19: 0:7 Eb2 | 8:7 Bb1

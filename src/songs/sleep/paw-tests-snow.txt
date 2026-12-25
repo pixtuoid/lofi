@@ -54,7 +54,7 @@ snare 29-31 = 28
 kick 9: 0 10 13
 kick 10: 0
 kick 11-16 = 9
-// it keeps the time while the snare and the hat are out
+// it keeps the time while the snare is out
 kick 17: 0 8
 kick 18-24 = 17
 
