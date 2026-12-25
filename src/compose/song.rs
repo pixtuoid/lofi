@@ -938,7 +938,7 @@ fn sharps(pc: u8, minor: bool) -> u8 {
 }
 
 /// A pitch class's name, in flats or in sharps.
-fn pitch_name(pc: u8, flats: bool) -> &'static str {
+pub(super) fn pitch_name(pc: u8, flats: bool) -> &'static str {
     const SHARPS: [&str; OCTAVE as usize] = [
         "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
     ];
@@ -955,7 +955,7 @@ pub(super) fn note_name(midi: u8, flats: bool) -> String {
 }
 
 pub(super) fn symbol(chord: harmony::Chord, flats: bool) -> String {
-    pitch_name(chord.root_pc, flats).to_owned() + &chord.quality()
+    pitch_name(chord.root_pc, flats).to_owned() + chord.quality.suffix
 }
 
 /// What a header's `kit` line says, in hundredths of the voices' own.
@@ -1061,7 +1061,7 @@ fn chord(text: &str) -> Result<WrittenStroke, String> {
     let mut words = text.split_whitespace();
     let step = sixteenth(words.next().unwrap_or_default())?;
     let symbol = words.next().unwrap_or_default();
-    let name = pitch_class(symbol).and_then(|(pc, quality)| harmony::Chord::named(pc, quality));
+    let name = pitch_class(symbol).and_then(|(pc, suffix)| harmony::Chord::named(pc, suffix));
     Ok(WrittenStroke {
         step,
         name: Some(name.ok_or_else(|| format!("no such chord: {symbol}"))?),
@@ -1255,6 +1255,25 @@ bass 4-10 = 3
     }
 
     #[test]
+    fn a_chord_reads_back_by_the_symbol_it_was_written_with() {
+        for symbols in [
+            ["C#m7b5", "F#7b9"],
+            ["G#dim7", "A6/9"],
+            ["B9sus4", "E13"],
+            ["Dmaj9", "F#m6"],
+        ] {
+            let [first, second] = symbols;
+            let song = read(&SONG.replace(
+                "pad 12: 0 F#m ",
+                &format!("pad 12: 0 {first} | 8 {second} "),
+            ));
+            let read = song.chords[song.chords.len() - 2..].iter();
+            let read: Vec<String> = read.map(|c| symbol(c.name, song.key.flats)).collect();
+            assert_eq!(read, symbols);
+        }
+    }
+
+    #[test]
     fn a_song_is_read_in_the_style_its_file_names() {
         let read = |says: &str| WrittenSong::read(&changed(&[("style hiphop", says)]));
         assert_eq!(read("style  hiphop").map(|song| song.style), Ok(&HIPHOP));
@@ -1332,9 +1351,9 @@ bass 4-10 = 3
     #[test]
     fn a_bar_reads_as_written() {
         let song = read(SONG);
-        let chord = |steps, (pc, quality), notes: &[u8]| WrittenChord {
+        let chord = |steps, (pc, suffix), notes: &[u8]| WrittenChord {
             steps,
-            name: harmony::Chord::named(pc, quality).expect("a chord's name"),
+            name: harmony::Chord::named(pc, suffix).expect("a chord's name"),
             notes: notes.to_vec(),
         };
         assert_eq!(
