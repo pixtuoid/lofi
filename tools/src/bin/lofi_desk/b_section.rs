@@ -16,8 +16,8 @@ use pixtuoid_lofi_tools::spectrum::Spectrum;
 
 use crate::within;
 
-/// How many bars are heard as one: half a form's phrase, and no more than the
-/// shortest B section the `write-songs` skill deals, or that one is refused.
+/// How many bars are heard as one: no more than the shortest B section the
+/// `write-songs` skill deals, or that one is refused.
 const STRETCH: usize = 4;
 /// The fewest stretches between the intro and a B section: each is held
 /// against the nearest other, so one alone has none.
@@ -296,15 +296,16 @@ mod tests {
     }
 
     #[test]
-    fn a_section_stands_as_far_as_its_furthest_stretch() {
+    fn a_section_and_the_bars_before_it_stand_as_far_as_their_furthest_stretch() {
         let sound = |level_db| Sound {
             level_db,
             shape_db: [0.0; BANDS],
             struck_db: 1.0,
         };
-        // its own bars 1 dB apart, its section 3 and then 5 from the nearest
-        let section = vec![(sound(-3.0), 9..=12), (sound(6.0), 13..=16)];
-        let contrast = Contrast::beside(&[sound(0.0), sound(1.0)], section);
+        // its own bars 1, 1 and 2 dB from the nearest, its section 3 and then 10
+        let before = [sound(0.0), sound(1.0), sound(3.0)];
+        let section = vec![(sound(-3.0), 13..=16), (sound(13.0), 17..=20)];
+        let contrast = Contrast::beside(&before, section);
         assert_eq!(contrast.ratio(), 5.0);
     }
 

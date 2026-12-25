@@ -35,7 +35,7 @@ A batch is the songs dealt together, no more than the style has rows left. One s
 
    A style is full once that last rule passes over every tempo it plays, on each of its leads: stop and say so. It takes more songs once its record has a further lead, which is that change's own pull request.
 
-   Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp. No draft deals a comp that the style's record has in `comp` and not in `comp_instruments` (`src/style.rs`), the nylon guitar in both: put its name in the `comp` line yourself, in about one song of nine (opinion).
+   Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp. No draft deals a comp that the style's record has in `comp` and not in `comp_instruments` (`src/style.rs`): put its name in the `comp` line yourself, in about one song of nine (opinion).
 2. **The row**: how the tune opens, how high it sits and where it peaks, and where the comp strikes. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar (opinion). The task holds the row under its columns' names, with all that page says above its rows.
 3. **How far it leaves home**: its B section, or none ([LOFI-BIBLE](../procedural-lofi/reference/LOFI-BIBLE.md)'s R11). Every song that goes away in one place for one length is a habit too, so deal it. Of every four songs dealt in a row one goes far, two a little and one stays, in any order (opinion):
 
