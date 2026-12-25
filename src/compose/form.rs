@@ -11,13 +11,13 @@ use super::Chair;
 /// in.
 pub(crate) const PHRASE_BARS: usize = 8;
 
-/// How a song's intro or outro moves its music lanes' level or colour.
+/// How a song's intro or outro moves its lanes' level or colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Edge {
     /// The music lanes' level rises across the intro, or falls across the outro.
     Fade,
-    /// The music lanes' low-pass opens across the intro, or closes across the
-    /// outro.
+    /// The low-pass on the lanes its style filters opens across the intro, or
+    /// closes across the outro.
     Filter,
 }
 
@@ -36,7 +36,7 @@ impl fmt::Display for Edge {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct End {
     bars: usize,
-    /// How its bars move the music lanes, if they do.
+    /// How its bars move its lanes, if they do.
     edge: Option<Edge>,
 }
 
@@ -56,7 +56,7 @@ impl End {
 pub struct Form {
     intro: End,
     outro: End,
-    /// The bar whose music lanes low-pass, if one does.
+    /// The bar the lanes its style filters low-pass in, if any.
     dip: Option<usize>,
     chairs: Vec<Chair>,
 }
@@ -108,17 +108,17 @@ impl Form {
         ]
     }
 
-    /// How the intro moves the music lanes, if it does.
+    /// How the intro moves its lanes, if it does.
     pub(crate) fn intro_edge(&self) -> Option<Edge> {
         self.intro.edge
     }
 
-    /// How the outro moves the music lanes, if it does.
+    /// How the outro moves its lanes, if it does.
     pub(crate) fn outro_edge(&self) -> Option<Edge> {
         self.outro.edge
     }
 
-    /// The song bar whose music lanes low-pass for one bar, if any.
+    /// The song bar the lanes its style filters low-pass in, if any.
     pub(crate) fn dip(&self) -> Option<usize> {
         self.dip
     }

@@ -8,8 +8,9 @@ use std::fmt;
 use crate::Controls;
 use crate::compose::{
     BassStyle, CompStyle, Degree, DrumStyle, Edge, FormChances, GrooveChances, HarmonyChances,
-    HatFigure, Instrument, Kit, Layer, LeadEntry, LeadStyle, Looseness, PHRASE_BARS, PartSwing,
-    Playing, SIXTEENTH_SOFTER, STEPS_PER_BEAT, SongChances, Spread, Swing, VOICING_FLOOR,
+    HatFigure, Instrument, Kit, Lane, Layer, LeadEntry, LeadStyle, Looseness, PHRASE_BARS,
+    PartSwing, Playing, SIXTEENTH_SOFTER, STEPS_PER_BEAT, SongChances, Spread, Swing,
+    VOICING_FLOOR,
 };
 use crate::synth::{ChordTone, DRIVE, Ducks, Gains, PadTone, Recipe, Sound};
 
@@ -103,14 +104,14 @@ pub(crate) static ALL_SWING: Style = Style {
     name: "all swing",
     draft: None,
     playing: Playing {
-        hands_swing: PartSwing::Songs,
+        comp_swing: PartSwing::Song,
         drums: DrumStyle {
-            kick_swing: PartSwing::Songs,
-            snare_swing: PartSwing::Songs,
+            kick_swing: PartSwing::Song,
+            snare_swing: PartSwing::Song,
             ..SLEEP.playing.drums
         },
         bass: BassStyle {
-            swing: PartSwing::Songs,
+            swing: PartSwing::Song,
             ..SLEEP.playing.bass
         },
         ..SLEEP.playing
@@ -134,6 +135,15 @@ pub(crate) static UNEVEN_LANES: Style = Style {
     },
     ..HIPHOP
 };
+
+/// Every lane but the crackle, which is the record's own noise.
+const MUSIC: &[Lane] = &[
+    Lane::Pad,
+    Lane::Sparkle,
+    Lane::Comp,
+    Lane::Drums,
+    Lane::Bass,
+];
 
 /// How far the stems of hiphop's playlist dip (LOFI-BIBLE.md §2). That sleep's
 /// lanes dip as far is opinion.
@@ -177,7 +187,7 @@ const COMP: Recipe = Recipe {
 /// The median of hiphop's tracks' comps, apart from the drums', since over those
 /// tracks the two show no link, and sleep's are too few to tell (LOFI-BIBLE §2).
 /// That the lead keeps it too is opinion.
-const HANDS_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
+const COMP_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
 
 /// The roll of a chord a hand plays, a voice to the next, in seconds.
 const HANDS_ROLL: Spread = Spread {
@@ -347,9 +357,9 @@ pub static HIPHOP: Style = Style {
         pad_lo: VOICING_FLOOR,
         comp_hi: COMP_HI,
         comp_answer_gain: COMP_ANSWER_GAIN,
-        hands_swing: HANDS_SWING,
+        comp_swing: COMP_SWING,
         drums: DrumStyle {
-            kick_swing: PartSwing::Songs,
+            kick_swing: PartSwing::Song,
             snare_swing: SNARE_SWING,
             downbeat_gain: 0.82,
             kick_gain: 0.70,
@@ -419,6 +429,7 @@ pub static HIPHOP: Style = Style {
                 out: 1.3303,
             },
         },
+        filtered: MUSIC,
         duck_db: DUCK_DB,
         melodic_side_db: MELODIC_SIDE_DB,
         pop_peak_db: -41.5,
@@ -500,7 +511,7 @@ pub static SLEEP: Style = Style {
         pad_lo: VOICING_FLOOR,
         comp_hi: COMP_HI,
         comp_answer_gain: COMP_ANSWER_GAIN,
-        hands_swing: HANDS_SWING,
+        comp_swing: COMP_SWING,
         drums: DrumStyle {
             kick_swing: PartSwing::Own(Swing::Straight),
             snare_swing: SNARE_SWING,
@@ -581,6 +592,7 @@ pub static SLEEP: Style = Style {
                 out: 0.9123,
             },
         },
+        filtered: MUSIC,
         duck_db: DUCK_DB,
         melodic_side_db: MELODIC_SIDE_DB,
         pop_peak_db: -53.5,

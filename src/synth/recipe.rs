@@ -17,6 +17,8 @@ pub(crate) struct Sound {
     /// Its gains bring the kit toward the scorecard's `drums %` of the style's
     /// playlist.
     pub(crate) drums: Recipe,
+    /// The lanes its songs' filter moves.
+    pub(crate) filtered: &'static [Lane],
     /// How far its lanes dip under each kick.
     pub(crate) duck_db: Ducks,
     /// The level of its pad's, lead's and comp's side, in dB re their mid.
