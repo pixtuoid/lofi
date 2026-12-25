@@ -44,9 +44,9 @@ status=0
 "$python" -I "$skill/scripts/ab_judge.py" "$work" --refs "$refs" >"$work/judge.log" 2>&1 || status=$?
 
 echo "== ${cand_sha:0:12} exit $status"
-# all the judge says but each take's row, a name `_` joins and what it scored,
-# and the bands a PR explains: a list of what to leave out, so a line the judge gains shows
-sed -E '/^((scored|take|TO-EXPLAIN) |[a-z]+_[a-z]+_[a-z]+_[^ ]+ +(identical|[-+][0-9.]+)( |$))/d' "$work/judge.log"
+# all the judge says but its table of takes, which a blank line ends, and the
+# bands a PR explains: a list of what to leave out, so a line the judge gains shows
+sed -E -e '/^take /,/^$/d' -e '/^(scored|TO-EXPLAIN) /d' "$work/judge.log"
 # the judge exits 1 for a failing verdict and for a run that stopped before
 # one alike, so a run with no verdict line never scored
 if ! grep -q '^verdict: ' "$work/judge.log"; then

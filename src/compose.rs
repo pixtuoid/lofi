@@ -402,7 +402,8 @@ pub(crate) struct LeadStyle {
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say.
     pub(crate) dur: f32,
-    /// The instruments the lead's songs draw from, each with its weight.
+    /// The instruments a song's lead may play on, each with its weight in a
+    /// seed's draw.
     pub(crate) instruments: &'static [(Instrument, u32)],
 }
 

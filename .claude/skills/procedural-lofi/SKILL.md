@@ -196,8 +196,8 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 
 Mix LANES stay instrument-blind (`stream::master::lane_gain` takes a lane and its song's `Sound`,
-never the instrument the song draws; a consumer sets `Controls` and receives `Frame`s) — a lane is a
-busy-ness ROLE, whatever instrument a song draws for it.
+never the instrument the song plays; a consumer sets `Controls` and receives `Frame`s) — a lane is a
+busy-ness ROLE, whatever instrument a song plays in it.
 
 ### Judging a change
 
