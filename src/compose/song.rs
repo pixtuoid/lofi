@@ -111,9 +111,9 @@ impl WrittenSong {
     /// # Errors
     ///
     /// Every line that doesn't read or is missing, or once each reads, what doesn't
-    /// fit the rest, or once it all does, what may start too late to sound. What the
-    /// header's other words say is read once it names a style there is, whose
-    /// instruments they name.
+    /// fit the rest, or once it all does, what may start too late to sound. The
+    /// header's other words are looked for once it names a style there is, whose
+    /// instruments its `lead` and its comps are.
     pub fn read(text: &str) -> Result<Self, Vec<Fault>> {
         let mut page = Page::default();
         for (n, line) in said(text) {
