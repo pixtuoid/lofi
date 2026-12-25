@@ -89,7 +89,7 @@ The chords and the drums of the B section's bars are yours: `kick 41: 0 10`, and
 
 ## Hand it over
 
-1. Name it on the file's first line, `// name: Two Or Three Words`, and under it what the idea is, in a line or two. A comment elsewhere says why, stands over the first line it is about, and names no bars and no run of notes.
+1. Name it on the file's first line, `// name: Two Or Three Words`, and under it what the idea is, in a line or two. What it says of a part holds to the end, through the B section too. A comment elsewhere gives a reason ("softer, so that the lead stands clear"), says what job a player has ("keeps the time while the band is out") or whose tune a line takes up. One that says what the lines under it already say ("walks on the beats, under notes that stand") goes: review sends the song back for it. It stands over the first line it is about, and names no bars and no run of notes. Nothing in the file claims a fact about other music.
 2. Run `lofi_desk check` until there are no faults, and `lofi_desk sheet` to read it from the first bar to the last as a musician who has never seen it and isn't listening closely. Where does it leave home? Would you notice? Would you think it had ended? Is it home, and is home different? Mend what you would send back.
 3. Ask once of the tune: do I know it from anywhere? Sing its main figure in its own rhythm. If it is a phrase of a song you know, notes and rhythm both, write another, unless your task names that song. The same notes in another rhythm are nobody's.
 
