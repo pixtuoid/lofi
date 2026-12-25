@@ -7,6 +7,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -274,6 +276,11 @@
     ]
    },
    "6 dynamics": {
+    "loudness range LU": [
+     6.271,
+     8.412,
+     10.659
+    ],
     "crest dB": [
      12.969,
      13.323,
@@ -371,6 +378,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -638,6 +647,11 @@
     ]
    },
    "6 dynamics": {
+    "loudness range LU": [
+     7.008,
+     9.12,
+     10.997
+    ],
     "crest dB": [
      13.441,
      14.504,
@@ -735,6 +749,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -1002,6 +1018,11 @@
     ]
    },
    "6 dynamics": {
+    "loudness range LU": [
+     5.94,
+     7.586,
+     9.374
+    ],
     "crest dB": [
      11.186,
      12.305,
@@ -1099,6 +1120,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -1366,6 +1389,11 @@
     ]
    },
    "6 dynamics": {
+    "loudness range LU": [
+     5.523,
+     7.263,
+     8.859
+    ],
     "crest dB": [
      13.604,
      14.224,
@@ -1463,6 +1491,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
+  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
+  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -1730,6 +1760,11 @@
     ]
    },
    "6 dynamics": {
+    "loudness range LU": [
+     6.656,
+     9.042,
+     12.078
+    ],
     "crest dB": [
      13.364,
      14.132,
