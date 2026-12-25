@@ -13,17 +13,22 @@ use super::{
 };
 use crate::dsp::NoiseStream;
 
-/// How a style's drums are struck, its hats in their song's swing.
+/// How a style's drums are struck, its hats and its shaker in their song's swing.
 #[derive(Clone, Copy)]
 pub(crate) struct DrumStyle {
     pub(crate) kick_swing: PartSwing,
+    /// The snare's swing and the clap's.
     pub(crate) snare_swing: PartSwing,
     /// The gain of a kick on the downbeat, and of any other: the accent is
     /// opinion, where a track's kicks all keep one level.
     pub(crate) downbeat_gain: f32,
     pub(crate) kick_gain: f32,
-    /// The snare's gain, which its hats' follow ([`Touch::hats_over_snare`]).
+    /// The snare's gain and the clap's, which the hats'
+    /// ([`Touch::hats_over_snare`]) and the shaker's follow.
     pub(crate) snare_gain: f32,
+    /// The shaker's gain over the snare's on each 16th of a beat: the loud and
+    /// the soft of a hand that goes to and fro.
+    pub(crate) shaker_over_snare: [f32; STEPS_PER_BEAT],
     /// The gain of a written stroke marked `--`, and of one marked `++`, over the
     /// same stroke with no mark.
     pub(crate) mark_gains: [f32; 2],
@@ -97,6 +102,14 @@ pub(super) const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 /// over its off-8ths, each range at its middle.
 const SIXTEENTH_SOFTER: f32 = 50.0 / 80.0;
 
+/// A shaker's hand that shakes as hard as [`HAT_OVER_SNARE`]'s middle strikes
+/// the hats: no measure says how a playlist's shakers sit beside them (opinion).
+pub(crate) const SHAKEN_AS_HATS: [f32; STEPS_PER_BEAT] = {
+    let eighth = HAT_OVER_SNARE.base + HAT_OVER_SNARE.span / 2.0;
+    let odd = eighth * SIXTEENTH_SOFTER;
+    [eighth, odd, eighth, odd]
+};
+
 /// Where in its beat a swung song's off-eighth falls, as most swung tracks' do.
 pub(super) const SWUNG: Spread = Spread::between(0.52, 0.64);
 
@@ -133,7 +146,8 @@ pub(super) struct Groove {
 pub(super) struct Touch {
     /// The hats' gain over the snare's, on the beats and on the off-eighths.
     pub(super) hats_over_snare: [f32; 2],
-    /// The hats' swing, and that of each part that swings with them.
+    /// The hats' and the shaker's swing, and that of each part that swings with
+    /// them.
     pub(super) swing: Swing,
     /// How far behind the hats the kicks land, in seconds.
     pub(super) kick_lag: f32,
@@ -154,7 +168,8 @@ impl DrumStyle {
         let gain = match kind {
             DrumKind::Kick if step == 0 => self.downbeat_gain,
             DrumKind::Kick => self.kick_gain,
-            DrumKind::Snare => self.snare_gain,
+            DrumKind::Snare | DrumKind::Clap => self.snare_gain,
+            DrumKind::Shaker => self.snare_gain * self.shaker_over_snare[step % STEPS_PER_BEAT],
             DrumKind::Hat | DrumKind::OpenHat => {
                 let [on_beat, off_eighth] =
                     touch.hats_over_snare.map(|over| self.snare_gain * over);
@@ -189,8 +204,11 @@ impl DrumStyle {
                 let swing = self.kick_swing.within(touch.swing);
                 (swing, touch.kick_lag, KICK_JITTER)
             }
-            DrumKind::Snare => (self.snare_swing.within(touch.swing), 0.0, SNARE_JITTER),
-            DrumKind::Hat | DrumKind::OpenHat => (touch.swing, 0.0, HAT_JITTER),
+            // a clap plays in the snare's place or beside it
+            DrumKind::Snare | DrumKind::Clap => {
+                (self.snare_swing.within(touch.swing), 0.0, SNARE_JITTER)
+            }
+            DrumKind::Hat | DrumKind::OpenHat | DrumKind::Shaker => (touch.swing, 0.0, HAT_JITTER),
         }
     }
 
@@ -293,8 +311,8 @@ mod tests {
         STATEMENT_BARS, Swing,
     };
     use super::{
-        BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTHS_PER_BAR,
-        SNARE_JITTER, STEPS_PER_BEAT, Touch, WOBBLE,
+        BACKBEAT, DrumStyle, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH,
+        SIXTEENTHS_PER_BAR, SNARE_JITTER, STEPS_PER_BEAT, Touch, WOBBLE,
     };
     use crate::dsp::NoiseStream;
     use crate::style::{ALL_SWING, HIPHOP, SLEEP, Style, drawn_styles};
@@ -845,6 +863,31 @@ mod tests {
             assert!(
                 told_apart > 0,
                 "{style:?}: no kick under hats swung past its lag"
+            );
+        }
+    }
+
+    /// A shaker's hand is its style's, whatever levels the song gives its hats.
+    #[test]
+    fn a_shaker_keeps_its_styles_hand() {
+        let touch = Touch {
+            hats_over_snare: [0.0; 2],
+            swing: Swing::Straight,
+            kick_lag: 0.0,
+        };
+        // no two alike, and one over the snare's
+        let hand = [1.2, 0.3, 0.9, 0.4];
+        let part = DrumStyle {
+            shaker_over_snare: hand,
+            ..HIPHOP.playing.drums
+        };
+        for step in 0..SIXTEENTHS_PER_BAR {
+            let rng = &mut NoiseStream::new(step as u64);
+            let hit = part.strike(rng, &touch, DrumKind::Shaker, step, (0.0, 1.0), 0.75);
+            let accent = hit.gain / (part.snare_gain * hand[step % STEPS_PER_BEAT]);
+            assert!(
+                (HIT_ACCENT.base..=HIT_ACCENT.hi()).contains(&accent),
+                "on {step}: {accent} of its hand"
             );
         }
     }

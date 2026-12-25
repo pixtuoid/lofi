@@ -9,7 +9,7 @@ use crate::Controls;
 use crate::compose::{
     BassStyle, CompStyle, Degree, DrumStyle, Edge, FormChances, GrooveChances, HarmonyChances,
     HatFigure, Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PartSwing, Playing,
-    SongChances, Spread, Swing,
+    SHAKEN_AS_HATS, SongChances, Spread, Swing,
 };
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
@@ -282,6 +282,7 @@ pub static HIPHOP: Style = Style {
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
+            shaker_over_snare: SHAKEN_AS_HATS,
             mark_gains: MARK_GAINS,
         },
         bass: BassStyle {
@@ -427,6 +428,7 @@ pub static SLEEP: Style = Style {
             downbeat_gain: 0.5,
             kick_gain: 0.38,
             snare_gain: 0.43,
+            shaker_over_snare: SHAKEN_AS_HATS,
             mark_gains: MARK_GAINS,
         },
         bass: BassStyle {

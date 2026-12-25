@@ -14,12 +14,10 @@ use super::{DrumKind, Edge, SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT};
 /// What a [`sheet`](WrittenSong::sheet)'s marks say.
 fn legend() -> String {
     let [softest, middle, hardest] = [-MOST_LEAN, 0, MOST_LEAN].map(strength);
-    let drums: Vec<String> = WrittenPart::drums()
-        .map(|(_, drum)| {
-            let (letter, says) = mark(drum);
-            format!("{letter} {says}")
-        })
-        .collect();
+    let drums = DrumKind::ALL.map(|drum| {
+        let (letter, says) = mark(drum);
+        format!("{letter} {says}")
+    });
     let drums = drums.join(", ");
     format!(
         "\
@@ -49,6 +47,8 @@ fn mark(drum: DrumKind) -> (&'static str, &'static str) {
         DrumKind::Snare => ("S", "snare"),
         DrumKind::Hat => ("x", "hat"),
         DrumKind::OpenHat => ("o", "open hat"),
+        DrumKind::Shaker => ("s", "shaker"),
+        DrumKind::Clap => ("C", "clap"),
     }
 }
 
@@ -194,7 +194,7 @@ impl WrittenSong {
         }
 
         let first = (bar - 1) * SIXTEENTHS_PER_BAR;
-        let drums = WrittenPart::drums().map(|(part, drum)| {
+        let drums = DrumKind::ALL.into_iter().map(|drum| {
             let (letter, _) = mark(drum);
             let cells: Cells = array::from_fn(|step| {
                 let struck = |hit: &&WrittenHit| (hit.step, hit.drum) == (first + step, drum);
@@ -203,7 +203,7 @@ impl WrittenSong {
                     lean => format!("{letter}:{}", strength(lean)),
                 })
             });
-            (part.name(), cells)
+            (WrittenPart::Drum(drum).name(), cells)
         });
         let parts = [
             WrittenPart::Bass,
@@ -319,7 +319,8 @@ mod tests {
                  stands where it starts, with its strength from :1 (softest) to :5 (hardest); / \
                  joins notes struck together.",
                 "- is a note still held, . is silence. A part with no row is silent for that bar. K \
-                 kick, S snare, x hat, o open hat, each with its strength where that isn't :3.",
+                 kick, S snare, x hat, o open hat, s shaker, C clap, each with its strength where \
+                 that isn't :3.",
                 "",
                 "bar 3   0 F#m | 8 Dmaj7",
                 "  pad    C#3/F#3/A3 | D3/F#3/A3/C#4",
@@ -346,6 +347,15 @@ mod tests {
         let struck = snare.expect("it plays").split_whitespace();
         let struck: Vec<&str> = struck.filter(|cell| cell.contains('S')).collect();
         assert_eq!(struck, ["S:4", "S", "S:1"]);
+        let struck = (sheet(&song(&[]), 5..=6).into_iter())
+            .filter(|line| line.starts_with("  shaker") || line.starts_with("  clap"));
+        assert_eq!(
+            struck.collect::<Vec<_>>(),
+            [
+                "  shaker .                  . s . | . . s . | . . s           . | . . s .",
+                "  clap   .           . . . | C . .    . | . . .    . | C . . .",
+            ]
+        );
         // a chord with no pad
         let last = sheet(&song(&[]), 12..=12);
         assert_eq!(last[last.len() - 2], "bar 12  0 F#m");
