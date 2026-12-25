@@ -160,6 +160,7 @@ pub(crate) static HIPHOP: Style = Style {
                 Degree::Am => 0.42,
             },
         },
+        // an even spread whose quartiles are about its playlist's
         bpm: Spread::between(62.0, 85.0),
         drums: GrooveChances {
             half_time_p: 0.1,
@@ -318,6 +319,8 @@ pub(crate) static SLEEP: Style = Style {
             // share (LOFI-BIBLE R1)
             triad_p: |_| 0.0,
         },
+        // by its playlist's upper quartile until its parts fill a slower bar
+        // (LOFI-BIBLE §2)
         bpm: Spread::between(73.0, 77.0),
         drums: GrooveChances {
             half_time_p: 0.15,
