@@ -60,12 +60,25 @@ impl BassStyle {
         let swung = || self.swing.within(swing).at(step, beat_s);
         (self.lag).after(struck.unwrap_or_else(swung), rng)
     }
+
+    /// How far past the grid [`onset`](Self::onset) lands a note on the sixteenth
+    /// `step`, in seconds, `kick_late_s` being how far a kick there does.
+    pub(super) fn late_s(
+        &self,
+        step: usize,
+        kick_late_s: Option<Spread>,
+        swing: Swing,
+        beat_s: f32,
+    ) -> Spread {
+        let swung = || Spread::only(self.swing.within(swing).late_s(step, beat_s));
+        kick_late_s.unwrap_or_else(swung) + self.lag
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::style::SLEEP;
+    use crate::style::{ALL_SWING, SLEEP};
 
     #[test]
     fn a_bass_strikes_its_styles_sixteenths_harder() {
@@ -80,6 +93,28 @@ mod tests {
                 WEAK_VELOCITY
             };
             assert_eq!(bass.velocity(step), velocity, "16th {step}");
+        }
+    }
+
+    #[test]
+    fn a_bass_note_lands_as_late_as_its_style_says() {
+        const BEAT_S: f32 = 0.75;
+        const SLACK_S: f32 = 1e-4;
+        let swing = Swing::Eighths(0.64);
+        for (bass, kick_late_s) in [
+            (&SLEEP.playing.bass, None),
+            (&ALL_SWING.playing.bass, None),
+            (&ALL_SWING.playing.bass, Some(0.2)),
+        ] {
+            for step in 0..SIXTEENTHS_PER_BAR {
+                let grid = Swing::Straight.at(step, BEAT_S);
+                let kicks = kick_late_s.map(|late| (step, grid + late));
+                let rng = &mut NoiseStream::new(step as u64);
+                let at = bass.onset(rng, step, &kicks.into_iter().collect(), swing, BEAT_S);
+                let late = bass.late_s(step, kick_late_s.map(Spread::only), swing, BEAT_S);
+                let window = grid + late.base - SLACK_S..=grid + late.hi() + SLACK_S;
+                assert!(window.contains(&at), "16th {step}: {at}, not in {window:?}");
+            }
         }
     }
 }
