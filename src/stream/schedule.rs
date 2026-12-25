@@ -1406,9 +1406,8 @@ mod tests {
     /// none: the office plays one style by day and another by night.
     #[test]
     fn a_style_comes_back_to_its_songs_where_it_left_them() {
-        // a night of twelve songs before each day of ten
-        const DAY: usize = 10;
-        const NIGHT: usize = 12;
+        const DAY_SONGS: usize = 10;
+        const NIGHT_SONGS: usize = 12;
         let day = Controls::default();
         let night = day.with_daylight(0.0);
         let n = written_in(&HIPHOP).len();
@@ -1416,7 +1415,7 @@ mod tests {
             let mut queue = Queue::from(seed);
             let mut heard = Vec::new();
             while heard.len() < 3 * n {
-                if heard.len().is_multiple_of(DAY) {
+                if heard.len().is_multiple_of(DAY_SONGS) {
                     for _ in 0..night_songs {
                         assert_eq!(queue.next(night).name(), None, "sleep's is composed");
                     }
@@ -1426,7 +1425,7 @@ mod tests {
             heard
         };
         for seed in 0..64 {
-            let songs = heard(seed, NIGHT);
+            let songs = heard(seed, NIGHT_SONGS);
             let round: BTreeSet<&str> = songs[..n].iter().copied().collect();
             assert_eq!(round.len(), n, "seed {seed} repeats a song: {songs:?}");
             for later in songs.chunks(n) {
