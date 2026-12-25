@@ -528,8 +528,9 @@ mod tests {
         // few, since each is played whole, and spread over the library, whose
         // median their mean stands for
         const SONGS: usize = 4;
-        // opinion: more than so few songs' mean strays from their library's
-        // median, so a style at its level passes
+        // opinion: under the 1.3 LU by which one change of a pad moved a room and
+        // nothing noticed, and over what so few songs' mean strays from their
+        // library's median, so a style at its level passes
         const MOST_OFF_LU: f64 = 1.0;
         for (style, daylight) in STYLES {
             for intensity in TIER_INTENSITIES {
