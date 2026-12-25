@@ -1,3 +1,10 @@
+// The idea: a yawn that goes round. Two quick notes in, G# A#, the mouth opens a fourth and says
+// that note again, comes down, and shuts on the same G# A#, slowly. The turn is its opposite, a long
+// breath out: over the minor side the tune walks, never the same note twice running, through the
+// fourth that the yawn jumps, and finds the B in it. Home again, the keys catch the yawn, the lead
+// opens its widest and comes down in the turn's long notes, and then it wears away: first the lead
+// leaves the breath in to the keys, and at last only the G# A# is left.
+
 key F# major
 tempo 61
 swing none
@@ -46,12 +53,6 @@ kick 12: 0
 kick 21-26 = 5
 kick 27: 0
 
-// The idea: a yawn that goes round. Two quick notes in, G# A#, the mouth opens a fourth and says
-// that note again, comes down, and shuts on the same G# A#, slowly. The turn is its opposite, a long
-// breath out: over the minor side the tune walks, never the same note twice running, through the
-// fourth that the yawn jumps, and finds the B in it. Home again, the keys catch the yawn, the lead
-// opens its widest and comes down in the turn's long notes, and then it wears away: first the lead
-// leaves the breath in to the keys, and at last only the G# A# is left.
 lead 3: 14-:1 G#4 | 15:1 A#4
 lead 4: 0+:3 D#5 | 3-:5 D#5 | 8:5 C#5 | 14-:2 G#4
 lead 5: 0:5 A#4 | 6-:5 A#4 | 12--:4 A#4
@@ -66,7 +67,7 @@ lead 13: 0:12 A#4 | 12-:4 B4
 lead 14: 0:12 C#5 | 12-:4 D#5
 lead 15: 0:8 B4 | 8-:8 A#4
 lead 16: 0-:10 G#4
-// it stops a step short of the song's top, which is left to the home
+// it stops a step short of the song's top, which waits for home
 lead 17: 0:12 C#5 | 12-:4 D#5
 lead 18: 0:14 E#5
 lead 19: 0:8 D#5 | 8-:8 C#5
@@ -95,7 +96,7 @@ comp 9: 0:5 C#3 E#4 | 3-:5 C#4 | 6-:5 A#3 | 8:4 C#4 | 11--:5 F#3 | 12-:4 A#3
 comp 10: 6-:6 F#3 | 7-:5 A#3 D#4 | 10--:5 F#3 | 12-:4 D#4
 comp 11: 3-:6 C#4 | 4:5 E#4 | 10-:5 C#4 | 11--:5 F#3 | 15-:4 A#3
 comp 12: 3-:7 F#3 | 6-:5 A#3 | 8:5 D#4 | 11-:5 A#3
-// a stroke may be left out, since the bass and the foot have the time
+// a stroke may be left out, since the bass and the hat have the time
 comp 13: 2-:4 F#3 | 4:6 C#4 | 10-:4 F#3 | 12-:4 C#4
 comp 14: 2-:4 E#3 | 4:6 C#4 | 10-:6 G#3
 comp 15: 4-:4 D#3 B3 | 10-:4 F#3 | 12-:4 D#4

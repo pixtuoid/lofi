@@ -97,7 +97,7 @@ comp 13: 2:6 F3 | 4+:4 D4 | 5-:3 F4 | 8+:3 D4 | 11:3 C4 | 14:2 A3
 comp 14: 0:8 G3 | 4+:3 Eb4 | 7:1 D4 | 8+:2 C4 | 10:2 Bb3 | 12:4 G3 | 13-:3 Bb3
 comp 15: 0:8 G3 | 3:5 Bb3 | 5-:3 C4 | 8+:3 D4 | 11:3 C4 | 14:2 Bb3
 comp 16: 0:7 F3 A3 | 4+:3 C4 | 7:1 D4 | 8+:5 F4 | 9-:5 D4 | 14:2 A3
-// it leaves the low tune the room
+// at first it leaves the low tune the room
 comp 17: 0-:14 F3 Bb3 D4
 comp 20: 8-:3 A3 | 12-:4 F3 C4
 comp 21: 4-:5 Bb3 D4 | 10-:2 F3 | 12:4 Bb3 D4

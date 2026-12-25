@@ -43,7 +43,7 @@ snare 33-35 = 5
 snare 36: 4
 kick 5: 0 10
 kick 6-24 = 5
-// Even and alone, it keeps the time while the other drums are out.
+// It keeps the time while the other drums are out.
 kick 25: 0 8
 kick 26-32 = 25
 

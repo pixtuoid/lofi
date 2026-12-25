@@ -130,7 +130,7 @@ comp 20: 0:4 G3 | 4:4 D4 | 6-:4 B3 | 10:3 G3 | 12:4 D4 | 14:3 E4
 comp 21: 2:3 A3 | 4:5 E4 | 8:4 G3 | 12:4 E4 | 14:2 A3
 comp 22: 0:4 G3 | 4:4 D4 | 6-:4 B3 | 10:3 G3 | 12:4 D4 | 14:2 B3
 comp 23: 2:3 G3 | 4:4 E4 | 6-:4 B3 | 10:3 G3 | 12:4 E4
-// the cradle slows and stands still, so that home has a breath before it
+// it slows and stands still, so that home has a breath before it
 comp 24: 0:4 A3 | 4:4 D4 | 8:7 F#3 A3
 comp 25: 0+:4 E3 G3 | 4-:3 D4 | 7:3 E4 | 10:4 B3 | 14-:3 G3
 

@@ -1,5 +1,5 @@
 // Its figure falls: two quick drops ahead of the beat, then a long one that lands.
-// So the turn climbs, slowly and on the beat, out of the minor into its major, with the
+// So the turn sets out by climbing, slowly and on the beat, out of the minor into its major, with the
 // rolling hand gone from under it. Home takes the climb along and lets it arrive on the
 // song's own note, from where it can fall once more.
 
@@ -145,8 +145,8 @@ bass 20: 0:9 C#2 | 10-:4 G#1 | 15-:1 B1
 bass 21: 0:11 C#2 | 12-:4 G#1
 bass 22: 0:14 F#1
 bass 23: 0:10 A1 | 12-:4 B1
-// it keeps the time
 bass 24: 0:9 C#2 | 10-:4 C#2 | 14-:2 D#2
+// with the kick and the snare gone it keeps the time
 bass 25: 0:7 E2 | 8-:7 G#1
 bass 26: 0:7 A1 | 8-:7 B1
 bass 27: 0:7 G#1 | 8-:7 G#1

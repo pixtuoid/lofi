@@ -45,7 +45,7 @@ pad 48: 0 Bmaj7 D#3 F#3 B3 D#4
 hat 5: 0 2 4 6 8 10 12 14
 hat 6-23 = 5
 hat 24: 0 2 4 6 8 12
-// the hat alone keeps the time in the turn
+// it stays, to keep the time while the kick and the snare are out
 hat 25: 0 4 8 12
 hat 26-31 = 25
 hat 32: 0 4 8 10 12 14
@@ -124,7 +124,7 @@ comp 22: 0:6 G#3 | 6:2 C#4 | 8+:6 E4 | 9-:5 C#4 | 14:2 G#3
 comp 23: 2-:4 B3 | 6:2 G#3 | 8:5 B3 | 9-:4 D#4 | 13+:3 F#4
 // it leaves off early: a breath before it sings
 comp 24: 0:10 F#3 | 6:3 A#3 | 9:4 D#4
-// the turn: the comp sings
+// the turn
 comp 25: 0+:4 C#4 | 4+:4 D#4 | 8+:8 F#4
 comp 26: 0+:6 G#4 | 6:2 F#4 | 8+:8 D#4
 comp 27: 0+:6 E4 | 6:4 D#4 | 10+:6 C#4

@@ -1,5 +1,5 @@
 // A curtain lifts before the bar, hangs over its first beat and falls back.
-// The turn is the room behind it: the band has gone, somebody walks about in it on the beat, low down
+// The turn is the room behind it: the drums have gone, somebody walks about in it on the beat, low down
 // and in E, and the floor sinks a semitone at a time until it is home's.
 
 key C# minor
@@ -126,7 +126,7 @@ comp 21: 0+:7 E3 G#3 B3 | 8:5 E4 | 9+:2 G#4 | 11:3 G#4
 comp 22: 2:6 E3 | 3-:5 G#3 | 4:3 E4 | 7:3 E4 | 10-:4 B3 | 14-:2 G#3
 comp 23: 0:6 G#3 | 4:4 B3 | 5+:2 D#4 | 7:4 D#4 | 10-:3 B3 | 15:6 E3
 comp 24: 4-:3 G#3 | 7+:3 G#4 | 10:11 B3
-// The comp comes back while the tune rests, so that the rest isn't taken for the end.
+// It comes back under the tune's last note, so that the note isn't taken for the end.
 comp 28: 12-:4 B2
 comp 29: 0:12 E3 | 4-:6 B3 | 10-:5 G#3
 comp 30: 0:12 D#3 | 4-:6 B3 | 10-:5 G#3

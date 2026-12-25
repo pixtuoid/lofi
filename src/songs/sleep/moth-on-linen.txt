@@ -123,7 +123,7 @@ comp 22: 2-:4 Ab3 | 4:5 Eb4 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
 comp 23: 2-:4 Bb3 | 4:3 Db4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:4 Db4
 comp 24: 2-:4 Bb3 | 4:3 F4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:3 Db4 | 14-:2 Bb3
 comp 25: 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
-// the cradle rocks on, so that only the lead draws breath
+// it rocks on, so that only the lead draws breath
 comp 26: 2-:4 Ab3 | 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:3 F4 | 14-:2 Db4
 comp 27: 2-:4 Bb3 | 4:3 Eb4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:3 Eb4 | 14-:2 Bb3
 comp 28: 2-:4 Ab3 | 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:4 Eb4

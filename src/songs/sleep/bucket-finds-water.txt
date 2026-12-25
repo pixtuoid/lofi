@@ -67,7 +67,7 @@ lead 38: 14:6 D#5
 lead 39: 4-:3 C#5 | 8:2 C#5 | 10:6 E5
 lead 40: 14:6 F#5
 lead 41: 4-:3 G#5 | 8-:2 G#5 | 10:6 D#5
-// it stops short of the root, which the ending keeps for itself
+// it stops short of the root, so that the ending still has somewhere to go
 lead 43: 4:4 E5 | 8-:2 D#5 | 10:4 C#5 | 14-:8 B4
 
 lead 46: 14:6 D#5

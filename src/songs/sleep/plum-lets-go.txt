@@ -1,3 +1,6 @@
+// The idea: a note is held, touched again, lifts a little and lets go.
+// The electric piano's tune is the opposite: it begins with the drop.
+
 key A minor
 tempo 58
 swing 8th 58.5
@@ -15,7 +18,7 @@ pad 2: 0 Fmaj7 F3 A3 C4 E4
 pad 3: 0 Dm7 F3 A3 C4 D4
 pad 4 = 1
 pad 5-16 = 1
-// the pad is thinner, to lie under the tune
+// the pad is thinner, to leave the tune room
 pad 17: 0 Cmaj7 E3 G3 B3
 pad 18: 0 Em7 D3 G3 B3
 pad 19: 0 Fmaj7 C3 F3 A3
@@ -53,8 +56,6 @@ kick 16: 0
 kick 24-30 = 9
 kick 31-32 = 9
 
-// The idea: a note is held, touched again, lifts a little and lets go.
-// The electric piano's tune is the opposite: it begins with the drop.
 lead 2: 10-:2 B4 | 12+:6 C5
 lead 3: 2:2 C5 | 4+:3 D5 | 7:8 A4
 lead 5: 2-:2 D5 | 4+:6 E5 | 10:2 D5 | 12-:2 D5 | 14:2 B4
@@ -96,7 +97,7 @@ comp 12: 2+:3 E4 | 4:9 A2 | 7:4 E3 | 10:3 D4 | 13-:3 A3
 comp 13: 0+:5 G4 | 1-:6 C4 | 6:4 A3 | 8:3 E4 | 11:3 D4 | 14:2 C4
 comp 14: 0:3 E4 | 3:5 F3 | 8:2 A3 | 10+:3 E4 | 12:4 C4 | 13-:3 A3
 comp 15: 0:4 D4 | 3:4 A3 | 5-:5 F3 | 8:3 C4 | 9-:4 A3 | 11+:3 D4 | 14-:2 F3
-// the wave thins out and is let go, so that what comes next is a tune
+// it thins out and is let go, so that what comes next is a tune
 comp 16: 2+:4 E4 | 4:5 A3 | 7:5 E3 | 11-:5 G3
 // the comp's tune
 comp 17: 0+:4 E4 | 4-:4 B3 | 8:6 D4 | 14:2 E4

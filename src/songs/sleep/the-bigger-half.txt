@@ -1,8 +1,8 @@
 // The idea: a step up, a long fall, and the note it lands on is broken in uneven pieces, a big
 // one, a small one, a big one, until the chord under it has moved and it is at home. How far it
 // falls is what changes, and near the end it lands whole.
-// The turn is the other way about: bars cut in equal halves, and a tune that keeps to the beat, breaks no
-// note and moves by steps. Home, the figure has learnt to climb.
+// The turn is the other way about: a bass that cuts the bar in equal halves, and a tune that keeps to
+// the beat and breaks no note. Home, the figure has learnt to climb.
 
 key Eb major
 tempo 56
