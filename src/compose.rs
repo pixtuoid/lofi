@@ -346,8 +346,7 @@ pub(crate) struct Playing {
 /// it as a draft, and the desk holds a written song's tempo and kit to it.
 pub(crate) struct Writing {
     pub(crate) harmony: HarmonyStyle,
-    /// What LOFI-BIBLE's tempo row says the style draws, in beats per minute,
-    /// once a song and rounded.
+    /// A song's tempo, in beats per minute, drawn once a song and rounded.
     pub(crate) bpm: Spread,
     pub(crate) drums: GrooveChances,
     /// The spread a kit is drawn over.
