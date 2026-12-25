@@ -9,16 +9,16 @@
 use std::collections::BTreeMap;
 
 use super::{
-    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Stage, Swing, chance, kicks, kind,
+    BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, PartSwing, SIXTEENTH_BEATS,
+    SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Stage, Swing,
+    chance, kicks, kind,
 };
 use crate::dsp::NoiseStream;
 
-/// How a style's drums are struck: its hats in their song's swing and its snare
-/// straight.
+/// How a style's drums are struck, its hats in their song's swing.
 pub(crate) struct DrumPart {
-    /// Whether the kick swings with the hats or stays straight.
-    pub(crate) kick_swings: bool,
+    pub(crate) kick_swing: PartSwing,
+    pub(crate) snare_swing: PartSwing,
     /// The gain of a kick on the downbeat, and of any other: the accent is
     /// opinion, where a track's kicks all keep one level.
     pub(crate) downbeat_gain: f32,
@@ -31,6 +31,7 @@ pub(crate) struct DrumPart {
 /// playlist's drum stems' (the PR that added the part holds their measures),
 /// but for the downbeat's kick, and `open_hat_p` where it is 0, sleep's
 /// register.
+#[derive(Clone, Copy)]
 pub(crate) struct GrooveChances {
     /// The share of its songs whose snare falls on beat 3 alone, not on 2 and
     /// 4.
@@ -131,7 +132,7 @@ pub(super) struct Groove {
 pub(super) struct Touch {
     /// The hats' gain over the snare's, on the beats and on the off-eighths.
     pub(super) hats_over_snare: [f32; 2],
-    /// The hats' swing.
+    /// The hats' swing, and that of each part that swings with them.
     pub(super) swing: Swing,
     /// How far behind the hats the kicks land, in seconds.
     pub(super) kick_lag: f32,
@@ -188,9 +189,11 @@ impl DrumPart {
     /// strays from there, the last two in seconds.
     fn timing(&self, touch: &Touch, kind: DrumKind) -> (Swing, f32, Spread) {
         match kind {
-            DrumKind::Kick if self.kick_swings => (touch.swing, touch.kick_lag, KICK_JITTER),
-            DrumKind::Kick => (Swing::Straight, touch.kick_lag, KICK_JITTER),
-            DrumKind::Snare => (Swing::Straight, 0.0, SNARE_JITTER),
+            DrumKind::Kick => {
+                let swing = self.kick_swing.within(touch.swing);
+                (swing, touch.kick_lag, KICK_JITTER)
+            }
+            DrumKind::Snare => (self.snare_swing.within(touch.swing), 0.0, SNARE_JITTER),
             DrumKind::Hat | DrumKind::OpenHat => (touch.swing, 0.0, HAT_JITTER),
         }
     }
@@ -312,15 +315,18 @@ mod tests {
     };
     use super::{
         BACKBEAT, Groove, HIT_ACCENT, KICK_JITTER, KICK_LAG, OFF_EIGHTH, SIXTEENTH_BEATS,
-        SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, SWUNG, Touch, kicks_by_step,
+        SIXTEENTHS_PER_BAR, SNARE_JITTER, STEPS_PER_BEAT, SWUNG, Touch, kicks_by_step,
     };
     use crate::dsp::NoiseStream;
-    use crate::style::{HIPHOP, SLEEP, STYLES, Style};
+    use crate::style::{ALL_SWING, HIPHOP, SLEEP, STYLES, Style};
 
     /// The songs each share is read over.
     const SONGS: u64 = 2000;
 
     const HATS: &[DrumKind] = &[DrumKind::Hat, DrumKind::OpenHat];
+
+    /// An onset's f32 rounding over a bar or two (opinion).
+    const ROUNDING_S: f32 = 1e-6;
 
     /// The drums of a seed's song.
     struct Drums {
@@ -911,7 +917,6 @@ mod tests {
     /// drummer strikes it, whether or not its style's kick swings.
     #[test]
     fn a_drum_lands_as_late_as_its_drummer_says() {
-        const ROUNDING_S: f32 = 1e-6;
         let (bar_at, beat_s) = (3.0, 0.75);
         let touch = Touch {
             hats_over_snare: [1.0; 2],
@@ -941,6 +946,33 @@ mod tests {
                     off.iter().all(|off| slack.contains(off)),
                     "{style:?}'s {kind:?} on {step}: {off:?} s off"
                 );
+            }
+        }
+    }
+
+    /// A soft snare between the beats lands with a swung hat on its 16th, or
+    /// stays straight under it.
+    #[test]
+    fn a_snare_swings_with_the_hats_where_its_style_says() {
+        let beat_s = 0.75;
+        for swing in [Swing::Eighths(0.6), Swing::Sixteenths(0.6)] {
+            let touch = Touch {
+                hats_over_snare: [1.0; 2],
+                swing,
+                kick_lag: 0.0,
+            };
+            for (style, falls) in [(&ALL_SWING, swing), (&SLEEP, Swing::Straight)] {
+                let part = &style.playing.drums;
+                for step in 1..SIXTEENTHS_PER_BAR {
+                    let rng = &mut NoiseStream::new(step as u64);
+                    let hit = part.strike(rng, &touch, DrumKind::Snare, step, (0.0, 1.0), beat_s);
+                    let off = hit.at - falls.at(step, beat_s);
+                    assert!(
+                        (SNARE_JITTER.base - ROUNDING_S..=SNARE_JITTER.hi() + ROUNDING_S)
+                            .contains(&off),
+                        "{style:?} in {swing:?}: on {step}, {off} s off"
+                    );
+                }
             }
         }
     }

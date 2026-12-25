@@ -1,9 +1,5 @@
-// A note waits over the bar line; the chord changes under it, it is struck again and jumps, lands a step
-// back, drops, and steps up to where it waited. From that note the jump widens from a fourth to an octave,
-// and dries up again a size at a time, to a third.
-// The comp answers with the same shape upside down: drops, steps back, reaches over, comes home.
-// In the middle the lead looks up and makes a tune of that answer, slow and high, over chords the loop never
-// stands on; the bass sinks under it by semitones, and the next one down is the loop's own first chord.
+// A note waits over the bar line and jumps; the jump widens from a fourth to an octave,
+// and dries up again. In the B section the lead sings slow and high.
 
 style hiphop
 key C major
@@ -42,7 +38,6 @@ pad 49-64 = 1
 
 hat 9: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 hat 10-31 = 9
-// The hat leaves by halves, so the beat is never cut off.
 hat 32: 0 2 4 6 8 10 12 14
 hat 33: 0 4 8 12
 hat 34: 4 12
@@ -75,6 +70,7 @@ lead 23: 3:1 A4 | 4+:2 E5 | 6:1 D5 | 7-:3 D5 | 10:2 A4 | 12-:6 G4
 lead 29: 10-:3 G4 | 14+:5 A4
 lead 30: 3:1 A4 | 4+:2 F5 | 6:1 E5 | 7-:3 E5 | 10-:3 C5 | 14:5 D5
 lead 31: 4:4 E5 | 8-:6 C5
+// B section
 lead 33: 0:11 G5 | 12-:4 E5
 lead 34: 0:12 A5
 lead 35: 0:11 G#5 | 12-:4 E5
@@ -84,13 +80,13 @@ lead 38: 0-:9 A5 | 10-:6 G5
 lead 39: 0:10 F#5 | 14-:5 A4
 lead 40: 3-:1 A4 | 4:2 D5 | 6:1 C5 | 7-:5 C5 | 14:6 A4
 
+// home
 lead 41: 14:5 D5
 lead 42: 3:1 D5 | 4+:5 G5 | 9:1 F5 | 10-:3 F5 | 14:6 D5
 lead 43: 4+:2 G5 | 6:1 E5 | 7-:6 E5
 lead 45: 10:9 A4
 lead 46: 3:1 A4 | 4+:2 A5 | 6+:1 G5 | 7:3 G5 | 10-:3 D5 | 14:5 E5
 lead 47: 3-:1 E5 | 4+:2 A5 | 6:1 G5 | 7-:3 G5 | 10-:2 E5 | 12-:7 D5
-
 lead 49: 14:5 A4
 lead 50: 3-:1 A4 | 4+:2 D5 | 6:1 G5 | 7-:6 F5
 lead 51: 0-:8 C6 | 12-:4 G5
@@ -99,6 +95,7 @@ lead 53: 0-:7 F5 | 14:5 A4
 lead 54: 3-:1 A4 | 4+:2 F5 | 6:1 E5 | 7-:3 E5 | 10-:3 C5 | 14:5 A4
 lead 55: 3-:1 A4 | 4+:2 E5 | 6:1 D5 | 7-:3 D5 | 10:3 A4 | 14-:8 G4
 
+// outro
 lead 57: 14:5 A4
 lead 58: 3-:1 A4 | 4:2 D5 | 6-:4 C5 | 10-:3 G4 | 14:8 A4
 lead 61: 12:7 A4
@@ -131,7 +128,6 @@ comp 21: 0--:7 A3 C4 | 8-:3 G3 C4 E4 | 11-:3 D4
 comp 22: 0-:7 A3 C4 F4 | 8--:5 A3 D4
 comp 23: 0-:8 A3 C4 E4 | 8--:7 G3 C4 E4
 comp 24: 0--:6 B3 D4 | 6:2 G4 | 8-:2 D4 | 10:3 E4 | 14-:2 D4
-// The piano and the bass keep the time that the drums have put down.
 comp 33: 2--:4 A3 C4 | 6-:4 E4 | 10--:4 A3 C4 | 14-:4 G4
 comp 34: 2--:4 A3 C4 | 6-:2 E4 | 8:2 G4 | 10-:4 E4 | 14--:2 C4
 comp 35: 2--:4 G#3 D4 | 6-:4 E4 | 10--:4 G#3 D4 | 14-:2 E4
@@ -140,7 +136,6 @@ comp 37: 2--:4 G3 C4 | 6-:4 E4 | 10--:4 G3 C4 | 14-:4 D4
 comp 38: 2--:4 A3 C4 | 6-:2 G4 | 8:2 E4 | 10-:4 C4 | 14--:2 A3
 comp 39: 2--:4 F#3 C4 | 6-:4 D4 | 10--:6 A3 C4
 
-// The lead rests and the guitar comes in with its tune, low down, so somebody goes on speaking.
 comp2 25: 0>-:3 F2 C3 A3 | 3-:1 A3 | 4:2 D4 | 6:1 C4 | 7-:3 C4 | 8--:8 C3 | 10-:5 G3
 comp2 26: 0>-:12 D3 A3 C4 F4 | 14:5 A3
 comp2 27: 0--:8 F2 C3 | 3-:1 A3 | 4:2 D4 | 6:4 C4 | 8--:8 C3 | 10-:3 G3 | 14:5 A3
@@ -198,7 +193,6 @@ bass 21: 0:5 F1 | 6-:2 A1 | 8:7 C2
 bass 22: 0:9 D2 | 10-:5 A1
 bass 23: 0:7 F1 | 8:7 C2
 bass 24: 0:12 G1
-// The bass stays under the guitar, so that the floor isn't gone while the lead rests.
 bass 25: 0:5 F1 | 6-:2 A1 | 8:5 C2 | 14-:2 C#2
 bass 26: 0:7 D2 | 10-:3 A1 | 14-:2 G1
 bass 27: 0:5 F1 | 6-:2 A1 | 8:7 C2

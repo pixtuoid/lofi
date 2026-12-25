@@ -1,7 +1,6 @@
-// Somebody keeps losing their place in a book: a line picks up the note the last one stopped on,
-// says it over, leaps, and runs down to where the next will start.
-// Then the piano reads on, a whole page and no word twice running, and stops on the note the first line
-// begins with.
+// Somebody keeps losing their place in a book: a line picks up the note the last one
+// stopped on, says it over and leaps. In the B section the piano reads on, a whole page
+// and no word twice running.
 
 style hiphop
 key D major
@@ -17,7 +16,6 @@ intro 4
 outro 4 fade
 bars 40
 
-// no bass here: open, on the low D
 pad 1: 0 D D3 A3 F#4
 pad 2 = 1
 pad 3: 0 Gmaj7 D3 B3 F#4
@@ -25,7 +23,6 @@ pad 4 = 3
 
 pad 5: 0 D F#3 A3 D4
 pad 6 = 5
-// the lead sings the G itself here, so F# is left to the comp
 pad 7: 0 Gmaj7 G3 B3 D4
 pad 8 = 7
 
@@ -33,7 +30,6 @@ pad 9: 0 D F#3 A3 D4 F#4
 pad 10 = 9
 pad 11-12 = 7
 pad 13-20 = 5
-// low and in three voices: the room above is the piano's
 pad 21: 0 Bm7 D3 F#3 A3
 pad 22: 0 F#m7 C#3 E3 A3
 pad 23: 0 Em7 D3 G3 B3
@@ -43,7 +39,6 @@ pad 25 = 21
 pad 26: 0 F#7 C#3 E3 A#3
 pad 27-28 = 23
 
-// the hands stay low, for the piano's tune comes back too, under the lead's
 pad 29: 0 D D3 F#3 A3
 pad 30 = 29
 pad 31: 0 Gmaj7 D3 G3 B3
@@ -57,7 +52,6 @@ pad 37-40 = 5
 
 hat 5: 0 2 4 6 8 10 12 14
 hat 6-20 = 5
-// the hat runs on over the line and thins to the beats before it goes, so that the snare's going is no ending
 hat 21: 0 4 8 12
 
 hat 27 = 21
@@ -70,7 +64,6 @@ snare 29-40 = 5
 kick 5: 0
 kick 6: 0 10
 kick 7-20 = 5
-// between the hat's going and its coming back, this is all that keeps the time
 kick 21: 0 8
 kick 22-27 = 21
 
@@ -78,10 +71,8 @@ kick 28 = 6
 kick 29-39 = 5
 kick 40: 0
 
-// one shape on many notes: a step down, a fifth up. On D it starts from B and stops on A; on G, the other way
 lead 1: 8-:2 B4 | 10-:1 B4 | 11:2 B4 | 13-:2 A4 | 15+:3 E5
 lead 2: 2:1 D5 | 3+:2 D5 | 5:1 A4 | 6:3 B4 | 10-:1 B4 | 11--:1 B4 | 12-:5 A4
-// the place lost after three words; with the band it goes on
 lead 3: 8-:2 A4 | 10-:1 A4 | 11-:6 A4
 lead 4: 10-:1 A4 | 11--:1 A4 | 12-:5 B4
 lead 5 = 1
@@ -97,7 +88,6 @@ lead 13: 4-:4 E5 | 8:2 E5 | 10+:4 E5 | 14:2 F#5
 lead 14: 0-:6 B4 | 10-:1 D5 | 11-:1 D5 | 12:5 F#5
 lead 15: 4-:4 F#5 | 8:2 F#5 | 10+:4 F#5 | 14:2 E5
 lead 16: 0-:6 B4 | 10-:1 D5 | 11-:1 D5 | 12:5 E5
-// at its own speed again, from the same two notes; the leap rises, to the top
 lead 17: 8-:2 E5 | 10-:1 E5 | 11:2 E5 | 13:2 D5 | 15+:3 A5
 lead 18: 2:1 F#5 | 3+:2 F#5 | 5:1 C#5 | 6:3 D5 | 10-:1 D5 | 11-:1 D5 | 12:5 F#5
 lead 19: 8-:2 F#5 | 10:1 F#5 | 11:2 F#5 | 13:2 E5 | 15+:3 B5
@@ -112,9 +102,9 @@ lead 34: 2:1 D5 | 3+:2 D5 | 5:1 A4 | 6:3 B4 | 10-:1 B4 | 11-:1 B4 | 12:5 E5
 lead 35: 8-:2 E5 | 10-:1 E5 | 11:2 E5 | 13:2 D5 | 15+:3 A5
 lead 36: 2:1 F#5 | 3+:2 F#5 | 5:1 E5 | 6-:7 B4
 
+// outro
 lead 37 = 9
 lead 38: 2:1 D5 | 3:2 D5 | 5-:1 A4 | 6-:3 B4 | 10--:2 B4 | 12--:4 B4
-// the leap isn't held over this time: it comes down on the 1, and that is home
 lead 39: 8-:2 B4 | 10--:1 B4 | 11-:2 B4 | 13-:2 A4 | 15:1 E5
 lead 40: 0:16 D5
 
@@ -139,6 +129,7 @@ comp 18: 0:7 A3 E4 F#4 | 8-:2 A3 E4 | 14-:2 A3 D4 F#4
 comp 19: 0:4 B3 D4 F#4 | 4-:2 F#4 | 6:2 A3 D4 A4
 comp 20: 0:8 A3 B3 F#4 | 14-:4 A3 E4
 
+// B section
 comp2 21: 0:6 F#4 | 4--:9 B2 F#3 | 6-:2 B3 | 8:2 C#4 | 10:6 D4
 comp2 22: 0-:4 E4 | 4:2 F#4 | 6:8 A4 | 10--:4 C#3 A3
 comp2 23: 0:6 G4 | 4--:9 B2 G3 | 6-:2 B3 | 8:2 D4 | 10:6 E4
@@ -148,6 +139,7 @@ comp2 26: 0-:4 E4 | 4:2 F#4 | 6:6 A#4 | 10--:4 C#3 E3 | 12-:2 C#4 | 14-:2 A#3
 comp2 27: 0:6 B3 | 4--:9 B2 G3 | 6-:2 D4 | 8:2 E4 | 10:6 G4
 comp2 28: 0:4 G3 E4 | 4-:2 C#4 | 6-:2 A3 | 8:8 B3 | 10--:5 E3 G3
 
+// home
 comp2 29: 0:4 F#3 A3 D4 | 4-:2 B3 E4 | 10-:4 A3 E4
 comp2 30: 0:6 F#3 A3 D4 | 8:4 F#4 | 12-:2 B3 | 14-:2 C#4
 comp2 31: 0:5 D3 B3 D4 | 6-:2 A3 E4
@@ -157,6 +149,7 @@ comp2 34: 0:4 A3 E4 | 4-:6 F#4 | 12:4 A#3 C#4 F#4
 comp2 35: 0:6 D3 B3 G4 | 6-:2 B3 | 8-:2 D4 | 10:6 E4
 comp2 36: 0:6 A3 B3 D4 | 10-:1 A3 | 11-:1 A3 | 12:4 B3 D4
 
+// outro
 comp2 37: 0:4 F#3 A3 D4 | 4-:4 A3 E4
 comp2 38: 0:8 F#3 A3 D4
 comp2 39: 0:6 D3 B3 F#4 | 6-:2 B3 D4

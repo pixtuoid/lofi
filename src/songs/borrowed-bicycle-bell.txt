@@ -1,8 +1,6 @@
-// One bell note, G#, that all three chords can hold: it is rung in threes while the
-// chords turn under it, and come to and left by one gesture: a long note, a flick, the landing.
-// The guitar's answer rings C# and climbs.
-// The turn is the bell's opposite: the guitar sings a long line on the beat, on the minor side, over a
-// walking bass, and strikes no note twice running. Its walk down by steps is what the lead brings home.
+// One bell note, G#, that all three chords can hold, rung in threes. The B section is its
+// opposite: the guitar sings a long line over a walking bass and strikes no note twice
+// running.
 
 style hiphop
 key F# major
@@ -17,7 +15,6 @@ intro 8 fade
 outro 2
 bars 42
 
-// ---- the pad
 pad 1: 0 C# F3 G#3 C#4 | 8 F# F#3 A#3 C#4
 pad 2: 0 Bmaj7 F#3 A#3 D#4
 pad 3-4 = 1
@@ -26,14 +23,12 @@ pad 6: 0 Bmaj7 F#3 A#3 D#4 F#4
 pad 7 = 5
 pad 8 = 4
 pad 9-24 = 1
-// a low D# under it, or it would be the home chord's own notes again
 pad 25: 0 D#m7 D#3 F#3 A#3 C#4
 pad 26: 0 A#m7 F3 G#3 C#4
 pad 27: 0 G#m7 F#3 G#3 B3
 pad 28: 0 A#7 F3 G#3 D4
 pad 29: 0 D#m7 D#3 F#3 A#3 C#4
 pad 30: 0 A#m7 F3 G#3 C#4
-// the chord moves on the fourth beat, so that the walk down has one of its notes to stand on
 pad 31: 0 G#m7 F#3 G#3 B3 | 12 A#m7 F3 G#3 C#4
 pad 32: 0 G#m7 F#3 G#3 B3 | 12 D#m7 F#3 A#3 C#4
 
@@ -64,12 +59,9 @@ kick 29: 0
 kick 32: 10
 kick 33-40 = 13
 
-// the figure: a long note, a flick, the bell in threes, and out the way it came in, just before the
-// chord turns under it
 lead 13: 13+:5 A#5
 lead 14: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
 lead 15: 8:3 G#5 | 11-:3 C#5 | 14--:7 C#5
-// the figure again, twice
 lead 17: 13+:5 A#5
 lead 18: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
 lead 19: 8+:5 A#5 | 13-:1 F5 | 14+:2 G#5
@@ -78,13 +70,13 @@ lead 20: 1:2 G#5 | 3-:3 D#5 | 6--:6 D#5
 lead 21: 3-:2 C#5 | 6-:2 C#5 | 9:2 C#5 | 11:3 D#5 | 14+:6 G#5
 lead 22: 5++:6 C#6 | 11+:2 G#5 | 14:2 G#5
 lead 23: 1-:2 G#5 | 4-:3 F5 | 8--:7 A#4
-// home
+// B section
 lead 32: 8-:4 B5 | 13:5 A#5
+// home
 lead 33: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
 lead 34: 11-:2 B5 | 13+:5 A#5
 lead 35: 2-:1 F5 | 3:2 G#5 | 6:2 G#5 | 9+:3 C#6 | 12-:2 B5 | 14:8 A#5
 lead 36: 6-:7 G#5
-// the last time: the guitar rings the third tap, nothing follows it, the F goes home, and the bell is F#
 lead 37: 13+:5 A#5
 lead 38: 2-:1 F5 | 3+:2 G#5 | 6-:2 G#5
 lead 39: 0:7 F5 | 8:8 F#5
@@ -114,6 +106,7 @@ comp 21: 0-:8 G#3 C#4 F4 | 8-:8 A#3 C#4 F#4
 comp 22: 0>+:7 F#3 A#3 D#4 F#4 | 7:6 A#3 D#4 F#4
 comp 23: 0-:8 G#3 C#4 F4 | 10-:6 F#3 A#3 C#4
 comp 24: 0:3 A#3 D#4 F#4 | 3-:3 F#4 | 6:2 F#4 | 8-:3 D#4 | 12-:2 A#3 | 14:2 C#4
+// B section
 comp 25: 0+:6 F#4 | 6:2 F4 | 8:6 D#4
 comp 26: 0:11 C#4 | 12-:2 D#4 | 14:2 F4
 comp 27: 0+:6 G#4 | 6:2 F#4 | 8:4 D#4 | 12-:4 B3
@@ -122,9 +115,9 @@ comp 29: 0:6 A#3 F#4 | 6:2 F4 | 8:6 F#3 D#4
 comp 30: 0:4 C#4 | 4:4 F4 | 8+:7 C#4 G#4
 comp 31: 0+:6 D#4 A#4 | 6:2 G#4 | 8:4 F#4 | 12:4 F4
 comp 32: 0:4 F#3 D#4 | 4:4 C#4 | 8-:4 B3 | 13-:3 A#3
+// home
 comp 33: 0:3 G#3 C#4 F4 | 3-:3 G#4 | 6-:2 G#4 | 8-:4 A#3 C#4 F#4 | 12-:2 A#3 | 14:2 C#4
 comp 34: 0:6 A#3 F#4 | 6:2 F4 | 8:6 F#3 D#4
-
 comp 35: 0-:8 G#3 C#4 F4 | 10-:6 A#3 C#4 F#4
 comp 36: 0:3 A#3 D#4 F#4 | 3-:3 D#4 | 6:3 D#4 | 9:2 F#4 | 11:5 G#4
 comp 37: 0:3 G#3 C#4 F4 | 3-:5 G#4 | 8-:8 A#3 C#4 F#4
