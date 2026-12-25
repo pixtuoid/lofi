@@ -47,14 +47,14 @@ pad 29: 0 Db Db3 Ab3 Db4 F4
 
 hat 5: 0 2 4 6 8 10 12 14
 hat 6-11 = 5
+// the beat comes loose before the line, so that nothing is cut off on it
 hat 12: 0 2 4 6 8 12
+// only the beats are left of it, so that the time goes on while everything over it slows
 hat 13: 0 4 8 12
 hat 14-20 = 13
+
 hat 21-27 = 5
 hat 28: 0 2 4 6 8 10 12
-// the beat comes loose before the line, so that nothing is cut off on it
-// only the beats are left of it, so that the time goes on while everything over it slows
-
 open 28: 14
 snare 5: 4 12
 snare 6-11 = 5

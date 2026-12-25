@@ -41,7 +41,9 @@ hat 9: 0 2 4 6 8 10 12 14
 hat 10-15 = 9
 hat 16: 0 2 4 6 8 10 12
 hat 17-23 = 9
+// the hat goes over to the beats a bar early, and the last kick is left out
 hat 24: 0 2 4 8 12
+
 hat 25: 0 4 8 12
 hat 26-28 = 25
 hat 29: 0 4 6 8 12 14
@@ -49,8 +51,6 @@ hat 30-31 = 29
 hat 32 = 28
 hat 33-39 = 17
 hat 40 = 39
-// the hat goes over to the beats a bar early, and the last kick is left out
-
 open 16: 14
 open 28: 14
 open 32: 14

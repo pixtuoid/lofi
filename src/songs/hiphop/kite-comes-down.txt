@@ -94,7 +94,7 @@ bass 14: 0:7 A1 | 8:2 A1 | 10:5 C#2
 bass 15: 0:9 D2
 bass 16: 0:9 D2 | 10:5 E1
 
-// ---- the rest, the tune's alone: beat and bass go on, so that it doesn't spend the turn's.
+// ---- the rest, the tune's alone: beat and bass go on, so that the beat first goes at the turn.
 // The lead says an upper step, the guitar a lower, twice
 lead 17: 8:1 F#5 | 9-:2 F#5 | 11-:5 E5
 lead 19: 8:1 C#5 | 9-:2 C#5 | 11-:5 B4
