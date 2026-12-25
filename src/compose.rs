@@ -423,7 +423,8 @@ pub(crate) struct CompStyle {
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say, or none
     /// where it rings until its pitch is struck again or its chord ends
-    /// ([`WrittenSong::ends`](song::WrittenSong::ends)), as a composed one can't.
+    /// ([`WrittenSong::ends`](song::WrittenSong::ends)). A composed comp has to
+    /// have one.
     pub(crate) dur: Option<f32>,
 }
 
