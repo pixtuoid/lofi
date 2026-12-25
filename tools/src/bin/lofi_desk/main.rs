@@ -1,6 +1,9 @@
 //! A song writer's desk: drafts the file a writer fills in, checks it by the
-//! rules a song is written to, prints it on its sixteenths for a reader, and
-//! lists what it strikes for a script.
+//! rules a song is written to, prints it on its sixteenths for a reader, lists
+//! what it strikes for a script, and measures whether its B section is
+//! heard.
+
+mod b_section;
 
 use std::fs;
 use std::io::{self, Write};
@@ -8,11 +11,11 @@ use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, anyhow, ensure};
-use clap::builder::TypedValueParser as _;
 use clap::{Parser, Subcommand};
-use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, KeyNote, STYLES, WrittenSong};
+use pixtuoid_lofi::audition::{self, HIPHOP, KeyNote, Style, WrittenSong};
 use pixtuoid_lofi_tools::batch;
+
+use b_section::Contrast;
 
 fn main() -> anyhow::Result<()> {
     run(&Args::parse(), &mut io::stdout().lock())
@@ -36,17 +39,16 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
         }
         Ask::Sheet { file, bars } => {
             let song = song(file)?;
-            let last = song.bars();
-            let bars = bars.clone().unwrap_or(1..=last);
-            ensure!(
-                *bars.start() >= 1 && *bars.end() <= last,
-                "the song has bars 1 to {last}"
-            );
+            let bars = bars.clone().unwrap_or(1..=song.bars());
+            within(&song, &bars)?;
             write!(out, "{}", song.sheet(bars))?;
         }
         Ask::List { file } => write!(out, "{}", lines("", &song(file)?.listing()))?,
+        Ask::BSection { file, bars } => {
+            write!(out, "{}", Contrast::of(song(file)?, bars.clone())?)?;
+        }
         Ask::Draft { seed, style, key } => {
-            let draft = audition::draft(*seed, *style, *key);
+            let draft = audition::draft(*seed, style, *key);
             write!(
                 out,
                 "{}",
@@ -57,8 +59,8 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Drafts a song's file from a seed, and checks, prints and lists songs written
-/// in files.
+/// Drafts a song's file from a seed, and checks, prints, lists and measures songs
+/// written in files.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
@@ -84,18 +86,20 @@ enum Ask {
     /// List what a song or a draft strikes, for a script: `chord BAR SIXTEENTH
     /// NAME LASTS`, `PART BAR SIXTEENTH MIDI LASTS`, `DRUM BAR SIXTEENTH`
     List { file: PathBuf },
+    #[command(about = b_section::help())]
+    BSection {
+        file: PathBuf,
+        /// The bars it lasts
+        #[arg(value_name = "FIRST-LAST", value_parser = bars)]
+        bars: RangeInclusive<usize>,
+    },
     /// Print the file a writer fills in: a seed's chords and drums, and who
     /// plays when
     Draft {
         seed: u64,
         /// The style it is written in
-        #[arg(
-            long,
-            default_value = STYLES[0].0,
-            value_parser = batch::index_in(STYLES.map(|(name, _)| name))
-                .map(|i| Controls::default().with_daylight(STYLES[i].1))
-        )]
-        style: Controls,
+        #[arg(long, default_value = HIPHOP.name(), value_parser = batch::style())]
+        style: &'static Style,
         /// Move it whole onto this note, in place of the one the seed draws
         #[arg(long, value_name = "NOTE", value_parser = audition::key_note)]
         key: Option<KeyNote>,
@@ -113,6 +117,16 @@ fn bars(says: &str) -> anyhow::Result<RangeInclusive<usize>> {
     let (first, last) = (first.parse()?, last.parse()?);
     ensure!(first <= last, "no bars from {first} to {last}");
     Ok(first..=last)
+}
+
+/// Refuses `bars` that `song` hasn't.
+fn within(song: &WrittenSong, bars: &RangeInclusive<usize>) -> anyhow::Result<()> {
+    let last = song.bars();
+    ensure!(
+        *bars.start() >= 1 && *bars.end() <= last,
+        "the song has bars 1 to {last}"
+    );
+    Ok(())
 }
 
 fn text(file: &Path) -> anyhow::Result<String> {
@@ -166,7 +180,7 @@ fn lines(margin: &str, what: &[impl ToString]) -> String {
 mod tests {
     use super::*;
 
-    const TEXT: &str = include_str!("../../testdata/two-bars.txt");
+    const TEXT: &str = include_str!("../../../testdata/two-bars.txt");
 
     #[test]
     fn a_song_stands_until_a_fault_is_found() {
@@ -278,10 +292,17 @@ mod tests {
         // a minor song, whose key on Eb would else be spelled D#
         let (moved, _) = asked(&["draft", "5053", "--key", "Eb"]);
         assert!(moved.starts_with("style hiphop\nkey Eb minor\n"), "{moved}");
-        let night = Controls::default().with_daylight(0.0);
-        let drawn = audition::draft(7, night, None).expect("a seed draws sleep's songs");
+        let drawn = audition::draft(7, &audition::SLEEP, None).expect("a seed draws sleep's songs");
         assert_eq!(asked(&["draft", "7", "--style", "sleep"]).0, drawn);
         assert_ne!(asked(&["draft", "7"]).0, drawn);
+    }
+
+    #[test]
+    fn a_section_of_too_few_bars_ends_the_run() {
+        let file = written("section", TEXT);
+        let (says, ends_well) = asked(&["b-section", &file, "1-2"]);
+        fs::remove_file(&file).expect("the song is removed");
+        assert!(says.is_empty() && !ends_well, "{says}");
     }
 
     #[test]

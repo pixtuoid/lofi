@@ -173,6 +173,7 @@ impl Part<'_> {
 mod tests {
     use super::*;
     use crate::compose::song::tests::test_score;
+    use crate::style::Style;
 
     /// The lead plays each note on its song's instrument, whichever of its
     /// style's that is and whichever chair the bar is in; the comp, in each
@@ -190,7 +191,7 @@ mod tests {
             let (played, _) = part.note(0, &mut NoiseStream::new(0), SAMPLE_RATE);
             played == instrument.voice()(n.midi, n.dur, n.vel, SAMPLE_RATE)
         };
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             for &instrument in style.playing.lead.instruments {
                 let score = Score {
                     lead_instrument: instrument,
@@ -235,8 +236,7 @@ mod tests {
     /// chair's instrument moved would play through the first's chain.
     #[test]
     fn both_chairs_of_a_lane_read_one_recipe() {
-        use crate::style::STYLES;
-        for style in STYLES {
+        for &style in Style::ALL {
             let score = test_score(style);
             for lane in Lane::ALL {
                 let [first, second] = Chair::ALL.map(|chair| part(&score, lane, chair));

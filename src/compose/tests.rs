@@ -1,11 +1,12 @@
-//! What any seed draws of a song for its writer.
+//! What any seed draws of a song for its writer, and what every score shares:
+//! its instruments' names, its swing and its words.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::song::WrittenSong;
 use super::song::tests::SONG;
 use super::*;
-use crate::style::{STYLES, drawn_styles};
+use crate::style::{Style, drawn_styles};
 
 pub(super) const SWEEP: u64 = 64;
 
@@ -64,7 +65,7 @@ pub(super) const BAND_SIGMAS: f64 = 3.5;
 #[test]
 fn each_instrument_shows_under_a_name_of_its_own() {
     let mut instruments = BTreeMap::new();
-    for playing in STYLES.map(|style| &style.playing) {
+    for playing in Style::ALL.iter().map(|style| &style.playing) {
         let leads = playing.lead.instruments.iter().copied();
         let comps = playing.comp.iter().map(|comp| comp.instrument);
         for instrument in leads.chain(comps) {

@@ -10,15 +10,15 @@
 use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use pixtuoid_lofi::audition::{Lane, Run, STYLES, Score, Stems};
+use pixtuoid_lofi::audition::{Lane, Run, Score, Stems, Style};
 use pixtuoid_lofi::audition::{Queue, performance, written_songs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame};
 
-/// The songs played of each of [`STYLES`], picked so that their openings leave
+/// The songs played of each of [`Style::ALL`], picked so that their openings leave
 /// nothing [`unheard`]. By name, since a song that joined the library could take
 /// the place of the one a seed plays, and CodSpeed would compare two songs.
-const SONGS: [&[&str]; STYLES.len()] = [
+const SONGS: [&[&str]; Style::ALL.len()] = [
     &[
         "got-here-first",
         "lamp-between-rooms",
@@ -42,9 +42,10 @@ const CHUNKS: usize = OPENING_S * SAMPLE_RATE as usize / CHUNK;
 
 fn render(c: &mut Criterion) {
     let mut group = c.benchmark_group("render");
-    for ((style, daylight), names) in STYLES.into_iter().zip(SONGS) {
-        let controls = (Controls::default().with_intensity(1.0)).with_daylight(daylight);
-        let runs = runs(names, controls);
+    let controls = Controls::default().with_intensity(1.0);
+    for (&style, names) in Style::ALL.iter().zip(SONGS) {
+        let runs = runs(style, names);
+        let style = style.name();
         for (i, (name, run)) in runs.iter().enumerate() {
             group.bench_function(format!("{style}/{name}"), |b| {
                 // once a style, in its first benchmark, since code outside the
@@ -70,9 +71,9 @@ fn render(c: &mut Criterion) {
     group.finish();
 }
 
-/// The runs that play the songs called `names` under `controls`, by name.
-fn runs(names: &[&'static str], controls: Controls) -> Vec<(&'static str, Run)> {
-    let songs = written_songs(controls);
+/// The runs that play the songs of `style` called `names`, by name.
+fn runs(style: &'static Style, names: &[&'static str]) -> Vec<(&'static str, Run)> {
+    let songs = written_songs(style);
     let called = |&name: &&'static str| {
         let song = songs.iter().find(|&&(listed, _)| listed == name);
         song.unwrap_or_else(|| panic!("no song is called {name}"))

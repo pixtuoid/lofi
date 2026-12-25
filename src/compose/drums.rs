@@ -112,7 +112,7 @@ const HAT_JITTER: Spread = Spread::between(-HAT_JITTER_S / 2.0, HAT_JITTER_S / 2
 
 /// Each bar's level wobble, which all its hits share, and each hit's own.
 pub(super) const WOBBLE: Spread = Spread::between(0.9, 1.1);
-const HIT_ACCENT: Spread = Spread::between(0.95, 1.05);
+pub(super) const HIT_ACCENT: Spread = Spread::between(0.95, 1.05);
 
 /// The 16ths a bar's kicks strike.
 type KickFigure = [bool; SIXTEENTHS_PER_BAR];
@@ -297,7 +297,7 @@ mod tests {
         SNARE_JITTER, STEPS_PER_BEAT, Touch, WOBBLE,
     };
     use crate::dsp::NoiseStream;
-    use crate::style::{ALL_SWING, HIPHOP, SLEEP, STYLES, Style, drawn_styles};
+    use crate::style::{ALL_SWING, HIPHOP, SLEEP, Style, drawn_styles};
 
     /// The songs each share is read over.
     const SONGS: u64 = 2000;
@@ -435,7 +435,7 @@ mod tests {
     /// A track's hats keep each place's level from bar to bar, and either the
     /// beats' or the off-eighths' may be the louder (LOFI-BIBLE §2). A song's
     /// kicks keep one level on the downbeat and one off it. Each hit has an
-    /// accent of its own, and all of a bar's share its wobble.
+    /// accent of its own.
     #[test]
     fn a_songs_hats_and_kicks_keep_each_places_level() {
         const ROUNDING: f32 = 1e-4;
@@ -444,7 +444,7 @@ mod tests {
         let accents = accent * accent;
         for (style, _) in drawn_styles() {
             let mut louder = [0; 2];
-            let (mut accented, mut wobbling) = ([0; 3], 0);
+            let mut accented = [0; 3];
             for seed in 0..64 {
                 let song = drums(style, seed);
                 let (hats, kicks) = over_the_snare(&song);
@@ -476,9 +476,6 @@ mod tests {
                     louder[0] += u32::from(beats.0 > off_eighths.1);
                     louder[1] += u32::from(off_eighths.0 > beats.1);
                 }
-                let snares = hits(&song, &[DrumKind::Snare]).concat();
-                let (lo, hi) = range(&snares.iter().map(|&(_, gain)| gain).collect::<Vec<_>>());
-                wobbling += u32::from(hi > lo * accent);
             }
             assert!(
                 louder.iter().all(|&songs| songs > 0),
@@ -488,7 +485,6 @@ mod tests {
                 accented.iter().all(|&songs| songs > 0),
                 "{style:?}: songs whose hats, whose snares and whose kicks each take their own accents: {accented:?}"
             );
-            assert!(wobbling > 0, "{style:?}: no song's bars wobble");
         }
     }
 
@@ -863,7 +859,7 @@ mod tests {
             swing: Swing::Eighths(0.7),
             kick_lag: 0.01,
         };
-        for style in STYLES {
+        for &style in Style::ALL {
             let drum_style = &style.playing.drums;
             for (kind, step) in (DrumKind::ALL.into_iter())
                 .flat_map(|kind| (0..SIXTEENTHS_PER_BAR).map(move |step| (kind, step)))

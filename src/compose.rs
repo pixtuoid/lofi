@@ -225,8 +225,8 @@ pub struct Score {
     pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    /// Its two comps, at each [`Chair`]'s index: the second is silent where the
-    /// song names one.
+    /// Its two comps, at each [`Chair`]'s index: the second is silent in every bar
+    /// the song writes no `comp2` for.
     pub(super) comps: [Comp; Chair::ALL.len()],
     pub(super) drums: Vec<Hit>,
     pub(super) bass: Vec<Note>,
@@ -236,7 +236,7 @@ pub struct Score {
     pub(super) kit: Kit,
 }
 
-/// Bars in the loop a seed deals its chords and drums over, which each song's
+/// Bars in the loop a seed deals its chords and drums over, which a draft's
 /// bars cut from: not the form's phrase.
 const GEN_LOOP_BARS: usize = 8;
 
@@ -307,9 +307,9 @@ impl Score {
             .collect()
     }
 
-    /// The name of the style this score was written in.
-    pub fn style_name(&self) -> &'static str {
-        self.style.name
+    /// The style this score was written in.
+    pub fn style(&self) -> &'static Style {
+        self.style
     }
 
     /// Every kick's time in the song, in order.
@@ -397,7 +397,7 @@ pub(crate) struct CompStyle {
 /// The most any song has of what `said` reads off it.
 #[cfg(test)]
 fn most(said: fn(&song::WrittenSong) -> f32) -> f32 {
-    let files = (super::style::STYLES.into_iter()).flat_map(super::songs::written_in);
+    let files = (Style::ALL.iter()).flat_map(|&style| super::songs::written_in(style));
     let songs = files.map(|file| song::WrittenSong::read(file.text).expect("a song reads"));
     songs.map(|song| said(&song)).fold(0.0, f32::max)
 }
@@ -546,7 +546,7 @@ fn nth(u: f32, n: usize) -> usize {
     ((u * n as f32) as usize).min(n.saturating_sub(1))
 }
 
-fn pick(rng: &mut NoiseStream, n: usize) -> usize {
+pub(crate) fn pick(rng: &mut NoiseStream, n: usize) -> usize {
     nth(rng.unit(), n)
 }
 

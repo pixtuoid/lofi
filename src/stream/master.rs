@@ -12,8 +12,8 @@ use crate::synth::Sound;
 pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 
 /// How loud every style's median song plays every room while it is dry, in LUFS:
-/// a listener crosses from one style to another as day turns to night, and from
-/// room to room as the office fills, and neither may turn the music up or down.
+/// a listener crosses from one style to another between songs, and from room to
+/// room as the office fills, and neither may turn the music up or down.
 /// Hiphop's in 0.3.0, which leaves the ceiling a rare backstop.
 pub const ROOM_LUFS: f64 = -18.2;
 
@@ -240,7 +240,7 @@ mod tests {
     use super::*;
     use crate::dsp::assert_chunk_invariant;
     use crate::dsp::{NoiseStream, SAMPLE_RATE};
-    use crate::style::STYLES;
+    use crate::style::Style;
 
     #[test]
     fn a_lane_rests_at_its_gain_or_else_its_nearest_playing_tiers() {
@@ -250,7 +250,7 @@ mod tests {
             (Lane::Drums, empty, moderate),
             (Lane::Pad, between, between),
         ] {
-            for style in STYLES {
+            for &style in Style::ALL {
                 assert_eq!(
                     resting_gain(&style.sound, lane, intensity),
                     lane_gain(&style.sound, lane, rests_at),
