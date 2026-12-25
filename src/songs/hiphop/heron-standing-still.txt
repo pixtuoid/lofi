@@ -24,8 +24,7 @@ pad 5 = 1
 pad 6: 0 Bmaj7 Gb3 Bb3 Eb4 | 8 Db7 F3 Ab3 Db4
 pad 7-9 = 3
 pad 10-40 = 2
-// The turn's chords: the fourth, dark, and then the same with its third raised: the only C in the song.
-// The hands stay nearly still, and at the end the lowest climbs by semitones into the loop's first chord.
+// The turn's chords.
 pad 41: 0 Abm7 Gb3 B3 Eb4
 pad 42: 0 Abm7 Gb3 B3 Eb4
 pad 43: 0 Emaj7 E3 Ab3 Eb4
@@ -53,7 +52,6 @@ snare 10-40 = 9
 snare 49-55 = 9
 kick 9: 0 10
 kick 10-39 = 9
-// The kick's second stroke is left out before the turn: the first thing to go.
 kick 40: 0
 
 kick 41-47 = 40
@@ -77,25 +75,22 @@ lead 37: 0:6 Db5 | 6:4 Eb5 | 10-:7 Bb4
 lead 38: 2+:6 Ab5 | 8:3 Ab5 | 11:4 F5
 lead 39: 0:6 Db5 | 6-:4 Db5 | 10-:12 Bb4
 
-// The turn: off the ground by a fifth, and on up past anything it has sung, in notes twice as long.
+// The turn.
 lead 41: 0-:8 Eb5 | 8:8 Bb5
 lead 42: 0:14 B5
 lead 43: 0-:10 Gb5 | 10:14 Ab5
 lead 45: 0:8 Eb5 | 8:12 Bb5
 lead 46: 4-:8 C6
-// From there down by steps, slowly and then quicker, to the note the figure starts on: it is standing before the band is back.
 lead 47: 0-:16 B5
 lead 48: 0-:8 Bb5 | 8-:6 Ab5 | 14:11 Gb5
 
 lead 49: 14:6 Gb5
-// Home, and it is the second stroke that leans now.
+// Home.
 lead 50: 4:4 Ab5 | 8+:3 Ab5 | 11-:4 F5
 
 lead 51: 0:6 Bb4 | 6-:6 Bb4
 lead 52: 14-:2 Db5
 lead 53: 0:6 Db5 | 6-:4 Eb5 | 14:6 Gb5
-// The chord moves, and where it used to strike again it lifts, to the turn's B, and comes down
-// the turn's steps at its own pace.
 lead 54: 4:4 Ab5 | 8+:6 B5 | 14:6 Bb5
 lead 55: 4:6 Ab5 | 10-:12 Gb5
 
@@ -104,7 +99,7 @@ lead 58: 4:4 Ab5 | 8--:3 Ab5 | 11-:4 F5
 lead 59: 0:12 Gb5
 lead 60: 8--:8 Gb5
 
-// Intro: the guitar says the figure's bones, low down.
+// Intro.
 comp 1: 0> B2 Gb3 Bb3 Eb4 | 14:6 Gb4
 comp 2: 4:4 Ab4 | 8 Db3 B3 F4
 comp 3: 0>:10 Eb3 Bb3 Db4 Gb4 | 10-:6 Bb3
@@ -132,8 +127,7 @@ comp 22: 0-:6 Gb3 Bb3 Eb4 | 6-:2 Gb4 | 8-:6 Ab3 B3 Eb4
 comp 23: 0>:9 Gb3 Eb4 Gb4 | 12-:2 Db4 | 14:2 Eb4
 comp 24: 0:4 Bb3 Eb4 Gb4 | 4-:2 Eb4 | 6-:2 Db4 | 8>-:8 Gb3 Bb3 Db4
 
-// The kalimba rests, the beat and the bass go on: the piano takes the water's part, two hands,
-// and climbs towards the kalimba's Gb.
+// The kalimba rests.
 comp2 25: 0:6 B2 Gb3 Eb4 Bb4 | 6-:4 Gb4 | 10-:6 Eb4
 comp2 26: 0:8 B2 Gb3 Db4 | 8:6 Db3 Ab3 B3 F4 | 14-:2 Ab4
 comp2 27: 0:8 Eb3 Bb3 Gb4 | 8-:4 Eb4 | 12-:4 Db4
@@ -151,11 +145,8 @@ comp 36: 2-:2 Bb3 | 4:4 Eb4 | 8:6 Bb3 Db4 Gb4
 comp 37: 0>:12 Gb3 Bb3 Eb4 | 12-:2 Db4 | 14-:2 Eb4
 comp 38: 0- Gb3 Bb3 Gb4 | 8-:6 Ab3 B3 Eb4
 comp 39: 0>:8 Bb3 Eb4 Gb4 | 8-:4 Eb4 | 14-:2 Db4
-// The run back to the loop's first chord is left out; its Eb is already the turn's rocking.
 comp 40: 0-:2 Eb4 | 2:4 Gb4 | 8:4 Bb3 Db4 Gb4 | 12-:4 Eb4
 
-// The water stands, and it is the piano: Ab and Eb struck again under every chord, the note between
-// them giving way, over a left hand set wide and low.
 comp2 41: 0-:14 Ab2 Eb3 Ab3 | 4-:2 Eb4 | 6-:4 B3 | 10-:2 Eb4 | 12-:4 B3
 comp2 42: 0-:4 Eb4 | 4-:2 B3 | 6-:6 Eb3 Ab3 | 10-:2 Eb4 | 12-:4 B3
 comp2 43: 0-:14 E2 B2 Ab3 | 4-:2 Eb4 | 6-:4 B3 | 10-:2 Eb4 | 12-:4 B3
@@ -167,10 +158,8 @@ comp2 48: 0-:14 Bb2 F3 Ab3 | 4-:2 Eb4 | 6-:4 Db4 | 10-:2 Eb4 | 12-:4 Db4
 
 comp 49 = 17
 comp 50 = 22
-// As the kalimba comes to rest the guitar answers: the turn's leap, an octave down, and then the figure's fall.
 comp 51: 0>:6 Gb3 Bb3 Eb4 | 6-:2 Db4 | 8:4 Eb4 | 12:12 Bb4
 comp 52: 0-:2 Gb3 | 2-:4 Eb4 | 6-:2 Bb3 | 8:4 Gb3 Db4 Ab4 | 12-:2 F4
-// The turn's rocking, on the loop's chord and in the guitar's hand.
 comp 53: 0>:4 Gb3 Bb3 Eb4 | 4-:2 Eb4 | 6-:4 Bb3 | 10-:2 Eb4 | 12-:4 Db4
 
 comp 54 = 38
@@ -213,7 +202,6 @@ bass 36: 0 Eb2 | 8 Gb1
 bass 37: 0 B1
 bass 38 = 10
 bass 39: 0 Eb2
-// The walk up to the loop's B is left out: a step up lands on the turn's first chord instead.
 bass 40: 0 Eb2 | 8 Gb1
 
 bass 41: 0 Ab1
@@ -223,7 +211,6 @@ bass 44: 0 Bb1
 bass 45: 0 Ab1
 bass 46: 0 Ab1 | 8- Gb1
 bass 47: 0 E1
-// A semitone under the loop's first chord, and so back into it.
 bass 48: 0 Bb1
 
 bass 49 = 9

@@ -24,12 +24,10 @@ pad 5-6 = 1
 pad 7: 0 Dmaj7 D3 F#3 A3 C#4
 pad 8-10 = 4
 pad 11-24 = 3
-// somewhere else: D major by way of G, and the hands go up where the loop never had them
 pad 25: 0 Gmaj7 B3 D4 F#4
 pad 26: 0 Gmaj7 B3 D4 F#4
 pad 27: 0 Em7 B3 D4 G4 | 8 A7 C#4 E4 G4
 pad 28: 0 Dmaj7 A3 C#4 F#4
-// again, but over a bass that climbs, up to the one chord that wants to go home
 pad 29: 0 G B3 D4 G4
 pad 30: 0 Em7 G3 D4 G4
 pad 31: 0 Bm7 A3 D4 F#4
@@ -55,13 +53,11 @@ kick 25: 0
 kick 27: 0
 kick 29: 0
 kick 31: 0
-// one kick says the beat is coming back, no more
 kick 32: 10
 
 hat 33-39 = 9
 snare 33-40 = 9
 kick 33-39 = 9
-// the beat ends on its own snare: nothing pushes at a bar that isn't coming
 hat 40: 0 2 4 6 8
 kick 40: 0
 
@@ -88,8 +84,7 @@ comp 14: 0+:6 A3 D4 F#4 | 6-:4 E4 | 10:6 F#3 A3
 comp 15: 0-:10 F#3 A3 C#4 | 4:6 E4 | 10-:6 A3 F#4
 comp 16: 0:6 E3 B3 | 6--:9 E3 A3
 
-// the piano again, and it keeps the time: the old dip, B to A, rolled over a low note
-// and carried through the chords
+// the piano keeps the time
 comp 25: 0-:6 D3 | 2-:2 B3 | 4--:2 A3 | 6-:6 D3 | 8-:2 B3 | 10--:2 A3 | 12-:4 D3 | 14-:2 B3
 comp 26: 0--:2 A3 | 2-:6 D3 | 4-:2 B3 | 6--:2 A3 | 8-:6 D3 | 10--:2 F#3 | 12-:4 B3
 comp 27: 0-:6 E3 | 2-:2 B3 | 4--:2 G3 | 6-:2 B3 | 8-:6 E3 | 10-:2 C#4 | 12--:2 G3 | 14-:2 C#4
@@ -112,7 +107,6 @@ comp2 22: 0-:4 F#3 A3 D4 | 4-:2 F#4 | 6:4 D4 A4
 comp2 23: 0-:6 F#3 A3 C#4 | 12-:3 C#4 E4
 comp2 24: 0-:6 E3 A3 C#4 | 6--:14 F#3 A3
 
-// the lead's dip is the keys' now, alone, and the lead only finishes it
 comp2 37: 0:6 E3 C#4 A4 | 6:4 G#4 | 12--:3 A3 E4
 
 comp2 38: 0-:4 F#3 A3 D4 | 4-:4 D4 F#4
@@ -145,7 +139,6 @@ bass 31: 0:15 B1
 bass 32: 0-:14 C#2
 
 bass 33-36 = 17
-// the turn's climb instead of the jump
 bass 37: 0:9 F#1 | 10-:6 A1
 
 bass 38-40 = 22
@@ -157,22 +150,19 @@ lead 20: 8:4 B4 | 12-:2 A4 | 14:2 E5
 lead 21: 0+:6 A5 | 6:4 G#5 | 10-:6 C#5
 lead 22: 10-:4 E5 | 14:6 F#5
 lead 23: 4-:6 B4
-// the dip that would be rest goes up instead, and leaves the door open
 lead 24: 0:6 G#4 | 6-:8 A4
 
-// the second tune: long notes on the beat where the first one trips, and small moves where it jumps
+// the second tune
 lead 25: 0:8 F#5 | 8-:8 A5
 lead 26: 0:13 B5
 lead 27: 0:8 D6 | 8-:8 C#6
 lead 28: 0-:9 A5 | 12-:4 F#5
 lead 29: 0:8 G5 | 8-:8 A5
 lead 30: 0:8 B5 | 8:8 D6
-// then down, dip after dip, to the very note the first tune starts on
 lead 31: 0-:6 C#6 | 6-:2 B5 | 8:8 A5
 lead 32: 0-:6 G#5 | 6-:2 F#5 | 8-:4 E5 | 12-:2 D5 | 14--:2 C#5
 
 lead 33: 0:6 B4 | 6-:4 A4 | 10:7 E5
-// the second tune's climb carries the first one's figure up to its highest place
 lead 34: 8-:4 F#5 | 12:4 A5
 lead 35: 0+:6 B5 | 6-:4 A5 | 10-:5 D5
 
