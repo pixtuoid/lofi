@@ -382,6 +382,7 @@ impl WrittenPart {
             Self::Drum(DrumKind::OpenHat) => "open",
             Self::Drum(DrumKind::Shaker) => "shaker",
             Self::Drum(DrumKind::Clap) => "clap",
+            Self::Drum(DrumKind::CrossStick) => "stick",
         }
     }
 
@@ -1265,6 +1266,7 @@ bass 4-10 = 3
 
 shaker 5: 2 6 10 14
 clap 6: 4 12
+stick 6: 7
 ";
 
     /// The song `text` writes, which has no fault.
@@ -1522,6 +1524,7 @@ clap 6: 4 12
         assert_eq!(struck(DrumKind::OpenHat, 3), [14]);
         assert_eq!(struck(DrumKind::Shaker, 4), [2, 6, 10, 14]);
         assert_eq!(struck(DrumKind::Clap, 5), [4, 12]);
+        assert_eq!(struck(DrumKind::CrossStick, 5), [7]);
         assert_eq!(struck(DrumKind::Hat, 3).len(), 15);
         assert!((song.hits.iter()).all(|hit| (32..160).contains(&hit.step)));
     }
@@ -1715,6 +1718,7 @@ clap 6: 4 12
             ("kick", "kick 12: 15", "kick-late 5", "kick-late", 161),
             ("snare", "snare 12: 15", "tempo 80", "tempo", 2678),
             ("clap", "clap 12: 15", "tempo 80", "tempo", 2678),
+            ("stick", "stick 12: 15", "tempo 80", "tempo", 2678),
             ("hat", "hat 12: 15", "swing 8th 55", "swing 16th", 98),
             ("open", "open 12: 15", "swing 8th 55", "swing 16th", 98),
             ("shaker", "shaker 12: 15", "swing 8th 55", "swing 16th", 98),
@@ -2062,7 +2066,7 @@ clap 6: 4 12
             (
                 "bass 4-10 = 3",
                 "sax 4-10 = 3",
-                "line 42: no such part: sax (pad, lead, comp, comp2, bass, kick, snare, hat, open, shaker, clap)",
+                "line 42: no such part: sax (pad, lead, comp, comp2, bass, kick, snare, hat, open, shaker, clap, stick)",
             ),
             (
                 "bass 4-10 = 3",
