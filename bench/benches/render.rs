@@ -15,19 +15,18 @@ use pixtuoid_lofi::audition::{Queue, performance, written_songs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame};
 
-/// The written songs played, picked so that their openings leave nothing
-/// [`unheard`]. By name, since a song that joined the library could take the
-/// place of the one a seed plays, and CodSpeed would compare two songs.
-const SONGS: [&str; 4] = [
-    "got-here-first",
-    "lamp-between-rooms",
-    "same-page-again",
-    "slack-ferry-rope",
+/// The songs played of each of [`STYLES`], picked so that their openings leave
+/// nothing [`unheard`]. By name, since a song that joined the library could take
+/// the place of the one a seed plays, and CodSpeed would compare two songs.
+const SONGS: [&[&str]; STYLES.len()] = [
+    &[
+        "got-here-first",
+        "lamp-between-rooms",
+        "same-page-again",
+        "slack-ferry-rope",
+    ],
+    &["bucket-finds-water", "feather-takes-ages"],
 ];
-
-/// The seeds whose first songs are played in a style with none written, picked
-/// likewise.
-const SEEDS: [u64; 3] = [1, 4, 8];
 
 /// How much of a song a run plays, in seconds: short, because CodSpeed runs a
 /// benchmark six times over and counts the last
@@ -43,9 +42,9 @@ const CHUNKS: usize = OPENING_S * SAMPLE_RATE as usize / CHUNK;
 
 fn render(c: &mut Criterion) {
     let mut group = c.benchmark_group("render");
-    for (style, daylight) in STYLES {
+    for ((style, daylight), names) in STYLES.into_iter().zip(SONGS) {
         let controls = (Controls::default().with_intensity(1.0)).with_daylight(daylight);
-        let runs = runs(controls);
+        let runs = runs(names, controls);
         for (i, (name, run)) in runs.iter().enumerate() {
             group.bench_function(format!("{style}/{name}"), |b| {
                 // once a style, in its first benchmark, since code outside the
@@ -71,24 +70,21 @@ fn render(c: &mut Criterion) {
     group.finish();
 }
 
-/// The runs whose first songs are played under `controls`, by name.
-fn runs(controls: Controls) -> Vec<(String, Run)> {
-    match written_songs(controls) {
-        Some(songs) => SONGS
-            .map(|name| {
-                let song = songs.iter().find(|&&(listed, _)| listed == name);
-                let (_, run) = song.unwrap_or_else(|| panic!("no song is called {name}"));
-                (name.to_owned(), run.clone())
-            })
-            .into(),
-        None => SEEDS.map(|seed| (seed.to_string(), seed.into())).into(),
-    }
+/// The runs that play the songs called `names` under `controls`, by name.
+fn runs(names: &[&'static str], controls: Controls) -> Vec<(&'static str, Run)> {
+    let songs = written_songs(controls);
+    let called = |&name: &&'static str| {
+        let song = songs.iter().find(|&&(listed, _)| listed == name);
+        song.unwrap_or_else(|| panic!("no song is called {name}"))
+            .clone()
+    };
+    names.iter().map(called).collect()
 }
 
 /// What sounds in none of the openings of `runs`: a lane, or an instrument its
 /// lane can play.
-fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
-    let opening = |(_, run): &(String, Run)| {
+fn unheard(runs: &[(&'static str, Run)], controls: Controls) -> Vec<String> {
+    let opening = |(_, run): &(&'static str, Run)| {
         let (mut music, mut stems) = (performance(run.clone(), controls), Stems::default());
         let mut buf = silence();
         for _ in 0..CHUNKS {

@@ -36,30 +36,50 @@ pub(crate) static SONGS: &[SongFile] = songs!(
     "a-moment-early",
     "asked-three-ways",
     "borrowed-bicycle-bell",
+    "bucket-finds-water",
+    "cat-moves-over",
+    "coat-still-on",
     "coin-on-edge",
     "cup-turned-over",
+    "curtain-breathes-out",
     "dropped-a-stitch",
+    "empty-swing-slows",
+    "every-blink-longer",
+    "feather-takes-ages",
     "flat-grey-pebble",
     "forgot-the-umbrella",
     "got-here-first",
     "half-landing",
     "heron-standing-still",
+    "holding-the-wool",
+    "honey-still-falling",
     "kite-comes-down",
     "lamp-between-rooms",
     "left-shoe-untied",
     "light-left-on",
+    "moth-on-linen",
     "nearly-said",
+    "neighbour-waves-back",
+    "owl-calls-twice",
+    "passing-the-blanket",
+    "paw-tests-snow",
     "pencil-rolls-off",
+    "plum-lets-go",
     "puddle-getting-wider",
     "same-page-again",
     "saved-a-seat",
     "seesaw-after-rain",
     "slack-ferry-rope",
     "tap-tap-reach",
+    "tea-leaves-settle",
+    "the-bigger-half",
+    "the-cool-side",
     "third-stair-creaks",
+    "tulip-nods-off",
     "two-small-knocks",
     "waiting-for-toast",
     "where-marbles-stop",
+    "yawn-goes-round",
 );
 
 /// The songs written in `style`, in their list's order.
@@ -75,7 +95,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::style::{STYLES, Songs};
+    use crate::style::STYLES;
 
     /// A file the list leaves out would never play, unseen.
     #[test]
@@ -109,13 +129,11 @@ mod tests {
         assert!(found.is_empty(), "{}", found.join("\n"));
     }
 
-    /// A style of written songs that has none would have nothing to play, and a
-    /// song written in a style a seed composes would never play, unseen.
+    /// A run of a style that has none would have nothing to play.
     #[test]
-    fn a_style_has_songs_where_its_songs_are_written_and_none_where_they_are_composed() {
+    fn every_style_has_a_song() {
         for style in STYLES {
-            let composed = matches!(style.songs, Songs::Composed(_));
-            assert_eq!(written_in(style).is_empty(), composed, "{style:?}");
+            assert!(!written_in(style).is_empty(), "{style:?}");
         }
     }
 }

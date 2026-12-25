@@ -70,19 +70,18 @@ class Batches(unittest.TestCase):
         (self.dir / "base" / PAIRS[0]).unlink()
         self.assertInvalid("no take on both sides")
 
-    def test_takes_are_replaced_where_each_side_holds_some_past_a_change_of_length(self):
+    def test_takes_are_replaced_where_each_side_holds_some_past_a_librarys_growth_or_loss(self):
         empty, busy, rain = "gen_hiphop_empty_hiphop", "gen_hiphop_busy_hiphop", "gen_rain_moderate_hiphop"
         dusk, quarter = "gen_dusk_moderate_hiphop", "gen_twilight_quarter_sleep"
         for new, gone, want in (
             ([empty, rain], [], False),
             ([], [empty, rain], False),
-            # a pool's new weights lengthen one mix's run of seeds and shorten
-            # another's, in one group or two
+            # a song joins one mix and one leaves another, in one group or two
             ([empty], [rain], False),
             ([empty], [busy], False),
             ([empty], [empty], True),
-            # nothing is left to pair a mix one side alone plays, so no run of
-            # its seeds changed length
+            # nothing is left to pair a mix one side alone plays, so no song
+            # joined it or left it
             ([dusk], [rain], False),
             ([], [quarter], False),
             ([dusk], [quarter], True),
