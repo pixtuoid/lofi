@@ -17,9 +17,8 @@ pub(crate) struct Sound {
     pub(crate) sparkle: Recipe,
     pub(crate) comp: Recipe,
     pub(crate) bass: Recipe,
-    /// Its gains bring the kit toward the scorecard's `drums %` of the hiphop
-    /// playlist, as far as a take at
-    /// [`TARGET_LUFS`](crate::audition::TARGET_LUFS) keeps from clipping.
+    /// Its gains bring the kit toward the scorecard's `drums %` of the style's
+    /// playlist.
     pub(crate) drums: Recipe,
     /// The peak of the median pop of the texture's crackle, in dB re full scale
     /// ahead of the lane's tilt and the mix's gains, set for a take's pops to
