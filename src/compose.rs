@@ -814,13 +814,13 @@ struct LeadNote {
 fn lead(
     rng: &mut NoiseStream,
     harmony: &Harmony,
-    style: &LeadStyle,
+    lead_style: &LeadStyle,
     chances: &LeadChances,
     beat_s: f32,
 ) -> Vec<Note> {
     let statement = statement(rng, chances);
     let answer = answer(rng, &statement);
-    let line = melody(rng, &[statement, answer].concat(), harmony, style);
+    let line = melody(rng, &[statement, answer].concat(), harmony, lead_style);
     let bar_s = beat_s * BEATS_PER_BAR;
     (line.into_iter())
         .map(|n| {
@@ -829,7 +829,7 @@ fn lead(
                 at,
                 midi: n.note,
                 vel: n.vel * HAND_ACCENT.draw(rng),
-                dur: style.dur,
+                dur: lead_style.dur,
             }
         })
         .collect()
@@ -906,9 +906,9 @@ fn melody(
     rng: &mut NoiseStream,
     rhythm: &[Vec<f32>],
     harmony: &Harmony,
-    style: &LeadStyle,
+    lead_style: &LeadStyle,
 ) -> Vec<LeadNote> {
-    let (lo, hi) = (style.lo, style.hi);
+    let (lo, hi) = (lead_style.lo, lead_style.hi);
     let pool = &harmony.melody_pcs[..];
     let sung = |mut notes: Vec<u8>| {
         notes.retain(|n| pool.contains(&(n % OCTAVE)));
@@ -987,7 +987,7 @@ fn melody(
             if bar == 0 && head.len() < QUOTE_NOTES {
                 head.push(note);
             }
-            let base = style.velocity.draw(rng);
+            let base = lead_style.velocity.draw(rng);
             let vel = if role == Role::Peak {
                 base + PEAK_ACCENT
             } else {
