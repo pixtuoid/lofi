@@ -15,7 +15,7 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
     let writing = &style.writing;
     let song = Drawn::of(style, seed);
     let plan = arrange(seed, &writing.form);
-    let (groove, _) = (writing.drums).groove(seed);
+    let groove = (writing.drums).groove(seed);
 
     let (harmony, home) = (&song.harmony, song.harmony.tonic_pc);
     let drawn = KeyNote {
@@ -260,7 +260,7 @@ mod tests {
                 let harmony = &drawn.harmony;
                 let plan = arrange(seed, &style.writing.form);
                 let form = &plan.form;
-                let (groove, _) = style.writing.drums.groove(seed);
+                let groove = style.writing.drums.groove(seed);
                 assert_eq!((song.bpm, song.key.tonic_pc), (drawn.bpm, harmony.tonic_pc));
                 let home = |chord: &Chord| chord.root_pc == harmony.tonic_pc;
                 let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));

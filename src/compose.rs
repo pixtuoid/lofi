@@ -1,23 +1,10 @@
-//! The composer: a [`Score`] from a song written in a file ([`song`]) and the
-//! seed its hands strike it by ([`hands`]), or, in a style that has no songs
-//! written yet, from a seed alone.
+//! A [`Score`] from a song written in a file ([`song`]) and the seed its hands
+//! strike it by ([`hands`]): the same seed strikes the same song the same way
+//! everywhere.
 //!
-//! From a seed alone it is generative lofi as constrained sampling, a pure
-//! function `seed -> Score`. Harmony walks a measured loop grammar, and the
-//! lead follows melody rules: chord tones on strong beats, diatonic passing
-//! tones, leaps resolved by a step and within a fifth where the chord has a
-//! tone that near, and a statement and its answer, the answer quoting the
-//! statement, peaking, and closing the period when its last bar sings. A
-//! quoted, peaking or closing note may leap further, and a resolving step may
-//! land off the chord; the tests pin each rule with its exceptions.
-//!
-//! Quality contract: a generator with unbounded output can't pass a per-take
-//! gate, so its gate is STATISTICAL — `ab_judge.py` judges a batch of seeds
-//! (`lofi_audition`, in `tools/`), and the generator as a whole passes or regresses.
-//! The frozen takes are `#[cfg(test)]` fingerprint anchors, not a fallback.
-//!
-//! Both are DETERMINISTIC: the same seed composes the same score, or strikes
-//! the same song the same way, everywhere.
+//! A seed also deals a song's writer what isn't left to them, as a file to fill
+//! in ([`draft`]): its key, chords, tempo, drums and instruments, and who plays
+//! when ([`arrange`]).
 
 use std::ops::Range;
 
@@ -176,7 +163,7 @@ impl DrumKind {
     ];
 }
 
-/// One note a lane plays: when it sounds, in seconds into the loop, its
+/// One note a lane plays: when it sounds, in seconds into the song, its
 /// pitch (MIDI), its velocity and how long it's held, in seconds. A note's
 /// end is the score's, as MIDI's Note Off is a message of its own
 /// (<https://midi.org/summary-of-midi-1-0-messages>), so a line can articulate.
@@ -196,7 +183,7 @@ pub(super) struct Comp {
     pub(super) notes: Vec<Note>,
 }
 
-/// One drum hit: when it lands, in seconds into the loop, its drum and its
+/// One drum hit: when it lands, in seconds into the song, its drum and its
 /// gain.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Hit {
@@ -205,7 +192,7 @@ pub(super) struct Hit {
     pub(super) gain: f32,
 }
 
-/// A chord the pad holds: when in the loop it strikes and how long it is
+/// A chord the pad holds: when in the song it strikes and how long it is
 /// held, in seconds, and its notes, lowest first.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct HeldChord {
@@ -237,8 +224,8 @@ pub struct Score {
     pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    /// Its two comps, at each [`Chair`]'s index: a written song's second is
-    /// silent where it names one, and a composed song's is its first again.
+    /// Its two comps, at each [`Chair`]'s index: the second is silent where the
+    /// song names one.
     pub(super) comps: [Comp; Chair::ALL.len()],
     pub(super) drums: Vec<Hit>,
     pub(super) bass: Vec<Note>,
@@ -248,22 +235,13 @@ pub struct Score {
     pub(super) kit: Kit,
 }
 
-/// Bars in the loop `compose` writes every lane over in lockstep, which each
-/// song's bars cut from: neither the form's phrase nor the lead's period.
+/// Bars in the loop a seed deals its chords and drums over, which each song's
+/// bars cut from: not the form's phrase.
 const GEN_LOOP_BARS: usize = 8;
 
-/// Bars in the lead's statement, and in its answer, and those the kick's
-/// figures run over.
+/// Bars in a lead's statement, and in its answer, and those the kick's figures
+/// run over.
 const STATEMENT_BARS: usize = 4;
-
-/// Bars the lead sings before its line comes round: a statement and its
-/// answer, which begin alike ([`QUOTE_NOTES`]), as a period's antecedent and
-/// consequent each begin "with the same basic motif"
-/// (<https://en.wikipedia.org/wiki/Period_(music)>).
-const PERIOD_BARS: usize = 2 * STATEMENT_BARS;
-
-// the loop holds whole periods, so none is cut where the loop comes round
-const _: () = assert!(GEN_LOOP_BARS.is_multiple_of(PERIOD_BARS));
 
 /// How far a hat may land from its slot, end to end: each lands within half of
 /// it either side, so a downbeat's hat may sound that much before its bar.
@@ -334,14 +312,14 @@ impl Score {
         self.style.name
     }
 
-    /// Every kick's time in the loop, in order.
+    /// Every kick's time in the song, in order.
     #[cfg(test)]
     pub(super) fn kicks(&self) -> impl Iterator<Item = f32> {
         kicks(&self.drums).into_iter()
     }
 }
 
-/// The times in the loop `hits` kick, in order.
+/// The times in the song `hits` kick, in order.
 pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
     let mut kicks: Vec<f32> = (hits.iter())
         .filter(|hit| hit.kind == DrumKind::Kick)
@@ -544,7 +522,7 @@ impl Kit<Spread> {
 /// The pitch classes in an octave.
 pub const OCTAVE: u8 = 12;
 
-/// The stages a song is composed in. Each draws from its own stream, keyed
+/// The stages a seed deals a song in. Each draws from its own stream, keyed
 /// by its fixed id, so a change to one stage's draws moves no other stage's,
 /// and a stage can join, leave or move without re-rolling the rest.
 #[derive(Clone, Copy)]

@@ -176,9 +176,9 @@ impl Performance {
 
     /// Starts at the first of `seed`'s songs.
     ///
-    /// The seed picks every song that follows, or where a style's songs are
-    /// written, the order they come in. lofi reads no clock, so for another run
-    /// each time, pass a seed that changes, such as the time.
+    /// The seed picks the order a style's songs come in, and how each is struck.
+    /// lofi reads no clock, so for another run each time, pass a seed that
+    /// changes, such as the time.
     pub fn new(seed: u64, controls: Controls) -> Self {
         Self::from_song(seed, 0, controls)
     }
@@ -302,7 +302,7 @@ mod tests {
     }
 
     /// The seed whose `songs` span a form in the fewest frames: a fixture chosen
-    /// by the property its proof needs, so a recomposition re-picks it.
+    /// by the property its proof needs, so a song added or changed re-picks it.
     fn spanning_seed(songs: impl Fn(u64) -> Vec<(u64, u64, Controls)>) -> u64 {
         (0..64)
             .filter(|&seed| {

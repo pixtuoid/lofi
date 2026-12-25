@@ -30,13 +30,13 @@ anti-repetition row names the sources). Synthesizing it solves all three:
   procedure, process, system, method of operation, concept, principle, or discovery" (17
   U.S.C. § 102(b)); that this covers measured numbers is opinion, not legal advice.
 - **Size**: a few kilobytes of constant tables + a synth function vs. megabytes of PCM.
-- **Never repeats (in practice)**, from stacked tricks: (1) a style holds many songs, written ones
-  (`songs`), all of which play before one comes round while the style holds, or a
-  new one a seed (`compose`), and within a composed song the musical lanes loop in lockstep on a loop made **long
-  enough** not to fatigue (the day loop doubled from 4 to 8 bars because a short looped
+- **Never repeats (in practice)**, from stacked tricks: (1) a style holds many written songs
+  (`songs`), all of which play before one comes round while the style holds, each struck
+  anew each time (`compose::hands`); within a song the chords loop, on a loop **long
+  enough** not to fatigue (the first takes' doubled from 4 to 8 bars because a short looped
   melody *was* audibly repetitive — "loop the bed" does not mean "make it short"); (2)
-  each song has a form (LOFI-BIBLE R11) that mutes and restores lanes over
-  its loop, and a `Performance` layers each lane's gain by `Controls::intensity` on top, which
+  each song has a form (LOFI-BIBLE R11), its players entering and leaving as its file says, and a
+  `Performance` layers each lane's gain by `Controls::intensity` on top, which
   a consumer sets, e.g. by how busy an office is.
 
 The one law of the whole method:
@@ -168,8 +168,8 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 
 ## The GENERATOR loop (this crate's composer — iterate in minutes, not design cycles)
 
-Once a project graduates from frozen takes to a theory-constrained generator
-(`compose`'s scores, which a `Performance` plays through `synth`'s voices and `stream`'s
+Once a project graduates from frozen takes to a theory-constrained generator, or as here
+to songs written ahead (`songs`, struck by `compose::hands`, which a `Performance` plays through `synth`'s voices and `stream`'s
 chains), the iteration loop changes shape: the gate becomes **statistical** (`ab_judge.py`
 judges a batch of songs, "Judging a change"; PASS = the GENERATOR ships — REGRESSION = tighten a
 constraint and re-batch), and every taste axis is a data table or named const with ONE home:
@@ -177,22 +177,21 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | Want to change…            | Edit (all in `compose.rs` unless noted)                  |
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
-| harmony vocabulary         | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
-| hiphop's songs             | `src/songs/hiphop`, a file each; `lofi_desk` drafts one, checks it and prints it |
+| the chords a draft deals   | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
+| a style's songs            | `src/songs/STYLE`, a file each; `lofi_desk` drafts one, checks it and prints it |
 | how a style's band plays (the lead's and the comps' instruments, registers, velocities and holds, the drums' gains, the bass's lag, whether the kick swings) | `style.rs`: its record's `playing` |
-| what a seed draws of a song, a hiphop one's draft or a sleep one (tempo, harmony, groove, kit, form) | `style.rs`: its record's `writing` |
-| a style's lane tones and levels | `style.rs`: its record's `sound` |
+| what a draft draws of a song (tempo, harmony, groove, kit, form) | `style.rs`: its record's `writing` |
+| a style's lane tones and levels, and its level beside the other styles' | `style.rs`: its record's `sound`, whose `level_db` is read off `lofi_measure --pins` |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
-| sleep's melody rules       | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
-| the drums a seed draws (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances` |
-| the bass's register and velocity, and the line sleep's plays | `compose::bass`' consts; the line's chances: `style.rs`'s `BassChances` |
+| the drums a draft deals (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances` |
+| the bass's register and velocity | `compose::bass`' consts |
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`, a style's pad's in `style.rs`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; a part's numbers: `style.rs` |
 | what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style draws, in `style.rs` and `compose::drums`; its turn, which the desk doesn't check: LOFI-BIBLE R11 |
-| song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
+| the form a draft deals (who plays when, edges, the comp's hand-off) | `compose::arrange`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 
 Mix LANES stay instrument-blind (`stream::master::lane_gain` takes a lane and its song's `Sound`,

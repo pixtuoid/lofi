@@ -473,7 +473,7 @@ impl Take {
         let mut song_start = 0;
         // each song's bars, known before a call is made: only a sweep that never
         // moves the daylight reads the take's bar count, so every song keeps the
-        // first's style, and a beatless form keeps its bars
+        // first's style, and a form keeps its bars with its edges dropped
         let counts: Vec<usize> = (0..self.songs)
             .map(|k| audition::song_form(self.run(), k, asked).bars())
             .collect();

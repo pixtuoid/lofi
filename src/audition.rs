@@ -243,7 +243,7 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
 }
 
 /// How loud the style `controls` play is under them, in LUFS, which each style's
-/// [`level_db`](crate::synth::Sound::level_db) is set from: the median of every
+/// `level_db` is set from: the median of every
 /// song written for it, whole, since an opening is as quiet as its writer left
 /// it.
 pub fn style_lufs(controls: Controls) -> f64 {
@@ -253,7 +253,7 @@ pub fn style_lufs(controls: Controls) -> f64 {
     }))
 }
 
-/// The [`level_db`](crate::synth::Sound::level_db) held by the style `daylight`
+/// The `level_db` held by the style `daylight`
 /// plays.
 pub fn held_level(daylight: f32) -> f64 {
     song_style(Controls::default().with_daylight(daylight))

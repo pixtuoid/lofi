@@ -189,9 +189,8 @@ impl DrumPart {
 }
 
 impl GrooveChances {
-    /// What `seed`'s drums strike, and the stream each strike goes on drawing
-    /// from.
-    pub(super) fn groove(&self, seed: u64) -> (Groove, NoiseStream) {
+    /// What `seed`'s drums strike.
+    pub(super) fn groove(&self, seed: u64) -> Groove {
         let mut rng = Stage::Drums.stream(seed);
         let snares = if chance(&mut rng, self.half_time_p) {
             HALF_TIME
@@ -205,7 +204,7 @@ impl GrooveChances {
         } else {
             Swing::Straight
         };
-        let groove = Groove {
+        Groove {
             snares,
             hats,
             open_hat: (0..SIXTEENTHS_PER_BAR)
@@ -217,8 +216,7 @@ impl GrooveChances {
                 kick_lag: KICK_LAG.draw(&mut rng),
             },
             kicks: self.kick_figures(&mut rng, snares),
-        };
-        (groove, rng)
+        }
     }
 
     /// A statement's kicks: a first bar, the second varied from it, the first
@@ -293,7 +291,7 @@ mod tests {
 
     const HATS: &[DrumKind] = &[DrumKind::Hat, DrumKind::OpenHat];
 
-    /// The drums of a seed's song.
+    /// A seed's drums, struck.
     struct Drums {
         hits: Vec<Hit>,
         beat_s: f32,
@@ -309,7 +307,8 @@ mod tests {
     /// writes the style's songs.
     fn drums(style: &Style, seed: u64) -> Drums {
         let beat_s = 60.0 / Drawn::of(style, seed).bpm;
-        let (groove, mut rng) = style.writing.drums.groove(seed);
+        let groove = style.writing.drums.groove(seed);
+        let mut rng = NoiseStream::new(seed);
         let mut hits = Vec::new();
         for bar in 0..GEN_LOOP_BARS {
             let struck = (bar as f32 * BEATS_PER_BAR * beat_s, WOBBLE.draw(&mut rng));
@@ -610,7 +609,7 @@ mod tests {
             ),
         ] {
             let grooves: Vec<Groove> = (0..SONGS)
-                .map(|seed| style.writing.drums.groove(seed).0)
+                .map(|seed| style.writing.drums.groove(seed))
                 .collect();
             for (step, n) in tracks.into_iter().enumerate() {
                 if step == 0 || BACKBEAT.contains(&step) {
