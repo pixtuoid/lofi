@@ -52,10 +52,8 @@ hat 16: 0 2 4 6 8 10 12
 hat 17-23 = 9
 // the beat stops short, one breath, and nothing is struck as the piano's tune starts
 hat 24: 0 2 4 6 8
-// halved: the hat keeps the beats, the snare has the third alone
 hat 25: 0 4 8 12
 hat 26-30 = 25
-// the eighths come back before the beat does
 hat 31: 0 4 8 12 14
 hat 32: 0 4 8 10 12
 
@@ -128,7 +126,6 @@ lead 22: 2-:2 F#5 | 4:7 E5 | 13-:3 C#5
 lead 23: 0:3 C#5 | 3:5 B4 | 8-:7 A4
 lead 24: 0--:9 F#4
 
-// the guitar stays put, off the 1 under the lead and on it where it answers
 comp 17: 6- E3 A3 C#4
 comp 18: 0-:8 E3 G#3 B3 | 6+:2 E4 | 8:2 C#4 | 10- B3
 comp 19: 6- F#3 A3 C#4
@@ -155,14 +152,12 @@ comp2 25: 0-:16 F2 C3 | 6+:6 G4 | 8--:8 A3 | 12+:12 E4
 comp2 26: 0--:16 F2 C3 | 8:3 C4 | 11:3 D4 | 14+:8 G4
 comp2 27: 0-:16 G2 E3 | 6+:6 E4 | 8--:8 B3 | 12:12 D4
 comp2 28: 0--:16 G2 E3 | 8:3 B3 | 11:3 D4 | 14+:8 A4
-// the third fall stays on F, the note that isn't the song's, with a sixth under it
 comp2 29: 0-:16 A2 F3 | 6+:6 G4 | 12+:12 F4 | 12-:12 A3
 
 comp2 30: 0--:16 A2 F3 | 8+:3 E4 | 11:3 D4 | 14:8 B3
 comp2 31: 0-:16 B2 F3 | 6+:6 D4 | 8--:8 A3 | 12+:4 F4
 comp2 32: 0-:16 E2 B2 | 0+:6 E4 | 0-:6 G#3 | 6+:10 G#4 | 8--:8 B3
 
-// long and low; it moves where the piano is on its way to the next phrase, and at the end it climbs home
 bass 25: 0:16 F1
 bass 26: 0-:10 F1 | 10-:6 A1
 bass 27: 0:16 C2

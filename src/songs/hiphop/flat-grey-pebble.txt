@@ -28,7 +28,6 @@ pad 35: 0 Cm7 Eb3 G3 Bb3
 pad 36: 0 F7 F3 A3 C4
 pad 37: 0 Ebmaj7 G3 Bb3 D4
 pad 38: 0 Dm7 F3 A3 D4
-// the chords that closed the turn's first half, over the same low notes, each with its bright note a semitone down
 pad 39: 0 Ebm Gb3 Bb3 Eb4
 pad 40: 0 Fm7 F3 Ab3 C4 Eb4
 
@@ -46,18 +45,14 @@ pad 49-56 = 1
 hat 9: 0 2 4 6 8 10 12 14
 // the beat goes on while the lead rests, so that the turn is the first place it goes
 hat 10-32 = 9
-// into the turn the hat is the one drum to stay behind, in the snare's two places; then it goes too, and is the first drum back
 hat 33: 4 12
 hat 34 = 33
 hat 40: 0 4 8 12
 hat 41-47 = 9
-// at half the pace, to the line
 hat 48: 0 4 8 12
 snare 9: 4 12
 snare 10-31 = 9
-// before the turn the second stroke is left out
 snare 32: 4
-// before the ending the snare is the one to go first, and the hat and the bass go on without it
 snare 41-47 = 9
 
 kick 9: 0 1
@@ -86,10 +81,8 @@ lead 33: 0:6 G4 | 6:6 Bb4 | 12-:4 A4
 lead 34: 0:12 F4
 lead 35: 0:6 G4 | 6:6 C5 | 12-:4 Bb4
 lead 36: 0:11 A4
-// said again a third higher over the same two chords, to its one high note
 lead 37: 0:6 Bb4 | 6:6 D5 | 12-:4 C5
 lead 38: 0:8 A4 | 8-:6 F4
-// and again gone grey, and slower; its last note waits over the line for the home chord to come under it
 lead 39: 0:6 Gb4 | 6:10 Bb4
 lead 40: 0:8 Ab4 | 8-:14 F4
 // ---- home: the quick figure, and its second touch lands on the note the turn began with
@@ -97,10 +90,8 @@ lead 41: 8:2 Eb5 | 10-:1 C5 | 11:1 Eb5 | 12+:3 Gb5 | 15-:1 F5
 lead 42: 0:2 F5 | 2-:1 Eb5 | 3:3 Db5 | 6-:1 Bb4 | 7:6 G4
 lead 44: 10-:1 Db5 | 11:1 Db5 | 12+:3 F5 | 15-:1 Eb5
 lead 45: 0:2 Eb5 | 2-:1 Db5 | 3:4 C5 | 10-:1 Ab4 | 11:3 C5
-// up to the home's top, with the slow tune under it in the guitar
 lead 46: 8:3 Eb5 | 11-:1 Eb5 | 12:3 Gb5 | 15:1 Ab5
 lead 47: 0+:3 Ab5 | 3-:1 F5 | 4:2 Eb5 | 6-:1 Db5 | 7:3 Db5 | 10-:2 Bb4 | 12:2 Db5 | 14:4 C5
-// it touches the home note and steps off it, and waits over the line as the turn's last note did
 lead 48: 2-:1 Ab4 | 3:5 Bb4 | 8-:14 Ab4
 
 lead 49 = 17
@@ -145,7 +136,6 @@ comp2 28: 0:9 Bb2 F3 | 0:2 Eb4 | 2:5 Db4 | 10-:1 Bb3 | 11:3 Db4 | 14:2 Eb4
 comp 29: 0+:4 F3 Ab3 Db4 F4 | 4-:2 Eb4 | 6:2 Db4 | 14-:2 Ab3 C4 Eb4
 comp 30: 0:6 Gb3 Bb3 Db4 | 10-:2 Gb3 Bb3 | 12-:2 Db4 | 14:2 Eb4
 comp 31: 0:6 Ab3 Bb3 Db4 F4 | 14-:2 Ab3 Db4
-// its last note is left hanging, and the guitar takes it up a semitone
 comp 32: 0:5 F3 Ab3 Db4 F4 | 8-:2 Bb3 | 10-:1 C4 | 11:5 Db4
 // ---- the turn: the guitar's three notes roll on and keep the time; it holds the low ones while the bass is out
 comp2 33: 0-:15 Eb3 | 0:3 D4 | 2-:4 Bb3 | 4-:4 G3 | 6-:4 Bb3 | 8:4 D4 | 10-:2 Bb3 | 12-:3 G3 | 14-:2 D4
@@ -166,7 +156,6 @@ comp2 43: 0:6 Gb4 | 0-:12 Db3 | 2-:4 Db4 | 4-:4 Bb3 | 6:6 Bb4 | 8-:4 Db4 | 10-:4
 comp2 44: 0:9 F4 | 0-:8 F3 | 2-:4 Db4 | 4-:4 Ab3 | 6-:3 Db4
 comp 45: 0:6 F3 Ab3 Db4 F4 | 8:5 Eb3 Ab3 C4 Eb4 | 14-:2 C4
 comp 46: 0:5 Gb3 Bb3 Db4 | 6-:2 Eb4 | 14-:2 Gb3 Bb3
-// under the top the guitar has it again, and lets go before the ending
 comp2 47: 0:6 Gb4 | 0-:12 Db3 | 4-:2 Bb3 | 6:6 Bb4 | 8-:4 Db4 | 12-:4 Ab4
 comp2 48: 0-:12 F4 | 0-:12 F3 | 4-:8 Db4
 

@@ -44,8 +44,6 @@ snare 10-24 = 9
 kick 9: 0
 kick 10: 0 10
 kick 11-23 = 9
-// the beat lets go little by little and never stops: first most of the eighths and the second kick, then
-// the snare; the hat walks on through
 hat 24: 0 4 8 12 14
 kick 24: 0
 hat 25: 0 4 8 12
@@ -100,14 +98,11 @@ comp 29: 0-:6 D3 | 2-:2 B3 | 4--:2 G3 | 6-:6 D3 | 8-:2 B3 | 10--:2 A3 | 12-:4 D3
 comp 30: 0-:2 D4 | 2-:6 E3 | 4-:2 D4 | 6--:2 B3 | 8-:6 E3 | 10-:2 D4 | 12--:4 B3
 comp 31: 0-:6 F#3 | 2-:2 D4 | 4--:2 A3 | 6-:6 F#3 | 8-:2 D4 | 10--:2 A3 | 14--:2 A3
 comp 32: 0-:6 G#3 | 2-:2 C#4 | 4--:2 B3 | 6-:6 G#3 | 8-:2 C#4 | 10--:2 B3 | 12-:4 B3 E#4
-// it doesn't stop at the door: under the old tune it rolls on, a chord in the other hand
 comp 33: 0:4 F#3 C#4 F#4 | 4-:2 C#4 | 6--:2 A3 | 8-:6 F#3 | 10-:2 C#4 | 12--:2 A3 | 14-:2 C#4
 comp 34: 0-:4 F#3 D4 | 2--:2 B3 | 4-:2 D4 | 6:2 C#4 E4 | 8-:6 F#3 | 10-:2 D4 | 12--:4 B3
 comp 35: 0:6 D3 A3 F#4 | 4--:2 C#4 | 6--:2 A3 | 8-:6 D3 | 10--:2 F#3 | 12-:4 A3
-// B to A once more, and it is gone
 comp 36: 0-:6 F#3 A3 C#4 | 4-:2 B3 | 6--:9 A3
 
-// the chord, and a word between the lead's notes
 comp2 17: 0-:6 E3 A3 C#4 | 12--:3 A3 C#4
 comp2 18: 0-:4 F#3 A3 C#4 | 4-:2 B3 D4 | 6:2 C#4 E4
 comp2 19: 0-:7 F#3 A3 C#4 | 10:2 C#4 E4 | 12-:2 B3 D4
@@ -115,7 +110,6 @@ comp2 20: 0-:7 E3 A3 C#4
 comp2 21: 0:6 E3 A3 C#4 E4 | 12--:3 A3 E4
 comp2 22: 0-:4 F#3 A3 D4 | 4-:2 F#4 | 6:4 D4 A4
 comp2 23: 0-:6 F#3 A3 C#4 | 12-:3 C#4 E4
-// its last chord hangs over into a room that has changed under it
 comp2 24: 0-:6 E3 A3 C#4 | 6--:14 F#3 A3
 
 // the lead's dip is the keys' now, alone, and the lead only finishes it
@@ -123,7 +117,6 @@ comp2 37: 0:6 E3 C#4 A4 | 6:4 G#4 | 12--:3 A3 E4
 
 comp2 38: 0-:4 F#3 A3 D4 | 4-:4 D4 F#4
 comp2 39: 0-:6 F#3 A3 C#4 | 12-:3 C#4 E4
-// it rings on when only the pad is left
 comp2 40: 0-:6 E3 A3 C#4 | 6--:16 F#3 A3 C#4
 
 bass 9: 0:13 F#1 | 14-:2 E1
@@ -142,12 +135,10 @@ bass 21: 0:13 F#1 | 14-:2 E1
 bass 22: 0:9 B1 | 10-:5 B1
 bass 23: 0:13 D2 | 14:2 C#2
 bass 24: 0:16 F#1
-// long notes where it walked
 bass 25: 0:15 G1
 bass 26: 0-:13 G1
 bass 27: 0:8 E1 | 8-:8 A1
 bass 28: 0-:14 D2
-// up a step a bar, and the tune comes down to meet it
 bass 29: 0:15 G1
 bass 30: 0-:15 A1
 bass 31: 0:15 B1
@@ -173,9 +164,7 @@ lead 24: 0:6 G#4 | 6-:8 A4
 lead 25: 0:8 F#5 | 8-:8 A5
 lead 26: 0:13 B5
 lead 27: 0:8 D6 | 8-:8 C#6
-// back to where it began, which slips up a semitone to G, a note the loop never has
 lead 28: 0-:9 A5 | 12-:4 F#5
-// again from there, and this time it doesn't wait on the way up
 lead 29: 0:8 G5 | 8-:8 A5
 lead 30: 0:8 B5 | 8:8 D6
 // then down, dip after dip, to the very note the first tune starts on
@@ -189,8 +178,6 @@ lead 35: 0+:6 B5 | 6-:4 A5 | 10-:5 D5
 
 lead 36: 8:4 B4 | 12-:2 A4 | 14:2 E5
 lead 37: 10-:6 C#5
-// the climb once more, on the second tune's even beats, and it turns back before its top
 lead 38: 4-:4 E5 | 8:4 F#5 | 12-:4 A5
 lead 39: 0-:4 F#5 | 4-:6 B4
-// the dip alone, at last
 lead 40: 0:6 G#4 | 6-:9 F#4

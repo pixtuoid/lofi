@@ -26,8 +26,6 @@ pad 6: 0 Cmaj7 G3 B3 E4 | 8 Bm F#3 B3 D4
 pad 7 = 3
 pad 8: 0 Em7 G3 B3 D4 E4
 pad 9-20 = 1
-// B sinks to B flat, its G and D stay, and the room is another one; the hands
-// move by a step at most from there, and the last chord is left to the piano
 pad 21: 0 Ebmaj7 G3 Bb3 D4
 pad 22: 0 F F3 A3 C4
 pad 23: 0 Dm7 F3 A3 D4
@@ -35,6 +33,7 @@ pad 24: 0 Gm7 F3 Bb3 D4
 pad 25: 0 Ebmaj7 G3 Bb3 D4
 pad 26: 0 Cm7 G3 Bb3 Eb4
 pad 27: 0 F7 A3 C4 Eb4
+// the last chord is left to the piano
 pad 28: 0 B7
 
 pad 29-35 = 5
@@ -43,7 +42,6 @@ pad 36: 0 Em7 G3 B3 D4 G4 | 8 B7 A3 B3 D#4
 
 pad 37-43 = 5
 pad 44: 0 Em7 E3 B3 D4 G4
-// everybody has come to rest, and the chord they rest on is the last thing heard
 pad 45: 0 Em7 E3 B3 D4 G4
 
 hat 5: 0 4 8 12
@@ -121,13 +119,10 @@ bass 20: 0 E1 | 10 B1
 //      its left hand only sets the chord down
 comp 21: 0--:8 Eb3 Bb3 | 0-:2 G4 | 2:2 G4 | 4:2 F4 | 6-:2 D4 | 8:2 F4 | 10:2 G4 | 12+:4 Bb4
 comp 22: 0--:8 F3 A3 | 0:2 A4 | 2:2 A4 | 4:2 G4 | 6-:2 F4 | 8:2 G4 | 10-:2 F4 | 12:4 C4
-// the note said twice climbs now, where it dipped before
 comp 23: 0--:8 D3 A3 | 0:2 D4 | 2-:2 D4 | 4:2 F4 | 6:2 G4 | 8:4 A4 | 12-:2 G4 | 14-:2 F4
 
 comp 24: 0--:8 G2 D3 | 0:4 Bb3 | 4-:2 C4 | 6:2 D4 | 8:4 G3 | 12-:2 D4 | 14:2 F4
-// said again, and now it looks down where it looked up, and darkens
 comp 25: 0--:8 Eb3 Bb3 | 0:2 G4 | 2-:2 G4 | 4:2 F4 | 6-:2 D4 | 8-:2 C4 | 10:2 D4 | 12:4 G4
-// its first two closes, the climb and the fall, in one breath
 comp 26: 0--:8 C3 G3 | 0-:2 F4 | 2:2 G4 | 4+:4 Bb4 | 8:2 G4 | 10-:2 F4 | 12:4 C4
 // its last note is held over the line, where the chord turns it into the way home
 comp 27: 0--:8 A2 G3 | 0-:2 Eb4 | 2:2 Eb4 | 4:2 D4 | 6-:2 C4 | 8-:2 A3 | 10:2 C4 | 12:8 D#4
@@ -155,7 +150,6 @@ lead 34: 0-:7 B4
 lead 35: 4:2 G5 | 6:6 E5 | 12-:2 A4 | 14:2 B4
 lead 36: 0:7 D5
 
-// the piano lets go of the turn's gait under it
 comp 29: 0:4 G3 B3 E4 | 4-:2 D4 | 6-:2 E4 | 8:4 F#3 A3 F#4 | 12-:2 D4 | 14-:2 E4
 comp 30: 0-:6 G3 B3 E4 | 6-:2 G4 | 8:6 F#3 B3 F#4 | 14-:2 D4
 comp 31: 0:4 G3 C4 E4 | 4-:4 G4 | 8-:7 F#3 A3 D4
@@ -165,7 +159,6 @@ comp 32: 0-:8 G3 B3 D4 | 8:2 G4 | 10-:2 G4 | 12:2 F#4 | 14-:2 D4
 comp 33: 0:7 G3 B3 E4 | 8-:5 F#3 A3 F#4
 comp 34: 0-:5 G3 B3 | 6-:2 D4 | 8:5 F#3 B3 F#4 | 14-:2 E4
 comp 35: 0:7 G3 C4 G4 | 8-:5 F#3 A3 D4
-// and once more, over the turn's last chord
 comp 36: 0-:7 G3 B3 D4 | 8-:2 G4 | 10:2 G4 | 12-:2 F#4 | 14:2 D#4
 
 bass 29: 0 E1 | 8 D2 | 11 D2

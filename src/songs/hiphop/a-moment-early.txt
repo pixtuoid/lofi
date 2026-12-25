@@ -36,7 +36,6 @@ pad 36: 0 Db7 Db3 F3 Cb4 Db4
 pad 37-38 = 33
 pad 39: 0 Ebm7 Eb3 Gb3 Bb3 Db4
 pad 40: 0 Eb7 Eb3 G3 Bb3 Db4
-// home keeps the low voice from its first bar on
 pad 41-44 = 5
 pad 45-47 = 5
 // the only time the Bb goes home: the lead's last note is held and the chord comes to it, D up to Eb
@@ -63,7 +62,6 @@ snare 33: 8
 snare 34-40 = 33
 kick 33: 0 6
 kick 34-39 = 33
-// the hat finds its old pace a bar before the rest do
 hat 40: 0 2 4 6 8 10 12 14
 kick 40: 0
 hat 41-45 = 9
@@ -155,13 +153,11 @@ bass 32: 0:11 Bb1
 comp 33: 0-:8 Cb3 Gb3 | 4--:2 Bb3 | 6+:5 Gb4 | 10--:2 Bb3 | 12+:10 Bb4
 comp 34: 2-:6 Db3 Gb3 | 6+:4 Ab4 | 10:2 Gb4 | 12+:10 Eb4
 comp 35: 0-:8 Ab2 Eb3 | 4--:2 Cb4 | 6+:5 Gb4 | 10--:2 Cb4 | 12+:10 Ab4
-// it sings it again with a second voice under it, and this time goes on up, by half steps at the last, to land with its chord
 comp 36: 0-:6 Db3 Ab3 | 6:5 F4 | 8--:3 Cb4 | 12+:10 Db4 F4
 comp 37: 0-:8 Cb3 Gb3 | 4--:2 Bb3 | 6+:5 Eb4 Gb4 | 10--:2 Bb3 | 12+:10 Gb4 Bb4
 comp 38: 2-:6 Db3 Bb3 | 6+:4 F4 Ab4 | 10:2 Db4 Gb4 | 12+:10 Eb4
 comp 39: 0-:6 Eb3 Bb3 | 6+:4 Db4 F4 | 8--:2 Bb3 | 10+:6 Eb4 Gb4
 comp 40: 0+:12 Eb3 Db4 G4 | 6--:2 Bb3 | 10--:2 Bb3
-// the bass moves on the beats, each time towards the next chord, and at the last climbs into the home one
 bass 33: 0:8 Cb2 | 8:4 Eb2 | 12-:4 Db2
 bass 34: 0:8 Bb1 | 8:4 Db2 | 12-:4 Bb1
 bass 35: 0:8 Ab1 | 8:4 Cb2 | 12-:4 Eb2
@@ -170,12 +166,10 @@ bass 37: 0:8 Cb2 | 8:4 Eb2 | 12-:4 Db2
 bass 38: 0:8 Bb1 | 8:4 Gb1 | 12-:4 Bb1
 bass 39: 0:8 Eb2 | 8:4 Bb1 | 12-:4 Db2
 bass 40: 0:7 Eb2 | 8:4 F1 | 12:4 G1
-// the lead comes back as the electric piano lets its chord go
 lead 40: 12-:2 Bb4 | 14-:2 Db5
 
 // HOME: the three notes with the beat again. Their Bb is now the long one of the other tune, held over the line, and the electric piano finishes that for them
 lead 41: 2-:2 C5 | 4+:2 Eb5 | 6:6 D5 | 12:10 Bb4
-// it only nods, once the other tune has come to rest
 lead 44: 10-:2 Eb5 | 12-:4 D5
 // the top of the home: the electric piano's climb, G to Ab, which came with its chord, taken up by the lead a moment early, as this lead is
 lead 45: 2-:2 C5 | 4:2 Eb5 | 6+:8 G5 | 14:8 Ab5
@@ -189,7 +183,6 @@ comp 43: 0-:6 C3 G3 | 6+:10 G4 | 8--:6 Bb2 Eb3
 comp 44: 0:6 D3 F3 Bb3 Ab4 | 6:9 F4 | 10--:4 F3 Bb3
 comp 45: 0:7 Ab2 Eb3 C4 | 8-:6 Eb3 G3 Bb3
 comp 46: 0:7 F2 C3 Ab3 | 8-:2 Ab3 | 10:2 Bb3 | 12:4 C4
-// the beat is gone and the electric piano has the roots, as at the start; the bass comes back for the last one
 comp 47: 0:7 Ab2 Eb3 G3 | 8-:8 Eb3 G3 Bb3
 comp 48: 0-:8 Bb2 F3 D4 | 8-:8 Eb3 G3 Eb4
 

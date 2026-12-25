@@ -175,9 +175,7 @@ comp 41: 0>:12 D3 A3 D4 F#4 A4 | 6--:4 D4 | 10--:2 A3 | 12-:4 E4
 comp 42: 0:12 D3 A3 F#4 | 4--:6 A3 | 12-:4 F#4
 comp 43: 0>:12 E2 B2 E3 G3 B3 G4 | 6--:4 B3 | 10--:2 G3 | 12-:4 D4
 comp 44: 0:12 E3 B3 E4 | 4--:6 B3 | 12-:4 E4
-// at the call's pace now, over a halved beat
 comp 45: 0>:6 D3 A3 D4 F#4 A4 | 6-:2 E4 | 8:6 A3 F#4
-// and under the lead, a sixth below
 comp 46: 0:6 E3 G3 D4 | 6-:2 A3 | 8:6 E3 B3
 comp 47: 0:6 F#3 A3 E4 | 6-:2 A3 | 8+:6 F#3 C#4
 
@@ -233,7 +231,6 @@ bass 37: 0 G1 | 10 D2
 bass 38: 0 A1 | 8 C#2 | 10 E2 | 15 A1
 bass 39: 0 B1 | 10 F#1
 bass 40: 0 B1 | 10:4 A1
-// low and long, then up by steps into the loop
 bass 43: 0--:16 E1
 bass 44: 0--:12 E1
 bass 45: 0-:12 D2

@@ -48,11 +48,9 @@ hat 9: 0 2 4 6 8 10 12 14
 hat 10-31 = 9
 // the hat breaks off after the snare, so that the bass is heard to start walking
 hat 32: 0 2 4 6 8
-// only a foot on the second and fourth beats: a small speaker loses a bass this low, and
-// the time has to go on
+// only a foot on the second and fourth beats, so that the time goes on without the kick and the snare
 hat 33: 4 12
 hat 34-38 = 33
-// every beat, then every eighth; kick and snare wait for home
 hat 39: 0 4 8 12
 hat 40: 0 2 4 6 8 10 12 14
 
@@ -135,7 +133,6 @@ comp 28: 0- F#3 C#4 E4 | 10-:1 B3 | 11:3 C#4 | 14:2 A3 F#4
 comp 29: 0:5 E3 B3 E4 | 8-:2 E3 C#4 E4
 comp 30: 0- F#3 C#4 E4
 comp 31: 0 E3 B3 E4 | 10- E3 C#4 E4
-// the piano breaks off before its long note, and the bass walks on
 comp 32: 0- F#3 A3 | 6-:1 B3 | 7:3 C#4
 
 bass 25: 0 E1 | 8:2 A1 | 10 A1
@@ -154,11 +151,9 @@ lead 33: 2:2 C#6 | 4-:2 A5 | 6:2 G#5 | 8:4 F#5 | 12-:2 G#5 | 14:2 A5
 lead 34: 0:2 B5 | 2:2 A5 | 4-:2 G#5 | 6-:2 F#5 | 8:6 E#5
 lead 35: 2:2 A5 | 4:2 F#5 | 6-:2 E5 | 8-:5 C#5 | 14-:2 B4
 lead 36: 0:9 D5
-// the same sentence, but its question now ends upward, on the song's own note
 lead 37: 2:2 C#6 | 4:2 A5 | 6-:2 G#5 | 8:4 F#5 | 12-:2 G#5 | 14:2 A5
 lead 38: 0:2 B5 | 2:2 A5 | 4-:2 F#5 | 6-:2 E#5 | 8:6 G#5
 lead 39: 2:2 A5 | 4-:2 F#5 | 6:6 E5 | 12-:4 C#5
-// this time the resting note moves on, down to the long note from above
 lead 40: 0:8 D5 | 8-:4 C#5 | 12-:3 A4
 
 // two notes held, so that the room is another one and not empty; the note from outside
@@ -168,7 +163,6 @@ comp 34: 0-:16 G#3 B3
 comp 35: 0-:16 A3 C#4
 // while the lead breathes, the piano takes the running line over from the bass
 comp 36: 0-:8 A3 D4 | 8:2 F#4 | 10-:2 D4 | 12-:2 C#4 | 14-:2 B3
-// and now says it along with the lead, about a tenth below
 comp 37: 0-:8 A3 | 2-:2 A4 | 4:2 F#4 | 6-:2 E4 | 8-:4 C#4 | 12-:2 E4 | 14:2 F#4
 comp 38: 0:2 G#4 | 2-:2 F#4 | 4-:2 D4 | 6-:2 C#4 | 8:6 B3 E#4
 comp 39: 2-:2 F#4 | 4-:6 C#4 | 10-:2 B3 | 12:4 A#3
@@ -205,7 +199,6 @@ comp 42: 0-:8 F#3 A3 | 2:2 A4 | 4:2 F#4 | 6-:2 E4 | 8:6 C#4
 comp 43: 0:8 E3 B3 G#4 | 8- C#4 G#4
 comp 44: 0- F#3 C#4 F#4 | 6-:1 B3 | 7:3 C#4
 comp 45: 0:5 E3 B3 G#4 | 8-:2 E3 C#4 E4
-// and says it along with the lead once more
 comp 46: 0-:8 F#3 A3 | 2-:2 F#4 | 4-:2 E4 | 6-:6 C#4 | 12-:4 A3
 
 comp 47: 0 E3 B3 E4 | 12- E3 A3 C#4

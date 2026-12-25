@@ -31,7 +31,6 @@ pad 33: 0 Fmaj7 E3 A3 C4
 pad 34: 0 Em7 E3 G3 B3
 pad 35: 0 Am7 E3 G3 C4
 pad 36 = 35
-// the second climb is longer and walks all the way up to the home chord
 pad 37: 0 Dm7 F3 A3 C4
 pad 38: 0 Em7 E3 G3 B3
 pad 39 = 33
@@ -43,16 +42,13 @@ pad 55-60 = 51
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-31 = 9
-// the snare misses its last stroke, and the hat stays a little longer than the snare
 hat 32: 0 2 4 6 8 12
 hat 33: 0 4 8 12
 hat 34: 4 12
-// and comes back as it went
 hat 39: 4 12
 hat 40: 0 4 8 12
 
 hat 41-55 = 9
-// the band leaves for the ending the other way round: the hat goes first, kick and snare finish the bar
 hat 56: 0 2 4
 
 snare 9: 4 12
@@ -142,19 +138,14 @@ comp 28: 0-:6 G#3 B3 E4 | 10-:2 B3 | 12-:4 C#4
 comp 29: 0-:7 E3 C#4 E4 | 8-:3 A4 | 11:7 G#4
 comp 30: 0--:9 G#3 B3 | 2:4 F#4 | 6:4 G#4
 comp 31: 0-:6 A3 C#4 E4
-// the climb's last note waits over the line for once, and another chord sits down
 comp 32: 0--:6 G#3 B3 E4 | 8-:2 B3 | 10-:2 C#4 | 12:8 E4
 
 // the turn: the keys sing in long notes, open fifths under them. The chord is there
 // a beat before the tune is, and the bar's last note hangs over into the next
 comp 33: 0--:14 F2 C3 | 4:6 E4 | 10-:2 G4 | 12:8 A4
 comp 34: 0--:14 G2 D3 | 4:8 G4 | 12-:8 D4
-// the same figure answers itself lower and softer, and falls to a low note
-// that the next phrase leaps to an octave higher
 comp 35: 0--:14 A2 E3 | 4:6 C4 | 10--:2 D4 | 12-:8 E4
 comp 36: 0--:14 A2 E3 | 4-:6 D4 | 10-:8 A3
-// the same said again over the longer climb, the leap bare now and sooner, a third on top of the left hand;
-// this time it doesn't stay down, it goes up with the chords
 comp 37: 0--:14 A2 F3 | 4:6 D4 | 10:10 A4
 comp 38: 0--:14 E2 B2 G3 | 4:8 G4 | 12-:8 E4
 comp 39: 0--:14 F2 C3 A3 | 4-:8 C4 | 12:8 D4
@@ -216,7 +207,6 @@ bass 31: 0- F#1 | 10- C#2
 // it stays on its low note where it used to lead home, and the next is a semitone up
 bass 32: 0-:16 E1
 
-// one long note to a bar, and a short one that leads home
 bass 33: 0-:15 F1
 bass 34: 0-:15 G1
 bass 35: 0-:15 A1

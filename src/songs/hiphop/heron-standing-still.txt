@@ -39,7 +39,6 @@ pad 49-60 = 9
 
 hat 9: 0 4 8 12
 hat 10-40 = 9
-// The hat goes on into the turn and thins, until kick and hat keep a beat half as fast; it fills again on the way home.
 hat 41: 4 8 12
 hat 42: 4 8
 hat 43: 8
@@ -47,7 +46,6 @@ hat 44-46 = 43
 hat 47: 8 12
 hat 48: 4 8 12
 hat 49-55 = 9
-// The band thins for the ending as it did for the turn.
 hat 56: 0 4 8
 
 snare 9: 8
@@ -82,9 +80,7 @@ lead 39: 0:6 Db5 | 6-:4 Db5 | 10-:12 Bb4
 // The turn: off the ground by a fifth, and on up past anything it has sung, in notes twice as long.
 lead 41: 0-:8 Eb5 | 8:8 Bb5
 lead 42: 0:14 B5
-// The last note is held while the chord moves under it, and isn't struck again.
 lead 43: 0-:10 Gb5 | 10:14 Ab5
-// Said again: it waits longer below the top, and the top is a semitone higher.
 lead 45: 0:8 Eb5 | 8:12 Bb5
 lead 46: 4-:8 C6
 // From there down by steps, slowly and then quicker, to the note the figure starts on: it is standing before the band is back.
@@ -169,7 +165,6 @@ comp2 46: 0-:4 Eb4 | 4-:2 C4 | 6-:6 Eb3 Ab3 | 10-:2 Eb4 | 12-:4 C4
 comp2 47: 0-:10 E2 B2 Ab3 | 4-:2 Eb4 | 6-:4 B3 | 10-:2 Eb4 | 12-:4 Ab3
 comp2 48: 0-:14 Bb2 F3 Ab3 | 4-:2 Eb4 | 6-:4 Db4 | 10-:2 Eb4 | 12-:4 Db4
 
-// The guitar is back, and with it the water moves.
 comp 49 = 17
 comp 50 = 22
 // As the kalimba comes to rest the guitar answers: the turn's leap, an octave down, and then the figure's fall.

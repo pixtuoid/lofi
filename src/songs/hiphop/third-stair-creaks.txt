@@ -17,7 +17,7 @@ intro 8
 outro 4 fade
 bars 44
 
-// ---- the pad: every voice stays or moves a step
+// ---- the pad: in the loop every voice stays or moves a step
 pad 1: 0 Gm7 F3 G3 Bb3 D4
 pad 2: 0 Eb Eb3 G3 Bb3 Eb4
 pad 3: 0 Cm7 Eb3 G3 C4 Eb4
@@ -41,7 +41,6 @@ hat 9: 0 2 4 6 8 10 12 14
 hat 10-15 = 9
 hat 16: 0 2 4 6 8 10 12
 hat 17-23 = 9
-// the hat goes over to the beats a bar early, and the last kick is left out
 hat 24: 0 2 4 8 12
 
 hat 25: 0 4 8 12
@@ -56,7 +55,6 @@ open 28: 14
 open 32: 14
 snare 9: 8
 snare 10-24 = 9
-// the snare is what the turn does without; it comes back on home's own beat
 snare 33-40 = 9
 
 kick 9: 0 2 10
@@ -97,7 +95,6 @@ lead 33: 4-:2 D5 | 6:2 D5 | 8:6 F5
 lead 34: 2-:2 F5 | 4:2 F5 | 6+:4 G5 | 10-:2 Ab5 | 12-:2 G5
 lead 35: 0:2 G5 | 2:1 G5 | 3+:7 Bb5 | 12:2 Bb5 | 14:2 Bb5
 lead 36: 0+:9 D6 | 10:2 C6 | 12-:6 Bb5
-// past the top it comes a way down before it knocks again
 lead 37: 8-:3 Bb5 | 11:8 G5
 lead 38: 12-:2 F5 | 14:2 F5
 lead 39: 0:3 G5 | 3-:3 F5 | 6:8 Eb5
@@ -178,7 +175,6 @@ bass 21: 0:2 G1 | 2:7 G1 | 10:6 D2
 bass 22: 0:9 Eb2 | 10:4 Eb2 | 14-:2 Bb1
 bass 23: 0:9 C2 | 10:4 Bb1 | 14-:2 A1
 bass 24: 0:9 G1 | 12:4 Bb1
-// through the turn it walks on the beats, under notes that stand
 bass 25: 0:4 Ab1 | 4:4 C2 | 8:4 Eb2 | 12:4 C2
 bass 26: 0:4 Bb1 | 4:4 F1 | 8:4 Bb1 | 12:4 D2
 bass 27: 0:4 Eb2 | 4:4 Bb1 | 8:4 G1 | 12:4 Bb1
@@ -186,7 +182,6 @@ bass 28: 0:4 C2 | 4:4 Bb1 | 8:4 G1 | 12:4 E1
 bass 29: 0:4 F1 | 4:4 Ab1 | 8:4 C2 | 12:4 Ab1
 bass 30: 0:4 Bb1 | 4:4 D2 | 8:4 F2 | 12:4 Bb1
 bass 31: 0:4 A1 | 4:4 C2 | 8:8 Eb2
-// and climbs the last steps into home
 bass 32: 0:4 D2 | 4:4 A1 | 8:4 E1 | 12:4 F#1
 
 bass 33: 0:9 G1 | 10:6 D2
