@@ -280,7 +280,7 @@ pub(crate) static HIPHOP: Style = Style {
             drive: DRIVE,
             gains: Gains {
                 into_tape: 1.0414,
-                out: 0.5369,
+                out: 0.6590,
             },
         },
         comp: COMP,
@@ -416,7 +416,7 @@ pub(crate) static SLEEP: Style = Style {
             drive: DRIVE,
             gains: Gains {
                 into_tape: 1.1510,
-                out: 0.4403,
+                out: 0.4839,
             },
         },
         comp: Recipe {
@@ -442,7 +442,7 @@ pub(crate) static SLEEP: Style = Style {
             },
         },
         pop_peak_db: -53.5,
-        level_db: [2.0, 4.1, 3.7],
+        level_db: [2.1, 4.2, 3.7],
     },
 };
 

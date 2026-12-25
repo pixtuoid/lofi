@@ -1398,9 +1398,9 @@ mod tests {
             (Lane::Pad, None, -8.6),
             (Lane::Drums, None, -6.2),
             (Lane::Bass, None, -10.2),
-            (Lane::Sparkle, Some(Instrument::Pluck), -12.8),
-            (Lane::Sparkle, Some(Instrument::Kalimba), -12.7),
-            (Lane::Sparkle, Some(Instrument::EpVel), -15.8),
+            (Lane::Sparkle, Some(Instrument::Pluck), -14.3),
+            (Lane::Sparkle, Some(Instrument::Kalimba), -14.1),
+            (Lane::Sparkle, Some(Instrument::EpVel), -14.1),
             (Lane::Comp, Some(Instrument::EpVel), -14.7),
             (Lane::Comp, Some(Instrument::Guitar), -17.9),
             (Lane::Comp, Some(Instrument::Piano), -17.9),
@@ -1410,8 +1410,8 @@ mod tests {
             (Lane::Pad, None, -11.2),
             (Lane::Drums, None, -7.3),
             (Lane::Bass, None, -10.2),
-            (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
-            (Lane::Sparkle, Some(Instrument::EpVel), -16.7),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -16.2),
+            (Lane::Sparkle, Some(Instrument::EpVel), -15.9),
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
             (Lane::Comp, Some(Instrument::Nylon), -17.6),
         ];
@@ -1461,6 +1461,41 @@ mod tests {
         assert!(
             off.is_empty(),
             "voices off their level, or without a row: if you meant that, set the rows these lines give: {off:#?}"
+        );
+    }
+
+    /// A style strikes its lead's line at one velocity on every instrument that
+    /// can play it (its [`LeadStyle`](crate::compose::LeadStyle)), so each has to
+    /// sound it as loud, or how far a song's lead stands from its band turns on
+    /// what plays it. Read over a line, in LUFS, as the voices' levels were set.
+    #[test]
+    fn a_styles_leads_sound_a_line_as_loud() {
+        use crate::audition::mono_lufs;
+        use crate::style::STYLES;
+        use crate::synth::AUDIBLE_STEP_DB;
+        let mut apart = Vec::new();
+        for style in STYLES {
+            let song = test_score(style);
+            let frames = samples_at(song.secs(), SAMPLE_RATE);
+            let mut leads: Vec<_> = (style.playing.lead.instruments.iter())
+                .map(|&lead_instrument| {
+                    let on = Score {
+                        lead_instrument,
+                        ..song.clone()
+                    };
+                    let lane = lane_alone(&on, Lane::Sparkle, frames);
+                    (mono_lufs(&lane), lead_instrument)
+                })
+                .collect();
+            leads.sort_by(|a, b| a.0.total_cmp(&b.0));
+            if leads[leads.len() - 1].0 - leads[0].0 > AUDIBLE_STEP_DB {
+                apart.push(format!("{style:?}: {leads:.1?}"));
+            }
+        }
+        assert!(
+            apart.is_empty(),
+            "a lead's instruments apart on one line: set a new one's level constant in \
+             `synth::voices` until it reads as the others do, in LUFS: {apart:#?}"
         );
     }
 
