@@ -225,7 +225,7 @@ impl HeldChord {
     }
 }
 
-/// One composed song — tempo, chords, every lane's events, and the instruments
+/// One song — tempo, chords, every lane's events, and the instruments
 /// and kit they sound on — that `synth`'s voices play.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Score {
@@ -364,7 +364,7 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
 /// How a style's band plays its songs, whoever wrote their notes.
 pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
-    /// The parts a seed draws its songs' comps from, each with its weight.
+    /// The parts a seed draws a song's comps from, each with its weight.
     pub(crate) comp: &'static [(CompPart, u32)],
     /// The parts only a song's writer picks.
     pub(crate) written_comp: &'static [CompPart],

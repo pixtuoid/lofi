@@ -178,9 +178,9 @@ mod tests {
     use super::*;
     use crate::compose::song::tests::test_score;
 
-    /// The lead plays each note on the instrument its song drew, whichever its
-    /// pool holds and whichever chair the bar is in; the comp, in each chair,
-    /// that chair's notes on its instrument.
+    /// The lead plays each note on its song's instrument, whichever of its
+    /// style's that is and whichever chair the bar is in; the comp, in each
+    /// chair, that chair's notes on its instrument.
     #[test]
     fn a_part_plays_its_songs_instrument() {
         use crate::compose::Instrument;
