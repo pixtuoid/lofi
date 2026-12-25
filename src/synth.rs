@@ -16,7 +16,7 @@ fn onset(at_s: f32, sr: u32) -> usize {
     (at_s * sr as f32) as usize
 }
 
-/// The sample bar `bar` of a loop starts on, at `sr`: a chord strikes there.
+/// The sample bar `bar` of a song starts on, at `sr`: a chord strikes there.
 pub(crate) fn bar_onset(bar: usize, bar_s: f32, sr: u32) -> usize {
     onset(bar as f32 * bar_s, sr)
 }

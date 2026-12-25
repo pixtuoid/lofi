@@ -40,7 +40,7 @@ fn strength(lean: i8) -> i8 {
 
 /// The fewest bars in a row a part strikes nothing in for a sheet to say it
 /// rests, where it plays before and after them: a statement (opinion).
-const REST: usize = STATEMENT_BARS;
+const REST_BARS: usize = STATEMENT_BARS;
 
 /// A strike of `drum` on a sheet, and what the legend says it is.
 fn mark(drum: DrumKind) -> (&'static str, &'static str) {
@@ -163,12 +163,12 @@ impl WrittenSong {
     }
 
     /// The bars a part that strikes on `struck` rests in: before its first,
-    /// after its last, and in between where it strikes in none of [`REST`] or more
+    /// after its last, and in between where it strikes in none of [`REST_BARS`] or more
     /// in a row.
     fn resting(&self, struck: impl Iterator<Item = usize>) -> BTreeSet<usize> {
         let ends = |rest: &[usize]| rest.contains(&1) || rest.contains(&self.bars());
         (self.bars_without(struck).into_iter())
-            .filter(|rest| rest.len() >= REST || ends(rest))
+            .filter(|rest| rest.len() >= REST_BARS || ends(rest))
             .flatten()
             .collect()
     }
@@ -290,7 +290,7 @@ mod tests {
             silent.last().expect("a form"),
             "  bar 12: nobody [outro, fading out]"
         );
-        // a part plays on through fewer than `REST` empty bars, and rests in as many
+        // a part plays on through fewer than `REST_BARS` empty bars, and rests in as many
         let rests = |returns: RangeInclusive<usize>| {
             let bass = "bass 3: 0:6 F#1 | 10:4 D2\n";
             let written: String = returns.map(|bar| format!("bass {bar} = 3\n")).collect();
