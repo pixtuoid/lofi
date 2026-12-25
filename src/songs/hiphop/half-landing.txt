@@ -47,14 +47,12 @@ pad 47 = 43
 pad 48 = 43
 
 pad 49-51 = 1
-// and once more, hardly there
 pad 52: 0 Gb Db3 Gb3 Bb3 Db4 | 12 Gbm Db3 Gb3 A3 Db4
 
 pad 53-56 = 1
 
 hat 9: 0 4 8 12
 hat 10-34 = 9
-// the hat goes on through the turn, thinned to every other beat, and fills up again on the way home
 hat 35: 4 12
 hat 36-39 = 35
 hat 40: 0 4 8 12
@@ -89,9 +87,7 @@ lead 30: 0:3 Bb4 | 3-:3 Ab4 | 6-:5 F4
 lead 31: 8+:6 Eb5 | 14-:2 Eb5
 // it stops here, and the piano takes over its last note
 lead 32: 0:3 C5 | 3-:3 Bb4 | 6-:4 Gb4
-// the landing again, nearly alone, and it falls into the first bar of home
 lead 40: 8:6 Eb5 | 14-:2 Eb5
-// the falls come a bar apart now, and then the tune leaps up: both in one breath
 lead 41: 0:3 Bb4 | 3-:5 Ab4 | 8+:6 Eb5 | 14-:2 Eb5
 lead 42: 0:3 C5 | 3-:6 Bb4 | 14-:2 C5
 lead 43: 0:3 Db5 | 3-:5 Bb4 | 8+:6 F5 | 14:2 F5
@@ -128,7 +124,6 @@ comp 13: 0+:6 F3 C4 Ab4 | 6-:2 F4 | 8:8 Ab3 Eb4
 comp 14: 3-:6 F3 C4 | 10:4 Ab3 F4 | 14:2 Ab4
 comp 15: 0+:8 Gb3 Db4 Bb4 | 8:3 Bb3 Gb4 | 11-:5 Eb4
 comp 16: 3-:8 Gb3 Bb3 Db4 | 14--:2 Eb4
-// under the falls: the chord, and a step into the next one
 comp 17: 0:8 Ab3 C4 F4
 comp 18: 10-:4 Ab3 Eb4 | 14-:2 F4
 comp 19: 0:3 Bb3 Db4 Gb4 | 3-:5 Bb3 Eb4
@@ -146,17 +141,14 @@ comp 28: 10--:4 Gb3 Db4 | 14-:2 Eb4
 comp 29: 0:8 Ab3 C4 F4
 comp 30: 11-:3 Ab3 Eb4 | 14-:2 F4
 comp 31: 0:6 Bb3 Db4 Gb4 | 6-:2 Eb4
-// a pickup up the chord, and over the line it slips down half a step
 comp 32: 12-:2 Gb4 | 14:2 Bb4
 // the piano sings: a long step and two quick ones, down a flight and up the next, the left hand low
 comp 33: 0--:8 F2 Eb3 | 0:4 A4 | 4:2 G4 | 6-:2 F4 | 8:4 C4 | 12-:2 F4 | 14:2 A4
 comp 34: 0--:8 Bb2 F3 | 0:6 Bb4 | 6-:2 Ab4 | 8:6 F4
 comp 35: 0--:8 Bb2 Gb3 | 0:4 Gb4 | 4:2 F4 | 6-:2 Eb4 | 8:4 Db4 | 12-:2 Gb4 | 14:2 Bb4
 comp 36: 0--:8 Ab2 Gb3 | 0:6 Ab4 | 6-:2 Gb4 | 8:3 Eb4 | 12-:2 Eb4 | 14:2 Gb4
-// said again by the right hand alone, and this time it goes on down instead of resting
 comp 37: 0:4 A4 | 4:2 G4 | 6-:2 F4 | 8:4 C4 | 12-:2 F4 | 14:2 A4
 comp 38: 0:4 Bb4 | 4:2 Ab4 | 6-:2 F4 | 8:4 Db4 | 12-:4 Bb3
-// one more flight, a beat to every step, and its top one gives way: the note held is the loop's own
 comp 39: 0-:4 Db4 | 4:4 Eb4 | 8:4 Gb4 | 12:4 A4
 comp 40: 0-:14 Ab4
 // the lead has both: the piano keeps to the chords, but for two flights of its own

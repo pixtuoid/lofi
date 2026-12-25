@@ -59,7 +59,6 @@ open 28: 14
 snare 5: 4 12
 snare 6-11 = 5
 snare 12: 4
-// one stroke in the middle of the bar, once the guitar begins again
 snare 17: 8
 snare 18-19 = 17
 
@@ -115,13 +114,10 @@ comp2 13: 4:4 Gb4 | 8:6 E4 | 14:8 Ab4
 comp2 14: 8:4 Gb4 | 12-:4 Eb4
 // the song's own call, with E where its F was; it stays open, for the answer
 comp2 15: 0:6 E4 | 6-:4 Db4 | 10:6 Gb4
-// the guitar answers itself: its walk again, lower down and on two strings, and then a breath
 comp2 16: 0-:4 Ab3 E4 | 4-:4 Gb3 Eb4 | 8-:6 E3 Db4
-// said again, the second string now under the tune as well, and this time it climbs
 comp2 17: 0:4 Ab4 | 4:4 Gb4 | 8:6 Ab3 E4 | 14:10 B3 Ab4
 comp2 18: 8:4 Gb4 | 12:4 B3 Ab4
 comp2 19: 0:8 Db4 A4 | 8:4 Ab4 | 12:4 A3 Gb4
-// it turns as it did before, but where it came to E it comes to F, and keeps it over the line
 comp2 20: 0:8 Gb3 Eb4 | 8:12 F4
 
 // the F still rings when the home chord comes in under it; then the guitar stays low, to let the tune come home

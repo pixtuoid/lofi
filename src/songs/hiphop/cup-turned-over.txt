@@ -175,9 +175,7 @@ comp 41: 0>:12 D3 A3 D4 F#4 A4 | 6--:4 D4 | 10--:2 A3 | 12-:4 E4
 comp 42: 0:12 D3 A3 F#4 | 4--:6 A3 | 12-:4 F#4
 comp 43: 0>:12 E2 B2 E3 G3 B3 G4 | 6--:4 B3 | 10--:2 G3 | 12-:4 D4
 comp 44: 0:12 E3 B3 E4 | 4--:6 B3 | 12-:4 E4
-// at the call's pace now, over a halved beat
 comp 45: 0>:6 D3 A3 D4 F#4 A4 | 6-:2 E4 | 8:6 A3 F#4
-// and under the lead, a sixth below
 comp 46: 0:6 E3 G3 D4 | 6-:2 A3 | 8:6 E3 B3
 comp 47: 0:6 F#3 A3 E4 | 6-:2 A3 | 8+:6 F#3 C#4
 

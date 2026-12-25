@@ -40,8 +40,6 @@ pad 33-44 = 1
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-23 = 9
-// into the turn the hat halves and one snare is missing; in it the snare is gone at once, the hat
-// a little after, and the kick alone keeps the time
 hat 24: 0 4 8 12
 hat 25 = 24
 hat 26: 4 12
@@ -128,7 +126,6 @@ lead 26: 0:12 A5
 lead 27: 0:6 G#5 | 6-:13 E5
 lead 29: 0:2 D5 | 2-:4 D5 | 6:6 E5 | 12:4 C#6
 lead 30: 0-:6 D6
-// from the top it comes down by steps to the note the tune starts on
 lead 31: 0:6 C#6 | 6-:9 B5
 lead 32: 0:8 A5 | 8-:6 G#5
 // the guitar lets its chords ring, and between them walks slowly down three notes of the chord;
@@ -139,7 +136,6 @@ comp 27: 8--:8 G#3 B3
 comp 28: 4:4 E4 | 8:4 C#4 | 12-:4 A#3
 comp 29: 0>-:14 B2 F#3 A3 D4
 comp 30: 4:4 A4 | 8-:4 F#4 | 12--:4 D4
-// it finds its sixths again, and steps up into home while the lead steps down
 comp 31: 0:7 C#3 G#3 E4 | 8-:3 A3 F#4 | 11-:5 G#3 E4
 comp 32: 0:8 E3 A3 D4 | 12-:2 F#3 D4 | 14:2 G#3 E4
 

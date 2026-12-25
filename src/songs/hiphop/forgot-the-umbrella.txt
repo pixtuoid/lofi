@@ -43,7 +43,6 @@ hat 5: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 hat 6-11 = 5
 hat 12: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14
 hat 13-27 = 5
-// the beat lets go: no second snare, the hat thins, then ticks on where the snare stood
 hat 28: 0 1 2 3 4 5 6 7 8 10 12
 hat 29: 4 12
 hat 30-35 = 29
@@ -87,7 +86,6 @@ lead 17: 6-:2 D5 | 8+:6 G5 | 14-:2 F5
 lead 18: 0:6 D5 | 6-:2 F5 | 8:6 C5
 lead 19: 8+:2 D5 | 10:1 Eb5 | 11:2 D5 | 13-:1 C5 | 14:2 A4
 lead 20: 0-:10 Bb4
-// the figure again: it doesn't stop where it did, it climbs back out
 lead 21 = 13
 lead 22: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6:2 D5 | 8:2 G4 | 10-:1 A4 | 11:2 C5 | 13:3 D5
 lead 23: 0+:6 Eb5 | 13-:1 G4 | 14:1 A4 | 15-:1 G4
@@ -97,8 +95,6 @@ lead 25 = 21
 lead 26: 0:6 D5 | 6-:2 F5 | 8+:6 A5
 lead 27: 5-:1 G5 | 6-:1 F5 | 7:1 G5 | 8+:2 Eb5 | 10-:1 D5 | 11:2 Bb4 | 13-:1 D5 | 14:2 Eb5
 lead 28: 0-:8 D5
-// the opposite: it waits for the chord and leaps up from the figure's own D, a sixth,
-// then a seventh; each answer falls a third, and each ends lower than the last
 lead 29: 4-:4 D5 | 8:8 Bb5
 lead 30: 4-:4 Bb5 | 8-:6 G5
 lead 31: 4-:4 D5 | 8:8 C6
@@ -107,8 +103,6 @@ lead 32: 4-:4 A5 | 8:6 F#5
 // and the answer walks
 lead 33: 4-:4 Bb4 | 8:12 Bb5
 lead 34: 4-:2 G5 | 6-:2 F5 | 8:6 E5
-// the way back: up once more to the middle's top, then down by steps, a note a beat, to the
-// note the figure starts on, which hangs over into the loop
 lead 35: 4-:4 A5 | 8:8 C6
 lead 36: 0:4 Bb5 | 4-:4 A5 | 8:4 G5 | 12-:6 F5
 // home: the tune takes a breath while the beat comes back, then says the figure, once
@@ -197,7 +191,6 @@ comp2 33: 0:6 G2 D3 | 2:4 G4 | 6:4 F4 | 10:4 D4 | 14-:2 Bb3
 comp2 34: 0:6 C3 Bb3 E4 | 6:4 G3 | 10:4 C4 | 14-:2 Bb3
 comp2 35: 0:6 F2 C3 | 2:4 Eb4 | 6:4 C4 | 10:4 A3 | 14-:2 C4
 comp2 36: 0:6 F2 Eb3 C4 | 6:4 A3 | 10-:6 Eb4
-// it stays on into the loop, rocking as it did, while the beat and the figure come home
 comp2 37: 0:6 Eb3 Bb3 D4 | 6:4 F4 | 10-:4 Bb3 D4
 comp2 38: 0:6 D3 A3 F4 | 6:4 C4 | 10:4 F4 | 14-:2 D4
 comp2 39: 0:6 C3 G3 | 2:4 Bb3 | 6:4 G4 | 10:4 Eb4 | 14-:2 C4

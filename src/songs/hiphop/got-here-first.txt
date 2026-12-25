@@ -21,12 +21,10 @@ pad 2: 0 Am7 C3 G3 A3 C4 | 8 Gm7 D3 F3 G3 Bb3
 pad 3 = 1
 pad 4: 0 C C3 E3 G3 C4 | 8 Dm7 D3 F3 A3 C4
 pad 5-40 = 1
-// the last chord slips a semitone and the pad goes with it; then it thins, and is out
 pad 41: 0 Dbmaj7 Db3 F3 Ab3 C4
 pad 42: 0 Ab C3 Eb3 Ab3
 pad 43: 0 Bbm7
 pad 44: 0 Fm7
-// it is back for the second saying
 pad 45: 0 Dbmaj7 Db3 F3 Ab3 C4
 pad 46: 0 Ab C3 Eb3 Ab3 C4
 pad 47: 0 Bbm Db3 F3 Bb3 Db4
@@ -47,7 +45,6 @@ snare 49-55 = 9
 kick 9: 0 6 10
 kick 10-39 = 9
 kick 49-55 = 9
-// before the band goes, for the turn and for the end, the beat leaves its last half open
 hat 40: 0 2 4 6 8 12
 hat 56 = 40
 snare 40: 4
@@ -56,7 +53,6 @@ kick 40: 0 6
 kick 56 = 40
 hat 41: 0 4 8 12
 hat 42: 4 12
-// the beat is home first, the hat and then the kick; the snare waits for the others
 hat 47: 0 4 8 12
 hat 48 = 9
 kick 48: 0 10
@@ -166,7 +162,6 @@ comp 36: 0- G3 C4 | 8:4 F3 A3 D4 | 12:2 F4 | 14:2 E4
 comp 37: 0:9 C4 F4 A4 | 10-:2 D4 | 12:4 E4
 comp 38: 0- E3 G3 C4 | 10- F3 Bb3 D4
 comp 39: 0- F3 A3 C4
-// no step back to the loop: the chord hangs up to the line
 comp 40: 0- G3 C4 E4 | 8:8 A3 C4 F4
 
 bass 33: 0:9 F1
@@ -185,7 +180,6 @@ lead 41: 4:8 C6 | 12-:4 Ab5
 lead 42: 4:8 Bb5 | 12-:4 G5
 lead 43: 4:8 Ab5 | 12:4 Bb5
 lead 44: 4-:9 F5
-// said again, it walks up to where it began, and closes a semitone lower, on the way home
 lead 45: 4:8 C6 | 12-:4 Ab5
 lead 46: 4-:4 Ab5 | 8:4 Bb5 | 12:4 C6
 lead 47: 4:8 Bb5 | 12-:4 G5
@@ -195,7 +189,6 @@ lead 48: 4-:9 E5
 comp 41: 0:6 Db3 | 2-:4 F4 | 6-:2 C4 | 8:6 Ab3 | 10-:4 F4 | 14-:2 C4
 comp 42: 0:6 C3 | 2-:4 Eb4 | 6-:2 C4 | 8:6 Ab3 | 10-:4 Eb4 | 14-:2 C4
 comp 43: 0:6 Bb2 | 2-:4 Db4 | 6-:2 Ab3 | 8:6 F3 | 10-:4 Db4 | 14-:2 Ab3
-// where the tune rests, it climbs back to where it began
 comp 44: 0:6 Ab2 | 2-:4 C4 | 6-:4 F3 | 10-:2 C4 | 12:2 Db4 | 14:2 Eb4
 // with the pad back it takes the two at once, and goes up under the tune's walk
 comp 45: 0:6 Db3 F4 | 6-:2 C4 | 8:6 Ab3 | 10-:4 F4 | 14-:2 C4
@@ -204,7 +197,6 @@ comp 46: 0:6 C3 Eb4 | 6-:2 C4 | 8:4 Ab3 | 10-:2 C4 | 12-:4 Eb4
 comp 47: 0:6 Bb2 | 2-:4 Db4 | 6-:2 G3 | 8:6 F3 | 10-:4 Db4 | 14-:2 G3
 comp 48: 0:6 C3 | 2-:4 E4 | 6-:2 Bb3 | 8:6 G3 | 10-:4 E4 | 14-:2 Bb3
 
-// back with the hat, on the notes that lead home
 bass 47: 0-:12 G1
 bass 48: 0-:9 C2 | 10-:5 C2
 
@@ -219,7 +211,6 @@ lead 54: 2-:2 C5 | 4:5 D5 | 10-:2 F5 | 12:6 G5
 lead 55: 2:5 A5 | 10-:2 F5 | 12:5 C5
 lead 56: 2-:12 A4
 
-// the rocking goes on inside the band
 comp 49: 0:6 A3 C4 F4 | 6-:4 C4 | 10-:4 F4 | 14-:2 C4
 comp 50: 0 G3 C4 E4 | 6-:2 C4 | 8:6 F3 Bb3 Db4 | 14-:2 Bb3
 comp 51: 0:6 F3 C4 | 2-:4 A4 | 6-:2 F4 | 8:6 C4 | 10-:4 A4 | 14-:2 F4
@@ -228,7 +219,6 @@ comp 52: 0- G3 C4 E4 | 8:4 A3 C4 F4 | 12:2 A4 | 14-:2 G4
 comp 53: 0 F3 A3 C4 | 10-:5 F4
 comp 54: 0- G3 C4 E4 | 6-:2 C4 | 8:6 F3 Bb3 D4 | 14-:2 Bb3
 comp 55: 0- F3 A3 C4 | 6-:4 F4 | 10-:5 C4
-// it hangs up to the line, as it did before the turn
 comp 56: 0- E3 G3 C4 | 8:8 F3 A3 D4
 
 bass 49: 0:9 F2 | 10:5 C2
