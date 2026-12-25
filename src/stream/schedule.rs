@@ -1358,7 +1358,8 @@ mod tests {
         let library = written_songs(c).expect("the day's are written");
         for k in 0..library.len() as u64 {
             let name = song_name(SEED, k, c).expect("a written song has a name");
-            let (_, run) = (library.iter().find(|&&(listed, _)| listed == name)).expect("listed");
+            let entry = library.iter().find(|&&(n, _)| n == name);
+            let (_, run) = entry.expect("the run names a song of its library");
             let Run::Written(song, _) = run else {
                 panic!("{name} is written");
             };
