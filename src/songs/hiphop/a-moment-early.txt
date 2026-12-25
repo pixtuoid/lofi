@@ -172,7 +172,6 @@ comp 45: 0:7 Ab2 Eb3 C4 | 8-:6 Eb3 G3 Bb3
 comp 46: 0:7 F2 C3 Ab3 | 8-:2 Ab3 | 10:2 Bb3 | 12:4 C4
 comp 47: 0:7 Ab2 Eb3 G3 | 8-:8 Eb3 G3 Bb3
 comp 48: 0-:8 Bb2 F3 D4 | 8-:8 Eb3 G3 Eb4
-
 bass 41: 0:5 Ab1 | 6:8 Eb2
 bass 42: 0:9 F1 | 10:4 C2 | 14-:2 Bb1
 bass 43: 0:7 Ab1 | 8:7 Eb2
