@@ -1360,10 +1360,9 @@ mod tests {
 
     /// How loud each voice sounds one note through its lane's chain: what a mix
     /// is balanced on, so a voice retuned at its lane's old gains moves the
-    /// mix, and a part rewritten doesn't. A row holds its own voice alone, but
-    /// the voices a style's lead is drawn from are held level with each other
-    /// too: its [`LeadStyle`](crate::compose::LeadStyle) strikes them all at
-    /// one velocity.
+    /// mix, and a part rewritten doesn't. A row holds its own voice alone: over
+    /// the 400 ms it is read, two voices rank otherwise than a model of the ear
+    /// ranks them (#242 holds both readings).
     #[test]
     fn a_voice_sounds_its_note_at_its_level() {
         use crate::audition::loudest_lufs;
@@ -1414,9 +1413,8 @@ mod tests {
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
             (Lane::Comp, Some(Instrument::Nylon), -17.6),
         ];
-        let (mut off, mut uneven) = (Vec::new(), Vec::new());
+        let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
-            let mut leads = Vec::new();
             let song = song(style);
             let kick = Score {
                 drums: vec![Hit {
@@ -1448,9 +1446,6 @@ mod tests {
             }
             for (lane, instrument, score) in strikes {
                 let got = loudest_lufs(&lane_alone(&score, lane, frames));
-                if let (Lane::Sparkle, Some(lead)) = (lane, instrument) {
-                    leads.push((got, lead));
-                }
                 let row = rows.iter().find(|&&(l, i, _)| (l, i) == (lane, instrument));
                 if row.is_none_or(|&(.., want)| (got - want).abs() > AUDIBLE_STEP_DB) {
                     let instrument = instrument
@@ -1460,19 +1455,45 @@ mod tests {
                     ));
                 }
             }
-            leads.sort_by(|a, b| a.0.total_cmp(&b.0));
-            if leads[leads.len() - 1].0 - leads[0].0 > AUDIBLE_STEP_DB {
-                uneven.push(format!("{style:?}: {leads:.1?}"));
-            }
         }
-        assert!(
-            uneven.is_empty(),
-            "a lead's voices apart at one velocity: set each new one's level constant in \
-             `synth::voices` until it reads as the others do, in LUFS: {uneven:#?}"
-        );
         assert!(
             off.is_empty(),
             "voices off their level, or without a row: if you meant that, set the rows these lines give: {off:#?}"
+        );
+    }
+
+    /// A style strikes its lead's line at one velocity on every instrument that
+    /// can play it (its [`LeadStyle`](crate::compose::LeadStyle)), so each has to
+    /// sound it as loud, or how far a song's lead stands from its band turns on
+    /// what plays it. Read over a line, in LUFS, as the voices' levels were set.
+    #[test]
+    fn a_styles_leads_sound_a_line_as_loud() {
+        use crate::audition::mono_lufs;
+        use crate::style::STYLES;
+        use crate::synth::AUDIBLE_STEP_DB;
+        let mut apart = Vec::new();
+        for style in STYLES {
+            let song = test_score(style);
+            let frames = samples_at(song.secs(), SAMPLE_RATE);
+            let mut leads: Vec<_> = (style.playing.lead.instruments.iter())
+                .map(|&(lead_instrument, _)| {
+                    let on = Score {
+                        lead_instrument,
+                        ..song.clone()
+                    };
+                    let lane = lane_alone(&on, Lane::Sparkle, frames);
+                    (mono_lufs(&lane), lead_instrument)
+                })
+                .collect();
+            leads.sort_by(|a, b| a.0.total_cmp(&b.0));
+            if leads[leads.len() - 1].0 - leads[0].0 > AUDIBLE_STEP_DB {
+                apart.push(format!("{style:?}: {leads:.1?}"));
+            }
+        }
+        assert!(
+            apart.is_empty(),
+            "a lead's instruments apart on one line: set a new one's level constant in \
+             `synth::voices` until it reads as the others do, in LUFS: {apart:#?}"
         );
     }
 

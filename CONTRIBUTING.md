@@ -70,10 +70,10 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
 
    The tune plays where its song brings it in, which can be about a minute from the start, so a silent start doesn't mean your instrument is broken.
 
-5. **Set how loud it is.** A style's songs play the tune equally hard on any instrument, so each one has to sound as loud as the others. This test plays one note on each of them, and fails if one is louder or softer:
+5. **Set how loud it is.** A style's songs play the tune equally hard on any instrument, so each one has to sound as loud as the others. This test plays one tune on each of them, and fails if one is louder or softer:
 
    ```sh
-   cargo test a_voice_sounds_its_note_at_its_level
+   cargo test a_styles_leads_sound_a_line_as_loud
    ```
 
    If it says that yours is apart from the others, multiply every number your function returns by a constant of its own, as `PLUCK_LEVEL` does for the pluck, and run it again until it doesn't. Then save the songs again with step 4's first command, and listen to one whose `lead` is your instrument. If the tune still sounds too loud or too soft beside the rest of the song, tell us.
