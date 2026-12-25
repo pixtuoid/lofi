@@ -9,6 +9,7 @@ use super::{GEN_LOOP_BARS, OCTAVE, SIXTEENTHS_PER_BAR, chance, in_octave_from, n
 use crate::dsp::NoiseStream;
 
 /// The chances a seed draws a song's harmony by in a style.
+#[derive(Clone, Copy)]
 pub(crate) struct HarmonyStyle {
     /// The share of songs drawn over [`MAJOR_LOOPS`], the rest over
     /// [`MINOR_LOOPS`].

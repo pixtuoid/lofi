@@ -7,7 +7,8 @@ use std::fmt;
 
 use crate::compose::{
     CompPart, Degree, DrumPart, Edge, FormStyle, GrooveChances, HarmonyStyle, HatFigure,
-    Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, Playing, Spread, Writing,
+    Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PartSwing, Playing, Spread, Swing,
+    Writing,
 };
 use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
@@ -44,6 +45,25 @@ impl fmt::Debug for Style {
 #[cfg(test)]
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
+/// Sleep's record but for its parts' swing, each its song's, which a test of that
+/// choice plays.
+#[cfg(test)]
+pub(crate) static ALL_SWING: Style = Style {
+    name: "all swing",
+    songs: &[],
+    playing: Playing {
+        hands_swing: PartSwing::Songs,
+        drums: DrumPart {
+            kick_swing: PartSwing::Songs,
+            snare_swing: PartSwing::Songs,
+            ..SLEEP.playing.drums
+        },
+        bass_swing: PartSwing::Songs,
+        ..SLEEP.playing
+    },
+    ..SLEEP
+};
+
 /// The bass's lane by day, which the night's darkens.
 const BASS: Recipe = Recipe {
     cutoff_hz: 900.0,
@@ -69,6 +89,19 @@ const COMP: Recipe = Recipe {
         out: 0.7984,
     },
 };
+
+/// The median of hiphop's tracks' comps, apart from the drums', since over those
+/// tracks the two show no link, and sleep's are too few to tell (LOFI-BIBLE §2).
+/// That the lead keeps it too is opinion.
+const HANDS_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
+
+/// Opinion: the tracks' snares were measured by their lag behind the hats alone
+/// (LOFI-BIBLE §2).
+const SNARE_SWING: PartSwing = PartSwing::Own(Swing::Straight);
+
+/// Opinion: the tracks' basses show no link to the swing their kicks keep, which
+/// doesn't say they keep none (LOFI-BIBLE §3).
+const BASS_SWING: PartSwing = PartSwing::Own(Swing::Straight);
 
 /// The velocities the guitar's string and cabinet and the piano's hammer were
 /// fitted at, which every comp of hiphop's is struck at and the nylon's in any
@@ -135,12 +168,15 @@ pub(crate) static HIPHOP: Style = Style {
             ),
         ],
         written_comp: &[NYLON],
+        hands_swing: HANDS_SWING,
         drums: DrumPart {
-            kick_swings: true,
+            kick_swing: PartSwing::Songs,
+            snare_swing: SNARE_SWING,
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
         },
+        bass_swing: BASS_SWING,
         bass_lag: Spread::between(0.035, 0.05),
     },
     writing: Writing {
@@ -285,13 +321,16 @@ pub(crate) static SLEEP: Style = Style {
             1,
         )],
         written_comp: &[NYLON],
+        hands_swing: HANDS_SWING,
         drums: DrumPart {
-            kick_swings: false,
+            kick_swing: PartSwing::Own(Swing::Straight),
+            snare_swing: SNARE_SWING,
             // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
             downbeat_gain: 0.5,
             kick_gain: 0.38,
             snare_gain: 0.43,
         },
+        bass_swing: BASS_SWING,
         bass_lag: Spread::between(0.05, 0.07),
     },
     writing: Writing {

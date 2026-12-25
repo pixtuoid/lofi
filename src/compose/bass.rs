@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Spread, VOICING_FLOOR};
+use super::{OCTAVE, SIXTEENTHS_PER_BAR, Spread, Swing, VOICING_FLOOR};
 use crate::dsp::NoiseStream;
 
 /// The bass's lowest note, E1, a four-string's (its strings "tuned
@@ -34,15 +34,15 @@ pub(super) fn velocity(step: usize) -> Spread {
 }
 
 /// When a bass note written on the sixteenth `step` sounds: `lag` behind the one
-/// of `kicks` there, or behind the grid, which without a kick stays straight,
-/// however the kicks swing (LOFI-BIBLE §3).
+/// of `kicks` there, or without one behind the sixteenth as `swing` has it.
 pub(super) fn onset(
     lag: Spread,
     rng: &mut NoiseStream,
     step: usize,
     kicks: &BTreeMap<usize, f32>,
+    swing: Swing,
     beat_s: f32,
 ) -> f32 {
-    let on_grid = step as f32 * (SIXTEENTH_BEATS * beat_s);
-    lag.after(kicks.get(&step).copied().unwrap_or(on_grid), rng)
+    let struck = kicks.get(&step).copied();
+    lag.after(struck.unwrap_or_else(|| swing.at(step, beat_s)), rng)
 }

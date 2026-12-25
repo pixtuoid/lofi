@@ -335,8 +335,12 @@ pub(crate) struct Playing {
     pub(crate) comp: &'static [(CompPart, u32)],
     /// The parts only a song's writer picks.
     pub(crate) written_comp: &'static [CompPart],
+    /// The swing the comps and the lead play in.
+    pub(crate) hands_swing: PartSwing,
     pub(crate) drums: DrumPart,
-    /// How far behind its kick, or its place on the grid, each of the bass's
+    /// The swing of a bass note with no kick under it.
+    pub(crate) bass_swing: PartSwing,
+    /// How far behind its kick, or where its swing puts it, each of the bass's
     /// notes lands, in seconds: about its tracks' median, its spread opinion.
     pub(crate) bass_lag: Spread,
 }
@@ -344,6 +348,7 @@ pub(crate) struct Playing {
 /// What a seed draws of a style's song before a note of it is chosen, but for its
 /// instruments, whose weights stand beside them in [`Playing`]: a writer is given
 /// it as a draft, and the desk holds a written song's tempo and kit to it.
+#[derive(Clone, Copy)]
 pub(crate) struct Writing {
     pub(crate) harmony: HarmonyStyle,
     /// A song's tempo, in beats per minute, drawn once a song and rounded.
@@ -361,6 +366,7 @@ impl Playing {
     }
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct LeadStyle {
     /// The lowest and highest notes the lead sings (MIDI).
     pub(crate) lo: u8,
@@ -639,10 +645,24 @@ impl Swing {
     }
 }
 
-/// The comp's swing, and a written lead's: the median of hiphop's tracks'
-/// comps, apart from the drums', since over those tracks the two show no link,
-/// and sleep's are too few to tell (LOFI-BIBLE §2).
-const SWING_COMP: Swing = Swing::Eighths(0.515);
+/// The swing a part plays in.
+#[derive(Clone, Copy)]
+pub(crate) enum PartSwing {
+    /// Its song's, as the hats do.
+    Songs,
+    /// Its own, whatever its song's is.
+    Own(Swing),
+}
+
+impl PartSwing {
+    /// The part's swing in a song of `swing`.
+    fn within(self, swing: Swing) -> Swing {
+        match self {
+            Self::Songs => swing,
+            Self::Own(own) => own,
+        }
+    }
+}
 
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
