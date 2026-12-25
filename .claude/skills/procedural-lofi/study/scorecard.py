@@ -60,7 +60,7 @@ from typing import Any, NamedTuple
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
 # modules and the judge's are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
-from analyze import PITCH_CLASSES, REGISTER_PERCENTILES
+from analyze import PITCH_CLASSES
 from corpus import MANIFESTS
 from grid import STEPS, STEPS_PER_BEAT
 from record import identity
@@ -83,15 +83,6 @@ def path(*keys):
                 return None
             row = row[key]
         return row if isinstance(row, (int, float)) else None
-
-    return read
-
-
-def item(index, *keys):
-    def read(row):
-        for key in keys:
-            row = row.get(key) if isinstance(row, dict) else None
-        return row[index] if isinstance(row, list) and len(row) > index else None
 
     return read
 
@@ -204,7 +195,7 @@ LAYERS = [
     ]),
     ("3 voicing", [
         ("polyphony", STUDY, path("polyphony")),
-        ("other median MIDI", STUDY, item(REGISTER_PERCENTILES.index(50), "other_register")),
+        ("other median MIDI", STUDY, path("other_median_midi")),
     ]),
     ("4 source", [
         ("drums FAD", STEMFAD, path("drums")),

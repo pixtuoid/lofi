@@ -97,9 +97,8 @@ MIN_LINE_NOTES = 8
 NO_KEY_R = -2.0
 CYCLE_BARS = (1, 2, 3, 4, 6, 8, 12, 16)
 CYCLE_MARGIN = 0.03
-REGISTER_PERCENTILES = [10, 50, 90]
-# notes struck further apart than this are no move from one to the next,
-# however long the first is held
+# a bass that waits longer than this for its next note has ended a phrase, so
+# how long it holds the last one says nothing of its legato
 PHRASE_GAP_S = 2.0
 BASS_LOW_HZ, BASS_HIGH_HZ = 28.0, 400.0
 # whole samples to a `swift_f0.FRAME_PERIOD`
@@ -442,7 +441,7 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "bass": bass_line(bass, bar_times, times[voices == KICK]),
         "mode": mode,
         "harmony": harmony(chords, tonic),
-        "other_register": np.percentile([p for _, _, p, _ in other] or [0], REGISTER_PERCENTILES).round(1).tolist(),
+        "other_median_midi": round(float(np.median([p for _, _, p, _ in other] or [0])), 1),
         "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),
     }
 

@@ -51,7 +51,7 @@ FIXTURE = {
             "with_kick_share": 129.0,
         },
         "polyphony": 120.0,
-        "other_register": [1.0, 121.0, 2.0],
+        "other_median_midi": 121.0,
         "kick": {"decay_ms": 122.0},
         "snare": {"centroid_hz": 123.0, "decay_ms": 124.0},
         "hat": {"centroid_hz": 125.0, "decay_ms": 126.0},

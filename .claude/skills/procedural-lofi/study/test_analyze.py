@@ -93,6 +93,26 @@ class BassLine(unittest.TestCase):
         read = analyze.bass_line(line, 0.5 + np.arange(2 * 4 + 3) / 2, np.array([0.5, 2.5, 4.75]))
         self.assertEqual((read["notes_per_bar"], read["on_beat_share"], read["off_eighth_share"], read["with_kick_share"]), (4.0, 1.0, 0.0, 0.25))
 
+    def test_a_note_held_into_a_rest_between_phrases_is_no_legato(self):
+        import numpy as np
+
+        # half of each second held, then four notes held whole to the next
+        starts, lengths = np.cumsum([0, 1, 1, 1, 2.5, 2.5, 2.5, 2.5]), [0.5] * 3 + [2.5] * 5
+        line = [(start, start + length, 40, 1.0) for start, length in zip(starts, lengths)]
+        self.assertEqual(analyze.bass_line(line, np.arange(16.0), np.array([]))["legato"], 0.5)
+
+
+class OtherNotes(unittest.TestCase):
+    def test_a_note_is_its_start_its_end_its_pitch_and_its_amplitude(self):
+        def predict(path, _, **settings):
+            self.assertEqual((path, settings), ("other.flac", {"minimum_frequency": analyze.OTHER_LOW_HZ, "maximum_frequency": analyze.OTHER_HIGH_HZ}))
+            # each with its bends
+            # (https://github.com/spotify/basic-pitch/blob/v0.4.0/basic_pitch/note_creation.py#L390-L391)
+            return None, None, [(0.5, 0.9, 72, 0.25, [])]
+
+        with mock.patch("basic_pitch.inference.predict", autospec=True, side_effect=predict):
+            self.assertEqual(analyze.other_notes(Path("other.flac")), [(0.5, 0.9, 72, 0.25)])
+
 
 def tempo_of_four_on_the_floor(style):
     """The tempo `style`'s tracks would read at were they a kick every half
