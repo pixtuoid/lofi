@@ -1,14 +1,12 @@
 name: mutants
 
-# Names what a PR's lines could get wrong without a test noticing. A mutant the
-# tests miss never fails the job, since some change nothing a test should hold;
-# AGENTS.md's Workflow says what a PR does with one.
+# Names what a merge's lines could get wrong without a test noticing. A mutant
+# the tests miss never fails the job, since some change nothing a test should
+# hold; AGENTS.md's Workflow says what becomes of one. It runs once a merge, since
+# on a PR each push ended the run before it.
 on:
-  pull_request:
-    # `closed` beside the default three
-    # (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request):
-    # its run skips the job, and cancels the one still going
-    types: [opened, synchronize, reopened, closed]
+  push:
+    branches: [main]
     paths:
       - "**.rs"
       - ".cargo/mutants.toml"
@@ -17,23 +15,17 @@ on:
 
 permissions: {}
 
-concurrency:
-  # not `github.ref`, which is the base branch once a PR has merged
-  # (https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context)
-  group: mutants-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
+# No concurrency group: a run reads its own merge's lines alone, so no newer one
+# may end it.
 jobs:
   mutants:
-    # the queue's draft PR waits for no result of this one
-    if: ${{ github.event.action != 'closed' && !startsWith(github.head_ref, 'mergify/merge-queue/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # the PR's merge commit and its first parent, the base it is compared with
+          # the merge's commit and the one before, which it is compared with
           fetch-depth: 2
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
