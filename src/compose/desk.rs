@@ -353,8 +353,8 @@ impl WrittenSong {
 
     /// Notes a semitone apart, or that and whole octaves up to `WIDEST_CLASH`,
     /// that sound together: a writer means each or mends it. Left out are two
-    /// notes of the chord in one part, and a flat ninth the chord adds over its
-    /// root.
+    /// notes one part strikes that every chord they sound over names, and a flat
+    /// ninth over a root that each of those chords adds.
     pub fn clashes(&self) -> Vec<String> {
         let loud = self.in_sixteenths(CLASHES_FOR_S);
         let mut notes = self.heard();
@@ -371,11 +371,13 @@ impl WrittenSong {
             for second in notes[i + 1..].iter().take_while(sounding) {
                 let apart = first.midi.abs_diff(second.midi);
                 let start = second.steps.start;
-                if apart % OCTAVE != 1 || apart > WIDEST_CLASH || self.chord_excuses(first, second)
+                let together = start..first.steps.end.min(second.steps.end);
+                if apart % OCTAVE != 1
+                    || apart > WIDEST_CLASH
+                    || self.chords_excuse(first, second, &together)
                 {
                     continue;
                 }
-                let together = first.steps.end.min(second.steps.end) - start;
                 let before = match bar_of(start) - bar_of(first.steps.start) {
                     0 => String::new(),
                     1 => ", the bar before".into(),
@@ -387,7 +389,7 @@ impl WrittenSong {
                     second.on(),
                     first.name(self.key.flats),
                     first.on(),
-                    counted(together, "sixteenth"),
+                    counted(together.len(), "sixteenth"),
                 );
                 found.add(start, what);
             }
@@ -395,15 +397,18 @@ impl WrittenSong {
         found.lines().collect()
     }
 
-    /// Whether the chord two notes a semitone apart sound over makes them no
-    /// clash: it names both and one part strikes them, together or not, or it
-    /// adds the upper to the lower, a flat ninth over its root.
-    fn chord_excuses(&self, first: &Heard, second: &Heard) -> bool {
+    /// Whether each chord two notes a semitone apart sound over, `together`, makes
+    /// them no clash: it names both and one part strikes them, at once or not, or
+    /// it adds the upper to the lower, a flat ninth over its root.
+    fn chords_excuse(&self, first: &Heard, second: &Heard, together: &Range<usize>) -> bool {
         let (low, high) = (first.midi.min(second.midi), first.midi.max(second.midi));
-        (self.chord_at(second.steps.start)).is_some_and(|chord| {
+        let excuses = |chord: &WrittenChord| {
             let of_it = |midi| chord.name.names(midi);
             of_it(low) && (chord.name.adds(high) || first.part == second.part && of_it(high))
-        })
+        };
+        let mut over = (self.chords.iter())
+            .filter(|chord| chord.steps.start < together.end && together.start < chord.steps.end);
+        over.next().is_some_and(excuses) && over.all(excuses)
     }
 
     /// What a writer listens for that no rule judges: where the comp sits, the
@@ -1060,11 +1065,15 @@ mod tests {
             let found = song(changes).clashes();
             found.iter().any(|clash| clash.contains(pair))
         };
-        let inside = "the comp's D4 on 10 clashes with the comp's C#4";
-        let struck = ("10<+ D3 F#3 A3", "10<+ F#3 A3 C#4 D4");
+        let inside = "the comp's D4 on 8 clashes with the comp's C#4";
+        let struck = ("10<+ D3 F#3 A3", "8 F#3 A3 C#4 D4");
         let named = ("8 Dmaj7 C#4 D3 F#3 A3", "8 D D3 F#3 A3");
         assert!(!listed(&[struck], inside));
         assert!(listed(&[struck, named], inside));
+        // struck late in the Dmaj7, up to the E and held into it
+        let late = "the comp's D4 on 14 clashes with the comp's C#4";
+        assert!(!listed(&[("10<+ D3 F#3 A3", "14 C#4 D4")], late));
+        assert!(listed(&[("10<+ D3 F#3 A3", "14:6 C#4 D4")], late));
         let flat_ninth = "the comp's F4 on 6 clashes with the pad's E3";
         let struck = ("6 B3", "6 F4");
         let named = ("0 E E3 G#3 B3", "0 E7b9 E3 G#3 D4");
