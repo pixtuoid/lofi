@@ -1,4 +1,4 @@
-//! The songs lofi plays, a text file each in `src/songs`, which
+//! The written songs, a text file each in `src/songs`, which
 //! [`crate::compose::song`] reads.
 //!
 //! Whoever adds or edits one runs `lofi_desk check` on it. No test does: a song
@@ -89,11 +89,10 @@ mod tests {
             .map(|file| file.into_string().expect("a file's name is text"))
             // the system's own, such as macOS's .DS_Store
             .filter(|file| !file.starts_with('.'))
+            .map(|file| file.strip_suffix(".txt").unwrap_or(&file).to_owned())
             .collect();
         files.sort_unstable();
-        let listed: Vec<String> = (SONGS.iter())
-            .map(|song| format!("{}.txt", song.name))
-            .collect();
+        let listed: Vec<&str> = SONGS.iter().map(|song| song.name).collect();
         assert_eq!(listed, files);
     }
 

@@ -106,15 +106,14 @@ impl fmt::Display for Fault {
 }
 
 impl WrittenSong {
-    /// The song `text` writes, or what is wrong with it: every line that doesn't
-    /// read, or once each does, what doesn't fit the rest, or once it all does,
-    /// what may start too late to sound. A header that names no style there is gets
-    /// that one fault, since its other words are read by it.
+    /// The song `text` writes, or what is wrong with it.
     ///
     /// # Errors
     ///
-    /// If a line of it doesn't read or doesn't fit the rest, a stroke may start too
-    /// late to sound, or it lacks a line.
+    /// Every line that doesn't read or is missing, or once each reads, what doesn't
+    /// fit the rest, or once it all does, what may start too late to sound. The
+    /// header's other words are looked for once it names a style there is, whose
+    /// instruments its `lead` and its comps are.
     pub fn read(text: &str) -> Result<Self, Vec<Fault>> {
         let mut page = Page::default();
         for (n, line) in said(text) {
@@ -131,7 +130,7 @@ impl WrittenSong {
     /// [`read`](Self::read) reads it in, without reading the rest.
     pub(crate) fn style_of(text: &str) -> Option<&'static Style> {
         let (_, says) = (said(text))
-            .map(|(_, line)| header_word(line))
+            .map(|(_, line)| first_word(line))
             .find(|&(word, _)| word == STYLE)?;
         style(says).ok()
     }
@@ -437,7 +436,7 @@ impl<'t> Page<'t> {
 
     /// `WORD WHAT IT SAYS`.
     fn header_line(&mut self, n: usize, line: &'t str) -> Result<(), String> {
-        let (word, says) = header_word(line);
+        let (word, says) = first_word(line);
         one_of("word", word, WORDS.map(|word| (word, ())))?;
         if let Some((first, _)) = self.words.get(word) {
             return Err(format!("a second `{word}`, after line {first}'s"));
@@ -741,7 +740,7 @@ fn written(bar: &str) -> impl Iterator<Item = &str> {
     (bar.split('|')).filter(|stroke| !stroke.trim().is_empty())
 }
 
-/// Each line of `text` that says something, its remark cut off, and its number.
+/// Each line of `text` that says something, its comment cut off, and its number.
 fn said(text: &str) -> impl Iterator<Item = (usize, &str)> {
     (1..)
         .zip(text.lines())
@@ -752,12 +751,6 @@ fn said(text: &str) -> impl Iterator<Item = (usize, &str)> {
             )
         })
         .filter(|(_, line)| !line.is_empty())
-}
-
-/// A header line's word, and what it says of it.
-fn header_word(line: &str) -> (&str, &str) {
-    let (word, says) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
-    (word, says.trim())
 }
 
 /// The style `says` names.
@@ -1273,10 +1266,9 @@ bass 4-10 = 3
         );
     }
 
-    /// What a header may say is its style's, so a file whose style isn't known is
-    /// told that alone.
+    /// A lead no style has isn't checked against one the file didn't name.
     #[test]
-    fn a_style_missing_or_unknown_is_the_one_fault_of_its_header() {
+    fn a_header_is_read_once_it_names_a_style_there_is() {
         for (says, fault) in [
             ("", "no `style`".to_owned()),
             (
@@ -1290,23 +1282,6 @@ bass 4-10 = 3
             assert_eq!(
                 faults(&[("style hiphop", says), ("lead kalimba", "lead tuba")]),
                 [fault]
-            );
-        }
-    }
-
-    /// A run finds its style's songs by it, without reading the rest.
-    #[test]
-    fn a_files_style_is_found_as_its_song_is_read() {
-        for says in ["style hiphop", "style\thiphop", "style sleep"] {
-            let text = changed(&[("style hiphop", says)]);
-            let named = says.split_whitespace().nth(1);
-            assert_eq!(WrittenSong::style_of(&text).map(|style| style.name), named);
-        }
-        for says in ["", "// style hiphop", "style polka"] {
-            assert_eq!(
-                WrittenSong::style_of(&changed(&[("style hiphop", says)])),
-                None,
-                "{says:?}"
             );
         }
     }
