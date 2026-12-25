@@ -2,6 +2,7 @@
 // stopped on, says it over and leaps. In the B section the piano reads on, a whole page
 // and no word twice running.
 
+style hiphop
 key D major
 tempo 64
 swing none

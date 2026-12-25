@@ -2,6 +2,7 @@
 // figure starts and stops on the same note an octave apart. The B section is that figure
 // upside down at half its speed.
 
+style hiphop
 key A major
 tempo 81
 swing 8th 57.5

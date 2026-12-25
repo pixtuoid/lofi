@@ -2,6 +2,7 @@
 // stairs, and the tune comes down from it. In the B section the piano takes the stairs
 // from the bar's first beat, down a flight and up the next.
 
+style hiphop
 key Db major
 tempo 76
 swing none

@@ -64,7 +64,7 @@ cargo run --release -p pixtuoid-lofi-play -- --style sleepy --mood calm --rain
 In the same folder, this writes one song to a wav file:
 
 ```sh
-cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --song src/songs/hiphop/two-small-knocks.txt
+cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --song src/songs/two-small-knocks.txt
 ```
 
 Every hip-hop song has a file beside that one. Leave `--song` and its file out to save them all.

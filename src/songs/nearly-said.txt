@@ -2,6 +2,7 @@
 // piano says it backwards and stops a step short. The B section is the opposite of
 // holding back: one long running sentence, which the piano learns to say along.
 
+style hiphop
 key A major
 tempo 83
 swing none

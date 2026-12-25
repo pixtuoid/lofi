@@ -1,8 +1,11 @@
-//! The songs written for a style, a text file each in the style's folder, which
+//! The written songs, a text file each in `src/songs`, which
 //! [`crate::compose::song`] reads.
 //!
 //! Whoever adds or edits one runs `lofi_desk check` on it. No test does: a song
 //! is accepted once, and a rule of the desk's may get stricter after.
+
+use crate::compose::song::WrittenSong;
+use crate::style::Style;
 
 #[derive(Debug)]
 pub(crate) struct SongFile {
@@ -11,18 +14,18 @@ pub(crate) struct SongFile {
     pub(crate) text: &'static str,
 }
 
-/// The songs `$style`'s folder holds under these names, so that no name can
-/// stand beside another song's text.
+/// The songs `src/songs` holds under these names, so that no name can stand
+/// beside another song's text.
 macro_rules! songs {
-    ($style:literal: $($name:literal),* $(,)?) => {
+    ($($name:literal),* $(,)?) => {
         &[$(SongFile {
             name: $name,
-            text: include_str!(concat!("songs/", $style, "/", $name, ".txt")),
+            text: include_str!(concat!("songs/", $name, ".txt")),
         }),*]
     };
 }
 
-pub(crate) static HIPHOP: &[SongFile] = songs!("hiphop":
+static SONGS: &[SongFile] = songs!(
     "a-moment-early",
     "asked-three-ways",
     "borrowed-bicycle-bell",
@@ -52,55 +55,60 @@ pub(crate) static HIPHOP: &[SongFile] = songs!("hiphop":
     "where-marbles-stop",
 );
 
+/// The songs written in `style`, in their list's order.
+pub(crate) fn written_in(style: &'static Style) -> Vec<&'static SongFile> {
+    (SONGS.iter())
+        .filter(|song| WrittenSong::style_of(song.text) == Some(style))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
     use std::path::Path;
 
     use super::*;
-    use crate::compose::song::WrittenSong;
-    use crate::style::{STYLES, Songs, Style};
+    use crate::style::{STYLES, Songs};
 
-    /// Each style that plays written songs, with its list.
-    fn listed() -> impl Iterator<Item = (&'static Style, &'static [SongFile])> {
-        STYLES.into_iter().filter_map(|style| match style.songs {
-            Songs::Written(songs) => Some((style, songs)),
-            Songs::Composed(_) => None,
-        })
-    }
-
-    /// A file the list leaves out would never play, unseen.
+    /// A file the list leaves out would never play, unseen. The list keeps the
+    /// names' order, since a seed shuffles places in it: moving a song there would
+    /// change what every seed plays.
     #[test]
-    fn a_styles_list_names_every_file_in_its_folder() {
-        for (style, songs) in listed() {
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/songs");
-            let mut files: Vec<String> = fs::read_dir(folder.join(style.name))
-                .expect("the style has a folder")
-                .map(|file| file.expect("the folder lists").file_name())
-                .map(|file| file.into_string().expect("a file's name is text"))
-                // the system's own, such as macOS's .DS_Store
-                .filter(|file| !file.starts_with('.'))
-                .collect();
-            files.sort_unstable();
-            let mut listed: Vec<String> = songs
-                .iter()
-                .map(|song| format!("{}.txt", song.name))
-                .collect();
-            listed.sort_unstable();
-            assert_eq!(listed, files, "{style:?}");
-        }
+    fn the_list_names_every_file_in_the_folder_by_name() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/songs");
+        let mut files: Vec<String> = fs::read_dir(folder)
+            .expect("the songs have a folder")
+            .map(|file| file.expect("the folder lists").file_name())
+            .map(|file| file.into_string().expect("a file's name is text"))
+            // the system's own, such as macOS's .DS_Store
+            .filter(|file| !file.starts_with('.'))
+            .map(|file| file.strip_suffix(".txt").unwrap_or(&file).to_owned())
+            .collect();
+        files.sort_unstable();
+        let listed: Vec<&str> = SONGS.iter().map(|song| song.name).collect();
+        assert_eq!(listed, files);
     }
 
     /// One run names every song's faults.
     #[test]
-    fn every_song_reads() {
-        let found: Vec<String> = listed()
-            .flat_map(|(style, songs)| songs.iter().map(move |song| (style, song)))
-            .flat_map(|(style, SongFile { name, text })| {
-                let faults = WrittenSong::read(style, text).err().unwrap_or_default();
-                (faults.into_iter()).map(move |fault| format!("{name}: {fault}"))
-            })
-            .collect();
+    fn every_song_reads_in_the_style_a_run_finds_it_by() {
+        let mut found = Vec::new();
+        for SongFile { name, text } in SONGS {
+            match WrittenSong::read(text) {
+                Ok(song) => assert_eq!(WrittenSong::style_of(text), Some(song.style()), "{name}"),
+                Err(faults) => found.extend(faults.iter().map(|fault| format!("{name}: {fault}"))),
+            }
+        }
         assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    /// A style of written songs that has none would have nothing to play, and a
+    /// song written in a style a seed composes would never play, unseen.
+    #[test]
+    fn a_style_has_songs_where_its_songs_are_written_and_none_where_they_are_composed() {
+        for style in STYLES {
+            let composed = matches!(style.songs, Songs::Composed(_));
+            assert_eq!(written_in(style).is_empty(), composed, "{style:?}");
+        }
     }
 }
