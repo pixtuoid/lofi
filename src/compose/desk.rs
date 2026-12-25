@@ -54,8 +54,8 @@ const MOST_RUBBED: usize = 2;
 /// The harder leans that move a part and not a stroke of it, once over half its
 /// strokes have them (opinion).
 const LOUD: RangeInclusive<i8> = 1..=MOST_LEAN;
-/// The softer leans that do. Not `-`, which is only halfway to a stroke's softest
-/// (opinion).
+/// The softer leans that do. Not `-`: a part a shade soft throughout is no fault,
+/// where one a shade hard is (opinion).
 const FAINT: RangeInclusive<i8> = -MOST_LEAN..=-MOST_LEAN;
 
 /// The semitones past which two notes are too far apart to clash (opinion).

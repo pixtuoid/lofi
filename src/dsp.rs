@@ -92,6 +92,7 @@ pub(crate) fn power<T: Copy + Into<f64>>(buf: &[T], sr: u32, hz: f64) -> f64 {
 /// 18 dB an octave
 /// (<https://ccrma.stanford.edu/~jos/sasp/Hann_Hanning_Raised_Cosine.html>):
 /// a rectangular one's leak a loud partial or band into a quiet one.
+#[cfg(test)]
 pub(crate) fn hann<T: Copy + Into<f64>>(buf: &[T]) -> Vec<f64> {
     let step = std::f64::consts::TAU / buf.len() as f64;
     (buf.iter().enumerate())
