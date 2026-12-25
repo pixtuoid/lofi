@@ -97,8 +97,8 @@ MIN_LINE_NOTES = 8
 NO_KEY_R = -2.0
 CYCLE_BARS = (1, 2, 3, 4, 6, 8, 12, 16)
 CYCLE_MARGIN = 0.03
-# a bass that waits longer than this for its next note has ended a phrase, so
-# how long it holds the last one says nothing of its legato
+# a bass note whose next starts later than this after it counts toward no
+# legato, however long it is held
 PHRASE_GAP_S = 2.0
 BASS_LOW_HZ, BASS_HIGH_HZ = 28.0, 400.0
 # whole samples to a `swift_f0.FRAME_PERIOD`

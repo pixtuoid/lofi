@@ -93,7 +93,7 @@ class BassLine(unittest.TestCase):
         read = analyze.bass_line(line, 0.5 + np.arange(2 * 4 + 3) / 2, np.array([0.5, 2.5, 4.75]))
         self.assertEqual((read["notes_per_bar"], read["on_beat_share"], read["off_eighth_share"], read["with_kick_share"]), (4.0, 1.0, 0.0, 0.25))
 
-    def test_a_note_held_into_a_rest_between_phrases_is_no_legato(self):
+    def test_a_note_whose_next_starts_past_the_phrase_gap_counts_toward_no_legato(self):
         import numpy as np
 
         # half of each second held, then four notes held whole to the next
