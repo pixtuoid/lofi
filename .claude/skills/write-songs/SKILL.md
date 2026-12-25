@@ -20,6 +20,8 @@ Where the rest is said, so that it isn't said here:
 
 Work in a folder of your own outside the checkout, a folder a song. Every reader and voter is a fresh agent that gets a brief and the sheets it names, and is told nothing of what others found. Songs that wait for nothing run side by side.
 
+A song of the library whose notes change starts from its own file: `DESK check` and, if it has a B section, `DESK b-section`, a look at its tune if the lead changed, then steps 5 and 6 (opinion).
+
 The words in capitals in a brief are yours to fill. DESK is `cargo run -q --release -p pixtuoid-lofi-tools --bin lofi_desk -- --style STYLE`, run in the checkout: without its style the desk holds a song to hiphop's numbers.
 
 ### 1. Draw
@@ -41,14 +43,14 @@ One song's task is a seed's draft, a row of [rows.md](styles/rows.md), and how f
    | a little | four bars, with one change |
    | stays | no B section: only who plays changes, and the first tune and its return carry the song |
 
-   Deal the bars as well: they start on a section's first bar, at least eight bars after the intro, and leave a section to come home in; not always past the middle. Then, from the three lists in [write.md](briefs/write.md#the-b-section), as many changes as its size takes, one player who keeps the time and one way back, so that neighbours differ.
+   Deal the bars as well: they start on a section's first bar, at least eight bars after the intro, and leave a section to come home in; not always past the middle. Then, from the three lists in [write.md](briefs/write.md#the-b-section), as many changes as its size takes, one player who keeps the time and one way back, so that neighbours differ. Other chords or a second tune move nobody, and a B section where nobody moves isn't heard: deal either with a player who leaves or comes in.
 4. **A name's ground**: the names already taken, so that the writer gives another.
 
 A song about something, or on a carol, gets that in its task as well, and only tunes [known-tunes.md](known-tunes.md) lists may be used.
 
 ### 2. Write
 
-An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `DESK check` finds no fault in, and whose B section `DESK b-section` hears. Readers of the notes don't replace that measure: they kept B sections nobody would hear, since the whole band played on through them.
+An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `DESK check` finds no fault in, and whose B section `DESK b-section` hears, but for the one case write.md names. Readers of the notes don't replace that measure: they kept B sections nobody would hear, since the whole band played on through them.
 
 ### 3. Read, and look at the tune
 
@@ -57,7 +59,7 @@ Two agents, neither told of the other:
 - [read.md](briefs/read.md), with the song's sheet (`DESK sheet FILE`) and nothing else;
 - [tune.md](briefs/tune.md), the one look for a tune in copyright. A song goes back only when it sings a phrase of a song in copyright, notes and rhythm both, that a listener would name (the owner's rule). A stricter one was tried: counting notes alone, more than half of our songs shared five in a row with some famous line, and what was mended for it got worse.
 
-Then the writer gets both reports with [repair.md](briefs/repair.md), once. A phrase changed for its tune is looked at once more by the same reader, and that is the end of it.
+Then the writer gets both reports with [repair.md](briefs/repair.md), once. A phrase changed for its tune is looked at once more by the same reader; if that one is a song's too, this song doesn't go in.
 
 ### 4. Vote
 

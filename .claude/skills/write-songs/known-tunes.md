@@ -1,6 +1,6 @@
 # Tunes a song may sing
 
-A song sings one of these on purpose, where its task names it. Each was printed before 1900, by its page on English Wikipedia (all read 2026-12-25). [copyright.gov](https://www.copyright.gov/what-is-copyright/) says that works published in the United States before 1931 are in the public domain there; that those first printed elsewhere are, there or anywhere else, is opinion, not legal advice. **The tune alone is taken**: chords, band and arrangement are ours, never a recording's or a later book's.
+A song sings one of these on purpose, where its task names it. Each was printed before 1900, by its page on English Wikipedia (all read 2026-12-24). [copyright.gov](https://www.copyright.gov/what-is-copyright/) says that works published in the United States before 1931 are in the public domain there; that those first printed elsewhere are, there or anywhere else, is opinion, not legal advice. **The tune alone is taken**: chords, band and arrangement are ours, never a recording's or a later book's.
 
 | tune | first printed |
 |---|---|

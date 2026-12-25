@@ -181,8 +181,8 @@ pub fn hann(buf: &[f32]) -> Vec<f64> {
 }
 
 /// `buf` zero-padded to the next power of two through [`dsp`](crate::dsp)'s
-/// FFT in f64, `(re, im)`: a whole take's spectrum, whose millions of bins a
-/// tool sums past what f32 would keep.
+/// FFT, `(re, im)`: in f64, since a tool sums a whole take's millions of bins
+/// past what f32 would keep.
 pub fn transform<T: Copy + Into<f64>>(buf: &[T]) -> (Vec<f64>, Vec<f64>) {
     let n = buf.len().next_power_of_two();
     let mut re: Vec<f64> = buf.iter().map(|&v| v.into()).collect();
