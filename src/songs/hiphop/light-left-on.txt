@@ -43,6 +43,7 @@ pad 36: 0 G G3 B3 D4
 
 // the last time round it opens a third higher
 pad 37: 0 C G3 C4 E4
+
 pad 38: 0 C G3 C4 E4 | 8 E7 G#3 B3 D4
 pad 39: 0 F A3 C4 F4
 // no C here: the piano sings a B
