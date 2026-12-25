@@ -10,7 +10,7 @@ use anyhow::{anyhow, ensure};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Command, FromArgMatches, ValueEnum};
 use pixtuoid_lofi::audition::{
-    self, Lane, Run, STYLES, Score, Stems, TIER_INTENSITIES, WrittenSong,
+    self, Lane, Queue, Run, STYLES, Score, Stems, TIER_INTENSITIES, WrittenSong,
 };
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
@@ -410,9 +410,9 @@ impl Take {
         }
     }
 
-    /// The run it plays.
-    pub fn run(&self) -> Run {
-        self.run.clone()
+    /// The songs it plays the first of.
+    pub fn queue(&self) -> Queue {
+        self.run.clone().into()
     }
 
     /// What tells it from the rest of its group: its run's seed, or its song's
@@ -461,17 +461,9 @@ impl Take {
         self.setting.controls()
     }
 
-    /// The name of the song it plays `k`th under `controls`.
-    pub fn song_name(&self, k: u64, controls: Controls) -> &str {
-        match self.run {
-            Run::Seed(seed) => audition::song_name(seed, k, controls),
-            Run::Written(..) => &self.name,
-        }
-    }
-
     /// Its first song's score.
     pub fn score(&self) -> Score {
-        audition::song_score(self.run(), 0, self.controls())
+        self.queue().next(self.controls()).score()
     }
 
     /// What it plays: each song under the controls asked for last before its
@@ -483,14 +475,16 @@ impl Take {
         // each song's bars, known before a call is made: only a sweep that never
         // moves the daylight reads the take's bar count, so every song keeps the
         // first's style, and a form keeps its bars with its edges dropped
+        let mut queue = self.queue();
         let counts: Vec<usize> = (0..self.songs)
-            .map(|k| audition::song_form(self.run(), k, asked).bars())
+            .map(|_| queue.next(asked).form().bars())
             .collect();
         let take_bars = counts.iter().sum();
         let mut bar = 0;
-        for k in 0..self.songs {
-            let bars = audition::bar_frames(self.run(), k, asked);
-            let len = audition::song_len(self.run(), k, asked);
+        let mut queue = self.queue();
+        for _ in 0..self.songs {
+            let song = queue.next(asked);
+            let (bars, len) = (song.bar_frames(), song.frames());
             timeline.songs.push((asked, len));
             for (j, &onset) in bars.iter().enumerate() {
                 let end = bars.get(j + 1).copied().unwrap_or(len);
@@ -533,7 +527,7 @@ impl Take {
         mut render: impl FnMut(&mut Performance, &mut [Frame]),
     ) -> Vec<Frame> {
         let mut frames = vec![Frame::default(); timeline.songs.iter().map(|&(_, len)| len).sum()];
-        let mut performance = audition::performance(self.run(), self.controls());
+        let mut performance = audition::performance(self.queue(), self.controls());
         let mut done = 0;
         for &(at, controls) in &timeline.calls {
             render(&mut performance, &mut frames[done..at]);
@@ -654,17 +648,13 @@ mod tests {
         for take in takes(&["--songs", "3", "--sweep", "intensity", "--seeds", "1"]) {
             let timeline = take.timeline();
             let (mut bars, mut start) = (Vec::new(), 0);
-            for (k, &(controls, len)) in (0..).zip(&timeline.songs) {
-                bars.extend(
-                    audition::bar_frames(0, k, controls)
-                        .iter()
-                        .map(|&at| start + at),
-                );
+            let (mut queue, mut counts) = (take.queue(), Vec::new());
+            for &(controls, len) in &timeline.songs {
+                let grid = queue.next(controls).bar_frames();
+                counts.push(grid.len());
+                bars.extend(grid.iter().map(|&at| start + at));
                 start += len;
             }
-            let counts: Vec<usize> = (0..3)
-                .map(|k| audition::song_form(0, k, take.controls()).bars())
-                .collect();
             assert!(
                 counts.windows(2).any(|w| w[0] != w[1]),
                 "the songs share a length: {counts:?}"
@@ -884,7 +874,7 @@ mod tests {
     fn a_call_a_quarter_bar_either_way_plays_the_same_take() {
         let take = &takes(&["--sweep", "intensity"])[0];
         let timeline = take.timeline();
-        let bars = audition::bar_frames(take.run(), 0, take.controls());
+        let bars = take.queue().next(take.controls()).bar_frames();
         let render = |p: &mut Performance, out: &mut [Frame]| p.render(out);
         let played = take.play(&timeline, render);
         for shift in [-1, 1] {
@@ -919,8 +909,9 @@ mod tests {
             let (name, timeline) = (take.name(), take.timeline());
             let mut song_start = 0;
             let mut calls = timeline.calls.iter().peekable();
-            for (k, &(controls, len)) in timeline.songs.iter().enumerate() {
-                let bars = audition::bar_frames(take.run(), k as u64, controls);
+            let mut queue = take.queue();
+            for &(controls, len) in &timeline.songs {
+                let bars = queue.next(controls).bar_frames();
                 while let Some(&&(at, _)) = calls.peek()
                     && at < song_start + len
                 {
@@ -1015,12 +1006,8 @@ mod tests {
         let lens: Vec<usize> = (take.timeline().songs.iter())
             .map(|&(_, len)| len)
             .collect();
-        assert_eq!(
-            lens,
-            (0..3)
-                .map(|k| audition::song_len(1, k, c))
-                .collect::<Vec<_>>()
-        );
+        let mut queue = Queue::from(1);
+        assert_eq!(lens, [c; 3].map(|c| queue.next(c).frames()));
         for flag in ["--songs", "--seeds"] {
             assert!(Batch::from_flags(&[flag, "0"]).is_err(), "{flag} 0 parsed");
         }

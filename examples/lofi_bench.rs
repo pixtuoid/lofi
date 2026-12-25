@@ -15,7 +15,7 @@ use std::hint::black_box;
 use std::ops::Range;
 use std::process::ExitCode;
 
-use pixtuoid_lofi::audition::{self, STYLES, TIER_INTENSITIES};
+use pixtuoid_lofi::audition::{self, Queue, STYLES, TIER_INTENSITIES};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
@@ -109,8 +109,11 @@ fn slowest_chunk(buf: &mut [Frame]) -> Result<(f64, u64, u64), String> {
     let day = Controls::default().with_intensity(1.0);
     let night = day.with_daylight(0.0).with_rain(1.0);
     // songs with no form would time a render of less than the forms play
-    let forms: Vec<_> = (SEEDS.flat_map(|seed| [(seed, 0, day), (seed, 1, night)]))
-        .map(|(seed, k, c)| audition::song_form(seed, k, c))
+    let forms: Vec<_> = SEEDS
+        .flat_map(|seed| {
+            let mut queue = Queue::from(seed);
+            [day, night].map(|c| queue.next(c).form())
+        })
         .collect();
     audition::spans_a_form(&forms).map_err(|e| format!("the timed songs: {e}"))?;
     let mut worst = (0.0, SEEDS.start, 0);
@@ -151,11 +154,13 @@ fn timed_chunks(
     night: Controls,
     buf: &mut [Frame],
 ) -> (Vec<(u64, f64)>, [Vec<Frame>; 2]) {
-    let span = audition::song_len(seed, 0, day) + audition::song_len(seed, 1, night);
+    let mut queue = Queue::from(seed);
+    let [first, second] = [day, night].map(|c| queue.next(c));
+    let span = first.frames() + second.frames();
     // each mid-bar, so it latches at the next bar line: the night is asked
     // for in song 0's second-to-last bar, so its last bar grades toward
     // night and song 1 starts a night song
-    let bars = audition::bar_frames(seed, 0, day);
+    let bars = first.bar_frames();
     let mid = |bar: usize| bars[bar].midpoint(bars[bar + 1]);
     let calls = [
         (mid(8), day.with_intensity(TIER_INTENSITIES[0])),
@@ -198,7 +203,9 @@ fn plays_day_then_night(
     let mut day_alone = vec![Frame::default(); opening.len()];
     Performance::new(seed, day).render(&mut day_alone);
     // past its first phrase, song 1 plays as it does alone
-    let night_alone = audition::song(seed, 1, night, &[]);
+    let mut queue = Queue::from(seed);
+    queue.next(day);
+    let night_alone = audition::song(queue, night, &[]);
     if day_alone != *opening || night_alone[night_alone.len() - closing.len()..] != closing[..] {
         return Err(format!(
             "seed {seed} didn't play a day's song, then a rainy night's"

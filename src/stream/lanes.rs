@@ -634,10 +634,10 @@ mod tests {
     use super::*;
     use crate::Controls;
     use crate::compose::song::tests::test_score;
-    use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note, spans_a_form};
+    use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::BLOCK;
-    use crate::stream::schedule::{Schedule, UNITY, controls_of, lane_alone, song_form};
+    use crate::stream::schedule::{Queue, Schedule, UNITY, controls_of, lane_alone, spanning_seed};
     use crate::style::{HIPHOP, Style};
     use crate::synth::{FLUTTER_PEAK, Sound};
 
@@ -1218,16 +1218,20 @@ mod tests {
     #[test]
     fn every_lane_stays_finite_for_ten_minutes() {
         let sr = SAMPLE_RATE;
-        const SEED: u64 = 11;
-        let mut run = Schedule::new(SEED, 0, sr);
-        let mut styles = crate::style::STYLES.into_iter().cycle();
+        // finite over songs with no form proves nothing of one
+        let two_a_style = [crate::style::STYLES.map(controls_of); 2];
+        let asked = two_a_style.as_flattened();
+        let seed = spanning_seed(|seed| {
+            let mut queue = Queue::from(seed);
+            asked.iter().map(|&c| queue.next(c)).collect::<Vec<_>>()
+        });
+        let mut run = Schedule::new(seed, sr);
         let mut peaks = [0.0f64; Lane::ALL.len()];
-        let (mut played, mut forms) = (0, Vec::new());
-        while played < samples_at(600.0, sr) {
+        let (mut played, mut songs) = (0, 0);
+        while played < samples_at(600.0, sr) || songs < asked.len() || run.song_left() > 0 {
             if run.song_left() == 0 {
-                let c = controls_of(styles.next().unwrap());
-                run.start_song_at(c, UNITY);
-                forms.push(song_form(SEED, forms.len() as u64, c));
+                run.start_song_at(asked[songs % asked.len()], UNITY);
+                songs += 1;
             }
             let n = run.song_left().min(BLOCK);
             for ((lane, sum), peak) in Lane::ALL.iter().zip(run.play(n)).zip(&mut peaks) {
@@ -1238,8 +1242,6 @@ mod tests {
             }
             played += n;
         }
-        // finite over songs with no form proves nothing of one
-        spans_a_form(&forms).unwrap();
         for (lane, peak) in Lane::ALL.iter().zip(peaks) {
             assert!(peak > 0.0, "{lane:?} was silent: finite proves nothing");
         }

@@ -389,19 +389,9 @@ pub(crate) struct CompStyle {
     pub(crate) instrument: Instrument,
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say, or none
-    /// where it rings until its pitch is struck again or its chord ends.
+    /// where it rings until its pitch is struck again or its chord ends
+    /// ([`WrittenSong::ends`](song::WrittenSong::ends)).
     pub(crate) dur: Option<f32>,
-}
-
-impl CompStyle {
-    /// Holds each of a chord's `notes`, in the order struck, as long as `dur`
-    /// says, the chord ending at `end`.
-    fn hold(self, notes: &mut [Note], end: f32) {
-        hold_until_restruck(notes, end);
-        for note in notes {
-            note.dur = self.dur.unwrap_or(note.dur);
-        }
-    }
 }
 
 /// The most any song has of what `said` reads off it.
@@ -556,7 +546,7 @@ fn nth(u: f32, n: usize) -> usize {
     ((u * n as f32) as usize).min(n.saturating_sub(1))
 }
 
-pub(crate) fn pick(rng: &mut NoiseStream, n: usize) -> usize {
+fn pick(rng: &mut NoiseStream, n: usize) -> usize {
     nth(rng.unit(), n)
 }
 
@@ -675,30 +665,6 @@ const COMP_LAG: Spread = Spread {
     base: 0.010,
     span: 0.020,
 };
-
-/// Holds each of a chord's `notes`, in the order struck, until its pitch is
-/// struck again or the chord ends at `end`.
-fn hold_until_restruck(notes: &mut [Note], end: f32) {
-    for i in 0..notes.len() {
-        let next = (notes[i + 1..].iter())
-            .find(|n| n.midi == notes[i].midi)
-            .map_or(end, |n| n.at);
-        notes[i].dur = next.min(end) - notes[i].at;
-    }
-}
-
-/// Whether each of a chord's `notes`, in the order struck, sounds until its
-/// pitch is struck again or the chord ends at `end`, as
-/// [`hold_until_restruck`] leaves them.
-#[cfg(test)]
-fn held_until_restruck(notes: &[Note], end: f32) -> bool {
-    const SLACK_S: f32 = 1e-4;
-    (notes.iter().enumerate()).all(|(i, n)| {
-        let next = notes[i + 1..].iter().find(|m| m.midi == n.midi);
-        let until = next.map_or(end, |m| m.at);
-        n.dur > 0.0 && (n.at + n.dur - until).abs() < SLACK_S
-    })
-}
 
 /// What a seed draws of a style's song before a note of it is chosen, its
 /// drums and its form aside.

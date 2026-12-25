@@ -16,7 +16,7 @@ use anyhow::{Context as _, ensure};
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, Parser};
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{self, Lane, Stems, channels, fold, gated_lufs, mono_lufs};
+use pixtuoid_lofi::audition::{self, Lane, Stems, fold, frames_lufs, mono_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 
@@ -81,7 +81,8 @@ fn measure(batch: &Batch) {
     let pct = |share: f64| format!("{:.2}%", 100.0 * share);
     let mut loudness = Vec::new();
     for take in batch.takes() {
-        let score = take.score();
+        let song = take.queue().next(take.controls());
+        let score = song.score();
         let started = Instant::now();
         let frames = take.perform();
         let took = started.elapsed();
@@ -96,8 +97,8 @@ fn measure(batch: &Batch) {
             score.bpm(),
             score.lead_instrument_name(),
             batch::comp_names(&score),
-            audition::song_len(take.run(), 0, take.controls()) as f64 / SR,
-            audition::song_form(take.run(), 0, take.controls())
+            song.frames() as f64 / SR,
+            song.form()
         );
         let header = cells(&|lo, hi| band_label((lo, hi)));
         print_row("lane", "LUFS", &header, "centroid", "ms");
@@ -147,12 +148,6 @@ fn measure(batch: &Batch) {
     for line in lufs_sd_lines(&loudness) {
         println!("{line}");
     }
-}
-
-/// Frames' gated loudness, on their two channels.
-fn frames_lufs(frames: &[Frame]) -> f64 {
-    let [left, right] = channels(frames);
-    gated_lufs(&[&left, &right])
 }
 
 /// How much `lufs` vary: their sample standard deviation, in LU.
@@ -632,7 +627,7 @@ mod tests {
         let mut frames = vec![Frame::default(); 10 * SAMPLE_RATE as usize];
         let mut stems = Stems::default();
         stems.render(
-            &mut audition::performance(take.run(), take.controls()),
+            &mut audition::performance(take.queue(), take.controls()),
             &mut frames,
         );
         let mix = Transform::of(&fold(&frames));
