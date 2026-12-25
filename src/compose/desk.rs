@@ -406,9 +406,7 @@ impl WrittenSong {
             let of_it = |midi| chord.name.names(midi);
             of_it(low) && (chord.name.adds(high) || first.part == second.part && of_it(high))
         };
-        let mut over = (self.chords.iter())
-            .filter(|chord| chord.steps.start < together.end && together.start < chord.steps.end);
-        over.next().is_some_and(excuses) && over.all(excuses)
+        (together.clone()).all(|step| self.chord_at(step).is_none_or(excuses))
     }
 
     /// What a writer listens for that no rule judges: where the comp sits, the

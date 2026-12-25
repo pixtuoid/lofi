@@ -542,8 +542,9 @@ mod tests {
         }
     }
 
-    /// A song's file can name any MIDI note, one under every root too: the desk
-    /// says it is out of its register, and must not stop on it.
+    /// A song's file can name MIDI's lowest notes, whose numbers are under a
+    /// root's pitch class: the desk says they are out of their register, and must
+    /// not panic on them.
     #[test]
     fn a_chord_judges_a_note_alike_in_every_octave() {
         let chord = Chord::named(11, "7b9").expect("a chord's name");
