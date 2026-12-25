@@ -529,7 +529,8 @@ mod tests {
             draft: None,
             ..ALL_SWING
         };
-        let mut song = with_bars("lead 3: 0 C5\ncomp 2: 0 E3 | 4 E3\ncomp2 3: 0 E3\n");
+        // a chord that starts inside its bar, so the bar's first 16th can't pass for the chord's
+        let mut song = with_bars("lead 3: 0 C5\ncomp 1: 8 E3 | 12 E3\ncomp2 3: 0 E3\n");
         for style in [&ALL_SWING, &HALF_AS_HARD] {
             song.style = style;
             let sums = SEEDS.fold([0.0; 2], |sums, seed| {
