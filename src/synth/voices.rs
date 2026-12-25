@@ -26,7 +26,7 @@ const EP_REF_MIDI: f32 = 61.0;
 const EP_PITCH_POW: f32 = 0.7;
 /// The 3rd harmonic's weight, which is opinion.
 const EP_H3_LEVEL: f32 = 0.12;
-/// The electric piano's level: at the median song each of its parts sounds as
+/// The electric piano's level: at the median song each of its parts sounded as
 /// loud, within a dB, as when its notes fell faster, the loudness the guitar's
 /// and the piano's levels were set against (the PR that set `EP_RATE`).
 const EP_LEVEL: f32 = 0.53;
@@ -342,6 +342,9 @@ const PLUCK_PICK: Strike = Strike {
     decay: 700.0,
     level: 0.10,
 };
+/// The pluck's level: a song's lead sounds as loud on it as on the electric
+/// piano, at its style's median song (the PR that set it).
+const PLUCK_LEVEL: f32 = 0.66;
 
 /// The least [`fall_k`] scales a fall, so a low note still dies away.
 const FALL_K_MIN: f32 = 0.2;
@@ -380,6 +383,7 @@ fn pluck_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
         })
         .collect();
     strike(&mut buf, PLUCK_PICK, midi, vel, sr);
+    buf.iter_mut().for_each(|v| *v *= PLUCK_LEVEL);
     buf
 }
 
@@ -858,6 +862,8 @@ const KALIMBA_THUMP: Strike = Strike {
     decay: 350.0,
     level: 0.12,
 };
+/// The kalimba's level, set as [`PLUCK_LEVEL`] is.
+const KALIMBA_LEVEL: f32 = 0.67;
 
 /// The kalimba: a plucked tine, whose overtones "are inharmonic" and
 /// "strongest in the attack and die out rather quickly"
@@ -886,6 +892,7 @@ fn kalimba_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
         })
         .collect();
     strike(&mut buf, KALIMBA_THUMP, midi, vel, sr);
+    buf.iter_mut().for_each(|v| *v *= KALIMBA_LEVEL);
     buf
 }
 
@@ -923,6 +930,8 @@ const VIBE_MALLET: Strike = Strike {
     decay: 500.0,
     level: 0.06,
 };
+/// The vibraphone's level, set as [`PLUCK_LEVEL`] is.
+const VIBE_LEVEL: f32 = 0.67;
 
 /// The vibraphone: a struck bar tuned to 1 : 4 : ~9.8 partials,
 /// long ring, the rotating-fan tremolo baked in.
@@ -948,6 +957,7 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
         })
         .collect();
     strike(&mut buf, VIBE_MALLET, midi, vel, sr);
+    buf.iter_mut().for_each(|v| *v *= VIBE_LEVEL);
     buf
 }
 
@@ -1845,21 +1855,21 @@ mod tests {
             (
                 Instrument::Pluck,
                 PLUCK_REF_MIDI,
-                1.0,
+                PLUCK_LEVEL,
                 1.0 + 12.0 * PLUCK_PITCH_K,
                 PLUCK_DECAY,
             ),
             (
                 Instrument::Kalimba,
                 KALIMBA_REF_MIDI,
-                1.0,
+                KALIMBA_LEVEL,
                 1.0 + 12.0 * KALIMBA_PITCH_K,
                 KALIMBA_DECAY,
             ),
             (
                 Instrument::Vibraphone,
                 VIBE_REF_MIDI,
-                1.0,
+                VIBE_LEVEL,
                 1.0 + 12.0 * VIBE_PITCH_K,
                 VIBE_DECAY,
             ),

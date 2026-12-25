@@ -14,6 +14,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// How a style's drums are struck, its hats in their song's swing.
+#[derive(Clone, Copy)]
 pub(crate) struct DrumStyle {
     pub(crate) kick_swing: PartSwing,
     pub(crate) snare_swing: PartSwing,
