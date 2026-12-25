@@ -8,12 +8,10 @@ on:
 permissions: {}
 
 concurrency:
-  # a main push in its own group, never cancelled: in a shared one, "any
-  # existing pending job or workflow in the same concurrency group will be
-  # canceled" (https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency),
-  # so back-to-back merges would cancel each other's ci-gate
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # main's newest commit holds what the runs it cancels were to test, so no job
+  # may test only what its own push changed
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
@@ -74,14 +72,13 @@ jobs:
         # main's run.
         runner: ${{ fromJSON((github.event_name == 'push' || startsWith(github.head_ref, 'release-plz-')) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    # twice the slowest macOS job's
+    timeout-minutes: 32
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # the base the scope step diffs against
-          fetch-depth: 0
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       - *alsa
@@ -90,41 +87,15 @@ jobs:
           tools: just python uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
       # On a Mac alone: the skill's locks hold no other platform's packages,
-      # and render.sh locks by macOS's lockf(1). A lock bump is measured before
-      # it merges (`scorecard.pinned`), but that neither runs ab_judge.py's
-      # scoring nor checks a transcription against notes known, so it runs these
-      # too. Only what touches them runs them, since each builds its venv and
-      # the judge's downloads its model.
+      # and render.sh locks by macOS's lockf(1).
       - if: runner.os == 'macOS'
-        id: scope
-        name: Whether this touches the judge's environment or the analysis's
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          set -euo pipefail
-          # what builds the venvs, what the next steps run in them (the study's
-          # analyze.py and stemfad.py, whose siblings they import, and
-          # render.sh, so the whole study), or what runs that
-          touched=false
-          if ! git diff --quiet "$BASE" HEAD -- \
-            .claude/skills/procedural-lofi/judge \
-            .claude/skills/procedural-lofi/scripts \
-            .claude/skills/procedural-lofi/study \
-            .claude/skills/procedural-lofi/venvs/analyze \
-            .claude/skills/procedural-lofi/venvs/judge \
-            mise.toml \
-            .github/workflows/ci.yml; then
-            touched=true
-          fi
-          echo "touched=$touched" >>"$GITHUB_OUTPUT"
-      - if: steps.scope.outputs.touched == 'true'
         name: The analysis's tests, in a venv of its lock
         run: |
           set -euo pipefail
           skill=.claude/skills/procedural-lofi
           python=$("$skill/study/venv.sh" "$skill/venvs/analyze")
           "$python" -I "$skill/study/test_analyze.py"
-      - if: steps.scope.outputs.touched == 'true'
+      - if: runner.os == 'macOS'
         name: The tests that need a venv of the judge's lock or a Mac, then the judge's model on a noise take
         run: |
           set -euo pipefail
