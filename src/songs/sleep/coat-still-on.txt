@@ -32,6 +32,7 @@ pad 30: 0 Fm7
 // back under the last long note, for the good night to stand on
 pad 31: 0 Gm7 D3 G3 Bb3
 pad 32 = 31
+
 pad 33-35 = 1
 // The hand moves down, out of the way of the other tune.
 pad 36: 0 Abmaj7 C3 Eb3 Ab3
@@ -43,6 +44,7 @@ hat 10-24 = 9
 // The beat thins out, so that it isn't cut off.
 hat 25: 0 4 8 12
 hat 26: 0 8
+
 hat 32: 8 12
 hat 33-39 = 9
 hat 40: 0 4
@@ -87,6 +89,7 @@ lead 27: 0:18 Eb4
 lead 29: 0-:4 D4 | 4:4 Eb4 | 8:11 Ab4
 lead 30: 4-:7 G4 | 12-:4 Eb4
 lead 31: 0:12 F4
+// Home.
 lead 32: 10-:2 F5 | 12:6 C5
 lead 33: 2:9 Bb4
 lead 34: 2-:2 Eb5 | 4:5 Eb5 | 10-:3 F5 | 14:3 F5

@@ -33,6 +33,7 @@ pad 29: 0 G#m7 F#3 G#3 B3
 pad 30: 0 Amaj7 E3 A3 C#4
 pad 31: 0 C#m7 E3 G#3 B3
 pad 32: 0 F#7 E3 A#3 C#4
+
 pad 33 = 8
 
 pad 34 = 2
@@ -48,6 +49,7 @@ hat 24: 0 2 4 6 8 12
 // it stays, to keep the time while the kick and the snare are out
 hat 25: 0 4 8 12
 hat 26-31 = 25
+
 hat 32: 0 4 8 10 12 14
 hat 33-43 = 5
 hat 44: 0 2 4 6 8 10 12

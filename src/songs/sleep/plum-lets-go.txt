@@ -27,6 +27,7 @@ pad 21 = 17
 pad 22: 0 Fmaj7 E3 A3 C4
 pad 23: 0 Dm7 F3 A3 C4
 pad 24: 0 Em7 E3 G3 D4 | 8 E7 E3 G#3 D4
+
 pad 25: 0 Am7 A3 C4 E4
 pad 26: 0 Fmaj7 A3 C4 E4
 pad 27: 0 Dm7 A3 C4 D4 F4
@@ -41,6 +42,7 @@ hat 10-16 = 9
 // of the drums only the hat stays, to keep the time
 hat 17: 4 12
 hat 18-22 = 17
+
 hat 23-30 = 9
 hat 31-32 = 9
 
@@ -108,6 +110,7 @@ comp 21: 0+:4 E4 | 4-:4 B3 | 8:6 D4 | 10--:5 G3 | 14:2 E4
 comp 22: 0+:11 A4 | 6--:5 C4
 comp 23: 0:6 G4 | 3-:5 A3 | 6:2 F4 | 8:4 D4 | 12:4 C4
 comp 24: 0:10 B3 | 4-:6 E3
+// home
 comp 25: 0:4 C4 | 1-:5 G3 | 4:3 E4 | 7:3 C4 | 10:3 A3 | 12:2 C4 | 14+:3 E4
 comp 26: 0:5 A3 | 3:3 E4 | 6:3 C4 | 10+:3 E4 | 12:3 C4 | 13-:4 A3 | 15-:3 F3
 comp 27: 0:5 D4 | 2:4 A3 | 3:4 F3 | 6:3 C4 | 8:5 D4 | 14:2 C4
