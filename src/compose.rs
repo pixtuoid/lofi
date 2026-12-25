@@ -328,7 +328,7 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
     kicks
 }
 
-/// How a style's band plays its songs, whoever wrote their notes.
+/// How a style's band plays its songs.
 pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
     /// How a song's comps may be played, an entry an instrument.
@@ -585,8 +585,8 @@ const SIXTEENTH_BEATS: f32 = 0.25;
 const PEAK_ACCENT: f32 = 0.06;
 
 /// How far behind the grid a lead note sounds, in seconds, and how a hand's
-/// velocity swells or softens as it plays: the lead's, and a written song's
-/// comps' and bass's.
+/// velocity swells or softens as it plays: the lead's, the comps' and the
+/// bass's.
 const LEAD_LAG: Spread = Spread {
     base: 0.008,
     span: 0.014,

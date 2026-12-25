@@ -6,7 +6,7 @@
 //! where a const or a style says otherwise.
 
 use super::form::PHRASE_BARS;
-use super::{Chair, Edge, Form, GEN_LOOP_BARS, Lane, Stage, chance, kind};
+use super::{Chair, Edge, Form, GEN_LOOP_BARS, Stage, chance, kind};
 
 /// What an arrangement brings in and takes out: R11's layers, its keys split into
 /// the lead and the comp, which enter and leave apart.
@@ -28,19 +28,6 @@ impl Layer {
         Layer::Drums,
         Layer::Bass,
     ];
-
-    /// The layer `lane` plays in, or none for the crackle, which plays through
-    /// every bar.
-    const fn of(lane: Lane) -> Option<Layer> {
-        match lane {
-            Lane::Pad => Some(Layer::Pad),
-            Lane::Sparkle => Some(Layer::Lead),
-            Lane::Comp => Some(Layer::Comp),
-            Lane::Drums => Some(Layer::Drums),
-            Lane::Bass => Some(Layer::Bass),
-            Lane::Texture => None,
-        }
-    }
 }
 
 /// Which layers strike in one bar, each at its index in [`Layer::ALL`].
@@ -82,10 +69,9 @@ pub(super) struct Arrangement {
 }
 
 impl Arrangement {
-    /// Whether `lane` plays song bar `bar`: its layer's say, and the crackle
-    /// always.
-    pub(super) fn strikes(&self, bar: usize, lane: Lane) -> bool {
-        Layer::of(lane).is_none_or(|layer| self.plays[bar].has(layer))
+    /// Whether `layer` plays song bar `bar`.
+    pub(super) fn strikes(&self, bar: usize, layer: Layer) -> bool {
+        self.plays[bar].has(layer)
     }
 }
 
@@ -268,7 +254,7 @@ mod tests {
     use std::ops::Range;
 
     use super::*;
-    use crate::compose::{assert_golden, band};
+    use crate::compose::{Lane, assert_golden, band};
     use crate::style::{SLEEP, drawn_styles};
 
     /// How many seeds the sweeps here take.
@@ -311,8 +297,8 @@ mod tests {
 
     #[test]
     fn every_lane_layer_and_chair_sits_at_its_index() {
-        // `name` reads a lane's or a layer's name, `Plays` a layer and a score
-        // a chair's comp, at its discriminant, which must be its place
+        // `name` reads a lane's name, `Plays` a layer and a score a chair's
+        // comp, at its discriminant, which must be its place
         for (i, lane) in Lane::ALL.into_iter().enumerate() {
             assert_eq!(lane as usize, i, "{lane:?}");
             assert_eq!(lane.name(), Lane::NAMES[i]);
@@ -577,7 +563,14 @@ mod tests {
             let form = &song.form;
             words.extend([form.intro(), form.body(), form.outro()].map(|n| n as u64));
             for bar in 0..form.bars() {
-                let bits = Lane::ALL.map(|lane| song.strikes(bar, lane));
+                let bits = Lane::ALL.map(|lane| match lane {
+                    Lane::Pad => song.strikes(bar, Layer::Pad),
+                    Lane::Sparkle => song.strikes(bar, Layer::Lead),
+                    Lane::Comp => song.strikes(bar, Layer::Comp),
+                    Lane::Drums => song.strikes(bar, Layer::Drums),
+                    Lane::Bass => song.strikes(bar, Layer::Bass),
+                    Lane::Texture => true,
+                });
                 words.push(bits.iter().fold(0, |w, &b| w << 1 | u64::from(b)));
                 words.push(form.chair(bar) as u64);
             }
