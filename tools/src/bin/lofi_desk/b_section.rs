@@ -26,9 +26,9 @@ const FEWEST_BEFORE: usize = 2;
 pub(crate) fn help() -> String {
     format!(
         "Say whether a song's B section is heard: how far each {STRETCH} bars of it stand from the \
-         nearest {STRETCH} before it. It takes a section of {STRETCH} bars or more, {} or more \
-         after the intro. A tune that another player takes over in the same register is heard and \
-         reads low",
+         {STRETCH} before it, after the intro, that sound most like them. It takes a section of \
+         {STRETCH} bars or more, {} or more after the intro. A tune that an instrument of another \
+         kind takes over in the same register is heard and reads low (opinion)",
         FEWEST_BEFORE * STRETCH
     )
 }
@@ -115,11 +115,11 @@ fn heard_under(song: &WrittenSong) -> Controls {
 
 /// Where a B section stands beside the bars before it.
 pub(crate) struct Contrast {
-    /// Each stretch of the section, its bars and how far it is from the nearest
-    /// stretch before the section.
+    /// Each stretch of the section, its bars and how far it is from the stretch
+    /// before the section that sounds most like it.
     section: Vec<(RangeInclusive<usize>, Apart)>,
     /// How far the most distant of the stretches before the section is from the
-    /// one nearest it.
+    /// one that sounds most like it.
     own: f64,
 }
 
@@ -209,7 +209,7 @@ fn stretches(bars: RangeInclusive<usize>) -> Vec<RangeInclusive<usize>> {
         .collect()
 }
 
-/// How far `sound` is from the nearest of `others`.
+/// How far `sound` is from the one of `others` that sounds most like it.
 ///
 /// # Panics
 ///
