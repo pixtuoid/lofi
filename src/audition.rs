@@ -187,21 +187,35 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     (re, im)
 }
 
+/// `read` of every song written for the style `controls` play.
+fn read_library<T: Send>(controls: Controls, read: impl Fn(&Run) -> T + Sync) -> Vec<T> {
+    let runs: Vec<Run> = (written_songs(controls).into_iter())
+        .map(|(_, run)| run)
+        .collect();
+    // a song a core, since each holds its own frames and a library grows
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    std::thread::scope(|scope| {
+        let reads: Vec<_> = (runs.chunks(runs.len().div_ceil(cores)))
+            .map(|runs| scope.spawn(|| runs.iter().map(&read).collect::<Vec<_>>()))
+            .collect();
+        (reads.into_iter())
+            .flat_map(|read| read.join().expect("a reading panicked"))
+            .collect()
+    })
+}
+
 /// How far each wet lane's plate return at unity reads under the lane on the
 /// fold, in LU, which the plate's sends are set from: the mean of the styles'
 /// medians, so neither's count of songs outweighs the other's. A style's is
-/// over every song written for it. They are read in the empty room, where a form
-/// rests none of them and no kick dips one, and a song whose notes leave a lane
-/// silent reads nothing of it.
+/// over every song written for it. They are read in the empty room, where no
+/// kick dips a lane, and a song whose notes leave a lane silent reads nothing
+/// of it.
 pub fn returns_under() -> Vec<(Lane, f64)> {
     let styles = STYLES.map(|(_, daylight)| {
         let controls = Controls::default()
             .with_daylight(daylight)
             .with_intensity(TIER_INTENSITIES[0]);
-        let runs: Vec<Run> = (written_songs(controls).into_iter())
-            .map(|(_, run)| run)
-            .collect();
-        let read = |run: &Run| {
+        let songs = read_library(controls, |run| {
             // over the song's second phrase, the first its own tails ring into
             let score = song_score(run.clone(), 0, controls);
             let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
@@ -211,16 +225,6 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
                     mono_lufs(&dry[phrase..]) - mono_lufs(&returned[phrase..])
                 })
                 .collect::<Vec<f64>>()
-        };
-        // a song a core, since each holds its lanes' phrases and a library grows
-        let cores = std::thread::available_parallelism().map_or(1, usize::from);
-        let songs: Vec<Vec<f64>> = std::thread::scope(|scope| {
-            let reads: Vec<_> = (runs.chunks(runs.len().div_ceil(cores)))
-                .map(|runs| scope.spawn(move || runs.iter().map(read).collect::<Vec<_>>()))
-                .collect();
-            (reads.into_iter())
-                .flat_map(|read| read.join().expect("a reading panicked"))
-                .collect()
         });
         move |lane: usize| {
             let gaps = songs.iter().map(|gaps| gaps[lane]);
@@ -236,6 +240,25 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
             (lane, sum / styles.len() as f64)
         })
         .collect()
+}
+
+/// How loud the style `controls` play is under them, in LUFS, which each style's
+/// [`level_db`](crate::synth::Sound::level_db) is set from: the median of every
+/// song written for it, whole, since an opening is as quiet as its writer left
+/// it.
+pub fn style_lufs(controls: Controls) -> f64 {
+    median(read_library(controls, |run| {
+        let [left, right] = channels(&song(run.clone(), 0, controls, &[]));
+        gated_lufs(&[&left, &right], SAMPLE_RATE)
+    }))
+}
+
+/// The [`level_db`](crate::synth::Sound::level_db) held by the style `daylight`
+/// plays.
+pub fn held_level(daylight: f32) -> f64 {
+    song_style(Controls::default().with_daylight(daylight))
+        .sound
+        .level_db
 }
 
 /// The median of `values`, the middle two's mean when they are even.
@@ -388,41 +411,42 @@ mod tests {
 
     /// A note of sleep's comp or lead seldom lifts the whole of its mix, as the
     /// owner heard one do: what covers a note is the rest of the mix, so another
-    /// lane turned down brings it out as surely as its own turned up.
+    /// lane turned down brings it out as surely as its own turned up. Read over
+    /// each song written for it, in the room where its pad covers least.
     #[test]
     fn sleeps_notes_seldom_lift_its_mix() {
-        const SONGS: u64 = 3;
-        const BODY_S: usize = 60;
+        const BODY_S: usize = 30;
         // what counts as lifted, in LU: by the note's lane, and over the song's
         // median (opinion)
         const LIFTED_LU: f64 = 3.0;
-        // the most blocks that may be lifted, as a share: under what the mix
-        // reads with the pad set back without the comp, the lead or both (the PR
-        // that added this holds the readings)
-        const MOST: f64 = 0.001;
+        // the most blocks that may be lifted, as a share: between what the songs
+        // read and what they do with the comp or the lead 3 dB up or the pad 4
+        // down (the PR that gave sleep its songs holds the readings)
+        const MOST: f64 = 0.002;
         // with the bass's fundamentals in, the comp turned back up would pass
         let level = |x: &[f32]| momentary_lufs(&bandpass(x, 100.0, 20_000.0));
-        let night = Controls::default().with_daylight(0.0);
-        let (mut lifted, mut blocks) = (0, 0);
-        for controls in TIER_INTENSITIES.map(|intensity| night.with_intensity(intensity)) {
-            for seed in 0..SONGS {
-                let body = bar_frames(seed, 0, controls)[song_form(seed, 0, controls).intro()];
-                let mut out = vec![Frame::default(); body + BODY_S * SAMPLE_RATE as usize];
-                let mut stems = Stems::default();
-                stems.render(&mut Performance::new(seed, controls), &mut out);
-                let mix = fold(&out[body..]);
-                let mix_level = level(&mix);
-                let over = median(mix_level.clone()) + LIFTED_LU;
-                blocks += mix_level.len();
-                for lane in [Lane::Comp, Lane::Sparkle] {
-                    let stem = &stems.lanes()[lane as usize][body..];
-                    let rest: Vec<f32> = mix.iter().zip(stem).map(|(m, x)| m - x).collect();
-                    lifted += (mix_level.iter().zip(level(&rest)))
-                        .filter(|&(&all, others)| all >= over && all - others >= LIFTED_LU)
-                        .count();
-                }
-            }
-        }
+        let busy = Controls::default()
+            .with_daylight(0.0)
+            .with_intensity(TIER_INTENSITIES[2]);
+        let songs = read_library(busy, |run| {
+            let body = bar_frames(run.clone(), 0, busy)[song_form(run.clone(), 0, busy).intro()];
+            let mut out = vec![Frame::default(); body + BODY_S * SAMPLE_RATE as usize];
+            let mut stems = Stems::default();
+            stems.render(&mut performance(run.clone(), busy), &mut out);
+            let mix = fold(&out[body..]);
+            let mix_level = level(&mix);
+            let over = median(mix_level.clone()) + LIFTED_LU;
+            let lifted = [Lane::Comp, Lane::Sparkle].map(|lane| {
+                let stem = &stems.lanes()[lane as usize][body..];
+                let rest: Vec<f32> = mix.iter().zip(stem).map(|(m, x)| m - x).collect();
+                (mix_level.iter().zip(level(&rest)))
+                    .filter(|&(&all, others)| all >= over && all - others >= LIFTED_LU)
+                    .count()
+            });
+            (lifted.iter().sum::<usize>(), mix_level.len())
+        });
+        let (lifted, blocks) =
+            (songs.into_iter()).fold((0, 0), |(lifted, blocks), (l, b)| (lifted + l, blocks + b));
         assert!(
             lifted as f64 <= MOST * blocks as f64,
             "a note lifts sleep's mix in {lifted} of {blocks} blocks: a lane turned up, or one that covers it turned down"

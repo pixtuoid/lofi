@@ -25,6 +25,11 @@ pub(crate) struct Sound {
     /// peak as far under its loudness as its playlist's ticks do under their
     /// track's (LOFI-BIBLE.md §3, Texture).
     pub(crate) pop_peak_db: f64,
+    /// How much every lane's gain in the mix is raised, in dB, so the style plays
+    /// each room about as loud as the first of the styles does: a listener crosses
+    /// from one to another as day turns to night. `lofi_measure --pins` prints the
+    /// level that centres its rooms on that style's.
+    pub(crate) level_db: f64,
 }
 
 /// A pad's tone before the tape (a low-pass, then a slow swell) and its levels,

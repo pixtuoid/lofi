@@ -579,17 +579,19 @@ impl<'t> Page<'t> {
         }
         let song = WrittenSong {
             style,
-            form: Form::written(
+            form: Form::new(
                 intro?,
                 outro?,
                 dip.map(|bar| bar - 1),
-                (1..=bars).map(|bar| {
-                    if self.bars.contains_key(&(WrittenPart::Comp2, bar)) {
-                        Chair::Second
-                    } else {
-                        Chair::First
-                    }
-                }),
+                (1..=bars)
+                    .map(|bar| {
+                        if self.bars.contains_key(&(WrittenPart::Comp2, bar)) {
+                            Chair::Second
+                        } else {
+                            Chair::First
+                        }
+                    })
+                    .collect(),
             ),
             key: key?,
             bpm,
@@ -1143,13 +1145,39 @@ bass 4-10 = 3
         }
     }
 
-    /// A score in `style` that plays every part, for a test that asks no more of
-    /// it: not one of the style's own songs, which may leave any out.
-    pub(crate) fn test_score(style: &'static Style) -> Score {
-        match WrittenSong::read(style, SONG) {
-            Ok(song) => song.strike(0),
+    /// [`SONG`] as `style` plays it, on its instruments and in the middle of its
+    /// tempos and kits: a song that plays every part, for a test that asks no more
+    /// of it, where the style's own songs may leave any out.
+    pub(crate) fn song_in(style: &'static Style) -> WrittenSong {
+        let (playing, writing) = (&style.playing, &style.writing);
+        let lead = playing.lead.instruments[0].0.name();
+        let mut comps = playing.every_comp().map(|part| part.instrument.name());
+        let [first, second] = [(); 2].map(|()| comps.next().expect("two comps"));
+        let mid = |spread: Spread| spread.base + spread.span / 2.0;
+        let [kick, snare, band, hat, hats] =
+            (writing.kit.factors()).map(|spread| (mid(spread) * HUNDREDTHS).round());
+        let text = changed(&[
+            ("tempo 80", &format!("tempo {}", mid(writing.bpm).round())),
+            ("lead kalimba", &format!("lead {lead}")),
+            ("comp guitar", &format!("comp {first}")),
+            ("comp2 piano", &format!("comp2 {second}")),
+            (
+                "kit kick 110, snare 90 100, hat 120 95",
+                &format!("kit kick {kick}, snare {snare} {band}, hat {hat} {hats}"),
+            ),
+            // no style's every comp has strings to strum
+            ("comp 1: 0>:9", "comp 1: 0:9"),
+            ("10<+ D3", "10+ D3"),
+        ]);
+        match WrittenSong::read(style, &text) {
+            Ok(song) => song,
             Err(faults) => panic!("{faults:#?}"),
         }
+    }
+
+    /// [`song_in`]'s song struck.
+    pub(crate) fn test_score(style: &'static Style) -> Score {
+        song_in(style).strike(0)
     }
 
     /// The song [`SONG`] is with its lead, comp and bass bars those of `bars`
@@ -1233,7 +1261,7 @@ bass 4-10 = 3
             song.form().to_string(),
             "intro 2 filter · body 8 · outro 2 fade · dip 3 · handed 6-11"
         );
-        assert_eq!((song.form().starts_on(), song.form().bars()), (0, 12));
+        assert_eq!(song.form().bars(), 12);
     }
 
     #[test]
@@ -1463,10 +1491,7 @@ bass 4-10 = 3
                 let notes = score.sparkle.iter().chain(&score.bass).map(|note| note.at);
                 let chords = score.chords.iter().map(|chord| chord.at);
                 let last = hits.chain(notes).chain(chords).fold(0.0, f32::max);
-                assert!(
-                    last < score.loop_secs() - ANTICIPATION_S,
-                    "{part}, seed {seed}"
-                );
+                assert!(last < score.secs() - ANTICIPATION_S, "{part}, seed {seed}");
             }
             let refused = WrittenSong::read(&HIPHOP, &at(latest + 1)).err();
             let faults: Vec<String> = refused.iter().flatten().map(Fault::to_string).collect();

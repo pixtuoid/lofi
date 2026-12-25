@@ -16,12 +16,14 @@ pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 /// <https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mod.rs#L98-L107>,
 /// but the comp's at Empty, the lead's at the working tiers, the drums' there,
 /// set toward the scorecard's `drums %` of the hiphop playlist, and the pad's,
-/// which are its style's. They say how a lane's level moves with the intensity.
-/// How loud a style sounds the lane is its recipe's
-/// [`Gains`](crate::synth::Gains), or the crackle's
+/// which are its style's, all raised by the style's
+/// [`level_db`](crate::synth::Sound::level_db). They say how a lane's level moves
+/// with the intensity. How loud a style sounds the lane beside its others is its
+/// recipe's [`Gains`](crate::synth::Gains), or the crackle's
 /// [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
 fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
-    match lane {
+    let level = gain_of_db(sound.level_db) as f32;
+    let gains = match lane {
         Lane::Pad => sound.pad.tier_gains,
         // melody is one of a lofi track's layers (Fields-Meyer 2025, p.115);
         // that it plays at every tier, and how loud, is opinion, but for more
@@ -37,7 +39,8 @@ fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
         // never 0, and rising where the pad's falls: the lane must hold up
         // once the drums and pixtuoid's typing enter and the comp gets louder
         Lane::Bass => [0.60, 0.70, 0.75],
-    }
+    };
+    gains.map(|gain| gain * level)
 }
 
 /// `lane`'s gain at `intensity` in a song of this `sound`: its tier's at each of

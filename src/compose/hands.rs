@@ -134,7 +134,7 @@ impl WrittenSong {
         Score {
             style: self.style,
             bpm: self.bpm,
-            loop_bars: self.form.bars(),
+            bars: self.form.bars(),
             chords: self.held(beat_s),
             sparkle: self.lead(seed, beat_s),
             comps: Chair::ALL.map(|chair| Comp {
@@ -145,7 +145,6 @@ impl WrittenSong {
             drums,
             lead_instrument: self.lead_instrument,
             kit: self.kit,
-            tonic_pc: self.key.tonic_pc,
         }
     }
 

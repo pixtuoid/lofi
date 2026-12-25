@@ -183,13 +183,13 @@ impl Performance {
         Self::from_song(seed, 0, controls)
     }
 
-    /// [`new`](Self::new), every song playing each of its loop's lanes in
-    /// every bar: what a test of a mechanism a form would mute plays.
+    /// [`new`](Self::new), every song's form unedged, for a test of a mechanism an
+    /// edge or a dip would move.
     #[cfg(test)]
-    pub(crate) fn plain(run: impl Into<Run>, controls: Controls) -> Self {
+    pub(crate) fn unedged(run: impl Into<Run>, controls: Controls) -> Self {
         let run = run.into();
         let mut performance = Self::from_song(run.clone(), 0, controls);
-        performance.schedule = Schedule::plain(run, 0, SAMPLE_RATE);
+        performance.schedule = Schedule::unedged(run, 0, SAMPLE_RATE);
         performance
     }
 
@@ -280,22 +280,12 @@ mod tests {
 
     use super::*;
     use crate::audition;
-    use crate::compose::song::tests::{SONG, read, song};
+    use crate::compose::song::tests::{song, song_in};
     use crate::compose::{ANTICIPATION_S, Edge, Form, Lane};
-    use crate::dsp::NoiseStream;
+    use crate::dsp::{NoiseStream, gain_of_db};
     use crate::stream::master::lane_gain;
-    use crate::stream::schedule::{bars_and_len, controls_of};
+    use crate::stream::schedule::controls_of;
     use crate::style::{HIPHOP, SLEEP, Style};
-
-    /// The bars' first frames of song `k` of `seed`'s run under `c` playing
-    /// [`Form::plain`], and its length.
-    fn plain_bars(seed: u64, k: u64, c: Controls) -> (Vec<usize>, usize) {
-        bars_and_len(
-            &audition::song_score(seed, k, c),
-            &Form::plain(),
-            SAMPLE_RATE,
-        )
-    }
 
     /// A phrase of song `k` under `c`, in frames.
     fn phrase_frames(run: impl Into<Run>, k: u64, c: Controls) -> usize {
@@ -390,11 +380,13 @@ mod tests {
             gains[0] = [0.75, 0.45, 0.40][i];
             (intensity, gains)
         });
-        // each run's first phrase strikes every lane, before any song but the
-        // first plays
-        let written = Run::Written(Arc::new(read(SONG)), 2);
-        assert_plays_its_tiers(&written, &HIPHOP, hiphop);
-        assert_plays_its_tiers(&Run::Seed(2), &SLEEP, sleep);
+        for (style, tiers) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
+            // the song's first phrase strikes every lane
+            let run = Run::Written(Arc::new(song_in(style)), 2);
+            let level = gain_of_db(style.sound.level_db) as f32;
+            let tiers = tiers.map(|(room, gains)| (room, gains.map(|gain| gain * level)));
+            assert_plays_its_tiers(&run, style, tiers);
+        }
     }
 
     /// Asserts that `run`'s first song, a `style` one, plays each lane at its gain
@@ -412,7 +404,7 @@ mod tests {
             );
             // only the lanes this tier plays, since a lane ducks only under a
             // kick that sounds
-            let mut whole = Schedule::plain(run.clone(), 0, SAMPLE_RATE);
+            let mut whole = Schedule::unedged(run.clone(), 0, SAMPLE_RATE);
             whole.start_song_at(c, gains.map(|gain| f64::from(u8::from(gain > 0.0))));
             let mut unity = vec![Vec::with_capacity(frames); Lane::ALL.len()];
             while unity[0].len() < frames {
@@ -426,7 +418,7 @@ mod tests {
                 assert_eq!(sounds, gain > 0.0, "{lane:?} at intensity {intensity}");
             }
             let (_, Parts { dry: got, .. }) =
-                mixed(&mut Performance::plain(run.clone(), c), frames);
+                mixed(&mut Performance::unedged(run.clone(), c), frames);
             let first_diff = (0..frames).position(|i| {
                 let lanes: f64 = (unity.iter().zip(gains))
                     .map(|(lane, gain)| f64::from(gain) * lane[i])
@@ -611,7 +603,7 @@ mod tests {
     #[test]
     fn render_plays_the_mid_and_side_limited_and_clamped() {
         let c = Controls::default().with_intensity(1.0);
-        let playing = || Performance::from_song(Run::Written(Arc::new(read(SONG)), 8), 0, c);
+        let playing = || Performance::from_song(Run::Written(Arc::new(song(&[])), 8), 0, c);
         let frames = 10 * SAMPLE_RATE as usize;
         let got = next(&mut playing(), frames);
         let (mut mix, Parts { dry, side, plate }) = mixed(&mut playing(), frames);
@@ -793,27 +785,16 @@ mod tests {
 
     #[test]
     fn a_cold_start_after_a_ringing_or_fading_close_plays_as_it_does_alone() {
-        type Close = (&'static str, fn(&Form) -> bool);
-        // only a composed song's form rings out
-        let c = night();
-        let closes: [Close; 2] = [
-            ("ring-out", Form::rings_out),
-            ("fade-out", |f| f.outro_edge() == Some(Edge::Fade)),
-        ];
-        for (name, closes) in closes {
-            let (seed, k) = (0..64)
-                .flat_map(|seed| (0..6).map(move |k| (seed, k)))
-                .find(|&(seed, k)| {
-                    closes(&audition::song_form(seed, k, c))
-                        && audition::song_form(seed, k + 1, c).intro() == 0
-                })
-                .expect("a seed plays the pair");
-            let mut playing = Performance::from_song(seed, k, c);
+        let c = Controls::default();
+        for (name, outro) in [("ringing", "outro 2"), ("fading", "outro 2 fade")] {
+            let cold = song(&[("intro 2 filter", "intro 0"), ("outro 2 fade", outro)]);
+            let run = Run::Written(Arc::new(cold), 0);
+            let mut playing = Performance::from_song(run.clone(), 0, c);
             let closing = playing.finish_song();
             let reached = playing.finish_song();
-            let alone = audition::song(seed, k + 1, c, &[]);
+            let alone = audition::song(run.clone(), 1, c, &[]);
             assert_eq!(reached.len(), alone.len(), "{name}");
-            let first_phrase = phrase_frames(seed, k + 1, c);
+            let first_phrase = phrase_frames(run, 1, c);
             assert_eq!(
                 first_diff(&reached[first_phrase..], &alone[first_phrase..]),
                 None,
@@ -980,12 +961,12 @@ mod tests {
     fn a_call_is_heard_from_the_next_bars_latch_and_the_last_call_before_it_wins() {
         let (seed, c) = (6, Controls::default());
         let busy = c.with_intensity(1.0);
-        let (bars, _) = plain_bars(seed, 0, c);
+        let bars = audition::bar_frames(seed, 0, c);
         let anticipation = crate::synth::samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let [previous, latch, after] = [3, 4, 5].map(|bar| bars[bar] - anticipation);
         let frames = bars[6];
         let play = |seed, c, asks: &[(usize, Controls)], sizes: &[usize], frames| {
-            play_from(Performance::plain(seed, c), asks, sizes, frames)
+            play_from(Performance::unedged(seed, c), asks, sizes, frames)
         };
         let unasked = play(seed, c, &[], &[], frames);
         let at_latch = play(seed, c, &[(latch, busy)], &[], frames);
@@ -1015,13 +996,13 @@ mod tests {
             "the last call didn't win"
         );
         // the first bar latches the controls a call before the first render asks for
-        let mut first = Performance::plain(seed, c);
+        let mut first = Performance::unedged(seed, c);
         first.set_controls(night());
         let second = SAMPLE_RATE as usize;
         assert_eq!(
             first_diff(
                 &next(&mut first, second),
-                &next(&mut Performance::plain(seed, night()), second)
+                &next(&mut Performance::unedged(seed, night()), second)
             ),
             None,
             "a call before the first render missed the first bar"
@@ -1031,10 +1012,11 @@ mod tests {
     #[test]
     fn the_daylight_grades_the_playing_song_and_picks_the_next_songs_style() {
         let seed = 6;
-        let (bars, boundary) = plain_bars(seed, 0, Controls::default());
+        let bars = audition::bar_frames(seed, 0, Controls::default());
+        let boundary = audition::song_len(seed, 0, Controls::default());
         let anticipation = crate::synth::samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let latch = bars[8] - anticipation;
-        let mut p = Performance::plain(seed, Controls::default());
+        let mut p = Performance::unedged(seed, Controls::default());
         let mut heard = next(&mut p, latch);
         p.set_controls(night());
         heard.extend(next(&mut p, boundary - latch));
@@ -1042,7 +1024,10 @@ mod tests {
             p.schedule.playing(),
             Some(&audition::song_score(seed, 0, Controls::default()))
         );
-        let unasked = next(&mut Performance::plain(seed, Controls::default()), boundary);
+        let unasked = next(
+            &mut Performance::unedged(seed, Controls::default()),
+            boundary,
+        );
         let graded = first_diff(&heard, &unasked);
         assert!(
             graded.is_some_and(|at| at >= latch + lookahead()),
@@ -1104,10 +1089,10 @@ mod tests {
         const DEEPEST_REDUCTION_DB: f64 = 1.0;
         // the timelines' random intensities are above 0, where every song plays
         // its own form, and their random daylight picks each song's style, of
-        // which only a composed one's forms mute a layer
+        // which only hiphop's hand a comp on
         assert_spans_a_form(
             &(0..4)
-                .flat_map(|seed| (0..3).map(move |k| (seed, k, night())))
+                .flat_map(|seed| (0..3).map(move |k| (seed, k, Controls::default())))
                 .collect::<Vec<_>>(),
         );
         let runs: Vec<Heard> = std::thread::scope(|scope| {

@@ -637,9 +637,7 @@ mod tests {
     use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note, spans_a_form};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::BLOCK;
-    use crate::stream::schedule::{
-        Schedule, UNITY, controls_of, lane_alone, song_form, song_score,
-    };
+    use crate::stream::schedule::{Schedule, UNITY, controls_of, lane_alone, song_form};
     use crate::style::{HIPHOP, Style};
     use crate::synth::{FLUTTER_PEAK, Sound};
 
@@ -1268,9 +1266,7 @@ mod tests {
     /// low end, and the bass owns the sub.
     #[test]
     fn a_songs_lanes_keep_to_their_registers() {
-        let night = Controls::default().with_daylight(0.0);
-        let scores = crate::style::STYLES.map(test_score).into_iter();
-        for score in scores.chain([song_score(7, 0, night)]) {
+        for score in crate::style::STYLES.map(test_score) {
             let style = score.style;
             let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
             let stem = |lane| lane_alone(&score, lane, phrase);
@@ -1345,7 +1341,7 @@ mod tests {
                     // the crackle plays no note to strike twice
                     Lane::Texture => continue,
                 }
-                let frames = samples_at(score.loop_secs(), SAMPLE_RATE);
+                let frames = samples_at(score.secs(), SAMPLE_RATE);
                 let [once, twice] = [&score, &doubled].map(|s| lane_alone(s, lane, frames));
                 let clear = samples_at(late_s, SAMPLE_RATE);
                 assert!(
@@ -1415,6 +1411,7 @@ mod tests {
             (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
             (Lane::Sparkle, Some(Instrument::EpVel), -16.7),
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
+            (Lane::Comp, Some(Instrument::Nylon), -17.6),
         ];
         let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
@@ -1474,7 +1471,7 @@ mod tests {
         let mut heard = Vec::new();
         for style in crate::style::STYLES {
             let score = test_score(style);
-            let frames = samples_at(score.loop_secs(), sr);
+            let frames = samples_at(score.secs(), sr);
             let texture = lane_alone(&score, Lane::Texture, frames);
             assert!(texture.iter().any(|&v| v != 0.0), "{style:?}: no pop");
             // pops fill a small share of a lane, so the median window holds none

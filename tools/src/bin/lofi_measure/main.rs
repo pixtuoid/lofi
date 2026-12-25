@@ -95,7 +95,7 @@ fn measure(batch: &Batch) {
         let mix = fold(&frames);
         // rendered again, so the render's time is the shipped one's
         let stems = take.stems();
-        let loop_len = audition::samples_at(score.loop_secs(), SAMPLE_RATE);
+        let loop_len = audition::samples_at(score.secs(), SAMPLE_RATE);
         println!(
             "{} {}: {}; lead {}, comp {}, loop {:.2} s; song {:.1} s: {}",
             take.group_name(),

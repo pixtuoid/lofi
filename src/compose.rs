@@ -24,6 +24,7 @@ use std::ops::Range;
 use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
 
+mod arrange;
 mod bass;
 pub(crate) mod desk;
 pub(crate) mod draft;
@@ -36,15 +37,15 @@ pub(crate) mod song;
 
 pub use bass::BASS_LOW;
 
+pub(crate) use arrange::{FormStyle, Layer, LeadEntry};
 pub(crate) use drums::{DrumPart, GrooveChances, HatFigure};
-pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS};
+pub(crate) use form::{Edge, PHRASE_BARS};
 pub use form::{Form, spans_a_form};
 pub(crate) use harmony::{Degree, HarmonyStyle};
 use harmony::{Harmony, VOICING_FLOOR};
 
 /// One lane of a song. A song forks each lane's noise in [`Lane::ALL`] order,
-/// so that order is part of the sound; its form names which of their layers
-/// strike in each bar.
+/// so that order is part of the sound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Lane {
     /// Sustained chord bed.
@@ -231,9 +232,8 @@ impl HeldChord {
 pub struct Score {
     pub(super) style: &'static Style,
     pub(super) bpm: f32,
-    /// Bars in its loop, which a longer song plays round.
-    pub(super) loop_bars: usize,
-    /// The loop's chords, which the pad holds.
+    pub(super) bars: usize,
+    /// The chords the pad holds.
     pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
@@ -246,8 +246,6 @@ pub struct Score {
     pub(super) lead_instrument: Instrument,
     /// The kit the drums play.
     pub(super) kit: Kit,
-    /// Its key's tonic, which the scorecard's batch picks seeds by.
-    pub(super) tonic_pc: u8,
 }
 
 /// Bars in the loop `compose` writes every lane over in lockstep, which each
@@ -289,15 +287,13 @@ impl Score {
         self.beat_s() * BEATS_PER_BAR
     }
 
-    /// The loop's length in seconds: the material every bar of the song cuts
-    /// from.
-    pub fn loop_secs(&self) -> f32 {
-        self.bar_s() * self.loop_bars as f32
+    /// The song's length in seconds.
+    pub fn secs(&self) -> f32 {
+        self.bar_s() * self.bars as f32
     }
 
     /// A phrase's length in seconds, `PHRASE_BARS` at the score's tempo:
-    /// what a song's tails rest within and a measurement spans, a length the
-    /// loop's growing leaves alone.
+    /// what a song's tails rest within and a measurement spans.
     pub fn phrase_secs(&self) -> f32 {
         self.bar_s() * PHRASE_BARS as f32
     }
@@ -336,12 +332,6 @@ impl Score {
     /// The name of the style this score was written in.
     pub fn style_name(&self) -> &'static str {
         self.style.name
-    }
-
-    /// The key's tonic pitch class: the major tonic, or over a minor loop
-    /// its relative minor's.
-    pub fn tonic_pc(&self) -> u8 {
-        self.tonic_pc
     }
 
     /// Every kick's time in the loop, in order.
@@ -710,13 +700,6 @@ fn held_until_restruck(notes: &[Note], end: f32) -> bool {
         let until = next.map_or(end, |m| m.at);
         n.dur > 0.0 && (n.at + n.dur - until).abs() < SLACK_S
     })
-}
-
-/// The sixteenth of the loop `note` is struck on, which it lags by less than a
-/// sixteenth.
-#[cfg(test)]
-fn struck_on(note: &Note, beat_s: f32) -> usize {
-    (note.at / (beat_s * SIXTEENTH_BEATS)) as usize
 }
 
 /// What `seed` draws of a song in `style` before a note of it is chosen, its
