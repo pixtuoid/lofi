@@ -42,7 +42,7 @@ A song is made in [layers](README.md#how-a-song-is-made), and each has its place
 | 3 · Chords and melody | the chords: `src/compose/harmony.rs`; the melody: `src/compose.rs` |
 | 4 · The song: how it begins and ends, and who plays when | `src/compose/form.rs`, and what each style does its own way, under `form` in `src/style.rs` |
 | 5 · The style: tempo, which instruments, how much of each, and how loud the tune, the chords, the bass and the drums are | `src/style.rs` |
-| The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/` |
+| The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/`; how loud the pad, the chords held long under the rest, plays then is in `src/style.rs` |
 
 When you know what you want to change but not what it is called, [this table](.claude/skills/procedural-lofi/SKILL.md#the-generator-loop-this-crates-composer--iterate-in-minutes-not-design-cycles) names the exact setting.
 
@@ -127,4 +127,4 @@ What happens next:
 - We start the checks on your first pull request, and an automated review on every one. You can disagree with the review: say why, and we'll read it.
 - If you changed the sound, we compare it with the playlists we learn from and post what we find. You can't run that part yourself, because those recordings aren't ours to share. A person's ear has the last word.
 
-[AGENTS.md](AGENTS.md) has the rules the code follows. It is written for coding agents, so if you use one, tell it to read that file and this one first. Its rules about the code are the same for all of us, and the ones about reviews, the merge queue and the Roadmap are ours to follow.
+[AGENTS.md](AGENTS.md) has the rules the code follows. It is written for coding agents, so if you use one, tell it to read that file and this one first. Its rules about the code are the same for all of us, and the ones about reviews, forks, the merge queue and the Roadmap are ours to follow.

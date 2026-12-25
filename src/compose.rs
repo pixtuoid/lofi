@@ -92,7 +92,7 @@ impl Lane {
 /// `CONTRIBUTING.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Instrument {
-    /// The velocity-keyed EP (the ratified night/day-take Rhodes).
+    /// An electric piano, its 2nd harmonic keyed to the velocity.
     EpVel,
     /// Plucked-string lead.
     Pluck,
@@ -265,6 +265,10 @@ const _: () = assert!(GEN_LOOP_BARS.is_multiple_of(PERIOD_BARS));
 /// How far a hat may land from its slot, end to end: each lands within half of
 /// it either side, so a downbeat's hat may sound that much before its bar.
 pub(crate) const HAT_JITTER_S: f32 = 0.012;
+
+/// How long before its line a bar begins, for what sounds from there to be its
+/// own: as early as a downbeat hat may anticipate it.
+pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0;
 
 impl Score {
     /// Tempo in beats per minute.
@@ -507,6 +511,11 @@ impl Spread {
         }
     }
 
+    /// The draw that is always `at`.
+    const fn only(at: f32) -> Self {
+        Self::between(at, at)
+    }
+
     /// The draw's top end.
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
@@ -519,6 +528,18 @@ impl Spread {
     /// `t`, delayed by a draw.
     fn after(self, t: f32, rng: &mut NoiseStream) -> f32 {
         t + self.base + self.span * rng.unit()
+    }
+}
+
+/// Where the sum of two draws may fall.
+impl std::ops::Add for Spread {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            base: self.base + other.base,
+            span: self.span + other.span,
+        }
     }
 }
 
@@ -1183,7 +1204,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
     let first_notes = parts[0].write(&mut stream(Stage::Comp), &harmony.spans, beat_s);
-    let drums = (writing.drums).write(&mut stream(Stage::Drums), beat_s);
+    let drums = (writing.drums).write(seed, beat_s);
     let bass = (writing.bass).write(&mut stream(Stage::Bass), &harmony.spans, &drums, beat_s);
     let lead_instrument = kind(
         stream(Stage::LeadInstrument).unit(),

@@ -1,14 +1,13 @@
 //! A seed's song as its writer is given it, in the file they fill in: the
 //! header, the chords and the drums the seed draws, and who plays when. It has
-//! none of the notes the seed composes, which the writer hasn't heard.
+//! none of the notes the seed composes: those are the writer's to write.
 
 use super::drums::Groove;
 use super::form::{arrange, runs};
 use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
 use super::{
-    Chair, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR, Score, Stage,
-    composed,
+    Chair, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR, Score, composed,
 };
 use crate::style::Style;
 
@@ -17,7 +16,7 @@ use crate::style::Style;
 pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) -> String {
     let (score, harmony) = composed(style, seed);
     let form = arrange(seed, &style.writing.form);
-    let groove = (style.writing.drums).groove(&mut Stage::Drums.stream(seed));
+    let (groove, _) = (style.writing.drums).groove(seed);
 
     let home = score.tonic_pc;
     let drawn = KeyNote {
@@ -26,16 +25,16 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
     };
     let key = Key::on(tonic.unwrap_or(drawn), harmony.minor);
     let chords = |bar: usize| {
-        let lap = loop_bar(&form, bar) * SIXTEENTHS_PER_BAR;
+        let from = loop_bar(&form, bar) * SIXTEENTHS_PER_BAR;
         let named: Vec<String> = (harmony.spans.iter())
-            .filter(|span| (lap..lap + SIXTEENTHS_PER_BAR).contains(&span.steps.start))
+            .filter(|span| (from..from + SIXTEENTHS_PER_BAR).contains(&span.steps.start))
             .map(|span| {
                 let root_pc = (span.chord.root_pc + OCTAVE - home + key.tonic_pc) % OCTAVE;
                 let moved = Chord {
                     root_pc,
                     ..span.chord
                 };
-                format!("{} {}", span.steps.start - lap, symbol(moved, key.flats))
+                format!("{} {}", span.steps.start - from, symbol(moved, key.flats))
             })
             .collect();
         Some(named.join(" | "))
@@ -59,11 +58,10 @@ fn loop_bar(form: &Form, bar: usize) -> usize {
 fn header(score: &Score, form: &Form, groove: &Groove) -> Vec<String> {
     let hundredths = |x: f32| (x * HUNDREDTHS).round();
     let snare_gain = score.style.writing.drums.snare_gain;
-    let [on_beat, off_beat] = (groove.touch.hat_gains).map(|gain| hundredths(gain / snare_gain));
+    let [on_beat, off_eighth] = (groove.touch.hat_gains).map(|gain| hundredths(gain / snare_gain));
     let kit = &score.kit;
     let end = |bars: usize, edge: Option<Edge>| match edge {
-        Some(Edge::Fade) => format!("{bars} fade"),
-        Some(Edge::Filter) => format!("{bars} filter"),
+        Some(edge) => format!("{bars} {edge}"),
         None => bars.to_string(),
     };
     let mut lines = vec![
@@ -76,7 +74,7 @@ fn header(score: &Score, form: &Form, groove: &Groove) -> Vec<String> {
     let second = score.second_comp_instrument_name().filter(|_| handed);
     lines.extend(second.map(|on| format!("comp2 {on}")));
     lines.extend([
-        format!("hats {on_beat} {off_beat}"),
+        format!("hats {on_beat} {off_eighth}"),
         format!("kick-late {}", (groove.touch.kick_lag * MS_PER_S).round()),
         format!(
             "kit kick {}, snare {} {}, hat {} {}",
@@ -99,7 +97,7 @@ fn beat(form: &Form, groove: &Groove) -> Vec<String> {
     let part = |(part, drum): (WrittenPart, DrumKind)| {
         let struck = |bar: usize| {
             let strikes = |&step: &usize| {
-                (groove.strikes(loop_bar(form, bar), step)).any(|kind| kind == drum)
+                (groove.drums_on(loop_bar(form, bar), step)).any(|kind| kind == drum)
             };
             let steps: Vec<String> = (0..SIXTEENTHS_PER_BAR)
                 .filter(strikes)
@@ -113,7 +111,8 @@ fn beat(form: &Form, groove: &Groove) -> Vec<String> {
     WrittenPart::drums().flat_map(part).collect()
 }
 
-/// Who plays when, a comment for each part the song has.
+/// Who plays when, a comment for each part the song has but its drums, whose own
+/// lines say.
 fn cast(score: &Score, form: &Form) -> Vec<String> {
     [
         (WrittenPart::Lead, Lane::Sparkle, None),
@@ -257,7 +256,7 @@ mod tests {
                 let song = song(style, &draft);
                 let (score, harmony) = composed(style, seed);
                 let form = arrange(seed, &style.writing.form);
-                let groove = style.writing.drums.groove(&mut Stage::Drums.stream(seed));
+                let (groove, _) = style.writing.drums.groove(seed);
                 assert_eq!((song.bpm, song.key.tonic_pc), (score.bpm, score.tonic_pc));
                 let home = |chord: &Chord| chord.root_pc == score.tonic_pc;
                 let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));
@@ -281,7 +280,7 @@ mod tests {
                     first(groove.touch.swing),
                     0.001
                 ));
-                assert_eq!(song.undrawn().collect::<Vec<_>>(), [""; 0], "{seed}");
+                assert_eq!(song.undrawn(), [""; 0], "{seed}");
                 assert!(near(song.touch.kick_lag, groove.touch.kick_lag, 0.001));
                 for (read, drawn) in song.touch.hat_gains.iter().zip(groove.touch.hat_gains) {
                     assert!(near(*read, drawn, 0.01 * style.writing.drums.snare_gain));
@@ -292,20 +291,22 @@ mod tests {
                 let mut hits = Vec::new();
                 for bar in 0..form.bars() {
                     let loop_bar = (form.starts_on() + bar) % GEN_LOOP_BARS;
-                    let (lap, on) = (loop_bar * SIXTEENTHS_PER_BAR, bar * SIXTEENTHS_PER_BAR);
+                    let (from, on) = (loop_bar * SIXTEENTHS_PER_BAR, bar * SIXTEENTHS_PER_BAR);
                     let chords: Vec<_> = (song.chords.iter())
                         .filter(|chord| chord.steps.start / SIXTEENTHS_PER_BAR == bar)
                         .map(|chord| (chord.steps.start - on, chord.steps.end - on, chord.name))
                         .collect();
                     let drawn: Vec<_> = (harmony.spans.iter())
-                        .filter(|span| (lap..lap + SIXTEENTHS_PER_BAR).contains(&span.steps.start))
-                        .map(|span| (span.steps.start - lap, span.steps.end - lap, span.chord))
+                        .filter(|span| {
+                            (from..from + SIXTEENTHS_PER_BAR).contains(&span.steps.start)
+                        })
+                        .map(|span| (span.steps.start - from, span.steps.end - from, span.chord))
                         .collect();
                     assert_eq!(chords, drawn, "{seed} bar {bar}");
                     if form.plays(bar).strikes(Lane::Drums) {
                         hits.extend((0..SIXTEENTHS_PER_BAR).flat_map(|step| {
                             groove
-                                .strikes(loop_bar, step)
+                                .drums_on(loop_bar, step)
                                 .map(move |kind| (on + step, kind))
                         }));
                     }

@@ -5,12 +5,13 @@
 # REFS, each style's private corpus, in the judge's venv, synced to its lock
 # first. OUT, which stays outside the repo, keeps the verdict in a directory of
 # the pair's own, whose takes last until the take store (`takestore.py`) drops
-# them. A factor gets a verdict before it gets a PR.
+# them. Given BASE and CAND, two commits of TREE's repository, it renders and
+# judges those instead. A factor gets a verdict before it gets a PR.
 #
-#   ab.sh TREE REFS OUT
+#   ab.sh TREE REFS OUT [BASE CAND]
 set -euo pipefail
 
-tree=$1 refs=$2 out=$3
+tree=$1 refs=$(cd "$2" && pwd) out=$3
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # a run of the take store's, which keeps every take it reads until it ends
 # (`takestore.py`), by flock(1)'s boilerplate
@@ -21,8 +22,13 @@ if [ -n "$(git -C "$tree" status --porcelain)" ]; then
     echo "ab.sh: $tree has uncommitted changes" >&2
     exit 1
 fi
-cand_sha=$(git -C "$tree" rev-parse HEAD)
-base_sha=$(git -C "$tree" merge-base origin/main HEAD)
+if [ $# -gt 3 ]; then
+    base_sha=$(git -C "$tree" rev-parse --verify "$4^{commit}")
+    cand_sha=$(git -C "$tree" rev-parse --verify "$5^{commit}")
+else
+    cand_sha=$(git -C "$tree" rev-parse HEAD)
+    base_sha=$(git -C "$tree" merge-base origin/main HEAD)
+fi
 skill="$tree/.claude/skills/procedural-lofi"
 python=$("$here/venv.sh" "$skill/venvs/judge")
 

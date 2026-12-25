@@ -1,42 +1,55 @@
-//! A written song drawn for a reader: who plays when, then each bar on its
+//! A written song printed for a reader: who plays when, then each bar on its
 //! sixteenths.
 
 use std::array;
 use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
-use super::desk::{bar_of, bars_named};
-use super::song::{WrittenChord, WrittenPart, WrittenSong, note_name, symbol};
+use super::desk::{bars_named, counted};
+use super::song::{MOST_LEAN, WrittenChord, WrittenPart, WrittenSong, bar_of, note_name, symbol};
 use super::{DrumKind, Edge, SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT};
 
 /// What a [`sheet`](WrittenSong::sheet)'s marks say.
-const LEGEND: &str = "\
+fn legend() -> String {
+    let [softest, hardest] = [-MOST_LEAN, MOST_LEAN].map(strength);
+    let drums: Vec<String> = WrittenPart::drums()
+        .map(|(_, drum)| {
+            let (letter, says) = mark(drum);
+            format!("{letter} {says}")
+        })
+        .collect();
+    let drums = drums.join(", ");
+    format!(
+        "\
 A bar's chords stand beside its number, each after the sixteenth it starts on, and in the pad's row \
 the notes it holds through each, | dividing the chords.
 In the rows under it a column is a sixteenth, | divides the beats. A note's name stands where it \
-starts, with its touch from :1 (softest) to :5 (hardest); / joins notes struck together.
-- is a note still held, . is silence. A part with no row is silent for that bar. K kick, S snare, \
-x hat, o open hat.";
+starts, with its strength from :{softest} (softest) to :{hardest} (hardest); / joins notes \
+struck together.
+- is a note still held, . is silence. A part with no row is silent for that bar. {drums}."
+    )
+}
 
-/// A sheet's touch for a stroke with no mark, each mark a step over or under it.
-const MIDDLE_TOUCH: i8 = 3;
+/// A stroke's `lean` as a sheet says it, counted from 1.
+fn strength(lean: i8) -> i8 {
+    lean + MOST_LEAN + 1
+}
 
 /// The bars in a row a part strikes nothing in before a sheet says it rests,
 /// where it plays before and after them: a statement, which it may leave to
 /// another (opinion).
 const RESTS_AFTER: usize = STATEMENT_BARS;
 
-/// A strike of `drum` on a sheet.
-fn letter(drum: DrumKind) -> &'static str {
+/// A strike of `drum` on a sheet, and what the legend says it is.
+fn mark(drum: DrumKind) -> (&'static str, &'static str) {
     match drum {
-        DrumKind::Kick => "K",
-        DrumKind::Snare => "S",
-        DrumKind::Hat => "x",
-        DrumKind::OpenHat => "o",
+        DrumKind::Kick => ("K", "kick"),
+        DrumKind::Snare => ("S", "snare"),
+        DrumKind::Hat => ("x", "hat"),
+        DrumKind::OpenHat => ("o", "open hat"),
     }
 }
 
-/// A sheet's row of `part`.
 fn row(part: &str, what: &str) -> String {
     format!("  {part:<6} {what}")
 }
@@ -44,7 +57,7 @@ fn row(part: &str, what: &str) -> String {
 /// What sounds on each 16th of a part's bar, or none where nothing does.
 type Cells = [Option<String>; SIXTEENTHS_PER_BAR];
 
-/// A bar's `rows` as a sheet draws them, each 16th as wide as the widest of
+/// A bar's `rows` as a sheet prints them, each 16th as wide as the widest of
 /// them says there.
 fn grid(rows: &[(&str, Cells)]) -> Vec<String> {
     let says = |cell: &Option<String>| cell.clone().unwrap_or_else(|| ".".into());
@@ -52,7 +65,7 @@ fn grid(rows: &[(&str, Cells)]) -> Vec<String> {
         let widths = rows.iter().map(|(_, cells)| says(&cells[step]).len());
         widths.max().unwrap_or(0)
     });
-    let drawn = |(part, cells): &(&str, Cells)| {
+    let line = |(part, cells): &(&str, Cells)| {
         let cells: Vec<String> = (cells.iter().zip(widths))
             .map(|(cell, width)| format!("{:<width$}", says(cell)))
             .collect();
@@ -61,7 +74,7 @@ fn grid(rows: &[(&str, Cells)]) -> Vec<String> {
             .collect();
         row(part, beats.join(" | ").trim_end())
     };
-    rows.iter().map(drawn).collect()
+    rows.iter().map(line).collect()
 }
 
 impl WrittenSong {
@@ -69,22 +82,22 @@ impl WrittenSong {
     /// counted from 1, on their sixteenths.
     pub fn sheet(&self, bars: RangeInclusive<usize>) -> String {
         let [first, second] = self.comp_parts.map(|part| part.instrument().name());
-        let comp = if second == first {
-            format!("Comp: {first}.")
-        } else {
+        let comp = if self.has_second_comp() {
             format!("Comp: {first}. Comp2: {second}.")
+        } else {
+            format!("Comp: {first}.")
         };
         let lead = self.lead_instrument.name();
         let song = format!(
-            "{} bpm, 4/4, key of {}, {} bars. Lead: {lead}. {comp}",
+            "{} bpm, 4/4, key of {}, {}. Lead: {lead}. {comp}",
             self.bpm,
             self.key,
-            self.bars()
+            counted(self.bars(), "bar")
         );
         let head = [&[song, String::new(), "FORM".into()][..], &self.cast()].concat();
-        let grid = ["", "GRID", LEGEND].map(str::to_owned);
-        let bars = bars.flat_map(|bar| self.bar_drawn(bar));
-        let lines: Vec<String> = head.into_iter().chain(grid).chain(bars).collect();
+        let grid_head = ["".into(), "GRID".into(), legend()];
+        let grids = bars.flat_map(|bar| self.bar_lines(bar));
+        let lines: Vec<String> = head.into_iter().chain(grid_head).chain(grids).collect();
         lines.join("\n") + "\n"
     }
 
@@ -100,7 +113,7 @@ impl WrittenSong {
             self.resting(self.hits.iter().map(|&(step, _)| step)),
             self.resting(struck(WrittenPart::Lead)),
         ];
-        let said = |bar: usize| {
+        let says = |bar: usize| {
             // whoever struck last sits in the comp's chair
             let last = |part| struck(part).rfind(|&step| bar_of(step) <= bar);
             let comp = match (last(WrittenPart::Comp), last(WrittenPart::Comp2)) {
@@ -118,10 +131,10 @@ impl WrittenSong {
                 [] => "nobody".to_owned(),
                 parts => parts.join(", "),
             };
-            let words = self.words(bar);
-            playing + &words.map_or(String::new(), |words| format!(" [{words}]"))
+            let place = self.place(bar);
+            playing + &place.map_or(String::new(), |place| format!(" [{place}]"))
         };
-        let said: Vec<(usize, String)> = (1..=self.bars()).map(|bar| (bar, said(bar))).collect();
+        let said: Vec<(usize, String)> = (1..=self.bars()).map(|bar| (bar, says(bar))).collect();
         (said.chunk_by(|(_, a), (_, b)| a == b))
             .map(|stretch| {
                 let bars: Vec<usize> = stretch.iter().map(|&(bar, _)| bar).collect();
@@ -131,24 +144,25 @@ impl WrittenSong {
     }
 
     /// What the form makes of a bar, where it is more than one of the body's.
-    fn words(&self, bar: usize) -> Option<String> {
+    fn place(&self, bar: usize) -> Option<String> {
         let [intro, _, outro] = self.form.parts();
-        let end = |name: &str, edge: Option<Edge>| match edge {
-            Some(Edge::Fade) => format!("{name}, fading"),
+        let end = |name: &str, fades: &str, edge: Option<Edge>| match edge {
+            Some(Edge::Fade) => format!("{name}, fading {fades}"),
             Some(Edge::Filter) => format!("{name}, through a filter"),
             None => name.to_owned(),
         };
         if intro.contains(&(bar - 1)) {
-            Some(end("intro", self.form.intro_edge()))
+            Some(end("intro", "in", self.form.intro_edge()))
         } else if outro.contains(&(bar - 1)) {
-            Some(end("outro", self.form.outro_edge()))
+            Some(end("outro", "out", self.form.outro_edge()))
         } else {
             (self.form.dip() == Some(bar - 1)).then(|| "the band goes dull".into())
         }
     }
 
     /// The bars a part that strikes on `struck` rests in: before its first,
-    /// after its last, and past [`RESTS_AFTER`] in a row.
+    /// after its last, and in between where it strikes in none of more than
+    /// [`RESTS_AFTER`] in a row.
     fn resting(&self, struck: impl Iterator<Item = usize>) -> BTreeSet<usize> {
         let ends = |rest: &[usize]| rest.contains(&1) || rest.contains(&self.bars());
         (self.bars_without(struck).into_iter())
@@ -158,7 +172,7 @@ impl WrittenSong {
     }
 
     /// A blank line, then `bar`'s chords, and a row of each part that sounds.
-    fn bar_drawn(&self, bar: usize) -> Vec<String> {
+    fn bar_lines(&self, bar: usize) -> Vec<String> {
         let chords: Vec<&WrittenChord> = (self.chords.iter())
             .filter(|chord| bar_of(chord.steps.start) == bar)
             .collect();
@@ -180,7 +194,7 @@ impl WrittenSong {
         let first = (bar - 1) * SIXTEENTHS_PER_BAR;
         let drums = WrittenPart::drums().map(|(part, drum)| {
             let struck = |step| self.hits.contains(&(first + step, drum));
-            let cells: Cells = array::from_fn(|step| struck(step).then(|| letter(drum).to_owned()));
+            let cells: Cells = array::from_fn(|step| struck(step).then(|| mark(drum).0.to_owned()));
             (part.name(), cells)
         });
         let parts = [
@@ -195,7 +209,7 @@ impl WrittenSong {
                 let step = first + step;
                 let struck = self.strokes(part).iter().filter(|s| s.step == step);
                 let struck: Vec<String> = struck
-                    .map(|s| format!("{}:{}", self.names(&s.notes), s.lean + MIDDLE_TOUCH))
+                    .map(|s| format!("{}:{}", self.names(&s.notes), strength(s.lean)))
                     .collect();
                 let held = || heard.iter().any(|note| note.steps.contains(&step));
                 match struck.is_empty() {
@@ -222,12 +236,8 @@ impl WrittenSong {
 
 #[cfg(test)]
 mod tests {
-    use super::super::song::tests::{changed, read};
+    use super::super::song::tests::song;
     use super::*;
-
-    fn song(changes: &[(&str, &str)]) -> WrittenSong {
-        read(&changed(changes))
-    }
 
     fn sheet(song: &WrittenSong, bars: RangeInclusive<usize>) -> Vec<String> {
         song.sheet(bars).lines().map(str::to_owned).collect()
@@ -245,6 +255,15 @@ mod tests {
             sheet(&song(&[]), 1..=1)[0],
             "80 bpm, 4/4, key of F# minor, 12 bars. Lead: kalimba. Comp: guitar. Comp2: piano."
         );
+        // an intro as loud and as open as the body
+        assert_eq!(
+            form(&[("intro 2 filter", "intro 2")])[0],
+            "  bars 1-2: pad, comp [intro]"
+        );
+        assert_eq!(
+            form(&[("intro 2 filter", "intro 2 fade")])[0],
+            "  bars 1-2: pad, comp [intro, fading in]"
+        );
         assert_eq!(
             form(&[]),
             [
@@ -254,16 +273,16 @@ mod tests {
                 "  bars 5-6: pad, comp, bass, drums, lead",
                 "  bars 7-8: pad, comp2, bass, drums, lead",
                 "  bars 9-10: pad, comp2, bass, drums",
-                "  bar 11: pad, comp2 [outro, fading]",
-                "  bar 12: comp2 [outro, fading]",
+                "  bar 11: pad, comp2 [outro, fading out]",
+                "  bar 12: comp2 [outro, fading out]",
             ]
         );
         let silent = form(&[("comp2 8-12 = 7", "comp2 8-11 = 7")]);
         assert_eq!(
             silent.last().expect("a form"),
-            "  bar 12: nobody [outro, fading]"
+            "  bar 12: nobody [outro, fading out]"
         );
-        // four empty bars and it plays on, five and it rests
+        // a part plays on through `RESTS_AFTER` empty bars, and rests past them
         let rests = |returns: RangeInclusive<usize>| {
             let bass = "bass 3: 0:6 F#1 | 10:4 D2\n";
             let written: String = returns.map(|bar| format!("bass {bar} = 3\n")).collect();
@@ -279,13 +298,20 @@ mod tests {
     }
 
     #[test]
-    fn a_sheet_draws_each_bar_on_its_sixteenths() {
-        let drawn = sheet(&song(&[]), 3..=4);
-        let grid = drawn.iter().skip_while(|line| *line != "GRID");
-        let grid: Vec<&String> = grid.skip(1 + LEGEND.lines().count()).collect();
+    fn a_sheet_prints_each_bar_on_its_sixteenths() {
+        let lines = sheet(&song(&[]), 3..=4);
+        let grid = lines.iter().skip_while(|line| *line != "GRID");
+        let grid: Vec<&String> = grid.skip(1).collect();
         assert_eq!(
             grid,
             [
+                "A bar's chords stand beside its number, each after the sixteenth it starts on, and \
+                 in the pad's row the notes it holds through each, | dividing the chords.",
+                "In the rows under it a column is a sixteenth, | divides the beats. A note's name \
+                 stands where it starts, with its strength from :1 (softest) to :5 (hardest); / \
+                 joins notes struck together.",
+                "- is a note still held, . is silence. A part with no row is silent for that bar. K \
+                 kick, S snare, x hat, o open hat.",
                 "",
                 "bar 3   0 F#m | 8 Dmaj7",
                 "  pad    C#3/F#3/A3 | D3/F#3/A3/C#4",

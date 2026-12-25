@@ -142,7 +142,7 @@ mod tests {
     fn a_pianos_right_hand_fills_its_share() {
         for share in [1.0, 0.0] {
             for seed in 0..8 {
-                let (notes, spans, beat_s) = part(Spread::between(share, share), seed);
+                let (notes, spans, beat_s) = part(Spread::only(share), seed);
                 for Span { steps, .. } in &spans {
                     let off_beat = steps.len() - steps.len() / STEPS_PER_BEAT;
                     let off = (struck_in(&notes, steps, beat_s).iter())
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn no_two_keys_a_piano_holds_sound_muddy() {
         for seed in 0..64 {
-            let (notes, _, _) = part(Spread::between(1.0, 1.0), seed);
+            let (notes, _, _) = part(Spread::only(1.0), seed);
             for (i, a) in notes.iter().enumerate() {
                 for b in &notes[i + 1..] {
                     let together = a.at < b.at + b.dur && b.at < a.at + a.dur;
