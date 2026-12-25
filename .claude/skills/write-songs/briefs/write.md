@@ -11,7 +11,7 @@ You can't hear it. So write what you can hear in your head, sing each line slowl
 - "像乱按", keys pressed at random: notes that fit the chord but belong to no idea.
 - Parts that sound like different pieces played at once.
 - One note that sticks out of everything round it.
-- "平", flat: nothing is said, nothing grows, nothing comes to rest. "歌曲不是基本会有起承转合？" A song says its tune, carries it on, goes somewhere and comes home.
+- "平", flat: nothing is said, nothing grows, nothing comes to rest. "歌曲不是基本会有起承转合？", doesn't a song as a rule open, carry on, turn and close? So a song says its tune, carries it on, goes somewhere and comes home.
 
 ## The song
 

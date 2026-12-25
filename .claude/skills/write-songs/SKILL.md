@@ -77,7 +77,9 @@ The file goes to `src/songs` and its name into the list. `just test` reads every
 
 A new song changes what the engine plays, so the pull request also waits for the judge's verdict (`AGENTS.md`, "Changing the sound"), which only the owner's Mac gives.
 
-Songs go in a pull request with nothing else in it. One that needs a new voice or another level waits for that change's own.
+Songs go in a pull request with nothing else in it, but for a number `just test` fails on once they are in. A few of the engine's numbers are read off a style's median song, which new songs move. `lofi_measure --pins`, run as DESK is, prints them as they read now: set the one the failing test names, run `just test` again, and say in the body what moved. It goes in with the songs: it can't be read before them, and without it main fails.
+
+A song that needs a new voice, or that sounds right only at another level, waits for that change's own.
 
 ## What needs the owner's Mac
 
