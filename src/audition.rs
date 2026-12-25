@@ -7,7 +7,7 @@ use std::ops::Range;
 
 mod loudness;
 
-pub use loudness::{channels, fold, gated_lufs, mono_lufs};
+pub use loudness::{channels, fold, frames_lufs, gated_lufs, mono_lufs};
 #[cfg(test)]
 pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
@@ -215,8 +215,7 @@ fn read_each<T: Send>(runs: &[Run], read: impl Fn(&Run) -> T + Sync) -> Vec<T> {
 /// The gated loudness of `run`'s first song under `controls`, in LUFS: whole,
 /// since an opening is as quiet as its writer left it.
 fn song_lufs(run: &Run, controls: Controls) -> f64 {
-    let [left, right] = channels(&song(run.clone(), 0, controls, &[]));
-    gated_lufs(&[&left, &right], SAMPLE_RATE)
+    frames_lufs(&song(run.clone(), 0, controls, &[]))
 }
 
 /// How loud the median song of the style `controls` play is under them, in
@@ -526,8 +525,7 @@ mod tests {
     /// can't hear: its takes are all turned to one loudness.
     #[test]
     fn songs_play_every_room_near_its_loudness() {
-        // spread over the library: a song's distance from its style's median is
-        // much the same in every room, so a few tell a room that moved
+        // spread over the library, and few, since each is played whole
         const SONGS: usize = 4;
         // the "±1.0 LU" a programme may stand off its target (EBU R 128 h,
         // <https://tech.ebu.ch/docs/r/r128.pdf>), once for a style's level and
@@ -539,14 +537,13 @@ mod tests {
             for intensity in TIER_INTENSITIES {
                 let room = style_controls.with_intensity(intensity);
                 let runs = library(room);
-                let every = runs.len().div_ceil(SONGS);
-                let songs: Vec<Run> = runs.into_iter().step_by(every).collect();
-                let read = read_each(&songs, |run| song_lufs(run, room));
+                let songs: [usize; SONGS] = std::array::from_fn(|i| i * runs.len() / SONGS);
+                let played = songs.map(|song| runs[song].clone());
+                let read = read_each(&played, |run| song_lufs(run, room));
                 off.extend(
-                    (read.into_iter().enumerate())
+                    (songs.into_iter().zip(read))
                         .filter(|(_, lufs)| (lufs - ROOM_LUFS).abs() > MOST_OFF_LU)
-                        .map(|(i, lufs)| {
-                            let song = i * every;
+                        .map(|(song, lufs)| {
                             format!("{style}'s song {song} at intensity {intensity}: {lufs:.2}")
                         }),
                 );

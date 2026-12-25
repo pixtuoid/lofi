@@ -62,6 +62,12 @@ pub fn mono_lufs(mono: &[f32]) -> f64 {
     gated_lufs(&[mono, mono])
 }
 
+/// Stereo `frames`' gated loudness.
+pub fn frames_lufs(frames: &[Frame]) -> f64 {
+    let [left, right] = channels(frames);
+    gated_lufs(&[&left, &right])
+}
+
 /// Stereo `frames` as the one mono a spectrum and the judge read:
 /// (L + R) / 2, as `hearing.py`'s `mono` folds a take, so a centred frame
 /// reads its left channel exactly.

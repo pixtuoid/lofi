@@ -237,12 +237,14 @@ fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
             }
             song.extend_from_slice(&buf[..n]);
         }
-        songs.push(lufs(&song));
+        songs.push(audition::frames_lufs(&song));
     }
     let played = music.position() as f64 / f64::from(SAMPLE_RATE);
     let rtf = took / played;
     let offs: Vec<f64> = (songs.iter().enumerate())
-        .map(|(k, &run)| (run - lufs(&audition::song(seed, k as u64, controls, &[]))).abs())
+        .map(|(k, &run)| {
+            (run - audition::frames_lufs(&audition::song(seed, k as u64, controls, &[]))).abs()
+        })
         .collect();
     let worst = worst(&offs);
     say(&format!(
@@ -258,12 +260,6 @@ fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
 /// the gate fails on, and the room's line would print a passing figure.
 fn worst(offs: &[f64]) -> f64 {
     (offs.iter().copied()).fold(0.0, |a, b| if b.is_nan() || b > a { b } else { a })
-}
-
-/// `frames`' gated loudness, in LUFS.
-fn lufs(frames: &[Frame]) -> f64 {
-    let [left, right] = audition::channels(frames);
-    audition::gated_lufs(&[&left, &right])
 }
 
 /// What the host lends the bench: std's clock and stdout natively.

@@ -32,7 +32,8 @@ fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
         Lane::Pad => sound.pad.tier_gains,
         // melody is one of a lofi track's layers (Fields-Meyer 2025, p.115);
         // that it plays at every tier, and how loud, is opinion, but for more
-        // at Busy than at Moderate: "busy adds" (docs/phase0-ratification.md)
+        // at Busy than at Moderate, beside the others: "busy adds"
+        // (docs/phase0-ratification.md)
         Lane::Sparkle => [0.70, 0.50, 0.55],
         // at Empty too, as the playlists' tracks play keys where no kit does
         // (LOFI-BIBLE.md R11), and softest there, so it still rises with the
@@ -41,8 +42,9 @@ fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
         Lane::Drums => [0.0, 0.65, 0.80],
         // the gains each style's `pop_peak_db` is set at
         Lane::Texture => [0.78, 0.84, 0.78],
-        // never 0, and rising where the pad's falls: the lane must hold up
-        // once the drums and pixtuoid's typing enter and the comp gets louder
+        // never 0, and rising beside the others where the pad's falls: the lane
+        // must hold up once the drums and pixtuoid's typing enter and the comp
+        // comes forward
         Lane::Bass => [0.60, 0.70, 0.75],
     };
     std::array::from_fn(|room| gains[room] * gain_of_db(sound.level_db[room]) as f32)

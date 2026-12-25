@@ -42,7 +42,7 @@ pub(crate) struct PadTone {
     pub(crate) swell_hz: f32,
     pub(crate) swell_depth: f32,
     pub(crate) gains: Gains,
-    /// Its gain in the mix at each of
+    /// Its gain, ahead of the style's `level_db`, at each of
     /// [`TIER_INTENSITIES`](crate::stream::master::TIER_INTENSITIES): the bed
     /// of an empty room, and under the beat in the others.
     pub(crate) tier_gains: [f32; 3],

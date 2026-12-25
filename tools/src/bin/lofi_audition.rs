@@ -277,7 +277,7 @@ mod tests {
     use clap::ValueEnum as _;
     use hound::WavReader;
     use pixtuoid_lofi::Controls;
-    use pixtuoid_lofi::audition::STYLES;
+    use pixtuoid_lofi::audition::{STYLES, frames_lufs};
     use pixtuoid_lofi_tools::batch::{Sweep, spelled};
 
     use super::*;
@@ -390,10 +390,6 @@ mod tests {
     /// the batch: a refused take would leave the judge nothing to score.
     #[test]
     fn a_take_levels_to_its_target_or_to_full_scale() {
-        let lufs = |take: &[Frame]| {
-            let [left, right] = channels(take);
-            gated_lufs(&[&left, &right])
-        };
         let peak = |take: &[Frame]| take.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
         let second = usize::try_from(SAMPLE_RATE).expect("a rate fits");
         let tone: Vec<Frame> = (0..4 * second)
@@ -401,16 +397,16 @@ mod tests {
             .collect();
         let (reached, short_db) = levelled(tone.clone(), TARGET_LUFS);
         assert!(
-            (lufs(&reached) - TARGET_LUFS).abs() < 0.1,
+            (frames_lufs(&reached) - TARGET_LUFS).abs() < 0.1,
             "{}",
-            lufs(&reached)
+            frames_lufs(&reached)
         );
         assert_eq!(short_db, None);
         let mut spiked = tone;
         spiked[second] = [0.5; 2];
         let (held, short_db) = levelled(spiked, TARGET_LUFS);
         assert!((0.999..=1.001).contains(&peak(&held)), "{}", peak(&held));
-        let short = TARGET_LUFS - lufs(&held);
+        let short = TARGET_LUFS - frames_lufs(&held);
         assert!(
             short > 1.0 && short_db.is_some_and(|db| (short - db).abs() < 0.1),
             "{short} dB short, said to be {short_db:?}"
@@ -429,8 +425,7 @@ mod tests {
         let written: Vec<Frame> = (rendered(&["--style", "sleep", "--start", "1"]).iter())
             .map(|frame| frame.map(|x| f32::from(pcm(x)) / f32::from(i16::MAX)))
             .collect();
-        let [left, right] = channels(&written);
-        let lufs = gated_lufs(&[&left, &right]);
+        let lufs = frames_lufs(&written);
         assert!((lufs - TARGET_LUFS).abs() <= 0.1, "{lufs:.3} LUFS");
     }
 
@@ -544,8 +539,7 @@ mod tests {
             // a written song may leave a lane out
             for (lane, stem) in lanes.filter(|(_, stem)| stem.iter().any(|&x| x != 0.0)) {
                 let target = solo_target_lufs(lane);
-                let [left, right] = channels(&levelled(batch::solo(stem), target).0);
-                let lufs = gated_lufs(&[&left, &right]);
+                let lufs = frames_lufs(&levelled(batch::solo(stem), target).0);
                 assert!(
                     (lufs - target).abs() <= 0.1,
                     "{style} {lane:?}: {lufs:.3} LUFS, for {target}"

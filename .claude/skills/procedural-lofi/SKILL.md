@@ -190,7 +190,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the bass's register and velocity, and the line sleep's plays | `compose::bass`' consts; the line's chances: `style.rs`'s `BassChances` |
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
-| each lane's gain by intensity, mix level | `stream::master`: `tier_gains`, a style's pad's in `style.rs`; `Performance::MASTER_GAIN` |
+| each lane's gain beside the others by intensity | `stream::master`: `tier_gains`, a style's pad's in `style.rs` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; a part's numbers: `style.rs` |
 | what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style draws, in `style.rs` and `compose::drums`; its B section, which the desk doesn't check: LOFI-BIBLE R11 |

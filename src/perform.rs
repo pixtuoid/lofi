@@ -28,8 +28,9 @@ pub struct Controls {
     /// that starts below [`DUSK`](Self::DUSK) is a sleepy one, any other a
     /// hip-hop one.
     pub daylight: f32,
-    /// 0 = an empty room … 1 = a busy one: at 0 the drums are silent and the
-    /// rhythm of the chords is at its softest, and both get louder as it rises.
+    /// 0 = an empty room … 1 = a busy one, the music as loud in each: at 0 the
+    /// drums are silent and the rhythm of the chords is at its softest, and both
+    /// come forward in the mix as it rises.
     pub intensity: f32,
     /// 0 = dry … 1 = raining: the playing song grows darker and softer, its
     /// notes and its tempo kept. lofi plays no rain sound itself.
@@ -170,8 +171,7 @@ impl Performance {
     /// multiply by it a sound made at full level, its peak near 1. A sound set
     /// by ear against what [`render`](Self::render) gives needs no gain.
     // the level pixtuoid's office has played the lanes at
-    // (<https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mixer.rs#L63-L65>),
-    // which leaves the ceiling a rare backstop
+    // (<https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mixer.rs#L63-L65>)
     pub const MASTER_GAIN: f64 = 0.35;
 
     /// Starts at the first of `seed`'s songs.
@@ -378,8 +378,8 @@ mod tests {
 
     #[test]
     fn the_intensity_anchors_play_their_tiers_lane_for_lane() {
-        // `tier_gains`, each tier's lanes in `Lane::ALL` order: hiphop's pad
-        // sits further under its beat than sleep's
+        // each tier's gains ahead of the style's level, in `Lane::ALL` order:
+        // hiphop's pad sits further under its beat than sleep's
         let hiphop: [(f32, [f32; Lane::ALL.len()]); 3] = [
             (0.0, [0.75, 0.70, 0.40, 0.0, 0.78, 0.60]),
             (0.5, [0.225, 0.50, 0.60, 0.65, 0.84, 0.70]),
