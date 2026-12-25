@@ -12,7 +12,7 @@ None of them can hear it. What stands in for the ear is what went wrong before: 
 Where the rest is said, so that it isn't said here:
 
 - how a file is written: the first comment of `src/compose/song.rs`;
-- what breaks a rule, and the registers: `src/compose/desk.rs`, which `lofi_desk check` runs;
+- what breaks a rule, and the registers: `src/compose/desk.rs`, which `lofi_desk check` runs, and the style's record in `src/style.rs`, which gives it the bounds that are a style's own;
 - what the desk answers: `lofi_desk --help`;
 - how a change reaches main: `AGENTS.md`.
 

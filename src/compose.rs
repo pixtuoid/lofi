@@ -26,11 +26,11 @@ pub use bass::BASS_LOW;
 
 pub(crate) use arrange::{FormChances, Layer, LeadEntry};
 pub(crate) use bass::BassStyle;
-pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure};
+pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure, Looseness};
 pub(crate) use form::{Edge, PHRASE_BARS};
 pub use form::{Form, spans_a_form};
-pub(crate) use harmony::{Degree, HarmonyChances};
-use harmony::{Harmony, VOICING_FLOOR};
+use harmony::Harmony;
+pub(crate) use harmony::{Degree, HarmonyChances, VOICING_FLOOR};
 
 /// One lane of a song. A song forks each lane's noise in [`Lane::ALL`] order,
 /// so that order is part of the sound.
@@ -334,6 +334,13 @@ pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
     /// How a song's comps may be played, an entry an instrument.
     pub(crate) comp: &'static [CompStyle],
+    /// How long after the voice under it each voice of a comp's chord on the keys
+    /// is struck, in seconds.
+    pub(crate) roll: Spread,
+    /// The lowest note a writer gives its pad.
+    pub(crate) pad_lo: u8,
+    /// The highest note a writer gives its comps.
+    pub(crate) comp_hi: u8,
     /// The velocity of a comp's stroke off its chord's first 16th, over one on
     /// it.
     pub(crate) comp_answer_gain: f32,
@@ -349,8 +356,8 @@ pub(crate) struct Playing {
 }
 
 /// What a seed draws of a style's song before a note of it is chosen, but for its
-/// tempo and its kit, whose spreads [`Playing`] holds: a writer is given it as a
-/// draft.
+/// tempo, its kit and its hats' levels, whose spreads [`Playing`] holds: a writer is
+/// given it as a draft.
 pub(crate) struct SongChances {
     /// The instruments a seed's leads play, of those [`Playing`] has, each with
     /// its weight.

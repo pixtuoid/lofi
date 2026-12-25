@@ -46,7 +46,7 @@ pub(super) fn muddy(a: u8, b: u8) -> bool {
 /// The lowest a chord's root sits: as low as a minor third sounds clear.
 /// Every key folds into the octave above it, so a key moves no chord's
 /// register.
-pub(super) const VOICING_FLOOR: u8 = LOW_INTERVAL_LIMITS[MINOR_THIRD as usize];
+pub(crate) const VOICING_FLOOR: u8 = LOW_INTERVAL_LIMITS[MINOR_THIRD as usize];
 
 /// What a chord's symbol says after its root, and the notes it names
 /// (<https://en.wikipedia.org/wiki/Chord_notation>).
