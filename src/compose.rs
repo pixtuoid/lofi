@@ -389,8 +389,8 @@ pub(crate) struct CompStyle {
     pub(crate) instrument: Instrument,
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say, or none
-    /// where it rings until its pitch is struck again or its chord ends
-    /// ([`WrittenSong::ends`](song::WrittenSong::ends)).
+    /// where its chord holds it ([`Hold::Chord`](song::Hold::Chord)), unless its
+    /// pitch is struck again before.
     pub(crate) dur: Option<f32>,
 }
 
