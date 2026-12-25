@@ -1411,7 +1411,7 @@ bass 4-10 = 3
             assert_eq!(faults, lines.map(fault), "{to}");
         }
         // its bottom starts long before, and a note with a length of its own,
-        // written or its part's, isn't stopped
+        // written or its instrument's `dur`, isn't stopped
         for (from, to) in [
             ("| 1 A4", "| 1 C#3"),
             ("7: 0 C#3", "7: 0:1 C#3"),

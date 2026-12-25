@@ -36,7 +36,7 @@ pub(super) fn songs() -> impl Iterator<Item = (u64, Score, Harmony)> {
     })
 }
 
-/// What each of the sweep's seeds draws of each style's song.
+/// What each of the sweep's seeds draws of a song, in each style one draws in.
 pub(super) fn drawn() -> impl Iterator<Item = (&'static Style, u64, Drawn)> {
     drawn_styles().flat_map(|(style, chances)| {
         (0..SWEEP).map(move |seed| (style, seed, Drawn::of(chances, &style.playing, seed)))
