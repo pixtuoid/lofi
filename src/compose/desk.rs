@@ -45,8 +45,9 @@ const MOST_AT_ONCE: usize = 6;
 /// The voices the pad holds a chord with (opinion, the song writers').
 const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 
-/// The sixteenths a lead note may be held into a chord it stands a semitone
-/// over a tone of (opinion, the song writers').
+/// The sixteenths a lead note may be held into a chord it rubs on, as
+/// [`Chord::rubs`](super::harmony::Chord::rubs) says (opinion, the song
+/// writers').
 const MOST_RUBBED: usize = 2;
 
 /// The leans that move a part and not a stroke of it, once over half its strokes
@@ -255,8 +256,8 @@ impl WrittenSong {
         }
     }
 
-    /// Chords the pad holds with too few or too many voices, without the note
-    /// that says which chord it is, with a note of another or too low.
+    /// Chords the pad holds with too few or too many voices, without their
+    /// third or suspended fourth, with a note of another or too low.
     fn pad_misvoiced(&self, found: &mut Found) {
         for chord in self.chords.iter().filter(|chord| !chord.notes.is_empty()) {
             let (step, on) = (chord.steps.start, chord.steps.start % SIXTEENTHS_PER_BAR);
@@ -268,10 +269,10 @@ impl WrittenSong {
                     format!("voices in the pad's {symbol} on {on}: {voices}, not {few} to {many}");
                 found.add(step, what);
             }
-            let third = chord.name.third();
-            if !chord.notes.iter().any(|midi| midi % OCTAVE == third) {
-                let third = pitch_name(third, self.key.flats);
-                let what = format!("the pad's {symbol} on {on} is without its {third}");
+            let needed = chord.name.third_or_fourth();
+            if !chord.notes.iter().any(|midi| midi % OCTAVE == needed) {
+                let needed = pitch_name(needed, self.key.flats);
+                let what = format!("the pad's {symbol} on {on} is without its {needed}");
                 found.add(step, what);
             }
             for &midi in (chord.notes.iter()).filter(|&&midi| !chord.name.names(midi)) {
@@ -351,8 +352,9 @@ impl WrittenSong {
     }
 
     /// Notes a semitone apart, or that and whole octaves up to `WIDEST_CLASH`,
-    /// that sound together, but where their chord's symbol says so: a writer
-    /// means each or mends it.
+    /// that sound together: a writer means each or mends it. Left out are two
+    /// notes of the chord in one part, and a flat ninth the chord adds over its
+    /// root.
     pub fn clashes(&self) -> Vec<String> {
         let loud = self.in_sixteenths(CLASHES_FOR_S);
         let mut notes = self.heard();
@@ -369,7 +371,8 @@ impl WrittenSong {
             for second in notes[i + 1..].iter().take_while(sounding) {
                 let apart = first.midi.abs_diff(second.midi);
                 let start = second.steps.start;
-                if apart % OCTAVE != 1 || apart > WIDEST_CLASH || self.chord_names(first, second) {
+                if apart % OCTAVE != 1 || apart > WIDEST_CLASH || self.chord_excuses(first, second)
+                {
                     continue;
                 }
                 let together = first.steps.end.min(second.steps.end) - start;
@@ -392,10 +395,10 @@ impl WrittenSong {
         found.lines().collect()
     }
 
-    /// Whether the chord two notes a semitone apart sound over names the pair:
-    /// both of them, for one hand's chord, or the upper as what its symbol adds
-    /// to the lower, a flat ninth on its root.
-    fn chord_names(&self, first: &Heard, second: &Heard) -> bool {
+    /// Whether the chord two notes a semitone apart sound over makes them no
+    /// clash: it names both and one part strikes them, together or not, or it
+    /// adds the upper to the lower, a flat ninth over its root.
+    fn chord_excuses(&self, first: &Heard, second: &Heard) -> bool {
         let (low, high) = (first.midi.min(second.midi), first.midi.max(second.midi));
         (self.chord_at(second.steps.start)).is_some_and(|chord| {
             let of_it = |midi| chord.name.names(midi);
@@ -883,12 +886,14 @@ mod tests {
         assert_eq!(cut.faults(), [""; 0]);
     }
 
-    /// A lead's F5 held 3 sixteenths into bar 4 rubs on the tone a semitone
-    /// under it, and not on a ninth, which moves, nor where the symbol names it.
+    /// A lead's F5 held 3 sixteenths into bar 4 rubs on the note a semitone
+    /// under it, the major seventh under a root too, but not on a ninth, nor
+    /// where the chord adds the F.
     #[test]
-    fn a_note_its_chord_names_rubs_on_no_tone_but_a_major_seventh() {
+    fn a_lead_note_rubs_on_the_chord_note_a_semitone_under_it() {
         for (chord, rubs) in [
             ("E7 E3 G#3 D4", true),
+            ("E9 E3 G#3 D4", true),
             ("E7b9 E3 G#3 D4", false),
             ("Dm9 D3 F3 C4", false),
             ("Fmaj7 F3 A3 E4", true),
@@ -1043,10 +1048,8 @@ mod tests {
         );
     }
 
-    /// What a hand strikes of its chord is meant, and so is a flat ninth over
-    /// the root it is named on.
     #[test]
-    fn a_semitone_its_chord_names_is_no_clash() {
+    fn a_semitone_its_chord_excuses_is_no_clash() {
         let listed = |changes: &[(&str, &str)], pair: &str| {
             let found = song(changes).clashes();
             found.iter().any(|clash| clash.contains(pair))
@@ -1061,7 +1064,7 @@ mod tests {
         let named = ("0 E E3 G#3 B3", "0 E7b9 E3 G#3 D4");
         assert!(listed(&[struck], flat_ninth));
         assert!(!listed(&[struck, named], flat_ninth));
-        // the root over the major seventh is the clash its name warns of
+        // Dmaj7 names both, but two parts strike them
         let root = "the comp2's D4 on 8 clashes with the pad's C#4";
         assert!(listed(&[("12+ A3 C#4", "8 D4")], root));
     }

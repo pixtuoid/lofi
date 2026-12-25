@@ -261,8 +261,9 @@ mod tests {
                 assert_eq!((song.bpm, song.key.tonic_pc), (drawn.bpm, harmony.tonic_pc));
                 let home = |chord: &Chord| chord.root_pc == harmony.tonic_pc;
                 let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));
-                let minor = at_home
-                    .any(|span| span.chord.third() == (harmony.tonic_pc + MINOR_THIRD) % OCTAVE);
+                let minor = at_home.any(|span| {
+                    span.chord.third_or_fourth() == (harmony.tonic_pc + MINOR_THIRD) % OCTAVE
+                });
                 assert_eq!(song.key.to_string().ends_with("minor"), minor, "{seed}");
                 assert_eq!(song.lead_instrument, drawn.lead_instrument);
                 assert_eq!(

@@ -50,31 +50,37 @@ pub(super) fn muddy(a: u8, b: u8) -> bool {
 /// register.
 pub(super) const VOICING_FLOOR: u8 = LOW_INTERVAL_LIMITS[MINOR_THIRD as usize];
 
-/// What a chord's symbol says after its root: the notes it names, in semitones
-/// over the root (<https://en.wikipedia.org/wiki/Chord_notation>).
+/// What a chord's symbol says after its root, and the notes that names
+/// (<https://en.wikipedia.org/wiki/Chord_notation>).
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Quality {
-    symbol: &'static str,
-    /// Its root, the third or fourth that says it, its fifth and, where it has
-    /// one, its sixth or seventh.
-    tones: &'static [u8],
-    /// The ninth and the thirteenth it adds, from the octave over the root.
-    tensions: &'static [u8],
+    pub(super) suffix: &'static str,
+    /// In semitones over the root, lowest first: the root, the third or the
+    /// fourth in its place, the fifth and any sixth or seventh, then, past the
+    /// octave, the ninth and the thirteenth it adds.
+    notes: &'static [u8],
 }
 
-const fn quality(symbol: &'static str, tones: &'static [u8], tensions: &'static [u8]) -> Quality {
-    Quality {
-        symbol,
-        tones,
-        tensions,
-    }
-}
-
-static MAJOR: Quality = quality("", &[0, 4, 7], &[]);
-static MINOR: Quality = quality("m", &[0, 3, 7], &[]);
-static MAJ7: Quality = quality("maj7", &[0, 4, 7, 11], &[]);
-static M7: Quality = quality("m7", &[0, 3, 7, 10], &[]);
-static DOMINANT: Quality = quality("7", &[0, 4, 7, 10], &[]);
+static MAJOR: Quality = Quality {
+    suffix: "",
+    notes: &[0, 4, 7],
+};
+static MINOR: Quality = Quality {
+    suffix: "m",
+    notes: &[0, 3, 7],
+};
+static MAJ7: Quality = Quality {
+    suffix: "maj7",
+    notes: &[0, 4, 7, 11],
+};
+static MIN7: Quality = Quality {
+    suffix: "m7",
+    notes: &[0, 3, 7, 10],
+};
+static DOMINANT: Quality = Quality {
+    suffix: "7",
+    notes: &[0, 4, 7, 10],
+};
 
 /// Every quality a chord is written with: those the loops draw, then those a
 /// writer alone names.
@@ -83,21 +89,21 @@ static QUALITIES: [&Quality; 17] = [
     &MAJOR,
     &MINOR,
     &MAJ7,
-    &M7,
+    &MIN7,
     &DOMINANT,
-    &quality("mmaj7", &[0, 3, 7, 11], &[]),
-    &quality("6",     &[0, 4, 7, 9],  &[]),
-    &quality("m6",    &[0, 3, 7, 9],  &[]),
-    &quality("6/9",   &[0, 4, 7, 9],  &[14]),
-    &quality("maj9",  &[0, 4, 7, 11], &[14]),
-    &quality("m9",    &[0, 3, 7, 10], &[14]),
-    &quality("9",     &[0, 4, 7, 10], &[14]),
+    &Quality { suffix: "mmaj7", notes: &[0, 3, 7, 11] },
+    &Quality { suffix: "6",     notes: &[0, 4, 7, 9] },
+    &Quality { suffix: "m6",    notes: &[0, 3, 7, 9] },
+    &Quality { suffix: "6/9",   notes: &[0, 4, 7, 9, 14] },
+    &Quality { suffix: "maj9",  notes: &[0, 4, 7, 11, 14] },
+    &Quality { suffix: "m9",    notes: &[0, 3, 7, 10, 14] },
+    &Quality { suffix: "9",     notes: &[0, 4, 7, 10, 14] },
     // without the 11th a 13 implies, which clashes with the third (the page above)
-    &quality("13",    &[0, 4, 7, 10], &[14, 21]),
-    &quality("7b9",   &[0, 4, 7, 10], &[13]),
-    &quality("9sus4", &[0, 5, 7, 10], &[14]),
-    &quality("m7b5",  &[0, 3, 6, 10], &[]),
-    &quality("dim7",  &[0, 3, 6, 9],  &[]),
+    &Quality { suffix: "13",    notes: &[0, 4, 7, 10, 14, 21] },
+    &Quality { suffix: "7b9",   notes: &[0, 4, 7, 10, 13] },
+    &Quality { suffix: "9sus4", notes: &[0, 5, 7, 10, 14] },
+    &Quality { suffix: "m7b5",  notes: &[0, 3, 6, 10] },
+    &Quality { suffix: "dim7",  notes: &[0, 3, 6, 9] },
 ];
 
 /// A chord as its symbol names it, by its root's pitch class and its quality.
@@ -110,26 +116,16 @@ pub(super) struct Chord {
 impl Chord {
     /// The chord a symbol names by its root's pitch class and what it says
     /// after it, or none where that is no quality of [`QUALITIES`].
-    pub(super) fn named(root_pc: u8, symbol: &str) -> Option<Self> {
-        let quality = QUALITIES.into_iter().find(|q| q.symbol == symbol)?;
+    pub(super) fn named(root_pc: u8, suffix: &str) -> Option<Self> {
+        let quality = QUALITIES.into_iter().find(|q| q.suffix == suffix)?;
         Some(Self { root_pc, quality })
-    }
-
-    /// What its symbol says after its root.
-    pub(super) const fn quality(&self) -> &'static str {
-        self.quality.symbol
     }
 
     /// The chord in root position from [`VOICING_FLOOR`], lowest first
     /// (LOFI-BIBLE R8).
     pub(super) fn notes(&self) -> Vec<u8> {
         let root = in_octave_from(VOICING_FLOOR, self.root_pc);
-        let Quality {
-            tones, tensions, ..
-        } = self.quality;
-        (tones.iter().chain(*tensions))
-            .map(|interval| root + interval)
-            .collect()
+        self.quality.notes.iter().map(|over| root + over).collect()
     }
 
     /// Its notes' pitch classes, in [`notes`](Self::notes)' order.
@@ -137,10 +133,9 @@ impl Chord {
         self.notes().into_iter().map(|n| n % OCTAVE).collect()
     }
 
-    /// The pitch class that says which chord it is: its third's, or the
-    /// fourth's in its place.
-    pub(super) fn third(&self) -> u8 {
-        (self.root_pc + self.quality.tones[1]) % OCTAVE
+    /// The pitch class that says major, minor or suspended.
+    pub(super) fn third_or_fourth(&self) -> u8 {
+        (self.root_pc + self.quality.notes[1]) % OCTAVE
     }
 
     /// Whether `midi` is a note its symbol names.
@@ -151,16 +146,19 @@ impl Chord {
     /// Whether `midi` is a ninth or thirteenth its symbol adds.
     pub(super) fn adds(&self, midi: u8) -> bool {
         let over = self.over_root(midi);
-        self.quality.tensions.iter().any(|t| t % OCTAVE == over)
+        let mut added = self.quality.notes.iter().filter(|&&note| note > OCTAVE);
+        added.any(|note| note % OCTAVE == over)
     }
 
-    /// Whether `midi` stands a semitone over one of its tones, in any octave,
+    /// Whether `midi` stands a semitone over one of its notes, in any octave,
     /// and its symbol doesn't add it: an avoid note
-    /// (<https://en.wikipedia.org/wiki/Avoid_note>).
+    /// (<https://en.wikipedia.org/wiki/Avoid_note>). Nothing rubs on a ninth or
+    /// a thirteenth (opinion): what stands over a m9's and a 13's is their own
+    /// third and seventh.
     pub(super) fn rubs(&self, midi: u8) -> bool {
         let over = self.over_root(midi);
-        let mut tones = self.quality.tones.iter();
-        tones.any(|tone| (tone + 1) % OCTAVE == over) && !self.adds(midi)
+        let mut within = self.quality.notes.iter().filter(|&&note| note < OCTAVE);
+        within.any(|note| (note + 1) % OCTAVE == over) && !self.adds(midi)
     }
 
     fn over_root(&self, midi: u8) -> u8 {
@@ -201,7 +199,7 @@ impl Degree {
         let (three, seventh) = match self {
             Self::C | Self::F => (&MAJOR, &MAJ7),
             Self::G => (&MAJOR, &DOMINANT),
-            Self::Dm | Self::Em | Self::Am => (&MINOR, &M7),
+            Self::Dm | Self::Em | Self::Am => (&MINOR, &MIN7),
         };
         Chord {
             root_pc: self.root_pc(key),
@@ -210,7 +208,7 @@ impl Degree {
     }
 }
 
-/// Every chord a song can play: each degree in every key, a triad and with
+/// Every chord a seed can draw: each degree in every key, a triad and with
 /// its 7th.
 #[cfg(test)]
 pub(super) fn chords() -> impl Iterator<Item = Chord> {
@@ -516,19 +514,19 @@ mod tests {
     }
 
     #[test]
-    fn every_quality_has_a_symbol_of_its_own() {
+    fn every_quality_has_a_suffix_of_its_own() {
         for quality in QUALITIES {
             let chord = Chord {
                 root_pc: 0,
                 quality,
             };
-            assert_eq!(Chord::named(0, quality.symbol), Some(chord));
+            assert_eq!(Chord::named(0, quality.suffix), Some(chord));
         }
         assert_eq!(Chord::named(0, "dim"), None);
     }
 
-    /// A quality names each of its notes once, from its root up, so that its
-    /// second is what says the chord.
+    /// A quality names each of its notes once, from its root up:
+    /// [`Chord::third_or_fourth`] takes its second.
     #[test]
     fn a_qualitys_notes_climb_from_its_root() {
         for quality in QUALITIES {

@@ -915,7 +915,7 @@ pub(super) fn note_name(midi: u8, flats: bool) -> String {
 }
 
 pub(super) fn symbol(chord: harmony::Chord, flats: bool) -> String {
-    pitch_name(chord.root_pc, flats).to_owned() + chord.quality()
+    pitch_name(chord.root_pc, flats).to_owned() + chord.quality.suffix
 }
 
 /// What a header's `kit` line says, in hundredths of the voices' own.
@@ -1021,7 +1021,7 @@ fn chord(text: &str) -> Result<WrittenStroke, String> {
     let mut words = text.split_whitespace();
     let step = sixteenth(words.next().unwrap_or_default())?;
     let symbol = words.next().unwrap_or_default();
-    let name = pitch_class(symbol).and_then(|(pc, quality)| harmony::Chord::named(pc, quality));
+    let name = pitch_class(symbol).and_then(|(pc, suffix)| harmony::Chord::named(pc, suffix));
     Ok(WrittenStroke {
         step,
         name: Some(name.ok_or_else(|| format!("no such chord: {symbol}"))?),
@@ -1278,9 +1278,9 @@ bass 4-10 = 3
     #[test]
     fn a_bar_reads_as_written() {
         let song = read(SONG);
-        let chord = |steps, (pc, quality), notes: &[u8]| WrittenChord {
+        let chord = |steps, (pc, suffix), notes: &[u8]| WrittenChord {
             steps,
-            name: harmony::Chord::named(pc, quality).expect("a chord's name"),
+            name: harmony::Chord::named(pc, suffix).expect("a chord's name"),
             notes: notes.to_vec(),
         };
         assert_eq!(
