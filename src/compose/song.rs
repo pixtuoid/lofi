@@ -82,7 +82,7 @@ pub(super) struct WrittenStroke {
     pub(super) way: Option<Way>,
     /// How far over or under its part's middle strength, at most [`MOST_LEAN`].
     pub(super) lean: i8,
-    /// The 16ths it is held, or none where its part says.
+    /// The 16ths it is held, or none where its song doesn't say.
     pub(super) held: Option<usize>,
     /// Its notes, lowest first.
     pub(super) notes: Vec<u8>,
