@@ -51,7 +51,7 @@ const SPAN_HZ: [f64; 2] = [60.0, 10_000.0];
 /// count as much as one another (opinion).
 const LEVEL_DB: f64 = 2.0;
 const SHAPE_DB: f64 = 1.0;
-const BUSY_PCT: f64 = 20.0;
+const STRUCK_PCT: f64 = 20.0;
 
 /// How a stretch of a song sounds.
 struct Sound {
@@ -60,7 +60,7 @@ struct Sound {
     shape_db: [f64; BANDS],
     /// How much a band rises from one spectrum to the next, in the mean: what
     /// is struck in it.
-    busy_db: f64,
+    struck_db: f64,
 }
 
 impl Sound {
@@ -78,7 +78,7 @@ impl Sound {
         Self {
             level_db: db(means.iter().sum()),
             shape_db: shape_db.map(|band| band - middle),
-            busy_db: rises.sum::<f64>() / ((count - 1.0) * BANDS as f64),
+            struck_db: rises.sum::<f64>() / ((count - 1.0) * BANDS as f64),
         }
     }
 
@@ -88,7 +88,7 @@ impl Sound {
         Apart {
             level_db: self.level_db - other.level_db,
             shape_db: bands.map(|(a, b)| (a - b).abs()).sum::<f64>() / BANDS as f64,
-            busy_pct: 100.0 * (self.busy_db / other.busy_db - 1.0),
+            struck_pct: 100.0 * (self.struck_db / other.struck_db - 1.0),
         }
     }
 }
@@ -97,12 +97,14 @@ impl Sound {
 struct Apart {
     level_db: f64,
     shape_db: f64,
-    busy_pct: f64,
+    struck_pct: f64,
 }
 
 impl Apart {
     fn far(&self) -> f64 {
-        self.level_db.abs() / LEVEL_DB + self.shape_db / SHAPE_DB + self.busy_pct.abs() / BUSY_PCT
+        self.level_db.abs() / LEVEL_DB
+            + self.shape_db / SHAPE_DB
+            + self.struck_pct.abs() / STRUCK_PCT
     }
 }
 
@@ -188,7 +190,7 @@ impl fmt::Display for Contrast {
                 bars.end(),
                 apart.level_db,
                 apart.shape_db,
-                apart.busy_pct
+                apart.struck_pct
             )?;
         }
         // to the tenth it is printed to, so the verdict never contradicts it
@@ -297,7 +299,7 @@ mod tests {
         let sound = |level_db| Sound {
             level_db,
             shape_db: [0.0; BANDS],
-            busy_db: 1.0,
+            struck_db: 1.0,
         };
         // its own bars 1 dB apart, its section 3 and then 5 from the nearest
         let section = vec![(sound(-3.0), 9..=12), (sound(6.0), 13..=16)];
@@ -311,7 +313,7 @@ mod tests {
         let sound = |level_db| Sound {
             level_db,
             shape_db: [0.0; BANDS],
-            busy_db: 1.0,
+            struck_db: 1.0,
         };
         for (away, says) in [
             (HEARD - 0.04, "\nheard: 2.0 times"),
@@ -325,18 +327,18 @@ mod tests {
 
     #[test]
     fn each_way_two_stretches_differ_counts_by_its_own_measure() {
-        let far = |level_db, shape_db, busy_pct| {
+        let far = |level_db, shape_db, struck_pct| {
             Apart {
                 level_db,
                 shape_db,
-                busy_pct,
+                struck_pct,
             }
             .far()
         };
         assert_eq!(far(-LEVEL_DB, 0.0, 0.0), 1.0);
         assert_eq!(far(0.0, SHAPE_DB, 0.0), 1.0);
-        assert_eq!(far(0.0, 0.0, -BUSY_PCT), 1.0);
-        assert_eq!(far(LEVEL_DB, SHAPE_DB, BUSY_PCT), 3.0);
+        assert_eq!(far(0.0, 0.0, -STRUCK_PCT), 1.0);
+        assert_eq!(far(LEVEL_DB, SHAPE_DB, STRUCK_PCT), 3.0);
     }
 
     #[test]
@@ -361,7 +363,7 @@ mod tests {
             *x *= 1.0 - (i % eighth) as f32 / eighth as f32;
         }
         let struck = Sound::of(&struck).apart_from(&low);
-        assert!(struck.busy_pct > BUSY_PCT, "{}", struck.busy_pct);
+        assert!(struck.struck_pct > STRUCK_PCT, "{}", struck.struck_pct);
     }
 
     #[test]
