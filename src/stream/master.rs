@@ -122,12 +122,12 @@ const RELEASE_S: f64 = 0.1;
 /// over up to 2¹³ frames exact in an `f64`.
 const GAIN_BITS: i32 = 40;
 
-/// The master ceiling: a feedforward limiter with a lookahead, then a hard
-/// clamp. Each frame's needed gain is held as a moving minimum over the
-/// lookahead and the hold, released, then averaged over the lookahead, and the
-/// mix played that late: every gain the average takes was held at or under
-/// the need of the frame it scales, so the limiter alone holds the ceiling
-/// ([Luff]). Each stage is per frame, so no chunking moves it.
+/// The master ceiling: a feedforward limiter with a lookahead. Each frame's
+/// needed gain is held as a moving minimum over the lookahead and the hold,
+/// released, then averaged over the lookahead, and the mix played that late:
+/// every gain the average takes was held at or under the need of the frame it
+/// scales, so nothing passes the ceiling ([Luff]). Each stage is per frame, so
+/// no chunking moves it.
 ///
 /// [Luff]: https://signalsmith-audio.co.uk/writing/2022/limiter/
 pub(crate) struct Ceiling {
@@ -228,9 +228,10 @@ impl Ceiling {
         self.sum as f64 / (self.steps.len() as f64 * (1u64 << GAIN_BITS) as f64)
     }
 
-    /// `x` as a sample, clamped to the ceiling.
-    pub(crate) fn clamp(&self, x: f64) -> f32 {
-        (x as f32).clamp(-self.limit, self.limit)
+    /// Whether `y` plays within the ceiling, as a NaN doesn't.
+    #[cfg(test)]
+    pub(crate) fn holds(&self, y: f32) -> bool {
+        (-self.limit..=self.limit).contains(&y)
     }
 }
 
@@ -267,8 +268,8 @@ mod tests {
             .collect()
     }
 
-    /// `buf`, centred, through a fresh ceiling's limiter, before its clamp:
-    /// one side of it, which plays as the other.
+    /// `buf`, centred, through a fresh ceiling: one side of it, which plays as
+    /// the other.
     fn limited(buf: &[f64]) -> (Vec<f64>, Ceiling) {
         let mut ceiling = Ceiling::new(SAMPLE_RATE);
         let mut out: Vec<[f64; 2]> = buf.iter().map(|&x| [x; 2]).collect();
@@ -280,11 +281,9 @@ mod tests {
         (out.iter().map(|&[l, _]| l).collect(), ceiling)
     }
 
-    /// How many of `buf`'s samples the clamp changes.
-    fn clamped(ceiling: &Ceiling, buf: &[f64]) -> usize {
-        buf.iter()
-            .filter(|&&x| ceiling.clamp(x) != x as f32)
-            .count()
+    /// How many of `buf`'s samples `ceiling` doesn't hold.
+    fn past(ceiling: &Ceiling, buf: &[f64]) -> usize {
+        buf.iter().filter(|&&x| !ceiling.holds(x as f32)).count()
     }
 
     /// The frames the limiter plays its input late by: where a tone from
@@ -341,11 +340,7 @@ mod tests {
         let mut input = vec![0.0; SAMPLE_RATE as usize / 2];
         input.extend(tone(2.0, 440.0, 1.0));
         let (out, ceiling) = limited(&input);
-        assert_eq!(
-            clamped(&ceiling, &out),
-            0,
-            "the clamp caught the limiter's misses"
-        );
+        assert_eq!(past(&ceiling, &out), 0);
         let peak = out.iter().fold(0.0f64, |p, v| p.max(v.abs()));
         assert!(
             peak > 0.99 * f64::from(ceiling.limit),
@@ -368,7 +363,7 @@ mod tests {
             worst < 1e-3 * f64::from(ceiling.limit),
             "the tone strays {worst} from itself at a steady gain"
         );
-        assert_eq!(clamped(&ceiling, &out), 0);
+        assert_eq!(past(&ceiling, &out), 0);
     }
 
     #[test]
@@ -395,7 +390,7 @@ mod tests {
         input.extend(tone(0.1, 440.0, 2.0));
         let (out, ceiling) = limited(&input);
         let late = delay(&out);
-        assert_eq!(clamped(&ceiling, &out), 0, "the overload played unlimited");
+        assert_eq!(past(&ceiling, &out), 0, "the overload played unlimited");
         // the last second, long after the overload's release
         let from = out.len() - SAMPLE_RATE as usize;
         let first_diff = (out[from..].iter().zip(&input[from - late..]))
