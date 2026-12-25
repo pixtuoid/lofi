@@ -11,7 +11,7 @@ use crate::compose::{
     HatFigure, Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PartSwing, Playing,
     SHAKEN_AS_HATS, SongChances, Spread, Swing,
 };
-use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
+use crate::synth::{ChordTone, DRIVE, Ducks, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
 /// records are `static`s, so a style is its record: "All references and raw
@@ -104,6 +104,36 @@ pub(crate) static ALL_SWING: Style = Style {
     },
     ..SLEEP
 };
+
+/// Hiphop's record but for how its lanes sound, which the tests of those play:
+/// its chords and lead dip one depth under a kick and its bass another, and the
+/// chords and lead play at one width, all three figures no style's.
+#[cfg(test)]
+pub(crate) static UNEVEN_LANES: Style = Style {
+    draft: None,
+    sound: Sound {
+        duck_db: Ducks {
+            melodic: 10.0,
+            bass: 15.0,
+        },
+        melodic_side_db: -2.0,
+        ..HIPHOP.sound
+    },
+    ..HIPHOP
+};
+
+/// How far the stems of hiphop's playlist dip (LOFI-BIBLE.md §2). That sleep's
+/// lanes dip as far is opinion.
+const DUCK_DB: Ducks = Ducks {
+    melodic: 6.0,
+    bass: 6.0,
+};
+
+/// Hiphop's piano and guitar stems' median, as the PR that set it measured them
+/// on Logic Pro's stem split, their width as much in the 30 ms after an onset as
+/// in the tail. Opinion: the pad and the lead, which the split gives no stem of
+/// their own, play as wide, and sleep's three as hiphop's.
+const MELODIC_SIDE_DB: f64 = -6.85;
 
 /// Hiphop's bass lane, which sleep's darkens.
 const BASS: Recipe = Recipe {
@@ -344,6 +374,8 @@ pub static HIPHOP: Style = Style {
                 out: 1.3303,
             },
         },
+        duck_db: DUCK_DB,
+        melodic_side_db: MELODIC_SIDE_DB,
         pop_peak_db: -41.5,
         level_db: [-0.4, 2.7, 1.7],
     },
@@ -498,6 +530,8 @@ pub static SLEEP: Style = Style {
                 out: 0.9123,
             },
         },
+        duck_db: DUCK_DB,
+        melodic_side_db: MELODIC_SIDE_DB,
         pop_peak_db: -53.5,
         level_db: [2.1, 4.2, 3.7],
     },

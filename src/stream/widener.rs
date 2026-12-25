@@ -20,13 +20,6 @@ use crate::compose::Lane;
 use crate::dsp::gain_of_db;
 use crate::dsp::onepole::OnePole;
 
-/// How far a melodic lane's side reads under its mid: the references'
-/// piano and guitar stems' median, as the PR that set it measured them on
-/// Logic Pro's stem split, their width as much in the 30 ms after an onset
-/// as in the tail. Opinion: the pad and the lead, which the split gives no
-/// stem of their own, play as wide.
-const MELODIC_SIDE_DB: f64 = -6.85;
-
 /// The gain of the kit's side, what a one-pole low-pass at [`KIT_SIDE_HZ`]
 /// leaves of its mid: fitted with that corner to the medians, octave by octave,
 /// of the hiphop and sleep playlists' drum stems (LOFI-BIBLE.md §4, Stereo),
@@ -65,15 +58,19 @@ const DIFFUSION: f64 = 0.5;
 /// delay being its length.
 #[derive(Debug)]
 pub(crate) struct Widener {
+    melodic_side_db: f64,
     kit: OnePole,
     lattices: [Allpass; 4],
 }
 
 impl Widener {
-    pub(crate) fn new(sr: u32) -> Self {
+    /// For a song of a style as wide as
+    /// [`melodic_side_db`](crate::synth::Sound::melodic_side_db).
+    pub(crate) fn new(melodic_side_db: f64, sr: u32) -> Self {
         let total: f64 = INPUT_DIFFUSERS.iter().sum();
         let frames = |len: f64| (len / total * MEAN_DELAY_S * f64::from(sr)).round() as usize;
         Self {
+            melodic_side_db,
             kit: OnePole::new(KIT_SIDE_HZ, sr),
             lattices: INPUT_DIFFUSERS.map(|len| Allpass::new(frames(len), 0.0)),
         }
@@ -83,7 +80,7 @@ impl Widener {
     /// lanes' sum, and nothing of the crackle, which plays centred.
     pub(crate) fn spread(&mut self, lane: Lane, buf: &[f64], spread: &mut [f64]) {
         let (side_db, mut highpass) = match lane {
-            Lane::Pad | Lane::Sparkle | Lane::Comp => (MELODIC_SIDE_DB, None),
+            Lane::Pad | Lane::Sparkle | Lane::Comp => (self.melodic_side_db, None),
             Lane::Drums => (KIT_SIDE_DB, Some(&mut self.kit)),
             Lane::Bass => (BASS_SIDE_DB, None),
             Lane::Texture => return,
@@ -115,12 +112,15 @@ mod tests {
     use crate::dsp::{SAMPLE_RATE, fft, power, twiddles};
     use crate::dsp::{assert_chunk_invariant, burst_then_silence};
 
+    /// A width no style plays, so a lane that takes another's shows.
+    const ASKED_SIDE_DB: f64 = -2.0;
+
     /// The widener's side to a unit impulse, over `frames`.
     fn impulse_response(frames: usize) -> Vec<f64> {
         let mut impulse = vec![0.0; frames];
         impulse[0] = 1.0;
         let mut side = vec![0.0; frames];
-        Widener::new(SAMPLE_RATE).process(&impulse, &mut side);
+        Widener::new(ASKED_SIDE_DB, SAMPLE_RATE).process(&impulse, &mut side);
         side
     }
 
@@ -153,13 +153,13 @@ mod tests {
     #[test]
     fn a_lane_spreads_its_mid_at_its_width() {
         for (lane, side_db) in [
-            (Lane::Pad, MELODIC_SIDE_DB),
-            (Lane::Sparkle, MELODIC_SIDE_DB),
-            (Lane::Comp, MELODIC_SIDE_DB),
+            (Lane::Pad, ASKED_SIDE_DB),
+            (Lane::Sparkle, ASKED_SIDE_DB),
+            (Lane::Comp, ASKED_SIDE_DB),
             (Lane::Bass, BASS_SIDE_DB),
         ] {
             let mut spread = [0.0; 2];
-            Widener::new(SAMPLE_RATE).spread(lane, &[1.0; 2], &mut spread);
+            Widener::new(ASKED_SIDE_DB, SAMPLE_RATE).spread(lane, &[1.0; 2], &mut spread);
             assert_eq!(spread, [gain_of_db(side_db); 2], "{lane:?}");
         }
     }
@@ -183,7 +183,7 @@ mod tests {
         for sr in [SAMPLE_RATE, 96_000] {
             let mut click = vec![0.0; sr as usize];
             click[0] = 1.0;
-            let side = kit_side(&mut Widener::new(sr), &click);
+            let side = kit_side(&mut Widener::new(ASKED_SIDE_DB, sr), &click);
             for (octave, lo, hi) in QUARTILES_DB {
                 // over the click's, which is 1 at every frequency
                 let db = 10.0 * power(&side, sr, octave).log10();
@@ -199,7 +199,7 @@ mod tests {
     fn the_widener_plays_the_same_however_it_is_chunked() {
         assert_chunk_invariant(
             1,
-            || Widener::new(SAMPLE_RATE),
+            || Widener::new(ASKED_SIDE_DB, SAMPLE_RATE),
             |widener, buf| {
                 let side = kit_side(widener, buf);
                 buf.copy_from_slice(&side);
@@ -209,7 +209,7 @@ mod tests {
 
     #[test]
     fn the_widener_rests_once_its_lanes_fall_silent() {
-        let mut widener = Widener::new(SAMPLE_RATE);
+        let mut widener = Widener::new(ASKED_SIDE_DB, SAMPLE_RATE);
         kit_side(&mut widener, &burst_then_silence(0));
         assert!(
             !widener.at_rest(),
