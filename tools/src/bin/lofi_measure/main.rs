@@ -16,7 +16,7 @@ use anyhow::{Context as _, ensure};
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, Parser};
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{self, Lane, Stems, channels, fold, gated_lufs, mono_lufs};
+use pixtuoid_lofi::audition::{self, Lane, Stems, fold, frames_lufs, mono_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 use pixtuoid_lofi_tools::spectrum::{Spectrum, Transform};
@@ -160,12 +160,6 @@ fn measure(batch: &Batch) {
     for line in lufs_sd_lines(&loudness) {
         println!("{line}");
     }
-}
-
-/// Frames' gated loudness, on their two channels.
-fn frames_lufs(frames: &[Frame]) -> f64 {
-    let [left, right] = channels(frames);
-    gated_lufs(&[&left, &right])
 }
 
 /// How much `lufs` vary: their sample standard deviation, in LU.
