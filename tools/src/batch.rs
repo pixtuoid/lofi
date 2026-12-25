@@ -69,11 +69,14 @@ pub enum Sweep {
 /// since a song's style latches at its first bar.
 const DUSK_SONGS: u64 = 2;
 
+/// The style a sweep of the room or of the rain holds still.
+const SWEPT_STYLE: &Style = &HIPHOP;
+
 impl Sweep {
     /// The style it asks for, or `None` where it leaves it to the time of day.
     fn style(self) -> Option<&'static Style> {
         match self {
-            Sweep::Intensity | Sweep::Rain => Some(&HIPHOP),
+            Sweep::Intensity | Sweep::Rain => Some(SWEPT_STYLE),
             Sweep::Dusk => None,
         }
     }
@@ -82,7 +85,7 @@ impl Sweep {
     /// in them.
     fn start(self) -> (String, Controls) {
         let (held, tier) = match self {
-            Sweep::Intensity => (HIPHOP.name().to_owned(), Tier::Empty),
+            Sweep::Intensity => (SWEPT_STYLE.name().to_owned(), Tier::Empty),
             Sweep::Dusk | Sweep::Rain => (spelled(Tier::Moderate), Tier::Moderate),
         };
         let day = Controls::default();
@@ -673,8 +676,12 @@ mod tests {
             }
         }
         for &style in Style::ALL {
-            for take in takes(&["--style", style.name()]) {
-                assert_eq!(take.score().style(), style);
+            let name = style.name();
+            // its songs come from their files, and a seed's from what the take asks
+            let written = takes(&["--style", name]);
+            let seeded = takes(&["--style", name, "--seeds", "1"]);
+            for take in written.iter().chain(&seeded) {
+                assert_eq!(take.score().style(), style, "{}", take.name());
             }
         }
         assert!(Batch::from_flags(&["--style", "day"]).is_err());
