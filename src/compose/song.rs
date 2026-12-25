@@ -343,11 +343,11 @@ impl WrittenSong {
 
         let kicks = self.hits.iter().filter(|hit| hit.drum == DrumKind::Kick);
         let kicks: BTreeSet<usize> = kicks.map(|kick| kick.step).collect();
-        // as `bass::onset` plays it
+        let bass = &self.style.playing.bass;
         let bass_late_s = |stroke: &WrittenStroke, _| {
-            let kick = kicks.contains(&stroke.step).then_some(DrumKind::Kick);
-            let swung = Spread::only(self.bass_swing().late_s(stroke.step, beat_s));
-            kick.map_or(swung, |kick| drum_late_s(kick, stroke.step)) + self.style.playing.bass_lag
+            let kick = kicks.contains(&stroke.step);
+            let kick_late_s = kick.then(|| drum_late_s(DrumKind::Kick, stroke.step));
+            bass.late_s(stroke.step, kick_late_s, self.touch.swing, beat_s)
         };
         for stroke in &self.bass {
             for &midi in &stroke.notes {

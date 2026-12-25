@@ -25,6 +25,7 @@ pub(crate) mod song;
 pub use bass::BASS_LOW;
 
 pub(crate) use arrange::{FormChances, Layer, LeadEntry};
+pub(crate) use bass::BassStyle;
 pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure};
 pub(crate) use form::{Edge, PHRASE_BARS};
 pub use form::{Form, spans_a_form};
@@ -333,14 +334,13 @@ pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
     /// How a song's comps may be played, an entry an instrument.
     pub(crate) comp: &'static [CompStyle],
+    /// The velocity of a comp's stroke off its chord's first 16th, over one on
+    /// it.
+    pub(crate) comp_answer_gain: f32,
     /// The swing the comps and the lead play in.
     pub(crate) hands_swing: PartSwing,
     pub(crate) drums: DrumStyle,
-    /// The swing of a bass note with no kick under it.
-    pub(crate) bass_swing: PartSwing,
-    /// How far behind its kick, or where its swing puts it, each of the bass's
-    /// notes lands, in seconds: about its tracks' median, its spread opinion.
-    pub(crate) bass_lag: Spread,
+    pub(crate) bass: BassStyle,
     /// How fast its songs go, in beats per minute: a seed draws one a song,
     /// rounded, and the desk holds a written song's to it, as it does its kit.
     pub(crate) bpm: Spread,
@@ -415,7 +415,7 @@ pub(crate) fn highest_hat_band() -> f32 {
 }
 
 /// A uniform draw from `base` up to `base + span`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Spread {
     pub(crate) base: f32,
     pub(crate) span: f32,
