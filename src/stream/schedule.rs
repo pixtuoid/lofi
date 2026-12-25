@@ -64,7 +64,7 @@ pub fn written_songs(controls: Controls) -> Option<Vec<(&'static str, Run)>> {
     let style = song_style(controls);
     let run = |file: &'static SongFile| (file.name, Run::Written(read_listed(file), 0));
     match style.songs {
-        Songs::Written => Some(written_in(style).into_iter().map(run).collect()),
+        Songs::Written { .. } => Some(written_in(style).into_iter().map(run).collect()),
         Songs::Composed(_) => None,
     }
 }
@@ -135,7 +135,7 @@ impl Queue {
         let style = song_style(controls);
         let (name, source) = match (&self.run, &style.songs) {
             (Run::Written(song, _), _) => (None, Source::Written(Arc::clone(song))),
-            (Run::Seed(_), Songs::Written) => {
+            (Run::Seed(_), Songs::Written { .. }) => {
                 let file = self.longest_unheard(style);
                 (Some(file.name), Source::Written(read_listed(file)))
             }
@@ -238,7 +238,7 @@ impl Source {
     fn form(&self, seed: u64) -> Form {
         match self {
             Self::Written(song) => song.form().clone(),
-            Self::Composed(style, _) => arrange(seed, &style.writing.form),
+            Self::Composed(_, composer) => arrange(seed, &composer.song.form),
         }
     }
 }
@@ -1375,7 +1375,8 @@ mod tests {
         for (controls, style) in [(day, &HIPHOP), (night, &SLEEP)] {
             assert_eq!(first(seed, controls).score().style, style);
         }
-        let composed = arrange(song_seed(seed, 0), &SLEEP.writing.form);
+        let chances = SLEEP.song_chances().expect("a seed draws sleep's songs");
+        let composed = arrange(song_seed(seed, 0), &chances.form);
         assert_eq!(first(seed, night).form(), composed);
         let written = first(seed, day);
         assert_eq!(
@@ -2985,9 +2986,9 @@ mod tests {
     /// [`test_score`]'s score in `style` on each instrument its lead and its comps
     /// can play, in as few scores as the more of the two has instruments.
     fn scores_on_every_instrument(style: &'static Style) -> Vec<Score> {
-        let leads = (style.playing.lead.instruments.iter()).map(|&(lead, _)| lead);
-        let comps = style.playing.every_comp().map(|part| part.instrument);
-        let scores = leads.len().max(comps.clone().count());
+        let leads = style.playing.lead.instruments.iter().copied();
+        let comps = style.playing.comp.iter().map(|comp| comp.instrument);
+        let scores = leads.len().max(comps.len());
         (leads.cycle().zip(comps.cycle()).take(scores))
             .map(|(lead_instrument, comp)| {
                 let mut score = Score {

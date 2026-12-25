@@ -28,11 +28,13 @@ pub struct Controls {
     /// that starts below [`DUSK`](Self::DUSK) is a sleepy one, any other a
     /// hip-hop one.
     pub daylight: f32,
-    /// 0 = an empty room … 1 = a busy one: at 0 the drums are silent and the
-    /// rhythm of the chords is at its softest, and both get louder as it rises.
+    /// 0 = an empty room … 1 = a busy one, the music about as loud in each while
+    /// it is dry: at 0 the drums are silent and the rhythm of the chords is at
+    /// its softest, and both come forward in the mix as it rises.
     pub intensity: f32,
-    /// 0 = dry … 1 = raining: the playing song grows darker and softer, its
-    /// notes and its tempo kept. lofi plays no rain sound itself.
+    /// 0 = dry … 1 = raining: the playing song grows darker, its melody and its
+    /// drums softer, its notes and its tempo kept. lofi plays no rain sound
+    /// itself.
     pub rain: f32,
 }
 
@@ -170,8 +172,7 @@ impl Performance {
     /// multiply by it a sound made at full level, its peak near 1. A sound set
     /// by ear against what [`render`](Self::render) gives needs no gain.
     // the level pixtuoid's office has played the lanes at
-    // (<https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mixer.rs#L63-L65>),
-    // which leaves the ceiling a rare backstop
+    // (<https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mixer.rs#L63-L65>)
     pub const MASTER_GAIN: f64 = 0.35;
 
     /// Starts at the first of `seed`'s songs.
@@ -284,7 +285,7 @@ mod tests {
     use crate::audition;
     use crate::compose::song::tests::{SONG, read, song};
     use crate::compose::{ANTICIPATION_S, Edge, Form, Lane};
-    use crate::dsp::NoiseStream;
+    use crate::dsp::{NoiseStream, gain_of_db};
     use crate::stream::master::lane_gain;
     use crate::stream::schedule::{Pick, Run, bars_and_len, controls_of, first, picks};
     use crate::style::{HIPHOP, SLEEP, Style};
@@ -367,8 +368,8 @@ mod tests {
 
     #[test]
     fn the_intensity_anchors_play_their_tiers_lane_for_lane() {
-        // `tier_gains`, each tier's lanes in `Lane::ALL` order: hiphop's pad
-        // sits further under its beat than sleep's
+        // each tier's gains ahead of the style's level, in `Lane::ALL` order:
+        // hiphop's pad sits further under its beat than sleep's
         let hiphop: [(f32, [f32; Lane::ALL.len()]); 3] = [
             (0.0, [0.75, 0.70, 0.40, 0.0, 0.78, 0.60]),
             (0.5, [0.225, 0.50, 0.60, 0.65, 0.84, 0.70]),
@@ -382,17 +383,21 @@ mod tests {
         // each run's first phrase strikes every lane, before any song but the
         // first plays
         let written = Run::Written(Arc::new(read(SONG)), 2);
-        assert_plays_its_tiers(&written, &HIPHOP, hiphop);
-        assert_plays_its_tiers(&Run::Seed(2), &SLEEP, sleep);
+        for (run, style, tiers) in [(written, &HIPHOP, hiphop), (Run::Seed(2), &SLEEP, sleep)] {
+            assert_plays_its_tiers(&run, style, tiers);
+        }
     }
 
     /// Asserts that `run`'s first song, a `style` one, plays each lane at its gain
-    /// in `tiers` at each intensity there, and that [`lane_gain`] is midway
-    /// between two neighbours' at their midpoint.
+    /// in `tiers`, raised by the style's level, at each intensity there, and that
+    /// at the midpoint of two neighbours [`lane_gain`] raises the gains midway
+    /// between theirs by one level for every lane.
     fn assert_plays_its_tiers(run: &Run, style: &Style, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
         let controls = controls_of(style);
         let frames = phrase_frames(&first(run.clone(), controls));
-        for (intensity, gains) in tiers {
+        let levels = style.sound.level_db.map(|db| gain_of_db(db) as f32);
+        for ((intensity, gains), level) in tiers.into_iter().zip(levels) {
+            let gains = gains.map(|gain| gain * level);
             let c = controls.with_intensity(intensity);
             assert_eq!(
                 Lane::ALL.map(|lane| lane_gain(&style.sound, lane, intensity)),
@@ -424,12 +429,14 @@ mod tests {
             });
             assert_eq!(first_diff, None, "{c:?}: lanes off their gains");
         }
-        for ((below, low), (above, high)) in tiers.iter().zip(&tiers[1..]) {
-            let between = f32::midpoint(*below, *above);
+        for room in 1..tiers.len() {
+            let [(below, low), (above, high)] = [tiers[room - 1], tiers[room]];
+            let between = f32::midpoint(below, above);
+            let level = f32::midpoint(levels[room - 1], levels[room]);
             assert_eq!(
                 Lane::ALL.map(|lane| lane_gain(&style.sound, lane, between)),
-                std::array::from_fn(|i| f32::midpoint(low[i], high[i])),
-                "intensity {between} isn't halfway between its anchors' gains"
+                std::array::from_fn(|i| f32::midpoint(low[i], high[i]) * level),
+                "intensity {between} isn't its anchors' gains, halfway, at one level"
             );
         }
     }

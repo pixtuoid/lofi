@@ -1432,14 +1432,14 @@ mod tests {
                 (Lane::Bass, None, song.clone()),
                 (Lane::Drums, None, kick),
             ];
-            for &(lead_instrument, _) in style.playing.lead.instruments {
+            for &lead_instrument in style.playing.lead.instruments {
                 let score = Score {
                     lead_instrument,
                     ..song.clone()
                 };
                 strikes.push((Lane::Sparkle, Some(lead_instrument), score));
             }
-            for instrument in style.playing.every_comp().map(|part| part.instrument) {
+            for instrument in style.playing.comp.iter().map(|comp| comp.instrument) {
                 let mut score = song.clone();
                 score.comps[Chair::First as usize] = Comp {
                     instrument,

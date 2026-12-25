@@ -36,11 +36,11 @@ pub(crate) mod song;
 
 pub use bass::BASS_LOW;
 pub(crate) use bass::BassChances;
-pub(crate) use drums::{DrumPart, GrooveChances, HatFigure};
-pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
+pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure};
+pub(crate) use form::{Edge, FormChances, Layer, LeadEntry, PHRASE_BARS, arrange};
 pub use form::{Form, spans_a_form};
 use harmony::{Chord, FIFTH, Harmony, MAJOR_THIRD, Span, VOICING_FLOOR};
-pub(crate) use harmony::{Degree, HarmonyStyle};
+pub(crate) use harmony::{Degree, HarmonyChances};
 
 /// One lane of a song. A song forks each lane's noise in [`Lane::ALL`] order,
 /// so that order is part of the sound; its form names which of their layers
@@ -322,14 +322,14 @@ impl Score {
     /// Display names of the instruments a lead of this score's style can play.
     pub fn playable_leads(&self) -> Vec<&'static str> {
         (self.style.playing.lead.instruments.iter())
-            .map(|&(instrument, _)| instrument.name())
+            .map(|instrument| instrument.name())
             .collect()
     }
 
     /// Display names of the instruments a comp of this score's style can play.
     pub fn playable_comps(&self) -> Vec<&'static str> {
-        (self.style.playing.every_comp())
-            .map(|part| part.instrument.name())
+        (self.style.playing.comp.iter())
+            .map(|comp| comp.instrument.name())
             .collect()
     }
 
@@ -364,38 +364,44 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
 /// How a style's band plays its songs, whoever wrote their notes.
 pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
-    /// The parts a seed draws a song's comps from, each with its weight.
-    pub(crate) comp: &'static [(CompPart, u32)],
-    /// The parts only a song's writer picks.
-    pub(crate) written_comp: &'static [CompPart],
+    /// How a song's comps may be played, an entry an instrument.
+    pub(crate) comp: &'static [CompStyle],
     /// The swing the comps play in, and a written song's lead.
     pub(crate) hands_swing: PartSwing,
-    pub(crate) drums: DrumPart,
+    pub(crate) drums: DrumStyle,
     /// The swing of a bass note with no kick under it.
     pub(crate) bass_swing: PartSwing,
     /// How far behind its kick, or where its swing puts it, each of the bass's
     /// notes lands, in seconds: about its tracks' median, its spread opinion.
     pub(crate) bass_lag: Spread,
+    /// How fast its songs go, in beats per minute: a seed draws one a song,
+    /// rounded, and the desk holds a written song's to it, as it does its kit.
+    pub(crate) bpm: Spread,
+    /// The kits its songs play on, drawn or written.
+    pub(crate) kit: Kit<Spread>,
 }
 
 /// What a seed draws of a style's song before a note of it is chosen, but for its
-/// instruments, whose weights stand beside them in [`Playing`]: a writer is given
-/// it as a draft, and the desk holds a written song's tempo and kit to it.
-#[derive(Clone, Copy)]
-pub(crate) struct Writing {
-    pub(crate) harmony: HarmonyStyle,
-    /// A song's tempo, in beats per minute, drawn once a song and rounded.
-    pub(crate) bpm: Spread,
+/// tempo and its kit, whose spreads [`Playing`] holds: a writer is given it as a
+/// draft.
+#[derive(Debug)]
+pub(crate) struct SongChances {
+    /// The instruments a seed's leads play, of those [`Playing`] has, each with
+    /// its weight.
+    pub(crate) lead_instruments: &'static [(Instrument, u32)],
+    /// Those its comps play, the same way.
+    pub(crate) comp_instruments: &'static [(Instrument, u32)],
+    pub(crate) harmony: HarmonyChances,
     pub(crate) drums: GrooveChances,
-    /// The spread a kit is drawn over.
-    pub(crate) kit: Kit<Spread>,
-    pub(crate) form: FormStyle,
+    pub(crate) form: FormChances,
 }
 
 impl Playing {
-    /// Every part a comp of the style can play, drawn or picked.
-    pub(crate) fn every_comp(&self) -> impl Iterator<Item = CompPart> + Clone {
-        (self.comp.iter().map(|&(part, _)| part)).chain(self.written_comp.iter().copied())
+    /// How a comp plays `instrument`.
+    fn comp_on(&self, instrument: Instrument) -> CompStyle {
+        let mut comps = self.comp.iter().copied();
+        (comps.find(|comp| comp.instrument == instrument))
+            .expect("a seed draws what the band plays")
     }
 }
 
@@ -407,14 +413,13 @@ pub(crate) struct LeadStyle {
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say.
     pub(crate) dur: f32,
-    /// The instruments a song's lead may play on, each with its weight in a
-    /// seed's draw.
-    pub(crate) instruments: &'static [(Instrument, u32)],
+    /// The instruments a song's lead may play.
+    pub(crate) instruments: &'static [Instrument],
 }
 
-/// A comp's part: the instrument it plays on, and how it is struck there.
+/// How a style plays a comp: the instrument, and how it is struck there.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct CompPart {
+pub(crate) struct CompStyle {
     pub(crate) instrument: Instrument,
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say, or none
@@ -422,9 +427,9 @@ pub(crate) struct CompPart {
     pub(crate) dur: Option<f32>,
 }
 
-impl CompPart {
-    /// Holds each of a chord's `notes`, in the order struck, as long as the part
-    /// does, the chord ending at `end`.
+impl CompStyle {
+    /// Holds each of a chord's `notes`, in the order struck, as long as `dur`
+    /// says, the chord ending at `end`.
     fn hold(self, notes: &mut [Note], end: f32) {
         hold_until_restruck(notes, end);
         for note in notes {
@@ -433,9 +438,10 @@ impl CompPart {
     }
 }
 
-/// The chances a style's songs' notes are composed by, from a seed.
+/// The chances a style's songs are composed by, from a seed.
 #[derive(Debug)]
 pub(crate) struct Composer {
+    pub(crate) song: SongChances,
     pub(crate) lead: LeadChances,
     /// The chance each eighth strikes one of its chord's tones on the comp: one,
     /// since the sleepy register must not thicken.
@@ -455,14 +461,14 @@ pub(crate) struct LeadChances {
 /// The most any song has of what `said` reads off a written one, or `drawn` off
 /// the spread its style's are drawn over.
 #[cfg(test)]
-fn most(said: fn(&song::WrittenSong) -> f32, drawn: fn(&Writing) -> Spread) -> f32 {
+fn most(said: fn(&song::WrittenSong) -> f32, drawn: fn(&Playing) -> Spread) -> f32 {
     use super::style::{STYLES, Songs};
     let of = |style: &'static Style| match style.songs {
-        Songs::Written => (super::songs::written_in(style).into_iter())
+        Songs::Written { .. } => (super::songs::written_in(style).into_iter())
             .map(|file| song::WrittenSong::read(file.text).expect("a song reads"))
             .map(|song| said(&song))
             .fold(0.0, f32::max),
-        Songs::Composed(_) => drawn(&style.writing).hi(),
+        Songs::Composed(_) => drawn(&style.playing).hi(),
     };
     STYLES.into_iter().map(of).fold(0.0, f32::max)
 }
@@ -470,13 +476,13 @@ fn most(said: fn(&song::WrittenSong) -> f32, drawn: fn(&Writing) -> Spread) -> f
 /// The fastest any song plays, in beats per minute.
 #[cfg(test)]
 pub(crate) fn fastest_bpm() -> f32 {
-    most(|song| song.bpm, |writing| writing.bpm)
+    most(|song| song.bpm, |playing| playing.bpm)
 }
 
 /// The highest any song's kit raises the hats' band.
 #[cfg(test)]
 pub(crate) fn highest_hat_band() -> f32 {
-    most(|song| song.kit.hat_band, |writing| writing.kit.hat_band)
+    most(|song| song.kit.hat_band, |playing| playing.kit.hat_band)
 }
 
 /// A uniform draw from `base` up to `base + span`.
@@ -529,7 +535,7 @@ impl std::ops::Add for Spread {
 
 /// A song's own kit, as multiples of the drum voices' own falls and noise
 /// bands: how long each piece takes to fall, and where its noise's band sits.
-/// A seed draws each from its style's [`Spread`]; a written song's file gives it.
+/// A style's record holds a [`Spread`] of each.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Kit<T = f32> {
     pub(crate) kick_fall: T,
@@ -597,7 +603,7 @@ pub(crate) enum Stage {
     Bass = 7,
     LeadInstrument = 8,
     Kit = 9,
-    CompPart = 10,
+    CompInstruments = 10,
 }
 
 impl Stage {
@@ -811,13 +817,13 @@ struct LeadNote {
 fn lead(
     rng: &mut NoiseStream,
     harmony: &Harmony,
-    style: &LeadStyle,
+    lead_style: &LeadStyle,
     chances: &LeadChances,
     beat_s: f32,
 ) -> Vec<Note> {
     let statement = statement(rng, chances);
     let answer = answer(rng, &statement);
-    let line = melody(rng, &[statement, answer].concat(), harmony, style);
+    let line = melody(rng, &[statement, answer].concat(), harmony, lead_style);
     let bar_s = beat_s * BEATS_PER_BAR;
     (line.into_iter())
         .map(|n| {
@@ -826,7 +832,7 @@ fn lead(
                 at,
                 midi: n.note,
                 vel: n.vel * HAND_ACCENT.draw(rng),
-                dur: style.dur,
+                dur: lead_style.dur,
             }
         })
         .collect()
@@ -903,9 +909,9 @@ fn melody(
     rng: &mut NoiseStream,
     rhythm: &[Vec<f32>],
     harmony: &Harmony,
-    style: &LeadStyle,
+    lead_style: &LeadStyle,
 ) -> Vec<LeadNote> {
-    let (lo, hi) = (style.lo, style.hi);
+    let (lo, hi) = (lead_style.lo, lead_style.hi);
     let pool = &harmony.melody_pcs[..];
     let sung = |mut notes: Vec<u8>| {
         notes.retain(|n| pool.contains(&(n % OCTAVE)));
@@ -984,7 +990,7 @@ fn melody(
             if bar == 0 && head.len() < QUOTE_NOTES {
                 head.push(note);
             }
-            let base = style.velocity.draw(rng);
+            let base = lead_style.velocity.draw(rng);
             let vel = if role == Role::Peak {
                 base + PEAK_ACCENT
             } else {
@@ -1102,12 +1108,12 @@ fn struck_on(note: &Note, beat_s: f32) -> usize {
     (note.at / (beat_s * SIXTEENTH_BEATS)) as usize
 }
 
-/// The comp stage: `part` in `swing` over each of the loop's chords, one of its
-/// tones on each eighth the chance `p` strikes.
+/// The comp stage: `comp_style` in `swing` over each of the loop's chords, one
+/// of its tones on each eighth the chance `p` strikes.
 fn comp(
     rng: &mut NoiseStream,
     spans: &[Span],
-    (part, swing): (CompPart, Swing),
+    (comp_style, swing): (CompStyle, Swing),
     p: f32,
     beat_s: f32,
 ) -> Vec<Note> {
@@ -1124,41 +1130,44 @@ fn comp(
             notes.push(Note {
                 at,
                 midi: tones[pick(rng, tones.len())],
-                vel: part.velocity.draw(rng),
+                vel: comp_style.velocity.draw(rng),
                 dur: 0.0,
             });
         }
-        part.hold(&mut notes, steps.end as f32 * sixteenth);
+        comp_style.hold(&mut notes, steps.end as f32 * sixteenth);
         out.extend(notes);
     }
     out
 }
 
-/// What `seed` draws of a song in `style` before a note of it is chosen, its
+/// What a seed draws of a style's song before a note of it is chosen, its
 /// drums and its form aside.
 struct Drawn {
     harmony: Harmony,
     bpm: f32,
     lead_instrument: Instrument,
-    /// The first comp's part, then another instrument's of the rest of the
-    /// pool, or the first's again where the pool holds one.
-    comp_parts: [CompPart; Chair::ALL.len()],
+    /// The first comp's, then another instrument's of the rest of the pool, or
+    /// the first's again where the pool holds one.
+    comp_styles: [CompStyle; Chair::ALL.len()],
     kit: Kit,
 }
 
 impl Drawn {
-    fn of(style: &Style, seed: u64) -> Self {
-        let (writing, playing) = (&style.writing, &style.playing);
+    fn of(chances: &SongChances, playing: &Playing, seed: u64) -> Self {
         let stream = |stage: Stage| stage.stream(seed);
         Self {
-            harmony: Harmony::draw(&mut stream(Stage::Harmony), &writing.harmony),
-            bpm: writing.bpm.draw(&mut stream(Stage::Tempo)).round(),
+            harmony: Harmony::draw(&mut stream(Stage::Harmony), &chances.harmony),
+            bpm: playing.bpm.draw(&mut stream(Stage::Tempo)).round(),
             lead_instrument: kind(
                 stream(Stage::LeadInstrument).unit(),
-                playing.lead.instruments,
+                chances.lead_instruments,
             ),
-            comp_parts: comp_parts(&mut stream(Stage::CompPart), playing.comp),
-            kit: writing.kit.draw(&mut stream(Stage::Kit)),
+            comp_styles: comp_instruments(
+                &mut stream(Stage::CompInstruments),
+                chances.comp_instruments,
+            )
+            .map(|instrument| playing.comp_on(instrument)),
+            kit: playing.kit.draw(&mut stream(Stage::Kit)),
         }
     }
 }
@@ -1172,17 +1181,17 @@ pub(crate) fn compose(style: &'static Style, composer: &Composer, seed: u64) -> 
 /// [`compose`]'s score, and the harmony it is written over, whose roots and key
 /// the score's voices don't read.
 fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Harmony) {
+    let (chances, playing) = (&composer.song, &style.playing);
     let Drawn {
         harmony,
         bpm,
         lead_instrument,
-        comp_parts: [part, _],
+        comp_styles: [comp_style, _],
         kit,
-    } = Drawn::of(style, seed);
-    let playing = &style.playing;
+    } = Drawn::of(chances, playing, seed);
     let stream = |stage: Stage| stage.stream(seed);
     let beat_s = 60.0 / bpm;
-    let (groove, mut drummer) = (style.writing.drums).groove(seed);
+    let (groove, mut drummer) = (chances.drums).groove(seed);
     let sparkle = lead(
         &mut stream(Stage::Lead),
         &harmony,
@@ -1191,11 +1200,11 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
         beat_s,
     );
     let comp = Comp {
-        instrument: part.instrument,
+        instrument: comp_style.instrument,
         notes: comp(
             &mut stream(Stage::Comp),
             &harmony.spans,
-            (part, playing.hands_swing.within(groove.touch.swing)),
+            (comp_style, playing.hands_swing.within(groove.touch.swing)),
             composer.comp_p,
             beat_s,
         ),
@@ -1225,11 +1234,14 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
     (score, harmony)
 }
 
-/// The parts a seed's comps draw from `pool`, by weight.
-fn comp_parts(rng: &mut NoiseStream, pool: &[(CompPart, u32)]) -> [CompPart; Chair::ALL.len()] {
+/// The instruments a seed's comps draw from `pool`, by weight.
+fn comp_instruments(
+    rng: &mut NoiseStream,
+    pool: &[(Instrument, u32)],
+) -> [Instrument; Chair::ALL.len()] {
     let (first, u) = (kind(rng.unit(), pool), rng.unit());
-    let rest: Vec<(CompPart, u32)> = (pool.iter().copied())
-        .filter(|&(part, _)| part.instrument != first.instrument)
+    let rest: Vec<(Instrument, u32)> = (pool.iter().copied())
+        .filter(|&(instrument, _)| instrument != first)
         .collect();
     [
         first,

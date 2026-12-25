@@ -180,19 +180,20 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | the chord loops a seed draws | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
 | hiphop's songs             | `src/songs`, a file each, which says its style; `lofi_desk` drafts one, checks it and prints it |
-| how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the drums' gains, the bass's lag, which parts swing with the hats) | `style.rs`: its record's `playing`; the register a written comp keeps to: `compose::desk`'s `COMP` |
-| what a seed draws of a song, a hiphop one's draft or a sleep one (tempo, harmony, groove, kit, form) | `style.rs`: its record's `writing` |
+| how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the drums' gains, the bass's lag, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing`; the register a written comp keeps to: `compose::desk`'s `COMP` |
+| the instruments, harmony, groove and form a seed draws, for a hiphop song's draft or a sleep song | `style.rs`: the `SongChances` in its record's `songs` |
 | a style's lane tones and levels | `style.rs`: its record's `sound` |
+| how loud the rooms play | `stream::master`'s `ROOM_LUFS`, for every style and room; what holds a style's to it: `style.rs`'s `level_db`, which `lofi_measure --pins` prints |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
 | sleep's melody rules       | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums a seed draws (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances` |
 | the bass's register and velocity, and the line sleep's plays | `compose::bass`' consts; the line's chances: `style.rs`'s `BassChances` |
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
-| each lane's gain by intensity, mix level | `stream::master`: `tier_gains`, a style's pad's in `style.rs`; `Performance::MASTER_GAIN` |
+| each lane's gain beside the others by intensity | `stream::master`: `tier_gains`, a style's pad's in `style.rs` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; a part's numbers: `style.rs` |
-| what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style draws, in `style.rs` and `compose::drums`; its B section, which the desk doesn't check: LOFI-BIBLE R11 |
+| what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums`; its B section, which the desk doesn't check: LOFI-BIBLE R11 |
 | the form a seed draws (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form` |
 | the corner a song's filtered edge or its dip closes to | `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |

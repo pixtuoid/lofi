@@ -11,14 +11,21 @@ use crate::synth::Sound;
 /// offices.
 pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 
-/// Each lane's gain at each of [`TIER_INTENSITIES`]: pixtuoid's `TierGain`s,
-/// moved here from
+/// How loud every style's median song plays every room while it is dry, in LUFS:
+/// a listener crosses from one style to another as day turns to night, and from
+/// room to room as the office fills, and neither may turn the music up or down.
+/// Hiphop's in 0.3.0, which leaves the ceiling a rare backstop.
+pub const ROOM_LUFS: f64 = -18.2;
+
+/// Each lane's gain at each of [`TIER_INTENSITIES`], ahead of the style's
+/// [`level_db`](crate::synth::Sound::level_db), which can turn a rise here into
+/// a fall: pixtuoid's `TierGain`s, moved here from
 /// <https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mod.rs#L98-L107>,
 /// but the comp's at Empty, the lead's at the working tiers, the drums' there,
 /// set toward the scorecard's `drums %` of the hiphop playlist, and the pad's,
-/// which are its style's. They say how a lane's level moves with the intensity.
-/// How loud a style sounds the lane is its recipe's
-/// [`Gains`](crate::synth::Gains), or the crackle's
+/// which are its style's. They say how a lane's gain beside the others' moves
+/// with the intensity. How loud a style sounds the lane beside them is its
+/// recipe's [`Gains`](crate::synth::Gains), or the crackle's
 /// [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
 fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
     match lane {
@@ -40,10 +47,17 @@ fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
     }
 }
 
-/// `lane`'s gain at `intensity` in a song of this `sound`: its tier's at each of
-/// [`TIER_INTENSITIES`], linear between them, which is opinion.
+/// `lane`'s gain at `intensity` in a song of this `sound`: its [`tier_gains`],
+/// raised by the style's [`level_db`](crate::synth::Sound::level_db). Each is
+/// read there by itself, so one level raises every lane between two tiers too.
 pub(crate) fn lane_gain(sound: &Sound, lane: Lane, intensity: f32) -> f32 {
-    let gains = tier_gains(sound, lane);
+    let level = sound.level_db.map(|db| gain_of_db(db) as f32);
+    at_intensity(tier_gains(sound, lane), intensity) * at_intensity(level, intensity)
+}
+
+/// `gains`' at `intensity`: its own at each of [`TIER_INTENSITIES`], linear
+/// between them, which is opinion.
+fn at_intensity(gains: [f32; 3], intensity: f32) -> f32 {
     let k = usize::from(intensity >= TIER_INTENSITIES[1]);
     let (lo, hi) = (TIER_INTENSITIES[k], TIER_INTENSITIES[k + 1]);
     let t = (intensity - lo) / (hi - lo);
@@ -51,16 +65,18 @@ pub(crate) fn lane_gain(sound: &Sound, lane: Lane, intensity: f32) -> f32 {
     gains[k] * (1.0 - t) + gains[k + 1] * t
 }
 
-/// `lane`'s level at `intensity` where a song of this `sound` plays no note of
-/// it: its gain there, or where that is 0 its gain at the nearest of
+/// `lane`'s gain at `intensity` where a song of this `sound` plays no note of
+/// it: its [`lane_gain`] there, or where that is 0 the one at the nearest of
 /// [`TIER_INTENSITIES`] at which it plays, so the tails it rings out, and the
-/// entry it next makes, sound at a level it plays at.
+/// entry it next makes, sound at a gain it plays at.
 pub(crate) fn resting_gain(sound: &Sound, lane: Lane, intensity: f32) -> f32 {
     let gain = lane_gain(sound, lane, intensity);
     if gain > 0.0 {
         return gain;
     }
-    (TIER_INTENSITIES.iter().zip(tier_gains(sound, lane)))
+    TIER_INTENSITIES
+        .map(|tier| (tier, lane_gain(sound, lane, tier)))
+        .into_iter()
         .filter(|&(_, gain)| gain > 0.0)
         .min_by(|a, b| (a.0 - intensity).abs().total_cmp(&(b.0 - intensity).abs()))
         .map_or(gain, |(_, gain)| gain)
