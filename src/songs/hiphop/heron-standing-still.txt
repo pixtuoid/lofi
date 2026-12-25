@@ -1,0 +1,186 @@
+// The idea: a note is struck, and struck again once the chord has moved under it.
+// The kalimba is the heron. The guitar is the water: it keeps moving, and seldom strikes a note again.
+
+key Eb minor
+tempo 84
+swing 8th 60.5
+lead kalimba
+comp guitar
+comp2 piano
+hats 73 73
+kick-late 3
+kit kick 114, snare 64 87, hat 132 87
+intro 8
+outro 4
+bars 60
+
+pad 1: 0 Bmaj7 Gb3 Bb3 Eb4
+pad 2: 0 Bmaj7 Gb3 Bb3 Eb4 | 8 Db7 F3 B3 Db4
+pad 3: 0 Ebm Gb3 Bb3 Eb4
+pad 4: 0 Ebm Gb3 Bb3 Eb4 | 8 Gb Gb3 Bb3 Db4
+pad 5 = 1
+pad 6: 0 Bmaj7 Gb3 Bb3 Eb4 | 8 Db7 F3 Ab3 Db4
+pad 7-9 = 3
+pad 10-60 = 2
+
+hat 9: 0 4 8 12
+hat 10-24 = 9
+hat 33-40 = 17
+hat 41-56 = 40
+snare 9: 8
+snare 10-24 = 9
+snare 33-40 = 17
+snare 41-56 = 40
+kick 9: 0 10
+kick 10-24 = 9
+kick 33-40 = 17
+kick 41-56 = 40
+
+lead 17: 14:6 Gb5
+lead 18: 4+:4 Ab5 | 8-:3 Ab5 | 11:4 F5
+lead 19: 0:9 Bb4 | 14-:4 Bb4
+lead 20: 2:6 Db5 | 8--:7 Db5
+lead 21: 14:6 Gb5
+lead 22: 4+:4 Bb5 | 8:3 Ab5 | 11-:4 F5
+lead 23: 0:6 Bb4 | 6-:4 Bb4 | 10:12 Eb5
+
+lead 33: 0+:9 Gb5 | 14:6 Gb5
+lead 34 = 18
+lead 35: 0:9 Bb4 | 14-:9 Db5
+lead 36: 14-:2 Db5
+lead 37: 0:6 Db5 | 6:4 Eb5 | 10-:7 Bb4
+lead 38: 2+:6 Ab5 | 8:3 Ab5 | 11:4 F5
+lead 39: 0:6 Db5 | 6-:4 Db5 | 10-:12 Bb4
+
+lead 41: 10-:2 Bb4 | 12:2 Eb5 | 14:6 Db5
+lead 42: 4:4 Db5 | 8:4 F5 | 12-:4 Eb5
+lead 43: 0:4 Eb5 | 4-:6 Db5 | 10-:10 Bb4
+lead 44: 10--:6 Bb4
+lead 45: 10-:2 Bb4 | 12:2 Eb5 | 14:6 Db5
+lead 46: 4:4 Db5 | 8+:4 F5 | 12-:4 Eb5
+lead 47: 0:4 Eb5 | 4+:6 Ab5 | 10+:12 Gb5
+lead 48: 10--:6 Bb4
+
+lead 49 = 17
+lead 50 = 18
+lead 51 = 19
+lead 52: 2-:7 Db5 | 14-:2 Db5
+lead 53 = 37
+lead 54: 4+:7 Ab5 | 11:4 F5
+lead 55 = 23
+
+lead 57: 12-:2 Ab5 | 14-:6 Gb5
+lead 58: 4:4 Ab5 | 8--:3 Ab5 | 11-:4 F5
+lead 59: 0:12 Gb5
+lead 60: 8--:8 Gb5
+
+// Intro: the guitar says the figure's bones low down, as the kalimba will at the very end.
+comp 1: 0> B2 Gb3 Bb3 Eb4 | 14:6 Gb4
+comp 2: 4:4 Ab4 | 8 Db3 B3 F4
+comp 3: 0>:10 Eb3 Bb3 Db4 Gb4 | 10-:6 Bb3
+comp 4: 0--:8 Eb4 | 8>:4 Gb2 Db3 Bb3 Db4 | 12-:4 Eb4
+comp 5: 0>:6 B2 Gb3 Eb4 Gb4 | 6-:2 Eb4 | 8-:2 Db4 | 10:8 Bb3
+comp 6: 4-:4 Eb4 | 8 Db3 Ab3 B3 F4
+comp 7: 0>:10 Eb3 Bb3 Eb4 | 10-:2 Db4 | 12-:4 Bb3
+comp 8: 8>:4 Gb2 Db3 Gb3 Bb3 | 12-:2 Db4 | 14:2 Eb4
+
+comp 9: 0>:6 Gb3 Bb3 Eb4 Gb4 | 6-:4 Eb4 | 10-:5 Db4
+comp 10: 2-:2 Bb3 | 4:4 Eb4 | 8 Ab3 B3 F4
+comp 11: 0>:6 Gb3 Bb3 Eb4 | 6-:4 Db4 | 10:6 Bb3
+comp 12: 4-:4 Eb4 | 8:4 Gb3 Bb3 Db4 | 12:2 F4 | 14-:2 Db4
+comp 13: 0>:8 Gb3 Bb3 Eb4 | 8-:4 Bb3 | 14:6 Gb4
+comp 14: 4+:4 Ab4 | 8 Ab3 B3 F4
+comp 15: 0>:6 Eb3 Gb3 Bb3 | 6-:4 Eb4 | 10:5 Gb4
+comp 16: 2-:6 Gb3 Bb3 Eb4 | 8:4 Bb3 Db4 Gb4 | 12-:2 Eb4 | 14-:2 Db4
+
+comp 17: 0>:6 Gb3 Bb3 Eb4 | 6:2 Gb4 | 8-:2 Eb4 | 10-:4 Db4
+comp 18: 0- Gb3 Bb3 Eb4 | 8-:6 Ab3 B3 Eb4
+comp 19: 0>:6 Gb3 Bb3 Eb4 | 6-:2 Db4 | 8:2 Eb4 | 10:4 Gb4
+comp 20: 4-:4 Bb3 Eb4 | 10:4 Bb3 Db4 Gb4 | 14-:2 F4
+comp 21: 0>:4 Gb3 Bb3 Eb4 | 4-:2 Db4 | 6:4 Bb3 | 10-:4 Eb4
+comp 22: 0-:6 Gb3 Bb3 Eb4 | 6-:2 Gb4 | 8-:6 Ab3 B3 Eb4
+comp 23: 0>:9 Gb3 Eb4 Gb4 | 12-:2 Db4 | 14:2 Eb4
+comp 24: 0:4 Bb3 Eb4 Gb4 | 4-:2 Eb4 | 6-:2 Db4 | 8>-:8 Gb3 Bb3 Db4
+
+// The rest: the piano takes the water's part, two hands, and climbs into the kalimba's Gb.
+comp2 25: 0:6 B2 Gb3 Eb4 Bb4 | 6-:4 Gb4 | 10-:6 Eb4
+comp2 26: 0:8 B2 Gb3 Db4 | 8:6 Db3 Ab3 B3 F4 | 14-:2 Ab4
+comp2 27: 0:8 Eb3 Bb3 Gb4 | 8-:4 Eb4 | 12-:4 Db4
+comp2 28: 0-:8 Eb3 Bb3 | 8:6 Gb2 Db3 Bb3 Db4 | 14-:2 F4
+comp2 29: 0:6 B2 Gb3 Eb4 Gb4 | 6:4 Bb4 | 10-:6 Ab4
+comp2 30: 0:8 B2 Gb3 Bb3 Gb4 | 8 Db3 Ab3 B3 F4
+comp2 31: 0:12 Eb3 Bb3 Eb4 | 12--:4 Bb3
+comp2 32: 0-:8 Eb3 Gb3 Bb3 | 8:4 Gb2 Db3 Bb3 Db4 | 12:2 Eb4 | 14+:2 Ab4
+
+comp 33: 0>:6 Gb3 Bb3 Eb4 Gb4 | 6-:2 Eb4 | 8-:2 Db4 | 10:4 Bb3
+comp 34 = 18
+comp 35: 0>:6 Gb3 Bb3 Eb4 | 6:2 Gb4 | 8-:2 Eb4 | 10-:4 Db4
+comp 36: 2-:2 Bb3 | 4:4 Eb4 | 8:6 Bb3 Db4 Gb4
+comp 37: 0>:12 Gb3 Bb3 Eb4 | 12-:2 Db4 | 14-:2 Eb4
+comp 38: 0- Gb3 Bb3 Gb4 | 8-:6 Ab3 B3 Eb4
+comp 39: 0>:8 Bb3 Eb4 Gb4 | 8-:4 Eb4 | 14-:2 Db4
+comp 40: 0-:2 Eb4 | 2:4 Gb4 | 8:4 Bb3 Db4 Gb4 | 12-:2 Eb4 | 14-:2 Db4
+
+comp 41: 0>:4 Gb3 Bb3 Eb4 | 4:2 Gb4 | 6-:2 Eb4 | 8-:2 Db4
+comp 42: 0-:6 Gb3 Bb3 Eb4 | 6:2 Gb4 | 10-:4 Ab3 B3 F4 | 14-:2 Ab4
+comp 43: 0>:6 Bb3 Eb4 Gb4 | 6-:4 Eb4
+comp 44: 2-:2 Eb4 | 4-:2 Db4 | 6:2 Bb3 | 8:4 Bb3 Db4 Gb4 | 12:2 F4 | 14-:2 Db4
+comp 45: 0>:4 Gb3 Bb3 Eb4 | 4-:2 Db4 | 6:4 Bb3
+comp 46: 0-:6 Gb3 Bb3 Db4 | 6-:2 Eb4 | 10-:5 Ab3 B3 F4
+comp 47: 0>:6 Bb3 Db4 Gb4 | 6-:5 Eb4
+comp 48: 4-:2 Bb3 | 6:2 Eb4 | 8:6 Gb3 Bb3 Db4 | 14:2 F4
+
+comp 49 = 17
+comp 50 = 18
+comp 51 = 19
+comp 52: 4-:4 Bb3 Eb4 | 10:6 Bb3 Db4 Gb4
+comp 53: 0>:12 Gb3 Bb3 Eb4 | 12-:4 Db4
+comp 54 = 38
+comp 55: 0-:9 Gb3 Bb3 Eb4 | 10>:6 Bb3 Eb4 Gb4
+comp 56: 2-:2 Gb4 | 4-:2 Eb4 | 6-:2 Db4 | 8>-:8 Gb3 Bb3 Db4
+
+comp 57: 0> B2 Gb3 Bb3 Eb4
+comp 58: 0-:8 B2 Gb3 Eb4 | 8-:8 Db3 Ab3 B3
+comp 59: 0>:10 Eb3 Bb3 Eb4 | 10-:2 Db4 | 12-:6 Bb3
+comp 60: 8> Gb2 Db3 Bb3 Db4
+
+bass 9: 0 B1 | 10 Gb1
+bass 10: 0 B1 | 8 Db2
+bass 11: 0 Eb2 | 10 Bb1
+bass 12: 0 Eb2 | 8 Gb1 | 14 Bb1
+bass 13: 0 B1
+bass 14: 0 B1 | 8 Db2
+bass 15: 0 Eb2 | 10 Db2
+bass 16: 0 Eb2 | 8 Gb1 | 12 Ab1 | 14 Bb1
+bass 17 = 9
+bass 18 = 10
+bass 19: 0 Eb2
+bass 20 = 12
+bass 21 = 9
+bass 22 = 10
+bass 23: 0:9 Eb2 | 10 Eb2
+bass 24: 0 Eb2 | 8 Gb1
+bass 33 = 9
+bass 34 = 10
+bass 35: 0 Eb2 | 10 Bb1
+bass 36: 0 Eb2 | 8 Gb1
+bass 37: 0 B1
+bass 38 = 10
+bass 39: 0 Eb2
+bass 40 = 16
+bass 41: 0 B1 | 10 Gb1
+bass 42 = 10
+bass 43: 0 Eb2 | 10 Bb1
+bass 44 = 12
+bass 45: 0 B1 | 10 Gb1
+bass 46 = 10
+bass 47: 0 Eb2
+bass 48 = 16
+bass 49 = 9
+bass 50 = 10
+bass 51: 0 Eb2
+bass 52: 0 Eb2 | 8 Gb1
+bass 53: 0 B1
+bass 54 = 10
+bass 55: 0:9 Eb2 | 10 Eb2
+bass 56: 0 Eb2 | 8 Gb1

@@ -1,0 +1,206 @@
+// Idea: a short note tips onto a long one, which is said again, leaps a fourth up and settles in taps;
+// the guitar answers with the fourth turned downward (E D A B). The tune comes round every three bars
+// over chords that come round every four, so it lands on another chord each time. Near the end the lead
+// sings the guitar's answer and the guitar the lead's call; then the tune goes home.
+
+key B minor
+tempo 67
+swing none
+lead pluck
+comp guitar
+hats 49 50
+kick-late 7
+kit kick 141, snare 133 95, hat 110 137
+intro 8
+outro 4 fade
+bars 60
+
+pad 1: 0 Gmaj7 D3 G3 B3 F#4
+pad 2: 0 A E3 A3 C#4 E4
+pad 3: 0 Bm D3 B3 D4 F#4
+pad 4 = 3
+pad 5: 0 Gmaj7 D3 B3 D4 F#4
+pad 6: 0 A C#3 A3 C#4 E4
+pad 7: 0 Bm D3 F#3 B3 F#4
+pad 8 = 7
+pad 9-60 = 1
+
+hat 9: 0 2 4 6 8 10 12 14
+hat 10-56 = 9
+snare 9: 4 12
+snare 10-56 = 9
+kick 9: 0 8 9 10
+kick 10: 0 8 10 15
+kick 11-56 = 9
+
+// the tune, on A
+lead 17: 14-:2 B4
+lead 18: 0+:6 C#5 | 6-:2 C#5 | 8+:3 F#5 | 11:2 E5 | 13-:2 E5
+lead 19: 0:6 D5 | 6-:3 D5 | 10:2 E5 | 12-:3 B4
+// the tune, a step lower, on G; its second half turns up
+lead 20: 0-:6 B4 | 14-:2 A4
+lead 21: 0+:6 B4 | 6-:2 B4 | 8+:3 E5 | 11:2 D5 | 13-:2 D5
+lead 22: 0:6 C#5 | 6-:2 C#5 | 8:3 A4 | 11:2 B4 | 13:2 D5
+lead 23: 0-:5 D5 | 11:2 C#5 | 13:2 E5
+lead 24: 0+:6 D5 | 6-:2 D5 | 8:2 E5 | 10-:2 B4 | 12--:4 B4
+
+// after the rest: the tune as it was, with another close
+lead 29: 14:2 B4
+lead 30: 0+:6 C#5 | 6-:2 C#5 | 8+:3 F#5 | 11:2 E5 | 13-:2 E5
+lead 31: 0:6 D5 | 6-:3 D5 | 10:2 E5 | 12-:3 C#5
+lead 32: 0-:5 B4 | 14-:2 A4
+lead 33: 0+:6 B4 | 6-:2 B4 | 8+:3 E5 | 11:2 D5 | 13-:2 D5
+lead 34: 0:8 C#5 | 8+:2 E5 | 10-:2 E5 | 12:2 D5 | 14-:2 C#5
+lead 35: 0:6 D5 | 14:2 E5
+// the tune a fourth up, on Bm: the top
+lead 36: 0+:6 F#5 | 6:2 F#5 | 8+:3 B5 | 11:2 A5 | 13-:2 A5
+lead 37: 0:6 F#5 | 6-:3 F#5 | 10:2 A5 | 12-:3 E5
+lead 38: 0-:5 E5 | 12:2 A5 | 14+:6 B5
+lead 39: 4:2 B5 | 6:4 A5 | 10:2 E5 | 12-:3 E5
+lead 40: 0:4 F#5 | 4-:2 D5 | 6-:3 D5 | 10-:5 B4
+// something else: a floating line off the beat, then a climb out from the lowest note
+lead 41: 12:2 D5 | 14+:6 C#5
+lead 42: 4-:2 C#5 | 6+:4 E5 | 10:3 A4 | 14-:8 B4
+lead 43: 12-:2 F#4 | 14:6 A4
+lead 44: 4-:2 A4 | 6:6 B4 | 12-:2 B4 | 14:2 C#5
+lead 45: 0+:6 D5 | 14-:2 B4
+// the tune as it was
+lead 46 = 18
+lead 47 = 19
+lead 48 = 20
+lead 49: 0+:6 B4 | 6-:2 B4 | 8+:3 E5 | 11:2 D5 | 13-:2 D5
+lead 50: 0:6 C#5 | 6-:2 C#5 | 8:4 A4 | 12-:3 C#5
+// the guitar's answer, sung by the lead
+lead 51: 0-:5 B4
+lead 52: 2:2 E5 | 4-:2 E5 | 6+:4 D5 | 10-:2 A4 | 12:3 C#5
+lead 53: 2:2 E5 | 4-:2 E5 | 6+:4 D5 | 10-:2 A4 | 12:3 B4
+
+lead 54: 0:5 C#5 | 14:2 E5
+lead 55: 0+:6 F#5 | 6-:2 F#5 | 8:4 A5 | 12:2 E5 | 14-:2 E5
+lead 56: 0:6 D5 | 6-:3 D5 | 10:2 E5 | 12-:3 C#5
+lead 57: 0-:6 B4 | 14-:2 B4
+// home
+lead 58: 0:6 C#5 | 6-:2 C#5 | 8:3 F#5 | 11-:2 E5 | 13-:2 E5
+lead 59: 0-:6 D5 | 6-:4 D5 | 12--:4 B4
+lead 60: 0-:14 B4
+
+// the tune an octave down, without its taps, then the answer
+comp 1: 0 G2 D3 B3 | 4 F#4 | 10- D4 | 14- B3
+comp 2: 0:8 A2 E3 C#4 | 8:3 F#4 | 11-:5 E4
+comp 3: 0:9 B2 F#3 D4 | 10-:2 E4 | 12-:4 B3
+comp 4: 0-:12 F#3 B3 D4 | 14:2 E4
+comp 5: 0:8 G2 D3 B3 D4 | 8:3 A3 | 11-:5 B3
+comp 6: 0:6 A2 E3 C#4 | 6-:4 E4 | 10-:5 C#4
+comp 7: 0:4 B2 F#3 D4 | 4:6 F#4 | 10-:2 E4 | 12-:4 D4
+comp 8: 0-:7 B2 F#3 B3 | 8:2 B3 | 10:2 C#4 | 12:4 D4
+// the band: the tune again, with its note struck twice
+comp 9: 0:10 G3 B3 D4 | 14-:2 B3
+comp 10: 0:6 E3 A3 C#4 | 6-:2 C#4 | 8:3 F#4 | 11-:4 E4
+comp 11: 0:9 F#3 B3 D4 | 10:2 E4 | 12-:4 B3
+comp 12: 0-:6 D3 F#3 B3 | 12-:2 D4 | 14:2 E4
+comp 13: 0:7 B3 D4 F#4 | 8-:3 D4 | 14:2 F#4
+comp 14: 0:8 A3 C#4 E4 | 8:3 B3 | 11-:4 C#4
+comp 15: 0:7 F#3 B3 D4 | 8:3 F#4 | 11-:4 E4
+comp 16: 0:6 F#3 B3 D4 | 8-:2 C#4 | 10-:3 B3 | 14:2 E4
+
+comp 17: 0:8 G3 B3 D4 | 8:3 A3 | 11-:3 B3
+comp 18: 0:4 E3 A3 C#4 | 4-:2 A3 C#4
+comp 19: 0:5 F#3 B3 D4 | 8-:2 B3 D4
+comp 20: 0-:4 F#3 B3 D4 | 4:2 E4 | 6:4 D4 | 10-:2 A3 | 12-:2 B3
+comp 21: 0:6 D3 F#3 B3 | 10-:2 B3 D4
+comp 22: 0:4 E3 A3 C#4 | 4-:2 A3 C#4
+comp 23: 0:5 F#3 B3 D4 | 6:2 A3 | 8-:3 B3
+comp 24: 0:4 F#3 B3 D4 | 4-:2 B3 D4 | 14:2 E4
+// the song's rest: the guitar sings, high, walking down
+comp 25: 0:6 B3 D4 F#4 | 6:4 A4 | 10-:2 E4 | 12:4 F#4
+comp 26: 0:8 A3 C#4 E4 | 8:3 F#4 | 11-:5 C#4
+comp 27: 0:7 F#3 B3 D4 | 8:3 A3 | 11-:5 B3
+comp 28: 0-:4 F#3 B3 D4 | 4:2 E4 | 6:4 D4 | 10:2 C#4 | 12:2 A3 | 14-:2 B3
+
+comp 29: 0:10 F#3 B3 D4
+comp 30: 0:7 E3 A3 C#4 | 15-:1 C#4
+comp 31: 0:6 F#3 B3 D4 | 8-:2 F#3 B3 | 14-:2 A3
+comp 32: 0-:4 F#3 B3 D4 | 4:2 F#4 | 6:4 E4 | 10-:2 B3 | 12-:2 C#4
+comp 33: 0:6 G3 B3 D4 | 10-:2 B3 D4
+comp 34: 0:4 E3 A3 C#4 | 4-:2 A3 C#4
+comp 35: 0:5 F#3 B3 D4 | 6-:2 A3 | 8:2 B3 | 10:4 D4
+comp 36: 0:5 B3 D4 F#4 | 4-:2 D4 F#4
+comp 37: 0:6 B3 D4 F#4 | 8-:2 B3 D4 | 14-:2 D4
+comp 38: 0:4 A3 C#4 E4 | 4:2 F#4 | 6:3 E4 | 9-:2 B3 | 11-:3 C#4
+comp 39: 0:6 B3 D4 F#4 | 8-:2 D4 F#4
+comp 40: 0:4 A3 D4 F#4 | 8-:4 F#3 B3 D4 | 14-:2 A3
+comp 41: 0:4 D3 G3 B3 | 4:2 D4 | 6:4 E4 | 10-:2 B3
+comp 42: 0:5 E3 A3 C#4 | 8-:2 A3 C#4
+comp 43: 0:4 D3 F#3 B3 | 6-:2 A3 | 8-:4 B3
+comp 44: 0:4 F#3 B3 D4 | 9-:3 B3 D4
+comp 45: 0:4 F#3 B3 D4 | 6:2 E4 | 8:4 D4 | 12-:2 B3
+comp 46: 0:4 E3 A3 C#4 | 4-:2 A3 C#4 | 15-:1 C#4
+comp 47: 0:6 F#3 B3 D4 | 8-:2 F#3 B3
+comp 48: 0-:5 F#3 B3 D4 | 6:2 A3 | 8-:2 B3 | 10:4 D4
+comp 49: 0:6 D3 G3 B3 | 10-:2 B3 D4
+comp 50: 0:7 E3 A3 C#4 | 10-:2 E3 A3
+comp 51: 0-:4 F#3 B3 D4 | 4:2 E4 | 6:4 D4 | 10-:2 A3 | 12-:2 B3
+comp 52: 0:8 F#3 B3 D4
+comp 53: 0:6 F#3 B3 D4 | 8-:2 B3 D4
+// the guitar takes the call
+comp 54: 0-:4 E3 A3 C#4 | 4:2 B3 | 6:4 C#4 | 10:2 F#4 | 12-:3 E4
+
+comp 55: 0:6 B3 D4 F#4 | 10-:2 B3 D4
+comp 56: 0:6 A3 D4 F#4 | 8-:3 B3 D4
+comp 57: 0:4 G2 D3 B3 D4 | 4:2 E4 | 6:4 D4 | 10-:2 A3 | 12-:2 B3
+comp 58: 0:8 A2 E3 C#4
+comp 59: 0:9 B2 F#3 D4 | 14-:2 E4
+comp 60: 0-:16 B2 F#3 D4 | 6-:3 A3 | 9--:7 B3
+
+bass 9: 0 G1 | 10 D2
+bass 10: 0 A1 | 8:4 E2 | 15 A1
+bass 11: 0 B1 | 10 F#1
+bass 12: 0 B1 | 8 D2 | 10 A1 | 15 F#1
+bass 13: 0 G1 | 8 B1 | 10 D2
+bass 14: 0 A1 | 10 E1 | 15 A1
+bass 15: 0 B1 | 10 F#1
+bass 16: 0 B1 | 8 A1 | 10 F#1
+bass 17: 0 G1 | 10 D2
+bass 18: 0 A1 | 10 E2
+bass 19: 0 B1 | 10 F#1
+bass 20: 0 B1 | 8 D2 | 10 A1 | 15 F#1
+bass 21: 0 G1 | 10 D2
+bass 22: 0 A1 | 15 A1
+bass 23: 0 B1 | 8 F#1 | 10 A1
+bass 24: 0 B1 | 10 F#1
+bass 25: 0 G1 | 8 B1 | 10 D2
+bass 26: 0 A1 | 8 C#2 | 10 E2 | 15 C#2
+bass 27: 0 B1 | 10 F#1
+bass 28: 0 B1 | 8 A1 | 10 F#1
+bass 29: 0:10 G1
+bass 30: 0 A1 | 10 E2
+bass 31: 0 B1 | 10 F#1
+bass 32: 0 B1 | 8 D2 | 10 A1 | 15 F#1
+bass 33: 0 G1 | 10 D2
+bass 34: 0 A1 | 10 E1 | 15 A1
+bass 35: 0 B1 | 8 F#1 | 10 A1
+bass 36: 0 B1 | 10 F#1 | 15 F#1
+bass 37: 0 G1 | 10 D2
+bass 38: 0 A1 | 8 C#2 | 10 E2 | 15 A1
+bass 39: 0 B1 | 10 F#1
+bass 40: 0 B1 | 10 A1 | 15 F#1
+bass 41: 0 G1 | 8 B1 | 10 D2
+bass 42: 0 A1 | 15 A1
+bass 43: 0 B1 | 8 A1 | 10 F#1
+bass 44: 0 B1 | 15 F#1
+bass 45: 0 G1 | 8 B1 | 10 D2
+bass 46: 0 A1 | 10 E2
+bass 47: 0 B1 | 10 F#1
+bass 48: 0 B1 | 8 D2 | 10 A1 | 15 F#1
+bass 49: 0 G1 | 10 D2
+bass 50: 0 A1 | 15 A1
+bass 51: 0 B1 | 8 D2 | 10 A1
+bass 52: 0 B1 | 10 F#1
+bass 53: 0 G1 | 10 D2
+bass 54: 0 A1 | 8 C#2 | 10 E2 | 15 A1
+bass 55: 0 B1 | 10 F#1
+bass 56: 0 B1 | 10 A1 | 15 F#1
+bass 57: 0 G1
+bass 58: 0 A1
+bass 59: 0 B1
+bass 60: 0-:16 B1
