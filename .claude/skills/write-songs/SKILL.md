@@ -43,7 +43,7 @@ A batch is the songs dealt together, of any number. One song's task is a seed's 
    | a little | four bars, with one change |
    | stays | no B section: only who plays changes, and the first tune and its return carry the song |
 
-   Deal the bars as well: they start as far after the intro as `DESK help b-section` asks or later, by fours, and leave eight to come home in; not always past the middle. Then, from the three lists in [write.md](briefs/write.md#the-b-section), as many changes as its size takes, one player who keeps the time and one way back, so that neighbours differ. Other chords or a second tune move nobody, and a B section where nobody moves isn't heard: deal either with a player who leaves or comes in.
+   Deal the bars as well: they start as far after the intro as `DESK help b-section` asks or later, by fours, and leave eight to come home in; not always past the middle. Where the draft rests the drums, they start with that rest or before it, or take another seed: `DESK b-section` holds a section against every bar before it, the rested ones too, and the writer may not give those their drums back. Then, from the three lists in [write.md](briefs/write.md#the-b-section), as many changes as its size takes, one player who keeps the time and one way back, so that neighbours differ. Other chords or a second tune move nobody, and a B section where nobody moves isn't heard: deal either with a player who leaves or comes in.
 4. **The names taken**: those in `src/songs`, so that the writer gives another.
 
 A song about something, or on a carol, gets that in its task as well, and only tunes [known-tunes.md](known-tunes.md) lists may be used.
