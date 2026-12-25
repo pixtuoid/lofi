@@ -689,7 +689,7 @@ impl<'t> Page<'t> {
         if !self.faults.is_empty() {
             return None;
         }
-        let (bars, first) = (bars?, first?);
+        let (bars, first, touch, bpm) = (bars?, first?, touch?, bpm?);
         self.misfits(first, second, bars);
         if !self.faults.is_empty() {
             return None;
@@ -711,7 +711,7 @@ impl<'t> Page<'t> {
                     .collect(),
             ),
             key: key?,
-            bpm: bpm?,
+            bpm,
             chords: self.chords(),
             lead_instrument: lead?,
             lead: self.strokes(WrittenPart::Lead).collect(),
@@ -719,7 +719,7 @@ impl<'t> Page<'t> {
             comps: [WrittenPart::Comp, WrittenPart::Comp2].map(|comp| self.strokes(comp).collect()),
             bass: self.strokes(WrittenPart::Bass).collect(),
             hits: self.hits(),
-            touch: touch?,
+            touch,
             kit: kit?,
         };
         for (part, step) in song.too_late() {

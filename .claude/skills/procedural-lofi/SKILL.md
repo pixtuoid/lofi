@@ -111,8 +111,8 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   (the "stall-clock" bug). Clamp big `dt` gaps.
 - **Loop the frozen composition, scatter only the stochastic layers.** All the musical
   stems (pad/drums/keys/sparkle) tile in lockstep on one loop length — make that loop long
-  enough to not fatigue, and let the song's form and the busy-ness mute and fade whole
-  stems (see "Never repeats" above). Tiny RAM: one copy of each stem loop.
+  enough to not fatigue, and let the busy-ness fade whole stems (see "Never repeats"
+  above). Tiny RAM: one copy of each stem loop.
 - **Keep the sub band clear.** The sub-bass register must belong to the bass alone or the
   low end turns to mud. Two ways to get there: the textbook one is to high-pass every
   non-bass stem ~140 Hz (LOFI-BIBLE §4); the cheaper one this project used is to *voice the

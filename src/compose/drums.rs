@@ -318,8 +318,7 @@ mod tests {
         }
     }
 
-    /// The groove a draft of `seed` gives its writer in `style`, played, whoever
-    /// writes the style's songs.
+    /// The groove a draft of `seed` gives its writer in `style`, played.
     fn drums(style: &Style, seed: u64) -> Drums {
         let chances = (style.draft.as_ref()).expect("a seed draws the style's drums");
         let beat_s = 60.0 / Drawn::of(chances, &style.playing, seed).bpm;

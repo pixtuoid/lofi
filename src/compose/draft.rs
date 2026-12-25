@@ -1,12 +1,12 @@
 //! A seed's song as its writer is given it, in the file they fill in: the
 //! header, the chords and the drums the seed draws, and who plays when.
 
-use super::arrange::{Arrangement, arrange};
+use super::arrange::{Arrangement, Layer, arrange};
 use super::drums::Groove;
 use super::form::runs;
 use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
-use super::{Chair, Drawn, DrumKind, Edge, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR};
+use super::{Chair, Drawn, DrumKind, Edge, GEN_LOOP_BARS, OCTAVE, SIXTEENTHS_PER_BAR};
 use crate::style::Style;
 
 /// `seed`'s song in `style` as a file with its notes yet to be written, in the
@@ -75,7 +75,7 @@ fn header(song: &Drawn, plan: &Arrangement, groove: &Groove) -> Vec<String> {
         format!("lead {}", song.lead_instrument.name()),
         format!("comp {first}"),
     ];
-    if !bars_of(song, plan, Lane::Comp, Some(Chair::Second)).is_empty() {
+    if !bars_of(song, plan, Layer::Comp, Some(Chair::Second)).is_empty() {
         lines.push(format!("comp2 {second}"));
     }
     lines.extend([
@@ -108,7 +108,7 @@ fn beat(plan: &Arrangement, groove: &Groove) -> Vec<String> {
                 .filter(strikes)
                 .map(|step| step.to_string())
                 .collect();
-            let plays = plan.strikes(bar, Lane::Drums) && !steps.is_empty();
+            let plays = plan.strikes(bar, Layer::Drums) && !steps.is_empty();
             plays.then(|| steps.join(" "))
         };
         written(part, (0..plan.form.bars()).map(struck))
@@ -120,22 +120,22 @@ fn beat(plan: &Arrangement, groove: &Groove) -> Vec<String> {
 /// lines say.
 fn cast(song: &Drawn, plan: &Arrangement) -> Vec<String> {
     [
-        (WrittenPart::Lead, Lane::Sparkle, None),
-        (WrittenPart::Comp, Lane::Comp, Some(Chair::First)),
-        (WrittenPart::Comp2, Lane::Comp, Some(Chair::Second)),
-        (WrittenPart::Bass, Lane::Bass, None),
-        (WrittenPart::Pad, Lane::Pad, None),
+        (WrittenPart::Lead, Layer::Lead, None),
+        (WrittenPart::Comp, Layer::Comp, Some(Chair::First)),
+        (WrittenPart::Comp2, Layer::Comp, Some(Chair::Second)),
+        (WrittenPart::Bass, Layer::Bass, None),
+        (WrittenPart::Pad, Layer::Pad, None),
     ]
     .into_iter()
-    .map(|(part, lane, chair)| (part, bars_of(song, plan, lane, chair)))
+    .map(|(part, layer, chair)| (part, bars_of(song, plan, layer, chair)))
     .filter(|(_, bars)| !bars.is_empty())
     .map(|(part, bars)| format!("// plays {} {}", part.name(), runs(&bars).join(", ")))
     .collect()
 }
 
-/// The bars `lane` plays, counted from 1, and of a comp's those `chair`'s
+/// The bars `layer` plays, counted from 1, and of a comp's those `chair`'s
 /// instrument does.
-fn bars_of(song: &Drawn, plan: &Arrangement, lane: Lane, chair: Option<Chair>) -> Vec<usize> {
+fn bars_of(song: &Drawn, plan: &Arrangement, layer: Layer, chair: Option<Chair>) -> Vec<usize> {
     let [first, second] = song.comp_styles.map(|comp| comp.instrument);
     let seated = |bar: usize| match chair {
         // one instrument in both chairs is one part to a writer
@@ -144,7 +144,7 @@ fn bars_of(song: &Drawn, plan: &Arrangement, lane: Lane, chair: Option<Chair>) -
         None => true,
     };
     (0..plan.form.bars())
-        .filter(|&bar| plan.strikes(bar, lane) && seated(bar))
+        .filter(|&bar| plan.strikes(bar, layer) && seated(bar))
         .map(|bar| bar + 1)
         .collect()
 }
@@ -325,7 +325,7 @@ mod tests {
                         .map(|span| (span.steps.start - from, span.steps.end - from, span.chord))
                         .collect();
                     assert_eq!(chords, drawn, "{seed} bar {bar}");
-                    if plan.strikes(bar, Lane::Drums) {
+                    if plan.strikes(bar, Layer::Drums) {
                         hits.extend((0..SIXTEENTHS_PER_BAR).flat_map(|step| {
                             groove
                                 .drums_on(loop_bar, step)
@@ -340,19 +340,19 @@ mod tests {
                 let read = (song.hits.iter()).map(|hit| (hit.step, hit.drum, hit.lean));
                 assert_eq!(in_order(read.collect()), in_order(hits), "{seed}");
                 let [first, second] = drawn.comp_styles.map(|comp| comp.instrument);
-                for (part, lane, chair) in [
-                    ("lead", Lane::Sparkle, None),
-                    ("comp", Lane::Comp, Some(Chair::First)),
-                    ("comp2", Lane::Comp, Some(Chair::Second)),
-                    ("bass", Lane::Bass, None),
-                    ("pad", Lane::Pad, None),
+                for (part, layer, chair) in [
+                    ("lead", Layer::Lead, None),
+                    ("comp", Layer::Comp, Some(Chair::First)),
+                    ("comp2", Layer::Comp, Some(Chair::Second)),
+                    ("bass", Layer::Bass, None),
+                    ("pad", Layer::Pad, None),
                 ] {
                     let sits = |bar: usize| {
                         let sits = match form.chair(bar) {
                             Chair::Second if first != second => Chair::Second,
                             _ => Chair::First,
                         };
-                        plan.strikes(bar, lane) && chair.is_none_or(|chair| chair == sits)
+                        plan.strikes(bar, layer) && chair.is_none_or(|chair| chair == sits)
                     };
                     let bars: Vec<usize> = (0..form.bars()).filter(|&bar| sits(bar)).collect();
                     if let Some(chair) = chair {

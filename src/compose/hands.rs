@@ -9,7 +9,7 @@ use super::song::{
 };
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompStyle, DrumKind, HAND_ACCENT, HeldChord, Hit,
-    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTHS_PER_BAR, Score, Spread, Swing,
+    LEAD_LAG, Note, SIXTEENTHS_PER_BAR, Score, Spread, Swing,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -17,6 +17,9 @@ use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 /// that one says the chord, and an answer to the lead struck as hard stands
 /// over the mix where the lead rests (opinion).
 const ANSWER_SOFTER: f32 = 0.8;
+
+/// How far over its velocity's hardest a lead's hardest mark is struck.
+const PEAK_ACCENT: f32 = 0.06;
 
 /// A velocity of `spread` by a stroke's `lean`: from its middle, evenly down to
 /// its softest, and evenly up to `peak` over its hardest.

@@ -416,7 +416,7 @@ impl Tape {
     }
 }
 
-/// A lane's dip under the kicks the form strikes.
+/// A lane's dip under its song's kicks.
 #[derive(Debug)]
 pub(crate) struct Duck {
     /// The kick onsets, in order, each with whether it sounded once the lane
