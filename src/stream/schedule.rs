@@ -2481,17 +2481,12 @@ mod tests {
 
     /// Each lane's tuned tone corner after each step from `song`'s first
     /// frame to `to`, at most a [`COEFF_BLOCK`] long, with the frame it ended
-    /// on, latching `c` at every latch frame it reaches, as a `Performance`
-    /// asked for `c` does.
-    fn corners(song: &mut Song, to: usize, c: Controls) -> Vec<(usize, [Option<f32>; LANES])> {
+    /// on.
+    fn corners(song: &mut Song, to: usize) -> Vec<(usize, [Option<f32>; LANES])> {
         let (mut buses, mut buf) = (Buses::new(), Scratch::new());
         let mut out = Vec::new();
         while song.played < to {
-            if song.next_latch() == Some(song.played) {
-                song.latch(c);
-            }
-            let next = song.next_latch().unwrap_or(to).min(to);
-            let n = COEFF_BLOCK.min(next - song.played);
+            let n = COEFF_BLOCK.min(to - song.played);
             buses.reset(n);
             song.play(&mut buses, &mut buf, n);
             out.push((song.played, song.chains.each_ref().map(Chain::tuned_hz)));
@@ -2508,33 +2503,21 @@ mod tests {
         step.1[i].expect("a tape tunes")
     }
 
-    /// The test song, whose intro is filtered, its twin with a plain one, both
-    /// latching as a `Performance` does, and the frame the body starts on.
-    fn filtered_and_open(c: Controls) -> (Song, Song, usize) {
-        let form = song_form(written(0), 0, c);
-        assert_eq!(form.intro_edge(), Some(Edge::Filter));
-        let open = form.clone().with_edges(None, form.outro_edge());
-        let filtered = Song::new(written(0), 0, c, SAMPLE_RATE);
-        let body = filtered.window.line(form.intro());
-        (
-            filtered,
-            Song::with_form(written(0), 0, c, open, SAMPLE_RATE),
-            body,
-        )
-    }
-
     #[test]
     fn a_filtered_intro_opens_to_the_lanes_own_corner() {
         let c = Controls::default();
-        let (mut filtered, mut open, body) = filtered_and_open(c);
-        let to = body + BLOCK;
-        let (got, want) = (corners(&mut filtered, to, c), corners(&mut open, to, c));
+        let form = song_form(written(0), 0, c);
+        assert_eq!(form.intro_edge(), Some(Edge::Filter));
+        let mut song = Song::new(written(0), 0, c, SAMPLE_RATE);
+        let own = song.chains.each_ref().map(Chain::tuned_hz);
+        let body = song.window.line(form.intro());
+        let got = corners(&mut song, body + BLOCK);
         for (i, lane) in Lane::ALL
             .iter()
             .enumerate()
             .filter(|(_, l)| **l != Lane::Texture)
         {
-            let own = corner_at(&want, 0, i);
+            let own = own[i].expect("a tape tunes");
             let path: Vec<f32> = got
                 .iter()
                 .map(|&(_, c)| c[i].expect("a tape tunes"))
@@ -2559,7 +2542,7 @@ mod tests {
         let filtered = written_with(&[("outro 2 fade", "outro 2 filter")], 0);
         let mut song = Song::new(filtered, 0, c, SAMPLE_RATE);
         let [_, _, outro] = song.window.parts.clone();
-        let path = corners(&mut song, outro.end + COEFF_BLOCK, c);
+        let path = corners(&mut song, outro.end + COEFF_BLOCK);
         for (i, lane) in Lane::ALL
             .iter()
             .enumerate()
@@ -2588,7 +2571,7 @@ mod tests {
         let beat = samples_at(song.score.beat_s(), SAMPLE_RATE);
         let (line, next) = (song.window.bars[dip], song.window.bars[dip + 1]);
         let comp = index(Lane::Comp);
-        let path = corners(&mut song, next + beat + 2 * COEFF_BLOCK, c);
+        let path = corners(&mut song, next + beat + 2 * COEFF_BLOCK);
         let own = corner_at(&path, line - COEFF_BLOCK, comp);
         assert_eq!(
             corner_at(&path, line + beat + COEFF_BLOCK, comp),
