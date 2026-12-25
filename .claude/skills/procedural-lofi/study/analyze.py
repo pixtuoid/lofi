@@ -21,7 +21,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from grid import BEATS_PER_BAR, STEPS, has_kit, in_whole_bars, likeness, placement, whole_bars, with_kick, without_grid
+from grid import BEATS_PER_BAR, STEPS, in_whole_bars, likeness, placement, whole_bars, with_kick
 from lead import lead_among
 from stemsplit import indexed, picked, powers
 from workers import pool
@@ -56,6 +56,10 @@ PITCH = {
     "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11,
 }
 TEMPO_AGREES = 0.08
+# how far a gap between beats may lie from their median and still be one beat's
+# (opinion): over what a beat found a frame early and the next a frame late make
+# it at house's tempos, under what a beat missed or heard twice does
+GAP_AGREES = 0.15
 # the tempo prior a beat grid is checked against: `librosa.feature.tempo`'s
 # default, log-normal over log2 of the tempo
 # (https://github.com/librosa/librosa/blob/1.1.0/librosa/feature/rhythm.py#L527),
@@ -97,7 +101,6 @@ CYCLE_BARS = (1, 2, 3, 4, 6, 8, 12, 16)
 CYCLE_MARGIN = 0.03
 REPEAT_LAGS = (4, 8, 16)
 REGISTER_PERCENTILES = [10, 50, 90]
-BASS_REGISTER_PERCENTILES = [5, 25, 50, 75, 95]
 STEP_SEMITONES = 2
 # notes struck further apart than this are no move from one to the next,
 # however long the first is held
@@ -171,6 +174,16 @@ def prior_bpm_of(style):
     return STYLE_PRIOR_BPM.get(style, PRIOR_BPM)
 
 
+def beat_s(beats):
+    """The seconds from beat to beat: the mean of the gaps, which reads between
+    the frames the beats are found in as their median can't, but for the gaps
+    that disagree with it, where a beat was missed or heard twice."""
+    import numpy as np
+
+    gaps = np.diff(beats)
+    return float(np.mean(gaps[np.abs(gaps / np.median(gaps) - 1.0) <= GAP_AGREES]))
+
+
 def beat_grid(mix, drums, times, voices, prior_bpm):
     """Beats, tempo, the first downbeat's index, the share of 4-beat bars and
     who said so. Beat This! (Foscarin et al., ISMIR 2024) unless it disagrees
@@ -184,7 +197,7 @@ def beat_grid(mix, drums, times, voices, prior_bpm):
 
     beats, downbeats = File2Beats(checkpoint_path="final0", device="cpu", dbn=False)(str(mix))
     beats, downbeats = np.asarray(beats), np.asarray(downbeats)
-    ibi = float(np.median(np.diff(beats)))
+    ibi = beat_s(beats)
     onset = librosa.onset.onset_strength(y=drums, sr=SR, hop_length=HOP)
     prior = float(librosa.feature.tempo(onset_envelope=onset, sr=SR, hop_length=HOP, start_bpm=prior_bpm, std_bpm=PRIOR_OCTAVES)[0])
     if abs(60.0 / ibi / prior - 1.0) <= TEMPO_AGREES:
@@ -199,7 +212,7 @@ def beat_grid(mix, drums, times, voices, prior_bpm):
         return sum(float(np.min(np.abs(where - t))) < NEAR_S for t in hits_at) if where.size else 0
 
     score = [landed(kicks, beats[p::BEATS_PER_BAR]) + landed(snares, beats[(p + 1) % BEATS_PER_BAR :: 2]) for p in range(BEATS_PER_BAR)]
-    return beats, 60.0 / float(np.median(np.diff(beats))), int(np.argmax(score)), None, OVERRULED
+    return beats, 60.0 / beat_s(beats), int(np.argmax(score)), None, OVERRULED
 
 
 def drum_grid(times, voices, levels, beats, downbeat):
@@ -223,7 +236,6 @@ def drum_grid(times, voices, levels, beats, downbeat):
             "steps": made["steps"],
             "per_bar": made["notes_per_bar"],
             "level_sd_db": round(float(np.std(mine)), 2) if mine.size else None,
-            "level_db": round(float(np.median(mine)), 1) if mine.size else None,
         }
     out["off_eighth"] = round(float(np.median(offs)), 3) if len(offs) >= MIN_OFF_EIGHTHS else None
     if len(on_beat[KICK]) >= MIN_ON_BEATS and len(on_beat[SNARE]) >= MIN_ON_BEATS:
@@ -349,7 +361,7 @@ def key_of(total):
             r = float(np.corrcoef(np.roll(profile, tonic), total)[0, 1])
             if r > best[0]:
                 best = (r, tonic, name)
-    return best[1], best[2], round(best[0], 3)
+    return best[1:]
 
 
 def chords_of(path, edges):
@@ -369,8 +381,10 @@ def chords_of(path, edges):
 
 
 def harmony(chords, tonic, per_bar=BEATS_PER_BAR):
-    """Chord tokens relative to the tonic: their share, what follows what, how
-    long a chord lasts, and the shortest cycle the bars repeat on."""
+    """How many beats each kind of chord holds, and each root; how many bars each
+    chord starts, its root and kind together; how many beats a chord lasts, and
+    the shortest cycle of bars the roots repeat on. Roots are relative to the
+    tonic."""
     sounding = [c for c in chords if c]
     bars = [chords[i] for i in range(0, len(chords), per_bar)]
     tokens = [f"{(c[0] - tonic) % PITCH_CLASSES}:{c[1]}" if c else "N" for c in bars]
@@ -388,10 +402,8 @@ def harmony(chords, tonic, per_bar=BEATS_PER_BAR):
         "qualities": Counter(q for _, q in sounding),
         "roots": Counter((root - tonic) % PITCH_CLASSES for root, _ in sounding),
         "bar_tokens": Counter(tokens),
-        "bigrams": Counter(f"{a}>{b}" for a, b in zip(tokens, tokens[1:]) if a != b),
         "beats_per_chord": round(len(chords) / (changes + 1), 2),
         "cycle_bars": best_cycle,
-        "cycle_match": round(best_match, 3),
     }
 
 
@@ -419,21 +431,18 @@ def melody(notes, tonic, mode, beats):
 
 
 def bass_line(line, beats, kicks):
-    """Where the bass's `line` sits, how long its notes are, and where on the
-    grid `beats` lays they start, among `kicks`."""
+    """How long the notes of the bass's `line` are, and where on the grid `beats`
+    lays they start, among `kicks`."""
     import numpy as np
 
     if len(line) < MIN_LINE_NOTES:
         return None
-    pitches = np.array([p for _, _, p, _ in line])
     starts = np.array([s for s, _, _, _ in line])
     lengths = np.array([e - s for s, e, _, _ in line])
     gaps = np.diff(starts)
     near = gaps < PHRASE_GAP_S
     return {
-        "register": np.percentile(pitches, BASS_REGISTER_PERCENTILES).round(1).tolist(),
         "legato": round(float(np.median(lengths[:-1][near] / gaps[near])), 3) if near.any() else None,
-        "median_note_ms": round(float(np.median(lengths)) * 1000, 1),
         **placement(line, beats.tolist()),
         "with_kick_share": with_kick(line, beats.tolist(), kicks.tolist()),
     }
@@ -462,30 +471,22 @@ def analysed(key, root, split_id, prior_bpm, tmp):
     its bounces written into `tmp`."""
     import numpy as np
 
-    held = powers(root)
     mix = bounce(root, ("drums", "bass", "other", "vocals"), tmp / "mix.wav")
     pitched = bounce(root, ("bass", "other"), tmp / "pitched.wav")
     drums = stem(root, "drums")
     times, voices, levels = drum_hits(drums)
-    if has_kit(held):
-        beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
-    else:
-        # no kit, no beat to track: a fixed grid at the prior's tempo segments
-        # the chords, so no tracker's choice moves them
-        beats, tempo, downbeat, four_four, grid_from = np.arange(0.0, drums.size / SR, 60.0 / prior_bpm), prior_bpm, 0, None, "fixed"
+    beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
     bar_times = beats[downbeat:]
     bass = bass_notes(root / "bass.flac")
     other = other_notes(root / "other.flac")
     beat_edges = bar_times.tolist()
-    tonic, mode, confidence = key_of(chroma_of(other + bass, beat_edges[0], beat_edges[-1]))
+    tonic, mode = key_of(chroma_of(other + bass, beat_edges[0], beat_edges[-1]))
     chords = chords_of(pitched, beat_edges)
-    row = {
+    return {
         "key": key,
         "split_id": split_id,
-        "powers": held,
+        "powers": powers(root),
         "tempo": round(tempo, 1),
-        "beats": int(beats.size),
-        "downbeat": downbeat,
         "four_four": four_four,
         "grid_from": grid_from,
         "drums": drum_grid(times, voices, levels, beats, downbeat),
@@ -494,14 +495,11 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "hat": drum_sound(drums, times, voices, HAT, HAT_LENGTH_S),
         "bass": bass_line(bass, bar_times, times[voices == KICK]),
         "mode": mode,
-        "tonic": tonic,
-        "key_r": confidence,
         "harmony": harmony(chords, tonic),
         "other_register": np.percentile([p for _, _, p, _ in other] or [0], REGISTER_PERCENTILES).round(1).tolist(),
         "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),
         "melody": melody(lead_notes(root, tmp / "melodic.wav"), tonic, mode, bar_times),
     }
-    return row if has_kit(held) else without_grid(row)
 
 
 def main(directory, style, prefix):

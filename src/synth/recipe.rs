@@ -17,9 +17,8 @@ pub(crate) struct Sound {
     pub(crate) sparkle: Recipe,
     pub(crate) comp: Recipe,
     pub(crate) bass: Recipe,
-    /// Its gains bring the kit toward LOFI-BIBLE.md §3's stem share, as far as
-    /// a take at [`TARGET_LUFS`](crate::audition::TARGET_LUFS) keeps from
-    /// clipping.
+    /// Its gains bring the kit toward the scorecard's `drums %` of the style's
+    /// playlist.
     pub(crate) drums: Recipe,
     /// The peak of the median pop of the texture's crackle, in dB re full scale
     /// ahead of the lane's tilt and the mix's gains, set for a take's pops to
@@ -28,13 +27,18 @@ pub(crate) struct Sound {
     pub(crate) pop_peak_db: f64,
 }
 
-/// A pad's tone before the tape: a low-pass, then a slow swell.
+/// A pad's tone before the tape (a low-pass, then a slow swell) and its levels,
+/// around the tape and in the mix.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PadTone {
     pub(crate) cutoff_hz: f32,
     pub(crate) swell_hz: f32,
     pub(crate) swell_depth: f32,
     pub(crate) gains: Gains,
+    /// Its gain in the mix at each of
+    /// [`TIER_INTENSITIES`](crate::stream::master::TIER_INTENSITIES): the bed
+    /// of an empty room, and under the beat in the others.
+    pub(crate) tier_gains: [f32; 3],
 }
 
 impl PadTone {
@@ -178,7 +182,7 @@ mod tests {
     /// that chair's notes on its instrument.
     #[test]
     fn a_part_plays_its_songs_instrument() {
-        use crate::compose::{Instrument, compose};
+        use crate::compose::{CompPart, Instrument, compose};
         use crate::dsp::SAMPLE_RATE;
         let plays = |score: &Score, lane, chair, instrument: Instrument| {
             let part = part(score, lane, chair);
@@ -203,8 +207,10 @@ mod tests {
                     );
                 }
             }
-            let pool: Vec<_> = style.writing.comp_instruments().collect();
-            for (&(first, _), &(second, _)) in pool.iter().zip(pool.iter().cycle().skip(1)) {
+            let comps: Vec<_> = (style.writing.every_comp())
+                .map(CompPart::instrument)
+                .collect();
+            for (&first, &second) in comps.iter().zip(comps.iter().cycle().skip(1)) {
                 let mut score = compose(style, 0);
                 for (comp, instrument) in score.comps.iter_mut().zip([first, second]) {
                     comp.instrument = instrument;

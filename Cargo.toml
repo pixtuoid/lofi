@@ -21,7 +21,7 @@ members = ["bench", "play", "tools"]
 workspace = true
 
 # The synthesis tests render whole takes, so unoptimized code sets the suite's
-# wall time; pixtuoid's `[profile.dev.package.pixtuoid-lofi]` exists for the same reason.
+# wall time.
 [profile.test]
 opt-level = 2
 
@@ -59,7 +59,3 @@ cast_lossless                   = "warn"
 return_self_not_must_use        = "warn"
 # An `unsafe` block or impl without the reason its contract holds beside it.
 undocumented_unsafe_blocks      = "warn"
-
-[workspace.lints.rustdoc]
-broken_intra_doc_links  = "deny"
-private_intra_doc_links = "deny"

@@ -13,7 +13,6 @@ import platform
 import subprocess
 import sys
 from importlib.metadata import distributions
-from pathlib import Path
 
 sys.dont_write_bytecode = True
 
@@ -23,10 +22,13 @@ RECORD = "judge.json"
 SUMMARY = "summary.md"
 
 # what a DISSENT means, beside the groups it names
-DISSENT = "FAD significantly favours base on its own test in each group named, under the guard's margin, so none fails."
+DISSENT = "FAD significantly favours base there, with too few takes past the guard's margin to show a regression."
 
 # what a judge batch can't hear, so its verdict is silent on it
-UNSCORED = "Unscored: no take renders a song seam or a mid-song daylight or intensity change."
+UNJUDGED = (
+    "The judge hears neither a take's width nor its level, and no take renders a song seam"
+    " or a mid-song daylight or intensity change."
+)
 
 
 def sha256(data):
@@ -58,25 +60,26 @@ def locked(path):
         yield
 
 
-def batch_key(root, paired, sent, code):
-    """The key a verdict on `root`'s pairs `paired` is kept under, before its
-    environment joins it (`verdict_key`): the pairs, the ones `sent` and both
-    sides' bytes of each, and every file of the judge under `code`, its
+def batch_key(root, takes, code):
+    """The key a verdict on `root`'s `takes` (`validate_batch.Takes`) is kept
+    under, before its environment joins it (`verdict_key`): which of them pair,
+    which pairs differ and which takes have no pair, both sides' bytes of each
+    pair that differs, and every file of the judge under `code`, its
     directories, bytecode aside, so an edit to the judge scores anew, a new
     pin in `corpus.MANIFESTS` among them. No
     COMMIT is in it: a head that renders the same bytes at a new commit reads
     the verdict they already have."""
-    takes = {}
+    rendered = {}
     for side in ("base", "cand"):
-        for name in sorted(sent):
+        for name in sorted(takes.differ):
             with open(root / side / name, "rb") as f:
-                takes[f"{side}/{name}"] = hashlib.file_digest(f, "sha256").hexdigest()
+                rendered[f"{side}/{name}"] = hashlib.file_digest(f, "sha256").hexdigest()
     judge = {}
     for d in code:
         for f in sorted(d.rglob("*")):
             if f.is_file() and "__pycache__" not in f.relative_to(d).parts:
                 judge[str(f.relative_to(d.parent))] = sha256(f.read_bytes())
-    return sha256(json.dumps({"paired": sorted(paired), "takes": takes, "judge": judge}, sort_keys=True).encode())
+    return sha256(json.dumps({"takes": takes._asdict(), "rendered": rendered, "judge": judge}, sort_keys=True).encode())
 
 
 def system():
@@ -119,13 +122,5 @@ def summary(record):
     for side in ("new", "gone"):
         if record[side]:
             lines += ["", f"{side.capitalize()} at cand, unscored: {' '.join(f'`{n}`' for n in record[side])}"]
-    lines += ["", UNSCORED]
+    lines += ["", UNJUDGED]
     return "\n".join(lines) + "\n"
-
-
-def judged_pairs(batch):
-    """The pairs of the record `ab_judge.py` wrote into `batch`."""
-    record = Path(batch) / RECORD
-    if not record.is_file():
-        raise SystemExit(f"{record} is missing: judge {batch} first")
-    return json.loads(record.read_text())["pairs"]

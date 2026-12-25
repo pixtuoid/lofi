@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """The judge's record's tests: `python3 -I test_record.py`, with no venv."""
 
-import json
 import re
 import shutil
 import sys
@@ -12,16 +11,15 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from record import (
-    RECORD,
-    UNSCORED,
+    UNJUDGED,
     batch_key,
     identity,
-    judged_pairs,
     summary,
     verdict_key,
     written,
 )
 from test_validate_batch import write_wav
+from validate_batch import Takes
 
 PAIRS = ["gen_hiphop_empty_hiphop_000.wav", "gen_sleep_busy_sleep_001.wav"]
 BASE, CAND = "a" * 40, "b" * 40
@@ -48,15 +46,18 @@ class Keys(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def key(self, batch=None, paired=PAIRS, sent=PAIRS):
-        return batch_key(batch or self.batch, paired, sent, self.code)
+    def key(self, batch=None, **other):
+        """The key of `PAIRS`, each a pair that differs, but for what `other`
+        says of them."""
+        takes = Takes(PAIRS, [], [], PAIRS)._replace(**other)
+        return batch_key(batch or self.batch, takes, self.code)
 
     def test_the_same_bytes_anywhere_keep_one_key(self):
         moved = self.dir / "moved"
         shutil.copytree(self.batch, moved)
         self.assertEqual(self.key(), self.key(moved))
 
-    def test_a_byte_of_either_side_of_a_sent_take_moves_the_key(self):
+    def test_a_byte_of_either_side_of_a_pair_that_differs_moves_the_key(self):
         before = self.key()
         for side in ("base", "cand"):
             take = self.batch / side / PAIRS[1]
@@ -70,10 +71,11 @@ class Keys(unittest.TestCase):
         (self.batch / "cand" / "COMMIT").write_text("c" * 40 + "\n")
         self.assertEqual(self.key(), before)
 
-    def test_another_pairing_or_another_set_sent_moves_the_key(self):
+    def test_another_pairing_or_a_take_on_one_side_moves_the_key(self):
         before = self.key()
-        self.assertNotEqual(self.key(paired=[*PAIRS, "gen_rain_busy_hiphop_002.wav"]), before)
-        self.assertNotEqual(self.key(sent=PAIRS[1:]), before)
+        other = ["gen_rain_busy_hiphop_002.wav"]
+        for changed in ({"paired": PAIRS + other}, {"differ": PAIRS[1:]}, {"new": other}, {"gone": other}):
+            self.assertNotEqual(self.key(**changed), before, changed)
 
     def test_an_edit_to_the_judge_moves_the_key_and_its_bytecode_doesnt(self):
         before = self.key()
@@ -112,12 +114,15 @@ JUDGED = {
 
 class Summary(unittest.TestCase):
     def test_names_the_outcome_the_commits_the_seat_and_the_table_and_no_reference(self):
+        for overall in ("PASS", "REGRESSION"):
+            self.assertTrue(summary({**JUDGED, "overall": overall}).startswith(f"**lofi judge: {overall}**\n"))
         text = summary(JUDGED)
-        self.assertTrue(text.startswith("**lofi judge: PASS**\n"))
         self.assertIn(f"cand `{CAND}` · base `{BASE}`", text)
         self.assertIn("judged on cpu: transformers 5.27.1, torch 2.15.0", text)
         self.assertIn("```\ntake dFAD\nhiphop_empty_hiphop_000 +0.01\n```", text)
-        self.assertIn(UNSCORED, text)
+        self.assertIn(UNJUDGED, text)
+        for unheard in ("width", "level"):
+            self.assertIn(unheard, UNJUDGED)
         self.assertNotIn("Some-Artist", text)
         self.assertNotIn("/refs", text)
         self.assertNotIn("DISSENT", text)
@@ -134,26 +139,23 @@ class Summary(unittest.TestCase):
         self.assertNotIn("judged on", summary({**record, "overall": "UNCHANGED"}))
 
 
-class Reading(unittest.TestCase):
-    def test_reads_the_pairs_of_the_record_the_judge_wrote_into_a_batch(self):
-        pairs = [{"take": "gen_hiphop_busy_hiphop_000", "identical": False, "gain": 0.1}]
-        with tempfile.TemporaryDirectory() as batch:
-            (Path(batch) / RECORD).write_text(json.dumps({"overall": "PASS", "pairs": pairs}))
-            self.assertEqual(judged_pairs(batch), pairs)
-
-    def test_a_batch_no_judge_read_ends_the_reader(self):
-        with tempfile.TemporaryDirectory() as batch, self.assertRaisesRegex(SystemExit, "judge"):
-            judged_pairs(batch)
-
-
 class RustCopies(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[4]
+    JUDGE = ".claude/skills/procedural-lofi/scripts/ab_judge.py"
+
+    def number(self, file, pattern):
+        found = re.search(pattern, (self.ROOT / file).read_text(), re.M)
+        self.assertIsNotNone(found, f"no {pattern} in {file}")
+        return int(found[1].replace("_", ""))
+
     def test_the_smoke_take_is_at_lofis_rate(self):
-        root = Path(__file__).resolve().parents[4]
-        rust = re.search(r"pub const SAMPLE_RATE: u32 = ([\d_]+);", (root / "src" / "dsp.rs").read_text())
-        py = re.search(r"^SMOKE_RATE = (\d+)$", (root / ".claude/skills/procedural-lofi/scripts/ab_judge.py").read_text(), re.M)
-        self.assertIsNotNone(rust, "no SAMPLE_RATE in src/dsp.rs")
-        self.assertIsNotNone(py, "no SMOKE_RATE in ab_judge.py")
-        self.assertEqual(int(py[1]), int(rust[1].replace("_", "")))
+        rust = self.number("src/dsp.rs", r"pub const SAMPLE_RATE: u32 = ([\d_]+);")
+        self.assertEqual(self.number(self.JUDGE, r"^SMOKE_RATE = (\d+)$"), rust)
+
+    def test_a_pairs_move_is_read_in_steps_of_the_bits_a_take_is_cut_to(self):
+        bits = self.number("tools/src/bin/lofi_audition.rs", r"bits_per_sample: (\d+),")
+        # one of them is the sign
+        self.assertEqual(self.number(self.JUDGE, r"^FULL_SCALE_STEPS = 1 << (\d+)$"), bits - 1)
 
 
 class Writing(unittest.TestCase):

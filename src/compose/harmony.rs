@@ -6,8 +6,7 @@
 use std::ops::Range;
 
 use super::{
-    GEN_LOOP_BARS, HeldChord, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, chance, in_octave_from,
-    nth, pick,
+    GEN_LOOP_BARS, HeldChord, OCTAVE, SIXTEENTHS_PER_BAR, chance, in_octave_from, nth, pick,
 };
 use crate::dsp::NoiseStream;
 
@@ -29,7 +28,7 @@ pub(super) const MINOR_THIRD: u8 = 3;
 pub(super) const MAJOR_THIRD: u8 = 4;
 pub(super) const FIFTH: u8 = 7;
 const MINOR_SEVENTH: u8 = 10;
-const MAJOR_SEVENTH: u8 = 11;
+pub(super) const MAJOR_SEVENTH: u8 = 11;
 
 /// The lowest note each interval, in semitones up to a major tenth, sounds
 /// clear from as its lower note, 0 where none is set: Hoffmann's chart of low
@@ -42,7 +41,6 @@ const LOW_INTERVAL_LIMITS: [u8; 17] = [
 
 /// Whether two voices sound muddy together: the lower one under its
 /// interval's floor in [`LOW_INTERVAL_LIMITS`].
-#[cfg(test)]
 pub(super) fn muddy(a: u8, b: u8) -> bool {
     let (lo, hi) = (a.min(b), a.max(b));
     (LOW_INTERVAL_LIMITS.get(usize::from(hi - lo))).is_some_and(|&floor| lo < floor)
@@ -63,6 +61,33 @@ pub(super) struct Chord {
 }
 
 impl Chord {
+    /// The chord a symbol names by its root's pitch class and what it says
+    /// after it, or none where it names none of a third, a fifth and maybe a
+    /// 7th.
+    pub(super) fn named(root_pc: u8, quality: &str) -> Option<Self> {
+        let sevenths = [None, Some(MINOR_SEVENTH), Some(MAJOR_SEVENTH)];
+        ([MAJOR_THIRD, MINOR_THIRD].into_iter())
+            .flat_map(|third| {
+                sevenths.map(|seventh| Self {
+                    root_pc,
+                    third,
+                    seventh,
+                })
+            })
+            .find(|chord| chord.quality() == quality)
+    }
+
+    /// What its symbol says after its root.
+    pub(super) fn quality(&self) -> String {
+        let third = if self.third == MINOR_THIRD { "m" } else { "" };
+        let seventh = match self.seventh {
+            None => "",
+            Some(MAJOR_SEVENTH) => "maj7",
+            Some(_) => "7",
+        };
+        third.to_owned() + seventh
+    }
+
     /// The chord in root position from [`VOICING_FLOOR`], lowest first: its
     /// root, third, fifth and, where it has one, 7th (LOFI-BIBLE R8).
     pub(super) fn notes(&self) -> Vec<u8> {
@@ -247,6 +272,8 @@ pub(super) struct Harmony {
     /// The key's tonic: the major tonic, or over a minor loop its relative
     /// minor's.
     pub(super) tonic_pc: u8,
+    /// Whether the key is minor.
+    pub(super) minor: bool,
 }
 
 /// Whether `bars` change chord inside one.
@@ -286,6 +313,7 @@ impl Harmony {
             melody_pcs: melody_pcs(key, major),
             spans,
             tonic_pc: home.root_pc(key),
+            minor: !major,
         }
     }
 
@@ -302,13 +330,8 @@ impl Harmony {
 
     /// The chords as the pad holds them, each through its span.
     pub(super) fn held(&self, beat_s: f32) -> Vec<HeldChord> {
-        let seconds = |steps: usize| steps as f32 * SIXTEENTH_BEATS * beat_s;
         (self.spans.iter())
-            .map(|span| HeldChord {
-                at: seconds(span.steps.start),
-                dur: seconds(span.steps.len()),
-                notes: span.chord.notes(),
-            })
+            .map(|span| HeldChord::over(&span.steps, span.chord.notes(), beat_s))
             .collect()
     }
 }
@@ -318,7 +341,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::super::tests::{BAND_SIGMAS, SWEEP, songs};
-    use super::super::{chord_tones_in, composed};
+    use super::super::{SIXTEENTH_BEATS, chord_tones_in, composed};
     use super::*;
     use crate::style::STYLES;
 
@@ -439,6 +462,21 @@ mod tests {
                 .collect();
             assert_eq!(keys.len(), usize::from(OCTAVE), "{style:?}");
         }
+    }
+
+    #[test]
+    fn every_chord_a_song_can_play_has_a_symbol_of_its_own() {
+        // no seed draws it, and a writer may
+        let minor_major = Chord {
+            root_pc: 0,
+            third: MINOR_THIRD,
+            seventh: Some(MAJOR_SEVENTH),
+        };
+        assert_eq!(minor_major.quality(), "mmaj7");
+        for chord in chords().chain([minor_major]) {
+            assert_eq!(Chord::named(chord.root_pc, &chord.quality()), Some(chord));
+        }
+        assert_eq!(Chord::named(0, "dim"), None);
     }
 
     /// The chart's own pairs: an interval at its floor sounds clear, a

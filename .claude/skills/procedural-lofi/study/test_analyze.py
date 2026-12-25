@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
-"""The bass's and the lead's readings against lines whose notes are known, each
-played here, the tempo a known pulse reads at under its style's prior, a hat's
-and a kick's known falls, the hat's over what a stem keeps of other parts too,
-a kick and a snare with hats over them against each alone, and what is counted
-over a track's bars against notes and hits laid on known beats:
-`test_analyze.py`, in the venv `venv.sh` makes of `venvs/analyze`."""
+"""The tests of `analyze.py` and `lead.py` that need the analysis's venv:
+`test_analyze.py`, in the one `venv.sh` makes of `venvs/analyze`."""
 
 import sys
 import tempfile
@@ -254,10 +250,45 @@ def tempo_of_four_on_the_floor(style):
         return analyze.beat_grid(None, drums, kicks, np.full(kicks.size, analyze.KICK), analyze.prior_bpm_of(style))[1]
 
 
+class Harmony(unittest.TestCase):
+    def test_a_key_is_read_between_its_bars_alone(self):
+        def chords(*spans, amp=1.0):
+            return [(start, start + seconds, midi, amp) for start, seconds, notes in spans for midi in notes]
+
+        # C minor held before and after a loop in D major or in B minor, and in
+        # it too faint or too short to count
+        c_minor = (48, 51, 55, 60, 63, 67)
+        around = chords((-20, 20, c_minor), (6, 20, c_minor))
+        around += chords((0, 6, c_minor), amp=0.01) + chords(*((at / 2, 0.01, c_minor) for at in range(12)))
+        major = chords((0, 2, (62, 66, 69)), (2, 1, (67, 71, 74)), (3, 1, (69, 73, 76)), (4, 2, (62, 66, 69)))
+        minor = chords((0, 2, (59, 62, 66)), (2, 1, (64, 67, 71)), (3, 1, (66, 70, 73)), (4, 2, (59, 62, 66)))
+        for song, key in ((major, (2, "major")), (minor, (11, "minor"))):
+            self.assertEqual(analyze.key_of(analyze.chroma_of(around + song, 0, 6)), key)
+
+    def test_a_chord_is_the_one_sounding_halfway_through_its_beat(self):
+        spans = [(0, "Bb:maj7"), (1.4, "N"), (2, "Eb:min7/b3"), (3, "F#")]
+        heard = [{"start_time": start, "chord": label} for start, label in spans]
+        with mock.patch("lv_chordia.chord_recognition.chord_recognition", autospec=True, return_value=heard):
+            read = analyze.chords_of("mix.wav", [0, 1, 2, 3, 4])
+        self.assertEqual(read, [(10, "maj7"), None, (3, "min7"), (6, "maj")])
+
+
 class BeatGrid(unittest.TestCase):
     def test_a_pulse_reads_at_the_tempo_its_style_plays_near(self):
         for style, bpm in (("house", 120), ("hiphop", 60)):
             self.assertAlmostEqual(in_a_worker(tempo_of_four_on_the_floor, style), bpm, delta=1, msg=style)
+
+    def test_a_tempo_between_the_frames_beats_are_found_in_is_read_whatever_beat_is_missed_doubled_or_off(self):
+        import numpy as np
+
+        # in the fiftieths of a second Beat This! finds beats in, a gap reads as 120 or 125
+        for bpm in (121, 123):
+            beats = np.round(np.arange(64) * 60 / bpm * 50)
+            late = beats + (np.arange(64) % 8 == 0)
+            parted = beats + np.tile((0, -1, 1, 0), 16)
+            missed, twice = np.delete(beats, 20), np.insert(beats, 21, beats[20] + 12)
+            for how, heard in (("whole", beats), ("missed", missed), ("twice", twice), ("late", late), ("early, then late", parted)):
+                self.assertAlmostEqual(60 / analyze.beat_s(heard / 50), bpm, delta=0.2, msg=how)
 
     def test_a_prior_of_its_own_is_a_pinned_styles(self):
         self.assertLessEqual(analyze.STYLE_PRIOR_BPM.keys(), MANIFESTS.keys())

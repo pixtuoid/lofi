@@ -1,6 +1,15 @@
-# nextest starts this long test's binary late, so the test goes first, lest it
-# end the run alone
-# (https://nexte.st/docs/configuration/test-priorities/).
+# The order tests start in (https://nexte.st/docs/configuration/test-priorities/),
+# so a wrong version (mutant) that a quick test catches costs seconds, not the
+# minutes of songs that would start before it
+
+# the parts a song is made of
 [[profile.default.overrides]]
-filter = 'test(=tests::every_sweeps_take_ends_with_its_last_song)'
-priority = 100
+filter = 'package(pixtuoid-lofi) & test(/^(compose|dsp|score|style|synth)::/)'
+priority = 1
+
+# most of the tests that play whole songs. `audition::tests` and
+# `stream::schedule` stay out: a mutant only they catch would wait longer for
+# them here
+[[profile.default.overrides]]
+filter = 'binary(lofi_audition) | binary(alloc_budget) | test(/^(perform|stream::frozen)::/)'
+priority = -1
