@@ -18,11 +18,15 @@ use pixtuoid_lofi::{Controls, Frame};
 /// The songs played, picked so that their openings leave nothing
 /// [`unheard`]. By name, since a song that joined the library would move the
 /// one a seed plays, and CodSpeed would compare two songs.
-const SONGS: [&str; 4] = [
+const SONGS: [&str; 6] = [
+    // hiphop's
     "got-here-first",
     "lamp-between-rooms",
     "same-page-again",
     "slack-ferry-rope",
+    // sleep's
+    "bucket-finds-water",
+    "feather-takes-ages",
 ];
 
 /// How much of a song a run plays, in seconds: short, because CodSpeed runs a
