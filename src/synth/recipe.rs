@@ -1,6 +1,6 @@
 //! What each lane plays, and the recipe `stream`'s chain for it reads.
 
-use super::voices::{ChordTone, bass_note, chord, drum_hit, drum_lead_in_s};
+use super::voices::{BassVoice, ChordTone, chord, drum_hit, drum_lead_in_s};
 use super::{NoteVoice, onset, samples_at};
 use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score};
 use crate::dsp::NoiseStream;
@@ -13,6 +13,7 @@ pub(crate) struct Sound {
     pub(crate) chord: ChordTone,
     pub(crate) sparkle: Recipe,
     pub(crate) comp: Recipe,
+    pub(crate) bass_voice: BassVoice,
     pub(crate) bass: Recipe,
     /// Its gains bring the kit toward the scorecard's `drums %` of the style's
     /// playlist.
@@ -150,7 +151,7 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
         },
         Lane::Bass => Part::Notes {
             events: &score.bass,
-            voice: bass_note,
+            voice: sound.bass_voice.voice(),
             recipe: sound.bass,
         },
         Lane::Drums => Part::Hits {

@@ -2,8 +2,10 @@
 
 mod clap;
 mod curve;
+mod double_bass;
 mod nylon;
 mod plucked;
+mod sax;
 mod shaker;
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
@@ -786,19 +788,42 @@ fn ring(phasors: &[Phasor], n: usize, sr: u32) -> Vec<f64> {
     buf
 }
 
-/// The bass's attack length, and the share of the note its release takes: a
-/// sub held at full level up to the next note reads as mud.
+/// What plays a style's bass.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum BassVoice {
+    Electric,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "no style names it: the first that does takes this out"
+        )
+    )]
+    Double,
+}
+
+impl BassVoice {
+    pub(super) fn voice(self) -> NoteVoice {
+        match self {
+            Self::Electric => bass_note,
+            Self::Double => double_bass::note,
+        }
+    }
+}
+
+/// The electric bass's attack length, and the share of the note its release
+/// takes: a sub held at full level up to the next note reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
-/// The bass's 2nd to 5th harmonics in dB under its fundamental, set so its
-/// lane's long-term spectrum sounds them where six hiphop tracks' lines do,
+/// The electric bass's 2nd to 5th harmonics in dB under its fundamental, set so
+/// its lane's long-term spectrum sounds them where six hiphop tracks' lines do,
 /// as Logic Pro's split reads them (LOFI-BIBLE §3). Its partials' fall per
 /// second: a floor, and what each hertz a partial sounds at adds.
 const BASS_HARMONICS_DB: [f32; 4] = [-12.7, -27.6, -38.8, -50.9];
 const BASS_DECAY: f32 = 0.2;
 const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// The bass's voice: a fundamental and [`BASS_HARMONICS_DB`], each falling
+/// The electric bass: a fundamental and [`BASS_HARMONICS_DB`], each falling
 /// faster the higher it sounds, since a string's "damping typically increases
 /// with frequency"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
@@ -806,7 +831,7 @@ const BASS_DECAY_PER_HZ: f32 = 0.005;
 /// at their peaks the harmonics line up at the top of every period, raising
 /// the lane's crest so far that it would peak past full scale as loud as it
 /// plays. Its soft attack lets the kick keep the transient.
-pub(super) fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let env = env_ar(n, BASS_ATTACK_S, dur_s * BASS_RELEASE_SHARE, sr);
@@ -1079,6 +1104,7 @@ impl Instrument {
             Self::Guitar => guitar_note,
             Self::Piano => piano_note,
             Self::Nylon => nylon::note,
+            Self::Saxophone => sax::note,
         }
     }
 }
@@ -1110,7 +1136,7 @@ mod tests {
     }
 
     /// How long a span a partial's level is read over.
-    const WINDOW_S: f32 = 0.05;
+    pub(super) const WINDOW_S: f32 = 0.05;
 
     /// `note`'s partial at `hz` over the [`WINDOW_S`] from `from_s`, in dB of
     /// a full-scale sine there: under [`hann`], so a louder partial's leakage
@@ -1209,8 +1235,8 @@ mod tests {
         })
     }
 
-    /// The bass's upper partials fall faster than its fundamental, as a
-    /// string's damping rises with frequency: its 2nd harmonic's share of the
+    /// The electric bass's upper partials fall faster than its fundamental, as
+    /// a string's damping rises with frequency: its 2nd harmonic's share of the
     /// fundamental shrinks as the note rings, the envelope both share
     /// cancelling in the ratio. Flat damping leaves the share where it was, so
     /// the test asks it to fall by a fifth, far past rounding.
@@ -1236,7 +1262,7 @@ mod tests {
         );
     }
 
-    /// The bass rings its 2nd and 3rd harmonics near where the hiphop
+    /// The electric bass rings its 2nd and 3rd harmonics near where the hiphop
     /// playlist's basses sound them (LOFI-BIBLE §3), on either side, well clear
     /// of where the string plucked at a fifth of its length that it replaced
     /// rang them (the PR that set the voice holds both).
@@ -1287,11 +1313,11 @@ mod tests {
         }
     }
 
-    /// A stopped note stops by its end, the guitarist's hand muting its string
-    /// or a key's damper: its last millisecond peaks under its peak times what
-    /// the stop leaves of it there.
+    /// A stopped note stops by its end, the player's hand muting the string, a
+    /// key's damper or the saxophone's breath giving out: its last millisecond
+    /// peaks under its peak times what the stop leaves of it there.
     #[test]
-    fn a_stopped_note_is_silent_by_its_end() {
+    fn a_stopped_note_stops_by_its_end() {
         const NOTES: [u8; 3] = [48, 60, 72];
         const DUR_S: f32 = 0.9;
         let ms = samples_at(0.001, SAMPLE_RATE);
@@ -1301,6 +1327,7 @@ mod tests {
             (Instrument::Piano, DAMPER_S),
             (Instrument::EpVel, DAMPER_S),
             (Instrument::Nylon, nylon::NYLON.mute_s),
+            (Instrument::Saxophone, sax::RELEASE_S),
         ] {
             let left = ms as f32 / samples_at(stop_s, SAMPLE_RATE) as f32;
             for midi in NOTES {
@@ -1314,28 +1341,31 @@ mod tests {
         }
     }
 
-    /// The plucked strings, and the notes these tests sweep on each: the ones it
-    /// is fitted to, or [`sweep`]'s.
-    fn plucked() -> [(Instrument, RangeInclusive<u8>); 3] {
+    /// The plucked strings and the saxophone, and the notes these tests sweep on
+    /// each: the ones it is fitted to, or [`sweep`]'s, and the saxophone's on to
+    /// E5, which the high F♯ key of "many models" sounds
+    /// (<https://en.wikipedia.org/wiki/Tenor_saxophone>).
+    fn plucked_and_blown() -> [(Instrument, RangeInclusive<u8>); 4] {
         [
             (Instrument::Pluck, sweep()),
             (Instrument::Guitar, sweep()),
             (Instrument::Nylon, E2..=76),
+            (Instrument::Saxophone, 48..=76),
         ]
     }
 
-    /// A softer pluck sounds darker, wherever the note sits: the player's touch
-    /// takes more of its overtones the softer it is, and what it sounds through
-    /// treats either pluck alike.
+    /// A softer note sounds darker, wherever it sits: the player's touch takes
+    /// more of its overtones the softer it is, and what it sounds through treats
+    /// either note alike.
     #[test]
-    fn a_softer_pluck_sounds_darker() {
-        // the lowest overtones, which carry most of a pluck's brightness
+    fn a_softer_note_sounds_darker() {
+        // the lowest overtones, which carry most of a note's brightness
         // (opinion)
         const OVERTONES: RangeInclusive<u32> = 2..=6;
         const SOFT: f32 = 0.3;
         const HARD: f32 = 0.9;
         const DUR_S: f32 = 0.5;
-        for (instrument, notes) in plucked() {
+        for (instrument, notes) in plucked_and_blown() {
             let voice = instrument.voice();
             for midi in notes {
                 let f0 = f64::from(midi_freq(f32::from(midi)));
@@ -1666,20 +1696,21 @@ mod tests {
         }
     }
 
-    /// Every instrument a style's lead or comp can play, each once, read off the
-    /// style so an instrument it gains is held where it can sound.
-    fn played_instruments() -> Vec<Instrument> {
-        let mut played = Vec::new();
+    /// The saxophone, which no style names yet, and every instrument a style's lead
+    /// or comp can play, each once, read off the style so an instrument it gains is
+    /// held where it can sound.
+    fn every_instrument() -> Vec<Instrument> {
+        let mut every = vec![Instrument::Saxophone];
         for &style in Style::ALL {
             let leads = style.playing.lead.instruments.iter().copied();
             let comps = style.playing.comp.iter().map(|comp| comp.instrument);
             for instrument in leads.chain(comps) {
-                if !played.contains(&instrument) {
-                    played.push(instrument);
+                if !every.contains(&instrument) {
+                    every.push(instrument);
                 }
             }
         }
-        played
+        every
     }
 
     #[test]
@@ -1689,7 +1720,7 @@ mod tests {
             let q = b.len() / 4;
             rms(&b[b.len() - q..]) / rms(&b[..q]).max(1e-9)
         };
-        for instrument in played_instruments() {
+        for instrument in every_instrument() {
             let voice = instrument.voice();
             let buf = voice(72, 2.0, 0.5, SAMPLE_RATE);
             assert_eq!(
@@ -1697,10 +1728,15 @@ mod tests {
                 samples_at(2.0, SAMPLE_RATE),
                 "{instrument:?}: wrong note length"
             );
-            assert!(
-                buf.iter().all(|v| v.is_finite()),
-                "{instrument:?}: non-finite"
-            );
+            // a written song may ask any instrument for any note
+            for midi in [0, 72, 127] {
+                assert!(
+                    voice(midi, 0.5, 0.5, SAMPLE_RATE)
+                        .iter()
+                        .all(|v| v.is_finite()),
+                    "{instrument:?}: MIDI {midi} non-finite"
+                );
+            }
             assert!(rms(&buf) > 1e-4, "{instrument:?}: silent note");
             // purity contract: identical inputs render identical buffers
             assert_eq!(
@@ -1855,11 +1891,12 @@ mod tests {
         assert!(off.is_empty(), "partials off as they are set: {off:#?}");
     }
 
-    /// A written song may ask any instrument for any note.
+    /// A written song may ask any instrument for any note, and a wind's lasts as
+    /// long as its breath.
     #[test]
-    fn the_lowest_note_dies_away_on_every_instrument() {
+    fn the_lowest_note_dies_away_on_every_struck_instrument() {
         const HELD_S: f32 = 4.0;
-        for on in played_instruments() {
+        for on in every_instrument().into_iter().filter(|on| !on.blown()) {
             let note = on.voice()(0, HELD_S, 0.8, SAMPLE_RATE);
             let second = SAMPLE_RATE as usize;
             let (first, last) = (&note[..second], &note[note.len() - second..]);
@@ -1982,6 +2019,7 @@ mod tests {
             ("thump", KALIMBA_THUMP),
             ("mallet", VIBE_MALLET),
             ("nylon's finger", nylon::NYLON.finger),
+            ("double bass's finger", double_bass::DOUBLE_BASS.finger),
         ] {
             let half_s = set.len_s / 2.0;
             let got = burst_db(half_s, |i| {
@@ -2041,9 +2079,9 @@ mod tests {
         }
     }
 
-    /// Every voice that sounds a pitch, each instrument, each style's chord, the
-    /// bass, the kick and the snare, peaks at a rate above the ratified one
-    /// where it does at the ratified one, finite at both: one that kept
+    /// Every voice that sounds a pitch, each instrument, each style's chord,
+    /// each bass, the kick and the snare, peaks at a rate above the ratified
+    /// one where it does at the ratified one, finite at both: one that kept
     /// counting `SAMPLE_RATE` would sound off its pitch.
     #[test]
     fn a_voice_at_48_khz_peaks_where_it_does_at_the_ratified_rate() {
@@ -2061,7 +2099,7 @@ mod tests {
         type Render = Box<dyn Fn(u32) -> Vec<f32>>;
         let mut voices: Vec<(String, Render, (f64, f64))> = Vec::new();
         let note = |voice: NoteVoice| -> Render { Box::new(move |sr| voice(69, 1.0, 0.8, sr)) };
-        for instrument in played_instruments() {
+        for instrument in every_instrument() {
             voices.push((format!("{instrument:?}"), note(instrument.voice()), a4));
         }
         for &style in Style::ALL {
@@ -2069,7 +2107,9 @@ mod tests {
             let render = move |sr| chord(tone, &[69; 4], 1.0, sr);
             voices.push((format!("{style:?} chord"), Box::new(render), a4));
         }
-        voices.push(("bass".into(), note(bass_note), a4));
+        for bass in [BassVoice::Electric, BassVoice::Double] {
+            voices.push((format!("{bass:?} bass"), note(bass.voice()), a4));
+        }
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
             ("snare", DrumKind::Snare, (280.0, 340.0)),
@@ -2106,7 +2146,7 @@ mod tests {
         // under `AUDIBLE_STEP_DB` (opinion)
         const STRAY_DB: f64 = 0.2;
         let mut off = Vec::new();
-        for instrument in played_instruments() {
+        for instrument in every_instrument() {
             let voice = instrument.voice();
             for midi in sweep() {
                 let [ratified, at] =
@@ -2123,12 +2163,12 @@ mod tests {
         assert!(off.is_empty(), "notes play apart at {RATE} Hz: {off:#?}");
     }
 
-    /// A pluck sounds as loud as its neighbours, a step a listener reads from
+    /// A note sounds as loud as its neighbours, a step a listener reads from
     /// neither: no draw decides a note's level, and no peak of what it sounds
     /// through lifts one, so a part never jumps note to note.
     #[test]
-    fn a_pluck_sounds_as_loud_as_its_neighbours() {
-        for (instrument, notes) in plucked() {
+    fn a_note_sounds_as_loud_as_its_neighbours() {
+        for (instrument, notes) in plucked_and_blown() {
             let voice = instrument.voice();
             let levels: Vec<f64> = (notes.clone())
                 .map(|midi| mean_square_db(&voice(midi, 0.9, 0.6, SAMPLE_RATE)))

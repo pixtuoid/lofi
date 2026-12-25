@@ -296,6 +296,7 @@ mod tests {
     use super::super::song::tests::{SONG, read, with_bars};
     use super::super::{DrumStyle, Looseness, Playing, SIXTEENTH_BEATS, assert_golden};
     use super::*;
+    use crate::compose::Instrument;
     use crate::compose::tests::words;
     use crate::style::{ALL_SWING, SLOW_ROLL, Style};
 
@@ -440,6 +441,28 @@ mod tests {
         let dur = song.comp_styles[1].dur.expect("an ep holds its notes");
         let open = score.comps[1].notes.iter().filter(|n| n.dur == dur);
         assert!(open.count() > 0);
+    }
+
+    #[test]
+    fn a_blown_note_is_cut_by_the_next() {
+        let mut song = with_bars("lead 3: 0 C5 | 2:3 D5 | 4 C5\nlead 4: 4 D5\n");
+        song.lead_instrument = Instrument::Saxophone;
+        for seed in SEEDS {
+            let score = song.strike(seed);
+            let [first, second, third, last] = score.sparkle[..] else {
+                panic!("{:?}", score.sparkle);
+            };
+            let rings = song.style.playing.lead.dur;
+            assert!(last.at - third.at > rings);
+            for (note, dur) in [
+                (first, second.at - first.at),
+                (second, third.at - second.at),
+                (third, rings),
+                (last, rings),
+            ] {
+                assert!((note.dur - dur).abs() < SLACK_S, "{note:?}, for {dur} s");
+            }
+        }
     }
 
     /// When `score`, struck from `song`, sounds the kick written on the 16th `step`.

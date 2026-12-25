@@ -1,5 +1,5 @@
-//! A finger-plucked string on a wooden body, which the nylon-string guitar is a
-//! record of.
+//! A finger-plucked string on a wooden body, which the double bass and the
+//! nylon-string guitar are each a record of.
 
 use super::curve::{Curve, read};
 use super::{Aftersound, Phasor, Strike, pick_comb, ring, strike};
@@ -9,8 +9,9 @@ use crate::synth::{env_ar, midi_freq, samples_at};
 /// A plucked instrument.
 #[derive(Clone, Copy)]
 pub(super) struct Plucked {
-    /// Where the finger plucks, as a share of the string from its bridge.
-    pub(super) pluck_at: f32,
+    /// Where the finger plucks, as a share of the string from its bridge, or
+    /// `None` where the notes the body is fitted to were plucked all along it.
+    pub(super) pluck_at: Option<f32>,
     /// The body's response, in dB over a pluck's `1/k` and its comb.
     pub(super) body: Curve,
     /// What a partial loses a second, in dB.
@@ -29,9 +30,10 @@ pub(super) struct Plucked {
     /// loses against one at full velocity: a softer finger is a rounder one
     /// (opinion).
     pub(super) soft_db_oct: f32,
-    /// The body's own ring under every pluck, whatever its note: its pitch,
-    /// its level re the note's and what it loses a second, both in dB.
-    pub(super) knock: (f32, f32, f32),
+    /// The body's own ring under every pluck, whatever its note, or `None` where
+    /// it sounds none: its pitch, its level re the note's and what it loses a
+    /// second, both in dB.
+    pub(super) knock: Option<(f32, f32, f32)>,
     pub(super) finger: Strike,
     pub(super) level: f32,
 }
@@ -63,9 +65,11 @@ impl Plucked {
             let (db_s, level) = (read(self.fall_db_s, hz), gain(db) / power.sqrt());
             Phasor { hz, db_s, level }.in_two_stages(self.aftersound)
         });
-        let (hz, db, db_s) = self.knock;
-        let level = gain(db);
-        let sounding: Vec<Phasor> = string.chain([Phasor { hz, db_s, level }]).collect();
+        let knock = (self.knock.iter()).map(|&(hz, db, db_s)| {
+            let level = gain(db);
+            Phasor { hz, db_s, level }
+        });
+        let sounding: Vec<Phasor> = string.chain(knock).collect();
         let mute = env_ar(n, 0.0, self.mute_s, sr);
         let rise_rate = f0 / self.rise_periods;
         let mut note: Vec<f32> = (ring(&sounding, n, sr).into_iter().enumerate())
@@ -94,7 +98,7 @@ impl Plucked {
             .take_while(|k| k * f0 <= top)
             .map(|k| {
                 let soft = self.soft_db_oct * (vel - FIT_VEL) * k.log2();
-                let node = pick_comb(k, self.pluck_at).max(NODE);
+                let node = self.pluck_at.map_or(1.0, |at| pick_comb(k, at).max(NODE));
                 let hz = k * f0;
                 (hz, read(self.body, hz) + 20.0 * (node / k).log10() + soft)
             })
@@ -108,6 +112,7 @@ impl Plucked {
 
 #[cfg(test)]
 mod tests {
+    use super::super::double_bass::DOUBLE_BASS;
     use super::super::nylon::NYLON;
     use super::super::tests::{
         FALL_HEARD, fall_db_s, mean_square_db, partial_db, peak_cents, want_partial_db,
@@ -116,10 +121,12 @@ mod tests {
     use crate::dsp::SAMPLE_RATE;
     use crate::synth::AUDIBLE_STEP_DB;
 
-    /// Each record, and a note whose partials sit clear of each other.
-    const PLAYED: [(&str, Plucked, u8); 1] = [("nylon", NYLON, 57)];
-    /// The ends of the notes a record is fitted to, and one between.
-    const NOTES: [u8; 3] = [40, 57, 76];
+    /// Each record, and three notes: the ends of the ones it is fitted to, and one
+    /// between whose partials sit clear of each other.
+    const PLAYED: [(&str, Plucked, [u8; 3]); 2] = [
+        ("double bass", DOUBLE_BASS, [28, 50, 53]),
+        ("nylon", NYLON, [40, 57, 76]),
+    ];
     const DUR_S: f32 = 1.5;
     /// A share of a level too small to hear.
     const SILENT_DB: f32 = -200.0;
@@ -137,7 +144,7 @@ mod tests {
             },
             rise_periods: AT_ONCE_PERIODS,
             front: (0.0, 0.0),
-            knock: (record.knock.0, SILENT_DB, record.knock.2),
+            knock: None,
             finger: Strike {
                 level: 0.0,
                 ..record.finger
@@ -166,13 +173,14 @@ mod tests {
     fn a_strings_partials_ring_as_they_are_set() {
         const FROM_S: [f32; 2] = [0.02, 0.2];
         const VELS: [f32; 2] = [FIT_VEL, 0.4];
-        for ((name, record, midi), vel) in PLAYED.into_iter().flat_map(|p| VELS.map(|v| (p, v))) {
+        let played = PLAYED.map(|(name, record, [_, midi, _])| (name, record, midi));
+        for ((name, record, midi), vel) in played.into_iter().flat_map(|p| VELS.map(|v| (p, v))) {
             let f0 = midi_freq(f32::from(midi));
             let record = bare(record);
             let note = record.note(midi, DUR_S, vel, SAMPLE_RATE);
             let want = |k: f32, from| {
                 let hz = k * f0;
-                let comb = pick_comb(k, record.pluck_at).max(NODE);
+                let comb = (record.pluck_at).map_or(1.0, |at| pick_comb(k, at).max(NODE));
                 let soft = record.soft_db_oct * (vel - FIT_VEL) * k.log2();
                 let level = gain_of_db(f64::from(read(record.body, hz) + soft)) as f32 * comb / k;
                 let rate = rate_of(read(record.fall_db_s, hz));
@@ -195,19 +203,19 @@ mod tests {
     /// Every note starts at one power, at any touch: left to the body's peaks
     /// and dips, a note's loudness would move too little from one semitone to
     /// the next for a test of neighbours to hear it, and by far more over the
-    /// fretboard.
+    /// notes.
     #[test]
     fn a_string_starts_at_one_power_wherever_it_is_played() {
         const VELS: [f32; 2] = [FIT_VEL, 0.4];
         // a string that never falls keeps the power it starts at
         const HELD: Curve = &[(100.0, 0.0), (1000.0, 0.0)];
-        for (name, record, _) in PLAYED {
+        for (name, record, notes) in PLAYED {
             let held = Plucked {
                 fall_db_s: HELD,
                 ..bare(record)
             };
             let open = samples_at(DUR_S - record.mute_s, SAMPLE_RATE);
-            for (midi, vel) in NOTES.into_iter().flat_map(|m| VELS.map(|v| (m, v))) {
+            for (midi, vel) in notes.into_iter().flat_map(|m| VELS.map(|v| (m, v))) {
                 let note = held.note(midi, DUR_S, vel, SAMPLE_RATE);
                 let got = mean_square_db(&note[..open]);
                 let want = 10.0 * (f64::from(vel * record.level).powi(2) / 2.0).log10();
@@ -224,9 +232,9 @@ mod tests {
     /// and a floor set higher takes a low note's top.
     #[test]
     fn a_string_rings_its_partials_down_to_the_floor() {
-        for (name, record, _) in PLAYED {
+        for (name, record, notes) in PLAYED {
             let top = record.body[record.body.len() - 1].0;
-            let quietest = NOTES.map(|midi| {
+            let quietest = notes.map(|midi| {
                 let partials = record.partials(midi_freq(f32::from(midi)), FIT_VEL);
                 assert!(partials.iter().all(|&(hz, _)| hz <= top), "{name}: {midi}");
                 let levels = partials.iter().map(|&(_, db)| db);
@@ -251,7 +259,7 @@ mod tests {
         /// Under the least mistuning a record sets.
         const CENTS_NEAR: f64 = 0.5;
         const SPAN_S: (f32, f32) = (0.0, 1.0);
-        for (name, record, midi) in PLAYED {
+        for (name, record, [_, midi, _]) in PLAYED {
             let set = record.aftersound;
             let f0 = f64::from(midi_freq(f32::from(midi)));
             let bare = bare(record);
@@ -296,7 +304,7 @@ mod tests {
         const RISEN_NEAR: f32 = 0.05;
         // what an f32 sum rounds off (opinion)
         const FINGER_NEAR_DB: f64 = -40.0;
-        for (name, record, midi) in PLAYED {
+        for (name, record, [_, midi, _]) in PLAYED {
             let bare = bare(record);
             let alone = play(&bare, midi);
             let f0 = midi_freq(f32::from(midi));
@@ -345,16 +353,17 @@ mod tests {
                 mean_square_db(&off) - mean_square_db(&want)
             );
 
-            let (hz, db, db_s) = knock;
-            let knocked = less(&play(&Plucked { knock, ..bare }, midi), &alone);
-            let struck = gain_of_db(f64::from(db)) as f32 * FIT_VEL * record.level;
-            for from in FROM_S {
-                let got = partial_db(&knocked, hz.into(), from);
-                let want = want_partial_db(struck, rate_of(db_s), from);
-                assert!(
-                    (got - want).abs() < AUDIBLE_STEP_DB,
-                    "{name}'s knock, {from} s in: {got:.1} dB, set to {want:.1}"
-                );
+            if let Some((hz, db, db_s)) = knock {
+                let knocked = less(&play(&Plucked { knock, ..bare }, midi), &alone);
+                let struck = gain_of_db(f64::from(db)) as f32 * FIT_VEL * record.level;
+                for from in FROM_S {
+                    let got = partial_db(&knocked, hz.into(), from);
+                    let want = want_partial_db(struck, rate_of(db_s), from);
+                    assert!(
+                        (got - want).abs() < AUDIBLE_STEP_DB,
+                        "{name}'s knock, {from} s in: {got:.1} dB, set to {want:.1}"
+                    );
+                }
             }
         }
     }

@@ -92,6 +92,15 @@ pub(crate) enum Instrument {
     Piano,
     /// A nylon-string guitar, plucked by the fingers.
     Nylon,
+    /// A tenor saxophone, blown.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "no style names it: the first that does takes this out"
+        )
+    )]
+    Saxophone,
 }
 
 impl Instrument {
@@ -104,7 +113,23 @@ impl Instrument {
             | Instrument::Pluck
             | Instrument::Kalimba
             | Instrument::Vibraphone
-            | Instrument::Piano => false,
+            | Instrument::Piano
+            | Instrument::Saxophone => false,
+        }
+    }
+
+    /// Whether a breath sounds it, so a written song's lead sounds one note at a
+    /// time on it ([`WrittenSong::ends`](song::WrittenSong::ends)).
+    pub(crate) const fn blown(self) -> bool {
+        match self {
+            Instrument::Saxophone => true,
+            Instrument::EpVel
+            | Instrument::Pluck
+            | Instrument::Kalimba
+            | Instrument::Vibraphone
+            | Instrument::Guitar
+            | Instrument::Piano
+            | Instrument::Nylon => false,
         }
     }
 
@@ -118,6 +143,7 @@ impl Instrument {
             Instrument::Guitar => "guitar",
             Instrument::Piano => "piano",
             Instrument::Nylon => "nylon",
+            Instrument::Saxophone => "sax",
         }
     }
 }

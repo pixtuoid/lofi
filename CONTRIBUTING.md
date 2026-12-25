@@ -54,7 +54,7 @@ cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --out audio-de
 That saves every hip-hop song. If your instrument is for the sleepy style, put `--style sleep` at the end of every `lofi_audition` command in this section, the one above included, and it saves every sleepy one.
 
 1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played, and how many numbers make a second of sound, and it returns those numbers. Start from how the real thing makes its sound, then tune it by ear. Beside each number you choose, say where it comes from: a measurement, a paper, or your own ear.
-2. **Give it a name.** Add it to `Instrument` in `src/compose.rs`, and to the lists the compiler then asks you for: its name, the function you wrote, and whether a hand strums a chord on it, as on a guitar, or rolls it, as on keys.
+2. **Give it a name.** Add it to `Instrument` in `src/compose.rs`, and to the lists the compiler then asks you for: its name, the function you wrote, whether a hand strums a chord on it, as on a guitar, or rolls it, as on keys, and whether it is blown, so that a note of the tune stops when the next one starts.
 3. **Let a song play it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, and to the style's `lead_instruments`, with a number for how often a new song is dealt it beside the others. Then open one of the style's songs in `src/songs` and put your instrument, by its name from step 2, on the line that says `lead`.
 4. **Hear it.** This saves the same songs as they are now, and prints which instrument has the `lead` in each:
 

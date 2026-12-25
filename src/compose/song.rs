@@ -105,7 +105,7 @@ pub(super) enum Hold {
 pub(super) struct Ends<'a> {
     pub(super) hold: Hold,
     /// The later stroke that cuts it if it still sounds by then, and the pitch
-    /// there that does: its own, or a bass's next.
+    /// there that does: its own, or a bass's or a wind's next.
     pub(super) cut: Option<(&'a WrittenStroke, u8)>,
 }
 
@@ -212,16 +212,18 @@ impl WrittenSong {
         };
         let strokes = self.strokes(part);
         let mut later = strokes[strokes.partition_point(|s| s.step <= stroke.step)..].iter();
-        let cut = match (part, hold) {
-            // one string at a time
-            (WrittenPart::Bass, _) => {
+        // one string, or one breath, at a time
+        let one_at_a_time = part == WrittenPart::Bass
+            || (part == WrittenPart::Lead && self.lead_instrument.blown());
+        let cut = match hold {
+            _ if one_at_a_time => {
                 later.find_map(|next| next.notes.first().map(|&midi| (next, midi)))
             }
-            (_, Hold::Chord(end)) => later
+            Hold::Chord(end) => later
                 .take_while(|next| next.step < end)
                 .find(|next| next.notes.contains(&midi))
                 .map(|next| (next, midi)),
-            (_, Hold::Written(_) | Hold::Rings(_)) => None,
+            Hold::Written(_) | Hold::Rings(_) => None,
         };
         Ends { hold, cut }
     }
@@ -1279,8 +1281,13 @@ clap 6: 4 12
     /// tempos and kits: a song that plays every part, for a test that asks no more
     /// of it, where the style's own songs may leave any out.
     pub(crate) fn song_in(style: &'static Style) -> WrittenSong {
+        song_on(style, style.playing.lead.instruments[0])
+    }
+
+    /// [`song_in`]'s song with its lead on `lead`.
+    pub(crate) fn song_on(style: &'static Style, lead: Instrument) -> WrittenSong {
         let playing = &style.playing;
-        let lead = playing.lead.instruments[0].name();
+        let lead = lead.name();
         let mut comps = playing.comp.iter().map(|comp| comp.instrument.name());
         let [first, second] = [(); 2].map(|()| comps.next().expect("two comps"));
         let mid = |spread: Spread| spread.base + spread.span / 2.0;
@@ -1526,19 +1533,19 @@ clap 6: 4 12
         assert!((song.hits.iter()).all(|hit| (32..160).contains(&hit.step)));
     }
 
-    /// A written length holds whatever a part does, and only a bass's next note
-    /// cuts it short.
+    /// A written length holds whatever a part does, and only the next note of a
+    /// bass or a wind, which sound one at a time, cuts it short.
     #[test]
     fn a_note_ends_as_its_part_has_it() {
-        let song = with_bars(
-            "lead 3: 0 C5 | 2:3 C5 | 4 C5\n\
+        let mut song = with_bars(
+            "lead 3: 0 C5 | 2:3 D5 | 4:2 C5 | 8 C5\n\
              comp 1: 0 E3 A3 | 0:9 C#4 | 4 A3 | 6:1 E3 | 8 A3 C#4\n\
              comp2 2: 0:20 E3 | 4 E3\n\
              bass 3: 0 F#1 | 3:9 F#1 | 8 D2\nbass 4: 2 E1\n",
         );
         // a note's 16th and pitch
         type At = (usize, u8);
-        let part = |part: WrittenPart| -> Vec<(At, Hold, Option<At>)> {
+        let ends = |song: &WrittenSong, part: WrittenPart| -> Vec<(At, Hold, Option<At>)> {
             let of = |stroke: &WrittenStroke, midi| {
                 let Ends { hold, cut } = song.ends(part, stroke, midi);
                 let at = |stroke: &WrittenStroke, midi| (stroke.step, midi);
@@ -1550,16 +1557,17 @@ clap 6: 4 12
         };
         let rings = Hold::Rings(song.style.playing.lead.dur);
         assert_eq!(
-            part(WrittenPart::Lead),
+            ends(&song, WrittenPart::Lead),
             [
                 ((32, 72), rings, None),
-                ((34, 72), Hold::Written(3), None),
-                ((36, 72), rings, None),
+                ((34, 74), Hold::Written(3), None),
+                ((36, 72), Hold::Written(2), None),
+                ((40, 72), rings, None),
             ]
         );
         // the guitar's next A3 cuts its first, and the one after is another chord's
         assert_eq!(
-            part(WrittenPart::Comp),
+            ends(&song, WrittenPart::Comp),
             [
                 ((0, 52), Hold::Chord(8), Some((6, 52))),
                 ((0, 57), Hold::Chord(8), Some((4, 57))),
@@ -1571,19 +1579,29 @@ clap 6: 4 12
             ]
         );
         assert_eq!(
-            part(WrittenPart::Comp2),
+            ends(&song, WrittenPart::Comp2),
             [
                 ((16, 52), Hold::Written(20), None),
                 ((20, 52), Hold::Chord(32), None),
             ]
         );
         assert_eq!(
-            part(WrittenPart::Bass),
+            ends(&song, WrittenPart::Bass),
             [
                 ((32, 30), Hold::Chord(40), Some((35, 30))),
                 ((35, 30), Hold::Written(9), Some((40, 38))),
                 ((40, 38), Hold::Chord(48), Some((50, 28))),
                 ((50, 28), Hold::Chord(64), None),
+            ]
+        );
+        song.lead_instrument = Instrument::Saxophone;
+        assert_eq!(
+            ends(&song, WrittenPart::Lead),
+            [
+                ((32, 72), rings, Some((34, 74))),
+                ((34, 74), Hold::Written(3), Some((36, 72))),
+                ((36, 72), Hold::Written(2), Some((40, 72))),
+                ((40, 72), rings, None),
             ]
         );
         // an electric piano's `dur` holds its notes
@@ -1762,6 +1780,35 @@ clap 6: 4 12
             let line = bare.len() + last_bar.lines().count();
             let fault = format!("line {line}: the {part} on 15 may start too late");
             assert_eq!(faults, [fault], "{last_bar}");
+        }
+    }
+
+    /// A wind's next note cuts it, however long it is written, so one that starts
+    /// later than that would be silent.
+    #[test]
+    fn a_blown_note_has_time_to_sound() {
+        // each at the fastest tempo that leaves it time past the lead's swing and lag
+        for (on, lead, latest) in [
+            (34, "2 C5 | 3 D5", 1039.0),
+            (34, "2:4 C5 | 3 D5", 1039.0),
+            (36, "4 C5 | 5 D5", 1103.0),
+        ] {
+            let at = |bpm, lead_instrument| {
+                let mut song = with_bars(&format!("lead 3: {lead}"));
+                (song.bpm, song.lead_instrument) = (bpm, lead_instrument);
+                song
+            };
+            let song = at(latest, Instrument::Saxophone);
+            assert_eq!(song.too_late(), [], "{lead}");
+            for seed in 0..64 {
+                let lead = song.strike(seed).sparkle;
+                assert!(lead.iter().all(|n| n.dur > 0.0), "seed {seed}: {lead:?}");
+            }
+            let late = at(latest + 1.0, Instrument::Saxophone).too_late();
+            assert_eq!(late, [(WrittenPart::Lead, on)], "{lead}");
+            // a struck note rings on under its next
+            let struck = at(latest + 1.0, Instrument::Kalimba).too_late();
+            assert_eq!(struck, [], "{lead}");
         }
     }
 

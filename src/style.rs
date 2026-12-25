@@ -12,7 +12,7 @@ use crate::compose::{
     PartSwing, Playing, SIXTEENTH_SOFTER, STEPS_PER_BEAT, SongChances, Spread, Swing,
     VOICING_FLOOR,
 };
-use crate::synth::{ChordTone, DRIVE, Ducks, Gains, PadTone, Recipe, Sound};
+use crate::synth::{BassVoice, ChordTone, DRIVE, Ducks, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
 /// records are `static`s, so a style is its record: "All references and raw
@@ -420,6 +420,7 @@ pub static HIPHOP: Style = Style {
             },
         },
         comp: COMP,
+        bass_voice: BassVoice::Electric,
         bass: BASS,
         drums: Recipe {
             cutoff_hz: 6500.0,
@@ -580,6 +581,7 @@ pub static SLEEP: Style = Style {
             },
             ..COMP
         },
+        bass_voice: BassVoice::Electric,
         bass: Recipe {
             cutoff_hz: 700.0,
             ..BASS

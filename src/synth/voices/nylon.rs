@@ -10,7 +10,7 @@ use super::{Aftersound, Strike};
 /// guitar's, over hiphop's written songs (the PR that set it holds the
 /// measure). The rest is opinion.
 pub(super) const NYLON: Plucked = Plucked {
-    pluck_at: 0.24,
+    pluck_at: Some(0.24),
     body: &[
         (80.0, -14.0),
         (105.0, -9.1),
@@ -48,7 +48,7 @@ pub(super) const NYLON: Plucked = Plucked {
     front: (0.6, 25.0),
     mute_s: 0.05,
     soft_db_oct: 7.0,
-    knock: (105.0, -18.0, -43.4),
+    knock: Some((105.0, -18.0, -43.4)),
     finger: Strike {
         seed: 0x4E59_4C4E,
         len_s: 0.03,
