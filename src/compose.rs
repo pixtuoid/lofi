@@ -3,13 +3,13 @@
 //! written yet, from a seed alone.
 //!
 //! From a seed alone it is generative lofi as constrained sampling, a pure
-//! function `seed -> Score`. Harmony walks a measured loop grammar,
-//! and the lead follows melody rules: chord tones on strong beats,
-//! diatonic passing tones, leaps bounded to a fifth and resolved by a step,
-//! and a statement and its answer, the answer quoting the statement, peaking,
-//! and closing the period when its last bar sings. A quoted, peaking or closing note may
-//! leap further, and a resolving step may land off the chord; the tests pin
-//! each rule with its exceptions.
+//! function `seed -> Score`. Harmony walks a measured loop grammar, and the
+//! lead follows melody rules: chord tones on strong beats, diatonic passing
+//! tones, leaps resolved by a step and within a fifth where the chord has a
+//! tone that near, and a statement and its answer, the answer quoting the
+//! statement, peaking, and closing the period when its last bar sings. A
+//! quoted, peaking or closing note may leap further, and a resolving step may
+//! land off the chord; the tests pin each rule with its exceptions.
 //!
 //! Quality contract: a generator with unbounded output can't pass a per-take
 //! gate, so its gate is STATISTICAL — `ab_judge.py` judges a batch of seeds
@@ -87,7 +87,7 @@ impl Lane {
 /// `CONTRIBUTING.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Instrument {
-    /// The velocity-keyed EP (the ratified night/day-take Rhodes).
+    /// An electric piano, its 2nd harmonic keyed to the velocity.
     EpVel,
     /// Plucked-string lead.
     Pluck,
@@ -225,7 +225,7 @@ impl HeldChord {
     }
 }
 
-/// One composed song — tempo, chords, every lane's events, and the instruments
+/// One song — tempo, chords, every lane's events, and the instruments
 /// and kit they sound on — that `synth`'s voices play.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Score {
@@ -251,8 +251,7 @@ pub struct Score {
 }
 
 /// Bars in the loop `compose` writes every lane over in lockstep, which each
-/// song's bars cut from: neither the form's phrase nor the lead's period, so it
-/// can lengthen alone (#86).
+/// song's bars cut from: neither the form's phrase nor the lead's period.
 const GEN_LOOP_BARS: usize = 8;
 
 /// Bars in the lead's statement, and in its answer, and those the kick's
@@ -271,6 +270,10 @@ const _: () = assert!(GEN_LOOP_BARS.is_multiple_of(PERIOD_BARS));
 /// How far a hat may land from its slot, end to end: each lands within half of
 /// it either side, so a downbeat's hat may sound that much before its bar.
 pub(crate) const HAT_JITTER_S: f32 = 0.012;
+
+/// How long before its line a bar begins, for what sounds from there to be its
+/// own: as early as a downbeat hat may anticipate it.
+pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0;
 
 impl Score {
     /// Tempo in beats per minute.
@@ -361,7 +364,7 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
 /// How a style's band plays its songs, whoever wrote their notes.
 pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
-    /// The parts a seed draws its songs' comps from, each with its weight.
+    /// The parts a seed draws a song's comps from, each with its weight.
     pub(crate) comp: &'static [(CompPart, u32)],
     /// The parts only a song's writer picks.
     pub(crate) written_comp: &'static [CompPart],
@@ -403,7 +406,8 @@ pub(crate) struct LeadStyle {
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say.
     pub(crate) dur: f32,
-    /// The instruments the lead's songs draw from, each with its weight.
+    /// The instruments a song's lead may play on, each with its weight in a
+    /// seed's draw.
     pub(crate) instruments: &'static [(Instrument, u32)],
 }
 
@@ -488,6 +492,11 @@ impl Spread {
         }
     }
 
+    /// The draw that is always `at`.
+    const fn only(at: f32) -> Self {
+        Self::between(at, at)
+    }
+
     /// The draw's top end.
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
@@ -500,6 +509,18 @@ impl Spread {
     /// `t`, delayed by a draw.
     fn after(self, t: f32, rng: &mut NoiseStream) -> f32 {
         t + self.base + self.span * rng.unit()
+    }
+}
+
+/// Where the sum of two draws may fall.
+impl std::ops::Add for Spread {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            base: self.base + other.base,
+            span: self.span + other.span,
+        }
     }
 }
 
@@ -768,7 +789,7 @@ enum Role {
     Peak,
     /// After a leap, a step against it.
     Resolve,
-    /// A chord tone near the last note, the leap bounded to a fifth.
+    /// A chord tone near the last note, within a fifth where there is one.
     ChordTone,
     /// A scale step or two from the last note.
     Passing,
@@ -1158,8 +1179,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
     let playing = &style.playing;
     let stream = |stage: Stage| stage.stream(seed);
     let beat_s = 60.0 / bpm;
-    let mut drummer = stream(Stage::Drums);
-    let groove = (style.writing.drums).groove(&mut drummer);
+    let (groove, mut drummer) = (style.writing.drums).groove(seed);
     let sparkle = lead(
         &mut stream(Stage::Lead),
         &harmony,

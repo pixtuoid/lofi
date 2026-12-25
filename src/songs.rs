@@ -4,12 +4,10 @@
 //! Whoever adds or edits one runs `lofi_desk check` on it. No test does: a song
 //! is accepted once, and a rule of the desk's may get stricter after.
 
-/// A song's file.
 #[derive(Debug)]
 pub(crate) struct SongFile {
     /// The file's name, without its ending.
     pub(crate) name: &'static str,
-    /// What it says.
     pub(crate) text: &'static str,
 }
 
@@ -24,7 +22,6 @@ macro_rules! songs {
     };
 }
 
-/// Hiphop's songs.
 pub(crate) static HIPHOP: &[SongFile] = songs!("hiphop":
     "a-moment-early",
     "asked-three-ways",
@@ -62,11 +59,14 @@ mod tests {
 
     use super::*;
     use crate::compose::song::WrittenSong;
-    use crate::style::{self, Style};
+    use crate::style::{STYLES, Songs, Style};
 
-    /// Each style whose songs are listed, with its list.
-    fn listed() -> [(&'static Style, &'static [SongFile]); 1] {
-        [(&style::HIPHOP, HIPHOP)]
+    /// Each style that plays written songs, with its list.
+    fn listed() -> impl Iterator<Item = (&'static Style, &'static [SongFile])> {
+        STYLES.into_iter().filter_map(|style| match style.songs {
+            Songs::Written(songs) => Some((style, songs)),
+            Songs::Composed(_) => None,
+        })
     }
 
     /// A file the list leaves out would never play, unseen.
@@ -78,6 +78,8 @@ mod tests {
                 .expect("the style has a folder")
                 .map(|file| file.expect("the folder lists").file_name())
                 .map(|file| file.into_string().expect("a file's name is text"))
+                // the system's own, such as macOS's .DS_Store
+                .filter(|file| !file.starts_with('.'))
                 .collect();
             files.sort_unstable();
             let mut listed: Vec<String> = songs
@@ -92,7 +94,7 @@ mod tests {
     /// One run names every song's faults.
     #[test]
     fn every_song_reads() {
-        let found: Vec<String> = (listed().into_iter())
+        let found: Vec<String> = listed()
             .flat_map(|(style, songs)| songs.iter().map(move |song| (style, song)))
             .flat_map(|(style, SongFile { name, text })| {
                 let faults = WrittenSong::read(style, text).err().unwrap_or_default();

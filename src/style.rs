@@ -236,6 +236,9 @@ pub(crate) static HIPHOP: Style = Style {
                 into_tape: 0.1376,
                 out: 0.7424,
             },
+            // at Moderate by the owner's ear: louder, it fills the gaps the
+            // beat leaves; Busy keeps sleep's ratio to it, which is opinion
+            tier_gains: [0.75, 0.225, 0.20],
         },
         chord: ChordTone {
             ring_s: 0.9,
@@ -260,7 +263,7 @@ pub(crate) static HIPHOP: Style = Style {
             drive: 2.2,
             gains: Gains {
                 into_tape: 0.5398,
-                out: 0.9418,
+                out: 1.3303,
             },
         },
         pop_peak_db: -41.5,
@@ -380,6 +383,9 @@ pub(crate) static SLEEP: Style = Style {
                 into_tape: 0.1639,
                 out: 0.4942,
             },
+            // the fall from Empty is set on hiphop's playlist and not read on
+            // sleep's: what holds the pad to sleep's is `gains.out`
+            tier_gains: [0.75, 0.45, 0.40],
         },
         chord: ChordTone {
             ring_s: 1.2,

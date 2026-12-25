@@ -12,8 +12,11 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "scripts")]
 import ab_judge
+import embedded
 import hearing
 import numpy as np
+import stemdistance
+import stemfad
 from stemfad import against, kept_file
 
 SPLIT = "s" * 64
@@ -25,6 +28,21 @@ class KeptFile(unittest.TestCase):
         here = kept_file(SPLIT, REFS)
         with mock.patch("hearing.DIGEST", "another hearing"):
             self.assertNotEqual(kept_file(SPLIT, REFS), here)
+
+    def test_references_split_or_picked_otherwise_are_not_read(self):
+        here = kept_file(SPLIT, REFS)
+        self.assertNotEqual(kept_file("t" * 64, REFS), here)
+        self.assertNotEqual(kept_file(SPLIT, {"hiphop-000": Path("/stems") / ("b" * 64)}), here)
+        self.assertNotEqual(kept_file(SPLIT, {"hiphop-001": REFS["hiphop-000"]}), here)
+
+    def test_an_edit_to_any_source_of_what_is_heard_is_another_file(self):
+        here = kept_file(SPLIT, REFS)
+        with tempfile.NamedTemporaryFile("w", suffix=".py") as edited:
+            edited.write("# another source\n")
+            edited.flush()
+            for module in (stemfad, stemdistance, embedded):
+                with self.subTest(module.__name__), mock.patch.object(module, "__file__", edited.name):
+                    self.assertNotEqual(kept_file(SPLIT, REFS), here)
 
     def test_an_edit_to_the_judge_outside_its_hearing_keeps_them(self):
         here = kept_file(SPLIT, REFS)

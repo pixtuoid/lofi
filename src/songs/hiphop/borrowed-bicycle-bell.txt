@@ -1,8 +1,8 @@
 // One bell note, G#, that all three chords can hold: it is rung in threes while the
 // chords turn under it, and come to and left by one gesture: a long note, a flick, the landing.
 // The guitar's answer rings C# and climbs.
-
-// ---- the pad: every voice stays or steps; the loop's second half adds a top one
+// The turn is the bell's opposite: the guitar sings a long line on the beat, on the minor side, over a
+// walking bass, and strikes no note twice running. Its walk down by steps is what the lead brings home.
 
 key F# major
 tempo 63
@@ -16,6 +16,7 @@ intro 8 fade
 outro 2
 bars 42
 
+// ---- the pad: in the loop every voice stays or steps, and a top one comes and goes
 pad 1: 0 C# F3 G#3 C#4 | 8 F# F#3 A#3 C#4
 pad 2: 0 Bmaj7 F#3 A#3 D#4
 pad 3-4 = 1
@@ -23,56 +24,73 @@ pad 5: 0 C# F3 G#3 C#4 F4 | 8 F# F#3 A#3 C#4 F#4
 pad 6: 0 Bmaj7 F#3 A#3 D#4 F#4
 pad 7 = 5
 pad 8 = 4
-pad 9-41 = 1
+pad 9-24 = 1
+// the minor side, where the loop never stands: a low D# under it, or it would be the home chord's own
+// notes again; the A#7 has the one note from outside the key
+pad 25: 0 D#m7 D#3 F#3 A#3 C#4
+pad 26: 0 A#m7 F3 G#3 C#4
+pad 27: 0 G#m7 F#3 G#3 B3
+pad 28: 0 A#7 F3 G#3 D4
+pad 29: 0 D#m7 D#3 F#3 A#3 C#4
+pad 30: 0 A#m7 F3 G#3 C#4
+// the chord moves on the fourth beat, so that the walk down has one of its notes to stand on
+pad 31: 0 G#m7 F#3 G#3 B3 | 12 A#m7 F3 G#3 C#4
+pad 32: 0 G#m7 F#3 G#3 B3 | 12 D#m7 F#3 A#3 C#4
+
+pad 33-41 = 1
 
 hat 9: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
-hat 10-24 = 9
-hat 29-40 = 13
+hat 10-23 = 9
+hat 24: 0 1 2 3 4 5 6 7 8 10 12 14
+hat 25: 0 4 8 12
+hat 26: 4 12
+hat 27-31 = 26
+hat 32: 0 4 6 8 10 12 14
+
+hat 33-39 = 13
+hat 40: 0 1 2 3 4 6 8 12
+
 snare 9: 4 12
 snare 10-24 = 9
-snare 29-40 = 13
+snare 33-39 = 13
+snare 40: 4
 kick 9: 0 10
 kick 10: 0 2 7
 kick 11 = 9
 kick 12: 0
 kick 13-24 = 9
-kick 29-40 = 13
+kick 25: 0
+kick 29: 0
+kick 32: 10
+kick 33-40 = 13
 
-// ---- the lead
-// the figure: a long A#, a flick of F, the bell in threes, and out the way it came in: the third
-// bell is the long one, a flick of F#, and D# just before the chord turns under it
+// the figure: a long note, a flick, the bell in threes, and out the way it came in, just before the
+// chord turns under it
 lead 13: 13+:5 A#5
 lead 14: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
 lead 15: 8:3 G#5 | 11-:3 C#5 | 14--:7 C#5
-// the figure again, and at once a second time, half a bar early and a tap short: it stays on the D#
+// the figure again, and at once a second time, five sixteenths early and a tap short: it stays on the D#
 lead 17: 13+:5 A#5
 lead 18: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
 lead 19: 8+:5 A#5 | 13-:1 F5 | 14+:2 G#5
 lead 20: 1:2 G#5 | 3-:3 D#5 | 6--:6 D#5
-// the guitar's climb, taken by the lead, up to the song's one C#6; the bell falls from there
+// the guitar's climb, taken by the lead, up to a C#6; the bell falls from there
 lead 21: 3-:2 C#5 | 6-:2 C#5 | 9:2 C#5 | 11:3 D#5 | 14+:6 G#5
 lead 22: 5++:6 C#6 | 11+:2 G#5 | 14:2 G#5
 lead 23: 1-:2 G#5 | 4-:3 F5 | 8--:7 A#4
-// the song's rest: the bell's own note is the long one, and the bell is a fourth lower
-lead 24: 13:5 G#5
-lead 25: 3:2 D#5 | 6-:2 D#5 | 9-:2 D#5 | 11-:5 F#5
-lead 26: 0-:3 C#5 | 3:2 D#5 | 6-:2 D#5 | 9--:7 A#4
-// the return, by the other chord: the figure's last D# is held over as the next one's door, then up to A#
-lead 28: 13++:5 A#5
-lead 29: 2-:1 F5 | 3+:2 G#5 | 6+:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:4 D#5
-lead 30: 3:2 G#5 | 6-:2 G#5 | 9-:6 D#5
-lead 31: 3-:3 F5 | 6:2 G#5 | 8+:9 A#5
-// piano and guitar have changed places: the guitar's C# from the bar's 1, then F#, D# and a fifth up into the figure
-lead 33: 0-:2 C#5 | 3-:2 C#5 | 6:2 C#5 | 8:3 F#5 | 11:2 D#5 | 13+:5 A#5
-lead 34: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
-lead 35: 8:3 A#5 | 11-:3 D#5 | 14--:7 D#5
+lead 32: 8-:4 B5 | 13:5 A#5
+lead 33: 2-:1 F5 | 3+:2 G#5 | 6:2 G#5 | 9:5 G#5 | 14-:1 F#5 | 15:7 D#5
+// the step from B leads in again; the third tap leaps instead, and comes down the turn's stairs. It waits on
+// the A# while the chord changes, and stops on the bell, a step short: the home note is kept for the last time
+lead 34: 11-:2 B5 | 13+:5 A#5
+lead 35: 2-:1 F5 | 3:2 G#5 | 6:2 G#5 | 9+:3 C#6 | 12-:2 B5 | 14:8 A#5
+lead 36: 6-:7 G#5
 // the last time: the guitar rings the third tap, nothing follows it, the F goes home, and the bell is F#
 lead 37: 13+:5 A#5
 lead 38: 2-:1 F5 | 3+:2 G#5 | 6-:2 G#5
 lead 39: 0:7 F5 | 8:8 F#5
 lead 40: 3-:2 F#5 | 6-:2 F#5 | 9--:7 F#5
 
-// ---- the comp
 comp 1: 0-:8 C#3 G#3 F4 | 8-:8 F#2 A#3 C#4
 comp 2: 0:11 B2 F#3 D#4 | 11-:5 C#4
 comp 3: 0:8 C#3 G#3 | 0:3 C#4 | 3-:3 C#4 | 6:2 C#4 | 8:8 F#2 A#3 | 8:3 C#4 | 11:3 D#4 | 14+:2 F4
@@ -96,17 +114,19 @@ comp 20: 0:9 A#3 D#4 F#4 | 9:3 F#4 | 12:4 D#4
 comp 21: 0-:8 G#3 C#4 F4 | 8-:8 A#3 C#4 F#4
 comp 22: 0>+:7 F#3 A#3 D#4 F#4 | 7:6 A#3 D#4 F#4
 comp 23: 0-:8 G#3 C#4 F4 | 10-:6 F#3 A#3 C#4
-comp 24: 0:3 A#3 D#4 F#4 | 3-:3 F#4 | 6:2 F#4 | 8-:3 D#4 | 11-:5 C#4
-comp 25: 0-:8 C#3 G#3 F4 | 8-:8 F#2 A#3 C#4
-comp 26: 0-:12 B2 F#3 D#4 | 12-:4 C#4
-comp 27: 0-:8 C#3 G#3 | 0-:3 C#4 | 3-:3 C#4 | 6:2 C#4 | 8:8 F#2 A#3 | 8:3 C#4 | 11:3 D#4 | 14:2 F4
-comp 28: 0:16 B2 F#3 A#3 | 0:3 F#4 | 3:3 F#4 | 6:2 F#4 | 8+:3 G#4 | 11+:5 A#4
-comp 29: 0>+:8 G#3 C#4 F4 | 10:6 A#3 C#4 F#4
-comp 30: 0-:7 A#3 D#4 F#4 | 7-:6 A#3 D#4 | 14-:2 C#4
-comp 31: 0-:8 G#3 C#4 F4 | 10-:3 A#3 C#4 | 13:3 C#4 F#4
-comp 32: 0:3 A#3 D#4 F#4 | 3:3 A#4 | 6:2 G#4 | 8-:3 G#4 | 11:5 A#4
-comp 33: 0:8 G#3 C#4 F4 | 10-:6 A#3 C#4 F#4
-comp 34: 0-:7 A#3 D#4 F#4 | 7-:8 A#3 D#4
+comp 24: 0:3 A#3 D#4 F#4 | 3-:3 F#4 | 6:2 F#4 | 8-:3 D#4 | 12-:2 A#3 | 14:2 C#4
+comp 25: 0+:6 F#4 | 6:2 F4 | 8:6 D#4
+comp 26: 0:11 C#4 | 12-:2 D#4 | 14:2 F4
+comp 27: 0+:6 G#4 | 6:2 F#4 | 8:4 D#4 | 12-:4 B3
+comp 28: 0:11 D4 | 12-:2 A#3 | 14:2 D4
+comp 29: 0:6 A#3 F#4 | 6:2 F4 | 8:6 F#3 D#4
+comp 30: 0:4 C#4 | 4:4 F4 | 8+:7 C#4 G#4
+comp 31: 0+:6 D#4 A#4 | 6:2 G#4 | 8:4 F#4 | 12:4 F4
+comp 32: 0:4 F#3 D#4 | 4:4 C#4 | 8-:4 B3 | 13-:3 A#3
+// it rings the bell under the lead's, then gives the turn's opening for an answer, over the loop's own chord
+comp 33: 0:3 G#3 C#4 F4 | 3-:3 G#4 | 6-:2 G#4 | 8-:4 A#3 C#4 F#4 | 12-:2 A#3 | 14:2 C#4
+comp 34: 0:6 A#3 F#4 | 6:2 F4 | 8:6 F#3 D#4
+
 comp 35: 0-:8 G#3 C#4 F4 | 10-:6 A#3 C#4 F#4
 comp 36: 0:3 A#3 D#4 F#4 | 3-:3 D#4 | 6:3 D#4 | 9:2 F#4 | 11:5 G#4
 comp 37: 0:3 G#3 C#4 F4 | 3-:5 G#4 | 8-:8 A#3 C#4 F#4
@@ -114,7 +134,6 @@ comp 38: 0-:9 A#3 D#4 F#4 | 9:3 G#4
 comp 39: 0-:8 G#3 C#4 F4 | 8>:8 F#3 A#3 C#4 F#4
 comp 40: 0>-:12 B2 F#3 A#3 D#4 | 12--:4 C#4
 
-// ---- the bass
 bass 9: 0:8 C#2 | 10:4 F#1 | 14-:2 A#1
 bass 10: 0:6 B1 | 7:5 F#1 | 14-:2 B1
 bass 11: 0:8 C#2 | 10:4 F#1 | 14-:2 A#1
@@ -130,11 +149,16 @@ bass 20: 0:8 B1 | 8-:4 F#1 | 14-:2 B1
 bass 21: 0:8 C#2 | 10:2 F#1 | 12-:2 G#1 | 14:2 A#1
 bass 22: 0+:6 B1 | 7:8 D#2
 bass 23: 0:8 C#2 | 10-:6 F#1
-bass 24: 0:8 B1 | 8-:8 F#1
-bass 29: 0+:8 C#2 | 10:4 F#1 | 14-:2 A#1
-bass 30: 0:2 B1 | 2-:4 B1 | 7:5 F#1 | 14-:2 B1
-bass 31: 0:8 C#2 | 10:6 F#1
-bass 32: 0:8 B1 | 8-:4 F#1 | 12-:4 B1
+bass 24: 0:7 B1 | 8-:4 B1 | 12-:4 C#2
+bass 25: 0:4 D#2 | 4:4 A#1 | 8:4 F#1 | 12:4 G#1
+bass 26: 0:4 A#1 | 4:4 C#2 | 8:4 F2 | 12-:4 A#1
+bass 27: 0:4 G#1 | 4:4 D#2 | 8:4 B1 | 12-:4 G#1
+bass 28: 0:7 A#1 | 8-:4 F1 | 12:4 D2
+bass 29: 0:4 D#2 | 4:4 C#2 | 8:4 A#1 | 12:4 G#1
+bass 30: 0:4 A#1 | 4:4 C#2 | 8:4 F1 | 12-:4 F#1
+bass 31: 0:4 G#1 | 4:4 D#2 | 8:4 B1 | 12-:4 A#1
+bass 32: 0:4 G#1 | 4:4 A#1 | 8:4 B1 | 12:4 D#2
+
 bass 33: 0:8 C#2 | 10:6 F#1
 bass 34: 0:6 B1 | 7-:8 F#1
 bass 35: 0:8 C#2 | 10:4 F#1 | 14-:2 A#1

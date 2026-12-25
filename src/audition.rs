@@ -44,7 +44,8 @@ use crate::{Controls, Frame, Performance};
 ///
 /// # Errors
 ///
-/// If a line of it doesn't read or doesn't fit the rest, or it lacks one.
+/// If a line of it doesn't read or doesn't fit the rest, a stroke may start too
+/// late to sound, or it lacks a line.
 pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Fault>> {
     WrittenSong::read(song_style(controls), text)
 }
@@ -58,7 +59,7 @@ pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> String {
 }
 
 /// A performance of `run`, from its first song.
-pub fn perform(run: impl Into<Run>, controls: Controls) -> Performance {
+pub fn performance(run: impl Into<Run>, controls: Controls) -> Performance {
     Performance::from_song(run, 0, controls)
 }
 
@@ -215,12 +216,14 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
                 })
                 .collect::<Vec<f64>>()
         };
+        // a song a core, since each holds its lanes' phrases and a library grows
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
         let songs: Vec<Vec<f64>> = std::thread::scope(|scope| {
-            let reads: Vec<_> = (runs.iter())
-                .map(|run| scope.spawn(move || read(run)))
+            let reads: Vec<_> = (runs.chunks(runs.len().div_ceil(cores)))
+                .map(|runs| scope.spawn(move || runs.iter().map(read).collect::<Vec<_>>()))
                 .collect();
             (reads.into_iter())
-                .map(|read| read.join().expect("a reading panicked"))
+                .flat_map(|read| read.join().expect("a reading panicked"))
                 .collect()
         });
         move |lane: usize| {
@@ -264,10 +267,10 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+    use crate::compose::ANTICIPATION_S;
     use crate::compose::song::tests::SONG;
     use crate::dsp::bandpass;
     use crate::stream::plate;
-    use crate::stream::schedule::ANTICIPATION_S;
     use crate::synth::AUDIBLE_STEP_DB;
 
     /// A writer hears the song they write to by its seed.
@@ -312,7 +315,7 @@ mod tests {
         let bars = bar_frames(run.clone(), 0, busy);
         let mut out = vec![Frame::default(); bars[4]];
         let mut stems = Stems::default();
-        stems.render(&mut perform(run, busy), &mut out);
+        stems.render(&mut performance(run, busy), &mut out);
         // the ceiling plays late, and a downbeat may be struck a hair early
         let late = lookahead(SAMPLE_RATE);
         let early = samples_at(ANTICIPATION_S, SAMPLE_RATE);
@@ -356,15 +359,16 @@ mod tests {
     fn a_takes_stems_sum_to_its_fold() {
         // f32's rounding, of each stem and of the frame it sums to
         let rounding = 8.0 * f64::from(f32::EPSILON);
-        let (seed, busy) = (8, Controls::default().with_intensity(1.0));
+        let busy = Controls::default().with_intensity(1.0);
+        let night = busy.with_daylight(0.0);
         let frames = 20 * SAMPLE_RATE as usize;
-        // in two renders, night asked for between them
+        // in two renders, day asked for between them
         let take = |render: &mut dyn FnMut(&mut Performance, &mut [Frame])| {
-            let mut performance = Performance::new(seed, busy);
+            let mut performance = Performance::new(8, night);
             let mut out = vec![Frame::default(); frames];
             let (head, tail) = out.split_at_mut(frames / 2);
             render(&mut performance, head);
-            performance.set_controls(busy.with_daylight(0.0));
+            performance.set_controls(busy);
             render(&mut performance, tail);
             out
         };

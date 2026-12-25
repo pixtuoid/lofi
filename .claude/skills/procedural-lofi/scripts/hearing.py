@@ -46,12 +46,7 @@ RESAMPLE = {
 
 INT16_MAX = np.iinfo(np.int16).max
 
-# reference tracks left out of a corpus's frames, so their own per-song
-# FAD shows what real lofi scores (the controller's proposal)
-HOLDOUT = 12
-
-# these bytes decide a frame, and what is built from frames, as much as the
-# audio does
+# these bytes decide a frame as much as the audio does
 DIGEST = identity((Path(__file__),))
 
 
@@ -145,15 +140,3 @@ def against(frames):
         return float(fid.compute())
 
     return distance
-
-
-def corpus_frames(model, tracks, lufs):
-    """The frames of a corpus's `tracks`, each a path and its sha256, heard at
-    `lufs`, but for the `HOLDOUT` of the lowest sha256s, a choice no manifest
-    order moves; and each of those held-out tracks' distance from them, by
-    file name."""
-    held = {sha for _, sha in sorted(tracks, key=lambda t: t[1])[:HOLDOUT]}
-    frames = np.concatenate([heard(model, *read(path), lufs) for path, sha in tracks if sha not in held])
-    distance = against(frames)
-    calibration = {path.name: distance(heard(model, *read(path), lufs)) for path, sha in tracks if sha in held}
-    return frames, dict(sorted(calibration.items()))

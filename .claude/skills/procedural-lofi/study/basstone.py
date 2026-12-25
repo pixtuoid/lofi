@@ -26,19 +26,23 @@ LOG_FLOOR = 1e-12
 VOICED_DB = -30
 PITCH_LO_HZ, PITCH_HI_HZ = 30, 125
 OVERTONE_LO_HZ, OVERTONE_HI_HZ = 125, 2000
-BANDS = ((20, 45), (45, 62), (62, 90), (90, 125), (125, 250), (250, 500), (500, 2000))
+# each edge past the first midway between two notes, F1 and F♯1, B1 and C2, F2 and F♯2
+BANDS = ((20, 45), (63.5, 90))
 
 
 def one(root, split_id):
     x, sr = sf.read(root / "bass.flac", dtype="float32")
     x = x.mean(axis=1) if x.ndim > 1 else x
     x = middle(x, sr)
-    f, t, s = signal.stft(x, sr, nperseg=FRAME, noverlap=FRAME - HOP)
-    power = np.abs(s) ** 2
+    # the whole of it at once, since a bass's notes stand as little as 2 Hz apart
+    # and a short frame's bins, 1 / its seconds wide, put one's power in the next's
+    # band
+    f, power = signal.periodogram(x, sr)
     total = power.sum() or 1.0
     shares = {f"{lo}-{hi}": float(100 * power[(f >= lo) & (f < hi)].sum() / total) for lo, hi in BANDS}
-    centroid = float((f[None].T * power).sum() / total)
-    env = np.sqrt(np.maximum(power.sum(axis=0), LOG_FLOOR))
+    centroid = float((f * power).sum() / total)
+    _, _, s = signal.stft(x, sr, nperseg=FRAME, noverlap=FRAME - HOP)
+    env = np.sqrt(np.maximum((np.abs(s) ** 2).sum(axis=0), LOG_FLOOR))
     db = 20 * np.log10(env / env.max())
     voiced = db > VOICED_DB
     pitch_band = (f >= PITCH_LO_HZ) & (f < PITCH_HI_HZ)
