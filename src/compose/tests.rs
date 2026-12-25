@@ -12,6 +12,9 @@ use crate::style::{ALL_SWING, HIPHOP, SLEEP, STYLES, Songs};
 
 pub(super) const SWEEP: u64 = 64;
 
+/// An onset's f32 rounding over a loop (opinion).
+const SLACK_S: f32 = 1e-4;
+
 /// The chances sleep's songs are composed by, the one style's still composed.
 pub(super) fn composer() -> &'static Composer {
     match &SLEEP.songs {
@@ -450,8 +453,6 @@ fn the_peak_and_the_close_land_on_chord_tones_and_the_close_comes_home() {
 
 #[test]
 fn the_lead_sings_sixteenth_anticipations_somewhere_in_the_sweep() {
-    // an onset's f32 rounding over a loop (opinion)
-    const SLACK_S: f32 = 1e-4;
     let lag_s = LEAD_LAG.base - SLACK_S..LEAD_LAG.hi() + SLACK_S;
     let mut seen_push = false;
     for (seed, s, _) in songs() {
@@ -533,7 +534,6 @@ pub(super) fn words(s: &Score) -> Vec<u64> {
 /// as much later as the song's swing is than their own.
 #[test]
 fn a_composed_comp_and_bass_swing_with_the_song_where_its_style_says() {
-    const ROUNDING_S: f32 = 1e-4;
     let mut swung = 0;
     for seed in 0..SWEEP {
         let (groove, _) = HIPHOP.writing.drums.groove(seed);
@@ -561,10 +561,10 @@ fn a_composed_comp_and_bass_swing_with_the_song_where_its_style_says() {
                         }
                     });
                 assert!(
-                    (moved.at - note.at - (to - from)).abs() < ROUNDING_S,
+                    (moved.at - note.at - (to - from)).abs() < SLACK_S,
                     "seed {seed}: {note:?} moved to {moved:?}"
                 );
-                swung += usize::from(to - from > ROUNDING_S);
+                swung += usize::from(to - from > SLACK_S);
             }
         }
     }
