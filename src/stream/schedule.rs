@@ -20,7 +20,7 @@ use crate::compose::{
     song,
 };
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw, splitmix64};
-use crate::songs::SongFile;
+use crate::songs::{SongFile, written_in};
 use crate::style::{HIPHOP, SLEEP, Songs, Style};
 use crate::synth::{Part, WowFlutter, bar_onset, crackle_pop, part, samples_at};
 
@@ -52,15 +52,16 @@ fn order(seed: u64, n: usize) -> Vec<usize> {
     order
 }
 
-/// The song of `library` that song `k` of `seed`'s run plays.
-fn listed(seed: u64, k: u64, library: &'static [SongFile]) -> &'static SongFile {
+/// The song written in `style` that song `k` of `seed`'s run plays.
+fn listed(seed: u64, k: u64, style: &'static Style) -> &'static SongFile {
+    let library = written_in(style);
     let place = k % library.len() as u64;
-    &library[order(seed, library.len())[place as usize]]
+    library[order(seed, library.len())[place as usize]]
 }
 
-/// The song `file` of `style`'s library holds.
-fn read_listed(style: &'static Style, file: &SongFile) -> Arc<song::WrittenSong> {
-    let song = song::WrittenSong::read(style, file.text);
+/// The song `file` holds.
+fn read_listed(file: &SongFile) -> Arc<song::WrittenSong> {
+    let song = song::WrittenSong::read(file.text);
     Arc::new(song.expect("a test reads every song listed"))
 }
 
@@ -68,9 +69,9 @@ fn read_listed(style: &'static Style, file: &SongFile) -> Arc<song::WrittenSong>
 /// it alone, or `None` in a style whose songs are composed.
 pub fn written_songs(controls: Controls) -> Option<Vec<(&'static str, Run)>> {
     let style = song_style(controls);
-    let run = |file: &SongFile| (file.name, Run::Written(read_listed(style, file), 0));
+    let run = |file: &'static SongFile| (file.name, Run::Written(read_listed(file), 0));
     match style.songs {
-        Songs::Written(library) => Some(library.iter().map(run).collect()),
+        Songs::Written => Some(written_in(style).into_iter().map(run).collect()),
         Songs::Composed(_) => None,
     }
 }
@@ -78,8 +79,9 @@ pub fn written_songs(controls: Controls) -> Option<Vec<(&'static str, Run)>> {
 /// The name of the written song that song `k` of `seed`'s run plays under
 /// `controls`, or `None` in a style whose songs are composed.
 pub fn song_name(seed: u64, k: u64, controls: Controls) -> Option<&'static str> {
-    match song_style(controls).songs {
-        Songs::Written(library) => Some(listed(seed, k, library).name),
+    let style = song_style(controls);
+    match style.songs {
+        Songs::Written => Some(listed(seed, k, style).name),
         Songs::Composed(_) => None,
     }
 }
@@ -115,9 +117,7 @@ impl Run {
         };
         let style = song_style(controls);
         match &style.songs {
-            Songs::Written(library) => {
-                Source::Written(read_listed(style, listed(seed, k, library)))
-            }
+            Songs::Written => Source::Written(read_listed(listed(seed, k, style))),
             Songs::Composed(composer) => Source::Composed(style, composer),
         }
     }
@@ -156,7 +156,7 @@ impl Source {
 }
 
 /// The style a seed's song plays under `controls`, which its first bar latches,
-/// and a file is read in: a written song keeps its own.
+/// and a seed is drafted in.
 pub(crate) fn song_style(controls: Controls) -> &'static Style {
     if controls.daylight < Controls::DUSK {
         &SLEEP
