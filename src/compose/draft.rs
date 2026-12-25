@@ -40,7 +40,11 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
     };
     let header = header(&song, &plan, &groove);
     [
-        [vec![format!("key {key}")], header].concat(),
+        [
+            vec![format!("style {}", style.name), format!("key {key}")],
+            header,
+        ]
+        .concat(),
         written(WrittenPart::Pad, (0..plan.form.bars()).map(chords)),
         beat(&plan, &groove),
         cast(&song, &plan),
@@ -54,7 +58,7 @@ fn loop_bar(plan: &Arrangement, bar: usize) -> usize {
     (plan.starts_on + bar) % GEN_LOOP_BARS
 }
 
-/// What the song keeps throughout, its key aside.
+/// What the song keeps throughout, its style and its key aside.
 fn header(song: &Drawn, plan: &Arrangement, groove: &Groove) -> Vec<String> {
     let form = &plan.form;
     let hundredths = |x: f32| (x * HUNDREDTHS).round();
@@ -188,13 +192,13 @@ mod tests {
     fn a_draft_moves_whole_onto_a_key_note() {
         for style in STYLES {
             for seed in 0..4 {
-                let home = song(style, &draft(style, seed, None));
+                let home = song(&draft(style, seed, None));
                 for tonic_pc in 0..OCTAVE {
                     let tonic = KeyNote {
                         pc: tonic_pc,
                         flat: false,
                     };
-                    let moved = song(style, &draft(style, seed, Some(tonic)));
+                    let moved = song(&draft(style, seed, Some(tonic)));
                     assert_eq!(moved.key.tonic_pc, tonic_pc);
                     let over = |song: &WrittenSong| -> Vec<_> {
                         (song.chords.iter())
@@ -223,11 +227,11 @@ mod tests {
             .into_iter()
             .find(|&seed| on(seed, "Eb").contains("key Eb minor"));
         let seed = seed.expect("a seed draws a minor key");
-        assert!(on(seed, "D#").starts_with("key D# minor\n"));
+        assert!(on(seed, "D#").contains("key D# minor\n"));
     }
 
-    fn song(style: &'static Style, draft: &str) -> WrittenSong {
-        match WrittenSong::read(style, draft) {
+    fn song(draft: &str) -> WrittenSong {
+        match WrittenSong::read(draft) {
             Ok(song) => song,
             Err(faults) => panic!("{faults:#?}\n{draft}"),
         }
@@ -255,7 +259,8 @@ mod tests {
         for style in STYLES {
             for seed in SEEDS {
                 let draft = draft(style, seed, None);
-                let song = song(style, &draft);
+                let song = song(&draft);
+                assert_eq!(song.style(), style);
                 let drawn = Drawn::of(style, seed);
                 let harmony = &drawn.harmony;
                 let plan = arrange(seed, &style.writing.form);

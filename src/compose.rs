@@ -403,10 +403,8 @@ impl CompPart {
 /// The most any song has of what `said` reads off it.
 #[cfg(test)]
 fn most(said: fn(&song::WrittenSong) -> f32) -> f32 {
-    let songs = super::style::STYLES.into_iter().flat_map(|style| {
-        (style.songs.iter())
-            .map(move |file| song::WrittenSong::read(style, file.text).expect("a song reads"))
-    });
+    let files = (super::style::STYLES.into_iter()).flat_map(super::songs::written_in);
+    let songs = files.map(|file| song::WrittenSong::read(file.text).expect("a song reads"));
     songs.map(|song| said(&song)).fold(0.0, f32::max)
 }
 

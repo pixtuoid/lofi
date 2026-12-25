@@ -9,7 +9,9 @@ use std::sync::Arc;
 use anyhow::{anyhow, ensure};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Command, FromArgMatches, ValueEnum};
-use pixtuoid_lofi::audition::{self, Lane, Run, STYLES, Score, Stems, TIER_INTENSITIES};
+use pixtuoid_lofi::audition::{
+    self, Lane, Run, STYLES, Score, Stems, TIER_INTENSITIES, WrittenSong,
+};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
@@ -274,24 +276,31 @@ impl Batch {
             .collect()
     }
 
-    /// The take of the song `text` writes in `--style`, heard at `--tier` as
-    /// many times as `--songs` asks, and named `name`.
+    /// The take of the song `text` writes, heard at `--tier` as many times as
+    /// `--songs` asks, and named `name`.
     ///
     /// # Errors
     ///
     /// If a take can't be named so, or `text` is no song.
+    ///
+    /// # Panics
+    ///
+    /// Never, as a song's style is one of [`STYLES`].
     pub fn written(&self, name: &str, text: &str) -> anyhow::Result<Take> {
         ensure!(
             name.starts_with(|c: char| c.is_ascii_lowercase())
                 && (name.chars()).all(|c| matches!(c, 'a'..='z' | '0'..='9' | '-')),
             "a song is named in a-z, 0-9 and -, a letter first, as no seed's take is: {name}"
         );
-        let (style, tier) = (self.style, self.tier);
-        let setting = Setting::Room { style, tier };
-        let song = audition::read_song(text, setting.controls()).map_err(|faults| {
+        let song = WrittenSong::read(text).map_err(|faults| {
             let faults: Vec<String> = faults.iter().map(ToString::to_string).collect();
             anyhow!("{name}:\n{}", faults.join("\n"))
         })?;
+        let style = (STYLES.iter()).position(|&(name, _)| name == song.style_name());
+        let setting = Setting::Room {
+            style: style.expect("a song's style is one of STYLES"),
+            tier: self.tier,
+        };
         let run = Run::Written(Arc::new(song), 0);
         Ok(Take {
             songs: self.songs.unwrap_or(setting.songs()),
@@ -610,7 +619,15 @@ mod tests {
         }
         let faulty = batch.written("a-song", &SONG.replace("tempo 80", "tempo 0"));
         let said = faulty.expect_err("a tempo of 0").to_string();
-        assert_eq!(said, "a-song:\nline 3: not over 0: 0");
+        assert_eq!(said, "a-song:\nline 4: not over 0: 0");
+
+        // heard at its own style's daylight, which `--style` doesn't pick
+        let asleep = (SONG.replace("style hiphop", "style sleep"))
+            .replace("lead kalimba", "lead vibe")
+            .replace("comp guitar", "comp ep");
+        let take = batch.written("a-song", &asleep).expect("a song");
+        assert_eq!(take.file_name(None), "gen_sleep_busy_sleep_a-song.wav");
+        assert_eq!(take.controls().daylight, STYLES[1].1);
     }
 
     /// The judge batch's takes, each style's in its rooms alone.

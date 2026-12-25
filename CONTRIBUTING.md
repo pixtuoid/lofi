@@ -17,10 +17,10 @@ If you heard it on [pixtuoid.dev](https://pixtuoid.dev/), say so instead of the 
 
 First [play it on your computer](README.md#play-it-on-your-computer). Then:
 
-1. Pick a song. Each is a text file named after the song, the hip-hop ones in `src/songs/hiphop` and the sleepy ones in `src/songs/sleep`. Save it as it is now, so that you can put the old and the new side by side:
+1. Pick a song. Each is a text file in `src/songs`, named after the song, with a line that says `style hiphop` or `style sleep`. Save it as it is now, so that you can put the old and the new side by side:
 
    ```sh
-   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --song src/songs/hiphop/two-small-knocks.txt --out audio-demos/before
+   cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --song src/songs/two-small-knocks.txt --out audio-demos/before
    ```
 
 2. Change something. An easy first one is the tempo: in the song's file, make the number after `tempo` larger.
@@ -55,7 +55,7 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
 
 1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played, and how many numbers make a second of sound, and it returns those numbers. Start from how the real thing makes its sound, then tune it by ear. Beside each number you choose, say where it comes from: a measurement, a paper, or your own ear.
 2. **Give it a name.** Add it to `Instrument` in `src/compose.rs`, and to the lists the compiler then asks you for: its name, the function you wrote, and whether a hand strums a chord on it, as on a guitar, or rolls it, as on keys.
-3. **Let a song play it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, with a number for how often a new song is dealt it beside the others. Then open one of the style's songs and put your instrument, by its name from step 2, on the line that says `lead`.
+3. **Let a song play it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, with a number for how often a new song is dealt it beside the others. Then open one of the style's songs in `src/songs` and put your instrument, by its name from step 2, on the line that says `lead`.
 4. **Hear it.** This saves the same songs as they are now, and prints which instrument has the `lead` in each:
 
    ```sh
