@@ -49,8 +49,8 @@ enum Named {
     Card,
 }
 
-/// A sweep `--sweep` asks for: the controls each of its takes starts under,
-/// and the calls it makes after, each heard when [`Performance::set_controls`]
+/// A sweep `--sweep` asks for: the controls its takes start under, and the
+/// calls it makes after, each heard when [`Performance::set_controls`]
 /// latches it. A call sits in the middle of a bar: a latch falls at a bar
 /// line, which a call on it lands on either side of by the latch's timing.
 #[derive(Clone, Copy, Debug, PartialEq, ValueEnum)]
@@ -58,44 +58,32 @@ pub enum Sweep {
     /// Asks for Empty, Busy over the take's middle half, then Empty again,
     /// at full day.
     Intensity,
-    /// Asks for daylight from day to night across the first song, a step
-    /// every bar, and night for the songs after it.
+    /// Asks for night as a day song plays, so a sleep song follows it.
     Dusk,
-    /// Daylight held between night and day, a start in each style.
-    Twilight,
     /// Asks for rain over the take's middle half, dry around it, at full day
     /// and a moderate room.
     Rain,
 }
 
-/// The songs the dusk sweep spans: a sleep song follows its dusk, since a
-/// song's style latches at its first bar.
+/// The songs the dusk sweep spans: the day song and the sleep song after it,
+/// since a song's style latches at its first bar.
 const DUSK_SONGS: u64 = 2;
 
-/// The twilight sweep's daylights, named for their takes: one in each
-/// style, between its ends.
-const TWILIGHT: [(&str, f32); 2] = [("quarter", 0.25), ("threequarters", 0.75)];
-
 impl Sweep {
-    /// Each of its starts: the controls its takes begin under, named for what
-    /// the sweep holds still in them.
-    fn starts(self) -> Vec<(String, Controls)> {
+    /// The controls its takes begin under, named for what the sweep holds still
+    /// in them.
+    fn start(self) -> (String, Controls) {
         let (day, moderate) = (STYLES[0], Tier::Moderate);
         let at_day = Controls::default().with_daylight(day.1);
         match self {
-            Sweep::Intensity => vec![(
+            Sweep::Intensity => (
                 day.0.to_owned(),
                 at_day.with_intensity(Tier::Empty.intensity()),
-            )],
-            Sweep::Dusk | Sweep::Rain => {
-                vec![(
-                    spelled(moderate),
-                    at_day.with_intensity(moderate.intensity()),
-                )]
-            }
-            Sweep::Twilight => (TWILIGHT.iter())
-                .map(|&(name, daylight)| (name.to_owned(), at_day.with_daylight(daylight)))
-                .collect(),
+            ),
+            Sweep::Dusk | Sweep::Rain => (
+                spelled(moderate),
+                at_day.with_intensity(moderate.intensity()),
+            ),
         }
     }
 
@@ -103,32 +91,20 @@ impl Sweep {
     fn songs(self) -> u64 {
         match self {
             Sweep::Dusk => DUSK_SONGS,
-            Sweep::Intensity | Sweep::Twilight | Sweep::Rain => 1,
+            Sweep::Intensity | Sweep::Rain => 1,
         }
     }
 
     /// What the sweep asks for in the middle of bar `bar` of a take `bars`
-    /// long, whose first song is `first_song_bars` long, `now` being what it
-    /// asked for last.
-    fn call(
-        self,
-        bar: usize,
-        first_song_bars: usize,
-        bars: usize,
-        now: Controls,
-    ) -> Option<Controls> {
+    /// long, `now` being what it asked for last.
+    fn call(self, bar: usize, bars: usize, now: Controls) -> Option<Controls> {
         match self {
             Sweep::Intensity => middle_half(bar, bars).map(|on| {
                 let tier = if on { Tier::Busy } else { Tier::Empty };
                 now.with_intensity(tier.intensity())
             }),
             Sweep::Rain => middle_half(bar, bars).map(|on| now.with_rain(f32::from(u8::from(on)))),
-            Sweep::Dusk => (bar < first_song_bars).then(|| {
-                let [(_, day), (_, night)] = STYLES;
-                let done = (bar + 1) as f32 / first_song_bars as f32;
-                now.with_daylight(day + (night - day) * done)
-            }),
-            Sweep::Twilight => None,
+            Sweep::Dusk => (bar == 0).then(|| now.with_daylight(0.0)),
         }
     }
 }
@@ -167,7 +143,7 @@ fn room_of<const N: usize>(name: &str, rooms: [Tier; N]) -> Tier {
 
 /// The sweeps the judge batch plays, each a group of its own: those only a
 /// listener can judge, which no closed-form test pins.
-const JUDGE_SWEEPS: [Sweep; 2] = [Sweep::Twilight, Sweep::Rain];
+const JUDGE_SWEEPS: [Sweep; 1] = [Sweep::Rain];
 
 /// How long, in seconds, a take fades in and out under a raised cosine: cut
 /// from a run that plays on, it ends mid-waveform, and a click there could
@@ -193,16 +169,6 @@ pub fn index_in<const N: usize>(names: [&'static str; N]) -> impl TypedValuePars
     PossibleValuesParser::new(names).map(move |name| {
         (names.iter().position(|&n| n == name)).expect("the parser takes only the names")
     })
-}
-
-/// The place in [`STYLES`] of the style `song` says.
-///
-/// # Panics
-///
-/// Never, as a song's style is one of them.
-pub fn style_of(song: &WrittenSong) -> usize {
-    let style = (STYLES.iter()).position(|&(name, _)| name == song.style_name());
-    style.expect("a song's style is one of STYLES")
 }
 
 /// The flags that name a run's takes, of one `--style` heard at `--tier` or
@@ -259,9 +225,7 @@ impl Batch {
         match (self.named, self.sweep) {
             (Some(Named::Judge), _) => judge_takes(),
             (Some(Named::Card), _) => card_takes(),
-            (None, Some(sweep)) => (Setting::starts_of(sweep))
-                .flat_map(|setting| self.over(setting))
-                .collect(),
+            (None, Some(sweep)) => self.over(Setting::Swept(sweep)),
             (None, None) => {
                 let (style, tier) = (self.style, self.tier);
                 self.over(Setting::Room { style, tier })
@@ -292,6 +256,10 @@ impl Batch {
     /// # Errors
     ///
     /// If a take can't be named so, or `text` is no song.
+    ///
+    /// # Panics
+    ///
+    /// Never, as a song's style is one of [`STYLES`].
     pub fn written(&self, name: &str, text: &str) -> anyhow::Result<Take> {
         ensure!(
             name.starts_with(|c: char| c.is_ascii_lowercase())
@@ -302,8 +270,9 @@ impl Batch {
             let faults: Vec<String> = faults.iter().map(ToString::to_string).collect();
             anyhow!("{name}:\n{}", faults.join("\n"))
         })?;
+        let style = (STYLES.iter()).position(|&(name, _)| name == song.style_name());
         let setting = Setting::Room {
-            style: style_of(&song),
+            style: style.expect("a song's style is one of STYLES"),
             tier: self.tier,
         };
         let run = Run::Written(Arc::new(song), 0);
@@ -314,12 +283,12 @@ impl Batch {
     }
 }
 
-/// The takes the judge scores: each style's in the office's rooms, then each
-/// start of its sweeps'.
+/// The takes the judge scores: each style's in the office's rooms, then each of
+/// its sweeps'.
 fn judge_takes() -> Vec<Take> {
     let rooms = [Tier::Empty, Tier::Moderate, Tier::Busy];
     let in_rooms = (0..STYLES.len()).flat_map(|style| library_takes(style, rooms));
-    let sweeps = (JUDGE_SWEEPS.into_iter()).flat_map(Setting::starts_of);
+    let sweeps = JUDGE_SWEEPS.into_iter().map(Setting::Swept);
     in_rooms.chain(sweeps.flat_map(Setting::written)).collect()
 }
 
@@ -346,17 +315,14 @@ fn card_takes() -> Vec<Take> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Setting {
     /// One of [`STYLES`], by its place there, in one of the office's rooms.
-    Room { style: usize, tier: Tier },
-    /// A sweep, from one of its starts, by its place among them.
-    Swept { sweep: Sweep, sweep_start: usize },
+    Room {
+        style: usize,
+        tier: Tier,
+    },
+    Swept(Sweep),
 }
 
 impl Setting {
-    /// `sweep` from each of its starts.
-    fn starts_of(sweep: Sweep) -> impl Iterator<Item = Self> {
-        (0..sweep.starts().len()).map(move |sweep_start| Self::Swept { sweep, sweep_start })
-    }
-
     /// What a take starts under: its sweep's start, or else the style's
     /// daylight and the tier's intensity.
     fn controls(self) -> Controls {
@@ -364,7 +330,7 @@ impl Setting {
             Self::Room { style, tier } => Controls::default()
                 .with_daylight(STYLES[style].1)
                 .with_intensity(tier.intensity()),
-            Self::Swept { sweep, sweep_start } => sweep.starts()[sweep_start].1,
+            Self::Swept(sweep) => sweep.start().1,
         }
     }
 
@@ -372,7 +338,7 @@ impl Setting {
     fn songs(self) -> u64 {
         match self {
             Self::Room { .. } => 1,
-            Self::Swept { sweep, .. } => sweep.songs(),
+            Self::Swept(sweep) => sweep.songs(),
         }
     }
 
@@ -435,7 +401,7 @@ impl Take {
     pub fn group_name(&self) -> String {
         match self.setting {
             Setting::Room { style, .. } => STYLES[style].0.to_owned(),
-            Setting::Swept { sweep, .. } => spelled(sweep),
+            Setting::Swept(sweep) => spelled(sweep),
         }
     }
 
@@ -443,7 +409,7 @@ impl Take {
     pub fn mix_name(&self) -> String {
         match self.setting {
             Setting::Room { tier, .. } => spelled(tier),
-            Setting::Swept { sweep, sweep_start } => sweep.starts().swap_remove(sweep_start).0,
+            Setting::Swept(sweep) => sweep.start().0,
         }
     }
 
@@ -481,10 +447,9 @@ impl Take {
         // moves the daylight reads the take's bar count, so every song keeps the
         // first's style, and a form keeps its bars with its edges dropped
         let mut queue = self.queue();
-        let counts: Vec<usize> = (0..self.songs)
+        let take_bars = (0..self.songs)
             .map(|_| queue.next(asked).form().bars())
-            .collect();
-        let take_bars = counts.iter().sum();
+            .sum();
         let mut bar = 0;
         let mut queue = self.queue();
         for _ in 0..self.songs {
@@ -495,7 +460,7 @@ impl Take {
                 let end = bars.get(j + 1).copied().unwrap_or(len);
                 let call = match self.setting {
                     Setting::Room { .. } => None,
-                    Setting::Swept { sweep, .. } => sweep.call(bar, counts[0], take_bars, asked),
+                    Setting::Swept(sweep) => sweep.call(bar, take_bars, asked),
                 };
                 bar += 1;
                 if let Some(next) = call {
@@ -588,7 +553,7 @@ mod tests {
     /// `verdict.py`'s `MIN_UNTIED`, which `test_verdict.py` reads here: the
     /// untied pairs a change to one instrument alone reaches in each group that
     /// plays it.
-    const JUDGE_MIN_UNTIED: usize = 7;
+    const JUDGE_MIN_UNTIED: usize = 6;
 
     /// The takes `flags` select.
     fn takes(flags: &[&str]) -> Vec<Take> {
@@ -620,13 +585,12 @@ mod tests {
         let said = faulty.expect_err("a tempo of 0").to_string();
         assert_eq!(said, "a-song:\nline 4: not over 0: 0");
 
-        // heard at its own style's daylight, which `--style` doesn't pick
+        // named for its own style, which `--style` doesn't pick
         let asleep = (SONG.replace("style hiphop", "style sleep"))
             .replace("lead kalimba", "lead vibe")
             .replace("comp guitar", "comp ep");
         let take = batch.written("a-song", &asleep).expect("a song");
         assert_eq!(take.file_name(None), "gen_sleep_busy_sleep_a-song.wav");
-        assert_eq!(take.controls().daylight, STYLES[1].1);
     }
 
     /// The judge batch's takes, each style's in its rooms alone.
@@ -634,14 +598,14 @@ mod tests {
         let takes = takes(&["--batch", "judge"]).into_iter();
         takes.filter_map(|take| match take.setting {
             Setting::Room { style, tier } => Some((style, tier, take)),
-            Setting::Swept { .. } => None,
+            Setting::Swept(_) => None,
         })
     }
 
-    /// The judge batch's takes under each start of its sweeps.
+    /// The judge batch's takes under each of its sweeps.
     fn judged_in_sweeps() -> Vec<Vec<Take>> {
         let swept: Vec<Take> = (takes(&["--batch", "judge"]).into_iter())
-            .filter(|take| matches!(take.setting, Setting::Swept { .. }))
+            .filter(|take| matches!(take.setting, Setting::Swept(_)))
             .collect();
         (swept.chunk_by(|a, b| a.setting == b.setting))
             .map(<[Take]>::to_vec)
@@ -758,20 +722,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_judge_batch_plays_every_start_of_each_of_its_sweeps() {
-        let played: Vec<Setting> = (judged_in_sweeps().iter())
-            .map(|takes| takes[0].setting)
-            .collect();
-        let want: Vec<Setting> = (JUDGE_SWEEPS.into_iter())
-            .flat_map(Setting::starts_of)
-            .collect();
-        assert_eq!(played, want);
-    }
-
     /// The sign test's pairs must be independent
     /// (https://en.wikipedia.org/wiki/Sign_test), and one song's takes at two
-    /// tiers or two starts move together.
+    /// tiers move together.
     #[test]
     fn every_group_of_the_judge_batch_plays_a_song_once() {
         let mut heard = BTreeSet::new();
@@ -810,8 +763,6 @@ mod tests {
             ["sleep", "busy", "sleep"],
             ["sleep", "empty", "sleep"],
             ["sleep", "moderate", "sleep"],
-            ["twilight", "quarter", "sleep"],
-            ["twilight", "threequarters", "hiphop"],
         ];
         assert_eq!(named, want.map(|name| name.map(str::to_owned)));
     }
@@ -944,7 +895,7 @@ mod tests {
 
     #[test]
     fn every_sweep_asks_for_the_controls_it_names() {
-        let [(_, day), (_, night)] = STYLES;
+        let (day, night) = (1.0, 0.0);
         let [empty, _, busy] = TIER_INTENSITIES;
         for (sweep, take) in sweep_takes() {
             let (name, timeline) = (take.name(), take.timeline());
@@ -968,12 +919,6 @@ mod tests {
                         [day, night],
                         "{name}: a day song, then a night one"
                     );
-                    let daylights: Vec<f32> = asked.iter().map(|c| c.daylight).collect();
-                    assert!(
-                        daylights.windows(2).all(|w| w[1] < w[0]),
-                        "{name}: dusk turns back"
-                    );
-                    assert_eq!(daylights.last(), Some(&night), "{name}");
                 }
                 Sweep::Rain => {
                     assert_eq!(take.controls().rain, 0.0, "the rain sweep starts dry");
@@ -984,24 +929,8 @@ mod tests {
                         "{name}: rain moved another control"
                     );
                 }
-                Sweep::Twilight => {
-                    assert!(asked.is_empty(), "twilight holds its daylight");
-                    let daylight = take.controls().daylight;
-                    assert!(
-                        night < daylight && daylight < day,
-                        "{daylight} is no twilight"
-                    );
-                }
             }
         }
-    }
-
-    #[test]
-    fn the_twilight_sweep_plays_one_take_in_each_style() {
-        let takes = takes(&["--sweep", "twilight", "--seeds", "1"]);
-        let styles = takes.iter().map(|take| take.score().style_name());
-        let [(hiphop, _), (sleep, _)] = STYLES;
-        assert_eq!(styles.collect::<Vec<_>>(), [sleep, hiphop]);
     }
 
     #[test]

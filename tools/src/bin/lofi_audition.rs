@@ -442,16 +442,14 @@ mod tests {
             let takes = parsed(&["--sweep", &spelled(sweep), "--seeds", "16"])
                 .batch
                 .takes();
-            for takes in takes.chunk_by(|a, b| a.mix_name() == b.mix_name()) {
-                // the shortest take, since a render costs its frames
-                let take = (takes.iter())
-                    .min_by_key(|take| {
-                        let songs = take.timeline().songs;
-                        songs.into_iter().map(|(_, len)| len).sum::<usize>()
-                    })
-                    .expect("takes to pick from");
-                assert!(take_len(take).is_some(), "{sweep:?} ends mid-song");
-            }
+            // the shortest take, since a render costs its frames
+            let take = (takes.iter())
+                .min_by_key(|take| {
+                    let songs = take.timeline().songs;
+                    songs.into_iter().map(|(_, len)| len).sum::<usize>()
+                })
+                .expect("takes to pick from");
+            assert!(take_len(take).is_some(), "{sweep:?} ends mid-song");
         }
     }
 
@@ -509,7 +507,7 @@ mod tests {
         assert_eq!(parsed(&solo).solo, Some(Lane::Pad));
         for mix in [
             ["--tier", "busy"],
-            ["--sweep", "twilight"],
+            ["--sweep", "dusk"],
             ["--batch", "judge"],
         ] {
             assert!(read(&[solo, mix].concat()).is_err(), "{mix:?}");

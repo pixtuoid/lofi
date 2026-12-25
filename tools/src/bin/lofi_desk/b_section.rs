@@ -10,8 +10,7 @@ use std::sync::Arc;
 
 use anyhow::ensure;
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, Queue, Run, STYLES, WrittenSong, fold};
-use pixtuoid_lofi_tools::batch;
+use pixtuoid_lofi::audition::{self, Queue, Run, WrittenSong, fold};
 use pixtuoid_lofi_tools::spectrum::Spectrum;
 
 use crate::within;
@@ -127,18 +126,8 @@ impl Contrast {
     /// If the song hasn't all of `bars`, they hold no whole stretch, or fewer than
     /// [`FEWEST_BEFORE`] lie between the song's intro and them.
     pub(crate) fn of(song: WrittenSong, bars: RangeInclusive<usize>) -> anyhow::Result<Self> {
-        // its style's, which the tones of its lanes start from
-        let (_, daylight) = STYLES[batch::style_of(&song)];
-        Self::under(Controls::default().with_daylight(daylight), song, bars)
-    }
-
-    /// [`Contrast::of`] the song as `controls` play it.
-    fn under(
-        controls: Controls,
-        song: WrittenSong,
-        bars: RangeInclusive<usize>,
-    ) -> anyhow::Result<Self> {
         within(&song, &bars)?;
+        let controls = Controls::default();
         let run = Run::Written(Arc::new(song), 0);
         // an intro is thin on purpose, so a section as thin would pass for it
         let pick = Queue::from(run.clone()).next(controls);
@@ -254,11 +243,11 @@ mod tests {
 
     use super::*;
 
-    /// A song in `style` of four bars of intro on the pad alone, eight of the band,
-    /// whose comp changes halfway, and four more in which the parts of `goes_on`
-    /// play as the band's first four.
-    fn song_in(style: &str, goes_on: &[&str]) -> WrittenSong {
-        const REST: &str = "key C major\ntempo 80\nswing none\nlead ep\ncomp ep\n\
+    /// A song of four bars of intro on the pad alone, eight of the band, whose comp
+    /// changes halfway, and four more in which the parts of `goes_on` play as the
+    /// band's first four.
+    fn song(goes_on: &[&str]) -> WrittenSong {
+        const REST: &str = "style hiphop\nkey C major\ntempo 80\nswing none\nlead ep\ncomp ep\n\
              hats 80 40\nkick-late 0\nkit kick 110, snare 100 100, hat 100 100\n\
              intro 4\noutro 0\nbars 16\n\
              pad 1: 0 C C3 E3 G3\npad 2-16 = 1\n\
@@ -267,13 +256,13 @@ mod tests {
              comp 9: 0 E3 G3 | 4 C4 | 8 E3 G3 | 12 C4\ncomp 10-12 = 9\n\
              kick 5: 0 10\nkick 6-12 = 5\nsnare 5: 4 12\nsnare 6-12 = 5\n";
         let on = goes_on.iter().map(|part| format!("{part} 13-16 = 5\n"));
-        let text = format!("style {style}\n{REST}") + &on.collect::<String>();
+        let text = REST.to_owned() + &on.collect::<String>();
         WrittenSong::read(&text).expect("the song reads")
     }
 
-    /// Bars `bars` of [`song_in`]'s song in hiphop.
+    /// Bars `bars` of [`song`]'s.
     fn asked(goes_on: &[&str], bars: RangeInclusive<usize>) -> anyhow::Result<Contrast> {
-        Contrast::of(song_in(STYLES[0].0, goes_on), bars)
+        Contrast::of(song(goes_on), bars)
     }
 
     /// The last four of [`asked`]'s bars.
@@ -293,25 +282,6 @@ mod tests {
         let says = alone.to_string();
         assert!(says.starts_with("bars 13-16: -"), "{says}");
         assert!(says.contains("\nheard: "), "{says}");
-    }
-
-    #[test]
-    fn a_song_is_heard_at_its_own_styles_daylight() {
-        for (style, own) in STYLES {
-            let song = || song_in(style, &[]);
-            let under = |daylight| {
-                let controls = Controls::default().with_daylight(daylight);
-                Contrast::under(controls, song(), 13..=16).expect("a section of the song")
-            };
-            let [asked, own, other] = [
-                Contrast::of(song(), 13..=16).expect("a section of the song"),
-                under(own),
-                under(1.0 - own),
-            ]
-            .map(|contrast| contrast.ratio());
-            assert_eq!(asked, own, "{style}");
-            assert_ne!(asked, other, "{style}");
-        }
     }
 
     #[test]

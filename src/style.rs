@@ -67,7 +67,7 @@ pub(crate) static ALL_SWING: Style = Style {
     ..SLEEP
 };
 
-/// The bass's lane by day, which the night's darkens.
+/// Hiphop's bass lane, which sleep's darkens.
 const BASS: Recipe = Recipe {
     cutoff_hz: 900.0,
     // barely, since the voice sounds the hiphop playlist's basses' harmonics
@@ -83,7 +83,7 @@ const BASS: Recipe = Recipe {
     },
 };
 
-/// The comp's lane by day, which the night's darkens and sets back.
+/// Hiphop's comp lane, which sleep's darkens and sets back.
 const COMP: Recipe = Recipe {
     cutoff_hz: 2400.0,
     drive: DRIVE,
@@ -254,7 +254,6 @@ pub(crate) static HIPHOP: Style = Style {
         },
     },
     sound: Sound {
-        grade_ends: [&SLEEP.sound, &HIPHOP.sound],
         pad: PadTone {
             cutoff_hz: 2600.0,
             swell_hz: 0.22,
@@ -390,7 +389,6 @@ pub(crate) static SLEEP: Style = Style {
         },
     },
     sound: Sound {
-        grade_ends: [&SLEEP.sound, &HIPHOP.sound],
         pad: PadTone {
             cutoff_hz: 2200.0,
             swell_hz: 0.15,

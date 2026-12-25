@@ -75,8 +75,7 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
         music.render(&mut chunk[..n]);
         if at == 0 {
             opening = (n, fingerprint(&chunk[..n]));
-            // latched at song 0's next bar, so its bars grade or re-level
-            // toward `b` before song 1 starts under it
+            // asked while song 0 plays, so song 1 starts under it
             music.set_controls(b);
         }
         closing = (n, fingerprint(&chunk[..n]));

@@ -18,9 +18,8 @@ SMALL_EFFECT = 0.2
 # `src/style.rs`'s records
 STYLES = ("hiphop", "sleep")
 # the groups the judge batch holds, a take's first name: a group of each
-# style's own takes, then one of each of batch.rs's `JUDGE_SWEEPS`, which may
-# hold several styles' takes
-GROUPS = STYLES + ("twilight", "rain")
+# style's own takes, then one of each of batch.rs's `JUDGE_SWEEPS`
+GROUPS = STYLES + ("rain",)
 
 # from worst: a group's verdict, and the batch's, which alone can be REPLACED
 RANKS = ("REGRESSION", "REPLACED", "INSUFFICIENT", "PASS", "UNHEARD", "UNCHANGED")
