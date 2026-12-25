@@ -37,7 +37,7 @@ flowchart BT
   L1 --> L2 --> L3 --> L4 --> L5 --> MIX --> OUT
 ```
 
-The style is picked first, by the time of day, and shapes every layer under it. When one song ends, a new one begins. The music also follows the room: tell it the time of day, how busy it is and whether it's raining, and it adjusts as it plays.
+The style is picked first, by the time of day, and shapes every layer under it. The hip-hop songs are written ahead, note by note, and played live: no two times through one are struck quite alike. The sleepy ones are made up as you listen. When one song ends, another begins. The music also follows the room: tell it the time of day, how busy it is and whether it's raining, and it adjusts as it plays.
 
 ## Play it on your computer
 
@@ -61,11 +61,13 @@ cargo run --release -p pixtuoid-lofi-play -- --style sleepy --mood calm --rain
 
 ## Save some songs
 
-In the same folder, this writes four songs to wav files:
+In the same folder, this writes one song to a wav file:
 
 ```sh
-cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --seeds 4
+cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --song src/songs/hiphop/two-small-knocks.txt
 ```
+
+Every hip-hop song has a file beside that one. Leave `--song` and its file out to save them all.
 
 ## Use it in your own program
 
@@ -76,7 +78,7 @@ cargo add pixtuoid-lofi
 ```rust
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
-// 7 is the seed: another number, other songs
+// 7 is the seed: another number, another run of songs
 let mut music = Performance::new(7, Controls::default().with_intensity(1.0));
 
 // fill a chunk with the next bit of music; your program does this over and over
@@ -89,7 +91,7 @@ It brings in no other crates, and it doesn't play the sound itself: your program
 
 [The docs of `Controls`](https://docs.rs/pixtuoid-lofi/latest/pixtuoid_lofi/struct.Controls.html) say what each one changes in the music.
 
-The same seed, given the same `Controls` at the same moments, writes the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do.
+The same seed, given the same `Controls` at the same moments, plays the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do.
 
 ## Work on it
 

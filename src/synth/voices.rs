@@ -1055,7 +1055,7 @@ mod tests {
     use std::ops::RangeInclusive;
 
     use super::*;
-    use crate::compose::CompPart;
+    use crate::compose::highest_hat_band;
     use crate::dsp::{band_energy_share, centroid_hz, hann, power};
     use crate::stream::lanes::ROLLOFF_HZ;
     use crate::style::HIPHOP;
@@ -1067,9 +1067,8 @@ mod tests {
     /// The notes the voice tests sweep: from [`E2`] up to the highest a
     /// style's lead sings.
     fn sweep() -> RangeInclusive<u8> {
-        let leads = crate::style::STYLES.iter().map(|style| &style.writing.lead);
-        let top = leads.map(|lead| lead.hi.max(lead.written_hi));
-        E2..=top.max().expect("a style sings a lead")
+        let leads = crate::style::STYLES.iter().map(|style| &style.playing.lead);
+        E2..=(leads.map(|lead| lead.hi).max()).expect("a style sings a lead")
     }
 
     /// `buf`'s mean square, in dB.
@@ -1634,8 +1633,9 @@ mod tests {
     fn played_instruments() -> Vec<Instrument> {
         let mut played = Vec::new();
         for style in crate::style::STYLES {
-            let lead = (style.writing.lead.instruments.iter()).map(|&(instrument, _)| instrument);
-            for instrument in lead.chain(style.writing.every_comp().map(CompPart::instrument)) {
+            let leads = style.playing.lead.instruments.iter().map(|&(on, _)| on);
+            let comps = style.playing.every_comp().map(|part| part.instrument);
+            for instrument in leads.chain(comps) {
                 if !played.contains(&instrument) {
                     played.push(instrument);
                 }
@@ -2487,11 +2487,8 @@ mod tests {
         let corner = (crate::style::STYLES.iter())
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
-        let raise = (crate::style::STYLES.iter())
-            .map(|style| style.writing.kit.hat_band.hi())
-            .fold(1.0, f32::max);
         let Noise { lo_hz, hi_hz, .. } = HAT.noise;
-        let center = (lo_hz * hi_hz).sqrt() * raise;
+        let center = (lo_hz * hi_hz).sqrt() * highest_hat_band();
         assert!(center < corner, "{center} Hz under {corner} Hz");
     }
 

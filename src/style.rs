@@ -6,10 +6,11 @@
 use std::fmt;
 
 use crate::compose::{
-    BassPart, CompPart, Degree, Density, DrumPart, Edge, FormStyle, GuitarPart, HarmonyStyle,
-    HatFigure, Instrument, KeysPart, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PianoPart,
-    Spread, Voicing, Writing,
+    BassChances, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
+    HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
+    PHRASE_BARS, Playing, Spread, Writing,
 };
+use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
@@ -21,8 +22,19 @@ pub(crate) struct Style {
     /// prints this in place of every knob, and the judge reads a take's
     /// corpus from it.
     pub(crate) name: &'static str,
+    pub(crate) songs: Songs,
+    pub(crate) playing: Playing,
     pub(crate) writing: Writing,
     pub(crate) sound: Sound,
+}
+
+/// Where a style's songs come from, one or the other, so that no song is mixed
+/// from both.
+pub(crate) enum Songs {
+    /// Files, each a whole song.
+    Written(&'static [SongFile]),
+    /// A seed, by these chances.
+    Composed(Composer),
 }
 
 impl PartialEq for Style {
@@ -67,55 +79,21 @@ const COMP: Recipe = Recipe {
     },
 };
 
-/// Hiphop's keys part, on the EP.
-const HIPHOP_KEYS: KeysPart = KeysPart {
-    instrument: Instrument::EpVel,
-    density: Density::Drawn(Spread::between(0.28, 0.38)),
-    velocity: Spread {
-        base: 0.42,
-        span: 0.30,
-    },
-    voicing: Voicing::Shell,
-    dur: 0.9,
-};
-
-/// Hiphop's guitar part, on the electric one.
-const HIPHOP_GUITAR: GuitarPart = GuitarPart {
-    instrument: Instrument::Guitar,
-    // opinion: the references' guitar stems don't show how many strum (the PR
-    // that wrote the guitar's part holds what was tried)
-    strum_share: 0.5,
-    // each chance's span fitted to the onsets a second of the references'
-    // guitar stems (the same PR)
-    strums: Spread::between(0.6, 0.9),
-    picks: Spread::between(0.4, 1.0),
-    // the keys' velocities, which the guitar's string and cabinet were fitted
-    // at
-    velocity: HIPHOP_KEYS.velocity,
+/// Hiphop's comps' velocities, which the guitar's string and cabinet and the
+/// piano's hammer were fitted at.
+const HIPHOP_COMP: Spread = Spread {
+    base: 0.42,
+    span: 0.30,
 };
 
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
-    writing: Writing {
-        harmony: HarmonyStyle {
-            major_share: 0.8,
-            split_share: 0.4,
-            triad_p: |degree| match degree {
-                Degree::C => 0.72,
-                Degree::Dm => 0.20,
-                Degree::Em => 0.47,
-                Degree::F => 0.29,
-                Degree::G => 0.74,
-                Degree::Am => 0.42,
-            },
-        },
-        bpm: Spread::between(62.0, 85.0),
+    songs: Songs::Written(songs::HIPHOP),
+    playing: Playing {
         lead: LeadStyle {
+            // F4 to D6 (opinion, the song writers')
             lo: 65,
-            hi: 81,
-            written_hi: 86,
-            rest_p: None,
-            note_p: 0.45,
+            hi: 86,
             velocity: Spread {
                 base: 0.34,
                 span: 0.10,
@@ -131,26 +109,59 @@ pub(crate) static HIPHOP: Style = Style {
         // melodic stems, the EP's that of the stem Logic Pro's split puts it
         // in (the PR that added the guitar holds their stems' split)
         comp: &[
-            (CompPart::Keys(HIPHOP_KEYS), 29),
-            (CompPart::Guitar(HIPHOP_GUITAR), 39),
             (
-                CompPart::Piano(PianoPart {
-                    // fitted to the strikes a beat of the references' piano
-                    // stems, theirs and the part's read by one transcriber
-                    // (the PR that added the piano holds their measures)
-                    fills: Spread::between(0.15, 0.55),
-                    // the keys' velocities, which the piano's hammer was
-                    // fitted at
-                    velocity: HIPHOP_KEYS.velocity,
-                }),
+                CompPart {
+                    instrument: Instrument::EpVel,
+                    velocity: HIPHOP_COMP,
+                    dur: Some(0.9),
+                },
+                29,
+            ),
+            (
+                CompPart {
+                    instrument: Instrument::Guitar,
+                    velocity: HIPHOP_COMP,
+                    dur: None,
+                },
+                39,
+            ),
+            (
+                CompPart {
+                    instrument: Instrument::Piano,
+                    velocity: HIPHOP_COMP,
+                    dur: None,
+                },
                 32,
             ),
         ],
-        written_comp: &[CompPart::Guitar(GuitarPart {
+        written_comp: &[CompPart {
             instrument: Instrument::Nylon,
-            ..HIPHOP_GUITAR
-        })],
+            velocity: HIPHOP_COMP,
+            dur: None,
+        }],
         drums: DrumPart {
+            kick_swings: true,
+            downbeat_gain: 0.82,
+            kick_gain: 0.70,
+            snare_gain: 0.85,
+        },
+        bass_lag: Spread::between(0.035, 0.05),
+    },
+    writing: Writing {
+        harmony: HarmonyStyle {
+            major_share: 0.8,
+            split_share: 0.4,
+            triad_p: |degree| match degree {
+                Degree::C => 0.72,
+                Degree::Dm => 0.20,
+                Degree::Em => 0.47,
+                Degree::F => 0.29,
+                Degree::G => 0.74,
+                Degree::Am => 0.42,
+            },
+        },
+        bpm: Spread::between(62.0, 85.0),
+        drums: GrooveChances {
             half_time_p: 0.1,
             kick_p: [
                 1.0, 0.02, 0.10, 0.08, 0.01, 0.01, 0.15, 0.08, 0.16, 0.09, 0.61, 0.04, 0.02, 0.03,
@@ -163,26 +174,13 @@ pub(crate) static HIPHOP: Style = Style {
                 (HatFigure::Sixteenths, 21),
             ],
             swung_p: 0.49,
-            kick_swings: true,
             open_hat_p: 0.17,
-            downbeat_gain: 0.82,
-            kick_gain: 0.70,
-            snare_gain: 0.85,
-        },
-        bass: BassPart {
-            on_kick_p: Spread::between(0.0, 0.6),
-            off_kick_p: Spread::between(0.0, 0.2),
-            tone_p: 0.3,
-            // brings its lines to its tracks' share (LOFI-BIBLE §3), which counts
-            // only the chords of two notes or more, and any chord tone that
-            // falls where a pickup would
-            pickup_p: 0.05,
-            lag: Spread::between(0.035, 0.05),
         },
         // each span ends where our kit, read as its playlist's tracks are,
         // reads their P25 and P75 (the PR that set the spans holds the
         // measures), but for the hats' band, whose highest draw keeps its
-        // center under the drums' low-pass (`a_hat_sounds_under_the_drums_chain`)
+        // center under the drums' low-pass, as
+        // `a_hat_sounds_under_the_drums_chain` holds the written songs'
         kit: Kit {
             kick_fall: Spread::between(1.06, 1.43),
             snare_fall: Spread::between(0.63, 1.34),
@@ -264,6 +262,54 @@ pub(crate) static HIPHOP: Style = Style {
 
 pub(crate) static SLEEP: Style = Style {
     name: "sleep",
+    songs: Songs::Composed(Composer {
+        lead: LeadChances {
+            rest_p: 0.25,
+            // under LOFI-BIBLE R10, the sleepy register, but over the comp's
+            // single tones, so the lead stays the top line
+            note_p: 0.35,
+        },
+        comp_p: 0.15,
+        bass: BassChances {
+            on_kick_p: Spread::between(0.0, 0.8),
+            off_kick_p: Spread::between(0.0, 0.1),
+            tone_p: 0.2,
+        },
+    }),
+    playing: Playing {
+        lead: LeadStyle {
+            // the span of the style's frozen take's lead, which LOFI-BIBLE R7's
+            // judging held
+            lo: 60,
+            hi: 79,
+            velocity: Spread {
+                base: 0.25,
+                span: 0.12,
+            },
+            dur: 2.2,
+            instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
+        },
+        comp: &[(
+            CompPart {
+                instrument: Instrument::EpVel,
+                velocity: Spread {
+                    base: 0.35,
+                    span: 0.25,
+                },
+                dur: Some(1.1),
+            },
+            1,
+        )],
+        written_comp: &[],
+        drums: DrumPart {
+            kick_swings: false,
+            // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
+            downbeat_gain: 0.5,
+            kick_gain: 0.38,
+            snare_gain: 0.43,
+        },
+        bass_lag: Spread::between(0.05, 0.07),
+    },
     writing: Writing {
         harmony: HarmonyStyle {
             major_share: 0.42,
@@ -273,36 +319,7 @@ pub(crate) static SLEEP: Style = Style {
             triad_p: |_| 0.0,
         },
         bpm: Spread::between(73.0, 77.0),
-        lead: LeadStyle {
-            lo: 60,
-            hi: 79,
-            written_hi: 79,
-            rest_p: Some(0.25),
-            // under R10, the sleepy register, but over the comp's single tones,
-            // so the lead stays the top line
-            note_p: 0.35,
-            velocity: Spread {
-                base: 0.25,
-                span: 0.12,
-            },
-            dur: 2.2,
-            instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
-        },
-        comp: &[(
-            CompPart::Keys(KeysPart {
-                instrument: Instrument::EpVel,
-                density: Density::Fixed(0.15),
-                velocity: Spread {
-                    base: 0.35,
-                    span: 0.25,
-                },
-                voicing: Voicing::Single,
-                dur: 1.1,
-            }),
-            1,
-        )],
-        written_comp: &[],
-        drums: DrumPart {
+        drums: GrooveChances {
             half_time_p: 0.15,
             kick_p: [
                 1.0, 0.0, 0.06, 0.08, 0.0, 0.0, 0.15, 0.01, 0.06, 0.0, 0.53, 0.02, 0.0, 0.06, 0.10,
@@ -315,21 +332,7 @@ pub(crate) static SLEEP: Style = Style {
                 (HatFigure::Sixteenths, 6),
             ],
             swung_p: 0.78,
-            kick_swings: false,
             open_hat_p: 0.0,
-            // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
-            downbeat_gain: 0.5,
-            kick_gain: 0.38,
-            snare_gain: 0.43,
-        },
-        bass: BassPart {
-            on_kick_p: Spread::between(0.0, 0.8),
-            off_kick_p: Spread::between(0.0, 0.1),
-            tone_p: 0.2,
-            // its tracks seldom pick up (LOFI-BIBLE §3), and its chord tones
-            // alone sometimes fall where a pickup would
-            pickup_p: 0.0,
-            lag: Spread::between(0.05, 0.07),
         },
         // set as hiphop's are
         kit: Kit {

@@ -1,6 +1,7 @@
-//! A written song held to the rules its writer is, beyond what its file must
-//! say to be read, and listed. A rule reads the notes on the grid they are
-//! written on, so no draw of the hands moves a verdict.
+//! A written song on the grid it is written on: the sixteenths each note sounds
+//! on, which a [`sheet`](WrittenSong::sheet) prints and a listing lists, and the
+//! rules its writer is held to, beyond what its file must say to be read. A rule
+//! reads that grid, so no draw of the hands moves a verdict.
 
 use std::collections::BTreeSet;
 use std::ops::{Range, RangeInclusive};
@@ -8,16 +9,17 @@ use std::ops::{Range, RangeInclusive};
 use super::bass::BASS_LOW;
 use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
 use super::form::{in_a_row, runs};
-use super::guitar::OPEN;
 use super::harmony::{MAJOR_SEVENTH, VOICING_FLOOR, muddy};
 use super::song::{
     HUNDREDTHS, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke,
     bar_of, marks, note_name, symbol, to_a_tenth,
 };
-use super::{CompPart, LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Spread, Swing};
+use super::{LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Spread, Swing};
 
-/// The highest note of a comp, A#4 (opinion, the song writers').
-const COMP_HIGH: u8 = 70;
+/// The notes a comp is written between: E2, a guitar's lowest string
+/// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
+/// writers').
+const COMP: RangeInclusive<u8> = 40..=70;
 
 /// The highest note of a bass, F2 (opinion, the song writers').
 const BASS_HIGH: u8 = 41;
@@ -26,9 +28,8 @@ const BASS_HIGH: u8 = 41;
 /// its style's, or none for a drum.
 fn register(part: WrittenPart, lead: &LeadStyle) -> Option<RangeInclusive<u8>> {
     Some(match part {
-        WrittenPart::Lead => lead.lo..=lead.written_hi,
-        // from a guitar's lowest string
-        WrittenPart::Comp | WrittenPart::Comp2 => OPEN[0]..=COMP_HIGH,
+        WrittenPart::Lead => lead.lo..=lead.hi,
+        WrittenPart::Comp | WrittenPart::Comp2 => COMP,
         WrittenPart::Bass => BASS_LOW..=BASS_HIGH,
         // to the major 7th over the highest root
         WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + (OCTAVE - 1) + MAJOR_SEVENTH,
@@ -148,8 +149,8 @@ impl WrittenSong {
             .collect()
     }
 
-    /// The header's tempo, 8th swing and drums' numbers outside what the style's
-    /// songs draw, as a slipped digit is. No style draws a 16th swing, so none is
+    /// The header's tempo, 8th swing and drums' numbers outside what a seed draws
+    /// in the style, as a slipped digit is. No style draws a 16th swing, so none is
     /// held to a range.
     pub(super) fn undrawn(&self) -> Vec<String> {
         let (writing, touch) = (&self.style.writing, &self.touch);
@@ -168,9 +169,8 @@ impl WrittenSong {
             hold("swing", first, SWUNG, HUNDREDTHS);
         }
         let levels = ["hats on the beats", "hats on the off-eighths"];
-        for (word, gain) in levels.into_iter().zip(touch.hat_gains) {
-            let over_snare = gain / writing.drums.snare_gain;
-            hold(word, over_snare, HAT_OVER_SNARE, HUNDREDTHS);
+        for (word, level) in levels.into_iter().zip(touch.hats_over_snare) {
+            hold(word, level, HAT_OVER_SNARE, HUNDREDTHS);
         }
         hold("kick-late", touch.kick_lag, KICK_LAG, MS_PER_S);
         let factors = self.kit.factors().into_iter().zip(writing.kit.factors());
@@ -182,7 +182,7 @@ impl WrittenSong {
 
     /// Whether the header names a second comp.
     pub(super) fn has_second_comp(&self) -> bool {
-        let [first, second] = self.comp_parts.map(CompPart::instrument);
+        let [first, second] = self.comp_parts.map(|part| part.instrument);
         second != first
     }
 
@@ -214,7 +214,7 @@ impl WrittenSong {
     /// tell apart.
     fn notes_misplaced(&self, found: &mut Found) {
         for note in self.heard() {
-            if let Some(register) = register(note.part, &self.style.writing.lead)
+            if let Some(register) = register(note.part, &self.style.playing.lead)
                 && !register.contains(&note.midi)
             {
                 let [low, high] =
@@ -487,9 +487,9 @@ impl WrittenSong {
         // or where that is none, its chord
         let part_holds_s = match part {
             WrittenPart::Pad => return self.pad(),
-            WrittenPart::Lead => Some(self.style.writing.lead.dur),
-            WrittenPart::Comp => self.comp_parts[0].dur(),
-            WrittenPart::Comp2 => self.comp_parts[1].dur(),
+            WrittenPart::Lead => Some(self.style.playing.lead.dur),
+            WrittenPart::Comp => self.comp_parts[0].dur,
+            WrittenPart::Comp2 => self.comp_parts[1].dur,
             WrittenPart::Bass => None,
             WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
                 return Vec::new();
@@ -640,17 +640,17 @@ mod tests {
                 (
                     WrittenPart::Lead,
                     &score.sparkle,
-                    Some(song.style.writing.lead.dur),
+                    Some(song.style.playing.lead.dur),
                 ),
                 (
                     WrittenPart::Comp,
                     &score.comps[0].notes,
-                    song.comp_parts[0].dur(),
+                    song.comp_parts[0].dur,
                 ),
                 (
                     WrittenPart::Comp2,
                     &score.comps[1].notes,
-                    song.comp_parts[1].dur(),
+                    song.comp_parts[1].dur,
                 ),
                 (WrittenPart::Bass, &score.bass, None),
             ];
@@ -965,6 +965,10 @@ mod tests {
                         on 6, for 6 sixteenths";
         let struck = song(&[("6 B3", "6 B3 C4")]).clashes();
         assert!(struck.contains(&one_comp.to_owned()), "{struck:#?}");
+        // two of the pad's are the chord's own
+        let pad = song(&[("C#4 D3 F#3 A3", "C#3 F#3 A3 D4")]).clashes();
+        let twice = |line: &String| line.matches("the pad's").count() == 2;
+        assert!(!pad.iter().any(twice), "{pad:#?}");
         // the bass's E1 is three octaves and a semitone under
         let far = song(&[("13 Cb5", "13:3 F4"), ("10:4 D2", "10:6 E1")]).clashes();
         assert!(!far.concat().contains("the bass's"), "{far:#?}");
