@@ -243,12 +243,13 @@ const GEN_LOOP_BARS: usize = 8;
 /// Bars in a statement: the kick's figures run over one.
 const STATEMENT_BARS: usize = 4;
 
-/// How far a hat may land from its slot, end to end: each lands within half of
-/// it either side, so a downbeat's hat may sound that much before its bar.
+/// How far a hand's hats land from their slots, end to end: each within half of
+/// it either side, so a downbeat's may sound that much before its bar.
 pub(crate) const HAT_JITTER_S: f32 = 0.012;
 
 /// How long before its line a bar begins, for what sounds from there to be its
-/// own: as early as a downbeat hat may anticipate it.
+/// own: as early as a hand's downbeat hat may anticipate it, and any style's
+/// drums.
 pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0;
 
 impl Score {

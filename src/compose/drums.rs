@@ -215,8 +215,8 @@ impl DrumStyle {
 }
 
 impl GrooveChances {
-    /// What `seed`'s drums strike, for `style` to play.
-    pub(super) fn groove(&self, seed: u64, style: &DrumStyle) -> Groove {
+    /// What `seed`'s drums strike, for `drum_style` to play.
+    pub(super) fn groove(&self, seed: u64, drum_style: &DrumStyle) -> Groove {
         let mut rng = Stage::Drums.stream(seed);
         let snares = if chance(&mut rng, self.half_time_p) {
             HALF_TIME
@@ -224,7 +224,7 @@ impl GrooveChances {
             BACKBEAT
         };
         let hats = kind(rng.unit(), self.hat_figures);
-        let hats_over_snare = [0; 2].map(|_| style.hats_over_snare.draw(&mut rng));
+        let hats_over_snare = [0; 2].map(|_| drum_style.hats_over_snare.draw(&mut rng));
         let swing = if chance(&mut rng, self.swung_p) {
             Swing::Eighths(SWUNG.draw(&mut rng))
         } else {
@@ -374,8 +374,8 @@ mod tests {
         hits(song, kinds).into_iter().map(times).collect()
     }
 
-    /// Whether two bars strike the same slots, each hit within the widest
-    /// jitter of its like.
+    /// Whether two bars strike the same slots, each hit within the widest a
+    /// hand's drums land apart.
     fn alike(a: &[f32], b: &[f32]) -> bool {
         a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() <= HAT_JITTER_S)
     }
