@@ -81,7 +81,6 @@ Say to yourself what the song's idea is, and what its opposite would be. That is
 - **The way back is led, not shouted.** Players may come in over the last two bars; a fill is a stroke or two, never the loudest thing in the song.
 - **Thin bars make every stroke louder.** Nothing in it is struck harder than the song's usual line.
 - **One new thing**, said, and said again changed. Two ideas in eight bars and neither has room. One clear singer from its first bar.
-- **A rest within a dozen bars before it spends it.** Let only the lead rest there, and the beat play on.
 - **Home isn't the opening copied.** It is fuller or barer, and something new that was found on the way stays in it: a note, a chord, an answer. The main figure is said once and has a breath before it. Its highest place comes a few bars in, and the B section stays under that note.
 - **The last band bar before the ending thins too**, by another gesture than the one that led into the B section.
 
