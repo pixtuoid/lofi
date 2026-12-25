@@ -287,7 +287,7 @@ impl WrittenSong {
             );
         }
 
-        let swing = self.hands_swing();
+        let swing = self.comp_swing();
         let lead_late_s =
             |stroke: &WrittenStroke, _| Spread::only(swing.late_s(stroke.step, beat_s)) + LEAD_LAG;
         for stroke in &self.lead {
@@ -454,10 +454,10 @@ const WORDS: [&str; 14] = [
     "kick-late",
     // in hundredths of the voices' own
     "kit",
-    // bars, and how they come in and go out, if they move the music lanes
+    // bars, and how they come in and go out, if they fade or filter
     "intro",
     "outro",
-    // the bar of the body whose music lanes low-pass
+    // the bar of the body the lanes its style filters low-pass in
     "dip",
     // in the song, its intro and its outro among them
     "bars",

@@ -11,5 +11,5 @@ priority = 1
 # `stream::schedule` stay out: a mutant only they catch would wait longer for
 # them here
 [[profile.default.overrides]]
-filter = 'binary(lofi_audition) | binary(alloc_budget) | test(/^(perform|stream::frozen)::/)'
+filter = 'binary(lofi_audition) | binary(alloc_budget) | test(/^(perform|stream::frozen)::/) | test(=batch::tests::every_sweeps_take_ends_with_its_last_song)'
 priority = -1

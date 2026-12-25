@@ -353,7 +353,7 @@ pub(crate) struct Playing {
     /// it.
     pub(crate) comp_answer_gain: f32,
     /// The swing the comps and the lead play in.
-    pub(crate) hands_swing: PartSwing,
+    pub(crate) comp_swing: PartSwing,
     pub(crate) drums: DrumStyle,
     pub(crate) bass: BassStyle,
     /// How fast its songs go, in beats per minute: a seed draws one a song,
@@ -653,7 +653,7 @@ impl Swing {
 #[derive(Clone, Copy)]
 pub(crate) enum PartSwing {
     /// Its song's, as the hats do.
-    Songs,
+    Song,
     /// Its own, whatever its song's is.
     Own(Swing),
 }
@@ -662,7 +662,7 @@ impl PartSwing {
     /// The part's swing in a song of `swing`.
     fn within(self, swing: Swing) -> Swing {
         match self {
-            Self::Songs => swing,
+            Self::Song => swing,
             Self::Own(own) => own,
         }
     }

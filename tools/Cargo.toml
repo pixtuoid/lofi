@@ -10,7 +10,6 @@ workspace = true
 [dependencies]
 anyhow        = "1"
 clap          = { version = "4", features = ["derive"] }
-fastrand      = "2"
 hound         = "3"
 pixtuoid-lofi = { path = ".." }
 rayon         = "1"
