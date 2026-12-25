@@ -483,14 +483,11 @@ mod tests {
     use std::f64::consts::{PI, TAU};
 
     use super::*;
-    use crate::Controls;
     use crate::compose::song::tests::test_score;
-    use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note, spans_a_form};
+    use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::BLOCK;
-    use crate::stream::schedule::{
-        Schedule, UNITY, controls_of, lane_alone, song_form, song_score,
-    };
+    use crate::stream::schedule::{Queue, Schedule, UNITY, controls_of, lane_alone, spanning_seed};
     use crate::style::{HIPHOP, Style};
     use crate::synth::FLUTTER_PEAK;
 
@@ -929,16 +926,20 @@ mod tests {
     #[test]
     fn every_lane_stays_finite_for_ten_minutes() {
         let sr = SAMPLE_RATE;
-        const SEED: u64 = 11;
-        let mut run = Schedule::new(SEED, 0, sr);
-        let mut styles = crate::style::STYLES.into_iter().cycle();
+        // finite over songs with no form proves nothing of one
+        let two_a_style = [crate::style::STYLES.map(controls_of); 2];
+        let asked = two_a_style.as_flattened();
+        let seed = spanning_seed(|seed| {
+            let mut queue = Queue::from(seed);
+            asked.iter().map(|&c| queue.next(c)).collect::<Vec<_>>()
+        });
+        let mut run = Schedule::new(seed, sr);
         let mut peaks = [0.0f64; Lane::ALL.len()];
-        let (mut played, mut forms) = (0, Vec::new());
-        while played < samples_at(600.0, sr) {
+        let (mut played, mut songs) = (0, 0);
+        while played < samples_at(600.0, sr) || songs < asked.len() || run.song_left() > 0 {
             if run.song_left() == 0 {
-                let c = controls_of(styles.next().unwrap());
-                run.start_song_at(c, UNITY);
-                forms.push(song_form(SEED, forms.len() as u64, c));
+                run.start_song_at(asked[songs % asked.len()], UNITY);
+                songs += 1;
             }
             let n = run.song_left().min(BLOCK);
             for ((lane, sum), peak) in Lane::ALL.iter().zip(run.play(n)).zip(&mut peaks) {
@@ -949,8 +950,6 @@ mod tests {
             }
             played += n;
         }
-        // finite over songs with no form proves nothing of one
-        spans_a_form(&forms).unwrap();
         for (lane, peak) in Lane::ALL.iter().zip(peaks) {
             assert!(peak > 0.0, "{lane:?} was silent: finite proves nothing");
         }
@@ -977,9 +976,7 @@ mod tests {
     /// low end, and the bass owns the sub.
     #[test]
     fn a_songs_lanes_keep_to_their_registers() {
-        let night = Controls::default().with_daylight(0.0);
-        let scores = crate::style::STYLES.map(test_score).into_iter();
-        for score in scores.chain([song_score(7, 0, night)]) {
+        for score in crate::style::STYLES.map(test_score) {
             let style = score.style;
             let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
             let stem = |lane| lane_alone(&score, lane, phrase);
@@ -1054,7 +1051,7 @@ mod tests {
                     // the crackle plays no note to strike twice
                     Lane::Texture => continue,
                 }
-                let frames = samples_at(score.loop_secs(), SAMPLE_RATE);
+                let frames = samples_at(score.secs(), SAMPLE_RATE);
                 let [once, twice] = [&score, &doubled].map(|s| lane_alone(s, lane, frames));
                 let clear = samples_at(late_s, SAMPLE_RATE);
                 assert!(
@@ -1124,6 +1121,7 @@ mod tests {
             (Lane::Sparkle, Some(Instrument::Vibraphone), -13.8),
             (Lane::Sparkle, Some(Instrument::EpVel), -16.7),
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
+            (Lane::Comp, Some(Instrument::Nylon), -17.6),
         ];
         let mut off = Vec::new();
         for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
@@ -1141,14 +1139,14 @@ mod tests {
                 (Lane::Bass, None, song.clone()),
                 (Lane::Drums, None, kick),
             ];
-            for &(lead_instrument, _) in style.playing.lead.instruments {
+            for &lead_instrument in style.playing.lead.instruments {
                 let score = Score {
                     lead_instrument,
                     ..song.clone()
                 };
                 strikes.push((Lane::Sparkle, Some(lead_instrument), score));
             }
-            for instrument in style.playing.every_comp().map(|part| part.instrument) {
+            for instrument in style.playing.comp.iter().map(|comp| comp.instrument) {
                 let mut score = song.clone();
                 score.comps[Chair::First as usize] = Comp {
                     instrument,
@@ -1183,7 +1181,7 @@ mod tests {
         let mut heard = Vec::new();
         for style in crate::style::STYLES {
             let score = test_score(style);
-            let frames = samples_at(score.loop_secs(), sr);
+            let frames = samples_at(score.secs(), sr);
             let texture = lane_alone(&score, Lane::Texture, frames);
             assert!(texture.iter().any(|&v| v != 0.0), "{style:?}: no pop");
             // pops fill a small share of a lane, so the median window holds none

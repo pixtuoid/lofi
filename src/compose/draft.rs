@@ -1,20 +1,22 @@
 //! A seed's song as its writer is given it, in the file they fill in: the
 //! header, the chords and the drums the seed draws, and who plays when.
 
+use super::arrange::{Arrangement, arrange};
 use super::drums::Groove;
-use super::form::{arrange, runs};
+use super::form::runs;
 use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
-use super::{Chair, Drawn, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR};
+use super::{Chair, Drawn, DrumKind, Edge, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR};
 use crate::style::Style;
 
 /// `seed`'s song in `style` as a file with its notes yet to be written, in the
-/// key the seed draws or moved whole onto `tonic`.
-pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) -> String {
-    let writing = &style.writing;
-    let song = Drawn::of(style, seed);
-    let form = arrange(seed, &writing.form);
-    let (groove, _) = (writing.drums).groove(seed);
+/// key the seed draws or moved whole onto `tonic`. `None` in a style no seed
+/// draws a song of.
+pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) -> Option<String> {
+    let chances = style.draft.as_ref()?;
+    let song = Drawn::of(chances, &style.playing, seed);
+    let plan = arrange(seed, &chances.form);
+    let groove = (chances.drums).groove(seed);
 
     let (harmony, home) = (&song.harmony, song.harmony.tonic_pc);
     let drawn = KeyNote {
@@ -23,7 +25,7 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
     };
     let key = Key::on(tonic.unwrap_or(drawn), harmony.minor);
     let chords = |bar: usize| {
-        let from = loop_bar(&form, bar) * SIXTEENTHS_PER_BAR;
+        let from = loop_bar(&plan, bar) * SIXTEENTHS_PER_BAR;
         let named: Vec<String> = (harmony.spans.iter())
             .filter(|span| (from..from + SIXTEENTHS_PER_BAR).contains(&span.steps.start))
             .map(|span| {
@@ -37,28 +39,32 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
             .collect();
         Some(named.join(" | "))
     };
-    let header = header(&song, &form, &groove);
-    [
-        [vec![format!("key {key}")], header].concat(),
-        written(WrittenPart::Pad, (0..form.bars()).map(chords)),
-        beat(&form, &groove),
-        cast(&song, &form),
-    ]
-    .map(|lines| lines.join("\n") + "\n")
-    .join("\n")
+    let header = header(&song, &plan, &groove);
+    let parts = [
+        [
+            vec![format!("style {}", style.name), format!("key {key}")],
+            header,
+        ]
+        .concat(),
+        written(WrittenPart::Pad, (0..plan.form.bars()).map(chords)),
+        beat(&plan, &groove),
+        cast(&song, &plan),
+    ];
+    Some(parts.map(|lines| lines.join("\n") + "\n").join("\n"))
 }
 
-/// The bar of the seed's loop that `form` plays as the song's bar `bar`.
-fn loop_bar(form: &Form, bar: usize) -> usize {
-    (form.starts_on() + bar) % GEN_LOOP_BARS
+/// The bar of the seed's loop that `plan` plays as the song's bar `bar`.
+fn loop_bar(plan: &Arrangement, bar: usize) -> usize {
+    (plan.starts_on + bar) % GEN_LOOP_BARS
 }
 
-/// What the song keeps throughout, its key aside.
-fn header(song: &Drawn, form: &Form, groove: &Groove) -> Vec<String> {
+/// What the song keeps throughout, its style and its key aside.
+fn header(song: &Drawn, plan: &Arrangement, groove: &Groove) -> Vec<String> {
+    let form = &plan.form;
     let hundredths = |x: f32| (x * HUNDREDTHS).round();
     let [on_beat, off_eighth] = groove.touch.hats_over_snare.map(hundredths);
     let kit = &song.kit;
-    let [first, second] = song.comp_parts.map(|part| part.instrument.name());
+    let [first, second] = song.comp_styles.map(|comp| comp.instrument.name());
     let end = |bars: usize, edge: Option<Edge>| match edge {
         Some(edge) => format!("{bars} {edge}"),
         None => bars.to_string(),
@@ -69,7 +75,7 @@ fn header(song: &Drawn, form: &Form, groove: &Groove) -> Vec<String> {
         format!("lead {}", song.lead_instrument.name()),
         format!("comp {first}"),
     ];
-    if !bars_of(song, form, Lane::Comp, Some(Chair::Second)).is_empty() {
+    if !bars_of(song, plan, Lane::Comp, Some(Chair::Second)).is_empty() {
         lines.push(format!("comp2 {second}"));
     }
     lines.extend([
@@ -92,27 +98,27 @@ fn header(song: &Drawn, form: &Form, groove: &Groove) -> Vec<String> {
 }
 
 /// The drums, bar by bar where the song plays them.
-fn beat(form: &Form, groove: &Groove) -> Vec<String> {
+fn beat(plan: &Arrangement, groove: &Groove) -> Vec<String> {
     let part = |(part, drum): (WrittenPart, DrumKind)| {
         let struck = |bar: usize| {
             let strikes = |&step: &usize| {
-                (groove.drums_on(loop_bar(form, bar), step)).any(|kind| kind == drum)
+                (groove.drums_on(loop_bar(plan, bar), step)).any(|kind| kind == drum)
             };
             let steps: Vec<String> = (0..SIXTEENTHS_PER_BAR)
                 .filter(strikes)
                 .map(|step| step.to_string())
                 .collect();
-            let plays = form.plays(bar).strikes(Lane::Drums) && !steps.is_empty();
+            let plays = plan.strikes(bar, Lane::Drums) && !steps.is_empty();
             plays.then(|| steps.join(" "))
         };
-        written(part, (0..form.bars()).map(struck))
+        written(part, (0..plan.form.bars()).map(struck))
     };
     WrittenPart::drums().flat_map(part).collect()
 }
 
 /// Who plays when, a comment for each part the song has but its drums, whose own
 /// lines say.
-fn cast(song: &Drawn, form: &Form) -> Vec<String> {
+fn cast(song: &Drawn, plan: &Arrangement) -> Vec<String> {
     [
         (WrittenPart::Lead, Lane::Sparkle, None),
         (WrittenPart::Comp, Lane::Comp, Some(Chair::First)),
@@ -121,7 +127,7 @@ fn cast(song: &Drawn, form: &Form) -> Vec<String> {
         (WrittenPart::Pad, Lane::Pad, None),
     ]
     .into_iter()
-    .map(|(part, lane, chair)| (part, bars_of(song, form, lane, chair)))
+    .map(|(part, lane, chair)| (part, bars_of(song, plan, lane, chair)))
     .filter(|(_, bars)| !bars.is_empty())
     .map(|(part, bars)| format!("// plays {} {}", part.name(), runs(&bars).join(", ")))
     .collect()
@@ -129,16 +135,16 @@ fn cast(song: &Drawn, form: &Form) -> Vec<String> {
 
 /// The bars `lane` plays, counted from 1, and of a comp's those `chair`'s
 /// instrument does.
-fn bars_of(song: &Drawn, form: &Form, lane: Lane, chair: Option<Chair>) -> Vec<usize> {
-    let [first, second] = song.comp_parts.map(|part| part.instrument);
+fn bars_of(song: &Drawn, plan: &Arrangement, lane: Lane, chair: Option<Chair>) -> Vec<usize> {
+    let [first, second] = song.comp_styles.map(|comp| comp.instrument);
     let seated = |bar: usize| match chair {
         // one instrument in both chairs is one part to a writer
         Some(chair) if first == second => chair == Chair::First,
-        Some(chair) => form.plays(bar).chair() == chair,
+        Some(chair) => plan.form.chair(bar) == chair,
         None => true,
     };
-    (0..form.bars())
-        .filter(|&bar| form.plays(bar).strikes(lane) && seated(bar))
+    (0..plan.form.bars())
+        .filter(|&bar| plan.strikes(bar, lane) && seated(bar))
         .map(|bar| bar + 1)
         .collect()
 }
@@ -177,22 +183,26 @@ mod tests {
     use super::super::harmony::MINOR_THIRD;
     use super::super::song::{WrittenSong, key_note};
     use super::*;
-    use crate::style::{HIPHOP, STYLES};
+    use crate::style::{ALL_SWING, HIPHOP, drawn_styles};
 
     /// The seeds a draft is read back over, whose forms end every way.
     const SEEDS: std::ops::Range<u64> = 0..200;
 
+    fn drafted(style: &'static Style, seed: u64, tonic: Option<KeyNote>) -> String {
+        draft(style, seed, tonic).expect("a seed draws the style's songs")
+    }
+
     #[test]
     fn a_draft_moves_whole_onto_a_key_note() {
-        for style in STYLES {
+        for (style, _) in drawn_styles() {
             for seed in 0..4 {
-                let home = song(style, &draft(style, seed, None));
+                let home = song(&drafted(style, seed, None));
                 for tonic_pc in 0..OCTAVE {
                     let tonic = KeyNote {
                         pc: tonic_pc,
                         flat: false,
                     };
-                    let moved = song(style, &draft(style, seed, Some(tonic)));
+                    let moved = song(&drafted(style, seed, Some(tonic)));
                     assert_eq!(moved.key.tonic_pc, tonic_pc);
                     let over = |song: &WrittenSong| -> Vec<_> {
                         (song.chords.iter())
@@ -210,22 +220,27 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_style_no_seed_draws_in_has_no_draft() {
+        assert_eq!(draft(&ALL_SWING, 0, None), None);
+    }
+
     /// D# minor has as many sharps as Eb minor has flats.
     #[test]
     fn a_draft_is_spelled_as_the_key_note_asked_for_is() {
         let on = |seed, name| {
             let tonic = key_note(name).expect("a note");
-            draft(&HIPHOP, seed, Some(tonic))
+            drafted(&HIPHOP, seed, Some(tonic))
         };
         let seed = SEEDS
             .into_iter()
             .find(|&seed| on(seed, "Eb").contains("key Eb minor"));
         let seed = seed.expect("a seed draws a minor key");
-        assert!(on(seed, "D#").starts_with("key D# minor\n"));
+        assert!(on(seed, "D#").contains("key D# minor\n"));
     }
 
-    fn song(style: &'static Style, draft: &str) -> WrittenSong {
-        match WrittenSong::read(style, draft) {
+    fn song(draft: &str) -> WrittenSong {
+        match WrittenSong::read(draft) {
             Ok(song) => song,
             Err(faults) => panic!("{faults:#?}\n{draft}"),
         }
@@ -250,18 +265,22 @@ mod tests {
 
     #[test]
     fn a_draft_reads_back_as_the_seed_draws_it() {
-        for style in STYLES {
+        for (style, chances) in drawn_styles() {
             for seed in SEEDS {
-                let draft = draft(style, seed, None);
-                let song = song(style, &draft);
-                let drawn = Drawn::of(style, seed);
+                let draft = drafted(style, seed, None);
+                let song = song(&draft);
+                assert_eq!(song.style(), style);
+                let drawn = Drawn::of(chances, &style.playing, seed);
                 let harmony = &drawn.harmony;
-                let form = arrange(seed, &style.writing.form);
-                let (groove, _) = style.writing.drums.groove(seed);
+                let plan = arrange(seed, &chances.form);
+                let form = &plan.form;
+                let groove = chances.drums.groove(seed);
                 assert_eq!((song.bpm, song.key.tonic_pc), (drawn.bpm, harmony.tonic_pc));
                 let home = |chord: &Chord| chord.root_pc == harmony.tonic_pc;
                 let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));
-                let minor = at_home.any(|span| span.chord.third == MINOR_THIRD);
+                let minor = at_home.any(|span| {
+                    span.chord.third_or_fourth() == (harmony.tonic_pc + MINOR_THIRD) % OCTAVE
+                });
                 assert_eq!(song.key.to_string().ends_with("minor"), minor, "{seed}");
                 assert_eq!(song.lead_instrument, drawn.lead_instrument);
                 assert_eq!(
@@ -281,7 +300,7 @@ mod tests {
                     first(groove.touch.swing),
                     0.001
                 ));
-                assert_eq!(song.undrawn(), [""; 0], "{seed}");
+                assert_eq!(song.unlike_its_style(), [""; 0], "{seed}");
                 assert!(near(song.touch.kick_lag, groove.touch.kick_lag, 0.001));
                 for (read, drawn) in
                     (song.touch.hats_over_snare.iter()).zip(groove.touch.hats_over_snare)
@@ -293,7 +312,7 @@ mod tests {
                 }
                 let mut hits = Vec::new();
                 for bar in 0..form.bars() {
-                    let loop_bar = (form.starts_on() + bar) % GEN_LOOP_BARS;
+                    let loop_bar = loop_bar(&plan, bar);
                     let (from, on) = (loop_bar * SIXTEENTHS_PER_BAR, bar * SIXTEENTHS_PER_BAR);
                     let chords: Vec<_> = (song.chords.iter())
                         .filter(|chord| chord.steps.start / SIXTEENTHS_PER_BAR == bar)
@@ -306,20 +325,21 @@ mod tests {
                         .map(|span| (span.steps.start - from, span.steps.end - from, span.chord))
                         .collect();
                     assert_eq!(chords, drawn, "{seed} bar {bar}");
-                    if form.plays(bar).strikes(Lane::Drums) {
+                    if plan.strikes(bar, Lane::Drums) {
                         hits.extend((0..SIXTEENTHS_PER_BAR).flat_map(|step| {
                             groove
                                 .drums_on(loop_bar, step)
-                                .map(move |kind| (on + step, kind))
+                                .map(move |drum| (on + step, drum, 0))
                         }));
                     }
                 }
-                let in_order = |mut hits: Vec<(usize, DrumKind)>| {
-                    hits.sort_by_key(|&(step, kind)| (step, kind as u8));
+                let in_order = |mut hits: Vec<(usize, DrumKind, i8)>| {
+                    hits.sort_by_key(|&(step, drum, _)| (step, drum as u8));
                     hits
                 };
-                assert_eq!(in_order(song.hits), in_order(hits), "{seed}");
-                let [first, second] = drawn.comp_parts.map(|part| part.instrument);
+                let read = (song.hits.iter()).map(|hit| (hit.step, hit.drum, hit.lean));
+                assert_eq!(in_order(read.collect()), in_order(hits), "{seed}");
+                let [first, second] = drawn.comp_styles.map(|comp| comp.instrument);
                 for (part, lane, chair) in [
                     ("lead", Lane::Sparkle, None),
                     ("comp", Lane::Comp, Some(Chair::First)),
@@ -328,12 +348,11 @@ mod tests {
                     ("pad", Lane::Pad, None),
                 ] {
                     let sits = |bar: usize| {
-                        let plays = form.plays(bar);
-                        let sits = match plays.chair() {
+                        let sits = match form.chair(bar) {
                             Chair::Second if first != second => Chair::Second,
                             _ => Chair::First,
                         };
-                        plays.strikes(lane) && chair.is_none_or(|chair| chair == sits)
+                        plan.strikes(bar, lane) && chair.is_none_or(|chair| chair == sits)
                     };
                     let bars: Vec<usize> = (0..form.bars()).filter(|&bar| sits(bar)).collect();
                     if let Some(chair) = chair {

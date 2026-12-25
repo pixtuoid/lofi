@@ -7,6 +7,7 @@ use crate::dsp::NoiseStream;
 
 /// Every recipe a style's lanes sound with: the ONE authority the lane chains
 /// read.
+#[derive(Clone, Copy)]
 pub(crate) struct Sound {
     pub(crate) pad: PadTone,
     pub(crate) chord: ChordTone,
@@ -21,6 +22,12 @@ pub(crate) struct Sound {
     /// peak as far under its loudness as its playlist's ticks do under their
     /// track's (LOFI-BIBLE.md §3, Texture).
     pub(crate) pop_peak_db: f64,
+    /// How much every lane's gain in the mix is raised, in dB, at each of
+    /// [`TIER_INTENSITIES`](crate::stream::master::TIER_INTENSITIES), which puts
+    /// the style's median song at
+    /// [`ROOM_LUFS`](crate::stream::master::ROOM_LUFS) in each dry room.
+    /// `lofi_measure --pins` prints the levels that do.
+    pub(crate) level_db: [f64; 3],
 }
 
 /// A pad's tone before the tape (a low-pass, then a slow swell) and its levels,
@@ -31,7 +38,7 @@ pub(crate) struct PadTone {
     pub(crate) swell_hz: f32,
     pub(crate) swell_depth: f32,
     pub(crate) gains: Gains,
-    /// Its gain in the mix at each of
+    /// Its gain, ahead of the style's `level_db`, at each of
     /// [`TIER_INTENSITIES`](crate::stream::master::TIER_INTENSITIES): the bed
     /// of an empty room, and under the beat in the others.
     pub(crate) tier_gains: [f32; 3],
@@ -131,7 +138,7 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
 }
 
 impl Part<'_> {
-    /// Each note's first sample in the loop at `sr`, in event order.
+    /// Each note's first sample in the song at `sr`, in event order.
     pub(crate) fn onsets(&self, sr: u32) -> Vec<usize> {
         match *self {
             Part::Chords { chords, .. } => chords.iter().map(|c| onset(c.at, sr)).collect(),
@@ -184,7 +191,7 @@ mod tests {
             played == instrument.voice()(n.midi, n.dur, n.vel, SAMPLE_RATE)
         };
         for style in crate::style::STYLES {
-            for &(instrument, _) in style.playing.lead.instruments {
+            for &instrument in style.playing.lead.instruments {
                 let score = Score {
                     lead_instrument: instrument,
                     ..test_score(style)
@@ -197,8 +204,8 @@ mod tests {
                     );
                 }
             }
-            let comps: Vec<_> = (style.playing.every_comp())
-                .map(|part| part.instrument)
+            let comps: Vec<_> = (style.playing.comp.iter())
+                .map(|comp| comp.instrument)
                 .collect();
             for (&first, &second) in comps.iter().zip(comps.iter().cycle().skip(1)) {
                 let mut score = test_score(style);

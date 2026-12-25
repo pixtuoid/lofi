@@ -122,8 +122,6 @@ class Caches(unittest.TestCase):
 class Corpus(unittest.TestCase):
     """A style's references, which `Fad` hears and keeps in its caches."""
 
-    HELD = 2
-
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -137,10 +135,7 @@ class Corpus(unittest.TestCase):
             path = self.refs / "audio" / f"{i}.wav"
             sf.write(path, np.full((SR, 2), self.height(i)) * np.sign(take(1)), SR, subtype="PCM_16")
             tracks.append({"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
-        # the lowest sha256s last, so a choice by the manifest's order takes others
-        tracks.sort(key=lambda track: track["sha256"], reverse=True)
         (self.refs / "manifest.json").write_text(json.dumps({"tracks": tracks}))
-        self.shas = {track["file"]: track["sha256"] for track in tracks}
         self.sha = hashlib.sha256((self.refs / "manifest.json").read_bytes()).hexdigest()
         self.quietest = min(mono_lufs(*sf.read(self.refs / "audio" / track["file"], dtype="float32")) for track in tracks)
         self.probe = rng.standard_normal((9, 3)).astype(np.float32)
@@ -160,7 +155,6 @@ class Corpus(unittest.TestCase):
             mock.patch("ab_judge.clap"),
             mock.patch.dict("corpus.MANIFESTS", {"hiphop": self.sha}),
             mock.patch("ab_judge.heard", side_effect=self.hear),
-            mock.patch("ab_judge.HOLDOUT", self.HELD),
         ):
             return Fad(self.refs, takes_lufs, self.caches)
 
@@ -170,14 +164,16 @@ class Corpus(unittest.TestCase):
             self.assertAlmostEqual(self.fad(takes).lufs, level, places=6)
             np.testing.assert_allclose(self.heard, [level] * len(self.frames))
 
-    def test_the_tracks_of_the_lowest_sha256s_are_held_out_and_read_against_the_rest_as_a_take_is(self):
+    def test_a_take_is_read_against_every_track_and_a_track_against_all_the_others(self):
         fad = self.fad()
-        lowest = sorted(self.shas, key=self.shas.get)[: self.HELD]
-        rest = against(np.concatenate([f for i, f in enumerate(self.frames) if f"{i}.wav" not in lowest]))
-        self.assertAlmostEqual(fad.distance(self.probe), rest(self.probe), places=5)
-        self.assertEqual(list(fad.calibration), sorted(lowest))
-        for track, distance in fad.calibration.items():
-            self.assertAlmostEqual(distance, rest(self.frames[int(track[0])]), places=5, msg=track)
+        self.assertAlmostEqual(fad.distance(self.probe), against(np.concatenate(self.frames))(self.probe), places=5)
+        want = {
+            f"{i}.wav": against(np.concatenate(self.frames[:i] + self.frames[i + 1 :]))(frames)
+            for i, frames in enumerate(self.frames)
+        }
+        self.assertEqual(fad.calibration.keys(), want.keys())
+        for track, distance in want.items():
+            self.assertAlmostEqual(fad.calibration[track], distance, places=5, msg=track)
 
     def test_a_judge_waits_for_another_building_its_corpus_then_reads_what_it_kept(self):
         other = self.fad()

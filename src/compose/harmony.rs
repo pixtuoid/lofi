@@ -5,13 +5,11 @@
 
 use std::ops::Range;
 
-use super::{
-    GEN_LOOP_BARS, HeldChord, OCTAVE, SIXTEENTHS_PER_BAR, chance, in_octave_from, nth, pick,
-};
+use super::{GEN_LOOP_BARS, OCTAVE, SIXTEENTHS_PER_BAR, chance, in_octave_from, nth, pick};
 use crate::dsp::NoiseStream;
 
 /// The chances a seed draws a song's harmony by in a style.
-pub(crate) struct HarmonyStyle {
+pub(crate) struct HarmonyChances {
     /// The share of songs drawn over [`MAJOR_LOOPS`], the rest over
     /// [`MINOR_LOOPS`].
     pub(crate) major_share: f32,
@@ -26,9 +24,7 @@ pub(crate) struct HarmonyStyle {
 
 /// Intervals above a root, in semitones.
 pub(super) const MINOR_THIRD: u8 = 3;
-pub(super) const MAJOR_THIRD: u8 = 4;
 pub(super) const FIFTH: u8 = 7;
-const MINOR_SEVENTH: u8 = 10;
 pub(super) const MAJOR_SEVENTH: u8 = 11;
 
 /// The lowest note each interval, in semitones up to a major tenth, sounds
@@ -52,56 +48,120 @@ pub(super) fn muddy(a: u8, b: u8) -> bool {
 /// register.
 pub(super) const VOICING_FLOOR: u8 = LOW_INTERVAL_LIMITS[MINOR_THIRD as usize];
 
-/// A chord as its symbol names it: its root's pitch class, and over it its
-/// third, a perfect fifth and its 7th, where it has one.
+/// What a chord's symbol says after its root, and the notes it names
+/// (<https://en.wikipedia.org/wiki/Chord_notation>).
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Quality {
+    pub(super) suffix: &'static str,
+    /// In semitones over the root, lowest first: the root, the third or the
+    /// fourth in its place, the fifth and any sixth or seventh, then, past the
+    /// octave, the ninth and the thirteenth it adds.
+    intervals: &'static [u8],
+}
+
+static MAJOR: Quality = Quality {
+    suffix: "",
+    intervals: &[0, 4, 7],
+};
+static MINOR: Quality = Quality {
+    suffix: "m",
+    intervals: &[0, 3, 7],
+};
+static MAJ7: Quality = Quality {
+    suffix: "maj7",
+    intervals: &[0, 4, 7, 11],
+};
+static MIN7: Quality = Quality {
+    suffix: "m7",
+    intervals: &[0, 3, 7, 10],
+};
+static DOMINANT: Quality = Quality {
+    suffix: "7",
+    intervals: &[0, 4, 7, 10],
+};
+
+/// Every quality a chord is written with: those the loops draw, then those a
+/// writer alone names.
+#[rustfmt::skip] // a quality a line
+static QUALITIES: [&Quality; 17] = [
+    &MAJOR,
+    &MINOR,
+    &MAJ7,
+    &MIN7,
+    &DOMINANT,
+    &Quality { suffix: "mmaj7", intervals: &[0, 3, 7, 11] },
+    &Quality { suffix: "6",     intervals: &[0, 4, 7, 9] },
+    &Quality { suffix: "m6",    intervals: &[0, 3, 7, 9] },
+    &Quality { suffix: "6/9",   intervals: &[0, 4, 7, 9, 14] },
+    &Quality { suffix: "maj9",  intervals: &[0, 4, 7, 11, 14] },
+    &Quality { suffix: "m9",    intervals: &[0, 3, 7, 10, 14] },
+    &Quality { suffix: "9",     intervals: &[0, 4, 7, 10, 14] },
+    // without the 11th a 13 implies, which clashes with the third (the page above)
+    &Quality { suffix: "13",    intervals: &[0, 4, 7, 10, 14, 21] },
+    &Quality { suffix: "7b9",   intervals: &[0, 4, 7, 10, 13] },
+    &Quality { suffix: "9sus4", intervals: &[0, 5, 7, 10, 14] },
+    &Quality { suffix: "m7b5",  intervals: &[0, 3, 6, 10] },
+    &Quality { suffix: "dim7",  intervals: &[0, 3, 6, 9] },
+];
+
+/// A chord as its symbol names it, by its root's pitch class and its quality.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Chord {
     pub(super) root_pc: u8,
-    pub(super) third: u8,
-    pub(super) seventh: Option<u8>,
+    pub(super) quality: &'static Quality,
 }
 
 impl Chord {
     /// The chord a symbol names by its root's pitch class and what it says
-    /// after it, or none where it names none of a third, a fifth and maybe a
-    /// 7th.
-    pub(super) fn named(root_pc: u8, quality: &str) -> Option<Self> {
-        let sevenths = [None, Some(MINOR_SEVENTH), Some(MAJOR_SEVENTH)];
-        ([MAJOR_THIRD, MINOR_THIRD].into_iter())
-            .flat_map(|third| {
-                sevenths.map(|seventh| Self {
-                    root_pc,
-                    third,
-                    seventh,
-                })
-            })
-            .find(|chord| chord.quality() == quality)
+    /// after it, or none where that is no quality of [`QUALITIES`].
+    pub(super) fn named(root_pc: u8, suffix: &str) -> Option<Self> {
+        let quality = QUALITIES.into_iter().find(|q| q.suffix == suffix)?;
+        Some(Self { root_pc, quality })
     }
 
-    /// What its symbol says after its root.
-    pub(super) fn quality(&self) -> String {
-        let third = if self.third == MINOR_THIRD { "m" } else { "" };
-        let seventh = match self.seventh {
-            None => "",
-            Some(MAJOR_SEVENTH) => "maj7",
-            Some(_) => "7",
-        };
-        third.to_owned() + seventh
-    }
-
-    /// The chord in root position from [`VOICING_FLOOR`], lowest first: its
-    /// root, third, fifth and, where it has one, 7th (LOFI-BIBLE R8).
+    /// The chord in root position from [`VOICING_FLOOR`], lowest first
+    /// (LOFI-BIBLE R8).
     pub(super) fn notes(&self) -> Vec<u8> {
         let root = in_octave_from(VOICING_FLOOR, self.root_pc);
-        ([0, self.third, FIFTH].into_iter())
-            .chain(self.seventh)
-            .map(|interval| root + interval)
-            .collect()
+        let intervals = self.quality.intervals.iter();
+        intervals.map(|interval| root + interval).collect()
     }
 
-    /// Its tones' pitch classes, in [`notes`](Self::notes)' order.
+    /// Its notes' pitch classes, in [`notes`](Self::notes)' order.
     pub(super) fn pcs(&self) -> Vec<u8> {
         self.notes().into_iter().map(|n| n % OCTAVE).collect()
+    }
+
+    /// The pitch class that says major, minor or suspended.
+    pub(super) fn third_or_fourth(&self) -> u8 {
+        (self.root_pc + self.quality.intervals[1]) % OCTAVE
+    }
+
+    /// Whether `midi` is a note its symbol names.
+    pub(super) fn names(&self, midi: u8) -> bool {
+        self.pcs().contains(&(midi % OCTAVE))
+    }
+
+    /// Whether `midi` is a ninth or thirteenth its symbol adds.
+    pub(super) fn adds(&self, midi: u8) -> bool {
+        let over = self.over_root(midi);
+        let mut added = (self.quality.intervals.iter()).filter(|&&interval| interval > OCTAVE);
+        added.any(|interval| interval % OCTAVE == over)
+    }
+
+    /// Whether `midi` stands a semitone over one of its notes, in any octave,
+    /// and its symbol doesn't add it: an avoid note
+    /// (<https://en.wikipedia.org/wiki/Avoid_note>). Nothing rubs on a ninth or
+    /// a thirteenth (opinion): what stands over a m9's and a 13's is their own
+    /// third and seventh.
+    pub(super) fn rubs(&self, midi: u8) -> bool {
+        let over = self.over_root(midi);
+        let mut within = (self.quality.intervals.iter()).filter(|&&interval| interval < OCTAVE);
+        within.any(|interval| (interval + 1) % OCTAVE == over) && !self.adds(midi)
+    }
+
+    fn over_root(&self, midi: u8) -> u8 {
+        (midi + OCTAVE - self.root_pc) % OCTAVE
     }
 }
 
@@ -135,20 +195,19 @@ impl Degree {
 
     /// The degree's chord in `key`, a `triad` or with its key's 7th.
     pub(super) fn chord(self, key: u8, triad: bool) -> Chord {
-        let (third, seventh) = match self {
-            Self::C | Self::F => (MAJOR_THIRD, MAJOR_SEVENTH),
-            Self::G => (MAJOR_THIRD, MINOR_SEVENTH),
-            Self::Dm | Self::Em | Self::Am => (MINOR_THIRD, MINOR_SEVENTH),
+        let (three, seventh) = match self {
+            Self::C | Self::F => (&MAJOR, &MAJ7),
+            Self::G => (&MAJOR, &DOMINANT),
+            Self::Dm | Self::Em | Self::Am => (&MINOR, &MIN7),
         };
         Chord {
             root_pc: self.root_pc(key),
-            third,
-            seventh: (!triad).then_some(seventh),
+            quality: if triad { three } else { seventh },
         }
     }
 }
 
-/// Every chord a song can play: each degree in every key, a triad and with
+/// Every chord a seed can draw: each degree in every key, a triad and with
 /// its 7th.
 #[cfg(test)]
 pub(super) fn chords() -> impl Iterator<Item = Chord> {
@@ -228,23 +287,6 @@ pub(super) fn loops() -> impl Iterator<Item = Loop> {
     MAJOR_LOOPS.into_iter().chain(MINOR_LOOPS)
 }
 
-/// The key's pentatonic, as pitch classes over its major tonic: LOFI-BIBLE
-/// R9's melody pool, which a major key and its relative minor share.
-const PENTATONIC: [u8; 5] = [0, 2, 4, 7, 9];
-
-/// A song's pool starts on its key's major tonic, which the tests read its key
-/// off.
-const _: () = assert!(PENTATONIC[0] == 0);
-
-/// LOFI-BIBLE R9's pool in `key`: its [`PENTATONIC`], and over a `major`
-/// loop its major seventh.
-fn melody_pcs(key: u8, major: bool) -> Vec<u8> {
-    let colour = major.then_some(MAJOR_SEVENTH);
-    (PENTATONIC.into_iter().chain(colour))
-        .map(|pc| (pc + key) % OCTAVE)
-        .collect()
-}
-
 /// One chord of a song's loop, and the sixteenths from the loop's start it
 /// sounds over, a bar at most, so every bar strikes its chord again.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -253,12 +295,9 @@ pub(super) struct Span {
     pub(super) chord: Chord,
 }
 
-/// A song's harmony: its key's melody pool and tonic, and the chords every lane
-/// reads.
+/// A song's harmony: its key and its chords.
 #[derive(Debug)]
 pub(super) struct Harmony {
-    /// The pitch classes the lead sings, as [`melody_pcs`] gives them.
-    pub(super) melody_pcs: Vec<u8>,
     /// The drawn loop's chords, cycled to fill the song's.
     pub(super) spans: Vec<Span>,
     /// The key's tonic: the major tonic, or over a minor loop its relative
@@ -277,17 +316,17 @@ impl Harmony {
     /// The harmony stage: a loop in a drawn key, and which degrees are triads,
     /// tossed once a song, as a track mostly keeps a chord's kind each time the
     /// chord returns (LOFI-BIBLE R1).
-    pub(super) fn draw(rng: &mut NoiseStream, style: &HarmonyStyle) -> Self {
-        let (major, row) = (chance(rng, style.major_share), rng.unit());
+    pub(super) fn draw(rng: &mut NoiseStream, chances: &HarmonyChances) -> Self {
+        let (major, row) = (chance(rng, chances.major_share), rng.unit());
         let key = pick(rng, OCTAVE.into()) as u8;
-        let split = chance(rng, style.split_share);
+        let split = chance(rng, chances.split_share);
         let loops: Vec<Loop> = if major { MAJOR_LOOPS } else { MINOR_LOOPS }
             .into_iter()
             .filter(|bars| splits(bars) == split)
             .collect();
         let bars = loops[nth(row, loops.len())];
         let triads: Vec<Degree> = (Degree::ALL.into_iter())
-            .filter(|&degree| chance(rng, (style.triad_p)(degree)))
+            .filter(|&degree| chance(rng, (chances.triad_p)(degree)))
             .collect();
         let mut spans: Vec<Span> = Vec::new();
         for (bar, chords) in bars.iter().cycle().take(GEN_LOOP_BARS).enumerate() {
@@ -302,29 +341,10 @@ impl Harmony {
         }
         let home = if major { C } else { Am };
         Self {
-            melody_pcs: melody_pcs(key, major),
             spans,
             tonic_pc: home.root_pc(key),
             minor: !major,
         }
-    }
-
-    /// The span the loop's sixteenth `step` falls in.
-    pub(super) fn span_at(&self, step: usize) -> &Span {
-        let after = self.spans.partition_point(|span| span.steps.start <= step);
-        &self.spans[after - 1]
-    }
-
-    /// The chord the loop's sixteenth `step` sounds over.
-    pub(super) fn chord_at(&self, step: usize) -> &Chord {
-        &self.span_at(step).chord
-    }
-
-    /// The chords as the pad holds them, each through its span.
-    pub(super) fn held(&self, beat_s: f32) -> Vec<HeldChord> {
-        (self.spans.iter())
-            .map(|span| HeldChord::over(&span.steps, span.chord.notes(), beat_s))
-            .collect()
     }
 }
 
@@ -332,10 +352,16 @@ impl Harmony {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::super::tests::{BAND_SIGMAS, SWEEP, drawn, songs};
-    use super::super::{Drawn, SIXTEENTH_BEATS, chord_tones_in};
+    use super::super::Drawn;
+    use super::super::tests::{BAND_SIGMAS, SWEEP, drawn};
     use super::*;
-    use crate::style::{SLEEP, STYLES};
+    use crate::style::drawn_styles;
+
+    /// The major tonic of the key `harmony` is in, whichever its mode.
+    fn major_tonic(harmony: &Harmony) -> u8 {
+        let up = if harmony.minor { MINOR_THIRD } else { 0 };
+        (harmony.tonic_pc + up) % OCTAVE
+    }
 
     #[test]
     fn a_whole_number_of_every_loop_fills_the_song_loop() {
@@ -369,7 +395,7 @@ mod tests {
         };
         let (major, minor) = (written(&MAJOR_LOOPS), written(&MINOR_LOOPS));
         for (style, seed, Drawn { harmony, .. }) in drawn() {
-            let key = harmony.melody_pcs[0];
+            let key = major_tonic(&harmony);
             let table = if harmony.tonic_pc == key {
                 &major
             } else {
@@ -405,8 +431,7 @@ mod tests {
     #[test]
     fn a_drawn_song_keeps_to_its_key() {
         for (style, seed, Drawn { harmony, .. }) in drawn() {
-            // the pool starts on the major tonic
-            let key = C_MAJOR.map(|pc| (pc + harmony.melody_pcs[0]) % OCTAVE);
+            let key = C_MAJOR.map(|pc| (pc + major_tonic(&harmony)) % OCTAVE);
             for Span { chord, .. } in &harmony.spans {
                 assert!(
                     chord.pcs().iter().all(|pc| key.contains(pc)),
@@ -416,54 +441,57 @@ mod tests {
         }
     }
 
-    /// A composed lead's pick among a chord's tones never finds none, on a strong
-    /// beat either: every chord sounds a tone of LOFI-BIBLE R9's pool, other than
-    /// its root, in the top octave of the lead's register, the narrowest window it
-    /// picks from.
-    #[test]
-    fn every_chord_offers_the_lead_a_tone_over_its_root() {
-        for degree in Degree::ALL {
-            for key in 0..OCTAVE {
-                for (triad, major) in [(true, true), (true, false), (false, true), (false, false)] {
-                    let (chord, pool) = (degree.chord(key, triad), melody_pcs(key, major));
-                    let lead = &SLEEP.playing.lead;
-                    let lo = lead.lo.max(lead.hi.saturating_sub(OCTAVE));
-                    let tones = chord_tones_in(&chord, lo, lead.hi);
-                    assert!(
-                        (tones.iter().map(|n| n % OCTAVE))
-                            .any(|pc| pool.contains(&pc) && pc != chord.root_pc),
-                        "key {key}: {chord:?} sounds none of {pool:?} but its root"
-                    );
-                }
-            }
-        }
-    }
-
     /// A key no seed draws would narrow what hours of songs can sound like: the
     /// tracks sit in all twelve.
     #[test]
     fn seeds_draw_every_key() {
-        for style in STYLES {
+        for (style, chances) in drawn_styles() {
             let keys: BTreeSet<u8> = (0..SWEEP)
-                .map(|seed| Drawn::of(style, seed).harmony.melody_pcs[0])
+                .map(|seed| major_tonic(&Drawn::of(chances, &style.playing, seed).harmony))
                 .collect();
             assert_eq!(keys.len(), usize::from(OCTAVE), "{style:?}");
         }
     }
 
     #[test]
-    fn every_chord_a_song_can_play_has_a_symbol_of_its_own() {
-        // no seed draws it, and a writer may
-        let minor_major = Chord {
-            root_pc: 0,
-            third: MINOR_THIRD,
-            seventh: Some(MAJOR_SEVENTH),
-        };
-        assert_eq!(minor_major.quality(), "mmaj7");
-        for chord in chords().chain([minor_major]) {
-            assert_eq!(Chord::named(chord.root_pc, &chord.quality()), Some(chord));
+    fn every_quality_has_a_suffix_of_its_own() {
+        for quality in QUALITIES {
+            let chord = Chord {
+                root_pc: 0,
+                quality,
+            };
+            assert_eq!(Chord::named(0, quality.suffix), Some(chord));
         }
         assert_eq!(Chord::named(0, "dim"), None);
+    }
+
+    /// A quality's intervals climb from the root, each to a note of its own:
+    /// [`Chord::third_or_fourth`] takes the second.
+    #[test]
+    fn a_qualitys_intervals_climb_from_its_root() {
+        for quality in QUALITIES {
+            let chord = Chord {
+                root_pc: 0,
+                quality,
+            };
+            let notes = chord.notes();
+            assert_eq!(notes[0] % OCTAVE, 0, "{quality:?}");
+            assert!(notes.is_sorted(), "{quality:?}: {notes:?}");
+            let pcs: BTreeSet<u8> = chord.pcs().into_iter().collect();
+            assert_eq!(pcs.len(), notes.len(), "{quality:?}");
+        }
+    }
+
+    /// A song's file can name MIDI's lowest notes, whose numbers are under a
+    /// root's pitch class: the desk says they are out of their register, and must
+    /// not panic on them.
+    #[test]
+    fn a_chord_judges_a_note_alike_in_every_octave() {
+        let chord = Chord::named(11, "7b9").expect("a chord's name");
+        let judged = |midi| (chord.rubs(midi), chord.adds(midi));
+        for midi in 0..OCTAVE {
+            assert_eq!(judged(midi), judged(midi + 2 * OCTAVE), "{midi}");
+        }
     }
 
     /// The chart's own pairs: an interval at its floor sounds clear, a
@@ -508,8 +536,8 @@ mod tests {
     #[test]
     fn seeds_draw_their_styles_shares() {
         const DRAWS: u32 = 8000;
-        for style in STYLES {
-            let harmony = &style.writing.harmony;
+        for (style, chances) in drawn_styles() {
+            let harmony = &chances.harmony;
             let mut rng = NoiseStream::new(1);
             // what a song drew: how often it could, and how often it did
             let mut counts = [
@@ -519,7 +547,7 @@ mod tests {
             let mut triads = Degree::ALL.map(|degree| (degree, 0, 0));
             for _ in 0..DRAWS {
                 let h = Harmony::draw(&mut rng, harmony);
-                let tonic = h.melody_pcs[0];
+                let tonic = major_tonic(&h);
                 let split = h.spans.len() > GEN_LOOP_BARS;
                 for (count, did) in counts.iter_mut().zip([h.tonic_pc == tonic, split]) {
                     count.2 += 1;
@@ -530,7 +558,7 @@ mod tests {
                     let played = h.spans.iter().find(|span| span.chord.root_pc == root_pc);
                     if let Some(span) = played {
                         *drawn += 1;
-                        *triad += u32::from(span.chord.seventh.is_none());
+                        *triad += u32::from([&MAJOR, &MINOR].contains(&span.chord.quality));
                     }
                 }
             }
@@ -546,32 +574,6 @@ mod tests {
                     (f64::from(did) - n * p).abs() <= BAND_SIGMAS * sd,
                     "{style:?} {what}: {did} of {n} vs {p}"
                 );
-            }
-        }
-    }
-
-    /// The scorecard's batch picks its seeds by the score's tonic: a major
-    /// loop's is its pool's first, a minor loop's its relative minor's.
-    #[test]
-    fn a_score_carries_its_harmonys_tonic() {
-        for (seed, score, harmony) in songs() {
-            let major = harmony.melody_pcs.len() > PENTATONIC.len();
-            let home = if major { C } else { Am };
-            let tonic = home.root_pc(harmony.melody_pcs[0]);
-            assert_eq!(score.tonic_pc(), tonic, "seed {seed}");
-        }
-    }
-
-    /// The pad holds each chord through its span, from its first sixteenth.
-    #[test]
-    fn a_pad_holds_each_chord_through_its_span() {
-        for (_, score, harmony) in songs() {
-            assert_eq!(score.chords.len(), harmony.spans.len());
-            let step_s = score.beat_s() * SIXTEENTH_BEATS;
-            for (held, span) in score.chords.iter().zip(&harmony.spans) {
-                assert_eq!(held.at, span.steps.start as f32 * step_s);
-                assert_eq!(held.dur, span.steps.len() as f32 * step_s);
-                assert_eq!(held.notes, span.chord.notes());
             }
         }
     }

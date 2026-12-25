@@ -1,72 +1,25 @@
-//! The seed-sweep property suite: frozen takes pin ONE realization
-//! (checksums); these pin the RULES — any seed must be musically well-formed.
+//! What any seed draws of a song for its writer.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::harmony::MINOR_THIRD;
 use super::song::WrittenSong;
 use super::song::tests::SONG;
 use super::*;
-use crate::score;
-use crate::style::{HIPHOP, SLEEP, STYLES, Songs};
+use crate::style::{STYLES, drawn_styles};
 
 pub(super) const SWEEP: u64 = 64;
 
-/// The chances sleep's songs are composed by, the one style's still composed.
-pub(super) fn composer() -> &'static Composer {
-    match &SLEEP.songs {
-        Songs::Composed(composer) => composer,
-        Songs::Written(_) => panic!("sleep's songs are written"),
-    }
-}
-
-/// The song `seed` composes in sleep, and its harmony.
-pub(super) fn sleeps(seed: u64) -> (Score, Harmony) {
-    composed(&SLEEP, composer(), seed)
-}
-
-/// The seed of every song the sweep composes, its score and its harmony.
-pub(super) fn songs() -> impl Iterator<Item = (u64, Score, Harmony)> {
-    (0..SWEEP).map(|seed| {
-        let (score, harmony) = sleeps(seed);
-        (seed, score, harmony)
-    })
-}
-
-/// What each of the sweep's seeds draws of each style's song.
+/// What each of the sweep's seeds draws of a song, in each style one draws in.
 pub(super) fn drawn() -> impl Iterator<Item = (&'static Style, u64, Drawn)> {
-    (STYLES.into_iter())
-        .flat_map(|style| (0..SWEEP).map(move |seed| (style, seed, Drawn::of(style, seed))))
-}
-
-/// Sleep's lead keeps to the span its frozen take sings.
-#[test]
-fn sleeps_lead_register_is_its_frozen_takes() {
-    let take = score::NIGHT_SPARKLE.map(|n| n.midi);
-    let span = (take.iter().min().copied(), take.iter().max().copied());
-    let lead = &SLEEP.playing.lead;
-    assert_eq!(span, (Some(lead.lo), Some(lead.hi)));
-}
-
-/// Two of a bar's lead notes closer than [`MIN_GAP_BEATS`] would smear into one
-/// struck twice.
-#[test]
-fn a_bars_lead_notes_keep_their_gap() {
-    for seed in 0..SWEEP {
-        let mut rng = NoiseStream::new(seed);
-        let statement = statement(&mut rng, &composer().lead);
-        for bar in [statement.clone(), answer(&mut rng, &statement)].concat() {
-            for pair in bar.windows(2) {
-                assert!(pair[1] - pair[0] >= MIN_GAP_BEATS, "seed {seed}: {bar:?}");
-            }
-        }
-    }
+    drawn_styles().flat_map(|(style, chances)| {
+        (0..SWEEP).map(move |seed| (style, seed, Drawn::of(chances, &style.playing, seed)))
+    })
 }
 
 #[test]
 fn a_seed_draws_its_tempo_inside_its_styles_spread() {
     for (style, seed, Drawn { bpm, .. }) in drawn() {
-        let spread = style.writing.bpm;
+        let spread = style.playing.bpm;
         assert!(
             (spread.base..=spread.hi()).contains(&bpm),
             "{style:?} seed {seed}: bpm {bpm}"
@@ -78,9 +31,11 @@ fn a_seed_draws_its_tempo_inside_its_styles_spread() {
 /// tracks each sound a kit of their own.
 #[test]
 fn a_seed_draws_its_kit_inside_its_styles_spread() {
-    for style in STYLES {
-        let kits: Vec<Kit> = (0..SWEEP).map(|seed| Drawn::of(style, seed).kit).collect();
-        let spread = style.writing.kit;
+    for (style, chances) in drawn_styles() {
+        let kits: Vec<Kit> = (0..SWEEP)
+            .map(|seed| Drawn::of(chances, &style.playing, seed).kit)
+            .collect();
+        let spread = style.playing.kit;
         for kit in &kits {
             for (factor, s) in kit.factors().into_iter().zip(spread.factors()) {
                 assert!(
@@ -110,8 +65,8 @@ pub(super) const BAND_SIGMAS: f64 = 3.5;
 fn each_instrument_shows_under_a_name_of_its_own() {
     let mut instruments = BTreeMap::new();
     for playing in STYLES.map(|style| &style.playing) {
-        let leads = playing.lead.instruments.iter().map(|&(on, _)| on);
-        let comps = playing.every_comp().map(|part| part.instrument);
+        let leads = playing.lead.instruments.iter().copied();
+        let comps = playing.comp.iter().map(|comp| comp.instrument);
         for instrument in leads.chain(comps) {
             let named = *instruments.entry(instrument.name()).or_insert(instrument);
             assert_eq!(
@@ -127,7 +82,7 @@ fn each_instrument_shows_under_a_name_of_its_own() {
 #[test]
 fn a_score_names_its_second_comp_where_another_instrument_plays_it() {
     let named = |text: &str| {
-        let song = WrittenSong::read(&HIPHOP, text).expect("a song");
+        let song = WrittenSong::read(text).expect("a song");
         song.strike(0).second_comp_instrument_name()
     };
     assert_eq!(named(SONG), Some("piano"));
@@ -147,20 +102,36 @@ fn assert_drawn_at(what: &str, n: usize, p: f64) {
     );
 }
 
+/// An instrument the band lacks would play unheard by the tests of voices, lanes
+/// and recipes, which sweep the band's.
+#[test]
+fn a_seed_draws_no_instrument_its_style_doesnt_play() {
+    for (style, chances) in drawn_styles() {
+        let playing = &style.playing;
+        for (lead, _) in chances.lead_instruments {
+            assert!(
+                playing.lead.instruments.contains(lead),
+                "{style:?}'s lead on {lead:?}"
+            );
+        }
+        for (comp, _) in chances.comp_instruments {
+            let mut band = playing.comp.iter().map(|comp| comp.instrument);
+            assert!(band.any(|on| on == *comp), "{style:?}'s comp on {comp:?}");
+        }
+    }
+}
+
 /// Each instrument in the pool of a style's lead or comp is drawn for its
 /// weight's share of the songs seeds draw, and such a song's second comp
 /// instrument is another of its pool's, each drawn its weight's share of the
 /// rest, or, where the pool holds one, that one again.
 #[test]
 fn every_instrument_draws_its_pools_weight() {
-    for style in STYLES {
+    for (style, chances) in drawn_styles() {
         let songs: Vec<Drawn> = (0..SHARE_SEEDS)
-            .map(|seed| Drawn::of(style, seed))
+            .map(|seed| Drawn::of(chances, &style.playing, seed))
             .collect();
-        let leads = style.playing.lead.instruments;
-        let comps: Vec<(Instrument, u32)> = (style.playing.comp.iter())
-            .map(|&(part, weight)| (part.instrument, weight))
-            .collect();
+        let (leads, comps) = (chances.lead_instruments, chances.comp_instruments);
         let share = |weight: u32, of: u32| f64::from(weight) / f64::from(of);
         let total = |pool: &[(Instrument, u32)]| pool.iter().map(|&(_, weight)| weight).sum();
         for &(instrument, weight) in leads {
@@ -168,11 +139,11 @@ fn every_instrument_draws_its_pools_weight() {
             let what = format!("{}'s lead on {instrument:?}", style.name);
             assert_drawn_at(&what, n.count(), share(weight, total(leads)));
         }
-        let of = total(&comps);
-        for &(instrument, weight) in &comps {
+        let of = total(comps);
+        for &(instrument, weight) in comps {
             let on = |chair: Chair| {
                 (songs.iter())
-                    .filter(|song| song.comp_parts[chair as usize].instrument == instrument)
+                    .filter(|song| song.comp_styles[chair as usize].instrument == instrument)
                     .count()
             };
             let what = format!("{}'s comp on {instrument:?}", style.name);
@@ -188,308 +159,10 @@ fn every_instrument_draws_its_pools_weight() {
             assert_drawn_at(&what, on(Chair::Second), if alone { 1.0 } else { second });
         }
         for song in &songs {
-            let [first, second] = song.comp_parts.map(|part| part.instrument);
+            let [first, second] = song.comp_styles.map(|comp| comp.instrument);
             assert_eq!(first == second, comps.len() == 1, "{}", style.name);
         }
     }
-}
-
-#[test]
-fn every_seed_is_well_formed() {
-    for (seed, s, h) in songs() {
-        assert_well_formed(&s, &h, seed);
-        let lead = &SLEEP.playing.lead;
-        for &Note { midi: note, .. } in &s.sparkle {
-            assert!(
-                (lead.lo..=lead.hi).contains(&note),
-                "seed {seed}: lead note {note} out of its register"
-            );
-        }
-        assert!(
-            (s.drums.iter()).all(|hit| hit.kind != DrumKind::OpenHat),
-            "seed {seed}: sleep grew an open hat"
-        );
-    }
-}
-
-fn assert_well_formed(s: &Score, h: &Harmony, seed: u64) {
-    let loop_s = s.loop_secs();
-    let [comp, second] = &s.comps;
-    assert_eq!(second, comp, "seed {seed}: the comp changes in a hand-off");
-    for &Note { at, vel, .. } in s.sparkle.iter().chain(&comp.notes).chain(&s.bass) {
-        assert!(
-            at >= 0.0 && at < loop_s,
-            "seed {seed}: event at {at} outside loop {loop_s}"
-        );
-        assert!(vel > 0.0 && vel <= 1.0, "seed {seed}: velocity {vel}");
-    }
-    for &Hit { at, gain, .. } in &s.drums {
-        assert!(
-            at >= 0.0 && at < loop_s,
-            "seed {seed}: drum at {at} outside loop"
-        );
-        assert!(gain > 0.0 && gain <= 1.5, "seed {seed}: drum gain {gain}");
-    }
-    for struck in &comp.notes {
-        let chord = h.chord_at(struck_on(struck, s.beat_s()));
-        assert!(
-            chord.notes().contains(&struck.midi),
-            "seed {seed}: comp note {} at {}s is no tone of {chord:?} as the pad voices it",
-            struck.midi,
-            struck.at
-        );
-    }
-    for &Note { at, midi: note, .. } in &s.sparkle {
-        assert!(
-            h.melody_pcs.contains(&(note % OCTAVE)),
-            "seed {seed}: lead note {note} at {at}s outside LOFI-BIBLE R9's pool {:?}",
-            h.melody_pcs
-        );
-    }
-    assert!(
-        s.sparkle.len() >= 2,
-        "seed {seed}: the lead lost its identity"
-    );
-}
-
-/// One played lead note read back off the grid: its bar, its index in the
-/// bar, its beat in the bar and its pitch. The lag is under half a 16th, so
-/// the nearest 16th is the note's.
-struct Sung {
-    bar: usize,
-    i: usize,
-    beat: f32,
-    note: u8,
-}
-
-impl Sung {
-    /// Whether it sings a beat a 16th early.
-    fn anticipates(&self) -> bool {
-        self.beat.fract() == 1.0 - SIXTEENTH_BEATS
-    }
-
-    /// The chord it sings over: the beat's it anticipates, if it does.
-    fn chord<'a>(&self, h: &'a Harmony) -> &'a Chord {
-        let beat = if self.anticipates() {
-            self.beat.ceil()
-        } else {
-            self.beat
-        };
-        h.chord_at(self.bar * SIXTEENTHS_PER_BAR + (beat / SIXTEENTH_BEATS) as usize)
-    }
-}
-
-fn sung(s: &Score) -> Vec<Sung> {
-    let mut out: Vec<Sung> = Vec::new();
-    for &Note { at, midi: note, .. } in &s.sparkle {
-        let sixteenths = (at / (s.beat_s() * SIXTEENTH_BEATS)).round() as usize;
-        let bar = sixteenths / SIXTEENTHS_PER_BAR;
-        let beat = (sixteenths % SIXTEENTHS_PER_BAR) as f32 * SIXTEENTH_BEATS;
-        let i = out.iter().filter(|n| n.bar == bar).count();
-        out.push(Sung { bar, i, beat, note });
-    }
-    out
-}
-
-/// The rules that outrank the walk: the answer's quote ([`QUOTE_NOTES`]), the
-/// close on the period's last bar, and the peak opening the bar after the
-/// quote.
-fn outranks_the_walk(line: &[Sung], j: usize) -> bool {
-    let n = &line[j];
-    let head = line.iter().filter(|m| m.bar == 0).count().min(QUOTE_NOTES);
-    let close = j == line.len() - 1 && n.bar == PERIOD_BARS - 1;
-    let quote = n.bar == STATEMENT_BARS && n.i < head && !close;
-    let peak = n.bar == PEAK_BAR && n.i == 0;
-    quote || close || peak
-}
-
-/// The tones of its pool `chord` offers the lead other than its root, one of
-/// which, if any is near, a strong beat then sings (LOFI-BIBLE R9).
-fn tones_over_the_root(h: &Harmony, lead: &LeadStyle, chord: &Chord) -> Vec<u8> {
-    (chord_tones_in(chord, lead.lo, lead.hi).into_iter())
-        .filter(|n| h.melody_pcs.contains(&(n % OCTAVE)) && n % OCTAVE != chord.root_pc)
-        .collect()
-}
-
-/// Whether note `j` follows a move past [`LEAP`], which it resolves; the
-/// lead's first move starts from a note it never sings, so note 1's is unknown.
-fn resolves(line: &[Sung], j: usize) -> Option<bool> {
-    (j >= 2).then(|| (i16::from(line[j - 1].note) - i16::from(line[j - 2].note)).abs() > LEAP)
-}
-
-#[test]
-fn strong_beats_sing_chord_tones_unless_a_rule_outranks_them() {
-    let (mut checked, mut over_roots) = (0, 0);
-    let lead = &SLEEP.playing.lead;
-    for (seed, s, h) in songs() {
-        let line = sung(&s);
-        for (j, n) in line.iter().enumerate() {
-            let strong = n.beat.fract() == 0.0 || n.anticipates();
-            let may_resolve = j == 1 || resolves(&line, j) == Some(true);
-            if !strong || may_resolve || outranks_the_walk(&line, j) {
-                continue;
-            }
-            checked += 1;
-            let chord = n.chord(&h);
-            assert!(
-                chord.pcs().contains(&(n.note % OCTAVE)),
-                "seed {seed}: strong note {} in bar {} off its chord",
-                n.note,
-                n.bar
-            );
-            let near = |n: u8| j == 0 || n.abs_diff(line[j - 1].note) <= FIFTH;
-            if tones_over_the_root(&h, lead, chord).into_iter().any(near) {
-                over_roots += 1;
-                assert_ne!(
-                    n.note % OCTAVE,
-                    chord.root_pc,
-                    "seed {seed}: strong note {} in bar {} on its root",
-                    n.note,
-                    n.bar
-                );
-            }
-        }
-    }
-    assert!(checked > 0 && over_roots > 0);
-}
-
-#[test]
-fn leaps_stay_within_a_fifth_unless_a_rule_outranks_them() {
-    for (seed, s, _) in songs() {
-        let line = sung(&s);
-        for j in 1..line.len() {
-            let leap = (i16::from(line[j].note) - i16::from(line[j - 1].note)).abs();
-            assert!(
-                leap <= i16::from(FIFTH) || outranks_the_walk(&line, j),
-                "seed {seed}: note {j} leaps {leap}"
-            );
-        }
-    }
-}
-
-/// A chord tone the walk aims past a fifth from the last note falls back to
-/// the one nearest that note: rare enough in songs that the sweep may never
-/// reach it, so pinned on a pool of one pitch class.
-#[test]
-fn a_chord_tone_past_a_fifth_falls_back_to_the_nearest() {
-    let (c4, e4, f4, ab4, a4, c5) = (60, 64, 65, 68, 69, 72);
-    // C5 a minor sixth over E4: back to C4
-    assert_eq!(nearest_unless_past_a_fifth(&[c4, c5], e4, ab4), c4);
-    // C4 a minor sixth under A♭4: up to C5
-    assert_eq!(nearest_unless_past_a_fifth(&[c4, c5], ab4, e4), c5);
-    // a fifth over F4: kept
-    assert_eq!(nearest_unless_past_a_fifth(&[c4, c5], f4, a4), c5);
-}
-
-#[test]
-fn a_leap_resolves_by_a_step_against_it() {
-    let mut checked = 0;
-    for (seed, s, _) in songs() {
-        let line = sung(&s);
-        for j in 2..line.len() {
-            if resolves(&line, j) != Some(true) || outranks_the_walk(&line, j) {
-                continue;
-            }
-            checked += 1;
-            let leap = i16::from(line[j - 1].note) - i16::from(line[j - 2].note);
-            let step = i16::from(line[j].note) - i16::from(line[j - 1].note);
-            // a step is one degree of R9's pool, at most its widest gap,
-            // and one held at the register's edge stays put
-            assert!(
-                step.signum() != leap.signum() && step.abs() <= i16::from(MINOR_THIRD),
-                "seed {seed}: a leap of {leap} met by {step}"
-            );
-        }
-    }
-    assert!(checked > 0);
-}
-
-#[test]
-fn the_peak_and_the_close_land_on_chord_tones_and_the_close_comes_home() {
-    let (mut peaks, mut closes) = (0, 0);
-    let lead = &SLEEP.playing.lead;
-    for (seed, s, h) in songs() {
-        let line = sung(&s);
-        if let Some(peak) = line.iter().find(|n| n.bar == PEAK_BAR && n.i == 0) {
-            peaks += 1;
-            let chord = peak.chord(&h);
-            assert!(
-                chord.pcs().contains(&(peak.note % OCTAVE)),
-                "seed {seed}: the peak {} is off its chord",
-                peak.note
-            );
-            assert_ne!(
-                peak.note % OCTAVE,
-                chord.root_pc,
-                "seed {seed}: the peak {} is on its root",
-                peak.note
-            );
-        }
-        let (first, last) = (&line[0], &line[line.len() - 1]);
-        if last.bar != PERIOD_BARS - 1 {
-            continue;
-        }
-        closes += 1;
-        // the chord's tones R9's pool sings
-        let chord: Vec<u8> = (last.chord(&h).pcs().into_iter())
-            .filter(|pc| h.melody_pcs.contains(pc))
-            .collect();
-        let distance = |n: u8| (i16::from(n) - i16::from(first.note)).abs();
-        let nearer = (lead.lo..=lead.hi)
-            .filter(|n| chord.contains(&(n % OCTAVE)))
-            .find(|&n| distance(n) < distance(last.note));
-        assert!(
-            chord.contains(&(last.note % OCTAVE)) && nearer.is_none(),
-            "seed {seed}: the close {} isn't the chord tone nearest the opening {}",
-            last.note,
-            first.note
-        );
-    }
-    assert!(peaks > 0 && closes > 0);
-}
-
-#[test]
-fn the_lead_sings_sixteenth_anticipations_somewhere_in_the_sweep() {
-    // an onset's f32 rounding over a loop (opinion)
-    const SLACK_S: f32 = 1e-4;
-    let lag_s = LEAD_LAG.base - SLACK_S..LEAD_LAG.hi() + SLACK_S;
-    let mut seen_push = false;
-    for (seed, s, _) in songs() {
-        for (n, played) in sung(&s).iter().zip(&s.sparkle) {
-            let late_s = played.at - (n.bar as f32 * s.bar_s() + n.beat * s.beat_s());
-            assert!(
-                lag_s.contains(&late_s),
-                "seed {seed}: a lead note {late_s} s off its 16th"
-            );
-            seen_push |= n.anticipates();
-        }
-    }
-    assert!(seen_push, "no 16th anticipation surfaced across the sweep");
-}
-
-#[test]
-fn the_answer_quotes_the_statements_opening() {
-    for (seed, s, _) in songs() {
-        let line = sung(&s);
-        let bar = |b: usize| line.iter().filter(move |n| n.bar == b).map(|n| n.note);
-        if let (Some(statement), Some(answer)) = (bar(0).next(), bar(4).next()) {
-            assert_eq!(
-                answer, statement,
-                "seed {seed}: the answer must open on the statement's pitch"
-            );
-        }
-    }
-}
-
-/// Sleep's first eight seeds: every event, the harmonic timeline, the
-/// instruments' discriminants and the kit's f32 bits. `compose` runs no
-/// transcendental function, so these bits hold on every platform (Rust RFC
-/// 3514), unlike the synth's.
-#[test]
-fn every_seed_composes_the_score_it_did() {
-    let songs = (0..8).map(|seed| sleeps(seed).0);
-    let words = songs.flat_map(|song| words(&song));
-    assert_golden(words, EVERY_SEED_GOLDEN);
 }
 
 /// Every number of `s` its voices read.
@@ -547,5 +220,3 @@ fn a_swing_bends_the_notes_it_names() {
         }
     }
 }
-
-const EVERY_SEED_GOLDEN: u64 = 0x98d4_7d4e_3dec_c866;

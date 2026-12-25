@@ -1,14 +1,12 @@
-//! [BS.1770-5](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-5-202311-I!!PDF-E.pdf)
-//! gated loudness of channels that play on repeat: the K-filter and the gating
-//! blocks both wrap, so the loop's end cuts neither short.
+//! Gated loudness, as Annex 1 of
+//! [ITU-R BS.1770-6](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-6-202612-I!!PDF-E.pdf)
+//! measures it.
 
 use std::f64::consts::PI;
 
 use crate::Frame;
+use crate::dsp::biquad::Cascade;
 use crate::dsp::{SAMPLE_RATE, gain_of_db};
-
-/// A second-order section, `[b0, b1, b2, a1, a2]` over `a0 = 1`.
-type Biquad = [f64; 5];
 
 /// The gating block's duration, `T_g`, in seconds.
 const BLOCK_S: f64 = 0.4;
@@ -21,12 +19,13 @@ const RELATIVE_GATE: f64 = -10.0;
 /// Equation (2)'s offset, which cancels the K-filter's gain at 997 Hz.
 const OFFSET: f64 = -0.691;
 
-/// The K-weighting pre-filter at `sr` Hz, shelf then high-pass. The standard
-/// tabulates it at 48 kHz only; these are libebur128's analog parameters
-/// through its bilinear transform
+/// The K-weighting pre-filter at `sr` Hz, shelf then high-pass, each as
+/// [`Cascade::new`] takes a section. The standard tabulates it at 48 and 96 kHz,
+/// not at ours; these are libebur128's analog parameters through its bilinear
+/// transform
 /// (<https://github.com/jiixyj/libebur128/blob/67b33abe1558160ed76ada1322329b0e9e058b02/ebur128/ebur128.c#L251-L283>),
-/// which reproduce that table.
-fn k_filter(sr: f64) -> [Biquad; 2] {
+/// which reproduce the 48 kHz tables.
+fn k_filter(sr: f64) -> [[f64; 6]; 2] {
     const SHELF_HZ: f64 = 1681.974450955533;
     const SHELF_GAIN_DB: f64 = 3.999843853973347;
     const SHELF_Q: f64 = 0.7071752369554196;
@@ -37,52 +36,37 @@ fn k_filter(sr: f64) -> [Biquad; 2] {
     let k = (PI * SHELF_HZ / sr).tan();
     let vh = gain_of_db(SHELF_GAIN_DB);
     let vb = vh.powf(SHELF_VB_EXPONENT);
-    let a0 = 1.0 + k / SHELF_Q + k * k;
     let shelf = [
-        (vh + vb * k / SHELF_Q + k * k) / a0,
-        2.0 * (k * k - vh) / a0,
-        (vh - vb * k / SHELF_Q + k * k) / a0,
-        2.0 * (k * k - 1.0) / a0,
-        (1.0 - k / SHELF_Q + k * k) / a0,
+        vh + vb * k / SHELF_Q + k * k,
+        2.0 * (k * k - vh),
+        vh - vb * k / SHELF_Q + k * k,
+        1.0 + k / SHELF_Q + k * k,
+        2.0 * (k * k - 1.0),
+        1.0 - k / SHELF_Q + k * k,
     ];
     let k = (PI * HIGHPASS_HZ / sr).tan();
     let a0 = 1.0 + k / HIGHPASS_Q + k * k;
-    // Table 2's numerator, which the standard leaves unscaled by `a0`.
     let highpass = [
-        1.0,
-        -2.0,
-        1.0,
-        2.0 * (k * k - 1.0) / a0,
-        (1.0 - k / HIGHPASS_Q + k * k) / a0,
+        // Table 2's numerator is `1 -2 1` once `a0` is divided out
+        a0,
+        -2.0 * a0,
+        a0,
+        a0,
+        2.0 * (k * k - 1.0),
+        1.0 - k / HIGHPASS_Q + k * k,
     ];
     [shelf, highpass]
 }
 
-/// `x` through each of `filter`'s sections in turn, each run over the loop
-/// once to warm up and once to keep. A loop outlasts the filter's settling, so
-/// the kept pass starts in the state the loop ends in and the output wraps.
-fn run_circular(x: &[f64], filter: &[Biquad]) -> Vec<f64> {
-    let mut y = x.to_vec();
-    for &[b0, b1, b2, a1, a2] in filter {
-        let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
-        let mut out = vec![0.0; y.len()];
-        for pass in 0..2 {
-            for (i, &x0) in y.iter().enumerate() {
-                let y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-                (x2, x1, y2, y1) = (x1, x0, y1, y0);
-                if pass == 1 {
-                    out[i] = y0;
-                }
-            }
-        }
-        y = out;
-    }
-    y
-}
-
 /// A mono signal's gated loudness, heard from both speakers.
 pub fn mono_lufs(mono: &[f32]) -> f64 {
-    gated_lufs(&[mono, mono], SAMPLE_RATE)
+    gated_lufs(&[mono, mono])
+}
+
+/// Stereo `frames`' gated loudness.
+pub fn frames_lufs(frames: &[Frame]) -> f64 {
+    let [left, right] = channels(frames);
+    gated_lufs(&[&left, &right])
 }
 
 /// Stereo `frames` as the one mono a spectrum and the judge read:
@@ -96,22 +80,21 @@ pub fn fold(frames: &[Frame]) -> Vec<f32> {
 }
 
 /// Stereo `frames` as their left and right channels.
-pub fn channels(frames: &[Frame]) -> [Vec<f32>; 2] {
+fn channels(frames: &[Frame]) -> [Vec<f32>; 2] {
     [0, 1].map(|side| frames.iter().map(|frame| frame[side]).collect())
 }
 
-/// The gated loudness of `channels`, played together as a loop at `sr`, in
+/// The gated loudness of `channels`, played together at [`SAMPLE_RATE`], in
 /// LKFS: each channel's K-weighted mean square summed in every block, with
 /// Table 3's weight of 1 for a left, right or centre channel. −∞ when no
 /// block passes the absolute gate. A mono lane heard from both speakers is
-/// `&[lane, lane]`. The blocks step from the loop's first frame, so the reading
-/// depends on which frame that is.
+/// `&[lane, lane]`.
 ///
 /// # Panics
 ///
-/// If the channels differ in length, which no loop of them plays.
-pub fn gated_lufs(channels: &[&[f32]], sr: u32) -> f64 {
-    let z = block_powers(channels, sr);
+/// If the channels differ in length.
+fn gated_lufs(channels: &[&[f32]]) -> f64 {
+    let z = block_powers(channels);
     // equation (5) over the blocks louder than `gate`
     let gated = |gate: f64| {
         let (sum, count) = z
@@ -124,12 +107,12 @@ pub fn gated_lufs(channels: &[&[f32]], sr: u32) -> f64 {
     gated(relative.max(ABSOLUTE_GATE))
 }
 
-/// The loudness of each gating block of `mono`, played as a loop at
-/// [`SAMPLE_RATE`] and heard from both speakers: its momentary loudness, whose
-/// window (<https://tech.ebu.ch/docs/tech/tech3341.pdf>, §2.2) the block is.
+/// The loudness of each gating block of `mono`, played at [`SAMPLE_RATE`] and
+/// heard from both speakers: its momentary loudness, whose window
+/// (<https://tech.ebu.ch/docs/tech/tech3341.pdf>, §2.2) the block is.
 #[cfg(test)]
 pub(crate) fn momentary_lufs(mono: &[f32]) -> Vec<f64> {
-    let z = block_powers(&[mono, mono], SAMPLE_RATE);
+    let z = block_powers(&[mono, mono]);
     z.into_iter().map(loudness).collect()
 }
 
@@ -144,27 +127,25 @@ fn loudness(z: f64) -> f64 {
     OFFSET + 10.0 * z.log10()
 }
 
-/// The power of each gating block of `channels` at `sr`, summed over them.
-fn block_powers(channels: &[&[f32]], sr: u32) -> Vec<f64> {
+/// The power of each gating block of `channels`, summed over them. A block
+/// their end cuts short isn't used.
+fn block_powers(channels: &[&[f32]]) -> Vec<f64> {
     assert!(
         channels.windows(2).all(|w| w[0].len() == w[1].len()),
         "channels of different lengths"
     );
-    let sr = f64::from(sr);
+    let sr = f64::from(SAMPLE_RATE);
     let block = (BLOCK_S * sr).round() as usize;
     let step = (BLOCK_S * (1.0 - OVERLAP) * sr).round() as usize;
     let mut z: Vec<f64> = Vec::new();
     for channel in channels {
-        let x: Vec<f64> = channel.iter().map(|&v| f64::from(v)).collect();
-        let y = run_circular(&x, &k_filter(sr));
-        let n = y.len();
-        z.resize(n.div_ceil(step), 0.0);
-        // equation (3), each block wrapping past the loop's end
-        for (j, zj) in z.iter_mut().enumerate() {
-            *zj += (0..block)
-                .map(|i| y[(j * step + i) % n].powi(2))
-                .sum::<f64>()
-                / block as f64;
+        let mut y: Vec<f64> = channel.iter().map(|&v| f64::from(v)).collect();
+        Cascade::new(k_filter(sr)).process(&mut y);
+        let powers = y.windows(block).step_by(step);
+        z.resize(powers.len(), 0.0);
+        // equation (3)
+        for (zj, yj) in z.iter_mut().zip(powers) {
+            *zj += yj.iter().map(|v| v * v).sum::<f64>() / block as f64;
         }
     }
     z
@@ -186,9 +167,6 @@ mod tests {
         assert_eq!(fold(&[[1.0, 0.0], [0.25, -0.75]]), [0.5, -0.25]);
     }
 
-    /// The rate the standard tabulates the K-filter at.
-    const SAMPLE_RATE: u32 = 48_000;
-
     /// What a full-scale 997 Hz sine reads, so a sine's amplitude sets its loudness.
     const FULL_SCALE_LKFS: f64 = -3.01;
 
@@ -207,10 +185,7 @@ mod tests {
 
     #[test]
     fn a_full_scale_997_hz_sine_reads_minus_3_01_lkfs() {
-        let l = gated_lufs(
-            &[&sine_997_hz(SAMPLE_RATE as usize * 10, |_| 1.0)],
-            SAMPLE_RATE,
-        );
+        let l = gated_lufs(&[&sine_997_hz(SAMPLE_RATE as usize * 10, |_| 1.0)]);
         assert!((l - FULL_SCALE_LKFS).abs() <= 0.005, "{l}");
     }
 
@@ -218,14 +193,14 @@ mod tests {
     fn two_channels_sum_their_power_as_the_standard_weighs_them() {
         let sine = sine_997_hz(SAMPLE_RATE as usize * 10, |_| 0.5);
         let silence = vec![0.0; sine.len()];
-        let one = gated_lufs(&[&sine], SAMPLE_RATE);
-        let both = gated_lufs(&[&sine, &sine], SAMPLE_RATE);
+        let one = gated_lufs(&[&sine]);
+        let both = gated_lufs(&[&sine, &sine]);
         // twice the power, so 3.01 dB; a silent channel adds none
         assert!(
             (both - one - 10.0 * 2f64.log10()).abs() < 1e-9,
             "{one} vs {both}"
         );
-        let left = gated_lufs(&[&sine, &silence], SAMPLE_RATE);
+        let left = gated_lufs(&[&sine, &silence]);
         assert!((left - one).abs() < 1e-9, "{one} vs {left}");
     }
 
@@ -237,20 +212,21 @@ mod tests {
 
     #[test]
     fn at_48_khz_the_k_filter_is_the_standards_table() {
-        // BS.1770-5 Tables 1 and 2, as [b0, b1, b2, a1, a2]
+        // BS.1770-6 Tables 1 and 2, as [b0, b1, b2, a0, a1, a2]
         let tables = [
             [
                 1.53512485958697,
                 -2.69169618940638,
                 1.19839281085285,
+                1.0,
                 -1.69065929318241,
                 0.73248077421585,
             ],
-            [1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621],
+            [1.0, -2.0, 1.0, 1.0, -1.99004745483398, 0.99007225036621],
         ];
         for (got, want) in k_filter(48_000.0).iter().zip(tables) {
             for (g, w) in got.iter().zip(want) {
-                assert!((g - w).abs() < 1e-12, "{got:?} vs {want:?}");
+                assert!((g / got[3] - w).abs() < 1e-12, "{got:?} vs {want:?}");
             }
         }
     }
@@ -258,10 +234,7 @@ mod tests {
     #[test]
     fn a_quiet_half_falls_under_the_relative_gate() {
         let n = SAMPLE_RATE as usize * 10;
-        let l = gated_lufs(
-            &[&sine_997_hz(n, |i| if i < n / 2 { 1.0 } else { 0.1 })],
-            SAMPLE_RATE,
-        );
+        let l = gated_lufs(&[&sine_997_hz(n, |i| if i < n / 2 { 1.0 } else { 0.1 })]);
         // ungated, the half 20 dB down would pull it to about −6
         assert!((l - FULL_SCALE_LKFS).abs() < 0.5, "{l}");
     }
@@ -274,27 +247,33 @@ mod tests {
             4..8 => -38.0,
             _ => -80.0,
         };
-        let l = gated_lufs(
-            &[&sine_997_hz(40 * s, |i| amplitude_for(level(i)))],
-            SAMPLE_RATE,
-        );
+        let l = gated_lufs(&[&sine_997_hz(40 * s, |i| amplitude_for(level(i)))]);
         // the −80 blocks would sink the relative gate under the −38 ones, which
         // would then pull the reading to about −23
         assert!((l - (-20.0)).abs() < 0.5, "{l}");
     }
 
     #[test]
-    fn a_burst_across_the_wrap_reads_as_it_does_mid_loop() {
-        let n = SAMPLE_RATE as usize * 10;
-        let burst = SAMPLE_RATE as usize / 4;
-        let across = sine_997_hz(n, |i| f64::from(u8::from(i < burst || i >= n - burst)));
-        // a whole number of the standard's 100 ms block steps
-        let shift = SAMPLE_RATE as usize / 10 * 37;
-        let mid: Vec<f32> = (0..n).map(|i| across[(i + shift) % n]).collect();
-        let (a, b) = (
-            gated_lufs(&[&across], SAMPLE_RATE),
-            gated_lufs(&[&mid], SAMPLE_RATE),
-        );
-        assert!((a - b).abs() < 1e-9, "{a} vs {b}");
+    fn a_burst_as_long_as_a_block_reads_whole_from_any_step_to_the_last() {
+        let step = SAMPLE_RATE as usize / 10;
+        let (block, n) = (4 * step, 10 * step);
+        for start in (0..=n - block).step_by(step) {
+            let burst = start..start + block;
+            let sine = sine_997_hz(n, |i| f64::from(u8::from(burst.contains(&i))));
+            // from both speakers, so 3.01 dB over one
+            let l = loudest_lufs(&sine);
+            assert!(l.abs() < 0.05, "from {start}: {l}");
+        }
+    }
+
+    #[test]
+    fn what_ends_inside_a_block_is_not_read() {
+        let steps = 100;
+        let step = SAMPLE_RATE as usize / 10;
+        // loud, and a frame short of one more whole block
+        let loud = steps * step..(steps + 1) * step - 1;
+        let sine = sine_997_hz(loud.end, |i| if loud.contains(&i) { 1.0 } else { 0.1 });
+        assert_eq!(gated_lufs(&[&sine]), gated_lufs(&[&sine[..loud.start]]));
+        assert_eq!(gated_lufs(&[&sine[..3 * step]]), f64::NEG_INFINITY);
     }
 }

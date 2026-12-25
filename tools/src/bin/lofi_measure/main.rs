@@ -16,9 +16,7 @@ use anyhow::{Context as _, ensure};
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, Parser};
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{
-    self, Lane, STYLES, Score, Stems, channels, fold, gated_lufs, mono_lufs,
-};
+use pixtuoid_lofi::audition::{self, Lane, Stems, fold, frames_lufs, mono_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 
@@ -26,11 +24,7 @@ use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percent
 
 const SR: f64 = SAMPLE_RATE as f64;
 
-/// `LOFI-BIBLE.md`'s MEASURED tempo of each of [`STYLES`], printed as a guard
-/// rail beside the take's.
-const BPM_RAILS: [[f64; 2]; STYLES.len()] = [[62.0, 85.0], [56.0, 76.0]];
-
-/// Prints each take's numbers, its lanes' and its mix's, beside the reference
+/// Prints each take's numbers, its lanes' and its mix's, beside the hiphop
 /// corpus's. A take plays one song.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
@@ -87,7 +81,8 @@ fn measure(batch: &Batch) {
     let pct = |share: f64| format!("{:.2}%", 100.0 * share);
     let mut loudness = Vec::new();
     for take in batch.takes() {
-        let score = take.score();
+        let song = take.queue().next(take.controls());
+        let score = song.score();
         let started = Instant::now();
         let frames = take.perform();
         let took = started.elapsed();
@@ -95,22 +90,15 @@ fn measure(batch: &Batch) {
         let mix = fold(&frames);
         // rendered again, so the render's time is the shipped one's
         let stems = take.stems();
-        // none for a written song, whose score spans it whole
-        let loop_len = Some(audition::samples_at(score.loop_secs(), SAMPLE_RATE))
-            .filter(|&len| len < mix.len());
         println!(
-            "{} {}: {}; lead {}, comp {}; {}song {:.1} s: {}",
+            "{} {}: {:.1} bpm; lead {}, comp {}; song {:.1} s: {}",
             take.group_name(),
             take.name(),
-            rail(f64::from(score.bpm()), bpm_rail(&score), " bpm"),
+            score.bpm(),
             score.lead_instrument_name(),
             batch::comp_names(&score),
-            loop_len.map_or(String::new(), |len| format!(
-                "loop {:.2} s; ",
-                len as f64 / SR
-            )),
-            audition::song_len(take.run(), 0, take.controls()) as f64 / SR,
-            audition::song_form(take.run(), 0, take.controls())
+            song.frames() as f64 / SR,
+            song.form()
         );
         let header = cells(&|lo, hi| band_label((lo, hi)));
         print_row("lane", "LUFS", &header, "centroid", "ms");
@@ -138,7 +126,7 @@ fn measure(batch: &Batch) {
         );
         let spreads = bands.iter().zip(CORPUS.shares_pct);
         print_row(
-            "corpus",
+            "hiphop",
             "",
             &(spreads
                 .map(|(&(lo, hi), spread)| percentile(100.0 * spectrum.share(lo, hi), spread)))
@@ -147,17 +135,12 @@ fn measure(batch: &Batch) {
             "",
         );
         let slope = spectrum.ltas_slope();
-        let repeats = loop_len.map(|len| {
-            let alike = loop_autocorrelation(&mix, len);
-            format!("; autocorrelation at the loop {alike:.4}")
-        });
         println!(
-            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of the corpus){}; rendered at {:.4} of real time",
+            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of hiphop's corpus); rendered at {:.4} of real time",
             take.mix_name(),
             LTAS_SPAN_HZ[0],
             LTAS_SPAN_HZ[1],
             percentile(slope, CORPUS.ltas_db_per_oct),
-            repeats.unwrap_or_default(),
             took.as_secs_f64() / (mix.len() as f64 / SR)
         );
         loudness.push((take, lufs));
@@ -165,12 +148,6 @@ fn measure(batch: &Batch) {
     for line in lufs_sd_lines(&loudness) {
         println!("{line}");
     }
-}
-
-/// Frames' gated loudness, on their two channels.
-fn frames_lufs(frames: &[Frame]) -> f64 {
-    let [left, right] = channels(frames);
-    gated_lufs(&[&left, &right], SAMPLE_RATE)
 }
 
 /// How much `lufs` vary: their sample standard deviation, in LU.
@@ -342,36 +319,6 @@ fn band_label((lo, hi): (f64, f64)) -> String {
     } else {
         format!("{}-{}", hz(lo), hz(hi))
     }
-}
-
-/// The [`BPM_RAILS`] of the style `score` is written in.
-fn bpm_rail(score: &Score) -> [f64; 2] {
-    let style = (STYLES.iter()).position(|&(name, _)| name == score.style_name());
-    BPM_RAILS[style.expect("a score's style is one of STYLES")]
-}
-
-/// `value` beside its guard rail and which side of it the value sits on.
-fn rail(value: f64, [lo, hi]: [f64; 2], unit: &str) -> String {
-    let side = if value < lo {
-        "under"
-    } else if value > hi {
-        "over"
-    } else {
-        "inside"
-    };
-    format!("{value:.1}{unit} ({side} the MEASURED {lo}-{hi}{unit})")
-}
-
-/// How alike the soak is to itself a loop later, 1 when every loop repeats.
-fn loop_autocorrelation(mix: &[f32], loop_len: usize) -> f64 {
-    let (mut ab, mut aa, mut bb) = (0.0, 0.0, 0.0);
-    for (&a, &b) in mix.iter().zip(&mix[loop_len..]) {
-        let (a, b) = (f64::from(a), f64::from(b));
-        ab += a * b;
-        aa += a * a;
-        bb += b * b;
-    }
-    ab / (aa * bb).sqrt()
 }
 
 /// A buffer's DFT, zero-padded to a power of two.
@@ -551,38 +498,6 @@ mod tests {
     }
 
     #[test]
-    fn each_styles_rail_and_draws_are_lofi_bibles_tempo_row() {
-        let bible =
-            include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
-        for ((style, daylight), [lo, hi]) in STYLES.into_iter().zip(BPM_RAILS) {
-            let controls = pixtuoid_lofi::Controls::default().with_daylight(daylight);
-            // enough drafts to draw each end's rounded tempo, a half of one of
-            // the BPM its style's `bpm` spans
-            let drafts = (0..512).map(|seed| {
-                let text = audition::draft(seed, controls, None);
-                let song = audition::read_song(&text, controls).expect("a draft reads");
-                audition::song_score(audition::Run::Written(song.into(), 0), 0, controls)
-            });
-            let (mut slowest, mut fastest) = (f64::INFINITY, 0.0f64);
-            for score in drafts {
-                assert_eq!(bpm_rail(&score), [lo, hi], "{style}");
-                slowest = slowest.min(f64::from(score.bpm()));
-                fastest = fastest.max(f64::from(score.bpm()));
-            }
-            let rail = format!("BPM, {style}: {lo}–{hi} (MEASURED");
-            assert!(
-                bible.contains(&rail),
-                "LOFI-BIBLE.md no longer reads {rail:?}"
-            );
-            let draws = format!("{style} draws {slowest}–{fastest}");
-            assert!(
-                bible.contains(&draws),
-                "{style} draws {slowest}–{fastest} BPM: if you meant that, make LOFI-BIBLE.md's BPM row read {draws:?}"
-            );
-        }
-    }
-
-    #[test]
     fn the_studys_tempo_prior_is_the_middle_of_lofi_bibles_sweet_spot() {
         let bible =
             include_str!("../../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
@@ -712,7 +627,7 @@ mod tests {
         let mut frames = vec![Frame::default(); 10 * SAMPLE_RATE as usize];
         let mut stems = Stems::default();
         stems.render(
-            &mut audition::performance(take.run(), take.controls()),
+            &mut audition::performance(take.queue(), take.controls()),
             &mut frames,
         );
         let mix = Transform::of(&fold(&frames));
