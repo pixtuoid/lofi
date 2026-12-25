@@ -97,6 +97,12 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 ```
 
+If you changed a song's file, check it by the rules every song is written to, and mend what it lists under `faults`:
+
+```sh
+cargo run -p pixtuoid-lofi-tools --bin lofi_desk -- check src/songs/two-small-knocks.txt
+```
+
 Some tests hold what the songs play, so they fail when you change it. If that is what you meant, their message says what to do. If another test fails and you can't tell why, send your change anyway and tell us.
 
 Then open a pull request, with one change in it. [GitHub's guide](https://docs.github.com/en/get-started/exploring-projects-on-github/contributing-to-a-project) shows each step: you make a copy of the project under your own name, called a fork, then a branch, a commit and a push. You already have the code on your computer, so where the guide clones the fork, [point your folder at it](https://docs.github.com/en/get-started/git-basics/managing-remote-repositories) instead:
@@ -120,6 +126,7 @@ Two things we keep to:
 What happens next:
 
 - We start the checks on your first pull request, and an automated review on every one. You can disagree with the review: say why, and we'll read it.
-- If you changed the sound, we compare it with the playlists we learn from and post what we find. You can't run that part yourself, because those recordings aren't ours to share. A person's ear has the last word.
+- If you changed more of the sound than its songs, we compare it with the playlists we learn from and post what we find. You can't run that part yourself, because those recordings aren't ours to share. A person's ear has the last word.
+- If you wrote a song or changed its tune, we check that the tune isn't somebody else's. A new song is also voted on, beside the songs it would join. We post what comes of both.
 
 [AGENTS.md](AGENTS.md) has the rules the code follows. It is written for coding agents, so if you use one, tell it to read that file and this one first. Its rules about the code are the same for all of us, and the ones about reviews, forks, the merge queue and the Roadmap are ours to follow.

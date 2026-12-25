@@ -75,11 +75,9 @@ Name the file by its `// name` line, in lower case with hyphens, and drop that l
 
 ### 6. Add
 
-The file goes to `src/songs`, its name into the list, and its row out of [rows.md](styles/rows.md), so that no two songs are asked for the same. `just test` reads every file. The pull request's body gives, for each song, its votes, what any voter called it the same as, and what the look at its tune answered.
+The file goes to `src/songs`, its name into the list, and its row out of [rows.md](styles/rows.md), so that no two songs are asked for the same. `just test` reads every file. The pull request's body gives what [REVIEW.md](../../../REVIEW.md#must-run)'s Songs item asks for.
 
-A new song changes what the engine plays, so the pull request also waits for the judge's verdict (`AGENTS.md`, "Changing the sound"), which only the owner's Mac gives.
-
-Nothing else the engine plays changes in a pull request of songs, but for a number of the mix that a test then fails on and names `lofi_measure --pins` for. Such a number is read over the library's songs, so new ones move it. Run that command as DESK is, set the number to what it prints, and run `just test` again. The body says what moved, and in which styles: the plate's sends are every style's. The number goes in with the songs, since it can't be read before them and `just test` fails without it. One whose test passes stays, whatever `--pins` prints.
+Nothing else the engine plays changes in a pull request of songs, but for a number of the mix that a test then fails on and names `lofi_measure --pins` for. Such a number is read over the library's songs, so new ones move it. Run that command as DESK is, set the number to what it prints, and run `just test` again. The body says what moved, and in which styles: the plate's sends are every style's. The number goes in with the songs, since it can't be read before them and `just test` fails without it, and the pull request then waits for the judge's verdict, which songs alone don't need (`AGENTS.md`, "Changing the sound"). One whose test passes stays, whatever `--pins` prints.
 
 A song that needs a new voice, or that sounds right only at another level, waits for that change's own pull request.
 

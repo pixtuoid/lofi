@@ -193,8 +193,9 @@ impl Performance {
     ///
     /// The seed picks how each song is struck, and the order a style's songs come
     /// in: each is heard once before any of them comes back, whatever other styles
-    /// play in between. lofi reads no clock, so for another run each time, pass a
-    /// seed that changes, such as the time.
+    /// play in between. It plays the same songs within one release of this crate;
+    /// the next, even a patch, may play others. lofi reads no clock, so for another
+    /// run each time, pass a seed that changes, such as the time.
     pub fn new(seed: u64, controls: Controls) -> Self {
         Self::of(seed, controls)
     }

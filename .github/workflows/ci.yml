@@ -79,6 +79,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # the base `just songs` diffs against
+          fetch-depth: 0
           persist-credentials: false
       - uses: pixtuoid/.github/.github/actions/setup-rust@main
       - *alsa
@@ -86,6 +88,9 @@ jobs:
         with:
           tools: just python uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
+      # one platform's word is enough on a text file
+      - if: runner.os == 'Linux'
+        run: just songs
       # On a Mac alone: the skill's locks hold no other platform's packages,
       # and render.sh locks by macOS's lockf(1).
       - if: runner.os == 'macOS'

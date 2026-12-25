@@ -1,8 +1,5 @@
 //! The written songs, a text file each in `src/songs`, which
 //! [`crate::compose::song`] reads.
-//!
-//! Whoever adds or edits one runs `lofi_desk check` on it. No test does: a song
-//! is accepted once, and a rule of the desk's may get stricter after.
 
 use crate::compose::song::WrittenSong;
 use crate::style::Style;
