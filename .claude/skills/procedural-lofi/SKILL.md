@@ -29,14 +29,15 @@ anti-repetition row names the sources). Synthesizing it solves all three:
   oscillator code hitting those numbers. US copyright doesn't extend to "any idea,
   procedure, process, system, method of operation, concept, principle, or discovery" (17
   U.S.C. § 102(b)); that this covers measured numbers is opinion, not legal advice.
-- **Size**: a few kilobytes of constant tables + a synth function vs. megabytes of PCM.
+- **Size**: a few kilobytes of constant tables + a synth function, and a few more
+  for each written song, vs. megabytes of PCM.
 - **Never repeats (in practice)**, from stacked tricks: (1) a style holds many songs, written ones
   (`songs`), all of which play before one comes round while the style holds, or a
   new one a seed (`compose`), and within a composed song the musical lanes loop in lockstep on a loop made **long
   enough** not to fatigue (the day loop doubled from 4 to 8 bars because a short looped
   melody *was* audibly repetitive — "loop the bed" does not mean "make it short"); (2)
-  each song has a form (LOFI-BIBLE R11) that mutes and restores lanes over
-  its loop, and a `Performance` layers each lane's gain by `Controls::intensity` on top, which
+  each song has a form (LOFI-BIBLE R11) that mutes and restores lanes, and a
+  `Performance` layers each lane's gain by `Controls::intensity` on top, which
   a consumer sets, e.g. by how busy an office is.
 
 The one law of the whole method:
@@ -177,7 +178,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | Want to change…            | Edit (all in `compose.rs` unless noted)                  |
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
-| harmony vocabulary         | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
+| the chord loops a seed draws | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
 | hiphop's songs             | `src/songs/hiphop`, a file each; `lofi_desk` drafts one, checks it and prints it |
 | how a style's band plays (the lead's and the comps' instruments, registers, velocities and holds, the drums' gains, the bass's lag, whether the kick swings, the tempi and kits its songs span) | `style.rs`: its record's `playing` |
 | the instruments, harmony, groove and form a seed draws, for a hiphop song's draft or a sleep song | `style.rs`: the `Writing` in its record's `songs` |
@@ -191,8 +192,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | each lane's gain by intensity, mix level | `stream::master`: `tier_gains`, a style's pad's in `style.rs`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; a part's numbers: `style.rs` |
-| what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums` |
-| song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
+| what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums`; its turn, which the desk doesn't check: LOFI-BIBLE R11 |
+| the form a seed draws (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form` |
+| the corner a song's filtered edge or its dip closes to | `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 
 Mix LANES stay instrument-blind (`stream::master::lane_gain` takes a lane and its song's `Sound`,

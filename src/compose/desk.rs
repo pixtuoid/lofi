@@ -183,7 +183,7 @@ impl WrittenSong {
 
     /// Whether the header names a second comp.
     pub(super) fn has_second_comp(&self) -> bool {
-        let [first, second] = self.comp_parts.map(|part| part.instrument);
+        let [first, second] = self.comp_styles.map(|comp| comp.instrument);
         second != first
     }
 

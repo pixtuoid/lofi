@@ -24,7 +24,7 @@ use std::ops::Range;
 use super::drums::Touch;
 use super::form::Form;
 use super::{
-    ANTICIPATION_S, Chair, CompPart, DrumKind, Edge, Instrument, Kit, LEAD_LAG, OCTAVE,
+    ANTICIPATION_S, Chair, CompStyle, DrumKind, Edge, Instrument, Kit, LEAD_LAG, OCTAVE,
     SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Spread, Swing, harmony,
 };
 use crate::style::Style;
@@ -41,7 +41,7 @@ pub struct WrittenSong {
     pub(super) lead: Vec<WrittenStroke>,
     /// Its comps' parts, at each [`Chair`]'s index: the first's again for a
     /// song that names one.
-    pub(super) comp_parts: [CompPart; Chair::ALL.len()],
+    pub(super) comp_styles: [CompStyle; Chair::ALL.len()],
     pub(super) comps: [Vec<WrittenStroke>; Chair::ALL.len()],
     pub(super) bass: Vec<WrittenStroke>,
     /// What its drums strike, in order.
@@ -193,8 +193,8 @@ impl WrittenSong {
     pub(super) fn ends(&self, part: WrittenPart, stroke: &WrittenStroke, midi: u8) -> Ends<'_> {
         let rings = match part {
             WrittenPart::Lead => Some(self.style.playing.lead.dur),
-            WrittenPart::Comp => self.comp_parts[0].dur,
-            WrittenPart::Comp2 => self.comp_parts[1].dur,
+            WrittenPart::Comp => self.comp_styles[0].dur,
+            WrittenPart::Comp2 => self.comp_styles[1].dur,
             WrittenPart::Bass
             | WrittenPart::Pad
             | WrittenPart::Kick
@@ -308,7 +308,7 @@ impl WrittenSong {
         }
 
         for chair in Chair::ALL {
-            let (part, comp) = (WrittenPart::comp(chair), self.comp_parts[chair as usize]);
+            let (part, comp) = (WrittenPart::comp(chair), self.comp_styles[chair as usize]);
             let late_s = |stroke: &WrittenStroke, midi| comp.late_s(stroke, midi, beat_s);
             for stroke in self.strokes(part) {
                 let bar_ends = bar_of(stroke.step) * SIXTEENTHS_PER_BAR;
@@ -692,7 +692,7 @@ impl<'t> Page<'t> {
             chords: self.chords(),
             lead_instrument: lead?,
             lead: self.strokes(WrittenPart::Lead).collect(),
-            comp_parts: [first, second.unwrap_or(first)],
+            comp_styles: [first, second.unwrap_or(first)],
             comps: [WrittenPart::Comp, WrittenPart::Comp2].map(|comp| self.strokes(comp).collect()),
             bass: self.strokes(WrittenPart::Bass).collect(),
             hits: self.hits(),
@@ -757,7 +757,7 @@ impl<'t> Page<'t> {
     }
 
     /// Finds what of a page whose every line reads doesn't fit the rest of it.
-    fn misfits(&mut self, first: CompPart, second: Option<CompPart>, bars: usize) {
+    fn misfits(&mut self, first: CompStyle, second: Option<CompStyle>, bars: usize) {
         let chords = self.chords();
         let mut misfits: Vec<(usize, String)> = Vec::new();
         for (&(part, bar), (line, strokes)) in &self.bars {
@@ -1348,7 +1348,7 @@ bass 4-10 = 3
         assert_eq!((song.key.tonic_pc, song.bpm), (6, 80.0));
         assert_eq!(song.lead_instrument, Instrument::Kalimba);
         assert_eq!(
-            song.comp_parts.map(|part| part.instrument),
+            song.comp_styles.map(|comp| comp.instrument),
             [Instrument::Guitar, Instrument::Piano]
         );
         assert_eq!(song.touch.hats_over_snare, [0.8, 0.4]);
@@ -1504,7 +1504,7 @@ bass 4-10 = 3
         let ep = read(&SONG.replace("comp2 piano", "comp2 ep"));
         let stroke = (ep.comps[1].iter()).find(|stroke| stroke.held.is_none());
         let stroke = stroke.expect("a stroke with no length");
-        let held = ep.comp_parts[1].dur.expect("an ep's part holds its notes");
+        let held = ep.comp_styles[1].dur.expect("an ep's part holds its notes");
         let ends = ep.ends(WrittenPart::Comp2, stroke, stroke.notes[0]);
         assert_eq!(ends.hold, Hold::Rings(held));
         assert!(ends.cut.is_none());
@@ -1768,7 +1768,7 @@ bass 4-10 = 3
             .collect();
         let song = read(&text);
         assert_eq!(
-            song.comp_parts.map(|part| part.instrument),
+            song.comp_styles.map(|comp| comp.instrument),
             [Instrument::Guitar; 2]
         );
         assert!(song.comps[1].is_empty());

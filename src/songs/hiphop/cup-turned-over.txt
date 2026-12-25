@@ -100,10 +100,8 @@ lead 38: 0-:5 E5 | 12:2 A5 | 14+:6 B5
 
 lead 39: 4:2 B5 | 6:4 A5 | 10:2 E5 | 12-:3 E5
 lead 40: 0:4 F#5 | 4-:2 D5 | 6-:3 D5 | 10-:5 B4
-// only an echo of the guitar's last step, an octave over it
 lead 42: 6-:2 E5 | 8-:7 F#5
 lead 44: 6-:2 D5 | 8-:7 E5
-// it takes the slow tune over, a step higher each time, until its last note is the pickup home
 lead 46: 0:6 B4 | 6-:2 F#4 | 8:7 G4
 lead 47: 0+:6 C#5 | 6-:2 F#4 | 8:8 A4
 lead 48: 14-:2 A4
@@ -111,7 +109,6 @@ lead 48: 14-:2 A4
 lead 49: 0+:6 B4 | 6-:2 B4 | 8+:3 E5 | 11:2 D5 | 13-:2 D5
 lead 50: 0:6 C#5 | 6-:2 C#5 | 8:4 A4 | 12-:3 C#5
 lead 51: 0-:5 B4
-// the guitar's answer, sung by the lead
 lead 52: 2:2 E5 | 4-:2 E5 | 6+:4 D5 | 10-:2 A4 | 12:3 C#5
 lead 53: 2:2 E5 | 4-:2 E5 | 6+:4 D5 | 10-:2 A4 | 12:3 B4
 
@@ -170,29 +167,25 @@ comp 37: 0:6 B3 D4 F#4 | 8-:2 B3 D4 | 14-:2 D4
 comp 38: 0:4 A3 C#4 E4 | 4:2 F#4 | 6:3 E4 | 9-:2 B3 | 11-:3 C#4
 comp 39: 0:6 B3 D4 F#4 | 8-:2 D4 F#4
 comp 40: 0:4 A3 D4 F#4 | 8-:4 F#3 B3 D4 | 14-:2 A3
-// the guitar leads: its falling fourth, slow, tips onto a long note that is said again, as in the call
 comp 41: 0>:12 D3 A3 D4 F#4 A4 | 6--:4 D4 | 10--:2 A3 | 12-:4 E4
 comp 42: 0:12 D3 A3 F#4 | 4--:6 A3 | 12-:4 F#4
 comp 43: 0>:12 E2 B2 E3 G3 B3 G4 | 6--:4 B3 | 10--:2 G3 | 12-:4 D4
 comp 44: 0:12 E3 B3 E4 | 4--:6 B3 | 12-:4 E4
-// at the call's pace now, over a halved beat
 comp 45: 0>:6 D3 A3 D4 F#4 A4 | 6-:2 E4 | 8:6 A3 F#4
-// and under the lead, a sixth below
 comp 46: 0:6 E3 G3 D4 | 6-:2 A3 | 8:6 E3 B3
 comp 47: 0:6 F#3 A3 E4 | 6-:2 A3 | 8+:6 F#3 C#4
 
 comp 48: 0:4 F#3 A3 C#4 | 6-:2 E4 | 8+:5 A3 C#4 F#4
-// home: the tune in two voices
+// home
 comp 49: 0>:6 G2 D3 B3 D4 | 6-:2 D4 | 8:3 G3 B3 | 11:2 F#4 | 13-:2 F#4
 comp 50: 0:6 A2 E3 A3 E4 | 6-:2 E4 | 8:4 A3 C#4 | 12-:3 E4
-// the answer is the slow tune's now, turned to the minor
 comp 51: 0-:4 F#3 B3 D4 | 6:4 B3 F#4 | 10-:2 C#4 | 12:4 D4
 
 comp 52: 0-:5 F#3 B3 D4 | 6-:4 F#4 | 12-:3 E4
 comp 53: 0:6 F#3 B3 D4 | 8-:2 B3 D4
 // the guitar takes the call
 comp 54: 0-:4 E3 A3 C#4 | 4:2 B3 | 6:4 C#4 | 10:2 F#4 | 12-:3 E4
-// then the slow tune as it was, under the lead
+
 comp 55: 0:6 B3 D4 A4 | 6-:2 E4 | 8:6 D4 F#4
 
 comp 56: 0:6 A3 D4 F#4 | 8-:3 B3 D4
@@ -233,7 +226,6 @@ bass 37: 0 G1 | 10 D2
 bass 38: 0 A1 | 8 C#2 | 10 E2 | 15 A1
 bass 39: 0 B1 | 10 F#1
 bass 40: 0 B1 | 10:4 A1
-// low and long, then up by steps into the loop
 bass 43: 0--:16 E1
 bass 44: 0--:12 E1
 bass 45: 0-:12 D2

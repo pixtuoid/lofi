@@ -18,7 +18,7 @@ outro 8
 dip 16
 bars 48
 
-// PAD: Eb-D on top wherever the loop goes; the second half of the loop adds a low voice that hardly moves
+// PAD
 pad 1: 0 Abmaj7 G3 C4 Eb4 | 8 Ebmaj7 G3 Bb3 D4
 pad 2: 0 Fm7 Ab3 C4 Eb4
 pad 3 = 1
@@ -28,7 +28,6 @@ pad 6: 0 Fm7 F3 Ab3 C4 Eb4
 pad 7 = 5
 pad 8: 0 Bb D3 F3 Bb3 D4
 pad 9-32 = 1
-// Bb stays where it is and every other voice goes up a half step: that is the door. At the end one voice does it alone, Gb to G, and it is the way back
 pad 33: 0 Cbmaj7 Eb3 Gb3 Bb3 Eb4
 pad 34: 0 Gb Db3 Gb3 Bb3 Db4
 pad 35: 0 Abm7 Eb3 Gb3 Cb4 Eb4
@@ -36,10 +35,8 @@ pad 36: 0 Db7 Db3 F3 Cb4 Db4
 pad 37-38 = 33
 pad 39: 0 Ebm7 Eb3 Gb3 Bb3 Db4
 pad 40: 0 Eb7 Eb3 G3 Bb3 Db4
-// home keeps the low voice from its first bar on
 pad 41-44 = 5
 pad 45-47 = 5
-// the only time the Bb goes home: the lead's last note is held and the chord comes to it, D up to Eb
 pad 48: 0 Bb D3 F3 Bb3 D4 | 8 Eb Eb3 G3 Bb3 Eb4
 
 hat 9: 0 2 4 6 8 10 12 14
@@ -56,14 +53,13 @@ kick 25-31 = 9
 hat 32: 0 2 4 6 8
 snare 32: 4
 kick 32: 0
-// half as fast in the turn: the hat only counts, and the second kick falls with the tune's late note
+
 hat 33: 0 4 8 12
 hat 34-39 = 33
 snare 33: 8
 snare 34-40 = 33
 kick 33: 0 6
 kick 34-39 = 33
-// the hat finds its old pace a bar before the rest do
 hat 40: 0 2 4 6 8 10 12 14
 kick 40: 0
 hat 41-45 = 9
@@ -138,7 +134,7 @@ comp 28: 0-:6 D3 F3 Bb3 | 8:2 Bb3 | 10:2 C4 | 12:4 D4
 comp 29: 0-:6 Eb3 G3 C4 | 10-:4 Eb3 G3 Bb3
 comp 30: 0-:5 C3 Eb3 Ab3 | 6-:2 Ab3 | 8:2 Bb3 | 10:3 C4
 comp 31: 0:6 C3 G3 C4 | 8-:7 Bb2 G3 Bb3
-// the electric piano takes the tune while the lead's last note still sounds, softly, to be overheard, and holds it over the line
+
 comp 32: 0-:9 D3 F3 Bb3 | 12-:10 F4
 
 bass 25: 0:5 Ab1 | 6:8 Eb2
@@ -150,18 +146,15 @@ bass 30: 0:9 F1 | 10:5 C2
 bass 31: 0:7 Ab1 | 8:4 Eb2 | 12-:2 D2 | 14-:2 C2
 bass 32: 0:11 Bb1
 
-// THE TURN: another tune, the electric piano's, in the room between its own old top and the lead's floor.
-// Each long note is held into a chord that has changed, and only then moves on
+// THE TURN
 comp 33: 0-:8 Cb3 Gb3 | 4--:2 Bb3 | 6+:5 Gb4 | 10--:2 Bb3 | 12+:10 Bb4
 comp 34: 2-:6 Db3 Gb3 | 6+:4 Ab4 | 10:2 Gb4 | 12+:10 Eb4
 comp 35: 0-:8 Ab2 Eb3 | 4--:2 Cb4 | 6+:5 Gb4 | 10--:2 Cb4 | 12+:10 Ab4
-// it sings it again with a second voice under it, and this time goes on up, by half steps at the last, to land with its chord
 comp 36: 0-:6 Db3 Ab3 | 6:5 F4 | 8--:3 Cb4 | 12+:10 Db4 F4
 comp 37: 0-:8 Cb3 Gb3 | 4--:2 Bb3 | 6+:5 Eb4 Gb4 | 10--:2 Bb3 | 12+:10 Gb4 Bb4
 comp 38: 2-:6 Db3 Bb3 | 6+:4 F4 Ab4 | 10:2 Db4 Gb4 | 12+:10 Eb4
 comp 39: 0-:6 Eb3 Bb3 | 6+:4 Db4 F4 | 8--:2 Bb3 | 10+:6 Eb4 Gb4
 comp 40: 0+:12 Eb3 Db4 G4 | 6--:2 Bb3 | 10--:2 Bb3
-// the bass moves on the beats, each time towards the next chord, and at the last climbs into the home one
 bass 33: 0:8 Cb2 | 8:4 Eb2 | 12-:4 Db2
 bass 34: 0:8 Bb1 | 8:4 Db2 | 12-:4 Bb1
 bass 35: 0:8 Ab1 | 8:4 Cb2 | 12-:4 Eb2
@@ -170,14 +163,11 @@ bass 37: 0:8 Cb2 | 8:4 Eb2 | 12-:4 Db2
 bass 38: 0:8 Bb1 | 8:4 Gb1 | 12-:4 Bb1
 bass 39: 0:8 Eb2 | 8:4 Bb1 | 12-:4 Db2
 bass 40: 0:7 Eb2 | 8:4 F1 | 12:4 G1
-// the lead comes back as the electric piano lets its chord go
 lead 40: 12-:2 Bb4 | 14-:2 Db5
 
-// HOME: the three notes with the beat again. Their Bb is now the long one of the other tune, held over the line, and the electric piano finishes that for them
+// HOME
 lead 41: 2-:2 C5 | 4+:2 Eb5 | 6:6 D5 | 12:10 Bb4
-// it only nods, once the other tune has come to rest
 lead 44: 10-:2 Eb5 | 12-:4 D5
-// the top of the home: the electric piano's climb, G to Ab, which came with its chord, taken up by the lead a moment early, as this lead is
 lead 45: 2-:2 C5 | 4:2 Eb5 | 6+:8 G5 | 14:8 Ab5
 
 lead 46: 8-:6 Eb5
@@ -189,7 +179,6 @@ comp 43: 0-:6 C3 G3 | 6+:10 G4 | 8--:6 Bb2 Eb3
 comp 44: 0:6 D3 F3 Bb3 Ab4 | 6:9 F4 | 10--:4 F3 Bb3
 comp 45: 0:7 Ab2 Eb3 C4 | 8-:6 Eb3 G3 Bb3
 comp 46: 0:7 F2 C3 Ab3 | 8-:2 Ab3 | 10:2 Bb3 | 12:4 C4
-// the beat is gone and the electric piano has the roots, as at the start; the bass comes back for the last one
 comp 47: 0:7 Ab2 Eb3 G3 | 8-:8 Eb3 G3 Bb3
 comp 48: 0-:8 Bb2 F3 D4 | 8-:8 Eb3 G3 Eb4
 
