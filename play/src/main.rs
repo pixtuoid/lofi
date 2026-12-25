@@ -26,7 +26,7 @@ struct Args {
     /// How much goes on in it
     #[arg(long, value_enum, default_value_t)]
     mood: Mood,
-    /// Play it darker and softer, as on a rainy day
+    /// Play it darker, its melody and its drums softer, as on a rainy day
     #[arg(long)]
     rain: bool,
     /// Which songs, or in what order: the number the player printed, with the
