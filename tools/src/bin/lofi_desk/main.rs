@@ -1,6 +1,9 @@
 //! A song writer's desk: drafts the file a writer fills in, checks it by the
-//! rules a song is written to, prints it on its sixteenths for a reader, and
-//! lists what it strikes for a script.
+//! rules a song is written to, prints it on its sixteenths for a reader, lists
+//! what it strikes for a script, and measures whether its B section is
+//! heard.
+
+mod b_section;
 
 use std::fs;
 use std::io::{self, Write};
@@ -11,6 +14,8 @@ use anyhow::{Context as _, anyhow, ensure};
 use clap::{Parser, Subcommand};
 use pixtuoid_lofi::audition::{self, HIPHOP, KeyNote, Style, WrittenSong};
 use pixtuoid_lofi_tools::batch;
+
+use b_section::Contrast;
 
 fn main() -> anyhow::Result<()> {
     run(&Args::parse(), &mut io::stdout().lock())
@@ -34,15 +39,14 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
         }
         Ask::Sheet { file, bars } => {
             let song = song(file)?;
-            let last = song.bars();
-            let bars = bars.clone().unwrap_or(1..=last);
-            ensure!(
-                *bars.start() >= 1 && *bars.end() <= last,
-                "the song has bars 1 to {last}"
-            );
+            let bars = bars.clone().unwrap_or(1..=song.bars());
+            within(&song, &bars)?;
             write!(out, "{}", song.sheet(bars))?;
         }
         Ask::List { file } => write!(out, "{}", lines("", &song(file)?.listing()))?,
+        Ask::BSection { file, bars } => {
+            write!(out, "{}", Contrast::of(song(file)?, bars.clone())?)?;
+        }
         Ask::Draft { seed, style, key } => {
             let draft = audition::draft(*seed, style, *key);
             write!(
@@ -55,8 +59,8 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Drafts a song's file from a seed, and checks, prints and lists songs written
-/// in files.
+/// Drafts a song's file from a seed, and checks, prints, lists and measures songs
+/// written in files.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
@@ -82,6 +86,13 @@ enum Ask {
     /// List what a song or a draft strikes, for a script: `chord BAR SIXTEENTH
     /// NAME LASTS`, `PART BAR SIXTEENTH MIDI LASTS`, `DRUM BAR SIXTEENTH`
     List { file: PathBuf },
+    #[command(about = b_section::help())]
+    BSection {
+        file: PathBuf,
+        /// The bars it lasts
+        #[arg(value_name = "FIRST-LAST", value_parser = bars)]
+        bars: RangeInclusive<usize>,
+    },
     /// Print the file a writer fills in: a seed's chords and drums, and who
     /// plays when
     Draft {
@@ -106,6 +117,16 @@ fn bars(says: &str) -> anyhow::Result<RangeInclusive<usize>> {
     let (first, last) = (first.parse()?, last.parse()?);
     ensure!(first <= last, "no bars from {first} to {last}");
     Ok(first..=last)
+}
+
+/// Refuses `bars` that `song` hasn't.
+fn within(song: &WrittenSong, bars: &RangeInclusive<usize>) -> anyhow::Result<()> {
+    let last = song.bars();
+    ensure!(
+        *bars.start() >= 1 && *bars.end() <= last,
+        "the song has bars 1 to {last}"
+    );
+    Ok(())
 }
 
 fn text(file: &Path) -> anyhow::Result<String> {
@@ -159,7 +180,7 @@ fn lines(margin: &str, what: &[impl ToString]) -> String {
 mod tests {
     use super::*;
 
-    const TEXT: &str = include_str!("../../testdata/two-bars.txt");
+    const TEXT: &str = include_str!("../../../testdata/two-bars.txt");
 
     #[test]
     fn a_song_stands_until_a_fault_is_found() {
@@ -274,6 +295,14 @@ mod tests {
         let drawn = audition::draft(7, &audition::SLEEP, None).expect("a seed draws sleep's songs");
         assert_eq!(asked(&["draft", "7", "--style", "sleep"]).0, drawn);
         assert_ne!(asked(&["draft", "7"]).0, drawn);
+    }
+
+    #[test]
+    fn a_section_of_too_few_bars_ends_the_run() {
+        let file = written("section", TEXT);
+        let (says, ends_well) = asked(&["b-section", &file, "1-2"]);
+        fs::remove_file(&file).expect("the song is removed");
+        assert!(says.is_empty() && !ends_well, "{says}");
     }
 
     #[test]

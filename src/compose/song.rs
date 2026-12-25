@@ -1331,10 +1331,7 @@ bass 4-10 = 3
             ("comp 1: 0>:9", "comp 1: 0:9"),
             ("10<+ D3", "10+ D3"),
         ]);
-        match WrittenSong::read(&text) {
-            Ok(song) => song,
-            Err(faults) => panic!("{faults:#?}"),
-        }
+        read(&text)
     }
 
     /// [`song_in`]'s song struck.

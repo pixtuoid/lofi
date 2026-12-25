@@ -225,8 +225,8 @@ pub struct Score {
     pub(super) chords: Vec<HeldChord>,
     /// The lead melody (the sparkle lane).
     pub(super) sparkle: Vec<Note>,
-    /// Its two comps, at each [`Chair`]'s index: the second is silent where the
-    /// song names one.
+    /// Its two comps, at each [`Chair`]'s index: the second is silent in every bar
+    /// the song writes no `comp2` for.
     pub(super) comps: [Comp; Chair::ALL.len()],
     pub(super) drums: Vec<Hit>,
     pub(super) bass: Vec<Note>,
@@ -236,7 +236,7 @@ pub struct Score {
     pub(super) kit: Kit,
 }
 
-/// Bars in the loop a seed deals its chords and drums over, which each song's
+/// Bars in the loop a seed deals its chords and drums over, which a draft's
 /// bars cut from: not the form's phrase.
 const GEN_LOOP_BARS: usize = 8;
 
