@@ -1,6 +1,5 @@
-// A bucket let down a well: the tune leans on a note over the line and then drops, and the chords go down with it.
-// In the middle it is hauled up. The guitar sings, hand over hand, and at first the chords climb under it, in the major.
-// Back home the electric piano has its falling figure again, and the guitar's climb stays as the answer to it.
+// A bucket let down a well: the tune leans on a note over the line and then drops, and
+// the chords go down with it. The B section begins by hauling it up.
 
 key G# minor
 tempo 76
@@ -22,7 +21,6 @@ pad 5-12 = 1
 pad 13: 0 Emaj7 E3 G#3 B3
 pad 14-16 = 2
 pad 17-28 = 1
-// the loop only ever goes down, so here the hands begin by going up, from the major it never lands on
 pad 29: 0 B D#3 F#3 B3
 pad 30: 0 C#m7 E3 G#3 B3
 pad 31: 0 D#m7 F#3 A#3 C#4
@@ -61,15 +59,18 @@ lead 25: 4-:3 B4 | 8:2 B4 | 10-:6 F#4
 lead 26: 12-:2 A#4 | 14:6 C#5
 lead 27: 4-:4 B4 | 8:2 C#5 | 10+:4 F#5 | 14:6 D#5
 lead 28: 4-:3 C#5 | 8:2 C#5 | 10:6 G#4
+// B section
 lead 36: 12-:2 C#5 | 14:6 D#5
+// home
 lead 37: 4-:3 C#5 | 8:2 C#5 | 10:6 G#4
 lead 38: 14:6 D#5
 lead 39: 4-:3 C#5 | 8:2 C#5 | 10:6 E5
 lead 40: 14:6 F#5
 lead 41: 4-:3 G#5 | 8-:2 G#5 | 10:6 D#5
-// it stops short of the root, so that the ending still has somewhere to go
+
 lead 43: 4:4 E5 | 8-:2 D#5 | 10:4 C#5 | 14-:8 B4
 
+// outro
 lead 46: 14:6 D#5
 lead 47: 4-:5 C#5 | 10-:2 C#5 | 12-:8 G#4
 lead 48: 14:6 C#5
@@ -107,9 +108,9 @@ comp 24: 0:6 D#3 | 2-:4 B3 | 6:6 D#4 | 7-:5 B3 | 12-:4 G#3
 comp 25: 0:6 E3 G#3 | 2-:5 B3 | 3-:5 D#4 | 6-:5 G#3 | 12-:4 B3 | 15-:4 C#4
 comp 26: 0:6 F#3 A#3 | 3:4 C#4 | 6+:4 F#4 | 7-:4 C#4 | 10:4 A#3
 comp 27: 0:5 E3 B3 | 2-:4 G#3 | 6-:5 B3 | 12-:4 G#3
-// the guitar leaves its figure half said and takes a breath, so that its next note is a singer's
 comp 28: 0:5 D#3 | 2-:4 B3 | 3-:5 D#4 | 14:2 D#4
 
+// B section
 comp 29: 0:8 F#4 | 8:6 D#4 | 14:2 E4
 comp 30: 0:8 G#4 | 8:7 E4
 comp 31: 0:4 D#4 | 4:4 F#4 | 8:8 A#4
@@ -117,9 +118,10 @@ comp 32: 0:6 G#4 | 6-:2 F#4 | 8:7 D#4 | 12--:3 B3
 comp 33: 0:6 F#4 | 6-:2 F#4 | 8:6 D#4 | 14:2 E4
 comp 34: 0:8 G#4 | 8:7 E4 | 12--:3 B3
 comp 35: 0:6 F#4 | 6-:2 E4 | 8:7 D#4 | 12--:3 B3
-// one soft string sounds inside the held chord, a note the next chord keeps, so that the seam isn't bare
+
 comp 36: 0>-:10 F#3 A#3 C#4 | 8-:7 G#3
 
+// home
 comp 37: 0>:7 E3 B3 D#4 | 7-:5 G#3 | 11-:3 B3 | 14-:2 C#4
 comp 38: 0:4 F#3 D#4 | 4:4 F#4 | 8:6 A#4 | 11--:4 C#4
 
@@ -128,9 +130,9 @@ comp 40: 0:3 G#3 D#4 | 2:5 B3 | 6-:4 G#3 | 7:4 D#4 | 10+:4 F#4 | 11-:4 D#4
 comp 41: 0>:7 E3 B3 G#4 | 7-:4 D#4 | 10-:4 B3 | 14-:2 C#4
 comp 42: 0-:4 F#3 D#4 | 4:4 F#4 | 8:8 A#4
 comp 43: 0-:7 E3 G#4 | 7-:5 B3 | 11-:4 G#3
-// the guitar goes over the line as bass and drums let go one by one, so that the song doesn't stop with the band
 comp 44: 0:5 D#3 | 2-:4 B3 | 6-:5 D#4 | 7-:4 B3 | 12-:4 F#3 | 15-:4 B3
 
+// outro
 comp 45: 0:14 E2 | 3-:7 B3 | 6:6 D#4 | 12-:4 C#4
 comp 46: 0:12 D#3 C#4 | 2-:6 A#3 | 6:5 F#4 | 11-:4 C#4
 comp 47: 0-:12 C#3 | 2-:4 G#3 | 3-:5 B3 | 8-:6 E4 | 15-:4 B3
@@ -164,7 +166,6 @@ bass 25: 0:14 E2
 bass 26: 0:7 D#2 | 8:7 A#1
 bass 27: 0:14 C#2
 bass 28: 0:5 G#1 | 6:5 G#1 | 12-:3 A#1
-// with the snare gone it keeps the time
 bass 29: 0:7 B1 | 8-:7 F#1
 bass 30: 0:7 C#2 | 8-:7 G#1
 bass 31: 0:7 D#2 | 8-:7 A#1
@@ -200,7 +201,6 @@ kick 5: 0 15
 kick 6-7 = 5
 kick 8: 0 6
 kick 9-28 = 5
-// the kick stays on the one when the snare goes, so that nobody hears a cut or misses a beat
 kick 29: 0
 kick 30-36 = 29
 

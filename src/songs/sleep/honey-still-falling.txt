@@ -1,7 +1,5 @@
-// Its figure falls: two quick drops ahead of the beat, then a long one that lands.
-// So the turn sets out by climbing, slowly and on the beat, out of the minor into its major, with the
-// rolling hand gone from under it. Home takes the climb along and lets it arrive on the
-// song's own note, from where it can fall once more.
+// Its figure falls: two quick drops ahead of the beat, then a long one that lands. So the
+// B section sets out by climbing, slowly and on the beat.
 
 key C# minor
 tempo 60
@@ -20,7 +18,6 @@ pad 2: 0 F#m7 C#3 A3 E4 F#4
 pad 3: 0 Amaj7 C#3 A3 E4 G#4
 pad 4 = 1
 pad 5-24 = 1
-// the pad stays when the hand goes, so that it is a door and not a cut
 pad 25: 0 E G#3 B3 E4
 pad 26: 0 Amaj7 G#3 C#4 E4 | 8 B7 F#3 B3 D#4
 pad 27: 0 G#m7 G#3 B3 D#4
@@ -50,7 +47,6 @@ kick 9: 0
 kick 10-11 = 9
 kick 12: 0 10 15
 kick 13-23 = 9
-// without its last push, since there is no kick to push into
 kick 24: 0 10
 
 kick 33-39 = 17
@@ -74,7 +70,7 @@ lead 19: 0+:4 G#5 | 4+:3 C#6 | 7-:1 B5 | 8:7 B5
 lead 20: 12+:6 B5
 lead 21: 2:1 C#6 | 3-:1 G#5 | 4+:4 F#5 | 8:3 D#5 | 11-:1 E5 | 12+:4 E5
 lead 22: 0:4 C#5 | 4-:9 A4
-// the turn
+// B section
 lead 25: 0:6 G#4 | 6-:2 A4 | 8:8 B4
 lead 26: 0:8 E5 | 8-:6 D#5
 lead 27: 0:6 D#5 | 6-:2 C#5 | 8-:8 B4
@@ -83,11 +79,12 @@ lead 29: 0:4 G#4 | 4-:4 B4 | 8:8 E5
 lead 30: 0:8 F#5 | 8-:6 E5
 lead 31: 0:8 E5 | 8-:12 C5
 lead 32: 12:6 E5
+
 // home
 lead 33: 2:1 G#5 | 3-:1 F#5 | 4+:4 D#5 | 8-:7 C#5
 lead 34: 4+:3 A5 | 7-:1 G#5 | 8+:4 G#5 | 14-:2 F#5
 lead 35: 0:6 G#5 | 6-:2 A5 | 8+:8 B5
-// no louder than the note that led up to it, since the song winds down from here
+
 lead 36: 0-:6 C#6 | 6-:2 B5 | 8-:3 G#5 | 12:7 E5
 lead 37: 4:4 D#5 | 8-:4 C#5 | 12--:8 C#5
 
@@ -115,7 +112,6 @@ comp 21: 0+:4 G#4 | 1:4 E4 | 5:3 B3 | 8:3 C#4 | 11:3 G#3 | 15:1 E4
 comp 22: 0:4 F#4 | 1:5 A3 | 6-:2 C#4 | 8:5 E4 | 13-:2 A3 | 15:3 C#4
 comp 23: 2:1 G#4 | 3-:1 F#4 | 4+:4 E4 | 8:5 C#4 | 9-:4 E3 | 14-:2 A3
 comp 24: 0+:6 C#4 | 1:5 G#3 | 6:2 B3 | 8:12 E4
-// it comes back by finishing the chord the tune has stopped on, so that the breath has a floor
 comp 28: 10-:6 F#3 | 12-:4 D#4
 
 comp 29: 4-:6 G#3 B3 | 12-:4 B3 E4
@@ -148,7 +144,6 @@ bass 21: 0:11 C#2 | 12-:4 G#1
 bass 22: 0:14 F#1
 bass 23: 0:10 A1 | 12-:4 B1
 bass 24: 0:9 C#2 | 10-:4 C#2 | 14-:2 D#2
-// with the kick and the snare gone it keeps the time
 bass 25: 0:7 E2 | 8-:7 G#1
 bass 26: 0:7 A1 | 8-:7 B1
 bass 27: 0:7 G#1 | 8-:7 G#1

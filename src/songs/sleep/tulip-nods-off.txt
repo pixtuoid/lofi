@@ -1,6 +1,5 @@
-// A flower on its stem: it waits, lifts a little, and drops its head. The tune grows out of that nod.
-// The turn is the nod at half its speed, low, from the first beat on, in a room the pad, the snare and the hat have left:
-// the head is down and stays there. They come back to it with the bass's climb, at half the beat. Home is the head up again, higher than it has been since the opening, and it remembers the slow nod once.
+// A flower on its stem: it waits, lifts a little, and drops its head. The tune grows out
+// of that nod. The B section is the nod at half its speed.
 
 key E minor
 tempo 58
@@ -23,7 +22,7 @@ pad 7: 0 Cmaj7 C3 G3 E4
 pad 8 = 5
 pad 9-15 = 1
 pad 16: 0 Em7 D3 G3 B3
-// the turn
+// B section
 pad 17: 0 Cmaj7 C3 G3 E4 | 8 C
 pad 18: 0 G
 pad 19: 0 Am7
@@ -38,7 +37,6 @@ pad 33-40 = 1
 
 hat 5: 0 4 8 12
 hat 6-15 = 5
-// the last beat before the turn is left out, so that the backbeat has let go before the new room opens
 hat 16: 0 4 8
 
 hat 20: 12
@@ -48,7 +46,6 @@ hat 23: 0 4 8 12
 hat 24 = 23
 
 hat 25-35 = 5
-// kick and snare have gone before it, and the hat goes at half its pace: it is slowing, not counting anybody in
 hat 36: 0 8
 
 snare 5: 4 12
@@ -85,7 +82,7 @@ lead 13: 4:3 F#5 | 7+:3 G5 | 10+:5 D5
 lead 14: 0-:3 D5 | 3+:3 E5 | 6:5 A4 | 12:3 A4 | 15+:3 B4
 lead 15: 2:5 G4 | 8-:3 G4 | 11+:3 A4 | 14+:6 E4
 lead 16: 4:7 E4
-// the turn
+// B section
 lead 17: 0:6 B4 | 6:6 C5 | 12-:10 G4
 lead 18: 8-:4 A4 | 12:4 B4
 lead 19: 0:10 C5 | 10-:6 A4
@@ -93,6 +90,7 @@ lead 20: 0:10 B4
 lead 21: 0:6 C5 | 6:6 D5 | 12-:10 A4
 lead 22: 8:4 B4 | 12:4 D5
 lead 23: 0:12 E5 | 12-:8 D5
+
 // home
 lead 25: 4:3 F#5 | 7+:3 G5 | 10:6 D5
 lead 26: 4:3 C5 | 8-:3 C5 | 11:3 D5 | 14:5 E5
@@ -103,6 +101,7 @@ lead 30: 4:4 C5 | 8-:7 C5
 lead 31: 0:6 B4 | 6+:6 C5 | 12:10 G4
 lead 32: 8-:4 A4 | 12:6 G4
 
+// outro
 lead 37 = 1
 lead 38: 4:4 C5 | 8-:5 C5 | 14-:6 A4
 lead 39: 4-:5 D5 | 10-:5 D5
@@ -124,7 +123,6 @@ comp 13: 0+:6 D3 B3 | 3:4 D4 | 6-:3 B3 | 8:4 G3 | 12:2 D4 | 13:4 B3
 comp 14: 2:3 C4 | 4-:3 G3 | 7:1 B3 | 8:4 C4 | 12:2 G3 | 14:2 E3
 comp 15: 0:7 E3 | 1-:5 G3 | 4:4 B3 | 8:4 G3 | 10:3 B3 | 12:5 E3
 comp 16: 0-:6 G3 | 3:3 B3 | 8:4 G3 | 12:2 B3 | 14-:4 D4
-// it keeps the time; a stroke left out now and then is a hand that is nodding off itself
 comp 17: 2:3 G3 | 4:4 D4 | 6-:4 E3 | 10:3 G3 | 12:4 D4 | 14:2 E3
 comp 18: 0:4 G3 | 4:4 D4 | 6-:4 B3 | 10:3 G3 | 12:4 D4 | 14:2 B3
 comp 19: 2:3 G3 | 4:4 D4 | 6-:6 E3 | 12:4 D4 | 14:2 E3
@@ -132,7 +130,6 @@ comp 20: 0:4 G3 | 4:4 D4 | 6-:4 B3 | 10:3 G3 | 12:4 D4 | 14:3 E4
 comp 21: 2:3 A3 | 4:5 E4 | 8:4 G3 | 12:4 E4 | 14:2 A3
 comp 22: 0:4 G3 | 4:4 D4 | 6-:4 B3 | 10:3 G3 | 12:4 D4 | 14:2 B3
 comp 23: 2:3 G3 | 4:4 E4 | 6-:4 B3 | 10:3 G3 | 12:4 E4
-// it slows and stands still, so that home has a breath before it
 comp 24: 0:4 A3 | 4:4 D4 | 8:7 F#3 A3
 
 comp 25: 0+:4 E3 G3 | 4-:3 D4 | 7:3 E4 | 10:4 B3 | 14-:3 G3

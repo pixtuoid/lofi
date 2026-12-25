@@ -1,4 +1,5 @@
-// a tune that swings round D and waits a little longer each time; then the eyes stay shut: the beat lets go to half, and it stops swinging and walks
+// A tune that goes round D; in the B section the eyes stay shut: the beat lets go to
+// half, and the tune walks.
 
 key D minor
 tempo 70
@@ -57,7 +58,6 @@ kick 32 = 10
 kick 33-47 = 9
 kick 48: 0
 
-// the figure
 lead 4: 14:5 D5
 lead 5: 3+:2 F5 | 5:2 F5 | 8-:3 C5 | 11+:3 E5 | 14:4 E5
 lead 6: 3-:5 E5 | 9:5 D5
@@ -72,7 +72,7 @@ lead 16: 14+:5 D5
 lead 17: 3:3 A4 | 6-:3 A4 | 9+:2 F5 | 11+:3 C5 | 14:4 C5
 lead 18: 3-:5 C5 | 9:5 D5
 lead 19 = 7
-// the turn
+// B section
 lead 25: 0:12 Bb4 | 12-:4 C5
 lead 26: 0:9 D5 | 10-:5 Bb4
 lead 27: 0:9 C5 | 10-:10 A4
@@ -80,6 +80,7 @@ lead 29: 0:12 Bb4 | 12:4 C5
 lead 30: 0:9 E5 | 10-:5 C5
 lead 31: 0:9 D5 | 10-:5 Bb4
 lead 32: 0-:8 C5 | 14+:5 D5
+
 // home
 lead 33 = 5
 lead 34 = 6
@@ -94,6 +95,7 @@ lead 43 = 15
 lead 46: 13+:6 D5
 lead 47: 3:2 F5 | 5-:2 F5 | 10+:4 C5 | 15:5 C5
 lead 48: 6-:5 C5 | 12-:7 D5
+// outro
 lead 51: 0--:20 D5
 
 comp 1: 0:9 D3 | 1:7 A3 | 3:5 C4 | 8:3 F3 | 9:4 A3 | 11+:3 E4 | 14+:4 E4
@@ -120,9 +122,7 @@ comp 21: 0-:3 A3 | 1-:2 C4 | 3+:2 F4 | 5:2 F4 | 8:3 C4 | 10-:3 A3 | 11+:3 E4 | 1
 comp 22: 0-:4 F3 | 2-:4 C4 | 3:5 E4 | 7-:4 A3 | 9+:6 D4 | 12-:3 F3 | 14:3 C4
 comp 23: 0:7 F3 D4 | 1:5 A3 | 6+:4 C4 | 10-:3 A3 | 11+:4 C4 | 14-:4 A3
 
-// the hands begin to rock while the beat is still there, so that something goes over the line
 comp 24: 0:4 A3 | 2:5 D4 | 6-:3 A3 | 10:5 D4 | 14-:2 A3
-// it keeps the time the hat has let go
 comp 25: 0:3 G3 | 2:5 D4 | 6-:3 Bb3 | 8-:3 G3 | 10-:5 D4 | 14-:3 Bb3
 comp 26: 0:3 G3 | 2:5 D4 | 8-:4 Bb3 | 12-:4 D4
 comp 27: 0:3 A3 | 2:5 E4 | 6-:3 C4 | 8-:3 A3 | 10-:5 E4 | 14-:3 C4

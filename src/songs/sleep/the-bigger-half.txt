@@ -1,8 +1,6 @@
-// The idea: a step up, a long fall, and the note it lands on is broken in uneven pieces, a big
-// one, a small one, a big one, until the chord under it has moved and it is at home. How far it
-// falls is what changes, and near the end it lands whole.
-// The turn is the other way about: a bass that cuts the bar in equal halves, and a tune that keeps to
-// the beat and breaks no note. Home, the figure has learnt to climb.
+// A step up, a long fall, and the note it lands on is broken in uneven pieces. The B
+// section is the other way about: a bass that cuts the bar in equal halves, and a tune
+// that breaks no note.
 
 key Eb major
 tempo 56
@@ -24,7 +22,7 @@ pad 13: 0 Ebmaj7 G3 Bb3 D4 G4
 pad 14: 0 Cm7 G3 C4 Eb4 G4
 pad 15-16 = 13
 pad 17-20 = 1
-// the turn
+// B section
 pad 21: 0 Fm7 Ab3 C4 Eb4
 pad 22: 0 Gm7 G3 Bb3 D4
 pad 23: 0 Abmaj7 G3 C4 Eb4
@@ -47,12 +45,10 @@ hat 5: 0 4 8 12
 hat 6-22 = 5
 hat 23: 4 12
 hat 24-26 = 23
-// for the ending the hat goes first, as it was the one to stay for the turn
 hat 27-35 = 5
 
 snare 5: 4 12
 snare 6-19 = 5
-// the last backbeat is left to the lead, who comes in on it
 snare 20: 4
 
 snare 29-36 = 5
@@ -73,8 +69,8 @@ lead 15: 2+:4 G5 | 7-:1 F5 | 8:4 F5 | 12-:5 D5
 lead 16: 2:1 C5 | 3:8 C5
 lead 17: 0:2 F5 | 2-:1 G5 | 3+:7 G4 | 10-:4 G4
 lead 18: 1-:1 G4 | 2:9 G4
-// the turn
 lead 20: 12-:4 G4
+// B section
 lead 21: 0:8 Ab4 | 8-:4 Bb4 | 12:4 C5
 lead 22: 0-:10 Bb4
 lead 23: 0:8 C5 | 8-:4 D5 | 12:4 Eb5
@@ -83,6 +79,7 @@ lead 25: 0:8 Eb5 | 8-:4 F5 | 12:12 G5
 lead 26: 8-:4 F5 | 12-:4 D5
 lead 27: 0:8 Eb5 | 8-:4 D5 | 12-:4 C5
 lead 28: 0-:9 Ab4
+
 // home
 lead 29: 0:2 F5 | 2-:1 G5 | 3+:7 C5 | 10-:1 C5 | 11+:8 C5
 lead 30: 6-:1 Eb5 | 7:2 Eb5 | 9:1 F5 | 10+:7 G5
@@ -93,6 +90,7 @@ lead 33: 0+:2 F5 | 2-:1 G5 | 3+:12 C5
 lead 34: 6:1 Eb5 | 7-:2 Eb5 | 9:1 F5 | 10:7 Bb4
 lead 35: 1:1 Bb4 | 2:6 Bb4 | 8-:2 Ab4 | 10-:8 G4
 
+// outro
 lead 37: 0:2 F5 | 2-:1 G5 | 3+:7 C5 | 10-:5 C5
 lead 38: 1-:11 C5
 

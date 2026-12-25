@@ -1,6 +1,5 @@
-// A curtain lifts before the bar, hangs over its first beat and falls back.
-// The turn is the room behind it: the drums have gone, somebody walks about in it on the beat, low down
-// and in E, then the floor sinks a semitone at a time until it is home's.
+// A curtain lifts before the bar, hangs over its first beat and falls back. The B section
+// is the room behind it, where somebody walks about on the beat.
 
 key C# minor
 tempo 68
@@ -22,7 +21,6 @@ pad 5: 0 C#m7 C#3 E3 G#3 B3
 pad 6 = 2
 pad 7-8 = 5
 pad 9-24 = 1
-// The room.
 pad 25: 0 Emaj7 E3 G#3 B3 D#4
 pad 26: 0 G#m7 D#3 G#3 B3 D#4
 pad 27: 0 A E3 A3 C#4
@@ -35,8 +33,6 @@ pad 32: 0 C#7 C#3 E#3 B3 C#4
 pad 33-44 = 1
 
 hat 5: 2 6 10 14
-// Before the turn it is the snare that stays away, before the ending the hat, so that the two doors
-// don't sound alike.
 hat 6-24 = 5
 hat 32: 10 14
 hat 33-35 = 5
@@ -52,7 +48,6 @@ kick 24: 0
 kick 33-35 = 5
 kick 36: 0 6
 
-// The figure.
 lead 1: 13-:2 D#5 | 15+:5 F#5
 lead 2: 4-:2 F#5 | 7+:3 G#5 | 10:7 D#5
 lead 3: 6-:2 A5 | 8+:4 A5 | 12:2 G#5 | 14-:2 F#5
@@ -76,7 +71,7 @@ lead 22: 4-:2 G#5 | 7:3 F#5 | 10-:8 C#5
 lead 23: 13-:2 D#5 | 15:5 F#5
 lead 24: 4-:4 F#5
 
-// The turn's tune keeps walking, so that it is the clock as well.
+// B section
 lead 25: 0:5 B4 | 6-:2 A4 | 8:4 G#4 | 12:3 B4
 lead 26: 0:7 F#4 | 8:4 G#4 | 12:4 B4
 lead 27: 0:6 C#5 | 6-:2 B4 | 8:4 A4 | 12-:3 C#5
@@ -86,13 +81,13 @@ lead 30: 0:8 D#5 | 8:4 C#5 | 12-:3 B4
 lead 31: 0:6 D5 | 6-:2 C#5 | 8-:7 A4
 lead 32: 0:6 G#4 | 6-:2 B4 | 8:16 C#5
 
-// Home.
+// home
 lead 33: 13-:2 D#5 | 15+:5 F#5
 lead 34: 4-:2 F#5 | 7:3 G#5 | 10+:8 B5
 lead 35: 6-:2 C#6 | 8+:5 C#6 | 14-:2 A5
 lead 36: 0+:6 F#5 | 6-:2 E5 | 8-:7 D#5
 
-// Struck softer each time it comes, since the curtain is further off.
+// outro
 lead 37: 13-:2 D#5 | 15:5 F#5
 lead 38: 4-:3 F#5 | 7:3 E5 | 10-:8 C#5
 lead 39: 6-:2 G#4 | 8:3 G#4 | 11:5 B4
@@ -102,7 +97,6 @@ lead 40: 0:6 C#5 | 6-:2 B4 | 8-:7 G#4
 lead 41: 13-:2 D#5 | 15-:7 F#5
 lead 42: 6-:4 F#5 | 12-:18 D#5
 
-// The comp's figure.
 comp 1: 0:10 F#2 | 3-:5 A3 | 4+:3 E4 | 7:4 E4 | 12-:2 A3 | 15:14 A2
 comp 2: 4:5 G#3 | 5-:3 C#4 | 8+:3 C#4 | 11-:4 B3 | 14-:2 G#3
 comp 3: 0:10 B2 | 3-:5 F#3 | 4+:3 D#4 | 7:4 D#4 | 10-:4 A3 | 13-:3 F#3
@@ -127,7 +121,6 @@ comp 21: 0+:7 E3 G#3 B3 | 8:5 E4 | 9+:2 G#4 | 11:3 G#4
 comp 22: 2:6 E3 | 3-:5 G#3 | 4:3 E4 | 7:3 E4 | 10-:4 B3 | 14-:2 G#3
 comp 23: 0:6 G#3 | 4:4 B3 | 5+:2 D#4 | 7:4 D#4 | 10-:3 B3 | 15:6 E3
 comp 24: 4-:3 G#3 | 7+:3 G#4 | 10:11 B3
-// It comes back under the phrase's last note, so that the note isn't taken for the end.
 comp 28: 12-:4 B2
 
 comp 29: 0:12 E3 | 4-:6 B3 | 10-:5 G#3
@@ -167,7 +160,6 @@ bass 21: 0+:7 C#2 | 8-:5 C#2 | 14-:2 B1
 bass 22: 0+:14 A1
 bass 23: 0+:7 C#2 | 8-:5 G#1
 bass 24: 0+:5 A1 | 6-:10 A1
-// On the chord's fifth and not its root, so that the close leans on into the next bar.
 bass 28: 8-:8 B1
 
 bass 29: 0:14 E2

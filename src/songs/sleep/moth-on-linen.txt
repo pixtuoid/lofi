@@ -18,7 +18,7 @@ pad 2: 0 Abm7 Eb3 Gb3 Ab3 B3
 pad 3-17 = 1
 pad 18: 0 Abm7 Eb3 Gb3 B3 Eb4
 pad 19-20 = 17
-// the turn
+// B section
 pad 21: 0 Db F3 Ab3 Db4
 pad 22 = 21
 pad 23: 0 Gbmaj7 Gb3 Bb3 Db4
@@ -54,7 +54,6 @@ kick 13-20 = 9
 kick 21: 0
 kick 29-32 = 9
 
-// the figure
 lead 1: 0:9 F5 | 10-:2 Db5 | 12:10 Gb4
 lead 3: 8-:2 Eb5 | 10:5 Eb5
 lead 4: 0:5 B4 | 6-:5 Gb4
@@ -73,7 +72,7 @@ lead 18: 0+:5 B4 | 6-:6 B4 | 14-:2 F5
 lead 19: 0+:5 Db5 | 6-:6 Db5
 lead 20: 0:9 B4
 
-// the walk
+// B section
 lead 21: 0:6 F4 | 6-:2 Gb4 | 8:4 Ab4 | 12:12 Db5
 lead 23: 0:6 Gb4 | 6-:2 Ab4 | 8:4 Bb4 | 12:8 Eb5
 lead 24: 4-:8 Db5
@@ -87,6 +86,7 @@ lead 30: 6-:2 Ab4 | 8:4 Bb4 | 12:4 Eb5
 lead 31: 0+:9 Gb5 | 10-:2 Eb5 | 12:4 Db5
 lead 32: 0:7 B4 | 8-:7 Ab4
 
+// outro
 lead 33: 0:9 F5 | 10-:2 Db5 | 12-:10 Gb4
 lead 35: 8-:4 Bb4 | 12:4 Eb5
 
@@ -117,13 +117,11 @@ comp 18: 3-:1 Eb4 | 4+:6 Gb4 | 11-:1 Eb4 | 12:3 B3
 comp 19: 3-:1 Gb3 | 4:6 Bb3 | 11-:1 Db4 | 12:4 F4
 comp 20: 0:6 Gb3 Eb4 | 7-:1 B3 | 8:3 Gb3 | 11-:1 B3 | 12:4 Eb4
 
-// it keeps the time while the snare is out
 comp 21: 2-:4 Ab3 | 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
 comp 22: 2-:4 Ab3 | 4:5 Eb4 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
 comp 23: 2-:4 Bb3 | 4:3 Db4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:4 Db4
 comp 24: 2-:4 Bb3 | 4:3 F4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:3 Db4 | 14-:2 Bb3
 comp 25: 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
-// it rocks on, so that only the lead draws breath
 comp 26: 2-:4 Ab3 | 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:3 F4 | 14-:2 Db4
 comp 27: 2-:4 Bb3 | 4:3 Eb4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:3 Eb4 | 14-:2 Bb3
 comp 28: 2-:4 Ab3 | 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:4 Eb4

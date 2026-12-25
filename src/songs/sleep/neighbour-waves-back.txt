@@ -1,6 +1,5 @@
-// A wave is three strokes on one note, and what it says comes over the line.
-// The turn is that wave at half its speed, from the bar's 1 and along a stair instead of on the spot,
-// in a room where the song's F# is an F. The song comes home knowing how to climb.
+// A wave is three strokes on one note, and what it says comes over the line. The B
+// section is that wave at half its speed, along a stair instead of on the spot.
 
 key E minor
 tempo 71
@@ -20,7 +19,7 @@ pad 2: 0 Em7 G3 B3 D4
 pad 3: 0 Cmaj7 G3 B3 E4
 pad 4 = 2
 pad 5-28 = 1
-// the turn
+// B section
 pad 29: 0 Fmaj7 A3 C4 E4
 pad 30 = 29
 pad 31: 0 Am7 G3 C4 E4
@@ -34,7 +33,6 @@ pad 52: 0 Em7 G3 B3 E4
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-27 = 9
-// the hat stays, so that a held note never dies away over the kick alone
 hat 28: 0 2 4 6 8 12
 hat 29: 0 4 8 12
 hat 30: 4 12
@@ -55,7 +53,6 @@ kick 10: 0 6
 kick 11 = 9
 kick 12: 0
 kick 13-28 = 9
-// it keeps the time while the snare is out
 kick 29: 0 8
 kick 30-36 = 29
 
@@ -83,7 +80,7 @@ lead 24: 0:11 E5
 lead 25: 0:3 B4 | 3:2 C5 | 6-:1 A4 | 7:3 A4 | 10:5 A4
 lead 26: 0:3 D5 | 3+:3 E5 | 6-:1 B4 | 7:3 B4 | 10:5 B4
 lead 28 = 10
-// the turn
+// B section
 lead 29: 0:8 A4 | 8-:2 C5 | 10:6 E5
 lead 30: 0-:4 D5 | 4:10 C5
 lead 31: 0:8 G4 | 8-:2 A4 | 10:6 C5
@@ -92,6 +89,7 @@ lead 33: 0:8 A4 | 8-:2 C5 | 10:16 E5
 lead 35: 0:8 F5 | 8-:2 E5 | 10-:6 D5
 lead 36: 0-:8 A4 | 8:12 B4
 
+// home
 lead 37 = 1
 lead 38: 2:2 C5 | 4-:6 B4
 lead 39: 6:2 B4 | 8+:6 E5 | 14-:1 D5 | 15:3 D5
@@ -101,6 +99,7 @@ lead 42: 2:2 D5 | 4-:7 B4
 
 lead 45-46 = 9
 lead 47: 10:4 A4 | 14-:1 A4 | 15:7 A4
+// outro
 lead 49 = 9
 lead 50: 2-:2 G4 | 4:12 E4
 
@@ -140,7 +139,6 @@ comp 33: 0:12 F3 | 2-:10 C4 | 6:9 A3
 comp 34: 4:6 A3 | 10-:2 C4 | 12:4 E4
 
 comp 35: 0:11 C4 | 2-:9 F3 | 6:8 A3 | 12-:4 D4
-// it stops before the bar does, to leave the held note its room
 comp 36: 0:12 D3 | 2-:9 G3 | 6:5 D4
 
 comp 37: 0:6 C3 E4 | 1-:5 G3 | 3:4 B3 | 8:7 F#3 | 10-:4 D4 | 14-:1 D4 | 15-:3 D4

@@ -1,5 +1,5 @@
-// One F# is landed on over every chord of the loop. In the middle E7 goes to A, where it has pointed all along,
-// and the F# gives way to F; the phrase sung there comes home with its F# again.
+// One F# is landed on over every chord of the loop. In the B section E7 goes to A, where
+// it has pointed all along, and the F# gives way to F.
 
 key F# minor
 tempo 62
@@ -43,7 +43,6 @@ snare 33-35 = 5
 snare 36: 4
 kick 5: 0 10
 kick 6-24 = 5
-// It keeps the time while the snare is out.
 kick 25: 0 8
 kick 26-32 = 25
 
@@ -63,7 +62,7 @@ lead 19: 2:8 E5
 lead 21: 0+:3 F#5 | 3:3 E5 | 6:5 C#5 | 12-:3 C#5 | 15:3 D5
 lead 22: 2:2 F#5 | 4+:5 A5 | 10-:2 A5 | 12+:6 B5
 lead 23: 2-:2 A5 | 4:8 F#5
-// The other room.
+// B section
 lead 25: 0:6 C#5 | 6:2 B4 | 8:4 A4 | 12-:4 E4
 lead 26: 0:6 F4 | 6:7 A4
 lead 27: 0:6 E5 | 6-:2 D5 | 8:4 C#5 | 12:4 A4
@@ -72,14 +71,16 @@ lead 29: 0:6 C#5 | 6:2 B4 | 8:4 A4 | 12:4 E5
 lead 30: 0:6 F5 | 6:2 A5 | 8:8 B5
 lead 31: 0:11 A5 | 12-:4 A5
 lead 32: 0:8 G#5 | 14-:1 G#5 | 15-:1 A5
-// Home.
+
+// home
 lead 33: 0:3 C#6 | 3:3 B5 | 6:2 G#5 | 8+:6 F#5
 
 lead 34: 10-:1 A5 | 11:1 B5 | 12+:3 D6 | 15:3 C#6
 lead 35: 2:2 G#5 | 4+:9 F#5
 lead 36: 0:6 C#5 | 6:2 B4 | 8:4 G#4 | 12-:4 E4
+// outro
 lead 37: 0:6 F#4 | 6-:6 A4
-// Late enough to let the phrase before it come to rest.
+
 lead 40: 10-:1 G#5 | 11-:1 A5 | 12:3 C#6 | 15:3 B5
 lead 41: 2-:2 G#5 | 4:12 F#5
 
@@ -113,7 +114,6 @@ comp 33: 0+:9 F#3 A3 | 1:6 C#4 | 4:4 E4 | 7+:4 G#4 | 10:4 E4 | 11:3 C#4 | 13-:3 
 
 comp 34: 0:9 F#3 | 2-:4 B3 | 4:4 D4 | 5-:3 B3 | 8+:4 F#4 | 11:3 D4 | 14-:2 B3
 comp 35: 0:9 D3 | 3:4 A3 | 4:4 E4 | 8+:4 F#4 | 9-:3 A3 | 11:4 F#3
-// Kept low, to leave the lead's low phrase its room.
 comp 36: 0+:9 E3 | 3:5 B3 | 7:5 D4 | 10:3 B3 | 13-:3 G#3
 comp 37: 0:12 F#2 | 1:9 C#3 | 4:6 A3 | 7+:5 E4 | 10:4 C#4 | 13-:3 A3
 
@@ -143,11 +143,10 @@ bass 20: 0:9 E2 | 10-:4 B1 | 14-:2 E1
 bass 21: 0:15 F#1
 bass 22: 0:14 B1
 bass 23: 0:15 D2
-// No step towards the next root, since it won't be there to play it.
 bass 24: 0:15 E2
-// The first A goes without its root, which would sound like an ending there.
-bass 26: 0-:15 D2
+// No bass under the first A, or it would sound like an ending there.
 
+bass 26: 0-:15 D2
 bass 27: 0-:15 A1
 bass 28: 0-:15 D2
 bass 29: 0:8 A1 | 8-:7 C#2

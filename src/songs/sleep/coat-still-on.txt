@@ -29,19 +29,17 @@ pad 27: 0 Ebmaj7
 pad 28: 0 Ebmaj7
 pad 29: 0 Fm7
 pad 30: 0 Fm7
-// back under the last long note, for the good night to stand on
+
 pad 31: 0 Gm7 D3 G3 Bb3
 pad 32 = 31
 
 pad 33-35 = 1
-// The hand moves down, out of the way of the other tune.
 pad 36: 0 Abmaj7 C3 Eb3 Ab3
 
 pad 37-44 = 5
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-24 = 9
-// The beat thins out, so that it isn't cut off.
 hat 25: 0 4 8 12
 hat 26: 0 8
 
@@ -64,7 +62,6 @@ kick 25: 0
 kick 33-39 = 9
 kick 40: 0 8
 
-// The figure.
 lead 2: 10-:2 F5 | 12:6 C5
 lead 3: 2-:9 Bb4
 lead 6: 10-:2 F5 | 12:6 C5
@@ -81,16 +78,16 @@ lead 21: 2-:2 Eb5 | 4:5 Eb5 | 10-:3 C5 | 14:2 F5
 lead 22: 0+:5 F5 | 6-:3 C5 | 10:2 F5 | 12+:5 F5
 lead 23: 2+:3 G5 | 6:2 G5 | 8+:10 G5
 lead 24: 6:2 F5 | 8:8 C5
-// The other tune.
+// B section
 lead 25: 0:4 C4 | 4-:4 D4 | 8:11 G4
 lead 26: 4-:7 F4 | 12-:4 D4
 lead 27: 0:18 Eb4
-// A step higher, so that it ends on F, the good night's first note.
+
 lead 29: 0-:4 D4 | 4:4 Eb4 | 8:11 Ab4
 lead 30: 4-:7 G4 | 12-:4 Eb4
 lead 31: 0:12 F4
-// Home.
 lead 32: 10-:2 F5 | 12:6 C5
+// home
 lead 33: 2:9 Bb4
 lead 34: 2-:2 Eb5 | 4:5 Eb5 | 10-:3 F5 | 14:3 F5
 lead 35: 2:10 G5
@@ -98,6 +95,7 @@ lead 35: 2:10 G5
 lead 37: 2-:2 Ab4 | 4:5 C5 | 10-:2 C5 | 12-:7 Ab4
 lead 38: 8-:4 F5 | 12:6 C5
 lead 39: 2-:10 Bb4
+// outro
 lead 42: 8-:4 F5 | 12:6 C5
 lead 43: 2-:6 Bb4 | 10--:2 Bb4 | 12-:5 Bb4
 lead 44: 2:14 C5
@@ -130,7 +128,6 @@ comp 24: 0:4 F4 | 1--:4 D4 | 4-:3 Bb3 | 7--:3 D4 | 10--:3 G3 | 12-:3 D4 | 14--:2
 comp 25: 0:4 Eb3 | 2--:2 Ab3 | 4-:4 Eb3 | 6-:2 Ab3 | 8-:4 Eb3 | 10-:2 C4 | 12--:4 Ab3 | 14-:2 C4
 comp 26: 0:4 F3 | 2-:2 Bb3 | 4--:4 F3 | 6-:2 Bb3 | 8-:4 F3 | 10--:3 Ab3 | 14--:2 Ab3
 comp 27: 0:4 G3 | 2--:2 Bb3 | 4-:4 G3 | 6-:2 Bb3 | 8-:4 Eb3 | 10-:2 Bb3 | 12--:4 G3 | 14-:2 Bb3
-// Left hanging, so that the tune doesn't close here.
 comp 28: 0-:4 Eb3 | 2-:2 Bb3 | 4-:4 G3 | 6:2 Bb3 | 8:2 C4 | 10:5 F4 | 12--:4 G3 | 14--:2 Bb3
 
 comp 29: 0:4 F3 | 2--:2 Ab3 | 4-:4 F3 | 6-:2 Ab3 | 8-:4 Eb3 | 10-:2 C4 | 12--:4 Ab3 | 14-:2 C4
@@ -169,7 +166,6 @@ bass 21: 0:7 F1 | 8-:7 C2
 bass 22: 0:9 F1 | 10-:3 F1 | 13:3 Ab1
 bass 23: 0+:14 G1
 bass 24: 0:7 G1 | 8-:8 G1
-// Long notes, since the comp has the time.
 bass 25: 0:15 Ab1
 bass 26: 0:15 Bb1
 bass 27: 0:15 Eb2

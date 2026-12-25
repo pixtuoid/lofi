@@ -1,6 +1,5 @@
-// The lead: a short step up onto a long note, a drop to A, two taps, and it reaches the long note again,
-// then again from C. The third reach is the one that changes: where it lies down, or how high it gets.
-// The turn is the other way about: the long note comes first.
+// The lead reaches up to a long note, again and again. The B section is the other way
+// about: the long note comes first.
 
 key F major
 tempo 72
@@ -19,7 +18,7 @@ pad 2: 0 Am7 G3 A3 C4 E4
 pad 3: 0 Bbmaj7 F3 A3 D4 F4
 pad 4 = 1
 pad 5-20 = 1
-// the turn
+// B section
 pad 21: 0 Dm7 D3 F3 A3 C4
 pad 22 = 21
 pad 23: 0 Gm7 D3 F3 G3 Bb3
@@ -70,7 +69,7 @@ lead 17: 0+:7 E5 | 8-:2 A4 | 10:1 D5 | 11:4 D5 | 15+:5 E5
 lead 18 = 2
 lead 19: 2-:2 A4 | 4:4 D5 | 8-:4 D5 | 12:8 C5
 
-// the turn
+// B section
 lead 21: 0:8 D5 | 8-:2 C5 | 10-:2 Bb4 | 12:4 A4
 lead 22: 0:8 F4 | 8-:2 G4 | 10:6 A4
 lead 23: 0:8 Bb4 | 8-:2 A4 | 10-:2 G4 | 12:4 F4
@@ -86,6 +85,7 @@ lead 30: 4-:2 C5 | 6:2 D5 | 8+:8 E5
 lead 31: 0:2 F5 | 2+:6 G5 | 8:8 D5
 lead 32: 0-:2 C5 | 2-:2 Bb4 | 4:7 A4
 
+// outro
 lead 33: 0-:2 D5 | 2:6 E5 | 8-:2 A4 | 10:1 D5 | 11:4 D5 | 15:5 E5
 lead 34 = 2
 lead 35 = 7
@@ -129,7 +129,6 @@ comp 28: 0-:4 G3 | 3-:3 Bb3 | 5:5 E4 | 9-:3 C4 | 11-:3 G3 | 13-:3 Bb3
 comp 29: 0:3 F3 A3 C4 E4 | 3-:3 A3 | 5-:3 C4 | 7+:4 E4 | 10-:3 A3 | 12:3 C4 | 15-:1 A3
 comp 30: 0:4 G3 C4 | 3+:4 E4 | 5-:3 C4 | 8-:3 G3 | 11-:3 C4 | 14-:2 E4
 comp 31: 0:4 F3 A3 | 3-:4 D4 | 5-:2 A3 | 7-:3 F3 | 10-:2 A3 | 12:4 D4
-// this climbs to the line, so that it isn't the end yet
 comp 32: 0:5 F3 A3 | 3-:2 C4 | 5:5 E4 | 9-:2 C4 | 10-:2 G3 | 12:2 C4 | 14-:2 D4
 
 comp 33: 0:3 A3 C4 | 3-:3 F3 | 5-:3 C4 | 6+:4 E4 | 9-:3 C4 | 12-:3 A3
