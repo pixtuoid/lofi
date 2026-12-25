@@ -509,7 +509,7 @@ const WHOLE_REST_P: f32 = 57.0 / 105.0;
 const DIP_P: f32 = 0.2;
 
 /// Where the lead enters.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum LeadEntry {
     /// With the intro.
     Intro,
@@ -519,6 +519,7 @@ pub(crate) enum LeadEntry {
 
 /// The chances a seed draws a song's form by that are its style's own; the rest
 /// of the grammar is every style's.
+#[derive(Debug)]
 pub(crate) struct FormChances {
     /// The body's phrases, each count with its weight.
     pub(crate) phrases: &'static [(usize, u32)],

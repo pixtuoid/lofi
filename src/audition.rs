@@ -16,9 +16,7 @@ pub use crate::compose::song::{Fault, KeyNote, WrittenSong, key_note};
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::{ROOM_LUFS, TIER_INTENSITIES};
 pub use crate::stream::plate::wet as plate_wet;
-pub use crate::stream::schedule::{
-    Run, bar_frames, song_form, song_name, song_score, written_songs,
-};
+pub use crate::stream::schedule::{Pick, Queue, Run, written_songs};
 pub use crate::synth::samples_at;
 
 /// Each style's name, the tools' `--style` vocabulary, paired with a daylight
@@ -49,13 +47,13 @@ pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<St
     crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
 }
 
-/// A performance of `run`, from its first song.
-pub fn performance(run: impl Into<Run>, controls: Controls) -> Performance {
-    Performance::from_song(run, 0, controls)
+/// A performance of the songs `queue` gives.
+pub fn performance(queue: impl Into<Queue>, controls: Controls) -> Performance {
+    Performance::of(queue, controls)
 }
 
-/// Song `k` of `run`, from its first bar to the next song's, played from
-/// `controls` with no earlier song ringing into it, each of `calls` made to
+/// The next song `queue` gives, from its first bar to the next song's, played
+/// from `controls` with no earlier song ringing into it, each of `calls` made to
 /// [`Performance::set_controls`] once its frame of the song has played.
 ///
 /// # Panics
@@ -63,12 +61,11 @@ pub fn performance(run: impl Into<Run>, controls: Controls) -> Performance {
 /// If `calls` aren't in order, or one falls at or past the song's end, which
 /// would render a frame twice or another song's.
 pub fn song(
-    run: impl Into<Run>,
-    k: u64,
+    queue: impl Into<Queue>,
     controls: Controls,
     calls: &[(usize, Controls)],
 ) -> Vec<Frame> {
-    let run = run.into();
+    let queue = queue.into();
     assert!(calls.is_sorted_by_key(|&(at, _)| at), "calls out of order");
     // a call before the first render picks the song, as `set_controls` says
     let first = calls.iter().take_while(|&&(at, _)| at == 0).count();
@@ -76,12 +73,12 @@ pub fn song(
         calls[..first].last().map_or(controls, |&(_, c)| c),
         &calls[first..],
     );
-    let len = song_len(run.clone(), k, controls);
+    let len = queue.clone().next(controls).frames();
     assert!(
         calls.iter().all(|&(at, _)| at < len),
         "a call at or past the song's {len} frames"
     );
-    let mut performance = Performance::from_song(run, k, controls);
+    let mut performance = Performance::of(queue, controls);
     let mut played = Vec::new();
     for &(at, controls) in calls {
         let mut frames = vec![Frame::default(); at - played.len()];
@@ -91,12 +88,6 @@ pub fn song(
     }
     played.extend(performance.finish_song());
     played
-}
-
-/// How many frames song `k` of `run` lasts under `controls`: where the next
-/// song's first bar falls, without rendering a frame.
-pub fn song_len(run: impl Into<Run>, k: u64, controls: Controls) -> usize {
-    crate::stream::schedule::song_len(run, k, controls, SAMPLE_RATE)
 }
 
 /// A performance's mix as the sum it is, on the fold a spectrum reads:
@@ -206,7 +197,7 @@ fn read_each<T: Send>(runs: &[Run], read: impl Fn(&Run) -> T + Sync) -> Vec<T> {
 /// The gated loudness of `run`'s first song under `controls`, in LUFS: whole,
 /// since an opening is as quiet as its writer left it.
 fn song_lufs(run: &Run, controls: Controls) -> f64 {
-    frames_lufs(&song(run.clone(), 0, controls, &[]))
+    frames_lufs(&song(run.clone(), controls, &[]))
 }
 
 /// How loud the median song of the style `controls` play is under them, in
@@ -234,9 +225,9 @@ pub fn returns_under() -> Vec<(Lane, f64)> {
             .with_intensity(TIER_INTENSITIES[0]);
         let songs = read_each(&library(controls), |run| {
             // over the song's second phrase, the first its own tails ring into
-            let score = song_score(run.clone(), 0, controls);
-            let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
-            wet_lanes(run, controls, 2 * phrase)
+            let song = Queue::from(run.clone()).next(controls);
+            let phrase = samples_at(song.score().phrase_secs(), SAMPLE_RATE);
+            wet_lanes(&song, 2 * phrase)
                 .into_iter()
                 .map(|WetLane { dry, returned, .. }| {
                     mono_lufs(&dry[phrase..]) - mono_lufs(&returned[phrase..])
@@ -288,6 +279,7 @@ mod tests {
     use crate::compose::song::tests::{SONG, read};
     use crate::dsp::bandpass;
     use crate::stream::plate;
+    use crate::stream::schedule::first;
     use crate::synth::AUDIBLE_STEP_DB;
 
     /// A writer hears the song they write to by its seed.
@@ -297,7 +289,8 @@ mod tests {
         for seed in 0..8 {
             let draft = draft(seed, controls, None).expect("a composed style's seeds draw");
             let song = WrittenSong::read(&draft).expect("a draft reads");
-            let (score, form) = (song_score(seed, 0, controls), song_form(seed, 0, controls));
+            let first = first(seed, controls);
+            let (score, form) = (first.score(), first.form());
             let drafted = song.strike(0);
             assert_eq!(drafted.bpm, score.bpm, "{seed}");
             assert_eq!(drafted.tonic_pc, score.tonic_pc, "{seed}");
@@ -317,7 +310,7 @@ mod tests {
         let busy = Controls::default().with_intensity(TIER_INTENSITIES[2]);
         let song = Arc::new(read(SONG));
         let run = Run::Written(song, 3);
-        let bars = bar_frames(run.clone(), 0, busy);
+        let bars = first(run.clone(), busy).bar_frames();
         let mut out = vec![Frame::default(); bars[4]];
         let mut stems = Stems::default();
         stems.render(&mut performance(run, busy), &mut out);
@@ -345,19 +338,19 @@ mod tests {
     #[should_panic(expected = "calls out of order")]
     fn a_song_refuses_calls_out_of_order() {
         let c = Controls::default();
-        song(1, 0, c, &[(2000, c), (1000, c)]);
+        song(1, c, &[(2000, c), (1000, c)]);
     }
 
     #[test]
     fn a_call_at_frame_0_picks_the_song_and_bounds_its_calls() {
         let (day, night) = (Controls::default(), Controls::default().with_daylight(0.0));
         let seed = (0..512)
-            .find(|&seed| song_len(seed, 0, day) < song_len(seed, 0, night))
+            .find(|&seed| first(seed, day).frames() < first(seed, night).frames())
             .expect("a seed whose night song is the longer");
-        let night_len = song_len(seed, 0, night);
+        let night_len = first(seed, night).frames();
         // the last of the frame-0 calls wins, as before any latch
         let late = [(0, day), (0, night), (night_len - 1, night)];
-        assert_eq!(song(seed, 0, day, &late), song(seed, 0, night, &late[2..]));
+        assert_eq!(song(seed, day, &late), song(seed, night, &late[2..]));
     }
 
     #[test]
@@ -438,7 +431,8 @@ mod tests {
         let (mut lifted, mut blocks) = (0, 0);
         for controls in TIER_INTENSITIES.map(|intensity| night.with_intensity(intensity)) {
             for seed in 0..SONGS {
-                let body = bar_frames(seed, 0, controls)[song_form(seed, 0, controls).intro()];
+                let song = first(seed, controls);
+                let body = song.bar_frames()[song.form().intro()];
                 let mut out = vec![Frame::default(); body + BODY_S * SAMPLE_RATE as usize];
                 let mut stems = Stems::default();
                 stems.render(&mut Performance::new(seed, controls), &mut out);
@@ -473,7 +467,7 @@ mod tests {
     #[should_panic(expected = "a call at or past the song's")]
     fn a_song_refuses_a_call_past_its_end() {
         let c = Controls::default();
-        song(1, 0, c, &[(song_len(1, 0, c), c)]);
+        song(1, c, &[(first(1, c).frames(), c)]);
     }
 
     /// The targets are the depth the judge took the plate to: a send edited

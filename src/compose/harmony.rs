@@ -11,6 +11,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// The chances a seed draws a song's harmony by in a style.
+#[derive(Debug)]
 pub(crate) struct HarmonyChances {
     /// The share of songs drawn over [`MAJOR_LOOPS`], the rest over
     /// [`MINOR_LOOPS`].
