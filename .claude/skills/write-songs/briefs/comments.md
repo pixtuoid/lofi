@@ -2,7 +2,7 @@ You check what written songs say about themselves. You didn't write them. Their 
 
 `AGENTS.md`'s "Comments are WHY only" comes to this in a song: a line of `//` is one of three things. Everything else is deleted, true or not, and never reworded to pass:
 
-- **The song's idea**, once, before the header's first word. Not the song told bar by bar.
+- **The song's idea**, once, before the header's first word, with the name of the tune it sings on purpose, if it sings one. Not the song told bar by bar.
 - **A section's label**, a few words with nothing after them: `intro`, `the band comes in`, `B section`, `home`, `outro`.
 - **Why something that looks like a mistake is meant**, in one line: a clash the desk names, a bar left silent, a part missing where its neighbours play.
 

@@ -50,7 +50,12 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
             write!(out, "{}", Contrast::of(song(file)?, bars.clone())?)?;
         }
         Ask::Draft { seed, style, key } => {
-            write!(out, "{}", audition::draft(*seed, *style, *key))?;
+            let draft = audition::draft(*seed, *style, *key);
+            write!(
+                out,
+                "{}",
+                draft.context("no seed draws a song of the style")?
+            )?;
         }
     }
     Ok(())
@@ -295,11 +300,9 @@ mod tests {
         let (moved, _) = asked(&["draft", "5053", "--key", "Eb"]);
         assert!(moved.starts_with("style hiphop\nkey Eb minor\n"), "{moved}");
         let night = Controls::default().with_daylight(0.0);
-        assert_eq!(
-            asked(&["draft", "7", "--style", "sleep"]).0,
-            audition::draft(7, night, None)
-        );
-        assert_ne!(asked(&["draft", "7"]).0, audition::draft(7, night, None));
+        let drawn = audition::draft(7, night, None).expect("a seed draws sleep's songs");
+        assert_eq!(asked(&["draft", "7", "--style", "sleep"]).0, drawn);
+        assert_ne!(asked(&["draft", "7"]).0, drawn);
     }
 
     #[test]

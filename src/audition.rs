@@ -43,8 +43,9 @@ use crate::{Controls, Frame, Performance, style};
 /// The song `seed` draws in the style `controls` play, as its writer is given
 /// it: a file [`WrittenSong::read`] reads, its notes yet to be written. It is the
 /// first of `seed`'s run where the style's songs are composed, and in the key it
-/// is drawn in, or moved whole onto `tonic`.
-pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> String {
+/// is drawn in, or moved whole onto `tonic`. `None` in a style no seed draws a
+/// song of.
+pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<String> {
     crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
 }
 
@@ -274,7 +275,8 @@ mod tests {
     fn a_composed_styles_draft_is_the_first_song_of_its_seeds_run() {
         let controls = Controls::default().with_daylight(0.0);
         for seed in 0..8 {
-            let song = WrittenSong::read(&draft(seed, controls, None)).expect("a draft reads");
+            let draft = draft(seed, controls, None).expect("a composed style's seeds draw");
+            let song = WrittenSong::read(&draft).expect("a draft reads");
             let (score, form) = (song_score(seed, 0, controls), song_form(seed, 0, controls));
             let drafted = song.strike(0);
             assert_eq!(drafted.bpm, score.bpm, "{seed}");

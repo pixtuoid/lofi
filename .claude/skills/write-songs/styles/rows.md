@@ -2,7 +2,7 @@
 
 [Hiphop's](#hiphop), after what the columns say. A song takes a row whole.
 
-**The tune's six columns are ours, not the playlist's**: each choice comes as often as its column's others, and no two rows of a style open alike (opinion). The first four say how the main figure opens, the figure the song is known by. A note is long when the next one starts a beat or more after it, and a phrase ends where half a bar passes with no new note.
+**The tune's six columns are ours, not the playlist's**: each choice comes as often as its column's others, and no two rows of a style open alike (opinion). The first four say how the main figure opens, the figure the song is known by. It is one phrase, which ends where half a bar passes with no new note. A note is long when the next one starts a beat or more after it.
 
 | column | says |
 |---|---|
