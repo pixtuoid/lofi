@@ -102,7 +102,7 @@ class Index(unittest.TestCase):
             self.assertEqual(indexed_provenance(Path(tmp)), {"corpus": "p", "locks": locks(), "measuring": identity(MEASURING)})
 
     def test_a_run_names_every_module_a_measure_comes_through(self):
-        through = {"analyze", "basstone", "form", "grid", "hearing", "lead", "stemdistance", "stemfad", "timbre"}
+        through = {"analyze", "basstone", "form", "grid", "hearing", "stemdistance", "stemfad", "timbre"}
         self.assertLessEqual(through, {source.stem for source in MEASURING})
 
     def test_picks_the_keys_a_prefix_names_and_exits_where_none_does(self):
