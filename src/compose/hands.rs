@@ -571,8 +571,7 @@ mod tests {
         }
     }
 
-    /// All of a bar's drums share its wobble, and each stroke has an accent of its
-    /// own.
+    /// All of a bar's drums share its wobble.
     #[test]
     fn a_bars_drums_share_the_drummers_level() {
         const ROUNDING: f32 = 1e-4;

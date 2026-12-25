@@ -19,7 +19,8 @@ use crate::within;
 /// How many bars are heard as one: half a form's phrase, and no more than the
 /// shortest B section the `write-songs` skill deals, or that one is refused.
 const STRETCH: usize = 4;
-/// How many of them lie between the intro and a B section, to be held against.
+/// The fewest stretches between the intro and a B section: each is held
+/// against the nearest other, so one alone has none.
 const FEWEST_BEFORE: usize = 2;
 
 /// What `b-section` answers, for `--help`.

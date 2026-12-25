@@ -26,12 +26,14 @@ The words in capitals in a brief are yours to fill. STYLE is a style that has it
 
 ### 1. Draw
 
-A batch is the songs dealt together, of any number. One song's task is a seed's draft, a row of [rows.md](styles/rows.md), how far it leaves home, and the names already taken.
+A batch is the songs dealt together, no more than the style has rows left. One song's task is a seed's draft, a row of [rows.md](styles/rows.md), how far it leaves home, and the names already taken.
 
 1. **The draft**: `DESK draft SEED --style STYLE` prints the chords, the drums, the tempo, the instruments and who plays when. Take seeds in order, and pass over one whose
    - chord loop another song of the batch has, wherever in the loop it starts;
    - lead instrument more than half the batch has already;
    - lead another song of the style has within 1 bpm of its tempo: voters called such pairs one song. `grep -l '^style STYLE' src/songs/*.txt | xargs grep -E '^(key|tempo|(lead|comp) [a-z])'` shows what there is.
+
+   A style is full once that last rule passes over every tempo it plays, on each of its leads: stop and say so. It takes more songs once its record has a further lead, which is that change's own pull request.
 
    Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp. No draft deals a comp that the style's record has in `comp` and not in `comp_instruments` (`src/style.rs`), the nylon guitar in both: put its name in the `comp` line yourself, in about one song of nine (opinion).
 2. **The row**: how the tune opens, how high it sits and where it peaks, and where the comp strikes. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar (opinion). The task holds the row under its columns' names, with all that page says above its rows.
@@ -86,4 +88,4 @@ A song that needs a new voice, or that sounds right only at another level, waits
 A session with only this repo makes a song from end to end. What it can't do, and says so:
 
 - hear a song beside the playlists, or run the judge: the recordings are copyrighted and stay there;
-- measure a library beside its playlist, trait by trait. The comp's columns of [rows.md](styles/rows.md) are what was read off the tracks, numbers alone.
+- measure a library beside its playlist, trait by trait, or add rows to [rows.md](styles/rows.md): the comp's columns are what was read off the tracks, numbers alone.
