@@ -10,22 +10,26 @@ apart two songs are.
 
 `targets` turns STYLE's references' per-track measures, as `targets.sh` leaves
 them in DIR, into STYLE's entry in `targets.json`: the ID of the split their
-stems came from, the `stemsplit.provenance` its run recorded (the pin of the
-corpus it split, and the sha256 of every lock the skill holds), and each
-row's quartiles, nothing else, so no track is in this public repo. It refuses a
-row none of the tracks measures. `score` reads the takes whose keys start with PREFIX, as
-`score.sh` leaves them in DIR, against STYLE's, and refuses targets whose
-stems were split another way than the takes'. Every card refuses targets
-measured under other than this checkout's `pinned`. A row is off when our median leaves the tracks' interquartile range,
-and its gap counts those ranges from their median. `mix` prints only the rows
-the takes' mixes measure, from DIR's timbre.json alone, which no stem and so no
-split decides. `fad` prints only the stems' FAD rows, from DIR's
-stemfad.json alone.
+stems came from, the `stemsplit.provenance` its run recorded, the digest of this
+file, which makes the rows, and each row's quartiles, nothing else, so no track
+is in this public repo. It refuses a row none of the tracks measures.
+
+`score` reads the takes whose keys start with PREFIX, as `score.sh` leaves them
+in DIR, against STYLE's, and refuses targets whose stems were split another way
+than the takes'. Every card refuses targets made under other than this
+checkout's `pinned`. A row is off when our median leaves the tracks'
+interquartile range, and its gap counts those ranges from their median. `mix`
+prints only the rows the takes' mixes measure, from DIR's timbre.json alone,
+which no stem and so no split decides. `fad` prints only the stems' FAD rows,
+from DIR's stemfad.json alone.
 
 The lead's rows read the notes `lead.py` picks. It misses some and picks some of
 the comp's, most where the two share a sound and a register, so a small gap on
 these rows is no evidence; and it picks a line whether or not a track has a
-lead. A drum's fall reads no longer than the window `analyze.py` reads it in, so
+lead. Where a lead sings inside its comp, as jazz lofi's saxophones do, the line
+it picks lies above the lead, so `lead median MIDI` is no evidence there.
+
+A drum's fall reads no longer than the window `analyze.py` reads it in, so
 where a quartile is that window, a take that reads it too is no evidence
 either, and a gap there gives its side and not its size.
 
@@ -44,8 +48,8 @@ tracks' 7ths for triads and few of our takes' (LOFI-BIBLE R1).
 The judge's FAD reads a mono fold, so the side rows are the card's alone. That
 it reads harmony poorly is opinion, from #65's factor runs. Every reference has
 been through Opus and no take has, and the codec leaves a little side of its own
-under 125 Hz, which the PR that says so here measures: a take whose
-`side <125 dB` is low by no more than that is no evidence.
+under 125 Hz, which #312 measures: a take whose `side <125 dB` is low by no more
+than that is no evidence.
 """
 
 import json
@@ -60,11 +64,12 @@ from typing import Any, NamedTuple
 
 # `-I` keeps the script's own directory off the path
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
-# analyze.py, grid.py and stemsplit.py, and the judge's corpus.py, are put on it
+# modules and the judge's are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
 from analyze import PITCH_CLASSES, REGISTER_PERCENTILES, REPEAT_LAGS
 from corpus import MANIFESTS
 from grid import STEPS, STEPS_PER_BEAT
+from record import identity
 from stemsplit import indexed_provenance, provenance
 
 HERE = Path(__file__).resolve().parent
@@ -160,7 +165,7 @@ def chords(row):
 def kicks_and_snares(row):
     """The kick's and the snare's hits on each step of a bar. The hat's are
     left out: too many of our own takes' are missed for two songs' to compare,
-    as the commit that left them out records."""
+    as the PR that left them out, #228, records."""
     hits = {(voice, step): n for voice in ("kick", "snare") for step, n in enumerate(row["drums"][voice]["steps"])}
     return hits if any(hits.values()) else None
 
@@ -381,18 +386,28 @@ def split_id(found):
     return ids.pop() if len(ids) == 1 else None
 
 
+def own_digest():
+    """This file's digest, as an entry of `targets.json` keeps it: apart from
+    the measuring modules', since an edit here moves no measure a run left in its
+    DIR."""
+    return {"scorecard": identity([Path(__file__)])}
+
+
 def pinned(style):
-    """The `provenance` this checkout's cards hold `style`'s targets to: the
-    corpus it pins, and its locks, whose venvs measure the takes."""
-    return provenance(MANIFESTS[style])
+    """What this checkout's cards hold `style`'s targets to: the `provenance` of
+    a run here, and the code that makes the rows."""
+    return {**provenance(MANIFESTS[style]), **own_digest()}
 
 
 def target(style):
-    """`style`'s entry in `targets.json`, refused when its tracks were measured
-    under other than this checkout's `pinned`."""
+    """`style`'s entry in `targets.json`, refused when it was made under other
+    than this checkout's `pinned`."""
     entry = load(TARGETS)[style]
-    if any(entry.get(key) != value for key, value in pinned(style).items()):
-        sys.exit(f"{style}'s tracks were measured under other locks or from another corpus than this checkout's: targets.sh measures them anew")
+    if other := [key for key, value in pinned(style).items() if entry.get(key) != value]:
+        sys.exit(
+            f"{style}'s targets and this checkout differ in {', '.join(other)}: targets.sh measures its tracks anew,"
+            " or, where only scorecard differs, scorecard.py targets reads the OUT that targets.sh last left"
+        )
     return entry
 
 
@@ -402,8 +417,10 @@ def main(args):
         found = measured(folder, f"{style}-")
         if split_id(found) is None:
             sys.exit(f"{style}'s tracks weren't all measured from one split's stems: targets.sh measures them anew")
+        if failed := sum("error" in row for row in found[TIMBRE].values()):
+            sys.exit(f"{failed} of {len(found[TIMBRE])} of {style}'s mixes weren't measured: targets.sh measures them anew")
         made = load(TARGETS) if TARGETS.exists() else {}
-        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), "layers": targets(found)}
+        made[style] = {"split_id": split_id(found), **indexed_provenance(folder), **own_digest(), "layers": targets(found)}
         TARGETS.write_text(json.dumps(dict(sorted(made.items())), indent=1) + "\n")
     elif args[:1] == ["score"] and len(args) == 4:
         folder, prefix, style = Path(args[1]), args[2], args[3]
