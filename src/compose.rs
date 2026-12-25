@@ -423,19 +423,9 @@ pub(crate) struct CompStyle {
     pub(crate) instrument: Instrument,
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say, or none
-    /// where it rings until its pitch is struck again or its chord ends.
+    /// where its chord holds it ([`Hold::Chord`](song::Hold::Chord)), unless its
+    /// pitch is struck again before. A composed comp has to have one.
     pub(crate) dur: Option<f32>,
-}
-
-impl CompStyle {
-    /// Holds each of a chord's `notes`, in the order struck, as long as `dur`
-    /// says, the chord ending at `end`.
-    fn hold(self, notes: &mut [Note], end: f32) {
-        hold_until_restruck(notes, end);
-        for note in notes {
-            note.dur = self.dur.unwrap_or(note.dur);
-        }
-    }
 }
 
 /// The chances a style's songs are composed by, from a seed.
@@ -1077,30 +1067,6 @@ const COMP_LAG: Spread = Spread {
     span: 0.020,
 };
 
-/// Holds each of a chord's `notes`, in the order struck, until its pitch is
-/// struck again or the chord ends at `end`.
-fn hold_until_restruck(notes: &mut [Note], end: f32) {
-    for i in 0..notes.len() {
-        let next = (notes[i + 1..].iter())
-            .find(|n| n.midi == notes[i].midi)
-            .map_or(end, |n| n.at);
-        notes[i].dur = next.min(end) - notes[i].at;
-    }
-}
-
-/// Whether each of a chord's `notes`, in the order struck, sounds until its
-/// pitch is struck again or the chord ends at `end`, as
-/// [`hold_until_restruck`] leaves them.
-#[cfg(test)]
-fn held_until_restruck(notes: &[Note], end: f32) -> bool {
-    const SLACK_S: f32 = 1e-4;
-    (notes.iter().enumerate()).all(|(i, n)| {
-        let next = notes[i + 1..].iter().find(|m| m.midi == n.midi);
-        let until = next.map_or(end, |m| m.at);
-        n.dur > 0.0 && (n.at + n.dur - until).abs() < SLACK_S
-    })
-}
-
 /// The sixteenth of the loop `note` is struck on, which it lags by less than a
 /// sixteenth.
 #[cfg(test)]
@@ -1117,25 +1083,21 @@ fn comp(
     p: f32,
     beat_s: f32,
 ) -> Vec<Note> {
-    let sixteenth = beat_s * SIXTEENTH_BEATS;
     let mut out = Vec::new();
     for Span { steps, chord } in spans {
-        let mut notes = Vec::new();
         for step in steps.clone().step_by(STEPS_PER_EIGHTH) {
             if !chance(rng, p) {
                 continue;
             }
             let at = swing.at(step, beat_s) + COMP_LAG.draw(rng);
             let tones = chord.notes();
-            notes.push(Note {
+            out.push(Note {
                 at,
                 midi: tones[pick(rng, tones.len())],
                 vel: comp_style.velocity.draw(rng),
-                dur: 0.0,
+                dur: (comp_style.dur).expect("a composed comp's notes have a length"),
             });
         }
-        comp_style.hold(&mut notes, steps.end as f32 * sixteenth);
-        out.extend(notes);
     }
     out
 }
