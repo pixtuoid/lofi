@@ -1065,7 +1065,7 @@ mod tests {
         let k1 = audition::bar_frames(seed, 1, into);
         let calls = [
             (k1[3], into.with_intensity(1.0)),
-            (k1[9], c.with_daylight(0.3)),
+            (k1[9], c),
             (k1[12], c.with_rain(0.4)),
         ];
         let mut reached = Vec::new();

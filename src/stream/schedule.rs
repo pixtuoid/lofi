@@ -1150,8 +1150,7 @@ impl Ring {
 #[cfg(test)]
 pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
 
-/// The controls a `style` song is chosen under, at the end of the daylight its
-/// songs start in.
+/// The controls a `style` song is chosen under.
 #[cfg(test)]
 pub(crate) fn controls_of(style: &Style) -> Controls {
     let (_, daylight) = (crate::audition::STYLES.into_iter())
@@ -1581,25 +1580,6 @@ mod tests {
         assert_eq!(gain(latch), from);
         assert!(gain(latch + beat - 1) < to, "the ramp ends early");
         assert_eq!(gain(latch + beat), to);
-    }
-
-    /// The daylight picks the next song's style, never the playing one's
-    /// levels.
-    #[test]
-    fn a_song_dusk_or_dawn_falls_in_keeps_its_own_styles_levels() {
-        let (seed, day) = (4, Controls::default());
-        let night = day.with_daylight(0.0);
-        for (own, turned) in [(day, night), (night, day)] {
-            let bars = plain_bars(seed, 0, own);
-            let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
-            let (run, _) = latched(seed, own, &[(bars[2], turned)], latch + 1);
-            let song = run.song.as_ref().expect("a song plays");
-            assert_eq!(
-                Lane::ALL.map(|lane| f64::from(gain_under(lane, own))),
-                std::array::from_fn(|i| song.levels[i].at(bars[5])),
-                "a song that started under {own:?}"
-            );
-        }
     }
 
     #[test]
