@@ -1,6 +1,5 @@
-"""Where a time falls on a track's beat grid, and how alike its bars are, in
-the standard library alone so `test_grid.py` runs it without the analysis's
-venv."""
+"""Where a time falls on a track's beat grid, in the standard library alone so
+`test_grid.py` runs it without the analysis's venv."""
 
 from bisect import bisect_right
 
@@ -58,17 +57,3 @@ def with_kick(notes, beats, kicks):
     of `kicks`, nearer it than half a 16th: a bass speaks later than the kick it
     is struck with."""
     return share(any(abs(k - note[0]) < span / STEPS_PER_BEAT / 2 for k in kicks) for note, (_, _, span) in in_whole_bars(notes, beats))
-
-
-def likeness(line, lag):
-    """How alike each bar of `line`, `(16th from the first downbeat, pitch)`
-    onsets, is to the bar `lag` before it: the share of the onsets either
-    holds that both do, one a bar with a bar `lag` before it."""
-    by_bar = {}
-    for step, pitch in line:
-        by_bar.setdefault(step // STEPS, set()).add((step % STEPS, pitch))
-    return [
-        len(by_bar[bar] & by_bar[bar - lag]) / len(by_bar[bar] | by_bar[bar - lag])
-        for bar in by_bar
-        if bar - lag in by_bar
-    ]

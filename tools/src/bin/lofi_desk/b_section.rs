@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use anyhow::ensure;
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, Run, STYLES, WrittenSong, fold};
+use pixtuoid_lofi::audition::{self, Queue, Run, STYLES, WrittenSong, fold};
 use pixtuoid_lofi_tools::batch;
 use pixtuoid_lofi_tools::spectrum::Spectrum;
 
@@ -135,7 +135,8 @@ impl Contrast {
         let controls = heard_under(&song);
         let run = Run::Written(Arc::new(song), 0);
         // an intro is thin on purpose, so a section as thin would pass for it
-        let intro = audition::song_form(run.clone(), 0, controls).intro();
+        let pick = Queue::from(run.clone()).next(controls);
+        let intro = pick.form().intro();
         let before = stretches(intro + 1..=bars.start() - 1);
         let section = stretches(bars);
         ensure!(
@@ -143,8 +144,8 @@ impl Contrast {
             "a B section is {STRETCH} bars or more, {} or more after the intro",
             FEWEST_BEFORE * STRETCH
         );
-        let starts = audition::bar_frames(run.clone(), 0, controls);
-        let mix = fold(&audition::song(run, 0, controls, &[]));
+        let starts = pick.bar_frames();
+        let mix = fold(&audition::song(run, controls, &[]));
         let sound = |bars: &RangeInclusive<usize>| {
             let end = starts.get(*bars.end()).copied().unwrap_or(mix.len());
             Sound::of(&mix[starts[bars.start() - 1]..end])

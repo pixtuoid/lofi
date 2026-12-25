@@ -35,6 +35,7 @@ pub(crate) struct DrumStyle {
 /// playlist's drum stems' (the PR that added the part holds their measures),
 /// but for the downbeat's kick, and `open_hat_p` where it is 0, sleep's
 /// register.
+#[derive(Debug)]
 pub(crate) struct GrooveChances {
     /// The share of its songs whose snare falls on beat 3 alone, not on 2 and
     /// 4.
@@ -55,7 +56,7 @@ pub(crate) struct GrooveChances {
 const OFF_EIGHTH: usize = STEPS_PER_EIGHTH;
 
 /// What a song's hats strike in every bar.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum HatFigure {
     Quarters,
     /// The off-eighths alone.

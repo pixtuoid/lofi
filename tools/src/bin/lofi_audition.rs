@@ -13,7 +13,7 @@ use clap::Parser;
 use clap::builder::TypedValueParser as _;
 use hound::{SampleFormat, WavSpec, WavWriter};
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{self, Lane, TARGET_LUFS, frames_lufs, gain_of_db};
+use pixtuoid_lofi::audition::{Lane, TARGET_LUFS, frames_lufs, gain_of_db};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
@@ -83,18 +83,18 @@ fn main() -> anyhow::Result<()> {
 /// `take`'s songs, a line each: when it starts in the take, to the second, its
 /// name, and what it plays on.
 fn listed(take: &Take) -> Vec<String> {
-    let mut start = 0;
-    (0..)
-        .zip(take.timeline().songs)
-        .map(|(k, (controls, len))| {
+    let (mut queue, mut start) = (take.queue(), 0);
+    (take.timeline().songs.into_iter())
+        .map(|(controls, len)| {
             let at = start / SAMPLE_RATE as usize;
             start += len;
-            let score = audition::song_score(take.run(), k, controls);
+            let song = queue.next(controls);
+            let score = song.score();
             format!(
                 "{:2}:{:02}  {:24}  {:>3.0} bpm  lead={:7}  comp={}",
                 at / 60,
                 at % 60,
-                take.song_name(k, controls),
+                song.name().unwrap_or(take.name()),
                 score.bpm(),
                 score.lead_instrument_name(),
                 batch::comp_names(&score),
@@ -275,7 +275,7 @@ mod tests {
     use clap::ValueEnum as _;
     use hound::WavReader;
     use pixtuoid_lofi::Controls;
-    use pixtuoid_lofi::audition::STYLES;
+    use pixtuoid_lofi::audition::{self, Queue, STYLES};
     use pixtuoid_lofi_tools::batch::{Sweep, spelled};
 
     use super::*;
@@ -356,13 +356,14 @@ mod tests {
     #[test]
     fn a_runs_list_names_each_song_at_its_start() {
         let take = &parsed(&["--seeds", "1", "--songs", "3"]).batch.takes()[0];
-        let mut start = 0;
+        let (mut queue, mut start) = (Queue::from(0), 0);
         let mut want = Vec::new();
-        for k in 0..3 {
+        for _ in 0..3 {
             let secs = start / SAMPLE_RATE as usize;
-            let name = audition::song_name(0, k, take.controls()).expect("a written song");
+            let song = queue.next(take.controls());
+            let name = song.name().expect("a listed song");
             want.push(format!("{:2}:{:02}  {name} ", secs / 60, secs % 60));
-            start += audition::song_len(0, k, take.controls());
+            start += song.frames();
         }
         let lines = listed(take);
         assert_eq!(lines.len(), want.len());
@@ -479,21 +480,23 @@ mod tests {
     /// first phrase the song before rings into: song lengths the timeline got
     /// wrong would end it mid-song, or in the next.
     fn take_len(take: &Take) -> Option<usize> {
-        let (run, played, timeline) = (take.run(), take.perform(), take.timeline());
-        let k = timeline.songs.len() - 1;
-        let starts: usize = timeline.songs[..k].iter().map(|&(_, len)| len).sum();
+        let (mut queue, played, timeline) = (take.queue(), take.perform(), take.timeline());
+        let (&(controls, _), before) = timeline.songs.split_last()?;
+        let mut starts = 0;
+        for &(controls, len) in before {
+            queue.next(controls);
+            starts += len;
+        }
         let calls: Vec<(usize, Controls)> = (timeline.calls.iter())
             .filter(|&&(at, _)| at >= starts)
             .map(|&(at, controls)| (at - starts, controls))
             .collect();
-        let alone = audition::song(run.clone(), k as u64, timeline.songs[k].0, &calls);
-        let rung = if k == 0 {
+        let alone = audition::song(queue.clone(), controls, &calls);
+        let rung = if before.is_empty() {
             0
         } else {
-            audition::samples_at(
-                audition::song_score(run, k as u64, timeline.songs[k].0).phrase_secs(),
-                SAMPLE_RATE,
-            )
+            let last = queue.next(controls).score();
+            audition::samples_at(last.phrase_secs(), SAMPLE_RATE)
         };
         (played.len() >= alone.len()
             && played[played.len() - alone.len() + rung..] == alone[rung..])

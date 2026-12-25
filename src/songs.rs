@@ -14,6 +14,13 @@ pub(crate) struct SongFile {
     pub(crate) text: &'static str,
 }
 
+impl SongFile {
+    /// The style its file says it is written in.
+    pub(crate) fn style(&self) -> Option<&'static Style> {
+        WrittenSong::style_of(self.text)
+    }
+}
+
 /// The songs `src/songs` holds under these names, so that no name can stand
 /// beside another song's text.
 macro_rules! songs {
@@ -25,7 +32,7 @@ macro_rules! songs {
     };
 }
 
-static SONGS: &[SongFile] = songs!(
+pub(crate) static SONGS: &[SongFile] = songs!(
     "a-moment-early",
     "asked-three-ways",
     "borrowed-bicycle-bell",
@@ -58,7 +65,7 @@ static SONGS: &[SongFile] = songs!(
 /// The songs written in `style`, in their list's order.
 pub(crate) fn written_in(style: &'static Style) -> Vec<&'static SongFile> {
     (SONGS.iter())
-        .filter(|song| WrittenSong::style_of(song.text) == Some(style))
+        .filter(|song| song.style() == Some(style))
         .collect()
 }
 
@@ -70,11 +77,9 @@ mod tests {
     use super::*;
     use crate::style::{STYLES, Songs};
 
-    /// A file the list leaves out would never play, unseen. The list keeps the
-    /// names' order, since a seed shuffles places in it: moving a song there would
-    /// change what every seed plays.
+    /// A file the list leaves out would never play, unseen.
     #[test]
-    fn the_list_names_every_file_in_the_folder_by_name() {
+    fn the_list_names_every_file_in_the_folder_once() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/songs");
         let mut files: Vec<String> = fs::read_dir(folder)
             .expect("the songs have a folder")
@@ -85,7 +90,8 @@ mod tests {
             .map(|file| file.strip_suffix(".txt").unwrap_or(&file).to_owned())
             .collect();
         files.sort_unstable();
-        let listed: Vec<&str> = SONGS.iter().map(|song| song.name).collect();
+        let mut listed: Vec<&str> = SONGS.iter().map(|song| song.name).collect();
+        listed.sort_unstable();
         assert_eq!(listed, files);
     }
 
@@ -93,9 +99,10 @@ mod tests {
     #[test]
     fn every_song_reads_in_the_style_a_run_finds_it_by() {
         let mut found = Vec::new();
-        for SongFile { name, text } in SONGS {
-            match WrittenSong::read(text) {
-                Ok(song) => assert_eq!(WrittenSong::style_of(text), Some(song.style()), "{name}"),
+        for file in SONGS {
+            let name = file.name;
+            match WrittenSong::read(file.text) {
+                Ok(song) => assert_eq!(file.style(), Some(song.style()), "{name}"),
                 Err(faults) => found.extend(faults.iter().map(|fault| format!("{name}: {fault}"))),
             }
         }
