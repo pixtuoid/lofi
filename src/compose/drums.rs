@@ -16,7 +16,7 @@ use crate::dsp::NoiseStream;
 
 /// How a style's drums are struck: its hats in their song's swing and its snare
 /// straight.
-pub(crate) struct DrumPart {
+pub(crate) struct DrumStyle {
     /// Whether the kick swings with the hats or stays straight.
     pub(crate) kick_swings: bool,
     /// The gain of a kick on the downbeat, and of any other: the accent is
@@ -149,7 +149,7 @@ pub(super) fn kicks_by_step(hits: &[Hit], beat_s: f32) -> BTreeMap<usize, f32> {
         .collect()
 }
 
-impl DrumPart {
+impl DrumStyle {
     /// `kind` struck for `step` of a bar that starts at `bar_at` and plays
     /// `wobble` loud, clamped so a first bar's jitter can't leave the loop.
     pub(super) fn strike(
@@ -290,14 +290,14 @@ impl Groove {
     }
 
     /// The groove over the loop.
-    pub(super) fn lay(&self, rng: &mut NoiseStream, part: &DrumPart, beat_s: f32) -> Vec<Hit> {
+    pub(super) fn lay(&self, rng: &mut NoiseStream, style: &DrumStyle, beat_s: f32) -> Vec<Hit> {
         let mut out = Vec::new();
         for bar in 0..GEN_LOOP_BARS {
             let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
             let wobble = WOBBLE.draw(rng);
             for step in 0..SIXTEENTHS_PER_BAR {
                 for kind in self.drums_on(bar, step) {
-                    out.push(part.strike(rng, &self.touch, kind, step, (bar_at, wobble), beat_s));
+                    out.push(style.strike(rng, &self.touch, kind, step, (bar_at, wobble), beat_s));
                 }
             }
         }
@@ -921,15 +921,16 @@ mod tests {
             kick_lag: 0.01,
         };
         for style in STYLES {
-            let part = &style.playing.drums;
+            let drums = &style.playing.drums;
             for (kind, step) in (DrumKind::ALL.into_iter())
                 .flat_map(|kind| (0..SIXTEENTHS_PER_BAR).map(move |step| (kind, step)))
             {
-                let late = part.late_s(&touch, kind, step, beat_s);
+                let late = drums.late_s(&touch, kind, step, beat_s);
                 let on_grid = bar_at + step as f32 * SIXTEENTH_BEATS * beat_s;
                 let past = (0..64).map(|seed| {
                     let rng = &mut NoiseStream::new(seed);
-                    part.strike(rng, &touch, kind, step, (bar_at, 1.0), beat_s)
+                    drums
+                        .strike(rng, &touch, kind, step, (bar_at, 1.0), beat_s)
                         .at
                         - on_grid
                 });

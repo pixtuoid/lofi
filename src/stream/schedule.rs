@@ -2884,7 +2884,7 @@ mod tests {
     /// play, in as few scores as the more of the two has instruments.
     fn scores_on_every_instrument(style: &'static Style) -> Vec<Score> {
         let leads = style.playing.lead.instruments.iter().copied();
-        let comps = style.playing.comp.iter().map(|part| part.instrument);
+        let comps = style.playing.comp.iter().map(|comp| comp.instrument);
         let scores = leads.len().max(comps.len());
         (leads.cycle().zip(comps.cycle()).take(scores))
             .map(|(lead_instrument, comp)| {

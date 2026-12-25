@@ -11,7 +11,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// The chances a seed draws a song's harmony by in a style.
-pub(crate) struct HarmonyStyle {
+pub(crate) struct HarmonyChances {
     /// The share of songs drawn over [`MAJOR_LOOPS`], the rest over
     /// [`MINOR_LOOPS`].
     pub(crate) major_share: f32,
@@ -277,17 +277,17 @@ impl Harmony {
     /// The harmony stage: a loop in a drawn key, and which degrees are triads,
     /// tossed once a song, as a track mostly keeps a chord's kind each time the
     /// chord returns (LOFI-BIBLE R1).
-    pub(super) fn draw(rng: &mut NoiseStream, style: &HarmonyStyle) -> Self {
-        let (major, row) = (chance(rng, style.major_share), rng.unit());
+    pub(super) fn draw(rng: &mut NoiseStream, chances: &HarmonyChances) -> Self {
+        let (major, row) = (chance(rng, chances.major_share), rng.unit());
         let key = pick(rng, OCTAVE.into()) as u8;
-        let split = chance(rng, style.split_share);
+        let split = chance(rng, chances.split_share);
         let loops: Vec<Loop> = if major { MAJOR_LOOPS } else { MINOR_LOOPS }
             .into_iter()
             .filter(|bars| splits(bars) == split)
             .collect();
         let bars = loops[nth(row, loops.len())];
         let triads: Vec<Degree> = (Degree::ALL.into_iter())
-            .filter(|&degree| chance(rng, (style.triad_p)(degree)))
+            .filter(|&degree| chance(rng, (chances.triad_p)(degree)))
             .collect();
         let mut spans: Vec<Span> = Vec::new();
         for (bar, chords) in bars.iter().cycle().take(GEN_LOOP_BARS).enumerate() {

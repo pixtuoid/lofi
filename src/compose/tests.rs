@@ -114,7 +114,7 @@ fn each_instrument_shows_under_a_name_of_its_own() {
     let mut instruments = BTreeMap::new();
     for playing in STYLES.map(|style| &style.playing) {
         let leads = playing.lead.instruments.iter().copied();
-        let comps = playing.comp.iter().map(|part| part.instrument);
+        let comps = playing.comp.iter().map(|comp| comp.instrument);
         for instrument in leads.chain(comps) {
             let named = *instruments.entry(instrument.name()).or_insert(instrument);
             assert_eq!(
@@ -172,7 +172,7 @@ fn every_instrument_draws_its_pools_weight() {
         for &(instrument, weight) in comps {
             let on = |chair: Chair| {
                 (songs.iter())
-                    .filter(|song| song.comp_parts[chair as usize].instrument == instrument)
+                    .filter(|song| song.comp_styles[chair as usize].instrument == instrument)
                     .count()
             };
             let what = format!("{}'s comp on {instrument:?}", style.name);
@@ -188,7 +188,7 @@ fn every_instrument_draws_its_pools_weight() {
             assert_drawn_at(&what, on(Chair::Second), if alone { 1.0 } else { second });
         }
         for song in &songs {
-            let [first, second] = song.comp_parts.map(|part| part.instrument);
+            let [first, second] = song.comp_styles.map(|comp| comp.instrument);
             assert_eq!(first == second, comps.len() == 1, "{}", style.name);
         }
     }

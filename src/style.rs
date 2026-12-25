@@ -6,8 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassChances, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
-    HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
+    BassChances, CompStyle, Composer, Degree, DrumStyle, Edge, FormChances, GrooveChances,
+    HarmonyChances, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
     PHRASE_BARS, Playing, Spread, Writing,
 };
 use crate::songs::{self, SongFile};
@@ -123,7 +123,7 @@ pub(crate) static HIPHOP: Style = Style {
                 (Instrument::Guitar, 39),
                 (Instrument::Piano, 32),
             ],
-            harmony: HarmonyStyle {
+            harmony: HarmonyChances {
                 major_share: 0.8,
                 split_share: 0.4,
                 triad_p: |degree| match degree {
@@ -150,7 +150,7 @@ pub(crate) static HIPHOP: Style = Style {
                 swung_p: 0.49,
                 open_hat_p: 0.17,
             },
-            form: FormStyle {
+            form: FormChances {
                 // its playlist's tracks, counted (LOFI-BIBLE R11)
                 phrases: &[(3, 17), (4, 28), (5, 34), (6, 29)],
                 intro_edges: &[(None, 67), (Some(Edge::Fade), 27), (Some(Edge::Filter), 10)],
@@ -192,28 +192,28 @@ pub(crate) static HIPHOP: Style = Style {
             instruments: &[Instrument::Pluck, Instrument::Kalimba, Instrument::EpVel],
         },
         comp: &[
-            CompPart {
+            CompStyle {
                 instrument: Instrument::EpVel,
                 velocity: HIPHOP_COMP,
                 dur: Some(0.9),
             },
-            CompPart {
+            CompStyle {
                 instrument: Instrument::Guitar,
                 velocity: HIPHOP_COMP,
                 dur: None,
             },
-            CompPart {
+            CompStyle {
                 instrument: Instrument::Piano,
                 velocity: HIPHOP_COMP,
                 dur: None,
             },
-            CompPart {
+            CompStyle {
                 instrument: Instrument::Nylon,
                 velocity: HIPHOP_COMP,
                 dur: None,
             },
         ],
-        drums: DrumPart {
+        drums: DrumStyle {
             kick_swings: true,
             downbeat_gain: 0.82,
             kick_gain: 0.70,
@@ -284,7 +284,7 @@ pub(crate) static SLEEP: Style = Style {
         writing: Writing {
             leads: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
             comps: &[(Instrument::EpVel, 1)],
-            harmony: HarmonyStyle {
+            harmony: HarmonyChances {
                 major_share: 0.42,
                 split_share: 0.2,
                 // the reader misses too many of its playlist's 7ths to give a
@@ -306,7 +306,7 @@ pub(crate) static SLEEP: Style = Style {
                 swung_p: 0.78,
                 open_hat_p: 0.0,
             },
-            form: FormStyle {
+            form: FormChances {
                 // its playlist's tracks, counted (LOFI-BIBLE R11)
                 phrases: &[(3, 24), (4, 13), (5, 10), (6, 1)],
                 intro_edges: &[(None, 17), (Some(Edge::Fade), 26), (Some(Edge::Filter), 3)],
@@ -350,7 +350,7 @@ pub(crate) static SLEEP: Style = Style {
             dur: 2.2,
             instruments: &[Instrument::Vibraphone, Instrument::EpVel],
         },
-        comp: &[CompPart {
+        comp: &[CompStyle {
             instrument: Instrument::EpVel,
             velocity: Spread {
                 base: 0.35,
@@ -358,7 +358,7 @@ pub(crate) static SLEEP: Style = Style {
             },
             dur: Some(1.1),
         }],
-        drums: DrumPart {
+        drums: DrumStyle {
             kick_swings: false,
             // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
             downbeat_gain: 0.5,

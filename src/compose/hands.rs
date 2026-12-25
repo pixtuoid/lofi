@@ -6,7 +6,7 @@ use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, onset, velocity};
 use super::drums::WOBBLE;
 use super::song::{MOST_LEAN, Way, WrittenSong, WrittenStroke};
 use super::{
-    BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompPart, DrumKind, HAND_ACCENT, HeldChord, Hit,
+    BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompStyle, DrumKind, HAND_ACCENT, HeldChord, Hit,
     LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
@@ -105,7 +105,7 @@ impl Hand {
     }
 }
 
-impl CompPart {
+impl CompStyle {
     /// How far past its 16th `midi`, a note of a comp's `stroke`, may start, as
     /// [`WrittenSong::comp`] strikes it.
     pub(super) fn late_s(self, stroke: &WrittenStroke, midi: u8, beat_s: f32) -> Spread {
@@ -138,7 +138,7 @@ impl WrittenSong {
             chords: self.held(beat_s),
             sparkle: self.lead(seed, beat_s),
             comps: Chair::ALL.map(|chair| Comp {
-                instrument: self.comp_parts[chair as usize].instrument,
+                instrument: self.comp_styles[chair as usize].instrument,
                 notes: self.comp(seed, chair, beat_s),
             }),
             bass: self.bass(seed, &drums, beat_s),
@@ -172,7 +172,10 @@ impl WrittenSong {
     }
 
     fn comp(&self, seed: u64, chair: Chair, beat_s: f32) -> Vec<Note> {
-        let (part, strokes) = (self.comp_parts[chair as usize], &self.comps[chair as usize]);
+        let (style, strokes) = (
+            self.comp_styles[chair as usize],
+            &self.comps[chair as usize],
+        );
         let hand = match chair {
             Chair::First => Hand::Comp,
             Chair::Second => Hand::SecondComp,
@@ -188,12 +191,12 @@ impl WrittenSong {
                 let at = COMP_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
                 let first = stroke.step == chord.steps.start;
                 let softer = if first { 1.0 } else { ANSWER_SOFTER };
-                let vel = leant(part.velocity, 0.0, stroke.lean) * softer;
+                let vel = leant(style.velocity, 0.0, stroke.lean) * softer;
                 // an uneven hand strikes no harder than its voice was fitted at
-                let vel = (vel * HAND_ACCENT.draw(rng)).min(part.velocity.hi());
+                let vel = (vel * HAND_ACCENT.draw(rng)).min(style.velocity.hi());
                 notes.extend(match stroke.way {
                     Some(way) => strum(at, &stroke.notes, way, vel, beat_s),
-                    None if part.instrument.strums() => (stroke.notes.iter())
+                    None if style.instrument.strums() => (stroke.notes.iter())
                         .map(|&midi| Note {
                             at,
                             midi,
@@ -206,7 +209,7 @@ impl WrittenSong {
                 let hold = stroke.held.map(|held| held as f32 * sixteenth);
                 holds.resize(notes.len(), hold);
             }
-            part.hold(&mut notes, chord.steps.end as f32 * sixteenth);
+            style.hold(&mut notes, chord.steps.end as f32 * sixteenth);
             for (note, hold) in notes.iter_mut().zip(holds) {
                 note.dur = hold.unwrap_or(note.dur);
             }
@@ -245,7 +248,7 @@ impl WrittenSong {
     }
 
     fn drums(&self, seed: u64, beat_s: f32) -> Vec<Hit> {
-        let part = &self.style.playing.drums;
+        let drums = &self.style.playing.drums;
         (self.hits.iter())
             .map(|&(step, kind)| {
                 let (bar, slot) = (step / SIXTEENTHS_PER_BAR, step % SIXTEENTHS_PER_BAR);
@@ -257,7 +260,7 @@ impl WrittenSong {
                 let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
                 let wobble = WOBBLE.draw(&mut Hand::Drummer.stream(seed, bar));
                 let rng = &mut hand.stream(seed, step);
-                part.strike(rng, &self.touch, kind, slot, (bar_at, wobble), beat_s)
+                drums.strike(rng, &self.touch, kind, slot, (bar_at, wobble), beat_s)
             })
             .collect()
     }
@@ -356,13 +359,13 @@ mod tests {
         }
     }
 
-    /// A comp has no floor: its answers may fall under its part's softest.
+    /// A comp has no floor: its answers may fall under its style's softest.
     #[test]
     fn a_comp_is_struck_no_harder_than_its_part_and_a_bass_no_softer_either() {
         let song =
             with_bars("lead 3: 0 C5\ncomp 1: 0++ E3\ncomp2 2: 0 E3\nbass 3: 0++ F#1 | 7-- F#1\n");
         let hardest = [
-            song.comp_parts[0].velocity.hi(),
+            song.comp_styles[0].velocity.hi(),
             DOWNBEAT_VELOCITY.hi(),
             -LATER_VELOCITY.base,
         ];
@@ -398,7 +401,7 @@ mod tests {
     fn an_eps_note_is_held_as_its_parts() {
         let text = SONG.replace("comp2 piano", "comp2 ep");
         let (song, score) = (read(&text), read(&text).strike(0));
-        let dur = song.comp_parts[1]
+        let dur = song.comp_styles[1]
             .dur
             .expect("an ep's part holds its notes");
         let open = score.comps[1].notes.iter().filter(|n| n.dur == dur);
