@@ -12,7 +12,7 @@ pub use loudness::{channels, fold, gated_lufs, mono_lufs};
 pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
-pub use crate::compose::song::{Fault, WrittenSong};
+pub use crate::compose::song::{Fault, KeyNote, WrittenSong, key_note};
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::TIER_INTENSITIES;
 pub use crate::stream::plate::wet as plate_wet;
@@ -34,7 +34,7 @@ use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
-use crate::stream::schedule::{WetLane, song_style, wet_lanes};
+use crate::stream::schedule::{WetLane, song_seed, song_style, wet_lanes};
 use crate::{Controls, Frame, Performance};
 
 /// The song `text` writes in the style `controls` play, or what is wrong with
@@ -46,6 +46,13 @@ use crate::{Controls, Frame, Performance};
 /// late to sound, or it lacks a line.
 pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Fault>> {
     WrittenSong::read(song_style(controls), text)
+}
+
+/// The first song of `seed`'s run, in the style `controls` play, as its writer
+/// is given it: a file [`read_song`] reads, its notes yet to be written. It is
+/// in the key it is drawn in, or moved whole onto `tonic`.
+pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> String {
+    crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
 }
 
 /// A performance of `run`, from its first song.
@@ -233,6 +240,21 @@ mod tests {
     use crate::dsp::bandpass;
     use crate::stream::plate;
     use crate::synth::AUDIBLE_STEP_DB;
+
+    /// A writer hears the song they write to by its seed.
+    #[test]
+    fn a_draft_is_the_first_song_of_its_seeds_run() {
+        for controls in STYLES.map(|(_, daylight)| Controls::default().with_daylight(daylight)) {
+            for seed in 0..8 {
+                let song =
+                    read_song(&draft(seed, controls, None), controls).expect("a draft reads");
+                let (score, form) = (song_score(seed, 0, controls), song_form(seed, 0, controls));
+                assert_eq!(song.strike(0).bpm, score.bpm, "{seed}");
+                assert_eq!(song.strike(0).tonic_pc, score.tonic_pc, "{seed}");
+                assert_eq!(song.bars(), form.bars(), "{seed}");
+            }
+        }
+    }
 
     #[test]
     fn the_tools_name_every_style() {

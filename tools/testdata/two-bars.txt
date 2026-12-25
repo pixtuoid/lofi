@@ -1,12 +1,12 @@
 // A song with little more than a file must say, for the tools' tests.
 key C major
-tempo 90
+tempo 80
 swing none
 lead kalimba
 comp guitar
 hats 80 40
 kick-late 0
-kit kick 100, snare 100 100, hat 100 100
+kit kick 110, snare 100 100, hat 100 100
 intro 0
 outro 0
 bars 2

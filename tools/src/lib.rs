@@ -1,3 +1,3 @@
-//! What `lofi_audition` and `lofi_measure` share.
+//! What lofi's tools share.
 
 pub mod batch;
