@@ -31,17 +31,12 @@ pub(crate) const ROLLOFF_HZ: f32 = 6500.0;
 const TILT_HZ: f32 = 1200.0;
 pub(super) const TILT_LIFT: f32 = 0.8;
 
-/// The sidechain every lane but the drums and the crackle sits under: what
-/// Lofi Girl's stems do around a kick (LOFI-BIBLE.md §2, measured in the PR
-/// that set these, #63). Its attack keeps a held chord from clicking.
-const SIDECHAIN_DB: f32 = -6.0;
+/// How long a lane takes to dip under a kick, which keeps a held chord from
+/// clicking.
 pub(super) const SIDECHAIN_ATTACK_S: f32 = 0.01;
+/// How long it takes to come back, as the stems of hiphop's playlist do
+/// (LOFI-BIBLE.md §2, measured in the commit that set it).
 const SIDECHAIN_RELEASE_S: f32 = 0.19;
-
-/// Whether `lane` plays under the kicks' sidechain.
-fn sidechained(lane: Lane) -> bool {
-    matches!(lane, Lane::Pad | Lane::Sparkle | Lane::Comp | Lane::Bass)
-}
 
 /// A lane's gain `since` samples into a duck to `floor`.
 fn sidechain_gain(since: usize, floor: f64, attack: usize, release: usize) -> f64 {
@@ -86,13 +81,14 @@ pub(crate) enum Chain {
 
 impl Chain {
     /// `lane`'s chain in a song of `score`'s at `sr`, picked by its [`part`],
-    /// in its lane's recipe; the sidechained lanes duck under each onset in
-    /// `kicks`.
+    /// in its lane's recipe, dipping under each onset in `kicks` as far as its
+    /// style says.
     pub(crate) fn new(score: &Score, lane: Lane, kicks: &[usize], sr: u32) -> Self {
         // a chain reads its lane's recipe, which no chair moves
         let part = part(score, lane, Chair::First);
         let darkens = rain::darkens(lane);
-        let duck = sidechained(lane).then(|| Duck::new(kicks, sr));
+        let duck_db = score.style.sound.duck_db.of(lane);
+        let duck = duck_db.map(|db| Duck::new(kicks, db, sr));
         let tape = |recipe, pad| Self::Tape(Box::new(Tape::new(recipe, pad, darkens, duck, sr)));
         match part {
             Part::Chords { sound, .. } => {
@@ -434,13 +430,14 @@ pub(crate) struct Duck {
 }
 
 impl Duck {
-    /// The sidechain's dip under each onset in `kicks`.
-    pub(crate) fn new(kicks: &[usize], sr: u32) -> Self {
+    /// A dip of `db`, a depth, under each onset in `kicks`.
+    pub(crate) fn new(kicks: &[usize], db: f32, sr: u32) -> Self {
+        debug_assert!(db >= 0.0, "a duck of {db} dB would lift its lane");
         Self {
             kicks: kicks.iter().map(|&kick| (kick, false)).collect(),
             reached: 0,
             ducking: 0,
-            floor: gain_of_db(f64::from(SIDECHAIN_DB)),
+            floor: gain_of_db(f64::from(-db)),
             attack: samples_at(SIDECHAIN_ATTACK_S, sr),
             release: samples_at(SIDECHAIN_RELEASE_S, sr),
         }
@@ -487,7 +484,7 @@ mod tests {
     use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::schedule::lane_alone;
-    use crate::style::{HIPHOP, Style};
+    use crate::style::{HIPHOP, Style, UNEVEN_LANES};
     use crate::synth::FLUTTER_PEAK;
 
     /// A tape played at the level it is given.
@@ -903,14 +900,15 @@ mod tests {
     /// its own step's, and one on a step's end the next step's.
     #[test]
     fn a_duck_dips_under_the_kicks_that_sounded() {
+        const DEEP_DB: f32 = 13.0;
         let sr = 1000;
         // the last two overlap
         let kicks = [0, 1000, 2000, 2050];
-        let mut duck = Duck::new(&kicks, sr);
+        let mut duck = Duck::new(&kicks, DEEP_DB, sr);
         for (end, drums_present) in [(1000, true), (2000, false), (3000, true)] {
             duck.reach(end, drums_present);
         }
-        let floor = gain_of_db(f64::from(SIDECHAIN_DB));
+        let floor = gain_of_db(f64::from(-DEEP_DB));
         let [attack, release] =
             [SIDECHAIN_ATTACK_S, SIDECHAIN_RELEASE_S].map(|s| samples_at(s, sr));
         for n in 0..3000 {
@@ -919,6 +917,36 @@ mod tests {
                 .map(|kick| sidechain_gain(n - kick, floor, attack, release))
                 .product();
             assert_eq!(duck.gain(n), want, "at frame {n}");
+        }
+    }
+
+    /// Each lane's level at a kick's bottom is its level with no kick, down by
+    /// what its style's record says.
+    #[test]
+    fn a_lane_dips_as_far_as_its_record_says() {
+        let sr = SAMPLE_RATE;
+        let kick = 1000;
+        let bottom = kick + samples_at(SIDECHAIN_ATTACK_S, sr);
+        let score = test_score(&UNEVEN_LANES);
+        let play = |lane, kicks: &[usize]| {
+            let automation = Automation::new(0.0, None, wow_flutter());
+            let mut chain = Chain::new(&score, lane, kicks, sr);
+            let mut rng = NoiseStream::new(3);
+            let mut buf: Vec<f64> = (0..=bottom).map(|_| f64::from(rng.norm())).collect();
+            chain.process(&mut buf, 0, &automation, true, &mut Vec::new());
+            buf[bottom]
+        };
+        let ducks = UNEVEN_LANES.sound.duck_db;
+        for (lane, duck_db) in [
+            (Lane::Pad, ducks.melodic),
+            (Lane::Sparkle, ducks.melodic),
+            (Lane::Comp, ducks.melodic),
+            (Lane::Bass, ducks.bass),
+            (Lane::Drums, 0.0),
+            (Lane::Texture, 0.0),
+        ] {
+            let want = play(lane, &[]) * gain_of_db(f64::from(-duck_db));
+            assert_eq!(play(lane, &[kick]), want, "{lane:?}");
         }
     }
 

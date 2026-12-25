@@ -2,7 +2,7 @@
 
 You write one song's lead, its comp, its bass, and how the pad voices the chords. Tempo, key, chords, instruments, the drums, and which part plays in which bar are in the file you are given, and stay as they are but in the bars of its B section. Your task says how the tune opens, how high it sits and where it peaks, where the comp strikes, and how far the song leaves home; the style's page says who hears it and what its tracks do.
 
-Read this, the style's page, your task, the first comment of `src/compose/song.rs` (how a file is written) and what a song is held to: `src/compose/desk.rs` down to its tests, each rule in the comment over it, and for the lead's notes your style's record in `src/style.rs`. What the desk checks isn't said again here. Read no other song: writers who saw one wrote it again. Work in your own folder, your scratch files too. Start no other agents, commit nothing.
+Read this, the style's page, your task, the first comment of `src/compose/song.rs` (how a file is written) and what a song is held to: `src/compose/desk.rs` down to its tests, each rule in the comment over it, and, for the lead's notes, the pad's lowest and the comps' and the bass's highest, your style's record in `src/style.rs`. What the desk checks isn't said again here. Read no other song: writers who saw one wrote it again. Work in your own folder, your scratch files too. Start no other agents, commit nothing.
 
 You can't hear it. So write what you can hear in your head, sing each line slowly against the chord under it, at the tempo, and read the grid as a musician reads a score.
 

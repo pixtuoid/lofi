@@ -699,11 +699,11 @@ impl Song {
             level_ramp,
             automation,
             rain_ramp: samples_at(RAIN_RAMP_BARS * score.bar_s(), sr),
-            widener: Widener::new(sr),
+            widener: Widener::new(score.style.sound.melodic_side_db, sr),
             shifter: Shifter::new(sr),
             plate_return: PlateReturn {
                 plate: Plate::new(sr),
-                duck: Duck::new(&kicks, sr),
+                duck: Duck::new(&kicks, score.style.sound.duck_db.melodic, sr),
             },
             score,
             window,
@@ -1148,10 +1148,11 @@ mod tests {
     use super::*;
     use crate::compose::song::tests::{song, test_score};
     use crate::compose::{DrumKind, HAT_JITTER_S, Hit, Instrument, assert_golden};
+    use crate::dsp::gain_of_db;
     use crate::stream::lanes::SIDECHAIN_ATTACK_S;
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
-    use crate::style::{HIPHOP, SLEEP, TimeOfDay};
+    use crate::style::{HIPHOP, SLEEP, TimeOfDay, UNEVEN_LANES};
     use crate::synth::AUDIBLE_STEP_DB;
 
     /// The first song `queue` gives under `c` at `sr`, its form
@@ -1204,7 +1205,8 @@ mod tests {
                 let chain = matches!(chain, Chain::Crackle { .. });
                 assert_eq!(chain, crackle, "{lane:?}'s chain");
                 let mut spread = [0.0];
-                Widener::new(SAMPLE_RATE).spread(*lane, &[1.0], &mut spread);
+                let width = song.score.style.sound.melodic_side_db;
+                Widener::new(width, SAMPLE_RATE).spread(*lane, &[1.0], &mut spread);
                 assert_eq!(spread == [0.0], crackle, "{lane:?}'s side");
             }
         }
@@ -2013,7 +2015,7 @@ mod tests {
             let end = kick + samples_at(0.05, sr);
             let (mut mid, mut side, mut spread) = (Vec::new(), Vec::new(), Vec::new());
             let (mut buses, mut buf) = (Buses::new(), Scratch::new());
-            let mut widener = Widener::new(sr);
+            let mut widener = Widener::new(song.score.style.sound.melodic_side_db, sr);
             while mid.len() < end {
                 let n = BLOCK.min(end - mid.len());
                 buses.reset(n);
@@ -2091,6 +2093,43 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The test song in [`UNEVEN_LANES`].
+    fn uneven_song() -> Song {
+        let score = test_score(&UNEVEN_LANES);
+        let form = Form::plain(score.bars);
+        Song::of(score, form, 0, Controls::default(), SAMPLE_RATE)
+    }
+
+    /// The plate's return dips as far as every lane it hears, or a lane's tail
+    /// would fill its dip back in.
+    #[test]
+    fn the_plates_return_dips_as_far_as_its_lanes() {
+        let mut song = uneven_song();
+        let kick = song.score.kicks().next().expect("a kick");
+        let bottom = [kick, SIDECHAIN_ATTACK_S]
+            .map(|s| samples_at(s, SAMPLE_RATE))
+            .iter()
+            .sum();
+        let duck = &mut song.plate_return.duck;
+        duck.reach(bottom, true);
+        let returned = duck.gain(bottom);
+        for lane in Lane::ALL {
+            if plate::send(lane).is_some() {
+                let depth = UNEVEN_LANES.sound.duck_db.of(lane).expect("a dip");
+                assert_eq!(returned, gain_of_db(f64::from(-depth)), "{lane:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_song_plays_its_chords_as_wide_as_its_style_says() {
+        let mut song = uneven_song();
+        let mut spread = [0.0];
+        song.widener.spread(Lane::Pad, &[1.0], &mut spread);
+        let side_db = UNEVEN_LANES.sound.melodic_side_db;
+        assert_eq!(spread, [gain_of_db(side_db)]);
     }
 
     /// A kick more than a beat from every chord's start, where the pad's

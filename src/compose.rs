@@ -27,11 +27,11 @@ pub use bass::BASS_LOW;
 
 pub(crate) use arrange::{FormChances, Layer, LeadEntry};
 pub(crate) use bass::BassStyle;
-pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure, SHAKEN_AS_HATS};
+pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure, Looseness, SIXTEENTH_SOFTER};
 pub(crate) use form::{Edge, PHRASE_BARS};
 pub use form::{Form, spans_a_form};
-pub(crate) use harmony::{Degree, HarmonyChances};
-use harmony::{Harmony, VOICING_FLOOR};
+use harmony::Harmony;
+pub(crate) use harmony::{Degree, HarmonyChances, VOICING_FLOOR};
 
 /// One lane of a song. A song forks each lane's noise in [`Lane::ALL`] order,
 /// so that order is part of the sound.
@@ -246,13 +246,13 @@ const GEN_LOOP_BARS: usize = 8;
 /// Bars in a statement: the kick's figures run over one.
 const STATEMENT_BARS: usize = 4;
 
-/// How far a hat may land from its slot, end to end: each lands within half of
-/// it either side, so a downbeat's hat may sound that much before its bar.
+/// How far a hand's hats land from their slots, end to end: each within half of
+/// it either side, so a downbeat's may sound that much before its bar.
 pub(crate) const HAT_JITTER_S: f32 = 0.012;
 
 /// How long before its line a bar begins, for what sounds from there to be its
-/// own: as early as a downbeat hat may anticipate it, and the longest lead-in of a
-/// drum's voice.
+/// own: as early as a hand's downbeat hat may anticipate it, and any style's
+/// drums, their voices' longest lead-in before that.
 pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0 + LONGEST_DRUM_LEAD_IN_S;
 
 impl Score {
@@ -334,10 +334,18 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
 }
 
 /// How a style's band plays its songs.
+#[derive(Clone, Copy)]
 pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
     /// How a song's comps may be played, an entry an instrument.
     pub(crate) comp: &'static [CompStyle],
+    /// How long after the voice under it each voice of a comp's chord on the keys
+    /// is struck, in seconds.
+    pub(crate) roll: Spread,
+    /// The lowest note a writer gives its pad.
+    pub(crate) pad_lo: u8,
+    /// The highest note a writer gives its comps.
+    pub(crate) comp_hi: u8,
     /// The velocity of a comp's stroke off its chord's first 16th, over one on
     /// it.
     pub(crate) comp_answer_gain: f32,
@@ -353,8 +361,8 @@ pub(crate) struct Playing {
 }
 
 /// What a seed draws of a style's song before a note of it is chosen, but for its
-/// tempo and its kit, whose spreads [`Playing`] holds: a writer is given it as a
-/// draft.
+/// tempo, its kit and its hats' levels, whose spreads [`Playing`] holds: a writer is
+/// given it as a draft.
 pub(crate) struct SongChances {
     /// The instruments a seed's leads play, of those [`Playing`] has, each with
     /// its weight.
@@ -658,7 +666,7 @@ impl PartSwing {
 }
 
 /// The 16ths in a beat.
-const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
+pub(crate) const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
 const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
 
 /// The comp's lag behind the grid, in seconds.

@@ -8,10 +8,10 @@ use std::fmt;
 use crate::Controls;
 use crate::compose::{
     BassStyle, CompStyle, Degree, DrumStyle, Edge, FormChances, GrooveChances, HarmonyChances,
-    HatFigure, Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PartSwing, Playing,
-    SHAKEN_AS_HATS, SongChances, Spread, Swing,
+    HatFigure, Instrument, Kit, Layer, LeadEntry, LeadStyle, Looseness, PHRASE_BARS, PartSwing,
+    Playing, SIXTEENTH_SOFTER, STEPS_PER_BEAT, SongChances, Spread, Swing, VOICING_FLOOR,
 };
-use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
+use crate::synth::{ChordTone, DRIVE, Ducks, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
 /// records are `static`s, so a style is its record: "All references and raw
@@ -83,6 +83,19 @@ pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static S
     (Style::ALL.iter()).filter_map(|&style| Some((style, style.draft.as_ref()?)))
 }
 
+/// Hiphop's band, but for keys that roll a chord slower than any style's, in songs
+/// written with no drafts: for a test of the roll.
+#[cfg(test)]
+pub(crate) static SLOW_ROLL: Style = Style {
+    name: "slow roll",
+    draft: None,
+    playing: Playing {
+        roll: Spread::between(0.03, 0.04),
+        ..HIPHOP.playing
+    },
+    ..HIPHOP
+};
+
 /// Sleep's band, but for its parts' swing, each its song's, in songs written with
 /// no drafts: for a test of either.
 #[cfg(test)]
@@ -104,6 +117,36 @@ pub(crate) static ALL_SWING: Style = Style {
     },
     ..SLEEP
 };
+
+/// Hiphop's record but for how its lanes sound, which the tests of those play:
+/// its chords and lead dip one depth under a kick and its bass another, and the
+/// chords and lead play at one width, all three figures no style's.
+#[cfg(test)]
+pub(crate) static UNEVEN_LANES: Style = Style {
+    draft: None,
+    sound: Sound {
+        duck_db: Ducks {
+            melodic: 10.0,
+            bass: 15.0,
+        },
+        melodic_side_db: -2.0,
+        ..HIPHOP.sound
+    },
+    ..HIPHOP
+};
+
+/// How far the stems of hiphop's playlist dip (LOFI-BIBLE.md §2). That sleep's
+/// lanes dip as far is opinion.
+const DUCK_DB: Ducks = Ducks {
+    melodic: 6.0,
+    bass: 6.0,
+};
+
+/// Hiphop's piano and guitar stems' median, as the PR that set it measured them
+/// on Logic Pro's stem split, their width as much in the 30 ms after an onset as
+/// in the tail. Opinion: the pad and the lead, which the split gives no stem of
+/// their own, play as wide, and sleep's three as hiphop's.
+const MELODIC_SIDE_DB: f64 = -6.85;
 
 /// Hiphop's bass recipe, which sleep's darkens.
 const BASS: Recipe = Recipe {
@@ -136,6 +179,12 @@ const COMP: Recipe = Recipe {
 /// That the lead keeps it too is opinion.
 const HANDS_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
 
+/// The roll of a chord a hand plays, a voice to the next, in seconds.
+const HANDS_ROLL: Spread = Spread {
+    base: 0.012,
+    span: 0.008,
+};
+
 /// Opinion: the tracks' snares were measured by their lag behind the hats alone
 /// (LOFI-BIBLE §2).
 const SNARE_SWING: PartSwing = PartSwing::Own(Swing::Straight);
@@ -147,6 +196,12 @@ const BASS_SWING: PartSwing = PartSwing::Own(Swing::Straight);
 /// A stroke on its chord's first 16th says the chord, and an answer to the lead
 /// struck as hard stands over the mix where the lead rests (opinion).
 const COMP_ANSWER_GAIN: f32 = 0.8;
+
+/// A#4 (opinion, the song writers').
+const COMP_HI: u8 = 70;
+
+/// F2 (opinion, the song writers').
+const BASS_HI: u8 = 41;
 
 /// The one strong 16th of a bass that leans on its bar's first (opinion).
 const DOWNBEAT: &[usize] = &[0];
@@ -166,6 +221,20 @@ const NYLON: CompStyle = CompStyle {
     velocity: FITTED_COMP,
     dur: None,
 };
+
+/// Hiphop's playlist's hats and sleep's sit about as far under their snares
+/// (LOFI-BIBLE §2), so one range serves both. The range is opinion: it keeps the hats
+/// near the share of the kit their voice was fitted at.
+const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
+
+/// A shaker's hand that shakes as hard as [`HAT_OVER_SNARE`]'s middle strikes
+/// the hats: no measure says how a playlist's shakers sit beside them (opinion).
+const SHAKEN_AS_HATS: [f32; STEPS_PER_BEAT] = {
+    let eighth = HAT_OVER_SNARE.base + HAT_OVER_SNARE.span / 2.0;
+    let odd = eighth * SIXTEENTH_SOFTER;
+    [eighth, odd, eighth, odd]
+};
+
 /// `--` is a ghost note: a third of hiphop's snare is inside LOFI-BIBLE §2's 25
 /// to 50% of full velocity. That its other drums and sleep's softer kit take the
 /// same share, and what `++` is worth, are opinion.
@@ -274,6 +343,9 @@ pub static HIPHOP: Style = Style {
             },
             NYLON,
         ],
+        roll: HANDS_ROLL,
+        pad_lo: VOICING_FLOOR,
+        comp_hi: COMP_HI,
         comp_answer_gain: COMP_ANSWER_GAIN,
         hands_swing: HANDS_SWING,
         drums: DrumStyle {
@@ -282,13 +354,16 @@ pub static HIPHOP: Style = Style {
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
+            hats_over_snare: HAT_OVER_SNARE,
             shaker_over_snare: SHAKEN_AS_HATS,
             mark_gains: MARK_GAINS,
+            looseness: Looseness::HAND,
         },
         bass: BassStyle {
             lag: Spread::between(0.035, 0.05),
             swing: BASS_SWING,
             strong: DOWNBEAT,
+            hi: BASS_HI,
         },
         // an even spread whose quartiles are about its playlist's
         bpm: Spread::between(62.0, 85.0),
@@ -344,6 +419,8 @@ pub static HIPHOP: Style = Style {
                 out: 1.3303,
             },
         },
+        duck_db: DUCK_DB,
+        melodic_side_db: MELODIC_SIDE_DB,
         pop_peak_db: -41.5,
         level_db: [-0.4, 2.7, 1.7],
     },
@@ -419,6 +496,9 @@ pub static SLEEP: Style = Style {
             },
             NYLON,
         ],
+        roll: HANDS_ROLL,
+        pad_lo: VOICING_FLOOR,
+        comp_hi: COMP_HI,
         comp_answer_gain: COMP_ANSWER_GAIN,
         hands_swing: HANDS_SWING,
         drums: DrumStyle {
@@ -428,13 +508,16 @@ pub static SLEEP: Style = Style {
             downbeat_gain: 0.5,
             kick_gain: 0.38,
             snare_gain: 0.43,
+            hats_over_snare: HAT_OVER_SNARE,
             shaker_over_snare: SHAKEN_AS_HATS,
             mark_gains: MARK_GAINS,
+            looseness: Looseness::HAND,
         },
         bass: BassStyle {
             lag: Spread::between(0.05, 0.07),
             swing: BASS_SWING,
             strong: DOWNBEAT,
+            hi: BASS_HI,
         },
         // an even spread whose quartiles are about its playlist's
         bpm: Spread::between(56.0, 76.0),
@@ -498,6 +581,8 @@ pub static SLEEP: Style = Style {
                 out: 0.9123,
             },
         },
+        duck_db: DUCK_DB,
+        melodic_side_db: MELODIC_SIDE_DB,
         pop_peak_db: -53.5,
         level_db: [2.1, 4.2, 3.7],
     },
