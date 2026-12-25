@@ -1,6 +1,6 @@
 ---
 name: write-songs
-description: "Write songs for lofi's engine, note by note, as the text files it plays: draw a task, write, check, read, look for known tunes, vote, add. Use when asked for a new song, more songs in a style, a set of songs such as a Christmas one, or a change to a written song's notes. For how a song sounds (a voice, a mix level, the generator), use procedural-lofi."
+description: "Writes songs for lofi's engine, note by note, as the text files it plays: draw a task, write, check, read, look for known tunes, vote, add. Use when asked for a new song, more songs in a style, a set of songs such as a Christmas one, or a change to a written song's notes. For how a song sounds (a voice, a mix level, the generator), use procedural-lofi."
 ---
 
 # Write songs

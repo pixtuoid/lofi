@@ -1,5 +1,7 @@
 # The rows a tune is dealt
 
+[Hiphop's](#hiphop), [sleep's](#sleep), after what their columns say.
+
 A row is one track of the style's playlist, one we have written no song to, as a transcriber heard it with its usual error taken off (measured 2026-12-24). A song takes a row whole, since what is in it is known to live in one tune, and the pull request that adds the song takes the row out.
 
 **The first four say how the main figure opens**, the figure the song is known by. A note is long when the next one starts a beat or more after it, and a phrase ends where half a bar passes with no new note.
