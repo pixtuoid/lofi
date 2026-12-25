@@ -92,6 +92,13 @@ class Timbre(unittest.TestCase):
         self.assertAlmostEqual(got["low_punch_db"], 9, delta=0.3)
         self.assertAlmostEqual(got["body_swing_db"], 12, delta=0.3)
 
+    def test_a_loudness_range_counts_a_long_tracks_soft_ends(self):
+        soft, full = 10 ** (-30 / 20) * tone(1000, EDGE_S), 10 ** (-20 / 20) * tone(1000, EDGES_MIN * EDGE_S)
+        track = np.concatenate([soft, full, soft])
+        # the tones and the tolerance of the first of the EBU's test signals
+        # (https://tech.ebu.ch/docs/tech/tech3342.pdf, table 1)
+        self.assertAlmostEqual(self.read(track, track)["loudness_range_lu"], 10, delta=1)
+
     def test_a_click_is_percussive_and_a_tone_is_not(self):
         hits = clicks(2)
         held = np.sqrt(2 * np.mean(hits**2)) * tone(300)

@@ -247,6 +247,7 @@ LAYERS = [
         ("other %", STUDY, stem_share("other")),
     ]),
     ("6 dynamics", [
+        ("loudness range LU", TIMBRE, path("loudness_range_lu")),
         ("crest dB", TIMBRE, path("peak_rms_db")),
         ("body swing dB", TIMBRE, path("body_swing_db")),
         ("low punch dB", TIMBRE, path("low_punch_db")),
