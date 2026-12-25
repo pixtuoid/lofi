@@ -34,7 +34,7 @@ pub(crate) fn help() -> String {
 }
 
 /// How many times as far as the song's own bars a B section stands that is
-/// heard (opinion). The PR that set it holds the songs it parts.
+/// heard (opinion). #353, which set it, holds the songs it parts.
 const HEARD: f64 = 2.0;
 
 /// The frames one spectrum is read over, and from one to the next.

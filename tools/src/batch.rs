@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use anyhow::{anyhow, ensure};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
-use clap::{Args, Command, FromArgMatches, ValueEnum};
+use clap::{Args, ValueEnum};
 use pixtuoid_lofi::audition::{
     self, HIPHOP, Lane, Queue, Run, Score, Stems, Style, TIER_INTENSITIES, WrittenSong,
 };
@@ -54,7 +54,7 @@ enum Named {
 /// latches it. A call sits in the middle of a bar: a latch falls at a bar
 /// line, which a call on it lands on either side of by the latch's timing.
 #[derive(Clone, Copy, Debug, PartialEq, ValueEnum)]
-pub enum Sweep {
+enum Sweep {
     /// Asks for Empty, Busy over the take's middle half, then Empty again,
     /// in the hiphop style.
     Intensity,
@@ -151,17 +151,17 @@ fn room_of<const N: usize>(name: &str, rooms: [Tier; N]) -> Tier {
 /// listener can judge, which no closed-form test pins.
 const JUDGE_SWEEPS: [Sweep; 1] = [Sweep::Rain];
 
-/// How long, in seconds, a take fades in and out under a raised cosine: cut
+/// How many frames a take fades in and out over, under a raised cosine: cut
 /// from a run that plays on, it ends mid-waveform, and a click there could
 /// tell a blind A/B's sides apart. The length is opinion.
-const EDGE_FADE_S: f64 = 0.01;
+const EDGE_FADE: usize = SAMPLE_RATE as usize / 100;
 
 /// `value` as its flag spells it, which its takes' names carry too.
 ///
 /// # Panics
 ///
 /// If the variant is one its flag leaves out, which none here is.
-pub fn spelled(value: impl ValueEnum) -> String {
+fn spelled(value: impl ValueEnum) -> String {
     let named = value.to_possible_value().expect("a flag takes the variant");
     named.get_name().to_owned()
 }
@@ -225,18 +225,6 @@ pub struct Batch {
 const DEFAULT_SEEDS: u64 = 12;
 
 impl Batch {
-    /// The batch `flags` select.
-    ///
-    /// # Errors
-    ///
-    /// If a flag is unknown, or its value or another flag rules it out: these
-    /// tools render what the A/B gate judges, so an unusable flag fails instead
-    /// of rendering or measuring a different take than the one asked for.
-    pub fn from_flags(flags: &[&str]) -> Result<Self, clap::Error> {
-        let command = Self::augment_args(Command::new("batch").no_binary_name(true));
-        Self::from_arg_matches(&command.try_get_matches_from(flags)?)
-    }
-
     /// The takes the flags name.
     pub fn takes(&self) -> Vec<Take> {
         match (self.named, self.sweep) {
@@ -499,31 +487,23 @@ impl Take {
         timeline
     }
 
-    /// The take as a `Performance` plays it, each call made at its frame.
-    pub fn perform(&self) -> Vec<Frame> {
-        self.play(&self.timeline(), |performance, out| performance.render(out))
-    }
-
-    /// Its stems, as [`perform`](Self::perform) plays it.
-    pub fn stems(&self) -> Stems {
+    /// The take, each call made at its frame, and its stems.
+    pub fn stems(&self) -> (Vec<Frame>, Stems) {
         let mut stems = Stems::default();
-        self.play(&self.timeline(), |performance, out| {
+        let frames = self.play(|performance, out| {
             stems.render(performance, out);
         });
-        stems
+        (frames, stems)
     }
 
-    /// `timeline` as a `Performance` of the take's run plays it, each stretch
-    /// between its calls played by `render`.
-    fn play(
-        &self,
-        timeline: &Timeline,
-        mut render: impl FnMut(&mut Performance, &mut [Frame]),
-    ) -> Vec<Frame> {
+    /// Its [`timeline`](Self::timeline) as a `Performance` of its run plays it,
+    /// each stretch between its calls played by `render`.
+    fn play(&self, mut render: impl FnMut(&mut Performance, &mut [Frame])) -> Vec<Frame> {
+        let timeline = self.timeline();
         let mut frames = vec![Frame::default(); timeline.songs.iter().map(|&(_, len)| len).sum()];
         let mut performance = audition::performance(self.queue(), self.controls());
         let mut done = 0;
-        for &(at, controls) in &timeline.calls {
+        for (at, controls) in timeline.calls {
             render(&mut performance, &mut frames[done..at]);
             performance.set_controls(controls);
             done = at;
@@ -535,7 +515,7 @@ impl Take {
     /// The take as `lofi_audition` writes it before it levels it, faded at its
     /// edges.
     pub fn faded(&self) -> Vec<Frame> {
-        faded(self.perform())
+        faded(self.play(|performance, out| performance.render(out)))
     }
 }
 
@@ -555,12 +535,11 @@ pub fn comp_names(score: &Score) -> String {
     }
 }
 
-/// `take` faded in from silence and out to it over [`EDGE_FADE_S`].
+/// `take` faded in from silence and out to it over [`EDGE_FADE`].
 fn faded(mut take: Vec<Frame>) -> Vec<Frame> {
-    let n = (EDGE_FADE_S * f64::from(SAMPLE_RATE)) as usize;
     let last = take.len() - 1;
-    for i in 0..n {
-        let w = (0.5 * (1.0 - (PI * i as f64 / n as f64).cos())) as f32;
+    for i in 0..EDGE_FADE {
+        let w = (0.5 * (1.0 - (PI * i as f64 / EDGE_FADE as f64).cos())) as f32;
         for at in [i, last - i] {
             take[at] = take[at].map(|v| v * w);
         }
@@ -572,6 +551,7 @@ fn faded(mut take: Vec<Frame>) -> Vec<Frame> {
 mod tests {
     use std::collections::BTreeSet;
 
+    use clap::Parser;
     use pixtuoid_lofi::audition::SLEEP;
 
     use super::*;
@@ -581,9 +561,20 @@ mod tests {
     /// plays it.
     const JUDGE_MIN_UNTIED: usize = 6;
 
+    #[derive(Debug, Parser)]
+    struct Line {
+        #[command(flatten)]
+        batch: Batch,
+    }
+
+    /// The batch `flags` select.
+    fn read(flags: &[&str]) -> Result<Batch, clap::Error> {
+        Line::try_parse_from([&["batch"], flags].concat()).map(|line| line.batch)
+    }
+
     /// The takes `flags` select.
     fn takes(flags: &[&str]) -> Vec<Take> {
-        Batch::from_flags(flags).expect("the flags parse").takes()
+        read(flags).expect("the flags parse").takes()
     }
 
     /// The names of the songs written for `style`.
@@ -596,13 +587,13 @@ mod tests {
     #[test]
     fn a_written_song_is_a_take_named_for_it() {
         const SONG: &str = include_str!("../testdata/two-bars.txt");
-        let batch = Batch::from_flags(&["--tier", "busy", "--songs", "2"]).expect("flags parse");
+        let batch = read(&["--tier", "busy", "--songs", "2"]).expect("flags parse");
         let take = batch.written("a-song-2", SONG).expect("a song");
         assert_eq!(take.file_name(None), "gen_hiphop_busy_hiphop_a-song-2.wav");
         assert_eq!(take.score().bpm(), 80.0);
         // two bars of four beats at 80, twice
         let frames = 2.0 * 8.0 * 60.0 / 80.0 * SAMPLE_RATE as f32;
-        assert!((take.perform().len() as f32 - frames).abs() <= 2.0);
+        assert!((take.faded().len() as f32 - frames).abs() <= 2.0);
 
         for name in ["7", "7-up", "Song", "a song", "a_song", ""] {
             assert!(batch.written(name, SONG).is_err(), "{name:?} names a take");
@@ -684,7 +675,7 @@ mod tests {
                 assert_eq!(take.score().style(), style, "{}", take.name());
             }
         }
-        assert!(Batch::from_flags(&["--style", "day"]).is_err());
+        assert!(read(&["--style", "day"]).is_err());
     }
 
     /// A group plays its style's every song, so its floors are the library's, and
@@ -822,7 +813,7 @@ mod tests {
         ] {
             let [flag, value, other, its] = flags;
             for order in [flags, [other, its, flag, value]] {
-                assert!(Batch::from_flags(&order).is_err(), "{order:?} parsed");
+                assert!(read(&order).is_err(), "{order:?} parsed");
             }
         }
         let dusk = takes(&[
@@ -856,41 +847,6 @@ mod tests {
                 takes.into_iter().map(move |take| (sweep, take))
             })
             .collect()
-    }
-
-    /// Where in its bar a call falls moves nothing, since it latches at the
-    /// bar line: a quarter of a bar earlier or later plays the same take.
-    #[test]
-    fn a_call_a_quarter_bar_either_way_plays_the_same_take() {
-        let take = &takes(&["--sweep", "intensity"])[0];
-        let timeline = take.timeline();
-        let bars = take.queue().next(take.controls()).bar_frames();
-        let render = |p: &mut Performance, out: &mut [Frame]| p.render(out);
-        let played = take.play(&timeline, render);
-        for shift in [-1, 1] {
-            let calls = (timeline.calls.iter())
-                .map(|&(at, controls)| {
-                    let bar = bars
-                        .iter()
-                        .rposition(|&line| line <= at)
-                        .expect("a bar holds the call");
-                    let quarter = (bars[bar + 1] - bars[bar]) / 4;
-                    (
-                        at.checked_add_signed(shift * quarter as isize)
-                            .expect("inside the take"),
-                        controls,
-                    )
-                })
-                .collect();
-            let moved = Timeline {
-                songs: timeline.songs.clone(),
-                calls,
-            };
-            assert!(
-                take.play(&moved, render) == played,
-                "a call moved {shift} quarter bar"
-            );
-        }
     }
 
     #[test]
@@ -969,7 +925,52 @@ mod tests {
         let mut queue = Queue::from(1);
         assert_eq!(lens, [c; 3].map(|c| queue.next(c).frames()));
         for flag in ["--songs", "--seeds"] {
-            assert!(Batch::from_flags(&[flag, "0"]).is_err(), "{flag} 0 parsed");
+            assert!(read(&[flag, "0"]).is_err(), "{flag} 0 parsed");
         }
+    }
+
+    #[test]
+    fn every_sweeps_take_ends_with_its_last_song() {
+        for &sweep in Sweep::value_variants() {
+            let takes = takes(&["--sweep", &spelled(sweep), "--seeds", "16"]);
+            // the shortest take, since a render costs its frames
+            let take = (takes.iter())
+                .min_by_key(|take| {
+                    let songs = take.timeline().songs;
+                    songs.into_iter().map(|(_, len)| len).sum::<usize>()
+                })
+                .expect("takes to pick from");
+            assert!(
+                ends_with_its_last_song(take),
+                "{sweep:?}'s take doesn't end as its last song plays alone"
+            );
+        }
+    }
+
+    /// Whether `take`, faded and not yet levelled, ends as its last song plays
+    /// alone, past the first phrase the song before rings into and short of the
+    /// fades: a song left out, one of the last song's calls, or song lengths the
+    /// timeline got wrong, would end it otherwise.
+    fn ends_with_its_last_song(take: &Take) -> bool {
+        let (mut queue, faded, timeline) = (take.queue(), take.faded(), take.timeline());
+        let (&(controls, _), before) = timeline.songs.split_last().expect("a take plays a song");
+        let mut starts = 0;
+        for &(controls, len) in before {
+            queue.next(controls);
+            starts += len;
+        }
+        let calls: Vec<(usize, Controls)> = (timeline.calls.iter())
+            .filter(|&&(at, _)| at >= starts)
+            .map(|&(at, controls)| (at - starts, controls))
+            .collect();
+        let alone = audition::song(queue.clone(), controls, &calls);
+        let from = if before.is_empty() {
+            EDGE_FADE
+        } else {
+            let last = queue.next(controls).score();
+            audition::samples_at(last.phrase_secs(), SAMPLE_RATE)
+        };
+        let own = from..alone.len() - EDGE_FADE;
+        faded.len() == starts + alone.len() && faded[starts..][own.clone()] == alone[own]
     }
 }

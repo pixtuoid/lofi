@@ -35,7 +35,7 @@ pub(super) const TILT_LIFT: f32 = 0.8;
 /// clicking.
 pub(super) const SIDECHAIN_ATTACK_S: f32 = 0.01;
 /// How long it takes to come back, as the stems of hiphop's playlist do
-/// (LOFI-BIBLE.md §2, measured in the commit that set it).
+/// (LOFI-BIBLE.md §2, measured in the PR that set it, #63).
 const SIDECHAIN_RELEASE_S: f32 = 0.19;
 
 /// A lane's gain `since` samples into a duck to `floor`.

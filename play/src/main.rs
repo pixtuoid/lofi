@@ -30,7 +30,8 @@ struct Args {
     #[arg(long)]
     rain: bool,
     /// Which songs, or in what order: the number the player printed, with the
-    /// same choices, plays the same again [default: another number each time]
+    /// same choices and the same version, plays the same again [default: another
+    /// number each time]
     #[arg(long, value_name = "NUMBER")]
     seed: Option<u64>,
 }
@@ -87,7 +88,7 @@ impl Args {
         };
         format!(
             "Playing lofi for the {time}, {mood}{weather}. Press Ctrl+C to stop.\n\n\
-             To hear these songs again:\n  \
+             To hear these songs again, on this version:\n  \
              {COMMAND} -- --time {time} --mood {mood}{rain} --seed {seed}\n\
              To see what else it plays:\n  \
              {COMMAND} -- --help"
