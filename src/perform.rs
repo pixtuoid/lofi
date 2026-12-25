@@ -488,12 +488,12 @@ mod tests {
             "runs that didn't play their corner, then the opposite one: {unpaired:#?}"
         );
         let off: Vec<String> = (runs.iter().zip(&heard))
-            .filter(|(_, h)| !h.backs_up())
+            .filter(|(_, h)| !h.stays_a_backstop())
             .map(|((seed, a, b), h)| format!("seed {seed}, {a:?} into {b:?}: {h:?}"))
             .collect();
         assert!(
             off.is_empty(),
-            "the ceiling did more than back the mix up: {off:#?}"
+            "the ceiling was no rare backstop, or let a sample past it: {off:#?}"
         );
     }
 
@@ -549,12 +549,13 @@ mod tests {
                     self.least_gain = Some(self.least_gain.map_or(gain, |g| g.min(gain)));
                 }
                 let sides = out[..k].iter().flatten();
-                self.past += sides.filter(|&&y| !p.ceiling.holds(y)).count();
+                self.past += sides.filter(|&&y| !p.ceiling.within(y)).count();
             }
         }
 
-        /// Whether the ceiling did no more than back the mix up, and held.
-        fn backs_up(&self) -> bool {
+        /// Whether the ceiling turned down few frames, and not far, and let no
+        /// sample past it.
+        fn stays_a_backstop(&self) -> bool {
             // a rare backstop, as pixtuoid's bus limiter has been, turns down
             // few frames, and not far: opinion
             const MOST_LIMITED_SHARE: f64 = 0.001;
@@ -995,12 +996,12 @@ mod tests {
                 .collect()
         });
         let off: Vec<String> = (runs.iter().enumerate())
-            .filter(|(_, h)| h.loudest == 0.0 || !h.backs_up())
+            .filter(|(_, h)| h.loudest == 0.0 || !h.stays_a_backstop())
             .map(|(seed, h)| format!("seed {seed}: {h:?}"))
             .collect();
         assert!(
             off.is_empty(),
-            "the ceiling did more than back the mix up: {off:#?}"
+            "the ceiling was no rare backstop, or let a sample past it: {off:#?}"
         );
     }
 

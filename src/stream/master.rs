@@ -230,7 +230,7 @@ impl Ceiling {
 
     /// Whether `y` plays within the ceiling, as a NaN doesn't.
     #[cfg(test)]
-    pub(crate) fn holds(&self, y: f32) -> bool {
+    pub(crate) fn within(&self, y: f32) -> bool {
         (-self.limit..=self.limit).contains(&y)
     }
 }
@@ -281,9 +281,9 @@ mod tests {
         (out.iter().map(|&[l, _]| l).collect(), ceiling)
     }
 
-    /// How many of `buf`'s samples `ceiling` doesn't hold.
+    /// How many of `buf`'s samples play past `ceiling`.
     fn past(ceiling: &Ceiling, buf: &[f64]) -> usize {
-        buf.iter().filter(|&&x| !ceiling.holds(x as f32)).count()
+        buf.iter().filter(|&&x| !ceiling.within(x as f32)).count()
     }
 
     /// The frames the limiter plays its input late by: where a tone from
