@@ -80,8 +80,8 @@ fn main() -> ExitCode {
             ("busy", TIER_INTENSITIES[2]),
         ] {
             let controls = audition::in_style(Controls::default(), style).with_intensity(intensity);
-            let room = format!("{}, {room} room", style.name());
-            pass &= play_room(&mut buf, &room, controls);
+            let label = format!("{}, {room} room", style.name());
+            pass &= play_room(&mut buf, &label, controls);
         }
     }
     if pass {
