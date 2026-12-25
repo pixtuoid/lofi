@@ -25,7 +25,11 @@ const SONGS: [&[&str]; Style::ALL.len()] = [
         "same-page-again",
         "slack-ferry-rope",
     ],
-    &["bucket-finds-water", "feather-takes-ages"],
+    &[
+        "bucket-finds-water",
+        "chin-on-windowsill",
+        "feather-takes-ages",
+    ],
 ];
 
 /// How much of a song a run plays, in seconds: short, because CodSpeed runs a

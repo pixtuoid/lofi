@@ -469,16 +469,21 @@ mod tests {
     /// can't hear: its takes are all turned to one loudness.
     #[test]
     fn every_style_plays_every_room_near_one_loudness() {
-        // few, since each is played whole, and spread over the library, whose
-        // median their mean stands for
-        const SONGS: usize = 4;
+        // few, since each is played whole, and spread by lead over the library,
+        // whose median their mean stands for: one lead's songs can play a room
+        // softer than the rest, as most of sleep's on the archtop do the empty one
+        const SONGS: usize = 8;
         // opinion: under what #300's change of a pad moved a room by, which nothing
         // noticed, and over what so few songs' mean strays from their library's
-        // median, so a style at its level passes (the PR that added this holds
+        // median, so a style at its level passes (the PR that set `SONGS` holds
         // both readings)
         const MOST_OFF_LU: f64 = 1.0;
         for &style in Style::ALL {
-            let runs = library(style);
+            let mut runs = library(style);
+            runs.sort_by_cached_key(|run| {
+                let song = first(run.clone(), Controls::default());
+                song.score().lead_instrument_name()
+            });
             for intensity in TIER_INTENSITIES {
                 let room = Controls::default().with_intensity(intensity);
                 let songs: [Run; SONGS] =
