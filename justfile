@@ -84,7 +84,7 @@ songs base="origin/main":
     #!/usr/bin/env bash
     set -euo pipefail
     # fails where no song lies, which would check none and pass
-    git ls-files --error-unmatch 'src/songs/*.txt' > /dev/null
+    ls src/songs/*.txt > /dev/null
     git diff -z --name-only --diff-filter=d --merge-base "{{ base }}" -- 'src/songs/*.txt' |
         xargs -0r cargo run -q -p pixtuoid-lofi-tools --bin lofi_desk -- check
 
