@@ -353,8 +353,8 @@ impl WrittenSong {
 
     /// Notes a semitone apart, or that and whole octaves up to `WIDEST_CLASH`,
     /// that sound together: a writer means each or mends it. Left out are those
-    /// each chord they sound over excuses: two of its notes in one part, or a flat
-    /// ninth it adds over its root.
+    /// the chord they sound over excuses throughout: two of its notes in one part,
+    /// or a flat ninth it adds over its root.
     pub fn clashes(&self) -> Vec<String> {
         let loud = self.in_sixteenths(CLASHES_FOR_S);
         let mut notes = self.heard();
@@ -397,16 +397,16 @@ impl WrittenSong {
         found.lines().collect()
     }
 
-    /// Whether each chord two notes a semitone apart sound over, `together`, makes
-    /// them no clash: it names both and one part strikes them, at once or not, or
-    /// it adds the upper to the lower, a flat ninth over its root.
+    /// Whether, over every 16th two notes a semitone apart sound `together`, a
+    /// chord makes them no clash: it names both and one part strikes them, at once
+    /// or not, or it adds the upper to the lower, a flat ninth over its root.
     fn chords_excuse(&self, first: &Heard, second: &Heard, together: &Range<usize>) -> bool {
         let (low, high) = (first.midi.min(second.midi), first.midi.max(second.midi));
         let excuses = |chord: &WrittenChord| {
             let of_it = |midi| chord.name.names(midi);
             of_it(low) && (chord.name.adds(high) || first.part == second.part && of_it(high))
         };
-        (together.clone()).all(|step| self.chord_at(step).is_none_or(excuses))
+        (together.clone()).all(|step| self.chord_at(step).is_some_and(excuses))
     }
 
     /// What a writer listens for that no rule judges: where the comp sits, the
@@ -1072,6 +1072,16 @@ mod tests {
         let late = "the comp's D4 on 14 clashes with the comp's C#4";
         assert!(!listed(&[("10<+ D3 F#3 A3", "14 C#4 D4")], late));
         assert!(listed(&[("10<+ D3 F#3 A3", "14:6 C#4 D4")], late));
+        // or into a stretch that has no chord
+        let bare = [
+            ("10<+ D3 F#3 A3", "14:6 C#4 D4"),
+            ("comp 2: 0 E3 G#3 B3 | 6 B3\ncomp 3-6 = 1\n", ""),
+            (
+                "pad 2: 0 E E3 G#3 B3\npad 3-11 = 1",
+                "pad 2: 8 E E3 G#3 B3\npad 3 = 1\npad 4: 0 E E3 G#3 B3\npad 5-11 = 3",
+            ),
+        ];
+        assert!(listed(&bare, late));
         let flat_ninth = "the comp's F4 on 6 clashes with the pad's E3";
         let struck = ("6 B3", "6 F4");
         let named = ("0 E E3 G#3 B3", "0 E7b9 E3 G#3 D4");
