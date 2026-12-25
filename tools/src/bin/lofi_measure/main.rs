@@ -21,6 +21,7 @@ use pixtuoid_lofi::audition::{
 };
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Take};
+use pixtuoid_lofi_tools::spectrum::{Spectrum, Transform};
 
 use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percentile, spread};
 
@@ -141,7 +142,7 @@ fn measure(batch: &Batch) {
             &percentile(spectrum.centroid(), CORPUS.centroid_hz),
             "",
         );
-        let slope = spectrum.ltas_slope();
+        let slope = ltas_slope(&spectrum);
         println!(
             "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of the corpus); autocorrelation at the loop {:.4}; rendered at {:.4} of real time",
             take.mix_name(),
@@ -230,7 +231,7 @@ fn read_corpus(dir: &Path) -> anyhow::Result<()> {
             share.push(100.0 * spectrum.share(lo, hi));
         }
         centroids.push(spectrum.centroid());
-        slopes.push(spectrum.ltas_slope());
+        slopes.push(ltas_slope(&spectrum));
         // by index, as corpus.py's refusals are
         eprintln!("read reference {i}");
     }
@@ -365,103 +366,30 @@ fn loop_autocorrelation(mix: &[f32], loop_len: usize) -> f64 {
     ab / (aa * bb).sqrt()
 }
 
-/// A buffer's DFT, zero-padded to a power of two.
-struct Transform {
-    re: Vec<f64>,
-    im: Vec<f64>,
-}
-
-impl Transform {
-    fn of(buf: &[f32]) -> Self {
-        let (re, im) = audition::transform(buf);
-        Self { re, im }
-    }
-}
-
-/// A power spectrum: bins `0..=n/2` of an `n`-point [`Transform`].
-struct Spectrum {
-    power: Vec<f64>,
-    hz_per_bin: f64,
-}
-
-impl Spectrum {
-    fn of(buf: &[f32]) -> Self {
-        let transform = Transform::of(buf);
-        Self::cross(&transform, &transform)
-    }
-
-    /// `a`'s cross-power with `b`, Re(A·B̄) per bin: `a`'s power when `b` is
-    /// `a`, and over parts that sum to `b`, summing to `b`'s power where the
-    /// parts' own powers would miss the terms between them.
-    ///
-    /// # Panics
-    ///
-    /// If `a` and `b` are of different lengths, whose bins differ.
-    fn cross(a: &Transform, b: &Transform) -> Self {
-        let n = a.re.len();
-        assert_eq!(n, b.re.len(), "transforms of different lengths");
-        let power = (0..=n / 2)
-            .map(|k| a.re[k] * b.re[k] + a.im[k] * b.im[k])
-            .collect();
-        Self {
-            power,
-            hz_per_bin: SR / n as f64,
-        }
-    }
-
-    /// `(Hz, power)` per bin, DC left out: it carries no pitch.
-    fn bins(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
-        (1..self.power.len()).map(|k| (k as f64 * self.hz_per_bin, self.power[k]))
-    }
-
-    /// The power in `[lo, hi)` Hz.
-    fn power(&self, lo: f64, hi: f64) -> f64 {
-        (self.bins())
-            .filter(|&(f, _)| f >= lo && f < hi)
-            .map(|(_, p)| p)
-            .sum()
-    }
-
-    /// The fraction of the power in `[lo, hi)` Hz.
-    fn share(&self, lo: f64, hi: f64) -> f64 {
-        self.power(lo, hi) / self.power(0.0, f64::INFINITY)
-    }
-
-    fn centroid(&self) -> f64 {
-        let (mut num, mut den) = (0.0, 0.0);
-        for (f, p) in self.bins() {
-            num += f * p;
-            den += p;
-        }
-        num / den
-    }
-
-    /// The least-squares slope, in dB per octave, of power DENSITY (per bin,
-    /// not per band, which would add 10·log10(2) dB/oct) over the fractional
-    /// octave bands across [`LTAS_SPAN_HZ`].
-    fn ltas_slope(&self) -> f64 {
-        let [lo, hi] = LTAS_SPAN_HZ;
-        let width = 2f64.powf(1.0 / LTAS_BANDS_PER_OCTAVE);
-        let count = (LTAS_BANDS_PER_OCTAVE * (hi / lo).log2()).round() as i32;
-        let points: Vec<(f64, f64)> = (0..count)
-            .map(|b| {
-                let f0 = lo * width.powi(b);
-                let f1 = f0 * width;
-                let (sum, bins) = self
-                    .bins()
-                    .filter(|&(f, _)| f >= f0 && f < f1)
-                    .fold((0.0, 0usize), |(s, c), (_, p)| (s + p, c + 1));
-                ((f0 * f1).sqrt().log2(), 10.0 * (sum / bins as f64).log10())
-            })
-            .collect();
-        let mean = |pick: fn(&(f64, f64)) -> f64| {
-            points.iter().map(pick).sum::<f64>() / points.len() as f64
-        };
-        let (mx, my) = (mean(|p| p.0), mean(|p| p.1));
-        let sxy: f64 = points.iter().map(|(x, y)| (x - mx) * (y - my)).sum();
-        let sxx: f64 = points.iter().map(|(x, _)| (x - mx) * (x - mx)).sum();
-        sxy / sxx
-    }
+/// The least-squares slope, in dB per octave, of `spectrum`'s power DENSITY (per bin,
+/// not per band, which would add 10·log10(2) dB/oct) over the fractional
+/// octave bands across [`LTAS_SPAN_HZ`].
+fn ltas_slope(spectrum: &Spectrum) -> f64 {
+    let [lo, hi] = LTAS_SPAN_HZ;
+    let width = 2f64.powf(1.0 / LTAS_BANDS_PER_OCTAVE);
+    let count = (LTAS_BANDS_PER_OCTAVE * (hi / lo).log2()).round() as i32;
+    let points: Vec<(f64, f64)> = (0..count)
+        .map(|b| {
+            let f0 = lo * width.powi(b);
+            let f1 = f0 * width;
+            let (sum, bins) = spectrum
+                .bins()
+                .filter(|&(f, _)| f >= f0 && f < f1)
+                .fold((0.0, 0usize), |(s, c), (_, p)| (s + p, c + 1));
+            ((f0 * f1).sqrt().log2(), 10.0 * (sum / bins as f64).log10())
+        })
+        .collect();
+    let mean =
+        |pick: fn(&(f64, f64)) -> f64| points.iter().map(pick).sum::<f64>() / points.len() as f64;
+    let (mx, my) = (mean(|p| p.0), mean(|p| p.1));
+    let sxy: f64 = points.iter().map(|(x, y)| (x - mx) * (y - my)).sum();
+    let sxx: f64 = points.iter().map(|(x, _)| (x - mx) * (x - mx)).sum();
+    sxy / sxx
 }
 
 #[cfg(test)]
@@ -470,12 +398,6 @@ mod tests {
     use pixtuoid_lofi::dsp::NoiseStream;
 
     use super::*;
-
-    fn sine(hz: f64, n: usize) -> Vec<f32> {
-        (0..n)
-            .map(|i| (std::f64::consts::TAU * hz * i as f64 / SR).sin() as f32)
-            .collect()
-    }
 
     /// Three readings two units apart spread by exactly two when their squares
     /// are divided by n − 1, as a sample's are. By n they would read √(8/3).
@@ -719,17 +641,10 @@ mod tests {
     }
 
     #[test]
-    fn a_tone_lands_in_its_band_at_its_frequency() {
-        let s = Spectrum::of(&sine(100.0, 1 << 16));
-        assert!(s.share(62.0, 125.0) > 0.99, "{}", s.share(62.0, 125.0));
-        assert!((s.centroid() - 100.0).abs() < 1.0, "{}", s.centroid());
-    }
-
-    #[test]
     fn white_noise_has_a_flat_ltas_density() {
         let mut rng = NoiseStream::new(1);
         let noise: Vec<f32> = (0..1 << 20).map(|_| rng.unit() - 0.5).collect();
-        let slope = Spectrum::of(&noise).ltas_slope();
+        let slope = ltas_slope(&Spectrum::of(&noise));
         assert!(slope.abs() < 0.5, "{slope}");
     }
 
@@ -743,7 +658,7 @@ mod tests {
                 walk as f32
             })
             .collect();
-        let slope = Spectrum::of(&brown).ltas_slope();
+        let slope = ltas_slope(&Spectrum::of(&brown));
         assert!((slope - (-6.0)).abs() < 0.5, "{slope}");
     }
 }

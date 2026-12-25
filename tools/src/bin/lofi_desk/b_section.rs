@@ -11,7 +11,7 @@ use std::sync::Arc;
 use anyhow::ensure;
 use pixtuoid_lofi::Controls;
 use pixtuoid_lofi::audition::{self, Run, WrittenSong, fold};
-use pixtuoid_lofi::dsp::SAMPLE_RATE;
+use pixtuoid_lofi_tools::spectrum::Spectrum;
 
 use crate::within;
 
@@ -207,15 +207,10 @@ fn nearest<'a>(sound: &Sound, others: impl Iterator<Item = &'a Sound>) -> Apart 
 fn bands(frames: &[f32]) -> [f64; BANDS] {
     /// Under any band a song sounds in, so an empty one has a level.
     const FLOOR: f64 = 1e-9;
-    let (re, im) = audition::transform(&audition::hann(frames));
-    let hz_per_bin = f64::from(SAMPLE_RATE) / re.len() as f64;
+    let spectrum = Spectrum::of(&audition::hann(frames));
     let [lo, hi] = SPAN_HZ;
     let edge = |band: usize| lo * (hi / lo).powf(band as f64 / BANDS as f64);
-    array::from_fn(|band| {
-        let bins = |hz: f64| (hz / hz_per_bin).ceil() as usize;
-        let power = (bins(edge(band))..bins(edge(band + 1))).map(|k| re[k].powi(2) + im[k].powi(2));
-        power.sum::<f64>() + FLOOR
-    })
+    array::from_fn(|band| spectrum.power(edge(band), edge(band + 1)) + FLOOR)
 }
 
 fn db(power: f64) -> f64 {
@@ -225,6 +220,8 @@ fn db(power: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use std::f64::consts::TAU;
+
+    use pixtuoid_lofi::dsp::SAMPLE_RATE;
 
     use super::*;
 
