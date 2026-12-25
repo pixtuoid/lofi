@@ -45,7 +45,7 @@ kick 9: 0 6 8 10
 kick 10: 0 10
 kick 11-16 = 9
 kick 25-31 = 9
-// the beat stops halfway, so that the electric piano's tune comes in with none under it
+// the beat stops halfway, so that the electric piano's long F comes in with none under it
 hat 32: 0 2 4 6 8
 snare 32: 4
 kick 32: 0
