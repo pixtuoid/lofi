@@ -22,11 +22,11 @@ pub const ROOM_LUFS: f64 = -18.2;
 /// <https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mod.rs#L98-L107>,
 /// but the comp's at Empty, the lead's at the working tiers, the drums' there,
 /// set toward the scorecard's `drums %` of the hiphop playlist, and the pad's,
-/// which are its style's, all raised by the style's
-/// [`level_db`](crate::synth::Sound::level_db) there. They say how a lane's
-/// level beside the others moves with the intensity. How loud a style sounds the
-/// lane beside them is its recipe's [`Gains`](crate::synth::Gains), or the
-/// crackle's [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
+/// which are its style's. They say how a lane's level beside the others moves
+/// with the intensity. The style's [`level_db`](crate::synth::Sound::level_db) at
+/// each then raises every lane's alike. How loud a style sounds the lane beside
+/// them is its recipe's [`Gains`](crate::synth::Gains), or the crackle's
+/// [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
 fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
     // ahead of the style's `level_db`, which can turn a rise here into a fall
     let gains = match lane {

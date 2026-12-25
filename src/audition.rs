@@ -505,9 +505,10 @@ mod tests {
         // few, since each is played whole, and spread over the library, whose
         // median their mean stands for
         const SONGS: usize = 4;
-        // opinion: under the 1.3 LU by which one change of a pad moved a room and
-        // nothing noticed, and over what so few songs' mean strays from their
-        // library's median, so a style at its level passes
+        // opinion: under what #300's change of a pad moved a room by, which nothing
+        // noticed, and over what so few songs' mean strays from their library's
+        // median, so a style at its level passes (the PR that added this holds
+        // both readings)
         const MOST_OFF_LU: f64 = 1.0;
         for (style, daylight) in STYLES {
             for intensity in TIER_INTENSITIES {
