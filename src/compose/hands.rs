@@ -291,6 +291,9 @@ impl WrittenSong {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
+    use super::super::drums::HIT_ACCENT;
     use super::super::song::tests::{SONG, read, with_bars};
     use super::super::{Playing, SIXTEENTH_BEATS, assert_golden};
     use super::*;
@@ -574,6 +577,49 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// All of a bar's drums share its wobble.
+    #[test]
+    fn a_bars_drums_share_the_drummers_level() {
+        const ROUNDING: f32 = 1e-4;
+        // how far accents alone set two hits apart, and two read over two others
+        let accent = HIT_ACCENT.hi() / HIT_ACCENT.base + ROUNDING;
+        let accents = accent * accent;
+        let mut wobbling = 0;
+        for seed in SEEDS {
+            let (song, score, _) = played(seed);
+            let struck = |bar: usize| {
+                (song.hits.iter().zip(&score.drums))
+                    .filter(move |(written, _)| written.step / SIXTEENTHS_PER_BAR == bar)
+                    .map(|(written, hit)| {
+                        let place = (written.drum, written.step % SIXTEENTHS_PER_BAR);
+                        (place, hit.gain)
+                    })
+            };
+            // bars 3 to 10 have drums, and play in turn what two of them do
+            for bar in 2..8 {
+                let mut hands = BTreeSet::new();
+                let (lo, hi) = (struck(bar))
+                    .filter_map(|(place, gain)| {
+                        let (_, again) = struck(bar + 2).find(|&(other, _)| other == place)?;
+                        hands.insert(Hand::of(place.0));
+                        Some(again / gain)
+                    })
+                    .fold((f32::MAX, 0.0f32), |(lo, hi), over| {
+                        (lo.min(over), hi.max(over))
+                    });
+                assert_eq!(hands.len(), 3, "bars {} and {}", bar + 1, bar + 3);
+                assert!(
+                    hi <= lo * accents,
+                    "seed {seed}: bar {} plays from {lo} to {hi} over bar {}",
+                    bar + 3,
+                    bar + 1
+                );
+                wobbling += usize::from(lo > 1.0 || hi < 1.0);
+            }
+        }
+        assert!(wobbling > 0, "no bar is louder than another");
     }
 
     /// A drum's mark is worth what its style says, `-` and `+` half as far, and
