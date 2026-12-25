@@ -40,6 +40,15 @@ TAKE_STEMS = takestore.ROOT / f"stems-{ID}"
 INDEX = "stems.json"
 # each stem's power, which its split records beside it
 POWERS = "powers.json"
+# the study's modules that measure nothing: `ID` keys what `separate.py` does,
+# `scorecard.py` turns measures into rows, and the rest hand files and frames on
+MEASURE_NOTHING = ("embedded.py", "scorecard.py", "separate.py", "split.py", "stemsplit.py", "workers.py")
+# every module a measure comes through: all the others, so a new one counts from
+# the start, and the hearing `stemfad.py` measures by
+MEASURING = (
+    *sorted(p for p in HERE.glob("*.py") if p.name not in MEASURE_NOTHING and not p.name.startswith("test_")),
+    SKILL / "scripts" / "hearing.py",
+)
 
 
 def locks():
@@ -51,9 +60,10 @@ def locks():
 
 def provenance(pin):
     """What a run that splits the corpus `pin` names (`corpus.MANIFESTS`),
-    None for takes alone, measures under: that pin, and every lock the skill
-    holds, whose venvs `venv.sh` built for the run before its split."""
-    return {"corpus": pin, "locks": locks()}
+    None for takes alone, measures under: that pin, every lock the skill holds,
+    whose venvs `venv.sh` built for the run before its split, and the code of
+    the `MEASURING` modules."""
+    return {"corpus": pin, "locks": locks(), "measuring": identity(MEASURING)}
 
 
 def written_index(directory, pin, stems):

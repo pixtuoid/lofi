@@ -29,7 +29,8 @@ anti-repetition row names the sources). Synthesizing it solves all three:
   oscillator code hitting those numbers. US copyright doesn't extend to "any idea,
   procedure, process, system, method of operation, concept, principle, or discovery" (17
   U.S.C. § 102(b)); that this covers measured numbers is opinion, not legal advice.
-- **Size**: a few kilobytes of constant tables + a synth function vs. megabytes of PCM.
+- **Size**: a few kilobytes of constant tables + a synth function, and a few more
+  for each written song, vs. megabytes of PCM.
 - **Never repeats (in practice)**, from stacked tricks: (1) a style holds many written songs
   (`songs`), all of which play before one comes round while the style holds, each struck
   anew each time (`compose::hands`); within a song the chords loop, on a loop **long

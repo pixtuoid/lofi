@@ -26,7 +26,7 @@ pad 5-7 = 1
 pad 8: 0 G D3 G3 B3 D4
 pad 9-32 = 1
 // The minor side of the key, each chord held twice as long as any in the loop. One voice sinks a semitone
-// from chord to chord, as the bass does, so a small speaker has the way down too.
+// from chord to chord, as the bass does, so that the chords have the way down too.
 pad 33: 0 Am7 E3 A3 C4 E4
 pad 34 = 33
 pad 35: 0 E7 E3 G#3 D4
@@ -52,7 +52,6 @@ hat 34: 4 12
 hat 35-39 = 34
 hat 40: 4 8 12 14
 hat 41-55 = 9
-// The band goes out into the ending by a stair, as it went into the turn.
 hat 56: 0 4 8 12
 
 snare 9: 4 12
@@ -106,7 +105,6 @@ lead 50: 3-:1 A4 | 4+:2 D5 | 6:1 G5 | 7-:6 F5
 lead 51: 0-:8 C6 | 12-:4 G5
 lead 52: 0-:11 A5 | 12-:4 G5
 lead 53: 0-:7 F5 | 14:5 A4
-// A size smaller each time from here.
 lead 54: 3-:1 A4 | 4+:2 F5 | 6:1 E5 | 7-:3 E5 | 10-:3 C5 | 14:5 A4
 lead 55: 3-:1 A4 | 4+:2 E5 | 6:1 D5 | 7-:3 D5 | 10:3 A4 | 14-:8 G4
 
@@ -225,8 +223,6 @@ bass 30: 0:9 D2 | 10-:5 A1
 bass 31: 0:7 F1 | 8:7 C2
 // Its last two notes already go a beat apart: the walk starts before the drums are gone.
 bass 32: 0:6 G1 | 8-:4 D2 | 12-:4 B1
-// A note a beat under the long tune, until the first one is back. Every second bar begins a semitone
-// lower, and the old note is touched once more just before it gives way.
 bass 33: 0:4 A1 | 4-:4 C2 | 8:4 D2 | 12-:4 E2
 bass 34: 0:4 C2 | 4-:4 E2 | 8:4 D2 | 12-:4 A1
 bass 35: 0:4 G#1 | 4-:4 B1 | 8:4 D2 | 12-:4 E2
@@ -243,7 +239,6 @@ bass 44: 0:6 G1 | 6-:3 B1 | 10-:3 D2 | 14-:2 G1
 bass 45: 0:5 F1 | 6-:2 A1 | 8:7 C2
 bass 46: 0:7 D2 | 8-:7 A1
 bass 47: 0:7 F1 | 8:7 C2
-// One bar of the walk again, down to the same semitone.
 bass 48: 0:4 G1 | 4-:4 A1 | 8:4 D2 | 12-:4 F#1
 
 bass 49: 0:7 F1 | 8:7 C2

@@ -49,13 +49,11 @@ pad 57-60 = 1
 
 hat 9: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 hat 10-24 = 9
-// kick and snare step out, and the time goes on at half the strokes
 hat 25: 0 2 4 6 8 10 12 14
 hat 26-27 = 25
 hat 28: 0 2 4 6 8 10 12 13 14 15
 
 hat 29-31 = 13
-// the beat lets go under two knocks, and a clock is left of it
 hat 32: 0 1 2 3 4 5 6 7 8 9 10 11 12
 hat 33: 0 4 8 12
 hat 34-38 = 33
@@ -189,7 +187,6 @@ comp2 39: 0:4 Gb3 Bb3 Eb4 | 4:2 Db4 | 6-:2 Bb3 | 8:8 Gb3 | 10-:2 Bb3 | 12-:2 Eb4
 // the guitar takes the eighths over from the piano, and knocks on the tune's own note
 comp 40: 0:4 Gb3 C4 | 2-:2 Eb4 | 4:2 C4 | 6-:6 Ab3 | 12:2 Bb4 | 14-:2 Bb4
 
-// the bass comes in long and low, and climbs the last steps home
 bass 37: 0-:15 A1
 bass 38: 0:14 Gb1
 bass 39: 0:9 Gb1 | 10:6 Eb2
@@ -235,7 +232,6 @@ lead 54: 0:8 C5
 lead 55: 4:2 Bb4 | 6-:1 Bb4 | 7:3 Db5 | 10:2 C5 | 12-:2 Ab4 | 14-:2 Bb4
 lead 56: 0:10 Db5
 
-// the piano is back from the turn, its eighths now inside the beat
 comp2 49: 0:6 Db3 Ab3 | 2-:2 F4 | 4:2 Db4 | 6-:2 Ab3 | 8:4 Db4 | 12-:2 F4 | 14-:2 Db4
 comp2 50: 0:4 Ab3 C4 | 4:12 Eb3 | 6-:2 Ab3 | 8:2 C4 | 10-:2 Eb4 | 12:2 C4 | 14-:2 Ab3
 comp2 51: 0:8 F3 Bb3 | 2-:2 Db4 | 4:2 F4 | 6-:2 Db4 | 8:4 Bb3 | 12-:2 Db4 | 14-:2 Bb3

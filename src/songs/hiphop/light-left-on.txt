@@ -63,7 +63,6 @@ hat 28: 0 2 4 6 8 10
 // in the turn the foot alone keeps the hat, where the snare was; the bass has the beats
 hat 29: 4 12
 hat 30-34 = 29
-// the drums come back by steps: the kick, then a hat that skips into the beats, then the backbeat
 hat 35: 0 4 7 8 12 15
 hat 36-44 = 5
 
@@ -176,7 +175,6 @@ lead 29: 0+:8 A4 | 8-:4 B4 | 12:4 C5
 lead 30: 0+:13 G#4
 lead 31: 0:8 A4 | 8-:4 B4 | 12:4 C5
 lead 32: 0+:8 D5 | 8-:6 B4
-// said again from a third higher, and this time it goes on to the top before it drops
 lead 33: 0:8 C5 | 8:4 D5 | 12+:4 E5
 lead 34: 0+:8 F#5 | 8:4 D5 | 12-:4 A4
 lead 35: 0:14 G#4
@@ -190,11 +188,9 @@ comp 31: 0>:16 A2 E3 C4
 comp 32: 0>:16 G2 E3 B3
 comp 33: 0>:16 A2 G3 C4
 comp 34: 0>+:16 A2 F#3 C4
-// it starts to roll, in threes across the walk, as the others come back
 comp 35: 0:3 E3 B3 | 3:3 D4 | 6:2 G#3 | 8+:3 E4 | 11:3 D4 | 14-:2 B3
 comp 36: 0:3 G3 D4 | 3:3 B3 | 6-:2 G3 | 8-:3 D4 | 11-:3 B3
 
-// the bass walks, a note a beat: up to F and down on E, then the long climb from the low E home
 bass 29: 0+:4 A1 | 4:4 C2 | 8:4 E2 | 12:4 F2
 bass 30: 0:4 E2 | 4:4 D2 | 8:4 B1 | 12:4 G#1
 bass 31: 0:4 A1 | 4-:4 A1 | 8:4 G1 | 12:4 F#1
