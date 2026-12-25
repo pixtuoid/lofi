@@ -26,8 +26,6 @@ pad 4: 0 G D3 G3 B3
 pad 5-7 = 1
 pad 8: 0 G D3 G3 B3 D4
 pad 9-32 = 1
-// The minor side of the key, each chord held twice as long as any in the loop. One voice sinks a semitone
-// from chord to chord, as the bass does, so that the chords have the way down too.
 pad 33: 0 Am7 E3 A3 C4 E4
 pad 34 = 33
 pad 35: 0 E7 E3 G#3 D4
@@ -38,21 +36,21 @@ pad 39: 0 D7 D3 F#3 A3 C4
 pad 40 = 39
 
 pad 41-47 = 1
-// The turn's last chord comes back for half a bar, now as the loop's own way round to its first.
 pad 48: 0 G D3 G3 B3 D4 | 8 D7 D3 F#3 A3 C4
 
 pad 49-64 = 1
 
 hat 9: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 hat 10-31 = 9
-// The hat leaves by halves, so the beat is never cut off, and stays as a foot on two and four
-// until the way back gathers it a little.
+// The hat leaves by halves, so the beat is never cut off.
 hat 32: 0 2 4 6 8 10 12 14
 hat 33: 0 4 8 12
 hat 34: 4 12
 hat 35-39 = 34
+
 hat 40: 4 8 12 14
 hat 41-55 = 9
+
 hat 56: 0 4 8 12
 
 snare 9: 4 12
@@ -77,17 +75,12 @@ lead 23: 3:1 A4 | 4+:2 E5 | 6:1 D5 | 7-:3 D5 | 10:2 A4 | 12-:6 G4
 lead 29: 10-:3 G4 | 14+:5 A4
 lead 30: 3:1 A4 | 4+:2 F5 | 6:1 E5 | 7-:3 E5 | 10-:3 C5 | 14:5 D5
 lead 31: 4:4 E5 | 8-:6 C5
-// The waiting note doesn't come this time. The lead takes up the guitar's last note an octave higher and
-// makes a long, slow tune of the answer: a drop, then a reach, twice, a little higher the second time. So
-// its top is climbed to; from there it drops, only steps back, and goes on down with the bass.
 lead 33: 0:11 G5 | 12-:4 E5
 lead 34: 0:12 A5
 lead 35: 0:11 G#5 | 12-:4 E5
 lead 36: 0-:11 B5
 lead 37: 0:11 C6 | 12-:4 G5
 lead 38: 0-:9 A5 | 10-:6 G5
-// The first tune finds its way back nearly alone, at its first small size and without its drop, and waits
-// over the line for the band.
 lead 39: 0:10 F#5 | 14-:5 A4
 lead 40: 3-:1 A4 | 4:2 D5 | 6:1 C5 | 7-:5 C5 | 14:6 A4
 
@@ -98,9 +91,6 @@ lead 45: 10:9 A4
 lead 46: 3:1 A4 | 4+:2 A5 | 6+:1 G5 | 7:3 G5 | 10-:3 D5 | 14:5 E5
 lead 47: 3-:1 E5 | 4+:2 A5 | 6:1 G5 | 7-:3 G5 | 10-:2 E5 | 12-:7 D5
 
-// The jump goes up in two now, its first size and as much again, and stops a step short of the octave. The
-// slow tune answers once more, softer, over the loop and the beat, and this time its last step down is the
-// key's own F.
 lead 49: 14:5 A4
 lead 50: 3-:1 A4 | 4+:2 D5 | 6:1 G5 | 7-:6 F5
 lead 51: 0-:8 C6 | 12-:4 G5
@@ -141,8 +131,7 @@ comp 21: 0--:7 A3 C4 | 8-:3 G3 C4 E4 | 11-:3 D4
 comp 22: 0-:7 A3 C4 F4 | 8--:5 A3 D4
 comp 23: 0-:8 A3 C4 E4 | 8--:7 G3 C4 E4
 comp 24: 0--:6 B3 D4 | 6:2 G4 | 8-:2 D4 | 10:3 E4 | 14-:2 D4
-// The piano is back where the guitar was: a low pair and a note above it, mostly between the bass's
-// steps, so the two of them keep the time that the drums have put down.
+// The piano and the bass keep the time that the drums have put down.
 comp 33: 2--:4 A3 C4 | 6-:4 E4 | 10--:4 A3 C4 | 14-:4 G4
 comp 34: 2--:4 A3 C4 | 6-:2 E4 | 8:2 G4 | 10-:4 E4 | 14--:2 C4
 comp 35: 2--:4 G#3 D4 | 6-:4 E4 | 10--:4 G#3 D4 | 14-:2 E4
@@ -160,11 +149,8 @@ comp2 28: 0--:12 G2 D3 | 4:4 B3 D4 | 8-:2 G4 | 10:3 E4 | 14-:2 D4
 comp2 29: 0>-:8 A3 C4 E4 | 8--:7 G3 C4 E4
 comp2 30: 0-:8 A3 C4 F4 | 12--:3 C4 E4
 comp2 31: 0-:8 A3 C4 F4 | 8--:4 G3 C4 | 12-:2 D4 | 14:3 E4
-// The whole answer once more, its last note ringing over into the turn: the lead takes it up from there.
 comp2 32: 0--:8 G3 B3 | 3-:1 G4 | 4:2 D4 | 6:4 E4 | 10:3 A4 | 14-:8 G4
 
-// The guitar comes home with the piano's rocking in its hand: the chord is on the beat again, and most
-// of what follows it still falls between, so the loop moves where it used to stand.
 comp2 41: 0:6 A3 C4 E4 | 6-:2 G4 | 8--:2 G3 C4 | 10-:4 E4 | 14--:2 C4
 comp2 42: 0-:6 A3 C4 F4 | 6--:4 C4 F4 | 10--:4 A3 C4 | 14-:2 F4
 comp2 43: 0-:6 A3 C4 E4 | 6--:2 C4 | 8--:2 G3 C4 | 10-:2 E4 | 12-:2 D4 | 14:2 E4
@@ -172,7 +158,6 @@ comp2 44: 0-:3 G3 B3 D4 | 3-:1 B3 G4 | 4:2 D4 | 6:4 E4 | 10:3 A4 | 14-:4 G4
 comp2 45: 0-:6 A3 C4 E4 | 6-:2 D4 | 8--:2 G3 C4 | 10-:4 E4 | 14--:2 C4
 comp2 46: 0-:6 A3 C4 F4 | 6--:2 C4 | 8-:6 C4 F4 A4 | 14--:2 E4
 comp2 47: 0-:8 C4 E4 A4 | 8-:7 C4 E4 G4
-// The answer closes on the turn's sharp instead of coming home, a semitone over what follows.
 comp2 48: 0--:6 B3 D4 G4 | 6-:2 D4 | 8:2 E4 | 10:3 A4 | 14-:2 F#4
 
 comp2 49: 0-:8 A3 C4 F4 | 8--:6 G3 C4 E4
@@ -222,7 +207,6 @@ bass 28: 0:6 G1 | 6-:3 B1 | 10-:5 D2
 bass 29: 0:7 F1 | 8:7 C2
 bass 30: 0:9 D2 | 10-:5 A1
 bass 31: 0:7 F1 | 8:7 C2
-// Its last two notes already go a beat apart: the walk starts before the drums are gone.
 bass 32: 0:6 G1 | 8-:4 D2 | 12-:4 B1
 bass 33: 0:4 A1 | 4-:4 C2 | 8:4 D2 | 12-:4 E2
 bass 34: 0:4 C2 | 4-:4 E2 | 8:4 D2 | 12-:4 A1

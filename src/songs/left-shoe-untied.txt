@@ -25,8 +25,7 @@ pad 5-6 = 1
 pad 7: 0 Fm7 Eb3 Ab3 C4
 pad 8-10 = 4
 pad 11-32 = 3
-// the ground slips under one note that stays: the other two voices sink a semitone. With the
-// guitar and most of the beat gone the pad tells the tune where it is, so it holds throughout
+// with most of the beat gone the pad tells the tune where it is, so it holds throughout
 pad 33: 0 Amaj7 E3 A3 Db4
 pad 34 = 33
 pad 35: 0 Emaj7 E3 Ab3 B3
@@ -34,10 +33,10 @@ pad 36 = 35
 pad 37: 0 Gbm7 E3 A3 Db4
 pad 38 = 37
 pad 39: 0 B7 Eb3 Gb3 A3 B3
+
 pad 40: 0 B7 Eb3 Gb3 A3 B3 | 8 Dbmaj7 F3 Ab3 C4
 
 pad 41-47 = 1
-// the slip that opened the turn, once more in passing, and this time it falls home
 pad 48: 0 Gbmaj7 F3 Bb3 Db4 | 8 Gbm7 E3 A3 Db4
 
 pad 49-56 = 1
@@ -48,18 +47,18 @@ pad 58-60 = 50
 // two stops so near would spend each other
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-32 = 9
+
 hat 40: 12 14
 
 hat 41-56 = 9
 snare 9: 4 12
 snare 10-31 = 9
-// its second stroke is left out: the step that isn't there
 snare 32: 4
 
 snare 41-56 = 9
 kick 9: 0
 kick 10-32 = 9
-// alone it keeps the time, low and even
+// alone it keeps the time
 kick 33: 0 8
 kick 34-40 = 33
 
@@ -71,19 +70,19 @@ lead 19: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:8 Bb4
 lead 21: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:4 Ab4 | 10-:2 Bb4 | 12-:1 C5 | 13:3 C5
 lead 22: 0:6 Db5
 lead 23: 0:2 Eb5 | 2-:1 F5 | 3+:5 F5 | 8-:7 F4
+
 lead 29: 0:2 Eb5 | 2-:1 F5 | 3:3 F5 | 6+:9 Ab5
 lead 30: 0:6 Db5 | 10-:2 Db5 | 12-:1 Eb5 | 13:3 Eb5
 lead 31: 0:5 C5 | 6-:2 Ab4 | 8:7 Eb5
-// the stumble at half its speed, low down, and each note another: it rises where it used to fall
+// the turn
 lead 33: 0:4 Ab4 | 4-:2 A4 | 6:6 B4 | 12:12 Db5
 lead 35: 0-:4 Ab4 | 4-:2 A4 | 6:6 B4 | 12-:12 Gb4
 lead 37: 0-:4 A4 | 4-:2 B4 | 6:6 Db5 | 12:12 E5
 lead 39: 0:12 Eb5 | 12-:4 Db5
 lead 40: 0-:6 B4
-// home, the guitar tripping with it an octave below; after the fall it picks itself up
+// home
 lead 41: 0:2 Eb5 | 2-:1 F5 | 3:3 F5 | 6:8 C5
 lead 42: 0-:9 Db5
-// the turn's slow steps, in the home key now, over the guitar's stumble
 lead 43: 0-:4 Bb4 | 4-:2 C5 | 6:6 Db5 | 12+:12 F5
 lead 45: 10:2 Eb5 | 12-:1 F5 | 13+:3 F5
 lead 46: 0+:6 Bb5 | 6:2 F5 | 8-:1 Eb5 | 9:3 Eb5 | 12:2 C5 | 14-:1 Bb4 | 15:3 Bb4
@@ -91,7 +90,7 @@ lead 47: 2:4 C5 | 6-:9 Ab4
 // the falls shrink
 lead 49: 0:2 Eb5 | 2-:1 F5 | 3+:5 F5 | 8-:7 F4
 lead 51: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:4 Ab4 | 10-:5 Bb4
-// the stumble itself at a walking pace: the shoe is tied
+
 lead 53: 0:4 Eb5 | 4-:2 F5 | 6:6 F5 | 12-:8 Ab4
 lead 54: 4-:2 Bb4 | 6:8 Db5
 
@@ -149,13 +148,11 @@ comp 44: 0 Bb3 Db4 F4 | 6- Db4 F4 | 12- Bb3
 comp 45: 0:2 Ab3 Eb4 | 2-:1 F4 | 3+:3 F4 | 6 Ab3
 comp 46: 0> Bb3 Db4 F4
 comp 47: 0 Eb3 Ab3 C4 | 10- Eb4
-// the note the turn found, between its own two: it leans into the next chord
 comp 48: 0:4 Gb2 Db3 F3 | 4:2 Ab3 | 6-:1 Bb3 | 7:1 Bb3 | 8:4 A3 Db4 | 12-:1 E4 | 13:3 E4
 
 comp 49: 0:7 Db3 Ab3 F4 | 10- C4
 comp 50: 0:5 Bb3 Db4 F4 | 6:2 Ab3 | 8-:1 Bb3 | 9:3 Bb3 | 12:2 Db4 | 14 F4
 comp 51: 0 Bb3 Eb4 | 12- Gb4
-// its own climb without the stumble, at the turn's slow pace, while the lead rests
 comp 52: 0:4 Db3 Ab3 | 4-:2 Bb3 | 6:6 Db4 | 12:4 F4
 
 comp 53: 0 Db3 Ab3 F4 | 8- C4

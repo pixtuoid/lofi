@@ -25,8 +25,6 @@ pad 3: 0 Cm7 Eb3 G3 Bb3 C4
 pad 4: 0 Bb D3 F3 Bb3 D4
 pad 5: 0 Ebmaj7 Eb3 G3 Bb3 D4
 pad 6-28 = 2
-// the chords the loop never stands on, slower than the loop at first: G minor and its
-// dominant, then by fifths to F7, whose bass and whose Eb lead back into the loop
 pad 29: 0 Gm7 D3 G3 Bb3 D4
 pad 30 = 29
 pad 31: 0 D7 D3 F#3 A3 C4
@@ -57,7 +55,6 @@ open 52 = 12
 snare 5: 4 12
 snare 6-27 = 5
 snare 28: 4
-// one stroke to say the beat is coming back
 snare 36: 12
 
 snare 37-52 = 5
@@ -87,40 +84,35 @@ lead 17: 6-:2 D5 | 8+:6 G5 | 14-:2 F5
 lead 18: 0:6 D5 | 6-:2 F5 | 8:6 C5
 lead 19: 8+:2 D5 | 10:1 Eb5 | 11:2 D5 | 13-:1 C5 | 14:2 A4
 lead 20: 0-:10 Bb4
+
 lead 21 = 13
 lead 22: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6:2 D5 | 8:2 G4 | 10-:1 A4 | 11:2 C5 | 13:3 D5
 lead 23: 0+:6 Eb5 | 13-:1 G4 | 14:1 A4 | 15-:1 G4
 lead 24 = 12
-// the turn, then the long notes' gait, up to A5; then the figure a step higher, over the Cm7
+// the turn and the long notes in one line, then the figure a step higher
 lead 25 = 21
 lead 26: 0:6 D5 | 6-:2 F5 | 8+:6 A5
 lead 27: 5-:1 G5 | 6-:1 F5 | 7:1 G5 | 8+:2 Eb5 | 10-:1 D5 | 11:2 Bb4 | 13-:1 D5 | 14:2 Eb5
 lead 28: 0-:8 D5
+// the middle
 lead 29: 4-:4 D5 | 8:8 Bb5
 lead 30: 4-:4 Bb5 | 8-:6 G5
 lead 31: 4-:4 D5 | 8:8 C6
 lead 32: 4-:4 A5 | 8:6 F#5
-// said again from a third lower, so that the leap is a whole octave; it hangs over the line,
-// and the answer walks
 lead 33: 4-:4 Bb4 | 8:12 Bb5
 lead 34: 4-:2 G5 | 6-:2 F5 | 8:6 E5
 lead 35: 4-:4 A5 | 8:8 C6
 lead 36: 0:4 Bb5 | 4-:4 A5 | 8:4 G5 | 12-:6 F5
-// home: the tune takes a breath while the beat comes back, then says the figure, once
+// home
 lead 37-38 = 13
-// the middle's leap and its falling third, now on the loop's chords; the third,
-// lower each time till now, comes to rest on D
 lead 39: 4-:4 D5 | 8:8 Bb5
 lead 40: 4-:4 F5 | 8-:4 D5 | 13-:1 G5 | 14-:1 F5 | 15:1 G5
-// the figure high up, and in it the song's top, which the middle stayed under
 lead 41: 0+:2 Bb5 | 2-:1 A5 | 3:2 G5 | 5:1 G5 | 6:2 Bb5 | 8:6 D6 | 14-:2 C6
 lead 42: 0:6 A5 | 6-:2 F5 | 8-:6 C5
 lead 43 = 11
 lead 44: 0+:2 Bb4 | 2-:1 C5 | 3:7 D5
-// the figure once more, with the middle's falling third for its tail
 lead 45 = 9
 lead 46: 0+:2 D5 | 2-:1 C5 | 3:2 A4 | 5-:1 C5 | 6:2 D5 | 8:4 F5 | 12-:4 D5
-// long notes, then the figure at half speed, landing with the chord at last
 lead 47: 6-:2 Bb4 | 8+:6 Eb5 | 14-:2 C5
 lead 48: 0:7 D5
 lead 49: 10-:2 F5 | 12-:2 Eb5 | 14:2 F5
@@ -160,9 +152,8 @@ comp 24: 0-:8 F3 Bb3 D4 | 10-:3 F3 C4
 comp 25: 0:6 G3 Bb3 D4 | 6:2 F4 | 8:4 Bb3 G4
 comp 26: 0-:6 F3 A3 C4 | 10:3 A3 D4 F4 | 14:2 D4
 comp 27: 0:5 G3 Bb3 Eb4
-// its last note hangs over the line: the D both chords hold, and the one the middle leaps from
 comp 28: 0-:7 F3 Bb3 D4 | 9:3 F3 C4 | 12-:8 D4
-// back only for the top, so that home still grows after the figure and the beat are there
+// it comes back after the figure and the beat, so that home still grows
 comp 41: 0:8 G3 D4 F4 | 10-:4 Bb3 D4 G4
 comp 42: 0-:8 A3 C4 F4 | 10-:4 F3 A3 D4
 comp 43 = 11
@@ -170,7 +161,7 @@ comp 44: 0-:8 F3 Bb3 D4 | 10-:3 F3 C4
 comp 45: 0:6 Bb3 D4 G4 | 6-:2 F4 | 8:4 G3 D4
 comp 46 = 10
 comp 47: 0:5 G3 Bb3 D4 | 10-:4 G3 C4 Eb4
-// the keys take up the tune's tail, an octave lower, once the tune is still
+
 comp 48: 0-:7 F3 Bb3 D4 | 8:4 Bb3 F4 | 12-:4 F3 D4
 
 comp 49: 0:6 G3 Bb3 D4 | 6-:3 Bb3 F4
@@ -182,12 +173,11 @@ comp 54: 0-:8 D3 A3 F4 | 10-:5 A3 C4
 comp 55: 0-:4 C3 G3 Eb4 | 4:2 Bb3 | 6-:2 C4 | 8:2 Bb3
 comp 56: 0-:16 Bb2 F3 D4
 
-// ---- comp, guitar: a low note with the kick, then off the beat, out of the tune's way
+// ---- comp, guitar: after its low note, off the beat, out of the tune's way
 comp2 29: 0:6 G2 D3 | 2:4 Bb3 | 6:4 F4 | 10:4 D4 | 14-:2 Bb3
 comp2 30: 0:6 G2 F3 Bb3 | 6:4 D4 | 10:4 F4 | 14-:2 D4
 comp2 31: 0:6 D3 A3 | 2:4 C4 | 6:4 F#4 | 10:4 D4 | 14-:2 C4
 comp2 32: 0:6 D3 C4 F#4 | 6:4 A3 | 10:4 D4 | 14-:2 A3
-// now it falls where it rose before, against the tune's widest leap
 comp2 33: 0:6 G2 D3 | 2:4 G4 | 6:4 F4 | 10:4 D4 | 14-:2 Bb3
 comp2 34: 0:6 C3 Bb3 E4 | 6:4 G3 | 10:4 C4 | 14-:2 Bb3
 comp2 35: 0:6 F2 C3 | 2:4 Eb4 | 6:4 C4 | 10:4 A3 | 14-:2 C4
@@ -225,7 +215,6 @@ bass 32: 0:12 D2 | 12-:4 A1
 bass 33: 0:12 G1 | 12-:4 Bb1
 bass 34: 0:12 C2 | 12-:4 E1
 bass 35: 0:16 F1
-// the F is a step above the loop's first root, and the loop goes on down from there
 bass 36: 0:8 F1 | 8-:8 F2
 bass 37-38 = 5
 // up from F and not from A, which would grind under the tune's long Bb

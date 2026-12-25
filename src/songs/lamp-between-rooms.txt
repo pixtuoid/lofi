@@ -19,7 +19,7 @@ intro 4 fade
 outro 2
 bars 30
 
-// ---- the pad: in the loop its voices stay or step
+// ---- the pad
 pad 1: 0 Db Ab3 Db4 F4
 pad 2: 0 Fm7 Ab3 C4 Eb4
 pad 3: 0 Gbmaj7 Bb3 Db4 F4
@@ -40,7 +40,6 @@ pad 20: 0 Ab7 Eb3 Gb3 C4
 
 pad 21-24 = 5
 pad 25-26 = 1
-// the turn's minor passes through once more, inside the loop's own Gb
 pad 27: 0 Gbmaj7 Bb3 Db4 F4 | 8 Gbm7 A3 Db4 E4
 
 pad 28 = 4
@@ -84,7 +83,6 @@ lead 10: 4-:3 Bb4 | 7+:9 Eb5
 lead 11: 0:3 Db5 | 3-:5 Bb4 | 14:6 F5
 lead 12: 4--:6 Ab4
 
-// the call comes sooner and is held twice as long: it takes the F over from the guitar
 lead 21: 8:12 F5
 lead 22: 4-:3 Db5 | 7:8 Gb5
 
@@ -92,7 +90,6 @@ lead 23: 14+:6 Ab5
 lead 24: 4:3 Eb5 | 7+:7 C6 | 14+:7 Db6
 lead 25: 14:6 F5
 lead 26: 4-:3 Bb4 | 7+:3 Eb5 | 10:6 C5
-// the tune itself goes by way of the turn's E, and finds its F over the line
 lead 27: 0-:5 Bb4 | 12-:4 E5
 lead 28: 0:4 F5 | 4-:4 Ab4 | 8-:4 Bb4 | 12:2 C5 | 14-:14 Db5
 
@@ -109,11 +106,9 @@ comp 10: 0- C3 Ab3 Eb4
 comp 11: 0 Db3 Bb3 F4 | 8:2 Ab4 | 10:3 F4
 
 // ---- the turn: the guitar sings
-// it is in the room a bar early, takes the lead's last note from it, and the floor changes under that
 comp2 12: 0-:12 Gb3 C4 Eb4 | 12:8 Ab4
 comp2 13: 4:4 Gb4 | 8:6 E4 | 14:8 Ab4
 comp2 14: 8:4 Gb4 | 12-:4 Eb4
-// the song's own call, with E where its F was; it stays open, for the answer
 comp2 15: 0:6 E4 | 6-:4 Db4 | 10:6 Gb4
 comp2 16: 0-:4 Ab3 E4 | 4-:4 Gb3 Eb4 | 8-:6 E3 Db4
 comp2 17: 0:4 Ab4 | 4:4 Gb4 | 8:6 Ab3 E4 | 14:10 B3 Ab4
@@ -121,18 +116,16 @@ comp2 18: 8:4 Gb4 | 12:4 B3 Ab4
 comp2 19: 0:8 Db4 A4 | 8:4 Ab4 | 12:4 A3 Gb4
 comp2 20: 0:8 Gb3 Eb4 | 8:12 F4
 
-// the F still rings when the home chord comes in under it; then the guitar stays low, to let the tune come home
+// the guitar stays low, to let the tune come home
 comp2 21: 4:8 Db3 Ab3 | 12-:4 Ab3 Db4
 comp2 22: 0:8 Gb3 Bb3 Eb4 | 8:7 Bb3 Db4
-// its walk from the turn, at the song's own pace and ending on the F
+
 comp2 23: 0>:8 Db3 Bb3 F4 | 4+:4 Ab4 | 8:2 Gb4 | 10+:5 F4
 
 comp2 24: 0- F3 Ab3 Db4 | 14<:8 Ab3 Db4 F4
-// the answer from the turn, in the major now
 comp2 25: 6+:3 Ab3 F4 | 9:3 Gb3 Eb4 | 12-:4 F3 Db4
 
 comp2 26: 0- C3 Ab3 Eb4
-// the turn's A is left here too, and is gone before the tune speaks
 comp2 27: 0:8 Db3 Bb3 F4 | 6+:2 Bb4 | 8:4 A4
 
 comp2 28: 0-:12 Gb3 C4 Eb4
