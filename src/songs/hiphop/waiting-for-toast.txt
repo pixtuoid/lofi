@@ -29,20 +29,18 @@ pad 6: 0 A E3 A3 C#4
 pad 7: 0 Bm7 F#3 A3 D4
 pad 8: 0 Gmaj7 F#3 B3 D4
 pad 9-28 = 1
-// the B sinks to Bb, and that is another room; the pad lies low here, never over the tune
+// the pad lies low, out of the tune's way
 pad 29: 0 Bbmaj7 D3 F3 Bb3
 pad 30: 0 Am7 C3 E3 A3
 pad 31: 0 Gm7 D3 F3 Bb3
 pad 32: 0 C7 E3 G3 Bb3
 pad 33: 0 Fmaj7 F3 A3 C4
 pad 34: 0 Gm7 F3 G3 Bb3
-// the farthest from home; then a whole bar of the chord that leads home, every voice a step short of it
 pad 35: 0 Eb Eb3 G3 Bb3
 pad 36: 0 A7 E3 G3 C#4
 pad 37: 0 Dmaj7 F#3 A3 D4
 
 pad 38-43 = 6
-// the turn's Bb, once more, on the way out
 pad 44: 0 Gmaj7 G3 B3 D4 F#4 | 8 Gm G3 Bb3 D4
 
 pad 45-52 = 5
@@ -57,7 +55,6 @@ hat 36: 4 12 14
 hat 37-44 = 5
 snare 5: 4 12
 snare 6-27 = 5
-// its second stroke is left out: the first thing to go
 snare 28: 4
 
 snare 37-44 = 5
@@ -90,20 +87,18 @@ lead 25: 12+:7 F#5
 lead 26: 3-:1 D5 | 4:2 C#5 | 6-:3 C#5 | 10-:2 E5 | 12:7 F#5
 lead 27: 3-:1 C#5 | 4:2 B4 | 6:3 B4 | 10+:2 E5 | 12:7 D5
 lead 28: 3-:1 B4 | 4:2 A4 | 6--:14 A4
-// all it says in the turn: the same three, the B now flat, and again the piano takes the A from it
 lead 32: 11--:1 Bb4 | 12-:2 A4 | 14--:6 A4
-// home: the long note leans into it from the bar before; the three come down to D itself
+// home
 lead 36: 12+:7 F#5
 lead 37: 3-:1 E5 | 4:2 D5 | 6-:4 D5 | 12:10 E5
 lead 38: 10-:2 E5 | 12:10 F#5
 lead 39: 10-:2 E5 | 12:8 D5
 lead 40: 12+:7 A5
 lead 41: 3-:1 F#5 | 4:2 E5 | 6-:3 E5 | 10-:2 G5 | 12+:7 F#5
-// they have changed places: the lead walks up on the beat, and the comp has its three
 lead 42: 4:4 C#5 | 8-:4 E5 | 12:7 F#5
 
 lead 43: 3-:1 C#5 | 4:2 B4 | 6:3 B4 | 10+:2 F#5 | 12:9 D5
-// outro: the question loses a note; at last the three go home
+// outro
 lead 45: 12+:7 F#5
 lead 46: 3-:1 D5 | 4:2 C#5 | 6-:5 C#5 | 12:7 F#5
 lead 47: 4:2 E5 | 6-:8 E5
@@ -138,10 +133,8 @@ comp 24: 0:4 F#3 B3 D4 | 4-:2 D4 | 6:2 B3 E4 | 8-:5 B3 E4 | 14:2 F#4
 comp 25: 0:7 A3 C#4 F#4 | 8:2 C#4 E4 | 10-:2 C#4 E4
 comp 26: 0:8 E3 A3 C#4 | 8-:2 A3 E4
 comp 27: 0:7 A3 D4 F#4 | 8-:3 A3 D4
-// it stops after its chord, to begin again as the singer
 comp 28: 0:9 G3 B3 D4
-// the second tune: a low note, a leap up from it, a walk back down; the third time it walks up, then only falls.
-// The left hand is hardly touched: only the tune is to be heard moving
+// the second tune. The left hand is hardly touched, so that only the tune is heard moving
 comp 29: 0:4 D4 | 0--:12 Bb2 F3 | 4:4 A4 | 8:4 G4 | 12-:4 F4
 comp 30: 0:4 C4 | 0--:8 A2 E3 | 4:4 G4 | 8:8 E4
 comp 31: 0:4 Bb3 | 0--:12 G2 D3 | 4:4 F4 | 8:4 G4 | 12:4 A4
@@ -150,7 +143,6 @@ comp 33: 0:4 D4 | 0--:12 F2 C3 | 4:4 A4 | 4--:8 C4 | 8:4 G4 | 12-:4 F4 | 12--:4 
 comp 34: 0:4 D4 | 0--:12 G2 D3 | 4:4 Bb4 | 4--:8 D4 | 8:4 A4 | 12:2 G4 | 12--:4 Bb3 | 14-:2 F4
 comp 35: 0:4 Eb4 | 0--:12 Bb2 G3 | 4:4 G4 | 8:8 F4
 comp 36: 0:4 E4 | 0--:8 A2 G3 | 4:4 G4 | 8:8 F#4
-// the turn's tune, in the song's own key, under the lead; where the pad has F#, its G only passes
 comp 37: 0:4 D4 | 0-:8 D3 A3 | 4-:6 A4 | 10-:2 G4 | 12-:4 F#4
 comp 38: 0:4 C#4 | 0--:8 A2 E3 | 4-:4 G4 | 8-:5 E4
 comp 39: 0:4 B3 | 0--:8 B2 F#3 | 4-:6 F#4 | 10-:2 G4 | 12-:4 A4
