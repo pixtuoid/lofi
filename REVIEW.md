@@ -2,7 +2,7 @@
 
 What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks in this repo, on top of [`AGENTS.md`](AGENTS.md) and the [review contract](https://github.com/pixtuoid/.github/blob/main/.github/workflows/claude-review.yml), which owns severity, format, evidence and the lenses every repo's review shares. Each rule names the failure it catches.
 
-**Published contracts** here: the public API, the songs a seed plays, and a shipped sound.
+**Published contracts** here: the public API, the songs a seed plays within a release, and a shipped sound.
 
 ## Traps: the obvious reading is wrong here
 
@@ -38,3 +38,4 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 The review only reads, so the author runs each item here the diff touches and writes its result, for the head it ran at, into the PR body; the `/pixtuoid-dev:local-review` skill runs them.
 
 - **Render cost**: for a change on `Performance::render`'s path, the body either says that CodSpeed's check stands in for `lofi_bench`, on [AGENTS.md](AGENTS.md#workflow)'s terms, or gives the result of `lofi_bench` run natively and on wasm, with the machine and the numbers. A release PR always gives the result, since rises too small to fail the check add up.
+- **Songs**: the body gives, for each song the PR adds, how its voters voted and which song any of them called it the same as, and for each it adds or whose tune it changes, what a look for a tune in copyright found. The [`write-songs`](.claude/skills/write-songs/SKILL.md) skill has both the vote and the look. A release PR gives the scorecard ([`study/score.sh`](.claude/skills/procedural-lofi/study/score.sh)) of each style whose songs changed since the last release, since no PR of songs alone is scored; its rows block nothing.

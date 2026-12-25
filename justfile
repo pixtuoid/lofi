@@ -76,6 +76,18 @@ test:
     cargo test --workspace --doc || failed=1
     exit "$failed"
 
+# No test holds a song to the desk's rules: one may get stricter after a song is
+# accepted, and would fail it with no change of its own. Whoever edits a song
+# meets today's.
+[doc("Check the songs this branch adds or edits by lofi_desk's rules")]
+songs base="origin/main":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # fails where no song lies, which would check none and pass
+    git ls-files --error-unmatch 'src/songs/*.txt' > /dev/null
+    git diff -z --name-only --diff-filter=d --merge-base "{{ base }}" -- 'src/songs/*.txt' |
+        xargs -0r cargo run -q -p pixtuoid-lofi-tools --bin lofi_desk -- check
+
 # `--workspace`, since from the root cargo-mutants changes the library alone. A
 # mutant is tested by its own crate's tests (https://mutants.rs/workspaces.html).
 # It exits 2 on one missed and 3 on one timed out
