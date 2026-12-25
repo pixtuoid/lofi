@@ -52,6 +52,29 @@ pub(crate) static HIPHOP: &[SongFile] = songs!("hiphop":
     "where-marbles-stop",
 );
 
+pub(crate) static SLEEP: &[SongFile] = songs!("sleep":
+    "bucket-finds-water",
+    "cat-moves-over",
+    "coat-still-on",
+    "curtain-breathes-out",
+    "empty-swing-slows",
+    "every-blink-longer",
+    "feather-takes-ages",
+    "holding-the-wool",
+    "honey-still-falling",
+    "moth-on-linen",
+    "neighbour-waves-back",
+    "owl-calls-twice",
+    "passing-the-blanket",
+    "paw-tests-snow",
+    "plum-lets-go",
+    "tea-leaves-settle",
+    "the-bigger-half",
+    "the-cool-side",
+    "tulip-nods-off",
+    "yawn-goes-round",
+);
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -59,20 +82,12 @@ mod tests {
 
     use super::*;
     use crate::compose::song::WrittenSong;
-    use crate::style::{STYLES, Songs, Style};
-
-    /// Each style that plays written songs, with its list.
-    fn listed() -> impl Iterator<Item = (&'static Style, &'static [SongFile])> {
-        STYLES.into_iter().filter_map(|style| match style.songs {
-            Songs::Written(songs) => Some((style, songs)),
-            Songs::Composed(_) => None,
-        })
-    }
+    use crate::style::STYLES;
 
     /// A file the list leaves out would never play, unseen.
     #[test]
     fn a_styles_list_names_every_file_in_its_folder() {
-        for (style, songs) in listed() {
+        for style in STYLES {
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/songs");
             let mut files: Vec<String> = fs::read_dir(folder.join(style.name))
                 .expect("the style has a folder")
@@ -82,8 +97,7 @@ mod tests {
                 .filter(|file| !file.starts_with('.'))
                 .collect();
             files.sort_unstable();
-            let mut listed: Vec<String> = songs
-                .iter()
+            let mut listed: Vec<String> = (style.songs.iter())
                 .map(|song| format!("{}.txt", song.name))
                 .collect();
             listed.sort_unstable();
@@ -94,8 +108,8 @@ mod tests {
     /// One run names every song's faults.
     #[test]
     fn every_song_reads() {
-        let found: Vec<String> = listed()
-            .flat_map(|(style, songs)| songs.iter().map(move |song| (style, song)))
+        let found: Vec<String> = (STYLES.into_iter())
+            .flat_map(|style| style.songs.iter().map(move |song| (style, song)))
             .flat_map(|(style, SongFile { name, text })| {
                 let faults = WrittenSong::read(style, text).err().unwrap_or_default();
                 (faults.into_iter()).map(move |fault| format!("{name}: {fault}"))

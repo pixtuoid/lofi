@@ -15,7 +15,7 @@ use pixtuoid_lofi::audition::{performance, song_score, written_songs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame};
 
-/// The written songs played, picked so that their openings leave nothing
+/// The songs played, picked so that their openings leave nothing
 /// [`unheard`]. By name, since a song that joined the library would move the
 /// one a seed plays, and CodSpeed would compare two songs.
 const SONGS: [&str; 4] = [
@@ -24,10 +24,6 @@ const SONGS: [&str; 4] = [
     "same-page-again",
     "slack-ferry-rope",
 ];
-
-/// The seeds whose first songs are played in a style with none written, picked
-/// likewise.
-const SEEDS: [u64; 3] = [1, 4, 8];
 
 /// How much of a song a run plays, in seconds: short, because CodSpeed runs a
 /// benchmark six times over and counts the last
@@ -72,20 +68,16 @@ fn render(c: &mut Criterion) {
 }
 
 /// The runs whose first songs are played under `controls`, by name.
-fn runs(controls: Controls) -> Vec<(String, Run)> {
-    match written_songs(controls) {
-        Some(songs) => (songs.into_iter())
-            .filter(|(name, _)| SONGS.contains(name))
-            .map(|(name, run)| (name.to_owned(), run))
-            .collect(),
-        None => SEEDS.map(|seed| (seed.to_string(), seed.into())).into(),
-    }
+fn runs(controls: Controls) -> Vec<(&'static str, Run)> {
+    (written_songs(controls).into_iter())
+        .filter(|(name, _)| SONGS.contains(name))
+        .collect()
 }
 
 /// What sounds in none of the openings of `runs`: a lane, or an instrument its
 /// lane can play.
-fn unheard(runs: &[(String, Run)], controls: Controls) -> Vec<String> {
-    let opening = |(_, run): &(String, Run)| {
+fn unheard(runs: &[(&'static str, Run)], controls: Controls) -> Vec<String> {
+    let opening = |(_, run): &(&'static str, Run)| {
         let (mut music, mut stems) = (performance(run.clone(), controls), Stems::default());
         let mut buf = silence();
         for _ in 0..CHUNKS {

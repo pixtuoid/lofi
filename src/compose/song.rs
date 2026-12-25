@@ -1086,8 +1086,8 @@ fn no_strings(step: usize) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::compose::{Score, compose};
-    use crate::style::{HIPHOP, Songs};
+    use crate::compose::Score;
+    use crate::style::HIPHOP;
 
     /// A song with every word and mark a file has.
     pub(crate) const SONG: &str = "\
@@ -1146,9 +1146,9 @@ bass 4-10 = 3
     /// A score in `style` that plays every part, for a test that asks no more of
     /// it: not one of the style's own songs, which may leave any out.
     pub(crate) fn test_score(style: &'static Style) -> Score {
-        match &style.songs {
-            Songs::Written(_) => read(SONG).strike(0),
-            Songs::Composed(composer) => compose(style, composer, 0),
+        match WrittenSong::read(style, SONG) {
+            Ok(song) => song.strike(0),
+            Err(faults) => panic!("{faults:#?}"),
         }
     }
 

@@ -1,0 +1,193 @@
+// A curtain lifts before the bar, hangs over its first beat and falls back.
+// The turn is the room behind it: the band has gone, somebody walks about in it on the beat, low down
+// and in E, and the floor sinks a semitone at a time until it is home's.
+
+key C# minor
+tempo 68
+swing 8th 62.5
+lead vibe
+comp ep
+hats 31 73
+kick-late 10
+kit kick 139, snare 72 85, hat 127 159
+intro 4
+outro 8 fade
+bars 44
+
+pad 1: 0 F#m7 C#3 E3 A3 C#4
+pad 2: 0 Amaj7 C#3 E3 G#3 C#4
+pad 3: 0 B7 D#3 F#3 A3 B3
+pad 4 = 3
+pad 5: 0 C#m7 C#3 E3 G#3 B3
+pad 6 = 2
+pad 7-8 = 5
+pad 9-24 = 1
+// The room: E, which the loop's B7 has pointed at all along and never reached. The lowest note dips
+// a semitone and comes back up; the second time it goes on down by semitones, through one the song
+// hasn't had, to the note home begins on.
+pad 25: 0 Emaj7 E3 G#3 B3 D#4
+pad 26: 0 G#m7 D#3 G#3 B3 D#4
+pad 27: 0 A E3 A3 C#4
+pad 28: 0 E E3 G#3 B3
+pad 29 = 25
+pad 30 = 26
+pad 31: 0 D D3 F#3 A3 D4
+pad 32: 0 C#7 C#3 E#3 B3 C#4
+
+pad 33-44 = 1
+
+hat 5: 2 6 10 14
+// Before the turn it is the snare that stays away, before the ending the hat, so that the two doors
+// don't sound alike. Home's hat is there half a bar early.
+hat 6-24 = 5
+hat 32: 10 14
+hat 33-35 = 5
+snare 5: 4 12
+snare 6-23 = 5
+snare 33-35 = 5
+snare 36: 4
+kick 5: 0 8
+kick 6-7 = 5
+kick 8: 0 6
+kick 9-23 = 5
+kick 24: 0
+kick 33-35 = 5
+kick 36: 0 6
+
+// The figure: a short note, a long one leant into the next bar, the long one touched again,
+// a turn, and a last note that the next chord catches: a curtain lifts, hangs, stirs again and falls back.
+lead 1: 13-:2 D#5 | 15+:5 F#5
+lead 2: 4-:2 F#5 | 7+:3 G#5 | 10:7 D#5
+lead 3: 6-:2 A5 | 8+:4 A5 | 12:2 G#5 | 14-:2 F#5
+lead 4: 0:8 D#5
+
+lead 9: 13-:2 D#5 | 15+:5 F#5
+lead 10: 4-:2 F#5 | 7+:3 G#5 | 10:7 D#5
+lead 11: 6-:2 F#5 | 8:3 F#5 | 11:2 A5 | 13:2 B5 | 15+:5 C#6
+lead 12: 4-:2 C#6 | 6:4 B5 | 11:5 F#5
+lead 13: 0:8 E5 | 13-:2 D#5 | 15+:5 F#5
+lead 14: 4-:2 F#5 | 7+:3 G#5 | 10:8 C#5
+lead 15: 6:2 G#4 | 8:4 G#4 | 12:3 B4
+lead 16: 0+:8 C#5
+
+lead 17: 12:2 F#5 | 14+:5 G#5
+lead 18: 4-:2 G#5 | 7:3 B5 | 10+:7 C#6
+lead 19: 6:2 C#6 | 8+:3 C#6 | 11:2 B5 | 13:3 A5
+lead 20: 0+:5 F#5 | 6:2 D#5 | 8:3 D#5 | 11:5 F#5
+lead 21: 0:8 E5 | 12:2 F#5 | 14+:5 G#5
+lead 22: 4-:2 G#5 | 7:3 F#5 | 10-:8 C#5
+// Begun more quietly than before and left unfinished: what comes next is somewhere else.
+lead 23: 13-:2 D#5 | 15:5 F#5
+lead 24: 4-:4 F#5
+
+// The turn's tune sets out from the bar's first beat, which the figure only hangs over, and keeps
+// walking, so that it is the clock as well. It comes to rest on the low E; said again it climbs
+// instead, its D# sinks to D, and the same close turns upward to a C# that is held until home has
+// come in under it.
+lead 25: 0:5 B4 | 6-:2 A4 | 8:4 G#4 | 12:3 B4
+lead 26: 0:7 F#4 | 8:4 G#4 | 12:4 B4
+lead 27: 0:6 C#5 | 6-:2 B4 | 8:4 A4 | 12-:3 C#5
+lead 28: 0:6 G#4 | 6-:2 F#4 | 8-:7 E4
+lead 29: 0:5 B4 | 6-:2 A4 | 8:4 G#4 | 12:3 B4
+lead 30: 0:8 D#5 | 8:4 C#5 | 12-:3 B4
+lead 31: 0:6 D5 | 6-:2 C#5 | 8-:7 A4
+lead 32: 0:6 G#4 | 6-:2 B4 | 8:16 C#5
+
+// Home: the figure lifts as it always did, but goes on up where it used to sink, and comes down by
+// the close of the turn's tune, on the beat.
+lead 33: 13-:2 D#5 | 15+:5 F#5
+lead 34: 4-:2 F#5 | 7:3 G#5 | 10+:8 B5
+lead 35: 6-:2 C#6 | 8+:5 C#6 | 14-:2 A5
+lead 36: 0+:6 F#5 | 6-:2 E5 | 8-:7 D#5
+
+// From here the figure's long note is struck softer each time it comes: the curtain is further off.
+lead 37: 13-:2 D#5 | 15:5 F#5
+lead 38: 4-:3 F#5 | 7:3 E5 | 10-:8 C#5
+lead 39: 6-:2 G#4 | 8:3 G#4 | 11:5 B4
+// The room once more, seen through the curtain: the close that led home, turned round.
+lead 40: 0:6 C#5 | 6-:2 B4 | 8-:7 G#4
+
+lead 41: 13-:2 D#5 | 15-:7 F#5
+lead 42: 6-:4 F#5 | 12-:18 D#5
+
+// The comp's figure: a low note, then the chord opens on to a top note round beat 2, now right
+// on it and now just after it, the top is touched again, and it comes down.
+comp 1: 0:10 F#2 | 3-:5 A3 | 4+:3 E4 | 7:4 E4 | 12-:2 A3 | 15:14 A2
+comp 2: 4:5 G#3 | 5-:3 C#4 | 8+:3 C#4 | 11-:4 B3 | 14-:2 G#3
+comp 3: 0:10 B2 | 3-:5 F#3 | 4+:3 D#4 | 7:4 D#4 | 10-:4 A3 | 13-:3 F#3
+comp 4: 0:12 B2 | 4:7 F#3 | 5-:6 A3 | 13-:2 D#4 | 15+:5 F#4
+comp 5: 0:7 G#3 | 4-:2 F#4 | 7+:3 G#4 | 10:4 D#4 | 13-:3 B3
+comp 6: 0+:6 E3 | 4:4 G#3 | 5+:2 E4 | 7:4 E4 | 10:4 B3
+comp 7: 0:6 E3 | 3:3 G#3 | 6:2 G#4 | 8+:4 G#4 | 12:2 F#4 | 14-:2 D#4
+comp 8: 0+:7 G#3 E4 | 8:6 G#3 | 9-:5 C#4
+comp 9: 0+:7 F#3 | 4:4 A3 | 5+:2 E4 | 7:4 E4 | 12-:2 A3 | 15:5 E3
+comp 10: 4:5 G#3 | 5-:3 C#4 | 8+:3 C#4 | 11-:4 B3 | 14-:2 G#3
+comp 11: 0+:7 F#3 | 3:4 A3 | 4+:3 D#4 | 7:3 D#4 | 10-:4 B3 | 13-:3 A3
+comp 12: 0+:4 A3 | 4:5 D#4 | 5:2 F#4 | 7+:3 F#4 | 10:4 D#4 | 14-:2 B3
+comp 13: 0+:7 G#3 B3 E4 | 7:3 E4 | 12-:2 B3 | 15:5 E3
+comp 14: 4:5 C#4 | 5-:2 E4 | 7+:3 E4 | 10-:4 B3 | 14-:2 G#3
+comp 15: 0:6 E3 | 4:5 G#3 | 5+:2 B3 | 7:3 B3 | 10-:4 G#3 | 14-:2 E3
+comp 16: 0:5 G#3 | 4:5 B3 | 5+:2 F#4 | 7:3 F#4 | 10+:5 E4
+comp 17: 0+:7 A3 | 3:4 C#4 | 4+:3 F#4 | 7:4 F#4 | 10-:4 E4 | 15:5 C#4
+comp 18: 4:5 E4 | 5:2 G#4 | 7+:3 G#4 | 10:4 E4 | 14-:2 C#4
+comp 19: 0+:6 B3 | 3:4 D#4 | 4+:3 A4 | 7:3 A4 | 10:3 F#4 | 13-:3 D#4
+comp 20: 0:4 A3 | 4:5 B3 | 5:2 F#4 | 7+:3 F#4 | 10:4 B3 | 14-:2 A3
+comp 21: 0+:7 E3 G#3 B3 | 8:5 E4 | 9+:2 G#4 | 11:3 G#4
+comp 22: 2:6 E3 | 3-:5 G#3 | 4:3 E4 | 7:3 E4 | 10-:4 B3 | 14-:2 G#3
+comp 23: 0:6 G#3 | 4:4 B3 | 5+:2 D#4 | 7:4 D#4 | 10-:3 B3 | 15:6 E3
+// Its last note is one that the room's chord holds too, and rings on into it.
+comp 24: 4-:3 G#3 | 7+:3 G#4 | 10:11 B3
+// The comp comes back while the tune rests, so that the rest isn't taken for the end: at a walk, a
+// low note and two above it, and then its own figure again as the floor sinks.
+comp 28: 12-:4 B2
+comp 29: 0:12 E3 | 4-:6 B3 | 10-:5 G#3
+comp 30: 0:12 D#3 | 4-:6 B3 | 10-:5 G#3
+comp 31: 0:12 D3 | 4-:5 A3 | 5:2 E4 | 7:4 E4 | 12-:3 A3
+comp 32: 0:12 C#3 | 3-:5 G#3 | 4:3 B3 | 7:4 B3 | 12-:3 G#3
+// Home's first chord is struck in one, under the note the lead is still holding.
+comp 33: 0:7 F#3 A3 E4 | 7:4 E4 | 12-:2 A3 | 15:5 E3
+
+comp 34: 4:5 G#3 | 5-:3 C#4 | 8+:3 E4 | 11-:4 C#4 | 14-:2 B3
+comp 35: 0+:7 B3 | 3:4 D#4 | 4+:3 F#4 | 7:4 F#4 | 11-:4 D#4
+comp 36: 0:9 A3 | 4:5 B3 | 8:4 D#4 | 11-:4 B3
+comp 37: 0:12 C#3 | 3-:7 G#3 | 4+:3 E4 | 7:4 E4 | 12-:2 B3 | 15:14 A2
+comp 38: 4:5 G#3 | 5-:2 C#4 | 8:3 C#4 | 11-:4 B3
+comp 39: 0:12 C#3 | 3-:6 G#3 | 4+:3 B3 | 7:4 B3 | 11-:5 G#3
+comp 40: 0:12 A2 | 4:6 G#3 | 5-:2 C#4 | 7:6 C#4
+comp 41: 0:12 F#2 | 3-:5 A3 | 4+:3 C#4 | 7:5 C#4 | 15-:14 A2
+comp 42: 4:8 E3 | 5-:7 B3
+comp 43: 0-:30 B2 F#3 B3
+
+bass 5: 0+:14 C#2
+bass 6: 0:7 A1 | 8:7 A1
+bass 7: 0+:12 C#2 | 14-:2 B1
+bass 8: 0:5 A1 | 6-:6 A1 | 14-:2 G#1
+bass 9: 0+:7 F#1 | 8:7 F#1
+bass 10: 0+:14 A1
+bass 11: 0+:7 B1 | 8:7 B1
+bass 12: 0+:5 B1 | 6-:8 B1
+bass 13: 0+:12 C#2 | 14-:2 B1
+bass 14: 0:7 A1 | 8:7 A1
+bass 15: 0+:14 C#2
+bass 16: 0:5 A1 | 6-:6 A1 | 14-:2 G#1
+bass 17: 0+:7 F#1 | 8-:5 F#1 | 14-:2 E1
+bass 18: 0+:14 A1
+bass 19: 0+:7 B1 | 8-:7 B1
+bass 20: 0+:5 B1 | 6-:8 B1
+bass 21: 0+:7 C#2 | 8-:5 C#2 | 14-:2 B1
+bass 22: 0+:14 A1
+bass 23: 0+:7 C#2 | 8-:5 G#1
+bass 24: 0+:5 A1 | 6-:10 A1
+// The bass is back under the tune's low E, on the chord's fifth and not its root, so that the close
+// leans on into the next bar. Then it holds the floor's first two notes.
+bass 28: 8-:8 B1
+bass 29: 0:14 E2
+bass 30: 0:14 D#2
+// Two steps a bar: the floor's last two notes, and under each its chord's fifth.
+bass 31: 0:7 D2 | 8-:7 A1
+bass 32: 0:7 C#2 | 8-:7 G#1
+
+bass 33: 0+:7 F#1 | 8-:7 F#1
+bass 34: 0+:14 A1
+bass 35: 0+:7 B1 | 8-:7 B1
+bass 36: 0+:15 B1

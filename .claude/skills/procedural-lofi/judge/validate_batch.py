@@ -56,9 +56,9 @@ def validate(batch):
 def replaced(takes):
     """Whether cand plays `takes` in place of base's, which no pair compares:
     each side holds some the other lacks, past those a change of length leaves.
-    A group's mix is played over a run of seeds that a pool's weights lengthen
-    or shorten (`tools/src/batch.rs`'s `floor_seeds`), so one that still pairs
-    and only gained takes, or only lost some, replaced none."""
+    A song that joins its style's library or leaves it adds a take to a group's
+    mix or drops one, so a mix that still pairs and only gained takes, or only
+    lost some, replaced none."""
 
     def mixes(names):
         return {NAME.fullmatch(n).group("group", "mix") for n in names}

@@ -361,7 +361,7 @@ mod tests {
         let mut want = Vec::new();
         for k in 0..3 {
             let secs = start / SAMPLE_RATE as usize;
-            let name = audition::song_name(0, k, take.controls()).expect("a written song");
+            let name = audition::song_name(0, k, take.controls());
             want.push(format!("{:2}:{:02}  {name} ", secs / 60, secs % 60));
             start += audition::song_len(0, k, take.controls());
         }

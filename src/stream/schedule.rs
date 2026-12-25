@@ -15,13 +15,10 @@ use super::shifter::Shifter;
 use super::widener::Widener;
 use super::{BLOCK, LANES};
 use crate::Controls;
-use crate::compose::{
-    ANTICIPATION_S, Chair, Composer, Edge, Form, Lane, Layer, Score, arrange, compose, kicks, pick,
-    song,
-};
+use crate::compose::{ANTICIPATION_S, Chair, Edge, Form, Lane, Layer, Score, kicks, pick, song};
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw, splitmix64};
 use crate::songs::SongFile;
-use crate::style::{HIPHOP, SLEEP, Songs, Style};
+use crate::style::{HIPHOP, SLEEP, Style};
 use crate::synth::{Part, WowFlutter, bar_onset, crackle_pop, part, samples_at};
 
 /// How long, in beats, a lane's level takes to reach the one a latch asks
@@ -32,8 +29,8 @@ const LEVEL_RAMP_BEATS: f32 = 1.0;
 /// asks for. Opinion.
 const GRADE_RAMP_BARS: f32 = 1.0;
 
-/// Song `k`'s seed, which composes or strikes its score and seeds its noise: any song is
-/// reached without composing the ones before it.
+/// Song `k`'s seed, which strikes its score and seeds its noise: any song is
+/// reached without playing the ones before it.
 pub(crate) fn song_seed(seed: u64, k: u64) -> u64 {
     splitmix_draw(seed, k + 1)
 }
@@ -65,29 +62,23 @@ fn read_listed(style: &'static Style, file: &SongFile) -> Arc<song::WrittenSong>
 }
 
 /// Every song written for the style `controls` play, by name, each as a run of
-/// it alone, or `None` in a style whose songs are composed.
-pub fn written_songs(controls: Controls) -> Option<Vec<(&'static str, Run)>> {
+/// it alone.
+pub fn written_songs(controls: Controls) -> Vec<(&'static str, Run)> {
     let style = song_style(controls);
     let run = |file: &SongFile| (file.name, Run::Written(read_listed(style, file), 0));
-    match style.songs {
-        Songs::Written(library) => Some(library.iter().map(run).collect()),
-        Songs::Composed(_) => None,
-    }
+    style.songs.iter().map(run).collect()
 }
 
 /// The name of the written song that song `k` of `seed`'s run plays under
-/// `controls`, or `None` in a style whose songs are composed.
-pub fn song_name(seed: u64, k: u64, controls: Controls) -> Option<&'static str> {
-    match song_style(controls).songs {
-        Songs::Written(library) => Some(listed(seed, k, library).name),
-        Songs::Composed(_) => None,
-    }
+/// `controls`.
+pub fn song_name(seed: u64, k: u64, controls: Controls) -> &'static str {
+    listed(seed, k, song_style(controls).songs).name
 }
 
 /// The songs a performance plays, one after another.
 #[derive(Clone, Debug)]
 pub enum Run {
-    /// Those a seed picks from its style's library, or composes.
+    /// Those a seed picks from its style's library.
     Seed(u64),
     /// One written song, over and over, struck each time as the seed draws.
     Written(Arc<song::WrittenSong>, u64),
@@ -107,50 +98,14 @@ impl Run {
         }
     }
 
-    /// Where song `k` comes from under `controls`.
-    fn source(&self, k: u64, controls: Controls) -> Source {
-        let seed = match self {
-            Self::Seed(seed) => *seed,
-            Self::Written(song, _) => return Source::Written(Arc::clone(song)),
-        };
-        let style = song_style(controls);
-        match &style.songs {
-            Songs::Written(library) => {
-                Source::Written(read_listed(style, listed(seed, k, library)))
+    /// The song song `k` plays under `controls`.
+    fn song(&self, k: u64, controls: Controls) -> Arc<song::WrittenSong> {
+        match self {
+            Self::Seed(seed) => {
+                let style = song_style(controls);
+                read_listed(style, listed(*seed, k, style.songs))
             }
-            Songs::Composed(composer) => Source::Composed(style, composer),
-        }
-    }
-}
-
-/// What a song's notes and form are taken from.
-enum Source {
-    Written(Arc<song::WrittenSong>),
-    Composed(&'static Style, &'static Composer),
-}
-
-impl Source {
-    /// The score as the song seeded `seed` strikes or composes it.
-    fn score(&self, seed: u64) -> Score {
-        match self {
-            Self::Written(song) => song.strike(seed),
-            Self::Composed(style, composer) => compose(style, composer, seed),
-        }
-    }
-
-    /// The style it is written or composed in.
-    fn style(&self) -> &'static Style {
-        match self {
-            Self::Written(song) => song.style(),
-            Self::Composed(style, _) => style,
-        }
-    }
-
-    /// The form it is written in, or the song seeded `seed` draws in its style.
-    fn form(&self, seed: u64) -> Form {
-        match self {
-            Self::Written(song) => song.form().clone(),
-            Self::Composed(style, _) => arrange(seed, &style.writing.form),
+            Self::Written(song, _) => Arc::clone(song),
         }
     }
 }
@@ -168,17 +123,17 @@ pub(crate) fn song_style(controls: Controls) -> &'static Style {
 /// The score song `k` of `run` plays under `controls`.
 pub fn song_score(run: impl Into<Run>, k: u64, controls: Controls) -> Score {
     let run = run.into();
-    run.source(k, controls).score(run.song_seed(k))
+    run.song(k, controls).strike(run.song_seed(k))
 }
 
 /// The form song `k` of `run` plays under `controls`, which its first bar
-/// latches: the one it draws in its style or is written in, or with no beat at
-/// their intensity that form's `beatless` one.
+/// latches: the one it is written in, or with no beat at their intensity that
+/// form's `beatless` one.
 pub fn song_form(run: impl Into<Run>, k: u64, controls: Controls) -> Form {
     let run = run.into();
-    let source = run.source(k, controls);
-    let form = source.form(run.song_seed(k));
-    if lane_gain(&source.style().sound, Lane::Drums, controls.intensity) > 0.0 {
+    let song = run.song(k, controls);
+    let form = song.form().clone();
+    if lane_gain(&song.style().sound, Lane::Drums, controls.intensity) > 0.0 {
         form
     } else {
         form.beatless()
@@ -1320,13 +1275,10 @@ mod tests {
         for (controls, style) in [(day, &HIPHOP), (night, &SLEEP)] {
             assert_eq!(song_score(seed, k, controls).style, style);
         }
-        let composed = arrange(song_seed(seed, k), &SLEEP.writing.form);
-        assert_eq!(song_form(seed, k, night), composed);
-        let [day_form, day_score] = [
-            song_form(seed, k, day).bars(),
-            song_score(seed, k, day).loop_bars,
-        ];
-        assert_eq!(day_form, day_score, "a written song's form is its own");
+        for controls in [day, night] {
+            let form = song_form(seed, k, controls).bars();
+            assert_eq!(form, song_score(seed, k, controls).loop_bars);
+        }
     }
 
     /// While its style holds, a run plays every song of a library once before one
@@ -1335,11 +1287,9 @@ mod tests {
     #[test]
     fn a_run_plays_its_whole_library_before_it_repeats_a_song() {
         let c = Controls::default();
-        let n = written_songs(c).expect("the day's are written").len() as u64;
+        let n = written_songs(c).len() as u64;
         let names = |seed: u64, from: u64| -> Vec<&str> {
-            (from..from + n)
-                .map(|k| song_name(seed, k, c).expect("a written song has a name"))
-                .collect()
+            (from..from + n).map(|k| song_name(seed, k, c)).collect()
         };
         for seed in 0..64 {
             for from in [0, 5, 1000 * n + 7] {

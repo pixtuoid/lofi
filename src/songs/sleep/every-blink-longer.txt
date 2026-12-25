@@ -1,0 +1,221 @@
+// a tune that swings round D and waits a little longer each time; then the eyes stay shut: the beat lets go to half, and it stops swinging and walks
+
+key D minor
+tempo 70
+swing none
+lead ep
+comp ep
+hats 62 43
+kick-late 6
+kit kick 152, snare 85 106, hat 137 102
+intro 8
+outro 4
+dip 24
+bars 52
+
+pad 1: 0 Dm7 F3 A3 C4
+pad 2 = 1
+pad 3: 0 Bbmaj7 F3 A3 D4
+pad 4 = 3
+pad 5-24 = 1
+// off the two chords it has rocked between: down to F and rest, then up the stairs, a chord a step
+pad 25: 0 Gm7 F3 Bb3 D4
+pad 26 = 25
+pad 27: 0 Fmaj7 E3 A3 C4
+pad 28 = 27
+pad 29 = 25
+pad 30: 0 Am7 E3 A3 C4
+pad 31: 0 Bbmaj7 F3 Bb3 D4
+pad 32: 0 C7 E3 G3 Bb3 C4
+pad 33: 0 Dm7 D3 F3 A3 C4
+pad 34 = 33
+// the turn's B flat, and its step down to A, stay in the home's chord
+pad 35: 0 Bbmaj7 D3 F3 Bb3 D4
+pad 36: 0 Bbmaj7 D3 F3 A3 D4
+
+pad 37-52 = 1
+
+hat 9: 0 4 8 12
+hat 10-24 = 9
+// the hat is back before the rest of the beat, at the turn's pace and then at its own
+hat 31: 0 8
+hat 32 = 9
+hat 33-47 = 9
+
+snare 9: 4 12
+snare 10-23 = 9
+// kick and snare leave the last beat to the hat, which walks up to the line; the beat on the other side is half as fast
+snare 24: 4
+// one stroke where there were two: kick, snare and nothing between them but the hands
+snare 25: 8
+snare 26-32 = 25
+
+snare 33-47 = 9
+// for the ending it is the hat that goes first, and the other two walk on a bar without it
+snare 48 = 9
+
+kick 9: 0 14
+kick 10: 0 13
+kick 11-23 = 9
+kick 24: 0
+kick 25-31 = 24
+kick 32 = 10
+kick 33-47 = 9
+kick 48: 0
+
+// a slow swing round D, over it, under it, over it, still; what it says again waits longer each time
+lead 4: 14:5 D5
+lead 5: 3+:2 F5 | 5:2 F5 | 8-:3 C5 | 11+:3 E5 | 14:4 E5
+lead 6: 3-:5 E5 | 9:5 D5
+lead 7: 0-:6 D5
+lead 8: 14+:5 D5
+lead 9 = 5
+lead 10 = 6
+lead 11 = 7
+// by another door: the figure's last sigh again, then the same sigh a fifth lower
+lead 14: 6+:3 E5 | 9:2 E5 | 11-:6 D5
+lead 15: 2+:4 A4 | 7:3 A4 | 10-:8 G4
+// the third time the swing sets out the other way
+lead 16: 14+:5 D5
+lead 17: 3:3 A4 | 6-:3 A4 | 9+:2 F5 | 11+:3 C5 | 14:4 C5
+lead 18: 3-:5 C5 | 9:5 D5
+lead 19 = 7
+// the turn: no phrase has yet come in on a beat; now it sits down on the 1, in long notes, and falls by thirds to a rest that isn't D
+lead 25: 0:12 Bb4 | 12-:4 C5
+lead 26: 0:9 D5 | 10-:5 Bb4
+lead 27: 0:9 C5 | 10-:10 A4
+// the same again, but it goes a step higher, and coming down meets the bass on its way up
+lead 29: 0:12 Bb4 | 12:4 C5
+lead 30: 0:9 E5 | 10-:5 C5
+lead 31: 0:9 D5 | 10-:5 Bb4
+// both on C, a breath, and the old way in: ahead of the bar, from D
+lead 32: 0-:8 C5 | 14+:5 D5
+lead 33 = 5
+lead 34 = 6
+// where it used to stop on D it now goes on, down the turn's slow thirds
+lead 35: 0:9 D5 | 10-:5 Bb4
+lead 36: 0:9 C5 | 10-:8 A4
+// the swing once more, now up to the top of the song, and from there down by step in its own gait, to D on the 1
+lead 37: 14-:5 E5
+lead 38: 3:2 D5 | 5-:2 D5 | 8:3 G5 | 11:3 F5 | 14-:4 F5
+lead 39: 3:5 F5 | 9-:5 E5
+lead 40: 0-:8 D5
+// and is answered by the two sighs as they first were
+lead 42 = 14
+lead 43 = 15
+// slower, over the chords' other two bars: once under D it stays, and D comes just before home; it isn't said again until the end
+lead 46: 13+:6 D5
+lead 47: 3:2 F5 | 5-:2 F5 | 10+:4 C5 | 15:5 C5
+lead 48: 6-:5 C5 | 12-:7 D5
+lead 51: 0--:20 D5
+
+// the sigh the lead's figure ends on, an octave under it
+comp 1: 0:9 D3 | 1:7 A3 | 3:5 C4 | 8:3 F3 | 9:4 A3 | 11+:3 E4 | 14+:4 E4
+comp 2: 0:4 F3 | 3:5 E4 | 6:3 C4 | 9+:6 D4 | 12-:3 F3 | 14:3 A3
+comp 3: 0:9 Bb2 D4 | 1:7 F3 | 3:5 A3 | 7+:4 C4 | 10-:3 F3 | 11:4 A3
+comp 4: 0:8 Bb2 | 2-:5 F3 | 5:5 A3 | 10+:4 D4
+// under the lead the figure goes on, low and soft, and answers where the lead holds
+comp 5: 0:8 D3 | 1:5 A3 | 3-:4 C4 | 7-:4 D4 | 9-:4 A3 | 12:4 C4
+comp 6: 0:5 F3 | 1:4 A3 | 3-:3 C4 | 6-:3 D4 | 9-:4 A3 | 11-:4 F3 | 14:3 C4
+comp 7: 0:9 Bb2 F3 | 1:5 A3 | 6+:3 D4 | 9:4 D4 | 14+:5 D4
+comp 8: 0:5 Bb2 | 3-:4 F3 | 5+:6 C4 | 8:4 F3 | 12:4 C4
+comp 9: 0:5 F3 | 1:4 A3 | 3-:4 C4 | 7-:4 D4 | 10-:3 A3 | 12:4 C4
+comp 10: 0:5 A3 | 1:4 C4 | 3-:3 A3 | 6-:3 D4 | 9-:4 A3 | 11-:4 C4 | 15:1 E4
+comp 11: 0:6 F3 D4 | 1:4 A3 | 6+:5 F4 | 11-:3 C4 | 14+:5 F4
+comp 12: 0-:4 F3 | 3:2 C4 | 5+:6 D4 | 8-:4 A3 | 12+:5 D4
+comp 13: 0:5 A3 | 1:4 C4 | 3:3 D4 | 6+:4 E4 | 9-:4 C4 | 11+:5 E4 | 14-:3 C4
+comp 14: 0:3 C4 | 1+:4 E4 | 3-:4 A3 | 6-:4 C4 | 9-:4 A3 | 12:3 F3
+comp 15: 0:6 F3 D4 | 1:4 A3 | 5-:3 C4 | 7-:3 A3 | 9-:4 F3 | 12:4 C4
+comp 16: 0:5 A3 | 3:3 C4 | 6+:4 D4 | 8-:4 A3 | 11+:3 C4
+comp 17: 0:5 F3 | 1:4 C4 | 3-:4 A3 | 7-:3 D4 | 9-:3 C4 | 12:4 A3
+comp 18: 0:5 F3 | 1:4 A3 | 6:4 E4 | 7-:4 A3 | 11-:3 F3 | 13:3 C4
+comp 19: 0:6 F3 D4 | 1:4 A3 | 6:5 C4 | 11+:4 D4 | 14:4 C4
+comp 20: 0:5 A3 | 1:4 D4 | 5+:4 A3 | 9-:4 C4 | 14+:5 D4
+// the lead rests and the comp has the tune, down here
+comp 21: 0-:3 A3 | 1-:2 C4 | 3+:2 F4 | 5:2 F4 | 8:3 C4 | 10-:3 A3 | 11+:3 E4 | 14:4 E4
+comp 22: 0-:4 F3 | 2-:4 C4 | 3:5 E4 | 7-:4 A3 | 9+:6 D4 | 12-:3 F3 | 14:3 C4
+comp 23: 0:7 F3 D4 | 1:5 A3 | 6+:4 C4 | 10-:3 A3 | 11+:4 C4 | 14-:4 A3
+
+// the hands begin to rock while the beat is still there, so that something goes over the line
+comp 24: 0:4 A3 | 2:5 D4 | 6-:3 A3 | 10:5 D4 | 14-:2 A3
+// a cradle, low, high, and back between, the second swing softer than the first: it keeps the time the hat has let go, and every other bar it rocks less
+comp 25: 0:3 G3 | 2:5 D4 | 6-:3 Bb3 | 8-:3 G3 | 10-:5 D4 | 14-:3 Bb3
+comp 26: 0:3 G3 | 2:5 D4 | 8-:4 Bb3 | 12-:4 D4
+comp 27: 0:3 A3 | 2:5 E4 | 6-:3 C4 | 8-:3 A3 | 10-:5 E4 | 14-:3 C4
+// the lead has stopped and the hands answer it, lower and smaller: up, and down a third
+comp 28: 0-:4 A3 | 4-:3 C4 | 6:3 D4 | 8:5 E4 | 12-:4 C4
+
+comp 29: 0:3 G3 | 2:5 D4 | 6-:3 Bb3 | 8-:3 G3 | 10-:5 D4 | 14-:2 Bb3
+comp 30: 0:3 G3 | 2:5 C4 | 6-:5 A3 | 12-:4 G3
+comp 31: 0:3 F3 | 2:5 D4 | 6-:3 Bb3 | 8-:3 F3 | 10-:5 D4 | 14-:3 Bb3
+comp 32: 0:3 G3 | 2:5 C4 | 6-:4 G3 | 10:5 E4 | 14-:3 C4
+// home: the hands a little fuller than they were, a second note here and there, and soft under the tune
+comp 33: 0:6 F3 D4 | 1:4 A3 | 3-:4 C4 | 7-:4 C4 E4 | 10-:3 A3 | 12:4 C4
+comp 34: 0:5 F3 C4 | 1:4 A3 | 5-:3 C4 | 7-:4 D4 | 9-:4 A3 | 12:3 F3
+// the cradle again, under the thirds it belongs to, the whole beat going on round it
+comp 35: 0:3 F3 | 2:5 D4 | 6-:3 Bb3 | 8:3 F3 | 10:5 D4 | 14-:2 Bb3
+comp 36: 0:3 F3 | 2:5 D4 | 6-:4 A3 | 10:5 D4 | 14-:3 F3
+// it hums the sigh's first note, twice, and leaves the lead to finish it
+comp 37: 0-:3 A3 | 3+:5 E4 | 7-:3 A3 | 9+:4 E4 | 12-:3 F3 | 14-:3 C4
+
+comp 38: 0:5 F3 | 1:4 A3 | 3-:3 C4 | 7-:3 A3 | 9-:4 C4 | 12:3 F3
+comp 39: 0:5 F3 | 1:4 D4 | 3-:4 A3 | 7-:4 C4 | 9-:4 A3 | 12:4 D4
+comp 40: 0:5 F3 | 3-:3 A3 | 5+:5 C4 | 10+:4 D4
+comp 41: 0:5 F3 | 1:4 C4 | 3-:4 A3 | 7-:4 D4 | 9-:4 A3 | 12:4 C4
+comp 42: 0:5 F3 | 1:4 A3 | 5-:3 C4 | 7-:3 D4 | 9-:4 A3 | 11-:4 F3 | 14:3 C4
+comp 43 = 39
+// the lead rests: its sighs again, down here, and home to D at the end
+comp 44: 0-:4 F3 | 3-:3 A3 | 6+:3 G4 | 9:2 G4 | 11+:6 F4 | 14-:3 C4
+comp 45: 0-:3 F3 | 2+:4 A3 | 7:3 A3 | 10-:3 F3 | 13+:5 D4
+
+comp 46: 0-:4 F3 | 3:6 D4 | 8-:4 A3
+comp 47: 0:5 F3 | 1:4 A3 | 3-:4 C4 | 7-:4 D4 | 12:4 A3
+comp 48: 0:5 F3 | 1:4 A3 | 5-:4 D4 | 9:5 A3
+// the band has gone; the lead's last note is still owed
+comp 49: 0:14 D3 A3 C4 E4
+comp 50: 0:9 D3 | 1:8 A3 | 5-:7 C4
+comp 51: 0-:20 Bb2 F3 D4 | 1-:19 A3
+
+bass 9: 0:14 D2
+bass 10: 0:12 D2 | 13:3 C2
+bass 11: 0:13 Bb1
+bass 12: 0:12 Bb1 | 13:3 C2
+bass 13: 0:13 D2 | 14:2 A1
+bass 14: 0:14 D2
+bass 15: 0:14 Bb1
+bass 16: 0:12 Bb1 | 13:3 D2
+bass 17: 0:14 D2
+bass 18: 0:12 D2 | 13:3 C2
+bass 19: 0:13 Bb1 | 14:2 F1
+bass 20: 0:15 Bb1
+bass 21: 0:13 D2 | 14:2 A1
+bass 22: 0:12 D2 | 13:3 C2
+bass 23: 0:13 Bb1 | 14:2 F1
+// down by steps into the low room
+bass 24: 0:11 Bb1 | 12-:4 A1
+bass 25: 0:15 G1
+bass 26: 0-:15 G1
+bass 27: 0:15 F1
+bass 28: 0-:15 F1
+// and up out of it, a step a bar: the climb to D it used to hurry through at the loop's end
+bass 29: 0:15 G1
+bass 30: 0:15 A1
+bass 31: 0:15 Bb1
+bass 32: 0:16 C2
+
+bass 33: 0:13 D2 | 14:2 A1
+bass 34: 0:14 D2
+bass 35: 0:14 Bb1
+bass 36: 0:12 Bb1 | 13:3 C2
+bass 37: 0:13 D2 | 14:2 A1
+bass 38: 0:14 D2
+bass 39: 0:14 Bb1
+bass 40: 0:12 Bb1 | 13:3 D2
+bass 41: 0:14 D2
+bass 42: 0:12 D2 | 13:3 C2
+bass 43: 0:13 Bb1 | 14:2 F1
+bass 44: 0:12 Bb1 | 13:3 A1
+bass 45: 0:13 D2 | 14:2 A1
+bass 46: 0:14 D2
+bass 47: 0:14 Bb1
+bass 48: 0:14 Bb1

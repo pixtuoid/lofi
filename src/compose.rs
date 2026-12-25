@@ -19,7 +19,7 @@
 //! Both are DETERMINISTIC: the same seed composes the same score, or strikes
 //! the same song the same way, everywhere.
 
-use std::ops::{Range, RangeInclusive};
+use std::ops::Range;
 
 use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
@@ -35,12 +35,12 @@ mod sheet;
 pub(crate) mod song;
 
 pub use bass::BASS_LOW;
-pub(crate) use bass::BassChances;
+
 pub(crate) use drums::{DrumPart, GrooveChances, HatFigure};
-pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS, arrange};
+pub(crate) use form::{Edge, FormStyle, Layer, LeadEntry, PHRASE_BARS};
 pub use form::{Form, spans_a_form};
-use harmony::{Chord, FIFTH, Harmony, MAJOR_THIRD, Span, VOICING_FLOOR};
 pub(crate) use harmony::{Degree, HarmonyStyle};
+use harmony::{Harmony, VOICING_FLOOR};
 
 /// One lane of a song. A song forks each lane's noise in [`Lane::ALL`] order,
 /// so that order is part of the sound; its form names which of their layers
@@ -428,48 +428,26 @@ impl CompPart {
     }
 }
 
-/// The chances a style's songs' notes are composed by, from a seed.
-pub(crate) struct Composer {
-    pub(crate) lead: LeadChances,
-    /// The chance each eighth strikes one of its chord's tones on the comp: one,
-    /// since the sleepy register must not thicken.
-    pub(crate) comp_p: f32,
-    pub(crate) bass: BassChances,
-}
-
-pub(crate) struct LeadChances {
-    /// The chance a statement bar rests.
-    pub(crate) rest_p: f32,
-    /// The chance each slot of [`LEAD_GRID`] sounds in a bar that doesn't
-    /// rest.
-    pub(crate) note_p: f32,
-}
-
-/// The most any song has of what `said` reads off a written one, or `drawn` off
-/// the spread its style's are drawn over.
+/// The most any song has of what `said` reads off it.
 #[cfg(test)]
-fn most(said: fn(&song::WrittenSong) -> f32, drawn: fn(&Writing) -> Spread) -> f32 {
-    use super::style::{STYLES, Songs};
-    let of = |style: &'static Style| match style.songs {
-        Songs::Written(library) => (library.iter())
-            .map(|file| song::WrittenSong::read(style, file.text).expect("a song reads"))
-            .map(|song| said(&song))
-            .fold(0.0, f32::max),
-        Songs::Composed(_) => drawn(&style.writing).hi(),
-    };
-    STYLES.into_iter().map(of).fold(0.0, f32::max)
+fn most(said: fn(&song::WrittenSong) -> f32) -> f32 {
+    let songs = super::style::STYLES.into_iter().flat_map(|style| {
+        (style.songs.iter())
+            .map(move |file| song::WrittenSong::read(style, file.text).expect("a song reads"))
+    });
+    songs.map(|song| said(&song)).fold(0.0, f32::max)
 }
 
 /// The fastest any song plays, in beats per minute.
 #[cfg(test)]
 pub(crate) fn fastest_bpm() -> f32 {
-    most(|song| song.bpm, |writing| writing.bpm)
+    most(|song| song.bpm)
 }
 
 /// The highest any song's kit raises the hats' band.
 #[cfg(test)]
 pub(crate) fn highest_hat_band() -> f32 {
-    most(|song| song.kit.hat_band, |writing| writing.kit.hat_band)
+    most(|song| song.kit.hat_band)
 }
 
 /// A uniform draw from `base` up to `base + span`.
@@ -584,10 +562,7 @@ pub(crate) enum Stage {
     Form = 1,
     Harmony = 2,
     Tempo = 3,
-    Lead = 4,
-    Comp = 5,
     Drums = 6,
-    Bass = 7,
     LeadInstrument = 8,
     Kit = 9,
     CompPart = 10,
@@ -615,11 +590,6 @@ fn chance(rng: &mut NoiseStream, p: f32) -> bool {
     rng.unit() < p
 }
 
-/// A fair coin.
-fn coin(rng: &mut NoiseStream) -> bool {
-    chance(rng, 0.5)
-}
-
 /// The band one unit draw `u` falls in, each band as wide as its weight.
 fn band(u: f32, weights: &[u32]) -> usize {
     let total: u32 = weights.iter().sum();
@@ -645,117 +615,8 @@ fn in_octave_from(lo: u8, pc: u8) -> u8 {
     lo + (pc + OCTAVE - lo % OCTAVE) % OCTAVE
 }
 
-fn chord_tones_in(chord: &Chord, lo: u8, hi: u8) -> Vec<u8> {
-    let mut out = Vec::new();
-    for mut n in chord.notes() {
-        while n < lo {
-            n += OCTAVE;
-        }
-        while n <= hi {
-            out.push(n);
-            n += OCTAVE;
-        }
-    }
-    out.sort_unstable();
-    out.dedup();
-    out
-}
-
-/// Nearest member of `pool` to `target`; ties resolve low.
-fn nearest(pool: &[u8], target: u8) -> u8 {
-    *pool
-        .iter()
-        .min_by_key(|&&n| ((i16::from(n) - i16::from(target)).abs(), n))
-        .expect("pool is never empty within the register windows")
-}
-
-/// Nearest member of `pool` to `target`, unless that member lies past a
-/// fifth from `prev`: then the one nearest `prev`, itself past a fifth where
-/// `pool` holds nothing nearer.
-fn nearest_unless_past_a_fifth(pool: &[u8], prev: u8, target: u8) -> u8 {
-    let n = nearest(pool, target);
-    if (i16::from(n) - i16::from(prev)).abs() > i16::from(FIFTH) {
-        nearest(pool, prev)
-    } else {
-        n
-    }
-}
-
-/// Nearest note of `pool`'s pitch classes to `n` inside `[lo, hi]`: a
-/// pentatonic's widest gap is a minor third, so the outward search lands
-/// within ±2.
-fn snap_to_scale(n: i16, pool: &[u8], lo: u8, hi: u8) -> u8 {
-    for d in 0..=i16::from(OCTAVE / 2) {
-        for cand in [n - d, n + d] {
-            if cand >= i16::from(lo)
-                && cand <= i16::from(hi)
-                && pool.contains(&(cand.rem_euclid(OCTAVE.into()) as u8))
-            {
-                return cand as u8;
-            }
-        }
-    }
-    lo // unreachable for a pool of 5 or more with hi-lo >= 12; safe fallback
-}
-
-/// Step `k` of `pool`'s degrees from `note` (k may be negative), clamped to
-/// the register window. Stays in the pool by construction.
-fn scale_step(note: u8, k: i8, pool: &[u8], lo: u8, hi: u8) -> u8 {
-    let mut n = i16::from(note);
-    let mut remaining = k.abs();
-    let dir = if k >= 0 { 1 } else { -1 };
-    while remaining > 0 {
-        n += dir;
-        if n < i16::from(lo) || n > i16::from(hi) {
-            n -= dir;
-            break;
-        }
-        if pool.contains(&(n.rem_euclid(OCTAVE.into()) as u8)) {
-            remaining -= 1;
-        }
-    }
-    snap_to_scale(n, pool, lo, hi)
-}
-
-/// The friendly beat grid a lead note may land on (0.0 is the kick's).
-const LEAD_GRID: [f32; 7] = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5];
-
-/// The lofi push: the chance an on-beat note lands a 16th ahead.
-const PUSH_P: f32 = 0.15;
 const SIXTEENTH_BEATS: f32 = 0.25;
 
-/// Two of a bar's notes closer than this, in beats, merge into the first.
-const MIN_GAP_BEATS: f32 = 0.5;
-
-/// The answer's variations on its statement bar: the chance a note shifts an
-/// eighth either way, and the chance one is dropped.
-const SHIFT_P: f32 = 0.2;
-const EIGHTH_BEATS: f32 = 0.5;
-const DROP_P: f32 = 0.10;
-
-/// The statement a song sings when its draws leave it fewer notes: a bar and
-/// a beat each, in the statement's first and third bars.
-const FALLBACK_STATEMENT: [(usize, f32); 2] = [(0, 1.0), (2, 2.0)];
-
-/// How many of the statement's first bar's notes, at most, the answer's first
-/// bar opens by quoting: as many as both bars sing.
-const QUOTE_NOTES: usize = 2;
-/// The answer's peak, in the bar after the quote.
-const PEAK_BAR: usize = STATEMENT_BARS + 1;
-
-/// The lead starts on the first chord's tone in its register's top octave
-/// nearest this far over the register's middle.
-const START_LIFT: u8 = 2;
-/// The peak's lift over the last note, in semitones, onto a chord tone.
-const PEAK_LIFT: RangeInclusive<i16> = 3..=5;
-/// A move wider than this, in semitones, is a leap the next note resolves.
-const LEAP: i16 = MAJOR_THIRD as i16;
-/// How far a chord-tone note wanders from the last, in semitones.
-const DRIFT: RangeInclusive<i16> = -4..=4;
-/// The chance an off-beat note is a chord tone, not a passing one.
-const CHORD_TONE_P: f32 = 0.55;
-/// The chance a passing tone skips a degree.
-const SKIP_P: f32 = 0.3;
 /// The peak note's velocity over its draw.
 const PEAK_ACCENT: f32 = 0.06;
 
@@ -770,229 +631,6 @@ const HAND_ACCENT: Spread = Spread {
     base: 0.92,
     span: 0.16,
 };
-
-/// What a note does in the melody, which picks its pitch: the first of these,
-/// in order, that applies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Role {
-    /// The answer's opening quote of the statement, at most [`QUOTE_NOTES`]
-    /// long.
-    Quote,
-    /// The period's last bar's last note returns near the opening, onto a chord
-    /// tone.
-    Close,
-    /// The answer's peak: a lift onto a chord tone.
-    Peak,
-    /// After a leap, a step against it.
-    Resolve,
-    /// A chord tone near the last note, within a fifth where there is one.
-    ChordTone,
-    /// A scale step or two from the last note.
-    Passing,
-}
-
-/// One melody note before it is played: its bar, beat in the bar, pitch and
-/// velocity.
-struct LeadNote {
-    bar: usize,
-    beat: f32,
-    note: u8,
-    vel: f32,
-}
-
-/// The lead stage: a melody over `harmony`, as played behind the grid.
-fn lead(
-    rng: &mut NoiseStream,
-    harmony: &Harmony,
-    style: &LeadStyle,
-    chances: &LeadChances,
-    beat_s: f32,
-) -> Vec<Note> {
-    let statement = statement(rng, chances);
-    let answer = answer(rng, &statement);
-    let line = melody(rng, &[statement, answer].concat(), harmony, style);
-    let bar_s = beat_s * BEATS_PER_BAR;
-    (line.into_iter())
-        .map(|n| {
-            let at = LEAD_LAG.after(n.bar as f32 * bar_s + n.beat * beat_s, rng);
-            Note {
-                at,
-                midi: n.note,
-                vel: n.vel * HAND_ACCENT.draw(rng),
-                dur: style.dur,
-            }
-        })
-        .collect()
-}
-
-/// The statement's rhythm: each of its bars' beats.
-fn statement(rng: &mut NoiseStream, chances: &LeadChances) -> Vec<Vec<f32>> {
-    let mut bars: Vec<Vec<f32>> = (0..STATEMENT_BARS)
-        .map(|_| {
-            if chance(rng, chances.rest_p) {
-                return Vec::new();
-            }
-            let mut beats: Vec<f32> = (LEAD_GRID.iter().copied())
-                .filter(|_| chance(rng, chances.note_p))
-                .collect();
-            for b in &mut beats {
-                push(rng, b);
-            }
-            settle(&mut beats);
-            beats
-        })
-        .collect();
-    // a lead that rests can rest through the whole statement, and a take with no
-    // lead has lost its singable identity
-    if bars.iter().map(Vec::len).sum::<usize>() < FALLBACK_STATEMENT.len() {
-        for (bar, beat) in FALLBACK_STATEMENT {
-            bars[bar] = vec![beat];
-        }
-    }
-    bars
-}
-
-/// The answer's rhythm: each statement bar's, varied.
-fn answer(rng: &mut NoiseStream, statement: &[Vec<f32>]) -> Vec<Vec<f32>> {
-    let grid = LEAD_GRID[0]..=LEAD_GRID[LEAD_GRID.len() - 1];
-    (statement.iter())
-        .map(|bar| {
-            let mut beats = bar.clone();
-            for b in &mut beats {
-                if chance(rng, SHIFT_P) {
-                    let shift = if coin(rng) {
-                        EIGHTH_BEATS
-                    } else {
-                        -EIGHTH_BEATS
-                    };
-                    *b = (*b + shift).clamp(*grid.start(), *grid.end());
-                }
-                push(rng, b);
-            }
-            if !beats.is_empty() && chance(rng, DROP_P) {
-                beats.remove(pick(rng, beats.len()));
-            }
-            settle(&mut beats);
-            beats
-        })
-        .collect()
-}
-
-/// The lofi push.
-fn push(rng: &mut NoiseStream, beat: &mut f32) {
-    if beat.fract() == 0.0 && chance(rng, PUSH_P) {
-        *beat -= SIXTEENTH_BEATS;
-    }
-}
-
-/// A bar's beats in order, each a gap from the last.
-fn settle(beats: &mut Vec<f32>) {
-    beats.sort_by(f32::total_cmp);
-    beats.dedup_by(|a, b| (*a - *b).abs() < MIN_GAP_BEATS);
-}
-
-/// Each note of `rhythm`'s pitch and velocity, by its [`Role`].
-fn melody(
-    rng: &mut NoiseStream,
-    rhythm: &[Vec<f32>],
-    harmony: &Harmony,
-    style: &LeadStyle,
-) -> Vec<LeadNote> {
-    let (lo, hi) = (style.lo, style.hi);
-    let pool = &harmony.melody_pcs[..];
-    let sung = |mut notes: Vec<u8>| {
-        notes.retain(|n| pool.contains(&(n % OCTAVE)));
-        notes
-    };
-    let start_pool = sung(chord_tones_in(
-        harmony.chord_at(0),
-        lo.max(hi.saturating_sub(OCTAVE)),
-        hi,
-    ));
-    let mut prev = nearest(&start_pool, u8::midpoint(lo, hi) + START_LIFT);
-    let mut last_leap: i16 = 0;
-    let mut head: Vec<u8> = Vec::new();
-    let mut out: Vec<LeadNote> = Vec::new();
-    let last_bar = rhythm.len() - 1;
-    for (bar, beats) in rhythm.iter().enumerate() {
-        for (i, &beat) in beats.iter().enumerate() {
-            let last = bar == last_bar && i == beats.len() - 1;
-            // an anticipation is a pushed strong beat, not a passing tone, over
-            // the chord of the beat it anticipates
-            let pushed = beat.fract() == 1.0 - SIXTEENTH_BEATS;
-            let strong = beat.fract() == 0.0 || pushed;
-            let sung_beat = if pushed { beat.ceil() } else { beat };
-            let step = bar * SIXTEENTHS_PER_BAR + (sung_beat / SIXTEENTH_BEATS) as usize;
-            let chord = harmony.chord_at(step);
-            let tones = sung(chord_tones_in(chord, lo, hi));
-            // R9: a strong beat sings a chord tone other than its root, where
-            // the pool holds one near enough
-            let strong_tones: Vec<u8> = (tones.iter().copied())
-                .filter(|n| n % OCTAVE != chord.root_pc)
-                .collect();
-            let role = if bar == STATEMENT_BARS && i < head.len() && !last {
-                Role::Quote
-            } else if last {
-                Role::Close
-            } else if bar == PEAK_BAR && i == 0 {
-                Role::Peak
-            } else if last_leap.abs() > LEAP {
-                Role::Resolve
-            } else if strong || chance(rng, CHORD_TONE_P) {
-                Role::ChordTone
-            } else {
-                Role::Passing
-            };
-            let note = match role {
-                Role::Quote => head[i],
-                Role::Close => nearest(&tones, out.first().map_or(prev, |n| n.note)),
-                Role::Peak => {
-                    let lift = *PEAK_LIFT.start() + pick(rng, PEAK_LIFT.count()) as i16;
-                    nearest(
-                        &strong_tones,
-                        (i16::from(prev) + lift).min(i16::from(hi)) as u8,
-                    )
-                }
-                Role::Resolve => scale_step(prev, -last_leap.signum() as i8, pool, lo, hi),
-                Role::ChordTone => {
-                    // a triad may leave one such tone, over a fifth from the
-                    // last note: then the root may be sung
-                    let near = strong_tones.iter().any(|&n| n.abs_diff(prev) <= FIFTH);
-                    let tones = if strong && near {
-                        &strong_tones
-                    } else {
-                        &tones
-                    };
-                    let drift = *DRIFT.start() + pick(rng, DRIFT.count()) as i16;
-                    let target = (i16::from(prev) + drift).clamp(i16::from(lo), i16::from(hi));
-                    nearest_unless_past_a_fifth(tones, prev, target as u8)
-                }
-                Role::Passing => {
-                    let k = if coin(rng) { 1 } else { -1 };
-                    scale_step(prev, k * (1 + i8::from(chance(rng, SKIP_P))), pool, lo, hi)
-                }
-            };
-            last_leap = i16::from(note) - i16::from(prev);
-            prev = note;
-            if bar == 0 && head.len() < QUOTE_NOTES {
-                head.push(note);
-            }
-            let base = style.velocity.draw(rng);
-            let vel = if role == Role::Peak {
-                base + PEAK_ACCENT
-            } else {
-                base
-            };
-            out.push(LeadNote {
-                bar,
-                beat,
-                note,
-                vel,
-            });
-        }
-    }
-    out
-}
 
 /// The note whose pairs swing, and where in its pair the second falls: the
 /// share of it the first takes, which Roger Linn's drum machines count in
@@ -1081,32 +719,6 @@ fn struck_on(note: &Note, beat_s: f32) -> usize {
     (note.at / (beat_s * SIXTEENTH_BEATS)) as usize
 }
 
-/// The comp stage: `part` over each of the loop's chords, one of its tones on
-/// each eighth the chance `p` strikes.
-fn comp(rng: &mut NoiseStream, spans: &[Span], part: CompPart, p: f32, beat_s: f32) -> Vec<Note> {
-    let sixteenth = beat_s * SIXTEENTH_BEATS;
-    let mut out = Vec::new();
-    for Span { steps, chord } in spans {
-        let mut notes = Vec::new();
-        for step in steps.clone().step_by(STEPS_PER_EIGHTH) {
-            if !chance(rng, p) {
-                continue;
-            }
-            let at = SWING_COMP.at(step, beat_s) + COMP_LAG.draw(rng);
-            let tones = chord.notes();
-            notes.push(Note {
-                at,
-                midi: tones[pick(rng, tones.len())],
-                vel: part.velocity.draw(rng),
-                dur: 0.0,
-            });
-        }
-        part.hold(&mut notes, steps.end as f32 * sixteenth);
-        out.extend(notes);
-    }
-    out
-}
-
 /// What `seed` draws of a song in `style` before a note of it is chosen, its
 /// drums and its form aside.
 struct Drawn {
@@ -1134,67 +746,6 @@ impl Drawn {
             kit: writing.kit.draw(&mut stream(Stage::Kit)),
         }
     }
-}
-
-/// The score `composer` composes in `style` from a seed — deterministic, no
-/// clock and no I/O. A [`Performance`](crate::Performance) plays it.
-pub(crate) fn compose(style: &'static Style, composer: &Composer, seed: u64) -> Score {
-    composed(style, composer, seed).0
-}
-
-/// [`compose`]'s score, and the harmony it is written over, whose roots and key
-/// the score's voices don't read.
-fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Harmony) {
-    let Drawn {
-        harmony,
-        bpm,
-        lead_instrument,
-        comp_parts: [part, _],
-        kit,
-    } = Drawn::of(style, seed);
-    let playing = &style.playing;
-    let stream = |stage: Stage| stage.stream(seed);
-    let beat_s = 60.0 / bpm;
-    let (groove, mut drummer) = (style.writing.drums).groove(seed);
-    let sparkle = lead(
-        &mut stream(Stage::Lead),
-        &harmony,
-        &playing.lead,
-        &composer.lead,
-        beat_s,
-    );
-    let comp = Comp {
-        instrument: part.instrument,
-        notes: comp(
-            &mut stream(Stage::Comp),
-            &harmony.spans,
-            part,
-            composer.comp_p,
-            beat_s,
-        ),
-    };
-    let drums = groove.lay(&mut drummer, &playing.drums, beat_s);
-    let bass = (composer.bass).write(
-        &mut stream(Stage::Bass),
-        &harmony.spans,
-        &drums,
-        playing.bass_lag,
-        beat_s,
-    );
-    let score = Score {
-        style,
-        bpm,
-        loop_bars: GEN_LOOP_BARS,
-        chords: harmony.held(beat_s),
-        sparkle,
-        comps: [comp.clone(), comp],
-        drums,
-        bass,
-        lead_instrument,
-        kit,
-        tonic_pc: harmony.tonic_pc,
-    };
-    (score, harmony)
 }
 
 /// The parts a song's comps draw from `pool`, by weight.

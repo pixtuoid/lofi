@@ -5,9 +5,7 @@
 
 use std::ops::Range;
 
-use super::{
-    GEN_LOOP_BARS, HeldChord, OCTAVE, SIXTEENTHS_PER_BAR, chance, in_octave_from, nth, pick,
-};
+use super::{GEN_LOOP_BARS, OCTAVE, SIXTEENTHS_PER_BAR, chance, in_octave_from, nth, pick};
 use crate::dsp::NoiseStream;
 
 pub(crate) struct HarmonyStyle {
@@ -227,23 +225,6 @@ pub(super) fn loops() -> impl Iterator<Item = Loop> {
     MAJOR_LOOPS.into_iter().chain(MINOR_LOOPS)
 }
 
-/// The key's pentatonic, as pitch classes over its major tonic: LOFI-BIBLE
-/// R9's melody pool, which a major key and its relative minor share.
-const PENTATONIC: [u8; 5] = [0, 2, 4, 7, 9];
-
-/// A song's pool starts on its key's major tonic, which the tests read its key
-/// off.
-const _: () = assert!(PENTATONIC[0] == 0);
-
-/// LOFI-BIBLE R9's pool in `key`: its [`PENTATONIC`], and over a `major`
-/// loop its major seventh.
-fn melody_pcs(key: u8, major: bool) -> Vec<u8> {
-    let colour = major.then_some(MAJOR_SEVENTH);
-    (PENTATONIC.into_iter().chain(colour))
-        .map(|pc| (pc + key) % OCTAVE)
-        .collect()
-}
-
 /// One chord of a song's loop, and the sixteenths from the loop's start it
 /// sounds over, a bar at most, so every bar strikes its chord again.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -252,12 +233,9 @@ pub(super) struct Span {
     pub(super) chord: Chord,
 }
 
-/// A song's harmony: its key's melody pool and tonic, and the chords every lane
-/// reads.
+/// A song's harmony: its key and its chords.
 #[derive(Debug)]
 pub(super) struct Harmony {
-    /// The pitch classes the lead sings, as [`melody_pcs`] gives them.
-    pub(super) melody_pcs: Vec<u8>,
     /// The drawn loop's chords, cycled to fill the song's.
     pub(super) spans: Vec<Span>,
     /// The key's tonic: the major tonic, or over a minor loop its relative
@@ -301,29 +279,10 @@ impl Harmony {
         }
         let home = if major { C } else { Am };
         Self {
-            melody_pcs: melody_pcs(key, major),
             spans,
             tonic_pc: home.root_pc(key),
             minor: !major,
         }
-    }
-
-    /// The span the loop's sixteenth `step` falls in.
-    pub(super) fn span_at(&self, step: usize) -> &Span {
-        let after = self.spans.partition_point(|span| span.steps.start <= step);
-        &self.spans[after - 1]
-    }
-
-    /// The chord the loop's sixteenth `step` sounds over.
-    pub(super) fn chord_at(&self, step: usize) -> &Chord {
-        &self.span_at(step).chord
-    }
-
-    /// The chords as the pad holds them, each through its span.
-    pub(super) fn held(&self, beat_s: f32) -> Vec<HeldChord> {
-        (self.spans.iter())
-            .map(|span| HeldChord::over(&span.steps, span.chord.notes(), beat_s))
-            .collect()
     }
 }
 
@@ -331,10 +290,16 @@ impl Harmony {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::super::tests::{BAND_SIGMAS, SWEEP, drawn, songs};
-    use super::super::{Drawn, SIXTEENTH_BEATS, chord_tones_in};
+    use super::super::Drawn;
+    use super::super::tests::{BAND_SIGMAS, SWEEP, drawn};
     use super::*;
     use crate::style::STYLES;
+
+    /// The major tonic of the key `harmony` is in, whichever its mode.
+    fn major_tonic(harmony: &Harmony) -> u8 {
+        let up = if harmony.minor { MINOR_THIRD } else { 0 };
+        (harmony.tonic_pc + up) % OCTAVE
+    }
 
     #[test]
     fn a_whole_number_of_every_loop_fills_the_song_loop() {
@@ -368,7 +333,7 @@ mod tests {
         };
         let (major, minor) = (written(&MAJOR_LOOPS), written(&MINOR_LOOPS));
         for (style, seed, Drawn { harmony, .. }) in drawn() {
-            let key = harmony.melody_pcs[0];
+            let key = major_tonic(&harmony);
             let table = if harmony.tonic_pc == key {
                 &major
             } else {
@@ -404,38 +369,12 @@ mod tests {
     #[test]
     fn every_chord_keeps_to_its_songs_key() {
         for (style, seed, Drawn { harmony, .. }) in drawn() {
-            // the pool starts on the major tonic
-            let key = C_MAJOR.map(|pc| (pc + harmony.melody_pcs[0]) % OCTAVE);
+            let key = C_MAJOR.map(|pc| (pc + major_tonic(&harmony)) % OCTAVE);
             for Span { chord, .. } in &harmony.spans {
                 assert!(
                     chord.pcs().iter().all(|pc| key.contains(pc)),
                     "{style:?} seed {seed}: {chord:?} leaves {key:?}"
                 );
-            }
-        }
-    }
-
-    /// The lead's pick among a chord's tones never finds none, on a strong beat
-    /// either: every chord sounds a tone of LOFI-BIBLE R9's pool, other than
-    /// its root, in the top octave of each style's lead register, the
-    /// narrowest window the lead picks from.
-    #[test]
-    fn every_chord_offers_the_lead_a_tone_over_its_root() {
-        for degree in Degree::ALL {
-            for key in 0..OCTAVE {
-                for (triad, major) in [(true, true), (true, false), (false, true), (false, false)] {
-                    let (chord, pool) = (degree.chord(key, triad), melody_pcs(key, major));
-                    for style in STYLES {
-                        let lead = &style.playing.lead;
-                        let lo = lead.lo.max(lead.hi.saturating_sub(OCTAVE));
-                        let tones = chord_tones_in(&chord, lo, lead.hi);
-                        assert!(
-                            (tones.iter().map(|n| n % OCTAVE))
-                                .any(|pc| pool.contains(&pc) && pc != chord.root_pc),
-                            "{style:?} key {key}: {chord:?} sounds none of {pool:?} but its root"
-                        );
-                    }
-                }
             }
         }
     }
@@ -446,7 +385,7 @@ mod tests {
     fn every_style_reaches_every_key() {
         for style in STYLES {
             let keys: BTreeSet<u8> = (0..SWEEP)
-                .map(|seed| Drawn::of(style, seed).harmony.melody_pcs[0])
+                .map(|seed| major_tonic(&Drawn::of(style, seed).harmony))
                 .collect();
             assert_eq!(keys.len(), usize::from(OCTAVE), "{style:?}");
         }
@@ -520,7 +459,7 @@ mod tests {
             let mut triads = Degree::ALL.map(|degree| (degree, 0, 0));
             for _ in 0..DRAWS {
                 let h = Harmony::draw(&mut rng, harmony);
-                let tonic = h.melody_pcs[0];
+                let tonic = major_tonic(&h);
                 let split = h.spans.len() > GEN_LOOP_BARS;
                 for (count, did) in counts.iter_mut().zip([h.tonic_pc == tonic, split]) {
                     count.2 += 1;
@@ -547,32 +486,6 @@ mod tests {
                     (f64::from(did) - n * p).abs() <= BAND_SIGMAS * sd,
                     "{style:?} {what}: {did} of {n} vs {p}"
                 );
-            }
-        }
-    }
-
-    /// The scorecard's batch picks its seeds by the score's tonic: a major
-    /// loop's is its pool's first, a minor loop's its relative minor's.
-    #[test]
-    fn a_score_carries_its_harmonys_tonic() {
-        for (seed, score, harmony) in songs() {
-            let major = harmony.melody_pcs.len() > PENTATONIC.len();
-            let home = if major { C } else { Am };
-            let tonic = home.root_pc(harmony.melody_pcs[0]);
-            assert_eq!(score.tonic_pc(), tonic, "seed {seed}");
-        }
-    }
-
-    /// The pad holds each chord through its span, from its first sixteenth.
-    #[test]
-    fn a_pad_holds_each_chord_through_its_span() {
-        for (_, score, harmony) in songs() {
-            assert_eq!(score.chords.len(), harmony.spans.len());
-            let step_s = score.beat_s() * SIXTEENTH_BEATS;
-            for (held, span) in score.chords.iter().zip(&harmony.spans) {
-                assert_eq!(held.at, span.steps.start as f32 * step_s);
-                assert_eq!(held.dur, span.steps.len() as f32 * step_s);
-                assert_eq!(held.notes, span.chord.notes());
             }
         }
     }

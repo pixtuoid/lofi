@@ -1,0 +1,196 @@
+key G minor
+tempo 66
+swing 8th 54.5
+lead vibe
+comp ep
+hats 24 61
+kick-late 10
+kit kick 142, snare 81 116, hat 128 128
+intro 0
+outro 8 fade
+bars 48
+
+pad 1: 0 Ebmaj7 Eb3 G3 Bb3 D4
+pad 2: 0 F7 Eb3 F3 A3 C4
+pad 3: 0 Gm7 D3 F3 Bb3 D4
+pad 4: 0 Gm7 D3 G3 Bb3 D4
+pad 5-24 = 1
+// The loop climbs by step; in the turn the chords go down one every two bars, till a dominant leads home.
+pad 25: 0 Cm7 Eb3 G3 Bb3 C4
+pad 26 = 25
+pad 27: 0 Bbmaj7 D3 F3 A3 D4
+pad 28 = 27
+pad 29: 0 Abmaj7 C3 Eb3 G3 C4
+pad 30 = 29
+pad 31: 0 Fm7 C3 Eb3 Ab3 C4
+pad 32: 0 Bb7 D3 F3 Ab3 Bb3
+
+pad 33: 0 Ebmaj7 Eb3 G3 Bb3
+pad 34-40 = 18
+pad 41: 0 Ebmaj7 Eb3 Bb3 D4 G4
+pad 42: 0 F7 Eb3 A3 C4 F4
+pad 43-48 = 35
+
+hat 1: 0 2 4 6 8 10 12 14
+hat 2-23 = 1
+// The kit goes a stroke at a time before it lets go, and leaves for the ending the same way.
+hat 24: 0 2 4 6 8 12
+// Only the beats are left, so that somebody keeps the time while the tune goes at half its speed.
+hat 25: 0 4 8 12
+hat 26-30 = 25
+// The beat is home before the tune is: the hat first, then the kick.
+hat 31-32 = 1
+
+hat 33-40 = 17
+snare 1: 4 12
+snare 2-23 = 1
+snare 24: 4
+snare 33-40 = 17
+kick 1: 0 2 6
+kick 2: 0
+kick 3-24 = 1
+kick 32: 0 8
+kick 33-40 = 17
+
+lead 5: 0+:6 C5 | 6-:1 Bb4 | 7-:1 D5 | 8+:5 D5 | 14:8 A4
+lead 7: 7-:1 A4 | 8+:3 A4 | 11-:1 Bb4 | 12:4 Bb4
+lead 8: 0:8 G4
+lead 9: 0+:6 Bb4 | 6-:1 A4 | 7-:1 C5 | 8+:5 C5 | 14:7 G4
+lead 10: 11-:1 G4 | 12+:4 A4
+lead 11: 3-:1 A4 | 4+:8 D5
+lead 12: 10:6 D5
+lead 13: 0+:6 G5 | 6-:1 F5 | 7-:1 D5 | 8:6 D5
+lead 14: 4+:6 Eb5 | 10-:2 D5 | 12:4 D5
+lead 15: 0+:4 A4 | 4-:9 G4
+lead 17 = 5
+lead 18: 8+:6 A4 | 14-:1 G4 | 15-:1 Bb4
+lead 19: 0+:5 Bb4 | 6-:8 F4
+lead 21: 4+:6 F5 | 10-:2 D5 | 12:5 C5
+lead 22: 2+:4 D5 | 6-:2 C5 | 8:5 C5 | 14-:4 A4
+lead 23: 2:10 G4
+// The turn is the figure's own three notes said backwards, at half its speed, from a note above them.
+// The first time it ends a step up, just under where it began.
+lead 25: 0:12 Eb5 | 12-:4 D5
+lead 26: 0-:4 Bb4 | 4:11 C5
+lead 27: 0-:4 C5 | 4:11 D5
+// The same again over another chord, and now it steps down, to a note the song's key hasn't got.
+lead 29: 0:12 Eb5 | 12-:4 D5
+lead 30: 0-:4 Bb4 | 4:11 C5
+lead 31: 0-:6 Bb4 | 6:10 Ab4
+// Home. Where the figure used to fall it now rises, to the turn's first note, and the turn's tune
+// comes after it.
+lead 33: 0:6 C5 | 6-:1 Bb4 | 7-:1 D5 | 8+:5 D5 | 14:10 Eb5
+lead 34: 10:5 D5
+lead 35: 0-:4 Bb4 | 4:6 C5 | 10+:10 D5
+// Once more, and it rises a step further, to the top of the home, and from there walks down, and rests
+// above the key's own note: that one is the ending's to say.
+lead 37: 0+:6 C5 | 6-:1 Bb4 | 7-:1 D5 | 8:6 D5 | 14:8 F5
+lead 38: 8:4 D5 | 12-:4 C5
+lead 39: 0+:5 Bb4 | 7-:1 A4 | 8:10 Bb4
+// It neither falls nor rises any more.
+lead 41: 0:6 C5 | 6-:1 Bb4 | 7-:1 D5 | 8:9 D5
+
+lead 43: 4-:2 A4 | 6:8 A4
+lead 44: 2-:2 G4 | 4:12 G4
+
+comp 1: 0:5 Eb3 | 3:6 Bb3 | 6+:5 D4 | 9:4 G4 | 11-:4 D4 | 14-:2 Bb3
+comp 2: 0:5 F3 | 3:6 C4 | 6+:4 Eb4 | 10:2 C4 | 11-:3 A3 | 14-:2 C4
+comp 3: 0:5 G3 | 3:5 D4 | 6+:3 F4 | 9:2 D4 | 11:4 D4 | 14-:2 Bb3
+comp 4: 0:5 G3 | 2:5 Bb3 | 6:4 D4 | 11-:2 C4 | 14+:2 C4
+comp 5: 2:4 Bb3 | 5:5 G4 | 10-:4 Bb3 | 13-:3 D4
+// Where the lead ends a phrase the comp often takes its last note an octave down, and hands back
+// the note the next one starts on.
+comp 6: 0:5 F3 | 3:3 A3 | 5:3 C4 | 7+:4 Eb4 | 10-:2 C4 | 11-:2 A3 | 14:2 A3
+comp 7: 0:5 G3 | 3:4 Bb3 | 5:5 D4 | 10-:4 F4 | 14-:2 D4
+comp 8: 3:4 D4 | 6:4 Bb3 | 9:2 G3 | 11-:2 Bb3 | 14+:2 Bb3
+comp 9: 2:4 G3 | 5:5 Bb3 F4 | 10-:4 D4 | 13-:3 Bb3
+comp 10: 0:5 F3 | 3:4 C4 | 6+:4 G4 | 9:4 Eb4 | 14-:2 A3
+comp 11: 0:5 G3 | 6:4 F4 | 9:4 D4 | 14-:2 Bb3
+comp 12: 0:5 G3 | 2:4 Bb3 | 5:4 D4 | 7+:5 F4 | 13-:3 D4
+comp 13: 0:9 Eb3 Bb3 G4 | 3-:6 D4 | 10-:4 D4 | 13-:3 Bb3
+comp 14: 0:5 F3 | 2:4 C4 | 6:4 G4 | 9-:4 A3 | 14-:2 C4
+comp 15: 0:5 G3 | 3:5 Bb3 | 7:4 D4 | 9:4 Bb3 | 14-:2 D4
+comp 16: 0:5 G3 | 3:4 D4 | 6+:4 F4 | 9:3 D4 | 11:3 Bb3 | 14:2 C4
+comp 17: 2:4 Bb3 | 5:5 D4 G4 | 10-:4 G3 | 13-:3 D4
+comp 18: 0:5 F3 | 2:4 C4 | 5:4 Eb4 | 11-:4 A3
+comp 19: 3:4 D4 | 9:3 G3 | 11:4 D4 | 14-:2 Bb3
+comp 20: 0:5 G3 | 2:4 Bb3 | 5:4 D4 | 7:4 Bb3 | 11-:2 F4 | 14+:2 F4
+comp 21: 0:5 Eb3 | 2:5 Bb3 | 7:4 G4 | 14-:2 D4
+comp 22: 0:5 F3 | 3:3 A3 | 10:3 Eb4 | 11-:4 C4
+comp 23: 0:5 G3 | 5:4 Bb3 | 7:4 D4 | 11:4 Bb3 | 14-:2 D4
+// Its last note hangs into the turn, so that the hands don't stop when the snare does.
+comp 24: 0:5 G3 | 3:5 D4 | 6:4 F4 | 10:8 G4
+// The wave slowed down, and mostly falling where it used to climb.
+comp 25: 2-:8 Eb4 | 6-:8 C4 | 12-:6 G3
+comp 26: 2-:8 Eb4 | 8:8 Bb3 | 12-:4 G3
+comp 27: 0:9 F4 | 6-:8 D4 | 12-:4 A3
+// The lead's last step again, an octave down, while the lead is quiet.
+comp 28: 0:14 F3 | 4:4 C4 | 8:8 D4
+
+comp 29: 0:9 G4 | 6-:8 C4 | 10-:6 Eb4
+comp 30: 2-:8 G3 | 8:8 Eb4 | 12-:4 C4
+// The old gait comes back with the beat, and hands the lead its first note.
+comp 31: 0:6 F3 | 3-:5 C4 | 8-:6 Eb4 | 12-:4 C4
+comp 32: 0:5 F3 | 3:4 Ab3 | 6:5 D4 | 9:4 F4 | 14-:2 C4
+comp 33: 3:4 Bb3 | 5:4 G4 | 10-:3 G3 | 12-:4 Bb3
+comp 34: 0:5 F3 | 3:4 A3 | 5:4 C4 | 7:3 G4 | 12-:3 C4
+comp 35: 2:4 D4 | 5:4 F4 | 9:3 D4 | 11:4 Bb3 | 14-:2 D4
+comp 36: 0:5 G3 | 3:4 Bb3 | 5:4 D4 | 7+:4 F4 | 11-:2 C4 | 14:2 C4
+comp 37 = 17
+comp 38: 0:5 F3 | 2:4 A3 | 5:4 Eb4 | 11-:4 C4
+// No whole chord here, or it would be taken for the last one.
+comp 39: 2:4 D4 | 5:4 F4 | 9:4 Bb3 | 12-:4 D4
+// The band thins as before the turn, and the comp leaves the chord open.
+comp 40: 3:5 D4 | 7:6 F4 | 14:2 C4
+
+comp 41: 0-:11 Eb3 | 2:6 Bb3 | 5:6 G4 | 10-:5 Bb3
+comp 42: 0:12 F2 | 3:5 C4 | 7:4 Eb4 | 11-:2 A3 | 14:2 A3
+comp 43: 0:12 G2 | 3:5 Bb3 | 9:6 D4
+comp 44: 0-:12 G2 | 7:5 Bb3 | 10-:6 D4
+comp 45: 0:13 Eb3 | 3:6 Bb3 | 6:6 D4 | 11-:5 G3
+comp 46: 0:11 F2 | 3:6 C4 | 7-:4 A3 | 11-:2 G3 | 14-:2 G3
+comp 47: 0:28 G2 D3 G3 Bb3
+
+bass 1: 0:6 Eb2 | 6:9 Eb2
+bass 2: 0:11 F1 | 12:4 A1
+bass 3: 0:14 G1
+bass 4: 0:9 G1 | 10:6 D2
+bass 5: 0:16 Eb2
+bass 6: 0:10 F1 | 12:4 A1
+bass 7: 0:15 G1
+bass 8: 0:10 G1 | 12:4 D2
+bass 9: 0:16 Eb2
+bass 10: 0:9 F1 | 10:6 C2
+bass 11: 0:15 G1
+bass 12: 0:7 G1 | 8:4 Bb1 | 12:4 D2
+bass 13: 0:14 Eb2
+bass 14: 0:11 F2 | 12:4 C2
+bass 15: 0:14 G1
+bass 16: 0:16 G1
+bass 17: 0:16 Eb2
+bass 18: 0:14 F1
+bass 19: 0:14 G1
+bass 20: 0:10 G1 | 12:2 D2 | 14:2 D2
+bass 21: 0:14 Eb2
+bass 22: 0:11 F1 | 12:4 A1
+bass 23: 0:14 G1
+bass 24: 0:10 G1 | 12:4 D2
+// Long and low, down with the chords; the step that so often led into the loop leads home.
+bass 25: 0:16 C2
+bass 26: 0:14 C2
+bass 27: 0:16 Bb1
+bass 28: 0:14 F1
+bass 29: 0:16 Ab1
+bass 30: 0:12 Ab1 | 12:4 G1
+bass 31: 0:16 F1
+bass 32: 0:11 Bb1 | 12:4 D2
+
+bass 33: 0:16 Eb2
+bass 34: 0:14 F1
+bass 35: 0:14 G1
+bass 36: 0:10 G1 | 12:4 D2
+bass 37: 0:16 Eb2
+bass 38: 0:14 F1
+bass 39: 0:14 G1
+// The step into the loop once more, so that the band goes out on its way somewhere.
+bass 40: 0:10 G1 | 12-:4 D2

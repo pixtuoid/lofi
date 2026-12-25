@@ -265,7 +265,6 @@ impl WrittenSong {
 
 #[cfg(test)]
 mod tests {
-    use super::super::drums::kicks_by_step;
     use super::super::song::tests::{SONG, read, with_bars};
     use super::super::{assert_golden, held_until_restruck};
     use super::*;
@@ -416,8 +415,14 @@ mod tests {
         for seed in SEEDS {
             let score = song.strike(seed);
             let sixteenth = score.beat_s() * SIXTEENTH_BEATS;
-            let kicks = kicks_by_step(&score.drums, score.beat_s());
-            let ons = [kicks[&32], 35.0 * sixteenth, 40.0 * sixteenth, kicks[&55]];
+            let kick = |step| {
+                let written = song
+                    .hits
+                    .iter()
+                    .position(|&hit| hit == (step, DrumKind::Kick));
+                score.drums[written.expect("a kick is written there")].at
+            };
+            let ons = [kick(32), 35.0 * sixteenth, 40.0 * sixteenth, kick(55)];
             for (note, on) in score.bass.iter().zip(ons) {
                 assert!(lags(note.at, on, song.style.playing.bass_lag), "{note:?}");
             }
@@ -461,7 +466,7 @@ mod tests {
     #[test]
     fn the_drums_strike_what_is_written_and_nothing_else() {
         for seed in SEEDS {
-            let (song, score, _) = played(seed);
+            let (song, score, sixteenth) = played(seed);
             let kinds = |kind| {
                 score
                     .drums
@@ -474,12 +479,12 @@ mod tests {
             assert_eq!(kinds(DrumKind::OpenHat), 1);
             assert_eq!(kinds(DrumKind::Snare), 8 * 2);
             assert_eq!(kinds(DrumKind::Kick), 4 * (2 + 3));
-            let steps: Vec<usize> = (song.hits.iter())
-                .filter(|(_, kind)| *kind == DrumKind::Kick)
-                .map(|&(step, _)| step)
-                .collect();
-            let struck = kicks_by_step(&score.drums, score.beat_s());
-            assert_eq!(struck.into_keys().collect::<Vec<_>>(), steps);
+            assert_eq!(score.drums.len(), song.hits.len());
+            for (&(step, kind), hit) in song.hits.iter().zip(&score.drums) {
+                assert_eq!(hit.kind, kind);
+                let off = hit.at - step as f32 * sixteenth;
+                assert!(off.abs() < sixteenth, "{kind:?} on {step}: {off} s off");
+            }
         }
     }
 

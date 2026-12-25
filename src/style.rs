@@ -6,9 +6,8 @@
 use std::fmt;
 
 use crate::compose::{
-    BassChances, CompPart, Composer, Degree, DrumPart, Edge, FormStyle, GrooveChances,
-    HarmonyStyle, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry, LeadStyle,
-    PHRASE_BARS, Playing, Spread, Writing,
+    CompPart, Degree, DrumPart, Edge, FormStyle, GrooveChances, HarmonyStyle, HatFigure,
+    Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, Playing, Spread, Writing,
 };
 use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
@@ -22,19 +21,11 @@ pub(crate) struct Style {
     /// prints this in place of every knob, and the judge reads a take's
     /// corpus from it.
     pub(crate) name: &'static str,
-    pub(crate) songs: Songs,
+    /// The songs written for it, a file each.
+    pub(crate) songs: &'static [SongFile],
     pub(crate) playing: Playing,
     pub(crate) writing: Writing,
     pub(crate) sound: Sound,
-}
-
-/// Where a style's songs come from, one or the other, so that no song is mixed
-/// from both.
-pub(crate) enum Songs {
-    /// Files, each a whole song.
-    Written(&'static [SongFile]),
-    /// A seed, by these chances.
-    Composed(Composer),
 }
 
 impl PartialEq for Style {
@@ -86,9 +77,17 @@ const HIPHOP_COMP: Spread = Spread {
     span: 0.30,
 };
 
+/// The nylon-string guitar's part, the same in every style whose writers may pick
+/// it.
+const NYLON: CompPart = CompPart {
+    instrument: Instrument::Nylon,
+    velocity: HIPHOP_COMP,
+    dur: None,
+};
+
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
-    songs: Songs::Written(songs::HIPHOP),
+    songs: songs::HIPHOP,
     playing: Playing {
         lead: LeadStyle {
             // F4 to D6 (opinion, the song writers')
@@ -134,11 +133,7 @@ pub(crate) static HIPHOP: Style = Style {
                 32,
             ),
         ],
-        written_comp: &[CompPart {
-            instrument: Instrument::Nylon,
-            velocity: HIPHOP_COMP,
-            dur: None,
-        }],
+        written_comp: &[NYLON],
         drums: DrumPart {
             kick_swings: true,
             downbeat_gain: 0.82,
@@ -262,26 +257,13 @@ pub(crate) static HIPHOP: Style = Style {
 
 pub(crate) static SLEEP: Style = Style {
     name: "sleep",
-    songs: Songs::Composed(Composer {
-        lead: LeadChances {
-            rest_p: 0.25,
-            // under LOFI-BIBLE R10, the sleepy register, but over the comp's
-            // single tones, so the lead stays the top line
-            note_p: 0.35,
-        },
-        comp_p: 0.15,
-        bass: BassChances {
-            on_kick_p: Spread::between(0.0, 0.8),
-            off_kick_p: Spread::between(0.0, 0.1),
-            tone_p: 0.2,
-        },
-    }),
+    songs: songs::SLEEP,
     playing: Playing {
         lead: LeadStyle {
-            // the span of the style's frozen take's lead, which LOFI-BIBLE R7's
-            // judging held
+            // C4 to D6: half of its playlist's tracks a transcriber reads reach a
+            // note from A#5 to D#6
             lo: 60,
-            hi: 79,
+            hi: 86,
             velocity: Spread {
                 base: 0.25,
                 span: 0.12,
@@ -300,7 +282,7 @@ pub(crate) static SLEEP: Style = Style {
             },
             1,
         )],
-        written_comp: &[],
+        written_comp: &[NYLON],
         drums: DrumPart {
             kick_swings: false,
             // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
@@ -318,7 +300,7 @@ pub(crate) static SLEEP: Style = Style {
             // share (LOFI-BIBLE R1)
             triad_p: |_| 0.0,
         },
-        bpm: Spread::between(73.0, 77.0),
+        bpm: Spread::between(56.0, 76.0),
         drums: GrooveChances {
             half_time_p: 0.15,
             kick_p: [

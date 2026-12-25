@@ -1,0 +1,221 @@
+key B major
+tempo 74
+swing 8th 55
+lead vibe
+comp ep
+hats 71 68
+kick-late 2
+kit kick 141, snare 71 83, hat 144 99
+intro 4 fade
+outro 4
+bars 48
+
+pad 1: 0 Bmaj7 D#3 F#3 A#3 D#4
+pad 2: 0 D#m7 D#3 F#3 A#3 C#4
+pad 3: 0 Emaj7 E3 G#3 B3
+pad 4: 0 F#7 E3 F#3 A#3 C#4
+pad 5 = 1
+pad 6: 0 C#m7 E3 G#3 B3 C#4
+pad 7 = 3
+pad 8: 0 Bmaj7 D#3 F#3 B3 D#4
+pad 9-20 = 1
+pad 21: 0 Bmaj7 F#3 B3 D#4 F#4
+pad 22: 0 C#m7 G#3 C#4 E4 G#4
+pad 23: 0 Emaj7 G#3 B3 D#4 G#4
+pad 24: 0 Bmaj7 F#3 A#3 D#4 F#4
+// it comes down to leave the comp the room above it, and has each chord's own root or its third at the
+// bottom while the bass is away; one chord is from outside the key
+pad 25: 0 G#m7 D#3 G#3 B3
+pad 26: 0 Emaj7 E3 G#3 B3
+pad 27: 0 C#m7 E3 G#3 C#4
+pad 28: 0 D#m7 D#3 F#3 A#3 C#4
+pad 29: 0 G#m7 F#3 G#3 B3
+pad 30: 0 Amaj7 E3 A3 C#4
+pad 31: 0 C#m7 E3 G#3 B3
+pad 32: 0 F#7 E3 A#3 C#4
+// the third of the chord before goes up to the root, so that it is home
+pad 33 = 8
+
+pad 34 = 2
+pad 35: 0 Emaj7 E3 G#3 B3 D#4
+pad 36 = 4
+pad 37-46 = 5
+pad 47: 0 Emaj7 E3 G#3 B3
+pad 48: 0 Bmaj7 D#3 F#3 B3 D#4
+
+hat 5: 0 2 4 6 8 10 12 14
+hat 6-23 = 5
+hat 24: 0 2 4 6 8 12
+// kick and snare leave for the turn, and the hat, on the beats alone, is what keeps the time there
+hat 25: 0 4 8 12
+hat 26-31 = 25
+// its eighths come back before the tune does
+hat 32: 0 4 8 10 12 14
+hat 33-43 = 5
+// for the ending they leave one after the other: the snare, then the kick, and the hat last
+hat 44: 0 2 4 6 8 10 12
+
+snare 5: 4 12
+snare 6-23 = 5
+snare 24: 4
+snare 32: 4 12
+snare 33-43 = 32
+snare 44: 4
+kick 5: 0 10
+kick 6-23 = 5
+kick 24: 0
+// back one at a time on the way home, the kick a bar before the snare
+kick 31: 0
+kick 32-43 = 5
+kick 44: 0 10
+
+// one dip of three notes, a third and a step, tossed up a sixth; the same dip again, tossed less.
+// Its last note hangs over F#7 and is home over Bmaj7.
+lead 2: 12:2 D#5 | 14-:1 B4 | 15:1 A#4
+lead 3: 0+:3 F#5 | 3:3 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12+:10 D#5
+lead 6 = 2
+lead 7: 0+:3 F#5 | 3:3 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12+:8 D#5
+lead 8: 4:10 B4
+lead 10 = 2
+lead 11: 0+:3 F#5 | 3:3 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12+:5 D#5
+// the dip alone, not tossed
+lead 12: 2+:3 D#5 | 5-:1 B4 | 6:8 A#4
+// a step higher, held at its top, then down the figure's own fall to the root
+lead 14: 12:2 E5 | 14-:1 C#5 | 15:1 B4
+lead 15: 0+:3 G#5 | 3:7 A#5 | 10-:2 F#5 | 12:4 E5
+lead 16: 0+:6 D#5 | 6:9 B4
+// the dip slow, then the figure at its highest
+lead 21: 8:6 A#5 | 14-:2 F#5
+lead 22: 0:9 E5 | 12:2 A#5 | 14-:1 F#5 | 15:1 E5
+lead 23: 0:3 C#6 | 3:3 B5 | 6:2 A#5 | 8:3 F#5 | 11:1 E5 | 12:7 C#6
+// its last note hangs on into the turn, and the comp climbs to the same one, an octave under it
+lead 24: 4-:3 C#6 | 7-:1 B5 | 8:12 F#5
+// home: tossed up to the note the comp is holding, an octave over it. It is over the key's own chord for
+// the first time, and stays up longer before it falls
+lead 32 = 2
+lead 33: 0+:5 F#5 | 5-:1 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12:7 D#5
+// half way up, by another door, a note gone from its fall
+lead 36: 12:2 F#5 | 14-:1 D#5 | 15:1 C#5
+lead 37: 0+:3 A#5 | 3:5 G#5 | 8:3 D#5 | 11-:1 C#5 | 12+:6 F#5
+// from its highest once more, and this time not tossed again: it comes all the way down to the root
+lead 38: 12:2 A#5 | 14-:1 F#5 | 15:1 E5
+lead 39: 0:3 C#6 | 3:3 B5 | 6:2 A#5 | 8:3 F#5 | 11-:1 E5 | 12:4 D#5
+lead 40: 0:10 B4
+// as it was, its last note let down a step
+lead 42 = 2
+lead 43: 0+:3 F#5 | 3:3 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12+:5 D#5
+lead 44: 2:4 D#5 | 6-:7 C#5
+// and the second dip stops half way, on the root
+lead 46 = 2
+lead 47: 0+:3 F#5 | 3:3 E5 | 6-:9 D#5
+lead 48: 0-:14 B4
+
+// the dip is here before the tune is
+comp 1: 0:12 B2 | 2-:6 F#3 | 5:3 A#3 | 8+:3 D#4 | 11-:1 B3 | 12:4 A#3
+
+comp 2: 0:12 D#3 | 2-:5 A#3 | 7-:1 C#4 | 8+:2 F#4 | 10:4 C#4
+comp 3: 0:12 E2 | 2-:8 B2 | 6:2 G#3 | 8+:6 B3 | 9-:5 D#4 | 14:2 G#3
+comp 4: 0:12 F#2 | 2-:10 C#3 | 5:7 A#3 | 8+:2 E4 | 10:4 C#4 | 14:2 A#3
+
+comp 5: 0:6 F#3 A#3 D#4 | 6:2 A#3 | 8+:2 D#4 | 10+:4 F#4 | 14:2 D#4
+comp 6: 0:6 G#3 | 2-:4 B3 | 7-:1 D#4 | 8+:2 E4 | 10:4 B3 | 14:2 G#3
+comp 7: 0:6 G#3 | 2-:4 B3 | 6:2 D#4 | 8+:6 F#4 | 9-:5 D#4 | 14:2 B3
+comp 8: 0:8 F#3 | 4:4 B3 | 5-:3 D#4 | 8+:4 F#4 | 10:4 D#4 | 14:2 B3
+comp 9: 0:6 F#3 | 2-:5 A#3 | 8+:3 D#4 | 11-:1 B3 | 12:2 A#3 | 14:2 C#4
+comp 10: 0:6 F#3 | 1-:5 A#3 | 6+:4 C#4 | 10+:2 F#4 | 12:3 C#4 | 15-:1 A#3
+comp 11: 0:4 G#3 | 4:2 B3 | 6:3 D#4 | 9+:3 F#4 | 10:4 D#4 | 14:2 B3
+comp 12: 0:6 F#3 | 6:2 A#3 | 8+:6 C#4 | 9-:5 E4 | 14:2 A#3
+comp 13: 2:6 F#3 | 4:4 A#3 | 5-:3 D#4 | 8+:2 F#4 | 10:4 D#4
+comp 14: 0:4 G#3 | 4:2 B3 | 6+:2 E4 | 8+:6 G#4 | 9-:5 E4 | 14:2 G#3
+comp 15: 0:6 G#3 | 2-:4 B3 | 6:2 E4 | 8+:6 F#4 | 9-:5 B3 | 14:2 G#3
+comp 16: 0:8 F#3 | 4:4 B3 | 5-:3 D#4 | 8+:4 F#4 | 10:4 D#4 | 14:2 B3
+comp 17: 0:6 F#3 | 2-:5 A#3 | 7-:1 C#4 | 8+:2 D#4 | 10+:5 F#4
+// the comp has the figure to itself
+comp 18: 0:8 F#3 | 4:5 A#3 | 5-:4 C#4 | 12:2 D#4 | 14:1 B3 | 15-:1 A#3
+comp 19: 0+:3 G#3 F#4 | 3+:3 E4 | 6:2 D#4 | 8:3 G#3 B3 | 11-:1 A#3 | 12+:8 D#4
+comp 20: 0-:10 F#3 | 4+:3 D#4 | 7-:1 B3 | 8:8 A#3 | 10-:6 E4
+
+comp 21: 0:8 F#3 | 4:6 B3 | 5-:5 D#4 | 10+:4 F#4 | 14:2 D#4
+comp 22: 0:6 G#3 | 6:2 C#4 | 8+:6 E4 | 9-:5 C#4 | 14:2 G#3
+comp 23: 2-:4 B3 | 6:2 G#3 | 8:5 B3 | 9-:4 D#4 | 13+:3 F#4
+// it leaves off early: a breath before it sings
+comp 24: 0:10 F#3 | 6:3 A#3 | 9:4 D#4
+// the turn: the feather is down, and walks. The comp stops accompanying and sings, one note at a time in an
+// emptied room, and what it sings is the dip turned over: a step and then a third, upward and slow
+comp 25: 0+:4 C#4 | 4+:4 D#4 | 8+:8 F#4
+comp 26: 0+:6 G#4 | 6:2 F#4 | 8+:8 D#4
+comp 27: 0+:6 E4 | 6:4 D#4 | 10+:6 C#4
+comp 28: 0:13 D#4
+// said again: the same climb, but the chord it reaches is the one from outside
+comp 29: 0+:4 C#4 | 4+:4 D#4 | 8+:8 F#4
+comp 30: 0+:6 G#4 | 6:2 F#4 | 8+:8 E4
+// and it goes on up instead of down, to its top, and settles on a note that it keeps until home is under it
+comp 31: 0:6 E4 | 6:2 F#4 | 8+:8 G#4
+comp 32: 0+:4 A#4 | 4-:2 G#4 | 6:18 F#4 | 8--:7 C#4
+
+comp 33: 2-:6 F#3 | 4:4 B3 | 6-:2 D#4 | 8+:2 F#4 | 10:4 D#4 | 14:2 B3
+// what the turn found stays: its climb answers the figure, with the old rocking under it
+comp 34: 0:4 C#4 | 2-:6 F#3 | 4+:4 D#4 | 8+:6 F#4 | 10-:4 A#3 | 14-:2 C#4
+comp 35: 0:6 G#4 | 2-:5 B3 | 7-:1 D#4 | 8+:2 F#4 | 10:4 D#4
+
+comp 36: 0:6 A#3 | 1-:5 C#4 | 6+:4 E4 | 10+:3 G#4 | 13:3 E4
+// it leans less here than it used to, or it stands over the tune
+comp 37: 2:6 F#3 | 4:4 A#3 | 5-:3 D#4 | 8:2 F#4 | 10:4 D#4 | 14:2 A#3
+comp 38: 0:6 G#3 | 2-:4 B3 | 6:2 E4 | 9:3 G#3 | 10+:4 E4 | 14:2 B3
+comp 39: 0:6 G#3 | 1-:5 B3 | 6:2 D#4 | 9:3 B3 | 12:2 D#4 | 14:2 B3
+comp 40: 2:6 F#3 | 4:4 B3 | 5-:3 D#4 | 8+:2 F#4 | 10:4 D#4
+// the climb once more, late and quicker, and all of it over the key's own chord
+comp 41: 0:8 F#3 | 2-:2 C#4 | 4:4 D#4 | 8+:6 F#4 | 10-:4 A#3 | 14-:2 C#4
+
+comp 42 = 10
+comp 43: 0:6 G#3 | 2-:4 B3 | 6:2 D#4 | 8:6 F#4 | 9-:5 D#4 | 14:2 B3
+comp 44: 0:4 A#3 | 4:2 C#4 | 6+:2 E4 | 8+:6 G#4 | 9-:5 E4 | 14:2 C#4
+comp 45: 0:12 F#3 | 4-:8 A#3 | 6:4 D#4 | 10:6 F#4
+comp 46: 0-:10 G#3 B3 | 6:6 E4
+comp 47: 0-:14 G#3 B3 | 6-:8 F#4
+comp 48: 2--:14 F#3 D#4
+
+bass 5: 0:9 B1 | 10:5 F#1
+bass 6: 0:14 C#2
+bass 7: 0:9 E2 | 10:5 B1
+bass 8: 0:14 B1
+bass 9: 0:9 B1 | 10:4 F#1 | 14-:2 C#2
+bass 10: 0:14 D#2
+bass 11: 0:14 E2
+bass 12: 0:9 F#1 | 10:5 C#2
+bass 13: 0:9 B1 | 10:5 F#1
+bass 14: 0:9 C#2 | 10:5 G#1
+bass 15: 0:14 E1
+bass 16: 0:9 B1 | 10:4 F#1
+bass 17: 0:13 B1 | 14-:2 C#2
+bass 18: 0:9 D#2 | 10:5 A#1
+bass 19: 0:14 E2
+bass 20: 0:16 F#1
+bass 21-23 = 5
+// down by step into the turn, one long root there, and then it is gone until the comp's tune rests on its
+// long note: it comes back softly under that
+bass 24: 0:9 B1 | 12-:4 A#1
+bass 25: 0-:14 G#1
+bass 28: 0-:12 D#2 | 12-:4 A#1
+// two even steps to a bar, and a long note where it waits for home
+bass 29: 0:7 G#1 | 8-:7 B1
+bass 30: 0:7 A1 | 8-:7 E2
+bass 31: 0:7 C#2 | 8-:7 G#1
+bass 32: 0:14 F#1
+
+bass 33: 0:13 B1 | 14-:2 C#2
+bass 34: 0:14 D#2
+bass 35: 0:12 E1 | 14-:2 G#1
+bass 36: 0:9 F#1 | 10:5 C#2
+bass 37: 0:14 B1
+bass 38: 0:9 C#2 | 10:5 G#1
+bass 39: 0:14 E1
+bass 40: 0:9 B1 | 10:4 F#1
+bass 41: 0:13 B1 | 14-:2 C#2
+bass 42: 0:14 D#2
+bass 43: 0:14 E2
+bass 44: 0:9 F#1 | 10:6 C#2
+bass 45: 0:14 B1
+bass 46: 0:14 C#2
+bass 47: 0:16 E1
+bass 48: 0:14 B1

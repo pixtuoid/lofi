@@ -3,7 +3,6 @@
 //! change it.
 
 use std::collections::VecDeque;
-use std::ops::Range;
 
 mod loudness;
 
@@ -51,9 +50,8 @@ pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Faul
 }
 
 /// The song `seed` draws in the style `controls` play, as its writer is given
-/// it: a file [`read_song`] reads, its notes yet to be written. It is the first
-/// of `seed`'s run where the style's songs are composed, and in the key it is
-/// drawn in, or moved whole onto `tonic`.
+/// it: a file [`read_song`] reads, its notes yet to be written. It is in the key
+/// it is drawn in, or moved whole onto `tonic`.
 pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> String {
     crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
 }
@@ -192,19 +190,17 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
 /// How far each wet lane's plate return at unity reads under the lane on the
 /// fold, in LU, which the plate's sends are set from: the mean of the styles'
 /// medians, so neither's count of songs outweighs the other's. A style's is
-/// over every song written for it, or over the first of each of `PLATE_SEEDS`'
-/// runs. They are read in the empty room, where a form rests none of them and
-/// no kick dips one, and a song whose notes leave a lane silent reads nothing of
-/// it.
+/// over every song written for it. They are read in the empty room, where a form
+/// rests none of them and no kick dips one, and a song whose notes leave a lane
+/// silent reads nothing of it.
 pub fn returns_under() -> Vec<(Lane, f64)> {
     let styles = STYLES.map(|(_, daylight)| {
         let controls = Controls::default()
             .with_daylight(daylight)
             .with_intensity(TIER_INTENSITIES[0]);
-        let runs: Vec<Run> = match written_songs(controls) {
-            Some(songs) => songs.into_iter().map(|(_, run)| run).collect(),
-            None => PLATE_SEEDS.map(Run::from).collect(),
-        };
+        let runs: Vec<Run> = (written_songs(controls).into_iter())
+            .map(|(_, run)| run)
+            .collect();
         let read = |run: &Run| {
             // over the song's second phrase, the first its own tails ring into
             let score = song_score(run.clone(), 0, controls);
@@ -258,10 +254,6 @@ pub fn median(mut values: Vec<f64>) -> f64 {
 /// target.
 pub const TARGET_LUFS: f64 = -16.0;
 
-/// The seeds the plate's sends are measured over in a style whose songs are
-/// composed, each seed's first song.
-const PLATE_SEEDS: Range<u64> = 0..6;
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -272,25 +264,6 @@ mod tests {
     use crate::dsp::bandpass;
     use crate::stream::plate;
     use crate::synth::AUDIBLE_STEP_DB;
-
-    /// A writer hears the song they write to by its seed.
-    #[test]
-    fn a_composed_styles_draft_is_the_first_song_of_its_seeds_run() {
-        let controls = Controls::default().with_daylight(0.0);
-        for seed in 0..8 {
-            let song = read_song(&draft(seed, controls, None), controls).expect("a draft reads");
-            let (score, form) = (song_score(seed, 0, controls), song_form(seed, 0, controls));
-            let drafted = song.strike(0);
-            assert_eq!(drafted.bpm, score.bpm, "{seed}");
-            assert_eq!(drafted.tonic_pc, score.tonic_pc, "{seed}");
-            let on = |score: &Score| {
-                let comps = score.comps.each_ref().map(|comp| comp.instrument);
-                (score.lead_instrument, comps)
-            };
-            assert_eq!(on(&drafted), on(&score), "{seed}");
-            assert_eq!(song.bars(), form.bars(), "{seed}");
-        }
-    }
 
     #[test]
     fn the_tools_name_every_style() {
