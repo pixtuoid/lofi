@@ -89,7 +89,6 @@ lead 32: 0:7 B4 | 8-:7 Ab4
 // outro
 lead 33: 0:9 F5 | 10-:2 Db5 | 12-:10 Gb4
 lead 35: 8-:4 Bb4 | 12:4 Eb5
-
 lead 36: 0-:5 B4 | 6-:5 Gb4
 lead 37: 0:9 F5 | 10-:14 Eb5
 

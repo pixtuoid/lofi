@@ -25,11 +25,9 @@ pad 15 = 11
 pad 16 = 1
 // B section
 pad 17: 0 Gm7 D3 F3 Bb3 D4
-
 pad 18: 0 Dm7 C3 F3 A3
 pad 19: 0 Ebmaj7 Eb3 G3 Bb3
 pad 20 = 18
-
 pad 21 = 17
 pad 22: 0 Dm7 D3 F3 A3 C4
 pad 23: 0 Cm7 Eb3 G3 Bb3 C4
