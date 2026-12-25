@@ -13,21 +13,26 @@ use super::{
 };
 use crate::dsp::NoiseStream;
 
-/// How a style's drums are struck, its hats in their song's swing.
+/// How a style's drums are struck, its hats and its shaker in their song's swing.
 #[derive(Clone, Copy)]
 pub(crate) struct DrumStyle {
     pub(crate) kick_swing: PartSwing,
+    /// The snare's swing and the clap's.
     pub(crate) snare_swing: PartSwing,
     /// The gain of a kick on the downbeat, and of any other: the accent is
     /// opinion, where a track's kicks all keep one level.
     pub(crate) downbeat_gain: f32,
     pub(crate) kick_gain: f32,
-    /// The snare's gain, which its hats' follow ([`Touch::hats_over_snare`]).
+    /// The snare's gain and the clap's, which the hats'
+    /// ([`Touch::hats_over_snare`]) and the shaker's follow.
     pub(crate) snare_gain: f32,
     /// The hats' gain over the snare's, one for the beats' and one for the
     /// off-eighths' kept through a song: a seed draws each, and the desk holds a
     /// written song's to it.
     pub(crate) hats_over_snare: Spread,
+    /// The shaker's gain over the snare's on each 16th of a beat: the loud and
+    /// the soft of a hand that goes to and fro.
+    pub(crate) shaker_over_snare: [f32; STEPS_PER_BEAT],
     /// The gain of a written stroke marked `--`, and of one marked `++`, over the
     /// same stroke with no mark.
     pub(crate) mark_gains: [f32; 2],
@@ -37,7 +42,8 @@ pub(crate) struct DrumStyle {
 /// How far a style's drums stray from the grid and from one level.
 #[derive(Clone, Copy)]
 pub(crate) struct Looseness {
-    /// How far each hit lands from its slot, in seconds, none earlier than
+    /// How far each hit lands from its slot, in seconds, none so early that the
+    /// longest lead-in of a drum's voice starts more than
     /// [`ANTICIPATION_S`](super::ANTICIPATION_S) before it.
     pub(crate) kick_s: Spread,
     pub(crate) snare_s: Spread,
@@ -117,7 +123,7 @@ const KICK_ANEW_P: f32 = 0.5;
 
 /// An odd 16th's hat's gain under its off-eighths': LOFI-BIBLE §2's fill-16ths
 /// over its off-8ths, each range at its middle.
-const SIXTEENTH_SOFTER: f32 = 50.0 / 80.0;
+pub(crate) const SIXTEENTH_SOFTER: f32 = 50.0 / 80.0;
 
 /// Where in its beat a swung song's off-eighth falls, as most swung tracks' do.
 pub(super) const SWUNG: Spread = Spread::between(0.52, 0.64);
@@ -145,7 +151,8 @@ pub(super) struct Groove {
 pub(super) struct Touch {
     /// The hats' gain over the snare's, on the beats and on the off-eighths.
     pub(super) hats_over_snare: [f32; 2],
-    /// The hats' swing, and that of each part that swings with them.
+    /// The hats' and the shaker's swing, and that of each part that swings with
+    /// them.
     pub(super) swing: Swing,
     /// How far behind the hats the kicks land, in seconds.
     pub(super) kick_lag: f32,
@@ -166,7 +173,8 @@ impl DrumStyle {
         let gain = match kind {
             DrumKind::Kick if step == 0 => self.downbeat_gain,
             DrumKind::Kick => self.kick_gain,
-            DrumKind::Snare => self.snare_gain,
+            DrumKind::Snare | DrumKind::Clap => self.snare_gain,
+            DrumKind::Shaker => self.snare_gain * self.shaker_over_snare[step % STEPS_PER_BEAT],
             DrumKind::Hat | DrumKind::OpenHat => {
                 let [on_beat, off_eighth] =
                     touch.hats_over_snare.map(|over| self.snare_gain * over);
@@ -202,8 +210,11 @@ impl DrumStyle {
                 let swing = self.kick_swing.within(touch.swing);
                 (swing, touch.kick_lag, loose.kick_s)
             }
-            DrumKind::Snare => (self.snare_swing.within(touch.swing), 0.0, loose.snare_s),
-            DrumKind::Hat | DrumKind::OpenHat => (touch.swing, 0.0, loose.hat_s),
+            // a clap plays in the snare's place or beside it
+            DrumKind::Snare | DrumKind::Clap => {
+                (self.snare_swing.within(touch.swing), 0.0, loose.snare_s)
+            }
+            DrumKind::Hat | DrumKind::OpenHat | DrumKind::Shaker => (touch.swing, 0.0, loose.hat_s),
         }
     }
 
@@ -311,6 +322,7 @@ mod tests {
     };
     use crate::dsp::NoiseStream;
     use crate::style::{ALL_SWING, HIPHOP, SLEEP, Style, drawn_styles};
+    use crate::synth::LONGEST_DRUM_LEAD_IN_S;
 
     /// The songs each share is read over.
     const SONGS: u64 = 2000;
@@ -414,14 +426,15 @@ mod tests {
         }
     }
 
-    /// A hit earlier than [`ANTICIPATION_S`] would sound in the bar before the one
-    /// its bar's controls latch on.
+    /// A hit that starts earlier than [`ANTICIPATION_S`] would sound in the bar
+    /// before the one its bar's controls latch on.
     #[test]
     fn no_styles_drums_land_earlier_than_a_bar_latches() {
         for &style in Style::ALL {
             let loose = &style.playing.drums.looseness;
             for jitter in [loose.kick_s, loose.snare_s, loose.hat_s] {
-                assert!(jitter.base >= -ANTICIPATION_S, "{style:?}: {jitter:?}");
+                let starts = jitter.base - LONGEST_DRUM_LEAD_IN_S;
+                assert!(starts >= -ANTICIPATION_S, "{style:?}: {jitter:?}");
             }
         }
     }
@@ -893,6 +906,32 @@ mod tests {
             assert!(
                 told_apart > 0,
                 "{style:?}: no kick under hats swung past its lag"
+            );
+        }
+    }
+
+    /// A shaker's hand is its style's, whatever levels the song gives its hats.
+    #[test]
+    fn a_shaker_keeps_its_styles_hand() {
+        let touch = Touch {
+            hats_over_snare: [0.0; 2],
+            swing: Swing::Straight,
+            kick_lag: 0.0,
+        };
+        // no two alike, and one over the snare's
+        let hand = [1.2, 0.3, 0.9, 0.4];
+        let part = DrumStyle {
+            shaker_over_snare: hand,
+            ..HIPHOP.playing.drums
+        };
+        let own = part.looseness.accent;
+        for step in 0..SIXTEENTHS_PER_BAR {
+            let rng = &mut NoiseStream::new(step as u64);
+            let hit = part.strike(rng, &touch, DrumKind::Shaker, step, (0.0, 1.0), 0.75);
+            let accent = hit.gain / (part.snare_gain * hand[step % STEPS_PER_BEAT]);
+            assert!(
+                (own.base..=own.hi()).contains(&accent),
+                "on {step}: {accent} of its hand"
             );
         }
     }

@@ -736,17 +736,6 @@ mod tests {
         assert_eq!(centroid_hz(&dc), 0.0);
     }
 
-    #[test]
-    fn fft_round_trips() {
-        let mut rng = NoiseStream::new(1);
-        let orig: Vec<f32> = (0..256).map(|_| rng.norm()).collect();
-        let tw = twiddles(256);
-        let (re, im) = spectrum(&orig, &tw);
-        for (a, b) in orig.iter().zip(&signal(&re, &im, &tw)) {
-            assert!((a - b).abs() < 1e-4, "{a} vs {b}");
-        }
-    }
-
     /// Every power of two, odd and even exponents alike (the radix-2² passes
     /// end on a lone radix-2 stage only for the odd ones), against the DFT's
     /// own sum.

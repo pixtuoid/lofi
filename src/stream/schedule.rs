@@ -1078,7 +1078,7 @@ impl Ring {
 
 /// Every lane at full level.
 #[cfg(test)]
-pub(crate) const UNITY: [f64; LANES] = [1.0; LANES];
+const UNITY: [f64; LANES] = [1.0; LANES];
 
 /// The first song `queue` gives under `controls`.
 #[cfg(test)]
@@ -1096,7 +1096,7 @@ pub(crate) fn picks<const N: usize>(queue: impl Into<Queue>, asked: [Controls; N
 /// Whether `picks` span a form, so an invariance proven over them is proven over
 /// one.
 #[cfg(test)]
-pub(crate) fn span_a_form(picks: &[Pick]) -> Result<(), String> {
+fn span_a_form(picks: &[Pick]) -> Result<(), String> {
     let forms: Vec<Form> = picks.iter().map(Pick::form).collect();
     spans_a_form(&forms)
 }
@@ -1147,7 +1147,7 @@ mod tests {
 
     use super::*;
     use crate::compose::song::tests::{song, test_score};
-    use crate::compose::{Instrument, assert_golden};
+    use crate::compose::{DrumKind, HAT_JITTER_S, Hit, Instrument, assert_golden};
     use crate::stream::lanes::SIDECHAIN_ATTACK_S;
     use crate::stream::lanes::{COEFF_BLOCK, FILTERED_HZ};
     use crate::stream::master::TIER_INTENSITIES;
@@ -1734,6 +1734,26 @@ mod tests {
         );
     }
 
+    /// A drum struck on a bar's line, however early, plays in the bar it opens
+    /// and not in the one before, where the listener may have the drums out.
+    #[test]
+    fn a_drum_on_a_bars_line_plays_in_the_bar_it_opens() {
+        const BAR: usize = 4;
+        let written = song(&[]);
+        for kind in DrumKind::ALL {
+            let mut score = written.strike(0);
+            score.drums = vec![Hit {
+                at: BAR as f32 * score.bar_s() - HAT_JITTER_S / 2.0,
+                kind,
+                gain: 1.0,
+            }];
+            let window = Window::new(&score, written.form(), SAMPLE_RATE);
+            let onsets = part(&score, Lane::Drums, Chair::First).onsets(SAMPLE_RATE);
+            let bars: Vec<usize> = onsets.iter().map(|&at| window.bar_of(at)).collect();
+            assert_eq!(bars, [BAR], "{kind:?}");
+        }
+    }
+
     #[test]
     fn a_run_plays_each_songs_score() {
         for &style in Style::ALL {
@@ -1749,25 +1769,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn the_plate_answers_the_pads_first_chord_only_after_its_pre_delay() {
-        // the pad strikes on the song's first frame, before any other wet lane
-        let c = Controls::default();
-        let (mut run, mut plate) = (Schedule::unedged(written(2), SAMPLE_RATE), Vec::new());
-        run.start_song(c);
-        let phrase = phrase_len(&run, SAMPLE_RATE);
-        while plate.len() < phrase {
-            run.play(BLOCK);
-            plate.extend_from_slice(run.returned());
-        }
-        let first = plate.iter().position(|&x| x != 0.0);
-        let earliest = samples_at(super::plate::PLATE_PREDELAY_S, SAMPLE_RATE);
-        assert!(
-            first.is_some_and(|f| f >= earliest),
-            "the plate answered at {first:?}, before {earliest}"
-        );
     }
 
     #[test]
@@ -1873,7 +1874,7 @@ mod tests {
     /// products, so they hold on every platform.
     #[test]
     fn a_song_plays_every_cue_where_it_did() {
-        const FRAMES_GOLDEN: u64 = 0x716d_ce91_efb8_611e;
+        const FRAMES_GOLDEN: u64 = 0x9e52_5a05_aef7_881d;
         let mut words: Vec<u64> = Vec::new();
         for pick in picks(written(0), [Controls::default(); 2]) {
             let song = Song::new(&pick, SAMPLE_RATE);

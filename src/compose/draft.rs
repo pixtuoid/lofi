@@ -94,7 +94,7 @@ fn header(song: &Drawn, plan: &Arrangement, groove: &Groove) -> Vec<String> {
 
 /// The drums, bar by bar where the song plays them.
 fn beat(plan: &Arrangement, groove: &Groove) -> Vec<String> {
-    let part = |(part, drum): (WrittenPart, DrumKind)| {
+    let part = |drum: DrumKind| {
         let struck = |bar: usize| {
             let strikes = |&step: &usize| {
                 (groove.drums_on(plan.loop_bar(bar), step)).any(|kind| kind == drum)
@@ -106,9 +106,9 @@ fn beat(plan: &Arrangement, groove: &Groove) -> Vec<String> {
             let plays = plan.strikes(bar, Layer::Drums) && !steps.is_empty();
             plays.then(|| steps.join(" "))
         };
-        written(part, (0..plan.form.bars()).map(struck))
+        written(WrittenPart::Drum(drum), (0..plan.form.bars()).map(struck))
     };
-    WrittenPart::drums().flat_map(part).collect()
+    DrumKind::ALL.into_iter().flat_map(part).collect()
 }
 
 /// Who plays when, a comment for each part the song has but its drums, whose own
@@ -246,7 +246,7 @@ mod tests {
         let bars = ["a", "a", "a", "", "a", "b", "a", "b", "a", "c"];
         let bars = bars.map(|bar| (!bar.is_empty()).then(|| bar.to_owned()));
         assert_eq!(
-            written(WrittenPart::Kick, bars.into_iter()),
+            written(WrittenPart::Drum(DrumKind::Kick), bars.into_iter()),
             [
                 "kick 1: a",
                 "kick 2-3 = 1",

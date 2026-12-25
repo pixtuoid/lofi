@@ -9,7 +9,7 @@ use crate::Controls;
 use crate::compose::{
     BassStyle, CompStyle, Degree, DrumStyle, Edge, FormChances, GrooveChances, HarmonyChances,
     HatFigure, Instrument, Kit, Layer, LeadEntry, LeadStyle, Looseness, PHRASE_BARS, PartSwing,
-    Playing, SongChances, Spread, Swing, VOICING_FLOOR,
+    Playing, SIXTEENTH_SOFTER, STEPS_PER_BEAT, SongChances, Spread, Swing, VOICING_FLOOR,
 };
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
@@ -197,6 +197,14 @@ const NYLON: CompStyle = CompStyle {
 /// near the share of the kit their voice was fitted at.
 const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 
+/// A shaker's hand that shakes as hard as [`HAT_OVER_SNARE`]'s middle strikes
+/// the hats: no measure says how a playlist's shakers sit beside them (opinion).
+const SHAKEN_AS_HATS: [f32; STEPS_PER_BEAT] = {
+    let eighth = HAT_OVER_SNARE.base + HAT_OVER_SNARE.span / 2.0;
+    let odd = eighth * SIXTEENTH_SOFTER;
+    [eighth, odd, eighth, odd]
+};
+
 /// `--` is a ghost note: a third of hiphop's snare is inside LOFI-BIBLE §2's 25
 /// to 50% of full velocity. That its other drums and sleep's softer kit take the
 /// same share, and what `++` is worth, are opinion.
@@ -317,6 +325,7 @@ pub static HIPHOP: Style = Style {
             kick_gain: 0.70,
             snare_gain: 0.85,
             hats_over_snare: HAT_OVER_SNARE,
+            shaker_over_snare: SHAKEN_AS_HATS,
             mark_gains: MARK_GAINS,
             looseness: Looseness::HAND,
         },
@@ -468,6 +477,7 @@ pub static SLEEP: Style = Style {
             kick_gain: 0.38,
             snare_gain: 0.43,
             hats_over_snare: HAT_OVER_SNARE,
+            shaker_over_snare: SHAKEN_AS_HATS,
             mark_gains: MARK_GAINS,
             looseness: Looseness::HAND,
         },

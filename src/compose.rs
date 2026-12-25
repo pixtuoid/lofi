@@ -10,6 +10,7 @@ use std::ops::Range;
 
 use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
+use super::synth::LONGEST_DRUM_LEAD_IN_S;
 
 mod arrange;
 mod bass;
@@ -26,7 +27,7 @@ pub use bass::BASS_LOW;
 
 pub(crate) use arrange::{FormChances, Layer, LeadEntry};
 pub(crate) use bass::BassStyle;
-pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure, Looseness};
+pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure, Looseness, SIXTEENTH_SOFTER};
 pub(crate) use form::{Edge, PHRASE_BARS};
 pub use form::{Form, spans_a_form};
 use harmony::Harmony;
@@ -145,22 +146,24 @@ const EIGHTHS_PER_BAR: usize = 8;
 const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
 
 /// Drum event kinds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum DrumKind {
     Kick,
     Snare,
     Hat,
     OpenHat,
+    Shaker,
+    Clap,
 }
 
-#[cfg(test)]
 impl DrumKind {
-    /// Every kind, which the tests sweep.
-    pub(super) const ALL: [DrumKind; 4] = [
+    pub(super) const ALL: [DrumKind; 6] = [
         DrumKind::Kick,
         DrumKind::Snare,
         DrumKind::Hat,
         DrumKind::OpenHat,
+        DrumKind::Shaker,
+        DrumKind::Clap,
     ];
 }
 
@@ -249,8 +252,8 @@ pub(crate) const HAT_JITTER_S: f32 = 0.012;
 
 /// How long before its line a bar begins, for what sounds from there to be its
 /// own: as early as a hand's downbeat hat may anticipate it, and any style's
-/// drums.
-pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0;
+/// drums, their voices' longest lead-in before that.
+pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0 + LONGEST_DRUM_LEAD_IN_S;
 
 impl Score {
     /// Tempo in beats per minute.
@@ -662,7 +665,7 @@ impl PartSwing {
 }
 
 /// The 16ths in a beat.
-const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
+pub(crate) const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
 const STEPS_PER_EIGHTH: usize = STEPS_PER_BEAT / 2;
 
 /// The comp's lag behind the grid, in seconds.
