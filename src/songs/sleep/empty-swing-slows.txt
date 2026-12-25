@@ -108,7 +108,6 @@ comp 13: 0:8 F#3 | 3-:5 A3 | 4-:4 B3 | 8:4 D4
 comp 14: 0:8 B2 | 3-:4 F#3 | 6-:2 A3 | 7-:6 B3
 comp 15: 3-:4 G3 | 6-:2 B3 | 7:3 E4 | 10-:1 E4 | 11-:4 B3 | 14-:2 D4
 comp 16: 0:8 D3 | 3:5 B3 | 6-:2 D4 | 8:3 F#4 | 11-:1 E4 | 12:3 D4 | 14-:2 B3
-// No broken figure here: the tune walks over it.
 comp 17: 0-:8 D3 A3 | 8-:7 F#4
 comp 18: 0-:12 F#2 A3 | 12-:4 C#4
 comp 19: 0-:8 G2 B3 | 8-:7 D4 F#4

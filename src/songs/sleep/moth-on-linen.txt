@@ -117,7 +117,7 @@ comp 18: 3-:1 Eb4 | 4+:6 Gb4 | 11-:1 Eb4 | 12:3 B3
 comp 19: 3-:1 Gb3 | 4:6 Bb3 | 11-:1 Db4 | 12:4 F4
 comp 20: 0:6 Gb3 Eb4 | 7-:1 B3 | 8:3 Gb3 | 11-:1 B3 | 12:4 Eb4
 
-// it keeps the time while the drums are out
+// it keeps the time while the kick and the snare are out
 comp 21: 2-:4 Ab3 | 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
 comp 22: 2-:4 Ab3 | 4:5 Eb4 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
 comp 23: 2-:4 Bb3 | 4:3 Db4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:4 Db4

@@ -55,7 +55,7 @@ kick 10: 0 6
 kick 11 = 9
 kick 12: 0
 kick 13-28 = 9
-// it keeps the time while the others let go
+// it keeps the time while the snare is out
 kick 29: 0 8
 kick 30-36 = 29
 

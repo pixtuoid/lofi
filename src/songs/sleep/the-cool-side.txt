@@ -50,8 +50,6 @@ kick 26-32 = 25
 kick 33-35 = 5
 kick 36: 0
 
-// The figure lands on its F# every third bar while the chords go round in four, so that each time
-// another chord is under it.
 lead 3: 10-:1 G#5 | 11-:1 A5 | 12:3 C#6 | 15:3 B5
 lead 4: 2:2 G#5 | 4+:10 F#5
 lead 6 = 3

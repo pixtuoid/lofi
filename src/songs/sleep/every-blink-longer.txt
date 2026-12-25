@@ -149,7 +149,7 @@ comp 45: 0-:3 F3 | 2+:4 A3 | 7:3 A3 | 10-:3 F3 | 13+:5 D4
 comp 46: 0-:4 F3 | 3:6 D4 | 8-:4 A3
 comp 47: 0:5 F3 | 1:4 A3 | 3-:4 C4 | 7-:4 D4 | 12:4 A3
 comp 48: 0:5 F3 | 1:4 A3 | 5-:4 D4 | 9:5 A3
-// the band has gone; the lead's last note is still owed
+// it goes on without the band, so that the lead's last note has a chord under it
 comp 49: 0:14 D3 A3 C4 E4
 comp 50: 0:9 D3 | 1:8 A3 | 5-:7 C4
 comp 51: 0-:20 Bb2 F3 D4 | 1-:19 A3
