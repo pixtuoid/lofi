@@ -299,7 +299,7 @@ pub(crate) static SLEEP: Style = Style {
     songs: songs::SLEEP,
     playing: Playing {
         lead: LeadStyle {
-            // C4 to D6, by its playlist's highest notes (LOFI-BIBLE R7)
+            // C4 to D6 (LOFI-BIBLE R7)
             lo: 60,
             hi: 86,
             velocity: Spread {
