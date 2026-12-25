@@ -1441,7 +1441,7 @@ mod tests {
                 };
                 strikes.push((Lane::Sparkle, Some(lead_instrument), score));
             }
-            for instrument in style.playing.comp.iter().map(|part| part.instrument) {
+            for instrument in style.playing.comp.iter().map(|comp| comp.instrument) {
                 let mut score = song.clone();
                 score.comps[Chair::First as usize] = Comp {
                     instrument,
