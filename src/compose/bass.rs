@@ -16,6 +16,8 @@ pub(crate) struct BassStyle {
     pub(crate) swing: PartSwing,
     /// The 16ths of a bar it strikes harder than the others.
     pub(crate) strong: &'static [usize],
+    /// The highest note a writer gives it.
+    pub(crate) hi: u8,
 }
 
 /// The bass's lowest note, E1, a four-string's (its strings "tuned
