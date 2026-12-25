@@ -383,7 +383,7 @@ pub(crate) struct Writing {
     /// once a song and rounded.
     pub(crate) bpm: Spread,
     pub(crate) drums: GrooveChances,
-    /// The spread its songs' kits are drawn over.
+    /// The spread a kit is drawn over.
     pub(crate) kit: Kit<Spread>,
     pub(crate) form: FormStyle,
 }
@@ -522,7 +522,7 @@ impl std::ops::Add for Spread {
 
 /// A song's own kit, as multiples of the drum voices' own falls and noise
 /// bands: how long each piece takes to fall, and where its noise's band sits.
-/// A style draws each from a [`Spread`].
+/// A seed draws each from its style's [`Spread`]; a written song's file gives it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Kit<T = f32> {
     pub(crate) kick_fall: T,
