@@ -17,17 +17,17 @@ pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 /// Hiphop's in 0.3.0, which leaves the ceiling a rare backstop.
 pub const ROOM_LUFS: f64 = -18.2;
 
-/// Each lane's gain at each of [`TIER_INTENSITIES`]: pixtuoid's `TierGain`s,
-/// moved here from
+/// Each lane's gain at each of [`TIER_INTENSITIES`], ahead of the style's
+/// [`level_db`](crate::synth::Sound::level_db), which can turn a rise here into
+/// a fall: pixtuoid's `TierGain`s, moved here from
 /// <https://github.com/pixtuoid/pixtuoid/blob/a63f1782f477c357666e71a9c1147090b47fe17d/crates/pixtuoid-scene/src/audio/mod.rs#L98-L107>,
 /// but the comp's at Empty, the lead's at the working tiers, the drums' there,
 /// set toward the scorecard's `drums %` of the hiphop playlist, and the pad's,
-/// which are its style's. They say how a lane's level beside the others moves
+/// which are its style's. They say how a lane's gain beside the others' moves
 /// with the intensity. How loud a style sounds the lane beside them is its
 /// recipe's [`Gains`](crate::synth::Gains), or the crackle's
 /// [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
 fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
-    // ahead of the style's `level_db`, which can turn a rise here into a fall
     match lane {
         Lane::Pad => sound.pad.tier_gains,
         // melody is one of a lofi track's layers (Fields-Meyer 2025, p.115);
@@ -65,10 +65,10 @@ fn at_intensity(gains: [f32; 3], intensity: f32) -> f32 {
     gains[k] * (1.0 - t) + gains[k + 1] * t
 }
 
-/// `lane`'s level at `intensity` where a song of this `sound` plays no note of
-/// it: its gain there, or where that is 0 its gain at the nearest of
+/// `lane`'s gain at `intensity` where a song of this `sound` plays no note of
+/// it: its [`lane_gain`] there, or where that is 0 the one at the nearest of
 /// [`TIER_INTENSITIES`] at which it plays, so the tails it rings out, and the
-/// entry it next makes, sound at a level it plays at.
+/// entry it next makes, sound at a gain it plays at.
 pub(crate) fn resting_gain(sound: &Sound, lane: Lane, intensity: f32) -> f32 {
     let gain = lane_gain(sound, lane, intensity);
     if gain > 0.0 {

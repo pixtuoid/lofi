@@ -401,7 +401,7 @@ mod tests {
 
     /// Asserts that `run`'s first song, a `style` one, plays each lane at its gain
     /// in `tiers`, raised by the style's level, at each intensity there, and that
-    /// at the midpoint of two neighbours [`lane_gain`] raises the balance midway
+    /// at the midpoint of two neighbours [`lane_gain`] raises the gains midway
     /// between theirs by one level for every lane.
     fn assert_plays_its_tiers(run: &Run, style: &Style, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
         let controls = controls_of(style);
@@ -447,7 +447,7 @@ mod tests {
             assert_eq!(
                 Lane::ALL.map(|lane| lane_gain(&style.sound, lane, between)),
                 std::array::from_fn(|i| f32::midpoint(low[i], high[i]) * level),
-                "intensity {between} isn't its anchors' balance, halfway, at one level"
+                "intensity {between} isn't its anchors' gains, halfway, at one level"
             );
         }
     }
