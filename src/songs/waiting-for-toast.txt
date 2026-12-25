@@ -1,12 +1,7 @@
-// A long note leans over the bar line, a beat early, into the next chord. Three small notes follow
-// it, a step down and struck again, and in a phrase each three lies lower than the last: D C# C#,
-// C# B B, and once, just before the turn, B A A. The question climbs back to its long note; the
-// answer goes home to D. The comp says the three too, mostly upside down (D E E). Twice the
-// lead's long note lands on the 1: out of the dulled bar, and in the last bar.
-// The turn is all that this isn't: the piano sings, low and evenly, on the beat, a leap up and
-// a walk down from it, over chords with F, C and Bb where the song has F#, C# and B. Then the
-// long note leans home as it always has, and the piano's walk goes on under it, in D.
+// A long note leans over the bar line, a beat early, into the next chord, and three small
+// notes follow it. In the B section the piano sings, low and evenly, on the beat.
 
+style hiphop
 key D major
 tempo 72
 swing 8th 58
@@ -29,7 +24,6 @@ pad 6: 0 A E3 A3 C#4
 pad 7: 0 Bm7 F#3 A3 D4
 pad 8: 0 Gmaj7 F#3 B3 D4
 pad 9-28 = 1
-// the pad lies low, out of the tune's way
 pad 29: 0 Bbmaj7 D3 F3 Bb3
 pad 30: 0 Am7 C3 E3 A3
 pad 31: 0 Gm7 D3 F3 Bb3
@@ -64,16 +58,13 @@ kick 6: 0 10
 kick 7-28 = 5
 kick 37-44 = 5
 
-// first time: the question, then a long D and the three a step lower over the G
 lead 5: 12+:7 F#5
 lead 6: 3-:1 D5 | 4:2 C#5 | 6-:3 C#5 | 10-:2 E5 | 12:6 F#5
 lead 7: 12:7 D5
 lead 8: 3-:1 C#5 | 4:2 B4 | 6--:5 B4
-// again; the long note itself steps down and is struck again
 lead 9: 12+:7 F#5
 lead 10: 3-:1 D5 | 4:2 C#5 | 6-:3 C#5 | 10-:2 E5 | 12:7 F#5
 lead 11: 4:2 E5 | 6-:8 E5
-// by the upper door, through the question to its first answer
 lead 12: 12+:7 A5
 lead 13: 3-:1 F#5 | 4:2 E5 | 6-:3 E5 | 10-:2 G5 | 12+:7 F#5
 lead 14: 3-:1 D5 | 4:2 C#5 | 6-:3 C#5 | 10-:2 E5 | 12:7 F#5
@@ -89,17 +80,16 @@ lead 25: 12+:7 F#5
 lead 26: 3-:1 D5 | 4:2 C#5 | 6-:3 C#5 | 10-:2 E5 | 12:7 F#5
 lead 27: 3-:1 C#5 | 4:2 B4 | 6:3 B4 | 10+:2 E5 | 12:7 D5
 lead 28: 3-:1 B4 | 4:2 A4 | 6--:14 A4
-// the turn
+// B section
 lead 32: 11--:1 Bb4 | 12-:2 A4 | 14--:6 A4
-// home
 lead 36: 12+:7 F#5
+// home
 lead 37: 3-:1 E5 | 4:2 D5 | 6-:4 D5 | 12:10 E5
 lead 38: 10-:2 E5 | 12:10 F#5
 lead 39: 10-:2 E5 | 12:8 D5
 lead 40: 12+:7 A5
 lead 41: 3-:1 F#5 | 4:2 E5 | 6-:3 E5 | 10-:2 G5 | 12+:7 F#5
 lead 42: 4:4 C#5 | 8-:4 E5 | 12:7 F#5
-
 lead 43: 3-:1 C#5 | 4:2 B4 | 6:3 B4 | 10+:2 F#5 | 12:9 D5
 // outro
 lead 45: 12+:7 F#5
@@ -137,7 +127,7 @@ comp 25: 0:7 A3 C#4 F#4 | 8:2 C#4 E4 | 10-:2 C#4 E4
 comp 26: 0:8 E3 A3 C#4 | 8-:2 A3 E4
 comp 27: 0:7 A3 D4 F#4 | 8-:3 A3 D4
 comp 28: 0:9 G3 B3 D4
-// the second tune. The left hand is hardly touched, so that only the tune is heard moving
+// B section
 comp 29: 0:4 D4 | 0--:12 Bb2 F3 | 4:4 A4 | 8:4 G4 | 12-:4 F4
 comp 30: 0:4 C4 | 0--:8 A2 E3 | 4:4 G4 | 8:8 E4
 comp 31: 0:4 Bb3 | 0--:12 G2 D3 | 4:4 F4 | 8:4 G4 | 12:4 A4
@@ -150,12 +140,12 @@ comp 36: 0:4 E4 | 0--:8 A2 G3 | 4:4 G4 | 8:8 F#4
 comp 37: 0:4 D4 | 0-:8 D3 A3 | 4-:6 A4 | 10-:2 G4 | 12-:4 F#4
 comp 38: 0:4 C#4 | 0--:8 A2 E3 | 4-:4 G4 | 8-:5 E4
 comp 39: 0:4 B3 | 0--:8 B2 F#3 | 4-:6 F#4 | 10-:2 G4 | 12-:4 A4
-
 comp 40: 0:4 F#3 B3 D4 | 4-:2 B3 E4 | 6-:2 E4 | 8:2 D4 F#4 | 10:2 A4
 comp 41: 0:7 D3 A3 C#4 F#4 | 8-:3 A3 C#4
 comp 42: 0-:3 E3 A3 | 3-:1 D4 | 4:2 E3 C#4 | 6-:5 E3 C#4
 comp 43: 0:9 A3 D4 F#4
 comp 44: 0:6 G3 B3 D4 | 6:2 F#4 | 8:2 Bb3 E4 | 10-:4 Bb3 E4 | 14-:2 D4
+// outro
 comp 45: 0:7 D3 A3 F#4 | 8-:4 A3 E4
 comp 46: 0:9 A2 E3 C#4
 comp 47: 0:9 B2 F#3 D4 | 12-:4 A3 F#4

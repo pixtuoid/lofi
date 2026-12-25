@@ -8,9 +8,8 @@ use std::fmt;
 use crate::compose::{
     BassChances, BassStyle, CompStyle, Composer, Degree, DrumStyle, Edge, FormChances,
     GrooveChances, HarmonyChances, HatFigure, Instrument, Kit, Layer, LeadChances, LeadEntry,
-    LeadStyle, PHRASE_BARS, Playing, Spread, Writing,
+    LeadStyle, PHRASE_BARS, PartSwing, Playing, SongChances, Spread, Swing,
 };
-use crate::songs::{self, SongFile};
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
@@ -18,9 +17,9 @@ use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 /// pointers to the static refer to the same allocation"
 /// (<https://doc.rust-lang.org/reference/items/static-items.html>).
 pub(crate) struct Style {
-    /// The playlist it learns from, which names it everywhere: its `Debug`
-    /// prints this in place of every knob, and the judge reads a take's
-    /// corpus from it.
+    /// The playlist it learns from, which names it everywhere: a song's file
+    /// says it, its `Debug` prints this in place of every knob, and the judge
+    /// reads a take's corpus from it.
     pub(crate) name: &'static str,
     pub(crate) songs: Songs,
     pub(crate) playing: Playing,
@@ -30,11 +29,10 @@ pub(crate) struct Style {
 /// Where a style's songs come from, one or the other, so that no song is mixed
 /// from both.
 pub(crate) enum Songs {
+    /// Those of `songs` whose files say the style.
     Written {
-        /// Files, each a whole song.
-        library: &'static [SongFile],
-        /// What a seed draws its writer's draft by, in a style that has drafts.
-        draft: Option<Writing>,
+        /// What a seed draws their writer's drafts by, in a style that has drafts.
+        draft: Option<SongChances>,
     },
     /// A seed, by these chances.
     Composed(Composer),
@@ -42,10 +40,10 @@ pub(crate) enum Songs {
 
 impl Style {
     /// What a seed draws a song or a draft of the style by, where one does.
-    pub(crate) fn writing(&self) -> Option<&Writing> {
+    pub(crate) fn song_chances(&self) -> Option<&SongChances> {
         match &self.songs {
-            Songs::Written { draft, .. } => draft.as_ref(),
-            Songs::Composed(composer) => Some(&composer.writing),
+            Songs::Written { draft } => draft.as_ref(),
+            Songs::Composed(composer) => Some(&composer.song),
         }
     }
 }
@@ -62,15 +60,36 @@ impl fmt::Debug for Style {
     }
 }
 
-/// Every style, which the tests sweep.
-#[cfg(test)]
+/// Every style, one of which a song's file names.
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
 /// Those a seed draws songs or drafts in, and what it draws them by.
 #[cfg(test)]
-pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static Writing)> {
-    (STYLES.into_iter()).filter_map(|style| Some((style, style.writing()?)))
+pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static SongChances)> {
+    (STYLES.into_iter()).filter_map(|style| Some((style, style.song_chances()?)))
 }
+
+/// Sleep's band, but for its parts' swing, each its song's, in songs written with
+/// no drafts: for a test of either.
+#[cfg(test)]
+pub(crate) static ALL_SWING: Style = Style {
+    name: "all swing",
+    songs: Songs::Written { draft: None },
+    playing: Playing {
+        hands_swing: PartSwing::Songs,
+        drums: DrumStyle {
+            kick_swing: PartSwing::Songs,
+            snare_swing: PartSwing::Songs,
+            ..SLEEP.playing.drums
+        },
+        bass: BassStyle {
+            swing: PartSwing::Songs,
+            ..SLEEP.playing.bass
+        },
+        ..SLEEP.playing
+    },
+    ..SLEEP
+};
 
 /// The bass's lane by day, which the night's darkens.
 const BASS: Recipe = Recipe {
@@ -98,6 +117,19 @@ const COMP: Recipe = Recipe {
     },
 };
 
+/// The median of hiphop's tracks' comps, apart from the drums', since over those
+/// tracks the two show no link, and sleep's are too few to tell (LOFI-BIBLE §2).
+/// That a written song's lead keeps it too is opinion.
+const HANDS_SWING: PartSwing = PartSwing::Own(Swing::Eighths(0.515));
+
+/// Opinion: the tracks' snares were measured by their lag behind the hats alone
+/// (LOFI-BIBLE §2).
+const SNARE_SWING: PartSwing = PartSwing::Own(Swing::Straight);
+
+/// Opinion: the tracks' basses show no link to the swing their kicks keep, which
+/// doesn't say they keep none (LOFI-BIBLE §3).
+const BASS_SWING: PartSwing = PartSwing::Own(Swing::Straight);
+
 /// A stroke on its chord's first 16th says the chord, and an answer to the lead
 /// struck as hard stands over the mix where the lead rests (opinion).
 const COMP_ANSWER_GAIN: f32 = 0.8;
@@ -112,12 +144,16 @@ const HIPHOP_COMP: Spread = Spread {
     span: 0.30,
 };
 
+/// `--` is a ghost note: a third of hiphop's snare is inside LOFI-BIBLE §2's 25
+/// to 50% of full velocity. That its other drums and sleep's softer kit take the
+/// same share, and what `++` is worth, are opinion.
+const MARK_GAINS: [f32; 2] = [1.0 / 3.0, 1.2];
+
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     songs: Songs::Written {
-        library: songs::HIPHOP,
-        draft: Some(Writing {
-            leads: &[
+        draft: Some(SongChances {
+            lead_instruments: &[
                 (Instrument::Pluck, 35),
                 (Instrument::Kalimba, 25),
                 (Instrument::EpVel, 40),
@@ -125,7 +161,7 @@ pub(crate) static HIPHOP: Style = Style {
             // each instrument's mean share of its playlist's typical tracks'
             // melodic stems, the EP's that of the stem Logic Pro's split puts it
             // in (the PR that added the guitar holds their stems' split)
-            comps: &[
+            comp_instruments: &[
                 (Instrument::EpVel, 29),
                 (Instrument::Guitar, 39),
                 (Instrument::Piano, 32),
@@ -221,16 +257,21 @@ pub(crate) static HIPHOP: Style = Style {
             },
         ],
         comp_answer_gain: COMP_ANSWER_GAIN,
+        hands_swing: HANDS_SWING,
         drums: DrumStyle {
-            kick_swings: true,
+            kick_swing: PartSwing::Songs,
+            snare_swing: SNARE_SWING,
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
+            mark_gains: MARK_GAINS,
         },
         bass: BassStyle {
             lag: Spread::between(0.035, 0.05),
+            swing: BASS_SWING,
             strong: DOWNBEAT,
         },
+        // an even spread whose quartiles are about its playlist's
         bpm: Spread::between(62.0, 85.0),
         // each span ends where our kit, read as its playlist's tracks are,
         // reads their P25 and P75 (the PR that set the spans holds the
@@ -292,9 +333,9 @@ pub(crate) static HIPHOP: Style = Style {
 pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     songs: Songs::Composed(Composer {
-        writing: Writing {
-            leads: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
-            comps: &[(Instrument::EpVel, 1)],
+        song: SongChances {
+            lead_instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
+            comp_instruments: &[(Instrument::EpVel, 1)],
             harmony: HarmonyChances {
                 major_share: 0.42,
                 split_share: 0.2,
@@ -370,17 +411,23 @@ pub(crate) static SLEEP: Style = Style {
             dur: Some(1.1),
         }],
         comp_answer_gain: COMP_ANSWER_GAIN,
+        hands_swing: HANDS_SWING,
         drums: DrumStyle {
-            kick_swings: false,
+            kick_swing: PartSwing::Own(Swing::Straight),
+            snare_swing: SNARE_SWING,
             // a kit under hiphop's, by LOFI-BIBLE §3's sleepy snare
             downbeat_gain: 0.5,
             kick_gain: 0.38,
             snare_gain: 0.43,
+            mark_gains: MARK_GAINS,
         },
         bass: BassStyle {
             lag: Spread::between(0.05, 0.07),
+            swing: BASS_SWING,
             strong: DOWNBEAT,
         },
+        // by its playlist's upper quartile until its parts fill a slower bar
+        // (LOFI-BIBLE §2)
         bpm: Spread::between(73.0, 77.0),
         // set as hiphop's are
         kit: Kit {

@@ -8,16 +8,18 @@ use std::collections::BTreeMap;
 
 use super::drums::kicks_by_step;
 use super::{
-    BEATS_PER_BAR, GEN_LOOP_BARS, Hit, Note, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR,
-    STEPS_PER_EIGHTH, Span, Spread, VOICING_FLOOR, in_octave_from, kind,
+    BEATS_PER_BAR, GEN_LOOP_BARS, Hit, Note, OCTAVE, PartSwing, SIXTEENTHS_PER_BAR,
+    STEPS_PER_EIGHTH, Span, Spread, Swing, VOICING_FLOOR, in_octave_from, kind,
 };
 use crate::dsp::NoiseStream;
 
 /// How a style's bass is struck.
 pub(crate) struct BassStyle {
-    /// How far behind its kick, or its place on the grid, each note lands, in
+    /// How far behind its kick, or where its swing puts it, each note lands, in
     /// seconds: about its tracks' median, its spread opinion.
     pub(crate) lag: Spread,
+    /// The swing of a note with no kick under it.
+    pub(crate) swing: PartSwing,
     /// The 16ths of a bar it strikes harder than the others.
     pub(crate) strong: &'static [usize],
 }
@@ -70,17 +72,19 @@ impl BassStyle {
     }
 
     /// When a note written on the sixteenth `step` sounds: the lag behind the
-    /// one of `kicks` there, or behind the grid, which without a kick stays
-    /// straight, however the kicks swing (LOFI-BIBLE §3).
+    /// one of `kicks` there, or without one behind the sixteenth as the part has
+    /// it in a song that swings by `swing`.
     pub(super) fn onset(
         &self,
         rng: &mut NoiseStream,
         step: usize,
         kicks: &BTreeMap<usize, f32>,
+        swing: Swing,
         beat_s: f32,
     ) -> f32 {
-        let on_grid = step as f32 * (SIXTEENTH_BEATS * beat_s);
-        (self.lag).after(kicks.get(&step).copied().unwrap_or(on_grid), rng)
+        let struck = kicks.get(&step).copied();
+        let swung = || self.swing.within(swing).at(step, beat_s);
+        (self.lag).after(struck.unwrap_or_else(swung), rng)
     }
 }
 
@@ -119,13 +123,15 @@ impl BassFigure {
 }
 
 impl BassChances {
-    /// The line over the loop as `bass` strikes it, its kicks those of `drums`.
+    /// The line over the loop as `bass` strikes it, its kicks those of `drums`, in
+    /// a song that swings by `swing`.
     pub(super) fn write(
         &self,
         rng: &mut NoiseStream,
         spans: &[Span],
         drums: &[Hit],
         bass: &BassStyle,
+        swing: Swing,
         beat_s: f32,
     ) -> Vec<Note> {
         let kicks = kicks_by_step(drums, beat_s);
@@ -168,7 +174,7 @@ impl BassChances {
         }
         let mut notes: Vec<Note> = Vec::with_capacity(line.len());
         for (step, midi) in line {
-            let at = bass.onset(rng, step, &kicks, beat_s);
+            let at = bass.onset(rng, step, &kicks, swing, beat_s);
             if let Some(last) = notes.last_mut() {
                 last.dur = at - last.at;
             }
@@ -189,7 +195,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::super::tests::{BAND_SIGMAS, SHARE_SEEDS, composer, sleeps, songs};
-    use super::super::{Chord, DrumKind, Harmony, Score, struck_on};
+    use super::super::{Chord, DrumKind, Harmony, SIXTEENTH_BEATS, Score, struck_on};
     use super::*;
     use crate::style::SLEEP;
 
@@ -208,12 +214,12 @@ mod tests {
     /// The 16th and the pitch of each note `part` writes over `s`, whose chords
     /// are `h`'s.
     fn written(part: &BassChances, seed: u64, s: &Score, h: &Harmony) -> Vec<(usize, u8)> {
-        let bass = &SLEEP.playing.bass;
         let line = part.write(
             &mut NoiseStream::new(seed),
             &h.spans,
             &s.drums,
-            bass,
+            &SLEEP.playing.bass,
+            Swing::Straight,
             s.beat_s(),
         );
         let pitches = line.iter().map(|note| note.midi);
@@ -695,8 +701,8 @@ mod tests {
     #[test]
     fn a_bass_strikes_its_styles_sixteenths_harder() {
         let bass = BassStyle {
-            lag: SLEEP.playing.bass.lag,
             strong: &[0, 8],
+            ..SLEEP.playing.bass
         };
         for step in 0..2 * SIXTEENTHS_PER_BAR {
             let velocity = if step % 8 == 0 {

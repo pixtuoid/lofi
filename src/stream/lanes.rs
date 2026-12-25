@@ -1269,28 +1269,30 @@ mod tests {
     #[test]
     fn a_songs_lanes_keep_to_their_registers() {
         let night = Controls::default().with_daylight(0.0);
-        let scores = crate::style::STYLES.map(test_score).into_iter();
-        for score in scores.chain([song_score(7, 0, night)]) {
+        let scores = (crate::style::STYLES.map(|style| ("the test's score", test_score(style))))
+            .into_iter()
+            .chain([("seed 7's song", song_score(7, 0, night))]);
+        for (which, score) in scores {
             let style = score.style;
             let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
             let stem = |lane| lane_alone(&score, lane, phrase);
             let [pad, lead] = [Lane::Pad, Lane::Sparkle].map(|lane| centroid_hz(&stem(lane)));
             assert!(
                 lead > 1.5 * pad,
-                "{style:?}: the lead at {lead:.0} Hz, over a pad at {pad:.0}"
+                "{style:?}, {which}: the lead at {lead:.0} Hz, over a pad at {pad:.0}"
             );
             let share = |stem: &[f32], lo, hi| band_energy_share(stem, lo, hi);
             let drums = stem(Lane::Drums);
             let (low, mid) = (share(&drums, 62.5, 125.0), share(&drums, 125.0, 250.0));
             assert!(
                 low > 0.2 && low > mid * 0.8,
-                "{style:?}: the drums lost the kick's floor ({low:.3}/{mid:.3})"
+                "{style:?}, {which}: the drums lost the kick's floor ({low:.3}/{mid:.3})"
             );
             let bass = stem(Lane::Bass);
             let sub = share(&bass, 31.0, 125.0);
             assert!(
                 sub > 0.35 && sub > share(&bass, 250.0, 1000.0),
-                "{style:?}: the bass must own the sub ({sub:.3})"
+                "{style:?}, {which}: the bass must own the sub ({sub:.3})"
             );
         }
     }
@@ -1439,7 +1441,7 @@ mod tests {
                 };
                 strikes.push((Lane::Sparkle, Some(lead_instrument), score));
             }
-            for instrument in style.playing.comp.iter().map(|part| part.instrument) {
+            for instrument in style.playing.comp.iter().map(|comp| comp.instrument) {
                 let mut score = song.clone();
                 score.comps[Chair::First as usize] = Comp {
                     instrument,
