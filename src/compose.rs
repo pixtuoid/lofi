@@ -1200,7 +1200,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
     (score, harmony)
 }
 
-/// The instruments a song's comps draw from `pool`, by weight.
+/// The instruments a seed's comps draw from `pool`, by weight.
 fn comps(rng: &mut NoiseStream, pool: &[(Instrument, u32)]) -> [Instrument; Chair::ALL.len()] {
     let (first, u) = (kind(rng.unit(), pool), rng.unit());
     let rest: Vec<(Instrument, u32)> = (pool.iter().copied())
