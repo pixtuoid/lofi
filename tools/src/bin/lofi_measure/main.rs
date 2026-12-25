@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Instant;
 
 use anyhow::{Context as _, ensure};
 use clap::error::ErrorKind;
@@ -84,13 +83,9 @@ fn measure(batch: &Batch) {
     for take in batch.takes() {
         let song = take.queue().next(take.controls());
         let score = song.score();
-        let started = Instant::now();
-        let frames = take.perform();
-        let took = started.elapsed();
+        let (frames, stems) = take.stems();
         let lufs = frames_lufs(&frames);
         let mix = fold(&frames);
-        // rendered again, so the render's time is the shipped one's
-        let stems = take.stems();
         println!(
             "{} {}: {:.1} bpm; lead {}, comp {}; song {:.1} s: {}",
             take.group_name(),
@@ -102,7 +97,7 @@ fn measure(batch: &Batch) {
             song.form()
         );
         let header = cells(&|lo, hi| band_label((lo, hi)));
-        print_row("lane", "LUFS", &header, "centroid", "ms");
+        print_row("lane", "LUFS", &header, "centroid");
         println!("  stems in shares of the mix's power, which they sum to");
         let transform = Transform::of(&mix);
         let spectrum = Spectrum::cross(&transform, &transform);
@@ -115,7 +110,6 @@ fn measure(batch: &Batch) {
                 &format!("{:.1}", mono_lufs(stem)),
                 &shares.into_iter().map(pct).collect::<Vec<_>>(),
                 &format!("{:.0}", own.centroid()),
-                "-",
             );
         }
         print_row(
@@ -123,7 +117,6 @@ fn measure(batch: &Batch) {
             &format!("{lufs:.1}"),
             &cells(&|lo, hi| pct(spectrum.share(lo, hi))),
             &format!("{:.0}", spectrum.centroid()),
-            &format!("{:.0}", took.as_secs_f64() * 1e3),
         );
         let spreads = bands.iter().zip(CORPUS.shares_pct);
         print_row(
@@ -133,16 +126,14 @@ fn measure(batch: &Batch) {
                 .map(|(&(lo, hi), spread)| percentile(100.0 * spectrum.share(lo, hi), spread)))
             .collect::<Vec<_>>(),
             &percentile(spectrum.centroid(), CORPUS.centroid_hz),
-            "",
         );
         let slope = ltas_slope(&spectrum);
         println!(
-            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of hiphop's corpus); rendered at {:.4} of real time",
+            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of hiphop's corpus)",
             take.mix_name(),
             LTAS_SPAN_HZ[0],
             LTAS_SPAN_HZ[1],
             percentile(slope, CORPUS.ltas_db_per_oct),
-            took.as_secs_f64() / (mix.len() as f64 / SR)
         );
         loudness.push((take, lufs));
     }
@@ -278,9 +269,9 @@ fn rows(stems: &Stems) -> impl Iterator<Item = (&'static str, &[f32])> {
 }
 
 /// One row of the table: a cell per band between its LUFS and centroid.
-fn print_row(name: &str, lufs: &str, bands: &[String], centroid: &str, ms: &str) {
+fn print_row(name: &str, lufs: &str, bands: &[String], centroid: &str) {
     let bands: String = bands.iter().map(|cell| format!(" {cell:>7}")).collect();
-    println!("  {name:<8} {lufs:>6}{bands} {centroid:>8} {ms:>6}");
+    println!("  {name:<8} {lufs:>6}{bands} {centroid:>8}");
 }
 
 /// A stem's part of `mix`'s power in each band, its `cross` with the mix, as

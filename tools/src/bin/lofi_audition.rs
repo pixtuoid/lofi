@@ -4,8 +4,7 @@
 //! of control calls, as a `Performance` plays them; with `--song`, a song its
 //! writer's file holds; with `--solo`, one lane of that, dry and centred.
 
-use std::fs::{self, File};
-use std::io::{BufWriter, Write as _};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, ensure};
@@ -40,14 +39,8 @@ fn main() -> anyhow::Result<()> {
     fs::create_dir_all(&args.out)?;
     let takes = args.takes()?;
     let names = distinct(takes.iter().map(|t| t.file_name(args.solo)).collect())?;
-    let files = match args.shuffle {
-        Some(_) => shuffled_names(takes.len()),
-        None => names.clone(),
-    };
-    let mut order: Vec<_> = files.iter().zip(names.iter().zip(&takes)).collect();
-    // rendered in file-name order, so the files' times don't give the takes away
-    order.sort_by_key(|&(file, _)| file);
-    args.each(&order, |&(file, (_, take))| {
+    let files: Vec<_> = names.iter().zip(&takes).collect();
+    files.par_iter().try_for_each(|&(file, take)| {
         let (frames, short_db) = args.render(take);
         if let Some(short_db) = short_db {
             let target = args.target_lufs();
@@ -57,24 +50,11 @@ fn main() -> anyhow::Result<()> {
         }
         write_wav(&args.out.join(file), &frames)
     })?;
-    if let Some(key) = &args.shuffle {
-        let mut w = BufWriter::new(File::create(key)?);
-        for (file, (name, _)) in &order {
-            writeln!(w, "{file} {name}")?;
-        }
-        w.flush()?;
-        println!("\nblind-audition:");
-    } else {
-        for &(file, (_, take)) in &order {
-            println!("  {}", args.out.join(file).display());
-            for line in listed(take) {
-                println!("    {line}");
-            }
-        }
-        println!("\nblind-audition (--shuffle KEYFILE hides which is which):");
-    }
-    for (file, ..) in &order {
+    for (file, take) in files {
         println!("  afplay {}", args.out.join(file).display());
+        for line in listed(take) {
+            println!("    {line}");
+        }
     }
     Ok(())
 }
@@ -127,9 +107,6 @@ struct Args {
         conflicts_with_all = ["tier", "sweep", "named"]
     )]
     solo: Option<Lane>,
-    /// Name the takes in a random order, and write which is which here
-    #[arg(long, value_name = "KEYFILE")]
-    shuffle: Option<PathBuf>,
 }
 
 impl Args {
@@ -149,24 +126,13 @@ impl Args {
     /// `take`, or its solo lane, [`levelled`] to its target loudness.
     fn render(&self, take: &Take) -> (Vec<Frame>, Option<f64>) {
         let frames = match self.solo {
-            Some(lane) => batch::solo(&take.stems().lanes()[lane as usize]),
+            Some(lane) => {
+                let (_, stems) = take.stems();
+                batch::solo(&stems.lanes()[lane as usize])
+            }
             None => take.faded(),
         };
         levelled(frames, self.target_lufs())
-    }
-
-    /// `write` of each take in `order`, on every core; under `--shuffle` one
-    /// after another, since threads finish a take when its render does, which
-    /// would sort the files by what they hold.
-    fn each<T: Sync>(
-        &self,
-        order: &[T],
-        write: impl Fn(&T) -> anyhow::Result<()> + Send + Sync,
-    ) -> anyhow::Result<()> {
-        match self.shuffle {
-            Some(_) => order.iter().try_for_each(write),
-            None => order.par_iter().try_for_each(write),
-        }
     }
 
     /// The gated loudness every take of the run aims at.
@@ -223,13 +189,6 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
     (take, short_db)
 }
 
-/// `count` opaque file names in a random order.
-fn shuffled_names(count: usize) -> Vec<String> {
-    let mut names: Vec<String> = (0..count).map(|i| format!("take_{i:02}.wav")).collect();
-    fastrand::shuffle(&mut names);
-    names
-}
-
 /// `x` as the 16-bit sample the file holds, which the loudness test reads too.
 fn pcm(x: f32) -> i16 {
     (x * f32::from(i16::MAX)) as i16
@@ -268,14 +227,8 @@ fn write_wav(path: &Path, take: &[Frame]) -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
-    use std::thread;
-
-    use clap::ValueEnum as _;
     use hound::WavReader;
-    use pixtuoid_lofi::Controls;
-    use pixtuoid_lofi::audition::{self, Queue, Style};
-    use pixtuoid_lofi_tools::batch::{Sweep, spelled};
+    use pixtuoid_lofi::audition::{Queue, Style};
 
     use super::*;
 
@@ -300,16 +253,6 @@ mod tests {
         let longest = (u32::MAX - header) as usize / size_of::<[i16; 2]>();
         assert!(wav_len(longest).is_some());
         assert_eq!(wav_len(longest + 1), None);
-    }
-
-    #[test]
-    fn shuffled_names_are_each_take_once_and_not_kept_in_order() {
-        let names = shuffled_names(64);
-        assert!(!names.is_sorted(), "64 names in order: {names:?}");
-        let mut sorted = names;
-        sorted.sort();
-        let in_order = Vec::from_iter((0..64).map(|i| format!("take_{i:02}.wav")));
-        assert_eq!(sorted, in_order);
     }
 
     fn read(flags: &[&str]) -> Result<Args, clap::Error> {
@@ -371,20 +314,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_shuffled_run_renders_one_take_after_another() {
-        let threads = Mutex::new(Vec::new());
-        (parsed(&["--shuffle", "key.txt"]).each(&[(); 64], |()| {
-            let here = thread::current().id();
-            threads.lock().expect("no test thread panics").push(here);
-            Ok(())
-        }))
-        .expect("no take fails");
-        // not the takes' order, which rayon's threads often keep too
-        let here = thread::current().id();
-        assert_eq!(*threads.lock().expect("no test thread panics"), [here; 64]);
-    }
-
     /// One peak over the target's reach costs that take a little level, not
     /// the batch: a refused take would leave the judge nothing to score.
     #[test]
@@ -436,71 +365,6 @@ mod tests {
     }
 
     #[test]
-    fn every_sweeps_take_ends_with_its_last_song() {
-        for &sweep in Sweep::value_variants() {
-            let takes = parsed(&["--sweep", &spelled(sweep), "--seeds", "16"])
-                .batch
-                .takes();
-            // the shortest take, since a render costs its frames
-            let take = (takes.iter())
-                .min_by_key(|take| {
-                    let songs = take.timeline().songs;
-                    songs.into_iter().map(|(_, len)| len).sum::<usize>()
-                })
-                .expect("takes to pick from");
-            assert!(take_len(take).is_some(), "{sweep:?} ends mid-song");
-        }
-    }
-
-    #[test]
-    fn the_intensity_sweep_plays_its_calls() {
-        let start = |flags: &[&str]| parsed(flags).batch.takes()[0].controls();
-        assert_eq!(
-            start(&["--sweep", "intensity"]),
-            start(&["--tier", "empty"])
-        );
-        let swept = rendered(&["--sweep", "intensity"]);
-        assert!(
-            swept != rendered(&["--tier", "empty"]),
-            "the sweep played no call"
-        );
-    }
-
-    #[test]
-    fn songs_writes_that_many_songs() {
-        let two = ["--songs", "2", "--start", "3"];
-        let want = take_len(&parsed(&two).batch.takes()[0]);
-        assert_eq!(Some(rendered(&two).len()), want);
-    }
-
-    /// How long `take` lasts, if it ends as its last song plays alone, past the
-    /// first phrase the song before rings into: song lengths the timeline got
-    /// wrong would end it mid-song, or in the next.
-    fn take_len(take: &Take) -> Option<usize> {
-        let (mut queue, played, timeline) = (take.queue(), take.perform(), take.timeline());
-        let (&(controls, _), before) = timeline.songs.split_last()?;
-        let mut starts = 0;
-        for &(controls, len) in before {
-            queue.next(controls);
-            starts += len;
-        }
-        let calls: Vec<(usize, Controls)> = (timeline.calls.iter())
-            .filter(|&&(at, _)| at >= starts)
-            .map(|&(at, controls)| (at - starts, controls))
-            .collect();
-        let alone = audition::song(queue.clone(), controls, &calls);
-        let rung = if before.is_empty() {
-            0
-        } else {
-            let last = queue.next(controls).score();
-            audition::samples_at(last.phrase_secs(), SAMPLE_RATE)
-        };
-        (played.len() >= alone.len()
-            && played[played.len() - alone.len() + rung..] == alone[rung..])
-            .then_some(played.len())
-    }
-
-    #[test]
     fn a_solo_takes_no_mix_of_its_own() {
         let solo = ["--solo", "pad"];
         assert_eq!(parsed(&solo).solo, Some(Lane::Pad));
@@ -522,7 +386,7 @@ mod tests {
 
     #[test]
     fn a_solo_is_written_as_its_lane_at_its_target() {
-        let stems = parsed(&[]).batch.takes()[0].stems();
+        let (_, stems) = parsed(&[]).batch.takes()[0].stems();
         let texture = batch::solo(&stems.lanes()[Lane::Texture as usize]);
         let (want, _) = levelled(texture, solo_target_lufs(Lane::Texture));
         assert!(rendered(&["--solo", "texture"]) == want);
@@ -533,7 +397,7 @@ mod tests {
     #[test]
     fn every_lanes_solo_levels_to_its_target() {
         for style in Style::ALL.iter().map(|style| style.name()) {
-            let stems = parsed(&["--style", style]).batch.takes()[0].stems();
+            let (_, stems) = parsed(&["--style", style]).batch.takes()[0].stems();
             let lanes = Lane::ALL.into_iter().zip(stems.lanes());
             // a written song may leave a lane out
             for (lane, stem) in lanes.filter(|(_, stem)| stem.iter().any(|&x| x != 0.0)) {

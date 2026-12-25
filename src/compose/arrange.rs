@@ -161,7 +161,7 @@ pub(crate) enum LeadEntry {
 pub(crate) struct FormChances {
     /// The body's phrases, each count with its weight.
     pub(crate) phrases: &'static [(usize, u32)],
-    /// How an intro moves the music lanes, each way with its weight.
+    /// How an intro comes in, each way with its weight.
     pub(crate) intro_edges: &'static [(Option<Edge>, u32)],
     /// The layers that rest together in the body, each set with its weight.
     pub(crate) rests: &'static [(&'static [Layer], u32)],

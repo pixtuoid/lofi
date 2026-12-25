@@ -36,7 +36,7 @@ impl fmt::Display for Edge {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct End {
     bars: usize,
-    /// How its bars move the music lanes, if they do.
+    /// How its bars move its lanes, if they do.
     edge: Option<Edge>,
 }
 
@@ -108,12 +108,12 @@ impl Form {
         ]
     }
 
-    /// How the intro moves the music lanes, if it does.
+    /// How the intro moves its lanes, if it does.
     pub(crate) fn intro_edge(&self) -> Option<Edge> {
         self.intro.edge
     }
 
-    /// How the outro moves the music lanes, if it does.
+    /// How the outro moves its lanes, if it does.
     pub(crate) fn outro_edge(&self) -> Option<Edge> {
         self.outro.edge
     }

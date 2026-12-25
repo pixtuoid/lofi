@@ -454,7 +454,7 @@ const WORDS: [&str; 14] = [
     "kick-late",
     // in hundredths of the voices' own
     "kit",
-    // bars, and how they come in and go out, if they move the music lanes
+    // bars, and how they come in and go out, if they fade or filter
     "intro",
     "outro",
     // the bar of the body the lanes its style filters low-pass in

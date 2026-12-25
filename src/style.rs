@@ -158,7 +158,7 @@ const DUCK_DB: Ducks = Ducks {
 /// their own, play as wide, and sleep's three as hiphop's.
 const MELODIC_SIDE_DB: f64 = -6.85;
 
-/// Hiphop's bass lane, which sleep's darkens.
+/// Hiphop's bass recipe, which sleep's darkens.
 const BASS: Recipe = Recipe {
     cutoff_hz: 900.0,
     // barely, since the voice sounds the hiphop playlist's basses' harmonics
@@ -174,7 +174,7 @@ const BASS: Recipe = Recipe {
     },
 };
 
-/// Hiphop's comp lane, which sleep's darkens and sets back.
+/// Hiphop's comp recipe, which sleep's darkens and sets back.
 const COMP: Recipe = Recipe {
     cutoff_hz: 2400.0,
     drive: DRIVE,

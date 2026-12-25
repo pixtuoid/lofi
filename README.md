@@ -87,7 +87,7 @@ music.render(&mut chunk);
 assert_eq!(music.position(), 1024);
 ```
 
-It brings in no other crates, and it doesn't play the sound itself: your program sends each chunk to the speakers, as [this small player](https://github.com/pixtuoid/lofi/blob/main/play/src/main.rs) does. Each `Frame` is one left and one right sample, at `dsp::SAMPLE_RATE` a second.
+It brings in no other crates, and it doesn't play the sound itself: your program renders ahead of time, outside the audio callback, and sends each chunk to the speakers, as [this small player](https://github.com/pixtuoid/lofi/blob/main/play/src/main.rs) does. Each `Frame` is one left and one right sample, at `dsp::SAMPLE_RATE` a second.
 
 [The docs of `Controls`](https://docs.rs/pixtuoid-lofi/latest/pixtuoid_lofi/struct.Controls.html) say what each one changes in the music.
 
