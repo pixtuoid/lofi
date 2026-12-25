@@ -22,24 +22,22 @@ pad 2 = 1
 pad 3: 0 Gb Db3 Gb3 Bb3 Db4
 pad 4 = 3
 pad 5-32 = 1
-// the floor drops half a step, the top voice makes room for the piano, and the chords change every
-// bar instead of every other
+// the top voice makes room for the piano
 pad 33: 0 F7 C3 F3 A3
 pad 34: 0 Bbm7 Db3 F3 Bb3
 pad 35: 0 Ebm7 Eb3 Gb3 Bb3
-// the door home, and the first time it isn't taken
+
 pad 36: 0 Ab7 Eb3 Gb3 Ab3 C4
 
 pad 37: 0 F7 Eb3 F3 A3
 pad 38: 0 Bbm7 Db3 F3 Bb3
-// the A that led up now leads down, and the door is taken
 pad 39: 0 Gbm Db3 Gb3 A3
 pad 40: 0 Ab7 Eb3 Gb3 Ab3 C4 | 8 Ab7 Gb3 Ab3 C4 Eb4
 // the top of the song
 pad 41: 0 Dbmaj7 F3 Ab3 C4 F4
 pad 42 = 41
 pad 43: 0 Gb Gb3 Bb3 Db4 Gb4
-// the turn's A, on its way down into the loop's own chord
+
 pad 44: 0 Gb Gb3 Bb3 Db4 Gb4 | 8 Gbm Gb3 A3 Db4 Gb4
 
 pad 45-46 = 41
@@ -60,7 +58,6 @@ hat 40: 0 4 8 12
 hat 41-48 = 9
 snare 9: 4 12
 snare 10-31 = 9
-// the last backbeat is left out, and the piano's first steps are in its place
 snare 32: 4
 
 snare 41-48 = 9
@@ -85,8 +82,9 @@ lead 24: 0:6 Eb5 | 6-:8 Db5
 lead 29: 8+:6 Eb5 | 14-:2 Eb5
 lead 30: 0:3 Bb4 | 3-:3 Ab4 | 6-:5 F4
 lead 31: 8+:6 Eb5 | 14-:2 Eb5
-// it stops here, and the piano takes over its last note
+
 lead 32: 0:3 C5 | 3-:3 Bb4 | 6-:4 Gb4
+// home
 lead 40: 8:6 Eb5 | 14-:2 Eb5
 lead 41: 0:3 Bb4 | 3-:5 Ab4 | 8+:6 Eb5 | 14-:2 Eb5
 lead 42: 0:3 C5 | 3-:6 Bb4 | 14-:2 C5
@@ -124,6 +122,7 @@ comp 13: 0+:6 F3 C4 Ab4 | 6-:2 F4 | 8:8 Ab3 Eb4
 comp 14: 3-:6 F3 C4 | 10:4 Ab3 F4 | 14:2 Ab4
 comp 15: 0+:8 Gb3 Db4 Bb4 | 8:3 Bb3 Gb4 | 11-:5 Eb4
 comp 16: 3-:8 Gb3 Bb3 Db4 | 14--:2 Eb4
+
 comp 17: 0:8 Ab3 C4 F4
 comp 18: 10-:4 Ab3 Eb4 | 14-:2 F4
 comp 19: 0:3 Bb3 Db4 Gb4 | 3-:5 Bb3 Eb4
@@ -142,23 +141,22 @@ comp 29: 0:8 Ab3 C4 F4
 comp 30: 11-:3 Ab3 Eb4 | 14-:2 F4
 comp 31: 0:6 Bb3 Db4 Gb4 | 6-:2 Eb4
 comp 32: 12-:2 Gb4 | 14:2 Bb4
-// the piano sings: a long step and two quick ones, down a flight and up the next, the left hand low
+// the piano sings
 comp 33: 0--:8 F2 Eb3 | 0:4 A4 | 4:2 G4 | 6-:2 F4 | 8:4 C4 | 12-:2 F4 | 14:2 A4
 comp 34: 0--:8 Bb2 F3 | 0:6 Bb4 | 6-:2 Ab4 | 8:6 F4
 comp 35: 0--:8 Bb2 Gb3 | 0:4 Gb4 | 4:2 F4 | 6-:2 Eb4 | 8:4 Db4 | 12-:2 Gb4 | 14:2 Bb4
 comp 36: 0--:8 Ab2 Gb3 | 0:6 Ab4 | 6-:2 Gb4 | 8:3 Eb4 | 12-:2 Eb4 | 14:2 Gb4
+
 comp 37: 0:4 A4 | 4:2 G4 | 6-:2 F4 | 8:4 C4 | 12-:2 F4 | 14:2 A4
 comp 38: 0:4 Bb4 | 4:2 Ab4 | 6-:2 F4 | 8:4 Db4 | 12-:4 Bb3
 comp 39: 0-:4 Db4 | 4:4 Eb4 | 8:4 Gb4 | 12:4 A4
 comp 40: 0-:14 Ab4
-// the lead has both: the piano keeps to the chords, but for two flights of its own
+// home
 comp 41: 0:8 Ab3 C4 F4
 comp 42: 10-:6 Ab3 F4
 comp 43: 0:8 Bb3 Db4 Gb4
-// the climb that led home leads up to the song's top, twice as fast
 comp 44: 8-:2 Db4 | 10-:2 Eb4 | 12:2 Gb4 | 14:2 A4
 comp 45: 0+:12 Db3 Ab3 C4 F4 Ab4
-// and down from the top in the rhythm the piano sang in
 comp 46: 8-:4 Ab4 | 12-:2 F4 | 14-:2 Eb4
 
 comp 47: 0:8 Gb3 Bb3 Db4
