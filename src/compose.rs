@@ -373,7 +373,7 @@ pub(crate) struct Playing {
     pub(crate) drums: DrumPart,
     /// The swing of a bass note with no kick under it.
     pub(crate) bass_swing: PartSwing,
-    /// How far behind its kick, or its place on the grid, each of the bass's
+    /// How far behind its kick, or where its swing puts it, each of the bass's
     /// notes lands, in seconds: about its tracks' median, its spread opinion.
     pub(crate) bass_lag: Spread,
 }
@@ -381,6 +381,7 @@ pub(crate) struct Playing {
 /// What a seed draws of a style's song before a note of it is chosen, but for its
 /// instruments, whose weights stand beside them in [`Playing`]: a writer is given
 /// it as a draft, and the desk holds a written song's tempo and kit to it.
+#[derive(Clone, Copy)]
 pub(crate) struct Writing {
     pub(crate) harmony: HarmonyStyle,
     /// What LOFI-BIBLE's tempo row says the style draws, in beats per minute,
@@ -399,6 +400,7 @@ impl Playing {
     }
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct LeadStyle {
     /// The lowest and highest notes the lead sings (MIDI).
     pub(crate) lo: u8,

@@ -10,6 +10,7 @@ use super::{
 };
 use crate::dsp::NoiseStream;
 
+#[derive(Clone, Copy)]
 pub(crate) struct HarmonyStyle {
     /// The share of its songs a style writes over [`MAJOR_LOOPS`], the rest
     /// over [`MINOR_LOOPS`].

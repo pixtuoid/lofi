@@ -8,7 +8,7 @@ use super::song::WrittenSong;
 use super::song::tests::SONG;
 use super::*;
 use crate::score;
-use crate::style::{HIPHOP, SLEEP, STYLES, Songs};
+use crate::style::{ALL_SWING, HIPHOP, SLEEP, STYLES, Songs};
 
 pub(super) const SWEEP: u64 = 64;
 
@@ -527,6 +527,48 @@ pub(super) fn words(s: &Score) -> Vec<u64> {
     words.extend(s.kit.factors().map(|f| u64::from(f.to_bits())));
     words.extend(notes(&second.notes));
     words
+}
+
+/// Told to swing with the song, a composed comp and the bass off its kicks fall
+/// as much later as the song's swing is than their own.
+#[test]
+fn a_composed_comp_and_bass_swing_with_the_song_where_its_style_says() {
+    const ROUNDING_S: f32 = 1e-4;
+    let mut swung = 0;
+    for seed in 0..SWEEP {
+        let (groove, _) = HIPHOP.writing.drums.groove(seed);
+        let [own, songs] = [&HIPHOP, &ALL_SWING].map(|style| composed(style, composer(), seed).0);
+        let beat_s = own.beat_s();
+        let kicks = drums::kicks_by_step(&own.drums, beat_s);
+        for (own, songs, swing, kicked) in [
+            (
+                &own.comps[0].notes,
+                &songs.comps[0].notes,
+                HIPHOP.playing.hands_swing,
+                false,
+            ),
+            (&own.bass, &songs.bass, HIPHOP.playing.bass_swing, true),
+        ] {
+            for (note, moved) in own.iter().zip(songs) {
+                let step = struck_on(note, beat_s);
+                let on_kick = kicked && kicks.contains_key(&step);
+                let [from, to] =
+                    [swing.within(groove.touch.swing), groove.touch.swing].map(|swing| {
+                        if on_kick {
+                            0.0
+                        } else {
+                            swing.late_s(step, beat_s)
+                        }
+                    });
+                assert!(
+                    (moved.at - note.at - (to - from)).abs() < ROUNDING_S,
+                    "seed {seed}: {note:?} moved to {moved:?}"
+                );
+                swung += usize::from(to - from > ROUNDING_S);
+            }
+        }
+    }
+    assert!(swung > 0);
 }
 
 /// A pair's second falls where the swing says, and the other 16ths on the grid

@@ -226,12 +226,11 @@ impl WrittenSong {
 
         let kicks = self.hits.iter().filter(|(_, kind)| *kind == DrumKind::Kick);
         let kicks: BTreeSet<usize> = kicks.map(|&(step, _)| step).collect();
-        let bass_swing = self.style.playing.bass_swing.within(self.touch.swing);
         // as `bass::onset` plays it
         let bass_late_s = |step| {
             let kick = kicks.contains(&step).then_some(DrumKind::Kick);
-            let on_grid = Spread::only(bass_swing.late_s(step, beat_s));
-            kick.map_or(on_grid, |kick| drum_late_s(kick, step)) + self.style.playing.bass_lag
+            let swung = Spread::only(self.bass_swing().late_s(step, beat_s));
+            kick.map_or(swung, |kick| drum_late_s(kick, step)) + self.style.playing.bass_lag
         };
         for (i, stroke) in self.bass.iter().enumerate() {
             let step = stroke.step;
@@ -1089,7 +1088,7 @@ fn no_strings(step: usize) -> String {
 pub(crate) mod tests {
     use super::*;
     use crate::compose::{Score, compose};
-    use crate::style::{HIPHOP, Songs};
+    use crate::style::{ALL_SWING, HIPHOP, Songs};
 
     /// A song with every word and mark a file has.
     pub(crate) const SONG: &str = "\
@@ -1475,6 +1474,34 @@ bass 4-10 = 3
             let line = bare.len() + last_bar.lines().count();
             let fault = format!("line {line}: the {part} on 15 may start too late to sound");
             assert_eq!(faults, [fault], "{last_bar}");
+        }
+    }
+
+    /// Read by another swing than it is struck in, a part would be let through too
+    /// late to sound, or refused in time.
+    #[test]
+    fn a_part_that_swings_with_its_song_has_the_less_time() {
+        const LAST: usize = SIXTEENTHS_PER_BAR - 1;
+        for (part, bar) in [
+            (WrittenPart::Lead, 12),
+            (WrittenPart::Comp, 6),
+            (WrittenPart::Comp2, 7),
+            (WrittenPart::Bass, 7),
+        ] {
+            // one voice, which no hand rolls
+            let mut song = with_bars(&format!("{} {bar}: {LAST} C3", part.name()));
+            song.touch.swing = Swing::Eighths(0.64);
+            let on = (part, (bar - 1) * SIXTEENTHS_PER_BAR + LAST);
+            // the slowest tempo it is too late at
+            let [own, songs] = [&HIPHOP, &ALL_SWING].map(|style| {
+                song.style = style;
+                let mut tempos = 80_u16..;
+                tempos.find(|&bpm| {
+                    song.bpm = f32::from(bpm);
+                    song.too_late().contains(&on)
+                })
+            });
+            assert!(songs < own, "{on:?}: {songs:?} and {own:?}");
         }
     }
 

@@ -16,6 +16,7 @@ use super::{
 use crate::dsp::NoiseStream;
 
 /// How a style's drums are struck, its hats in their song's swing.
+#[derive(Clone, Copy)]
 pub(crate) struct DrumPart {
     pub(crate) kick_swing: PartSwing,
     pub(crate) snare_swing: PartSwing,
@@ -31,6 +32,7 @@ pub(crate) struct DrumPart {
 /// playlist's drum stems' (the PR that added the part holds their measures),
 /// but for the downbeat's kick, and `open_hat_p` where it is 0, sleep's
 /// register.
+#[derive(Clone, Copy)]
 pub(crate) struct GrooveChances {
     /// The share of its songs whose snare falls on beat 3 alone, not on 2 and
     /// 4.
@@ -131,7 +133,7 @@ pub(super) struct Groove {
 pub(super) struct Touch {
     /// The hats' gain over the snare's, on the beats and on the off-eighths.
     pub(super) hats_over_snare: [f32; 2],
-    /// The hats' swing.
+    /// The hats' swing, and that of each part that swings with them.
     pub(super) swing: Swing,
     /// How far behind the hats the kicks land, in seconds.
     pub(super) kick_lag: f32,

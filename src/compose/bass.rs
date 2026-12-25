@@ -469,25 +469,6 @@ mod tests {
             .filter(|(a, b)| a != b)
     }
 
-    /// Without a kick to follow a bass note falls where its part's swing has its
-    /// 16th, and with one the swing moves nothing.
-    #[test]
-    fn a_bass_note_with_no_kick_falls_as_its_part_swings() {
-        let (beat_s, swing) = (0.5, Swing::Sixteenths(0.6));
-        let late = Spread::between(0.02, 0.02);
-        let kicks = BTreeMap::from([(3, 0.4)]);
-        let at = |step, swing| {
-            let rng = &mut NoiseStream::new(1);
-            onset(late, rng, step, &kicks, swing, beat_s)
-        };
-        // half a beat's pair of 16ths, whose first takes three fifths
-        for (step, on) in [(5, 0.65), (6, 0.75), (7, 0.9), (3, 0.4)] {
-            let past = at(step, swing) - on;
-            assert!((past - late.base).abs() < ROUNDING_S, "on {step}: {past} s");
-        }
-        assert_eq!(at(3, swing), at(3, Swing::Straight));
-    }
-
     /// A bass that kept its own time would lead a late kick, and one whose notes
     /// off the kicks swung with them would follow a swing the tracks' basses
     /// show no link to. No kick of sleep's swings, so one that does is the
