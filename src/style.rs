@@ -53,8 +53,8 @@ impl fmt::Debug for Style {
 #[cfg(test)]
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
-/// Hiphop's record but for its parts' swing, each its song's, which a test of
-/// that choice plays.
+/// Sleep's record but for its parts' swing, each its song's, which a test of that
+/// choice plays.
 #[cfg(test)]
 pub(crate) static ALL_SWING: Style = Style {
     name: "all swing",
@@ -64,12 +64,12 @@ pub(crate) static ALL_SWING: Style = Style {
         drums: DrumPart {
             kick_swing: PartSwing::Songs,
             snare_swing: PartSwing::Songs,
-            ..HIPHOP.playing.drums
+            ..SLEEP.playing.drums
         },
         bass_swing: PartSwing::Songs,
-        ..HIPHOP.playing
+        ..SLEEP.playing
     },
-    ..HIPHOP
+    ..SLEEP
 };
 
 /// The bass's lane by day, which the night's darkens.

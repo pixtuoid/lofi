@@ -530,45 +530,35 @@ pub(super) fn words(s: &Score) -> Vec<u64> {
     words
 }
 
-/// Told to swing with the song, a composed comp and the bass off its kicks fall
-/// as much later as the song's swing is than their own.
+/// Told to swing with the song, a composed comp and bass fall as much later as
+/// the song's swing is than the one they keep, the bass on a kick or off it.
 #[test]
 fn a_composed_comp_and_bass_swing_with_the_song_where_its_style_says() {
-    let mut swung = 0;
+    let playing = &SLEEP.playing;
+    let (mut comps, mut basses) = (0, 0);
     for seed in 0..SWEEP {
-        let (groove, _) = HIPHOP.writing.drums.groove(seed);
-        let [own, songs] = [&HIPHOP, &ALL_SWING].map(|style| composed(style, composer(), seed).0);
-        let beat_s = own.beat_s();
-        let kicks = drums::kicks_by_step(&own.drums, beat_s);
-        for (own, songs, swing, kicked) in [
-            (
-                &own.comps[0].notes,
-                &songs.comps[0].notes,
-                HIPHOP.playing.hands_swing,
-                false,
-            ),
-            (&own.bass, &songs.bass, HIPHOP.playing.bass_swing, true),
-        ] {
-            for (note, moved) in own.iter().zip(songs) {
-                let step = struck_on(note, beat_s);
-                let on_kick = kicked && kicks.contains_key(&step);
-                let [from, to] =
-                    [swing.within(groove.touch.swing), groove.touch.swing].map(|swing| {
-                        if on_kick {
-                            0.0
-                        } else {
-                            swing.late_s(step, beat_s)
-                        }
-                    });
-                assert!(
-                    (moved.at - note.at - (to - from)).abs() < SLACK_S,
-                    "seed {seed}: {note:?} moved to {moved:?}"
-                );
-                swung += usize::from(to - from > SLACK_S);
-            }
-        }
+        let (groove, _) = SLEEP.writing.drums.groove(seed);
+        let swing = groove.touch.swing;
+        let [own, songs] = [&SLEEP, &ALL_SWING].map(|style| composed(style, composer(), seed).0);
+        // how many notes of a part that keeps `kept` the song's swing moves
+        let moved = |kept: PartSwing, part: fn(&Score) -> &[Note]| {
+            let beat_s = own.beat_s();
+            let moves = |(own, song): &(&Note, &Note)| {
+                let step = struck_on(own, beat_s);
+                let by = swing.late_s(step, beat_s) - kept.within(swing).late_s(step, beat_s);
+                let off = song.at - own.at - by;
+                assert!(off.abs() < SLACK_S, "seed {seed}: {own:?}, then {song:?}");
+                by > SLACK_S
+            };
+            part(&own).iter().zip(part(&songs)).filter(moves).count()
+        };
+        comps += moved(playing.hands_swing, |score| &score.comps[0].notes);
+        basses += moved(playing.bass_swing, |score| &score.bass);
     }
-    assert!(swung > 0);
+    assert!(
+        comps > 0 && basses > 0,
+        "{comps} comps' and {basses} basses'"
+    );
 }
 
 /// A pair's second falls where the swing says, and the other 16ths on the grid

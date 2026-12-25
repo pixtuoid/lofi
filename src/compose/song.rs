@@ -1088,7 +1088,7 @@ fn no_strings(step: usize) -> String {
 pub(crate) mod tests {
     use super::*;
     use crate::compose::{Score, compose};
-    use crate::style::{ALL_SWING, HIPHOP, Songs};
+    use crate::style::{ALL_SWING, HIPHOP, SLEEP, Songs};
 
     /// A song with every word and mark a file has.
     pub(crate) const SONG: &str = "\
@@ -1493,7 +1493,7 @@ bass 4-10 = 3
             song.touch.swing = Swing::Eighths(0.64);
             let on = (part, (bar - 1) * SIXTEENTHS_PER_BAR + LAST);
             // the slowest tempo it is too late at
-            let [own, songs] = [&HIPHOP, &ALL_SWING].map(|style| {
+            let [own, songs] = [&SLEEP, &ALL_SWING].map(|style| {
                 song.style = style;
                 let mut tempos = 80_u16..;
                 tempos.find(|&bpm| {

@@ -961,7 +961,7 @@ mod tests {
                 swing,
                 kick_lag: 0.0,
             };
-            for (style, falls) in [(&ALL_SWING, swing), (&HIPHOP, Swing::Straight)] {
+            for (style, falls) in [(&ALL_SWING, swing), (&SLEEP, Swing::Straight)] {
                 let part = &style.playing.drums;
                 for step in 1..SIXTEENTHS_PER_BAR {
                     let rng = &mut NoiseStream::new(step as u64);
