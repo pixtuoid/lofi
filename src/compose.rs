@@ -334,6 +334,7 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
 }
 
 /// How a style's band plays its songs.
+#[derive(Clone, Copy)]
 pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
     /// How a song's comps may be played, an entry an instrument.

@@ -190,7 +190,8 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
 | each lane's gain beside the others by intensity | `stream::master`: `tier_gains`, a style's pad's in `style.rs` |
-| a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
+| a lane's dip under a kick | how deep: `style.rs`'s `duck_db`; how fast: `stream::lanes`' `SIDECHAIN_*_S` |
+| a lane's width, the side's turn | the pad's, the lead's and the comp's: `style.rs`'s `melodic_side_db`; the bass's and the kit's: `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; what ends a note: `compose::song`'s `WrittenSong::ends`; a part's numbers: `style.rs` |
 | what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes, its pad's lowest, and its comps' and its bass's highest: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums`; its B section: LOFI-BIBLE R11, and `lofi_desk b-section` for whether it is heard |
 | the form a draft deals (who plays when, edges, the comp's hand-off) | `compose::arrange`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form` |
