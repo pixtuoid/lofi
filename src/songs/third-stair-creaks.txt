@@ -2,6 +2,7 @@
 // stands on. In the B section nobody knocks: somebody stays on G until it gives half a
 // step, to an A flat the house hasn't had, and only then goes down.
 
+style hiphop
 key G minor
 tempo 67
 swing 8th 57.5

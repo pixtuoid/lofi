@@ -1,6 +1,7 @@
 // A little figure, there and back, drops a third and runs on, one chord too early. In the
 // B section slow notes wait for the chord.
 
+style hiphop
 key Bb major
 tempo 65
 swing 8th 62

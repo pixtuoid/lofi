@@ -8,7 +8,7 @@ use super::song::WrittenSong;
 use super::song::tests::SONG;
 use super::*;
 use crate::score;
-use crate::style::{ALL_SWING, HIPHOP, SLEEP, STYLES, Songs, drawn_styles};
+use crate::style::{ALL_SWING, SLEEP, STYLES, Songs, drawn_styles};
 
 pub(super) const SWEEP: u64 = 64;
 
@@ -133,7 +133,7 @@ fn each_instrument_shows_under_a_name_of_its_own() {
 #[test]
 fn a_score_names_its_second_comp_where_another_instrument_plays_it() {
     let named = |text: &str| {
-        let song = WrittenSong::read(&HIPHOP, text).expect("a song");
+        let song = WrittenSong::read(text).expect("a song");
         song.strike(0).second_comp_instrument_name()
     };
     assert_eq!(named(SONG), Some("piano"));
@@ -153,6 +153,25 @@ fn assert_drawn_at(what: &str, n: usize, p: f64) {
     );
 }
 
+/// An instrument the band lacks would play unheard by the tests of voices, lanes
+/// and recipes, which sweep the band's.
+#[test]
+fn a_seed_draws_no_instrument_its_style_doesnt_play() {
+    for (style, chances) in drawn_styles() {
+        let playing = &style.playing;
+        for (lead, _) in chances.lead_instruments {
+            assert!(
+                playing.lead.instruments.contains(lead),
+                "{style:?}'s lead on {lead:?}"
+            );
+        }
+        for (comp, _) in chances.comp_instruments {
+            let mut band = playing.comp.iter().map(|comp| comp.instrument);
+            assert!(band.any(|on| on == *comp), "{style:?}'s comp on {comp:?}");
+        }
+    }
+}
+
 /// Each instrument in the pool of a style's lead or comp is drawn for its
 /// weight's share of the songs seeds draw, and such a song's second comp
 /// instrument is another of its pool's, each drawn its weight's share of the
@@ -163,7 +182,7 @@ fn every_instrument_draws_its_pools_weight() {
         let songs: Vec<Drawn> = (0..SHARE_SEEDS)
             .map(|seed| Drawn::of(chances, &style.playing, seed))
             .collect();
-        let (leads, comps) = (chances.leads, chances.comps);
+        let (leads, comps) = (chances.lead_instruments, chances.comp_instruments);
         let share = |weight: u32, of: u32| f64::from(weight) / f64::from(of);
         let total = |pool: &[(Instrument, u32)]| pool.iter().map(|&(_, weight)| weight).sum();
         for &(instrument, weight) in leads {

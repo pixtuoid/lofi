@@ -2,6 +2,7 @@
 // keeps moving like water. The B section is the other way about: the heron is up and off,
 // no note struck twice running, and the piano stands, rocking on the same few notes.
 
+style hiphop
 key Eb minor
 tempo 84
 swing 8th 60.5

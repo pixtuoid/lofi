@@ -303,14 +303,26 @@ impl Groove {
     }
 
     /// The groove over the loop.
-    pub(super) fn lay(&self, rng: &mut NoiseStream, drums: &DrumStyle, beat_s: f32) -> Vec<Hit> {
+    pub(super) fn lay(
+        &self,
+        rng: &mut NoiseStream,
+        drum_style: &DrumStyle,
+        beat_s: f32,
+    ) -> Vec<Hit> {
         let mut out = Vec::new();
         for bar in 0..GEN_LOOP_BARS {
             let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
             let wobble = WOBBLE.draw(rng);
             for step in 0..SIXTEENTHS_PER_BAR {
                 for kind in self.drums_on(bar, step) {
-                    out.push(drums.strike(rng, &self.touch, kind, step, (bar_at, wobble), beat_s));
+                    out.push(drum_style.strike(
+                        rng,
+                        &self.touch,
+                        kind,
+                        step,
+                        (bar_at, wobble),
+                        beat_s,
+                    ));
                 }
             }
         }
@@ -940,15 +952,15 @@ mod tests {
             kick_lag: 0.01,
         };
         for style in STYLES {
-            let drums = &style.playing.drums;
+            let drum_style = &style.playing.drums;
             for (kind, step) in (DrumKind::ALL.into_iter())
                 .flat_map(|kind| (0..SIXTEENTHS_PER_BAR).map(move |step| (kind, step)))
             {
-                let late = drums.late_s(&touch, kind, step, beat_s);
+                let late = drum_style.late_s(&touch, kind, step, beat_s);
                 let on_grid = bar_at + step as f32 * SIXTEENTH_BEATS * beat_s;
                 let past = (0..64).map(|seed| {
                     let rng = &mut NoiseStream::new(seed);
-                    drums
+                    drum_style
                         .strike(rng, &touch, kind, step, (bar_at, 1.0), beat_s)
                         .at
                         - on_grid
@@ -979,10 +991,11 @@ mod tests {
                 kick_lag: 0.0,
             };
             for (style, falls) in [(&ALL_SWING, swing), (&SLEEP, Swing::Straight)] {
-                let drums = &style.playing.drums;
+                let drum_style = &style.playing.drums;
                 for step in 1..SIXTEENTHS_PER_BAR {
                     let rng = &mut NoiseStream::new(step as u64);
-                    let hit = drums.strike(rng, &touch, DrumKind::Snare, step, (0.0, 1.0), beat_s);
+                    let hit =
+                        drum_style.strike(rng, &touch, DrumKind::Snare, step, (0.0, 1.0), beat_s);
                     let off = hit.at - falls.at(step, beat_s);
                     assert!(
                         (SNARE_JITTER.base - ROUNDING_S..=SNARE_JITTER.hi() + ROUNDING_S)

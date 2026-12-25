@@ -2,6 +2,7 @@
 // up. The B section casts off: the same D, struck on the 1 for once, climbs where it used
 // to drop, and rocks with no beat under it.
 
+style hiphop
 key F major
 tempo 70
 swing 8th 57.5
