@@ -220,6 +220,7 @@ pub(crate) static HIPHOP: Style = Style {
             snare_gain: 0.85,
         },
         bass_lag: Spread::between(0.035, 0.05),
+        // an even spread whose quartiles are about its playlist's
         bpm: Spread::between(62.0, 85.0),
         // each span ends where our kit, read as its playlist's tracks are,
         // reads their P25 and P75 (the PR that set the spans holds the
@@ -366,6 +367,8 @@ pub(crate) static SLEEP: Style = Style {
             snare_gain: 0.43,
         },
         bass_lag: Spread::between(0.05, 0.07),
+        // by its playlist's upper quartile until its parts fill a slower bar
+        // (LOFI-BIBLE §2)
         bpm: Spread::between(73.0, 77.0),
         // set as hiphop's are
         kit: Kit {

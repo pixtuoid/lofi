@@ -370,9 +370,8 @@ pub(crate) struct Playing {
     /// How far behind its kick, or its place on the grid, each of the bass's
     /// notes lands, in seconds: about its tracks' median, its spread opinion.
     pub(crate) bass_lag: Spread,
-    /// How fast its songs go, in beats per minute, as LOFI-BIBLE's tempo row has
-    /// it: a seed draws one a song, rounded, and the desk holds a written song's
-    /// to it, as it does its kit.
+    /// How fast its songs go, in beats per minute: a seed draws one a song,
+    /// rounded, and the desk holds a written song's to it, as it does its kit.
     pub(crate) bpm: Spread,
     /// The kits its songs play on, drawn or written.
     pub(crate) kit: Kit<Spread>,
