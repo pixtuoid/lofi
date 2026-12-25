@@ -9,7 +9,7 @@ use super::song::{
 };
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompStyle, DrumKind, HAND_ACCENT, HeldChord, Hit,
-    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score, Spread,
+    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Score, Spread, Swing,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -119,9 +119,15 @@ impl Hand {
 }
 
 impl CompStyle {
-    /// How far past its 16th `midi`, a note of a comp's `stroke`, may start, as
-    /// [`WrittenSong::comp`] strikes it.
-    pub(super) fn late_s(self, stroke: &WrittenStroke, midi: u8, beat_s: f32) -> Spread {
+    /// How far past its 16th `midi`, a note of a comp's `stroke`, may start in
+    /// `swing`, as [`WrittenSong::comp`] strikes it.
+    pub(super) fn late_s(
+        self,
+        stroke: &WrittenStroke,
+        midi: u8,
+        swing: Swing,
+        beat_s: f32,
+    ) -> Spread {
         let gap = match stroke.way {
             Some(_) => Spread::only(STRING_GAP * beat_s),
             None if self.instrument.strums() => Spread::only(0.0),
@@ -133,7 +139,7 @@ impl CompStyle {
         };
         let gaps = stroke.notes.iter().filter(struck_before).count() as f32;
         Spread {
-            base: SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.base + gaps * gap.base,
+            base: swing.late_s(stroke.step, beat_s) + COMP_LAG.base + gaps * gap.base,
             span: COMP_LAG.span + gaps * gap.span,
         }
     }
@@ -170,6 +176,16 @@ impl WrittenSong {
             .collect()
     }
 
+    /// The lead's and the comps' swing.
+    pub(super) fn hands_swing(&self) -> Swing {
+        self.style.playing.hands_swing.within(self.touch.swing)
+    }
+
+    /// The swing of a bass note with no kick under it.
+    pub(super) fn bass_swing(&self) -> Swing {
+        self.style.playing.bass_swing.within(self.touch.swing)
+    }
+
     /// `struck`, `part`'s notes in the order struck and the stroke each is of, held
     /// until each ends.
     fn ring(&self, part: WrittenPart, struck: &[(&WrittenStroke, Note)], beat_s: f32) -> Vec<Note> {
@@ -197,7 +213,7 @@ impl WrittenSong {
         let mut struck: Vec<(&WrittenStroke, Note)> = Vec::new();
         for stroke in &self.lead {
             let rng = &mut Hand::Lead.stream(seed, stroke.step);
-            let at = LEAD_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
+            let at = LEAD_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
             let vel = leant(lead.velocity, PEAK_ACCENT, stroke.lean) * HAND_ACCENT.draw(rng);
             let notes = together(at, &stroke.notes, vel);
             struck.extend(notes.into_iter().map(|note| (stroke, note)));
@@ -215,7 +231,7 @@ impl WrittenSong {
         let mut struck: Vec<(&WrittenStroke, Note)> = Vec::new();
         for stroke in self.strokes(written) {
             let rng = &mut hand.stream(seed, stroke.step);
-            let at = COMP_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
+            let at = COMP_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
             let mut chords = self.chords.iter();
             let first = chords.any(|chord| chord.steps.start == stroke.step);
             let softer = if first { 1.0 } else { ANSWER_SOFTER };
@@ -234,7 +250,7 @@ impl WrittenSong {
 
     /// The bass under `drums`, a hit for each of the song's.
     fn bass(&self, seed: u64, drums: &[Hit], beat_s: f32) -> Vec<Note> {
-        let lag = self.style.playing.bass_lag;
+        let (swing, lag) = (self.bass_swing(), self.style.playing.bass_lag);
         let kicks = (self.hits.iter().zip(drums))
             .filter(|(written, _)| written.drum == DrumKind::Kick)
             .map(|(written, hit)| (written.step, hit.at))
@@ -242,7 +258,7 @@ impl WrittenSong {
         let mut struck: Vec<(&WrittenStroke, Note)> = Vec::new();
         for stroke in &self.bass {
             let rng = &mut Hand::Bass.stream(seed, stroke.step);
-            let at = onset(lag, rng, stroke.step, &kicks, beat_s);
+            let at = onset(lag, rng, stroke.step, &kicks, swing, beat_s);
             let velocity = velocity(stroke.step);
             let vel = leant(velocity, 0.0, stroke.lean) * HAND_ACCENT.draw(rng);
             // an uneven hand strikes no harder or softer than the bass does
@@ -283,6 +299,7 @@ mod tests {
     use super::super::song::tests::{SONG, read, with_bars};
     use super::*;
     use crate::compose::tests::words;
+    use crate::style::ALL_SWING;
 
     const SEEDS: std::ops::Range<u64> = 0..16;
     const SLACK_S: f32 = 1e-4;
@@ -326,12 +343,12 @@ mod tests {
     }
 
     #[test]
-    fn a_lead_note_lands_behind_the_comps_swing() {
+    fn a_lead_note_lands_behind_the_hands_swing() {
         for seed in SEEDS {
             let (song, score, sixteenth) = played(seed);
             assert_eq!(score.sparkle.len(), song.lead.len());
             for (stroke, note) in song.lead.iter().zip(&score.sparkle) {
-                let on = SWING_COMP.at(stroke.step, score.beat_s());
+                let on = song.hands_swing().at(stroke.step, score.beat_s());
                 assert!(lags(note.at, on, LEAD_LAG), "{stroke:?}: {note:?}");
                 assert_eq!([note.midi], stroke.notes[..]);
                 let held = stroke.held.map(|held| held as f32 * sixteenth);
@@ -428,9 +445,41 @@ mod tests {
         assert!(open.count() > 0);
     }
 
+    /// Each on a 16th its song swings, and the bass on one its kick strikes too.
+    #[test]
+    fn the_hands_and_the_bass_swing_with_a_song_where_its_style_says() {
+        let mut song =
+            with_bars("lead 3: 2 C5\ncomp 1: 2 E3\ncomp2 2: 2 E3\nbass 3: 2 F#1 | 10 D2\n");
+        song.style = &ALL_SWING;
+        song.touch.swing = Swing::Eighths(0.64);
+        for seed in SEEDS {
+            let score = song.strike(seed);
+            let on = |bar: usize, step| {
+                let bar_at = (bar - 1) as f32 * BEATS_PER_BAR * score.beat_s();
+                bar_at + song.touch.swing.at(step, score.beat_s())
+            };
+            let kicks = kicks_by_step(&score.drums, score.beat_s());
+            let bass_lag = ALL_SWING.playing.bass_lag;
+            let [first, second] = &score.comps;
+            for (note, on, lag) in [
+                (score.sparkle[0], on(3, 2), LEAD_LAG),
+                (first.notes[0], on(1, 2), COMP_LAG),
+                (second.notes[0], on(2, 2), COMP_LAG),
+                (score.bass[0], on(3, 2), bass_lag),
+                (
+                    score.bass[1],
+                    kicks[&(2 * SIXTEENTHS_PER_BAR + 10)],
+                    bass_lag,
+                ),
+            ] {
+                assert!(lags(note.at, on, lag), "seed {seed}: {note:?}, not by {on}");
+            }
+        }
+    }
+
     /// The bass lands with the kick it is written on, however that swings and
-    /// lags, and else on the grid; it stops for its next note, its chord's end
-    /// or where it is written to.
+    /// lags, and else where its own swing puts it; it stops for its next note,
+    /// its chord's end or where it is written to.
     #[test]
     fn a_bass_note_follows_its_kick_and_stops_for_the_next() {
         let song = with_bars(

@@ -25,7 +25,7 @@ use super::drums::Touch;
 use super::form::Form;
 use super::{
     ANTICIPATION_S, Chair, CompStyle, DrumKind, Edge, Instrument, Kit, LEAD_LAG, OCTAVE,
-    SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Spread, Swing, harmony,
+    SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Spread, Swing, harmony,
 };
 use crate::style::Style;
 
@@ -257,8 +257,8 @@ impl WrittenSong {
     /// The strokes that may start too late to sound, each its part and its 16th. A
     /// note has to start before what stops it, and any stroke before its song's
     /// end latches, or a comp's before its bar's does, since the other comp may
-    /// play the next. How far the bass lags and whether the kick swings are the
-    /// style's, so their limits move when it is fitted again.
+    /// play the next. How far the bass lags and which parts swing are the style's, so
+    /// their limits move when it is fitted again.
     fn too_late(&self) -> Vec<(WrittenPart, usize)> {
         let beat_s = self.beat_s();
         let song_ends = self.form.bars() * SIXTEENTHS_PER_BAR;
@@ -296,9 +296,9 @@ impl WrittenSong {
             }
         }
 
-        let lead_late_s = |stroke: &WrittenStroke, _| {
-            Spread::only(SWING_COMP.late_s(stroke.step, beat_s)) + LEAD_LAG
-        };
+        let swing = self.hands_swing();
+        let lead_late_s =
+            |stroke: &WrittenStroke, _| Spread::only(swing.late_s(stroke.step, beat_s)) + LEAD_LAG;
         for stroke in &self.lead {
             for &midi in &stroke.notes {
                 let stops_s = self.stops_s(WrittenPart::Lead, stroke, midi, lead_late_s);
@@ -309,7 +309,7 @@ impl WrittenSong {
 
         for chair in Chair::ALL {
             let (part, comp) = (WrittenPart::comp(chair), self.comp_styles[chair as usize]);
-            let late_s = |stroke: &WrittenStroke, midi| comp.late_s(stroke, midi, beat_s);
+            let late_s = |stroke: &WrittenStroke, midi| comp.late_s(stroke, midi, swing, beat_s);
             for stroke in self.strokes(part) {
                 let bar_ends = bar_of(stroke.step) * SIXTEENTHS_PER_BAR;
                 for &midi in &stroke.notes {
@@ -330,8 +330,8 @@ impl WrittenSong {
         // as `bass::onset` plays it
         let bass_late_s = |stroke: &WrittenStroke, _| {
             let kick = kicks.contains(&stroke.step).then_some(DrumKind::Kick);
-            kick.map_or(Spread::only(0.0), |kick| drum_late_s(kick, stroke.step))
-                + self.style.playing.bass_lag
+            let swung = Spread::only(self.bass_swing().late_s(stroke.step, beat_s));
+            kick.map_or(swung, |kick| drum_late_s(kick, stroke.step)) + self.style.playing.bass_lag
         };
         for stroke in &self.bass {
             for &midi in &stroke.notes {
@@ -456,9 +456,9 @@ const WORDS: [&str; 13] = [
     "key",
     // beats a minute
     "tempo",
-    // the drums': `none`, or the note whose pairs swing and the percent of a
-    // pair its first takes, to a tenth, `8th 57` or `16th 56.5`; the lead and the
-    // comps swing by [`SWING_COMP`](super::SWING_COMP) whatever it says
+    // `none`, or the note whose pairs swing and the percent of a pair its first
+    // takes, to a tenth, `8th 57` or `16th 56.5`: the hats', and that of each part
+    // whose [`PartSwing`](super::PartSwing) is its song's
     "swing",
     // each an instrument of its style
     "lead",
@@ -1210,7 +1210,7 @@ fn no_strings(step: usize) -> String {
 pub(crate) mod tests {
     use super::*;
     use crate::compose::{Score, compose};
-    use crate::style::{HIPHOP, Songs};
+    use crate::style::{ALL_SWING, HIPHOP, SLEEP, Songs};
 
     /// A song with every word and mark a file has.
     pub(crate) const SONG: &str = "\
@@ -1671,6 +1671,34 @@ bass 4-10 = 3
             let line = bare.len() + last_bar.lines().count();
             let fault = format!("line {line}: the {part} on 15 may start too late to sound");
             assert_eq!(faults, [fault], "{last_bar}");
+        }
+    }
+
+    /// Read by another swing than it is struck in, a part would be let through too
+    /// late to sound, or refused in time.
+    #[test]
+    fn a_part_that_swings_with_its_song_has_the_less_time() {
+        const LAST: usize = SIXTEENTHS_PER_BAR - 1;
+        for (part, bar) in [
+            (WrittenPart::Lead, 12),
+            (WrittenPart::Comp, 6),
+            (WrittenPart::Comp2, 7),
+            (WrittenPart::Bass, 7),
+        ] {
+            // one voice, which no hand rolls
+            let mut song = with_bars(&format!("{} {bar}: {LAST} C3", part.name()));
+            song.touch.swing = Swing::Eighths(0.64);
+            let on = (part, (bar - 1) * SIXTEENTHS_PER_BAR + LAST);
+            // the slowest tempo it is too late at
+            let [own, songs] = [&SLEEP, &ALL_SWING].map(|style| {
+                song.style = style;
+                let mut tempos = 80_u16..;
+                tempos.find(|&bpm| {
+                    song.bpm = f32::from(bpm);
+                    song.too_late().contains(&on)
+                })
+            });
+            assert!(songs < own, "{on:?}: {songs:?} and {own:?}");
         }
     }
 

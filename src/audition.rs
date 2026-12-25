@@ -66,13 +66,6 @@ pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<St
     ))
 }
 
-/// The slowest and the fastest a song of the style `controls` play goes, in
-/// whole beats per minute.
-pub fn tempi(controls: Controls) -> [f32; 2] {
-    let bpm = song_style(controls).playing.bpm;
-    [bpm.base, bpm.hi()].map(f32::round)
-}
-
 /// A performance of `run`, from its first song.
 pub fn performance(run: impl Into<Run>, controls: Controls) -> Performance {
     Performance::from_song(run, 0, controls)
