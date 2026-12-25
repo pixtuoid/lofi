@@ -107,10 +107,7 @@ impl Sweep {
                 now.with_intensity(tier.intensity())
             }),
             Sweep::Rain => middle_half(bar, bars).map(|on| now.with_rain(f32::from(u8::from(on)))),
-            Sweep::Dusk => (bar == 0).then(|| {
-                let [_, (_, night)] = STYLES;
-                now.with_daylight(night)
-            }),
+            Sweep::Dusk => (bar == 0).then(|| now.with_daylight(0.0)),
         }
     }
 }
@@ -1082,7 +1079,7 @@ mod tests {
 
     #[test]
     fn every_sweep_asks_for_the_controls_it_names() {
-        let [(_, day), (_, night)] = STYLES;
+        let (day, night) = (1.0, 0.0);
         let [empty, _, busy] = TIER_INTENSITIES;
         for (sweep, take) in sweep_takes() {
             let (name, timeline) = (take.name(), take.timeline());

@@ -53,7 +53,7 @@ impl fmt::Debug for Style {
 #[cfg(test)]
 pub(crate) const STYLES: [&Style; 2] = [&HIPHOP, &SLEEP];
 
-/// The bass's lane by day, which the night's darkens.
+/// Hiphop's bass lane, which sleep's darkens.
 const BASS: Recipe = Recipe {
     cutoff_hz: 900.0,
     // barely, since the voice sounds the hiphop playlist's basses' harmonics
@@ -69,7 +69,7 @@ const BASS: Recipe = Recipe {
     },
 };
 
-/// The comp's lane by day, which the night's darkens and sets back.
+/// Hiphop's comp lane, which sleep's darkens and sets back.
 const COMP: Recipe = Recipe {
     cutoff_hz: 2400.0,
     drive: DRIVE,
