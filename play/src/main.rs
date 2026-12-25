@@ -29,8 +29,8 @@ struct Args {
     /// Play it darker and softer, as on a rainy day
     #[arg(long)]
     rain: bool,
-    /// Which songs: the number the player printed, with the same choices,
-    /// plays them again [default: new songs each time]
+    /// Which songs, or in what order: the number the player printed, with the
+    /// same choices, plays the same again [default: another number each time]
     #[arg(long, value_name = "NUMBER")]
     seed: Option<u64>,
 }
@@ -231,7 +231,7 @@ mod tests {
     }
 
     #[test]
-    fn each_run_that_names_no_seed_plays_songs_of_its_own() {
+    fn each_run_that_names_no_seed_takes_another() {
         let args = args(&[]);
         assert_ne!(args.seed(), args.seed());
     }

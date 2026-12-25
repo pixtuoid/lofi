@@ -2,14 +2,12 @@
 //! how hard, and how long it rings. The song says what is struck; nothing here
 //! chooses a note.
 
-use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, velocity};
+use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, onset, velocity};
 use super::drums::WOBBLE;
-use super::guitar::{STRING_GAP, Way, strum};
-use super::song::{MOST_LEAN, WrittenSong, WrittenStroke};
+use super::song::{MOST_LEAN, Way, WrittenSong, WrittenStroke};
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompPart, DrumKind, HAND_ACCENT, HeldChord, Hit,
-    LEAD_LAG, Note, PEAK_ACCENT, ROLL, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Score,
-    Spread, hold_until_restruck, rolled,
+    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Score, Spread, Swing,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -24,6 +22,61 @@ fn leant(spread: Spread, peak: f32, lean: i8) -> f32 {
     let reach = spread.span / 2.0;
     let reach = if lean > 0 { reach + peak } else { reach };
     spread.base + spread.span / 2.0 + reach * f32::from(lean) / f32::from(MOST_LEAN)
+}
+
+/// The share of a strum's period between one string and the next: "2.2% of
+/// the total period" (<https://patents.google.com/patent/US7420114B1/en>),
+/// its period a down and an up stroke, here a beat.
+const STRING_GAP: f32 = 0.022;
+
+/// An upstroke's velocity under a downstroke's: the strum's downstrokes fall
+/// on the beat (opinion).
+const UPSTROKE_SOFTER: f32 = 0.8;
+
+/// `strings`, low to high, strummed `way` from `at`, their holds yet to be set.
+fn strum(at: f32, strings: &[u8], way: Way, vel: f32, beat_s: f32) -> Vec<Note> {
+    let string = |(k, &midi): (usize, &u8), vel| Note {
+        at: at + k as f32 * STRING_GAP * beat_s,
+        midi,
+        vel,
+        dur: 0.0,
+    };
+    match way {
+        Way::Down => (strings.iter().enumerate())
+            .map(|s| string(s, vel))
+            .collect(),
+        Way::Up => (strings.iter().rev().enumerate())
+            .map(|s| string(s, vel * UPSTROKE_SOFTER))
+            .collect(),
+    }
+}
+
+/// A chord's roll from one voice to the next, in seconds, and a rolled voice's
+/// softer velocity.
+const ROLL: Spread = Spread {
+    base: 0.012,
+    span: 0.008,
+};
+const ROLLED_SOFTER: f32 = 0.9;
+
+/// `keys`, low to high, struck from `at`, their holds yet to be set: each
+/// [`ROLL`] after the one under it, and softer than the lowest, as a hand rolls a
+/// chord a sequencer stamps.
+fn rolled(rng: &mut NoiseStream, at: f32, keys: &[u8], vel: f32) -> Vec<Note> {
+    let mut at = at;
+    (keys.iter().enumerate())
+        .map(|(k, &midi)| {
+            if k > 0 {
+                at = ROLL.after(at, rng);
+            }
+            Note {
+                at,
+                midi,
+                vel: if k > 0 { vel * ROLLED_SOFTER } else { vel },
+                dur: 0.0,
+            }
+        })
+        .collect()
 }
 
 /// What strikes a stroke. Each 16th a hand strikes draws from a stream of its
@@ -53,13 +106,19 @@ impl Hand {
 }
 
 impl CompPart {
-    /// How far past its 16th `midi`, a note of a comp's `stroke`, may start, as
-    /// [`WrittenSong::comp`] strikes it.
-    pub(super) fn late_s(self, stroke: &WrittenStroke, midi: u8, beat_s: f32) -> Spread {
-        let gap = match (self, stroke.way) {
-            (_, Some(_)) => Spread::only(STRING_GAP * beat_s),
-            (CompPart::Guitar(_), None) => Spread::only(0.0),
-            (CompPart::Keys(_) | CompPart::Piano(_), None) => ROLL,
+    /// How far past its 16th `midi`, a note of a comp's `stroke`, may start in
+    /// `swing`, as [`WrittenSong::comp`] strikes it.
+    pub(super) fn late_s(
+        self,
+        stroke: &WrittenStroke,
+        midi: u8,
+        swing: Swing,
+        beat_s: f32,
+    ) -> Spread {
+        let gap = match stroke.way {
+            Some(_) => Spread::only(STRING_GAP * beat_s),
+            None if self.instrument.strums() => Spread::only(0.0),
+            None => ROLL,
         };
         let struck_before = |&&other: &&u8| match stroke.way {
             Some(Way::Up) => other > midi,
@@ -67,7 +126,7 @@ impl CompPart {
         };
         let gaps = stroke.notes.iter().filter(struck_before).count() as f32;
         Spread {
-            base: SWING_COMP.late_s(stroke.step, beat_s) + COMP_LAG.base + gaps * gap.base,
+            base: swing.late_s(stroke.step, beat_s) + COMP_LAG.base + gaps * gap.base,
             span: COMP_LAG.span + gaps * gap.span,
         }
     }
@@ -85,7 +144,7 @@ impl WrittenSong {
             chords: self.held(beat_s),
             sparkle: self.lead(seed, beat_s),
             comps: Chair::ALL.map(|chair| Comp {
-                instrument: self.comp_parts[chair as usize].instrument(),
+                instrument: self.comp_parts[chair as usize].instrument,
                 notes: self.comp(seed, chair, beat_s),
             }),
             bass: self.bass(seed, &drums, beat_s),
@@ -104,12 +163,22 @@ impl WrittenSong {
             .collect()
     }
 
+    /// The lead's and the comps' swing.
+    pub(super) fn hands_swing(&self) -> Swing {
+        self.style.playing.hands_swing.within(self.touch.swing)
+    }
+
+    /// The swing of a bass note with no kick under it.
+    pub(super) fn bass_swing(&self) -> Swing {
+        self.style.playing.bass_swing.within(self.touch.swing)
+    }
+
     fn lead(&self, seed: u64, beat_s: f32) -> Vec<Note> {
-        let lead = &self.style.writing.lead;
+        let lead = &self.style.playing.lead;
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let sung = |stroke: &WrittenStroke| {
             let rng = &mut Hand::Lead.stream(seed, stroke.step);
-            let at = LEAD_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
+            let at = LEAD_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
             let vel = leant(lead.velocity, PEAK_ACCENT, stroke.lean) * HAND_ACCENT.draw(rng);
             let dur = (stroke.held).map_or(lead.dur, |held| held as f32 * sixteenth);
             let notes = stroke.notes.clone().into_iter();
@@ -128,19 +197,19 @@ impl WrittenSong {
         let mut out = Vec::new();
         for chord in &self.chords {
             let mut notes: Vec<Note> = Vec::new();
-            // how long the song or the part holds each of them
+            // how long the song holds each of them, where it says
             let mut holds: Vec<Option<f32>> = Vec::new();
             for stroke in strokes.iter().filter(|s| chord.steps.contains(&s.step)) {
                 let rng = &mut hand.stream(seed, stroke.step);
-                let at = COMP_LAG.after(SWING_COMP.at(stroke.step, beat_s), rng);
+                let at = COMP_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
                 let first = stroke.step == chord.steps.start;
                 let softer = if first { 1.0 } else { ANSWER_SOFTER };
-                let vel = leant(part.velocity(), 0.0, stroke.lean) * softer;
+                let vel = leant(part.velocity, 0.0, stroke.lean) * softer;
                 // an uneven hand strikes no harder than its voice was fitted at
-                let vel = (vel * HAND_ACCENT.draw(rng)).min(part.velocity().hi());
-                notes.extend(match (part, stroke.way) {
-                    (_, Some(way)) => strum(at, &stroke.notes, way, vel, beat_s),
-                    (CompPart::Guitar(_), None) => (stroke.notes.iter())
+                let vel = (vel * HAND_ACCENT.draw(rng)).min(part.velocity.hi());
+                notes.extend(match stroke.way {
+                    Some(way) => strum(at, &stroke.notes, way, vel, beat_s),
+                    None if part.instrument.strums() => (stroke.notes.iter())
                         .map(|&midi| Note {
                             at,
                             midi,
@@ -148,14 +217,12 @@ impl WrittenSong {
                             dur: 0.0,
                         })
                         .collect(),
-                    (CompPart::Keys(_) | CompPart::Piano(_), None) => {
-                        rolled(rng, at, &stroke.notes, vel, 0.0)
-                    }
+                    None => rolled(rng, at, &stroke.notes, vel),
                 });
                 let hold = stroke.held.map(|held| held as f32 * sixteenth);
-                holds.resize(notes.len(), hold.or(part.dur()));
+                holds.resize(notes.len(), hold);
             }
-            hold_until_restruck(&mut notes, chord.steps.end as f32 * sixteenth);
+            part.hold(&mut notes, chord.steps.end as f32 * sixteenth);
             for (note, hold) in notes.iter_mut().zip(holds) {
                 note.dur = hold.unwrap_or(note.dur);
             }
@@ -167,7 +234,7 @@ impl WrittenSong {
     /// The bass under `drums`, a hit for each of the song's, each note until its
     /// next, its chord's end or where it is written to.
     fn bass(&self, seed: u64, drums: &[Hit], beat_s: f32) -> Vec<Note> {
-        let part = &self.style.writing.bass;
+        let (swing, lag) = (self.bass_swing(), self.style.playing.bass_lag);
         let sixteenth = beat_s * SIXTEENTH_BEATS;
         let kicks = (self.hits.iter().zip(drums))
             .filter(|((_, drum), _)| *drum == DrumKind::Kick)
@@ -178,7 +245,7 @@ impl WrittenSong {
             let end = chord.steps.end as f32 * sixteenth;
             for stroke in (self.bass.iter()).filter(|s| chord.steps.contains(&s.step)) {
                 let rng = &mut Hand::Bass.stream(seed, stroke.step);
-                let at = part.onset(rng, stroke.step, &kicks, beat_s);
+                let at = onset(lag, rng, stroke.step, &kicks, swing, beat_s);
                 let velocity = velocity(stroke.step);
                 let vel = leant(velocity, 0.0, stroke.lean) * HAND_ACCENT.draw(rng);
                 // an uneven hand strikes no harder or softer than the bass does
@@ -194,7 +261,7 @@ impl WrittenSong {
     }
 
     fn drums(&self, seed: u64, beat_s: f32) -> Vec<Hit> {
-        let part = &self.style.writing.drums;
+        let part = &self.style.playing.drums;
         (self.hits.iter())
             .map(|&(step, kind)| {
                 let (bar, slot) = (step / SIXTEENTHS_PER_BAR, step % SIXTEENTHS_PER_BAR);
@@ -215,11 +282,11 @@ impl WrittenSong {
 #[cfg(test)]
 mod tests {
     use super::super::drums::kicks_by_step;
-    use super::super::guitar::STRING_GAP;
     use super::super::song::tests::{SONG, read, with_bars};
-    use super::super::{ROLL, ROLLED_SOFTER, assert_golden, held_until_restruck};
+    use super::super::{assert_golden, held_until_restruck};
     use super::*;
     use crate::compose::tests::words;
+    use crate::style::ALL_SWING;
 
     const SEEDS: std::ops::Range<u64> = 0..16;
     const SLACK_S: f32 = 1e-4;
@@ -253,16 +320,16 @@ mod tests {
     }
 
     #[test]
-    fn a_lead_note_lands_behind_the_comps_swing() {
+    fn a_lead_note_lands_behind_the_hands_swing() {
         for seed in SEEDS {
             let (song, score, sixteenth) = played(seed);
             assert_eq!(score.sparkle.len(), song.lead.len());
             for (stroke, note) in song.lead.iter().zip(&score.sparkle) {
-                let on = SWING_COMP.at(stroke.step, score.beat_s());
+                let on = song.hands_swing().at(stroke.step, score.beat_s());
                 assert!(lags(note.at, on, LEAD_LAG), "{stroke:?}: {note:?}");
                 assert_eq!([note.midi], stroke.notes[..]);
                 let held = stroke.held.map(|held| held as f32 * sixteenth);
-                assert_eq!(note.dur, held.unwrap_or(song.style.writing.lead.dur));
+                assert_eq!(note.dur, held.unwrap_or(song.style.playing.lead.dur));
             }
         }
     }
@@ -312,7 +379,7 @@ mod tests {
         let song =
             with_bars("lead 3: 0 C5\ncomp 1: 0++ E3\ncomp2 2: 0 E3\nbass 3: 0++ F#1 | 7-- F#1\n");
         let hardest = [
-            song.comp_parts[0].velocity().hi(),
+            song.comp_parts[0].velocity.hi(),
             DOWNBEAT_VELOCITY.hi(),
             -LATER_VELOCITY.base,
         ];
@@ -348,16 +415,48 @@ mod tests {
     fn an_eps_note_is_held_as_its_parts() {
         let text = SONG.replace("comp2 piano", "comp2 ep");
         let (song, score) = (read(&text), read(&text).strike(0));
-        let CompPart::Keys(keys) = song.comp_parts[1] else {
-            panic!("an ep plays a keys part");
-        };
-        let open = score.comps[1].notes.iter().filter(|n| n.dur == keys.dur);
+        let dur = song.comp_parts[1]
+            .dur
+            .expect("an ep's part holds its notes");
+        let open = score.comps[1].notes.iter().filter(|n| n.dur == dur);
         assert!(open.count() > 0);
     }
 
+    /// Each on a 16th its song swings, and the bass on one its kick strikes too.
+    #[test]
+    fn the_hands_and_the_bass_swing_with_a_song_where_its_style_says() {
+        let mut song =
+            with_bars("lead 3: 2 C5\ncomp 1: 2 E3\ncomp2 2: 2 E3\nbass 3: 2 F#1 | 10 D2\n");
+        song.style = &ALL_SWING;
+        song.touch.swing = Swing::Eighths(0.64);
+        for seed in SEEDS {
+            let score = song.strike(seed);
+            let on = |bar: usize, step| {
+                let bar_at = (bar - 1) as f32 * BEATS_PER_BAR * score.beat_s();
+                bar_at + song.touch.swing.at(step, score.beat_s())
+            };
+            let kicks = kicks_by_step(&score.drums, score.beat_s());
+            let bass_lag = ALL_SWING.playing.bass_lag;
+            let [first, second] = &score.comps;
+            for (note, on, lag) in [
+                (score.sparkle[0], on(3, 2), LEAD_LAG),
+                (first.notes[0], on(1, 2), COMP_LAG),
+                (second.notes[0], on(2, 2), COMP_LAG),
+                (score.bass[0], on(3, 2), bass_lag),
+                (
+                    score.bass[1],
+                    kicks[&(2 * SIXTEENTHS_PER_BAR + 10)],
+                    bass_lag,
+                ),
+            ] {
+                assert!(lags(note.at, on, lag), "seed {seed}: {note:?}, not by {on}");
+            }
+        }
+    }
+
     /// The bass lands with the kick it is written on, however that swings and
-    /// lags, and else on the grid; it stops for its next note, its chord's end
-    /// or where it is written to.
+    /// lags, and else where its own swing puts it; it stops for its next note,
+    /// its chord's end or where it is written to.
     #[test]
     fn a_bass_note_follows_its_kick_and_stops_for_the_next() {
         let song = with_bars(
@@ -369,7 +468,7 @@ mod tests {
             let kicks = kicks_by_step(&score.drums, score.beat_s());
             let ons = [kicks[&32], 35.0 * sixteenth, 40.0 * sixteenth, kicks[&55]];
             for (note, on) in score.bass.iter().zip(ons) {
-                assert!(lags(note.at, on, song.style.writing.bass.lag), "{note:?}");
+                assert!(lags(note.at, on, song.style.playing.bass_lag), "{note:?}");
             }
             let ends: Vec<f32> = score.bass.iter().map(|n| n.at + n.dur).collect();
             let [first, second, third, fourth] = score.bass[..] else {

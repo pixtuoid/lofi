@@ -9,8 +9,6 @@ mod compose;
 mod perform;
 #[cfg(test)]
 mod score;
-// only its tests read them until a style plays them
-#[cfg(test)]
 mod songs;
 mod stream;
 mod style;

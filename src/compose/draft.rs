@@ -1,24 +1,22 @@
 //! A seed's song as its writer is given it, in the file they fill in: the
-//! header, the chords and the drums the seed draws, and who plays when. It has
-//! none of the notes the seed composes: those are the writer's to write.
+//! header, the chords and the drums the seed draws, and who plays when.
 
 use super::drums::Groove;
 use super::form::{arrange, runs};
 use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
-use super::{
-    Chair, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR, Score, composed,
-};
+use super::{Chair, Drawn, DrumKind, Edge, Form, GEN_LOOP_BARS, Lane, OCTAVE, SIXTEENTHS_PER_BAR};
 use crate::style::Style;
 
 /// `seed`'s song in `style` as a file with its notes yet to be written, in the
 /// key the seed draws or moved whole onto `tonic`.
 pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) -> String {
-    let (score, harmony) = composed(style, seed);
-    let form = arrange(seed, &style.writing.form);
-    let (groove, _) = (style.writing.drums).groove(seed);
+    let writing = &style.writing;
+    let song = Drawn::of(style, seed);
+    let form = arrange(seed, &writing.form);
+    let (groove, _) = (writing.drums).groove(seed);
 
-    let home = score.tonic_pc;
+    let (harmony, home) = (&song.harmony, song.harmony.tonic_pc);
     let drawn = KeyNote {
         pc: home,
         flat: false,
@@ -39,11 +37,12 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
             .collect();
         Some(named.join(" | "))
     };
+    let header = header(&song, &form, &groove);
     [
-        [vec![format!("key {key}")], header(&score, &form, &groove)].concat(),
+        [vec![format!("key {key}")], header].concat(),
         written(WrittenPart::Pad, (0..form.bars()).map(chords)),
         beat(&form, &groove),
-        cast(&score, &form),
+        cast(&song, &form),
     ]
     .map(|lines| lines.join("\n") + "\n")
     .join("\n")
@@ -55,24 +54,24 @@ fn loop_bar(form: &Form, bar: usize) -> usize {
 }
 
 /// What the song keeps throughout, its key aside.
-fn header(score: &Score, form: &Form, groove: &Groove) -> Vec<String> {
+fn header(song: &Drawn, form: &Form, groove: &Groove) -> Vec<String> {
     let hundredths = |x: f32| (x * HUNDREDTHS).round();
-    let snare_gain = score.style.writing.drums.snare_gain;
-    let [on_beat, off_eighth] = (groove.touch.hat_gains).map(|gain| hundredths(gain / snare_gain));
-    let kit = &score.kit;
+    let [on_beat, off_eighth] = groove.touch.hats_over_snare.map(hundredths);
+    let kit = &song.kit;
+    let [first, second] = song.comp_parts.map(|part| part.instrument.name());
     let end = |bars: usize, edge: Option<Edge>| match edge {
         Some(edge) => format!("{bars} {edge}"),
         None => bars.to_string(),
     };
     let mut lines = vec![
-        format!("tempo {}", score.bpm),
+        format!("tempo {}", song.bpm),
         format!("swing {}", groove.touch.swing),
-        format!("lead {}", score.lead_instrument_name()),
-        format!("comp {}", score.comp_instrument_name()),
+        format!("lead {}", song.lead_instrument.name()),
+        format!("comp {first}"),
     ];
-    let handed = !bars_of(score, form, Lane::Comp, Some(Chair::Second)).is_empty();
-    let second = score.second_comp_instrument_name().filter(|_| handed);
-    lines.extend(second.map(|on| format!("comp2 {on}")));
+    if !bars_of(song, form, Lane::Comp, Some(Chair::Second)).is_empty() {
+        lines.push(format!("comp2 {second}"));
+    }
     lines.extend([
         format!("hats {on_beat} {off_eighth}"),
         format!("kick-late {}", (groove.touch.kick_lag * MS_PER_S).round()),
@@ -113,7 +112,7 @@ fn beat(form: &Form, groove: &Groove) -> Vec<String> {
 
 /// Who plays when, a comment for each part the song has but its drums, whose own
 /// lines say.
-fn cast(score: &Score, form: &Form) -> Vec<String> {
+fn cast(song: &Drawn, form: &Form) -> Vec<String> {
     [
         (WrittenPart::Lead, Lane::Sparkle, None),
         (WrittenPart::Comp, Lane::Comp, Some(Chair::First)),
@@ -122,7 +121,7 @@ fn cast(score: &Score, form: &Form) -> Vec<String> {
         (WrittenPart::Pad, Lane::Pad, None),
     ]
     .into_iter()
-    .map(|(part, lane, chair)| (part, bars_of(score, form, lane, chair)))
+    .map(|(part, lane, chair)| (part, bars_of(song, form, lane, chair)))
     .filter(|(_, bars)| !bars.is_empty())
     .map(|(part, bars)| format!("// plays {} {}", part.name(), runs(&bars).join(", ")))
     .collect()
@@ -130,10 +129,11 @@ fn cast(score: &Score, form: &Form) -> Vec<String> {
 
 /// The bars `lane` plays, counted from 1, and of a comp's those `chair`'s
 /// instrument does.
-fn bars_of(score: &Score, form: &Form, lane: Lane, chair: Option<Chair>) -> Vec<usize> {
+fn bars_of(song: &Drawn, form: &Form, lane: Lane, chair: Option<Chair>) -> Vec<usize> {
+    let [first, second] = song.comp_parts.map(|part| part.instrument);
     let seated = |bar: usize| match chair {
         // one instrument in both chairs is one part to a writer
-        Some(chair) if score.second_comp_instrument_name().is_none() => chair == Chair::First,
+        Some(chair) if first == second => chair == Chair::First,
         Some(chair) => form.plays(bar).chair() == chair,
         None => true,
     };
@@ -254,15 +254,16 @@ mod tests {
             for seed in SEEDS {
                 let draft = draft(style, seed, None);
                 let song = song(style, &draft);
-                let (score, harmony) = composed(style, seed);
+                let drawn = Drawn::of(style, seed);
+                let harmony = &drawn.harmony;
                 let form = arrange(seed, &style.writing.form);
                 let (groove, _) = style.writing.drums.groove(seed);
-                assert_eq!((song.bpm, song.key.tonic_pc), (score.bpm, score.tonic_pc));
-                let home = |chord: &Chord| chord.root_pc == score.tonic_pc;
+                assert_eq!((song.bpm, song.key.tonic_pc), (drawn.bpm, harmony.tonic_pc));
+                let home = |chord: &Chord| chord.root_pc == harmony.tonic_pc;
                 let mut at_home = harmony.spans.iter().filter(|span| home(&span.chord));
                 let minor = at_home.any(|span| span.chord.third == MINOR_THIRD);
                 assert_eq!(song.key.to_string().ends_with("minor"), minor, "{seed}");
-                assert_eq!(song.lead_instrument, score.lead_instrument);
+                assert_eq!(song.lead_instrument, drawn.lead_instrument);
                 assert_eq!(
                     (song.form.bars(), song.form.parts(), song.form.dip()),
                     (form.bars(), form.parts(), form.dip())
@@ -282,10 +283,12 @@ mod tests {
                 ));
                 assert_eq!(song.undrawn(), [""; 0], "{seed}");
                 assert!(near(song.touch.kick_lag, groove.touch.kick_lag, 0.001));
-                for (read, drawn) in song.touch.hat_gains.iter().zip(groove.touch.hat_gains) {
-                    assert!(near(*read, drawn, 0.01 * style.writing.drums.snare_gain));
+                for (read, drawn) in
+                    (song.touch.hats_over_snare.iter()).zip(groove.touch.hats_over_snare)
+                {
+                    assert!(near(*read, drawn, 0.01));
                 }
-                for (read, drawn) in song.kit.factors().into_iter().zip(score.kit.factors()) {
+                for (read, drawn) in song.kit.factors().into_iter().zip(drawn.kit.factors()) {
                     assert!(near(read, drawn, 0.01), "{read} {drawn}");
                 }
                 let mut hits = Vec::new();
@@ -316,7 +319,7 @@ mod tests {
                     hits
                 };
                 assert_eq!(in_order(song.hits), in_order(hits), "{seed}");
-                let [first, second] = score.comps.map(|comp| comp.instrument);
+                let [first, second] = drawn.comp_parts.map(|part| part.instrument);
                 for (part, lane, chair) in [
                     ("lead", Lane::Sparkle, None),
                     ("comp", Lane::Comp, Some(Chair::First)),

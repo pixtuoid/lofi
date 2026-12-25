@@ -237,6 +237,18 @@ mod tests {
         fs::remove_file(&file).expect("the song is removed");
     }
 
+    #[test]
+    fn a_draft_is_printed_and_listed_as_a_song_is() {
+        let file = written("draft", &asked(&["draft", "7"]).0);
+        let [sheet, list] = ["sheet", "list"].map(|ask| asked(&[ask, &file]));
+        fs::remove_file(&file).expect("the draft is removed");
+        assert!(sheet.1 && list.1);
+        assert!(sheet.0.contains("\nbar 1 "), "{}", sheet.0);
+        let strikes = |part: &str| list.0.lines().any(|line| line.starts_with(part));
+        assert!(strikes("chord ") && strikes("kick "), "{}", list.0);
+        assert!(!strikes("lead ") && !strikes("pad "), "{}", list.0);
+    }
+
     /// A script reads the lines, so none is indented and nothing stands between
     /// two.
     #[test]
