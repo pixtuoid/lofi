@@ -1,8 +1,9 @@
 //! A song writer's desk: drafts the file a writer fills in, checks it by the
 //! rules a song is written to, prints it on its sixteenths for a reader, lists
-//! what it strikes for a script, and measures whether its turn is heard.
+//! what it strikes for a script, and measures whether its B section is
+//! heard.
 
-mod turn;
+mod b_section;
 
 use std::fs;
 use std::io::{self, Write};
@@ -16,7 +17,7 @@ use pixtuoid_lofi::Controls;
 use pixtuoid_lofi::audition::{self, KeyNote, STYLES, WrittenSong};
 use pixtuoid_lofi_tools::batch;
 
-use turn::Stands;
+use b_section::Stands;
 
 fn main() -> anyhow::Result<()> {
     run(&Args::parse(), &mut io::stdout().lock())
@@ -49,7 +50,7 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
             write!(out, "{}", song.sheet(bars))?;
         }
         Ask::List { file } => write!(out, "{}", lines("", &args.song(file)?.listing()))?,
-        Ask::Turn { file, bars } => {
+        Ask::BSection { file, bars } => {
             let song = args.song(file)?;
             write!(out, "{}", Stands::of(song, args.style, bars.clone())?)?;
         }
@@ -96,12 +97,12 @@ enum Ask {
     /// List what a song or a draft strikes, for a script: `chord BAR SIXTEENTH
     /// NAME LASTS`, `PART BAR SIXTEENTH MIDI LASTS`, `DRUM BAR SIXTEENTH`
     List { file: PathBuf },
-    /// Say whether a song's turn is heard: how far each four bars of it stand
-    /// from the nearest four before it. A tune another player of one register
-    /// takes over is heard and reads low
-    Turn {
+    /// Say whether a song's B section is heard: how far each four bars of it
+    /// stand from the nearest four before it. A tune that another player takes
+    /// over in one register is heard and reads low
+    BSection {
         file: PathBuf,
-        /// The bars it turns in
+        /// The bars it lasts
         #[arg(value_name = "FIRST-LAST", value_parser = bars)]
         bars: RangeInclusive<usize>,
     },
@@ -298,6 +299,14 @@ mod tests {
             audition::draft(7, night, None)
         );
         assert_ne!(asked(&["draft", "7"]).0, audition::draft(7, night, None));
+    }
+
+    #[test]
+    fn a_section_of_too_few_bars_ends_the_run() {
+        let file = written("section", TEXT);
+        let (says, ends_well) = asked(&["b-section", &file, "1-2"]);
+        fs::remove_file(&file).expect("the song is removed");
+        assert!(says.is_empty() && !ends_well, "{says}");
     }
 
     #[test]

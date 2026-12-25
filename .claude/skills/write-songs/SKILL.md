@@ -22,7 +22,7 @@ Work in a folder of your own outside the checkout, a folder a song. Every reader
 
 ### 1. Draw
 
-One song's task is a seed's draft, a row of its style's page, and a turn.
+One song's task is a seed's draft, a row of its style's page, and how far it leaves home.
 
 1. **The draft**: `lofi_desk draft SEED` prints the chords, the drums, the tempo, the instruments and who plays when. Take seeds in order, and pass over one whose
    - chord loop another song of the batch has, wherever in the loop it starts;
@@ -31,7 +31,15 @@ One song's task is a seed's draft, a row of its style's page, and a turn.
 
    Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp.
 2. **The row**: how the tune opens and what it is like, off one track of the style's playlist. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar. Take the row out of the page in the pull request that adds the song.
-3. **The turn**: where the song leaves its loop and how (LOFI-BIBLE's R11 is the rule). Eight bars that start on a section's first bar, 40 to 65 of 100 of the way through. Deal each of the three lists in [write.md](briefs/write.md#how-a-song-turns) so that neighbours differ.
+3. **How far it leaves home**: its B section, or none (LOFI-BIBLE's R11). Every song that goes away in one place for one length is a habit too, so deal it. Of four songs one goes far, two a little and one stays (opinion):
+
+   | | |
+   |---|---|
+   | far | eight bars or more, with as many changes at once as the style's page says |
+   | a little | four or eight bars, with one change |
+   | stays | no B section: only who plays changes, and the first tune and its return carry the song |
+
+   Deal the bars as well: they start on a section's first bar, at least eight bars after the intro, and leave a section to come home in; not always past the middle. Then one of each of the three lists in [write.md](briefs/write.md#the-b-section), so that neighbours differ.
 4. **A name's ground**: the names already taken, so that the writer gives another.
 
 A song about something, or on a carol, gets that in its task as well, and only tunes [known-tunes.md](known-tunes.md) lists may be used.
@@ -49,14 +57,9 @@ Two agents, neither told of the other:
 
 Then the writer gets both reports with [repair.md](briefs/repair.md), once. A phrase changed for its tune is looked at once more by the same reader, and that is the end of it.
 
-### 4. Hear the turn
+### 4. Measure the B section
 
-```bash
-cargo run -q --release -p pixtuoid-lofi-tools --bin lofi_audition -- --style STYLE --song FILE --out FOLDER
-"$(.claude/skills/procedural-lofi/study/venv.sh .claude/skills/procedural-lofi/venvs/analyze)" .claude/skills/write-songs/heard.py FILE WAV FIRST
-```
-
-It prints how far the turn stands from the song's other bars. Under 2, somebody working beside it hears one section from end to end: the writer changes who plays, not the tune. Six turns that every reader of the notes had kept weren't heard, since the whole band played on through them.
+`lofi_desk b-section FILE FIRST-LAST` says whether somebody working beside the song hears it leave. Where it says `not heard`, the writer changes who plays, not the tune: B sections that every reader of the notes had kept weren't heard, since the whole band played on through them. A song that stays skips this step.
 
 ### 5. Vote
 

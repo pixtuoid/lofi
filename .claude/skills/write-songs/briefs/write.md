@@ -1,6 +1,6 @@
 # Write one lofi song
 
-You write one song's lead, its comp, its bass, and how the pad voices the chords. Tempo, key, chords, instruments, the drums, and which part plays in which bar are in the file you are given, and stay as they are but in the bars where the song turns. Your task says how the tune opens, what the whole tune is like, and how the song turns; the style's page says who hears it and what its tracks do.
+You write one song's lead, its comp, its bass, and how the pad voices the chords. Tempo, key, chords, instruments, the drums, and which part plays in which bar are in the file you are given, and stay as they are but in the bars of its B section. Your task says how the tune opens, what the whole tune is like, and how far the song leaves home; the style's page says who hears it and what its tracks do.
 
 Read this, the style's page, your task, the first comment of `src/compose/song.rs` (how a file is written) and the notes a part is written between in `src/compose/desk.rs`. Read no other song: writers who saw one wrote it again. Work in your own folder. Start no other agents, render nothing, commit nothing.
 
@@ -11,7 +11,7 @@ You can't hear it. So write what you can hear in your head, sing each line slowl
 - "像乱按", keys pressed at random: notes that fit the chord but belong to no idea.
 - Parts that sound like different pieces played at once.
 - One note that sticks out of everything round it.
-- "平", flat: nothing is said, nothing grows, nothing comes to rest. "歌曲不是基本会有起承转合？" A song states, carries on, turns and comes home.
+- "平", flat: nothing is said, nothing grows, nothing comes to rest. "歌曲不是基本会有起承转合？" A song says its tune, carries it on, goes somewhere and comes home.
 
 ## The song
 
@@ -55,9 +55,9 @@ How far apart songs may be, not a list to choose from: a long line that hardly s
 
 **What the ear forgives least**: two notes a semitone apart from different parts, held together; the desk lists them, and each is there because you mean it, or it goes. And a note that hangs on over the ones after it: write every length, and the silence after it.
 
-## How a song turns
+## The B section
 
-Your task says which bars, and one of each of these three lists. Hiphop takes two of the first list at once, sleep one.
+Your task says how far the song leaves home. Where it **stays**, nothing here is for you but the points on home and on the ending: the loop goes on, players leave and come back, and the tune has to open on something one remembers and come home changed. Otherwise the task names the bars, one or more of the changes, who keeps the time, and the way back.
 
 **What changes**
 
@@ -73,24 +73,24 @@ Your task says which bars, and one of each of these three lists. Hiphop takes tw
 
 **How the way back is led**: a bass that climbs into the loop's first root, a note held over the line, a pickup, a player who is home a bar early, or a line that falls into it.
 
-Say to yourself what the song's idea is, and what its opposite would be. That is the turn. What readers held against the first ones:
+Say to yourself what the song's idea is, and what its opposite would be. That is the B section. What readers held against the first ones:
 
 - **A new tune over the same band isn't heard.** For at least four bars somebody leaves, comes in or plays quite another way.
 - **Going down isn't ending.** After a bar or two where hardly anything sounds, somebody working takes it for the end of the track. One held breath, not two bars.
-- **Not everybody leaves on one beat.** Drums, pad and comp all gone at once is a cut. One goes on softly for a bar or two, and a high tune never stands over a bare bass. The bar before the turn already leaves something out, or runs over the line.
+- **Not everybody leaves on one beat.** Drums, pad and comp all gone at once is a cut. One goes on softly for a bar or two, and a high tune never stands over a bare bass. The bar before it already leaves something out, or runs over the line.
 - **The way back is led, not shouted.** Players may come in over the last two bars; a fill is a stroke or two, never the loudest thing in the song.
-- **Thin bars make every stroke louder.** Nothing in the turn is struck harder than the song's usual line.
+- **Thin bars make every stroke louder.** Nothing in it is struck harder than the song's usual line.
 - **One new thing**, said, and said again changed. Two ideas in eight bars and neither has room. One clear singer from its first bar.
-- **A rest within a dozen bars before the turn spends it.** Let only the lead rest there, and the beat play on.
-- **Home isn't the opening copied.** It is fuller or barer, and something the turn found stays in it: a note, a chord, an answer. The main figure is said once and has a breath before it. Its highest place comes a few bars in, and the turn stays under that note.
-- **The last band bar before the ending thins too**, by another gesture than the one that led into the turn.
+- **A rest within a dozen bars before it spends it.** Let only the lead rest there, and the beat play on.
+- **Home isn't the opening copied.** It is fuller or barer, and something new that was found on the way stays in it: a note, a chord, an answer. The main figure is said once and has a breath before it. Its highest place comes a few bars in, and the B section stays under that note.
+- **The last band bar before the ending thins too**, by another gesture than the one that led into the B section.
 
-The chords and the drums of the turn's bars are yours: `kick 41: 0 10`, and no line for a bar a drum is silent in. A copy that runs over the turn is split round it.
+The chords and the drums of the B section's bars are yours: `kick 41: 0 10`, and no line for a bar a drum is silent in. A copy that runs over them is split round them.
 
 ## Hand it over
 
 1. Name it on the file's first line, `// name: Two Or Three Words`, and under it what the idea is, in a line or two. A comment elsewhere says why, stands over the first line it is about, and names no bars and no run of notes.
-2. Run `lofi_desk check` until there are no faults, and `lofi_desk sheet` to read it from the first bar to the last as a musician who has never seen it and isn't listening closely. Where does it turn? Would you notice? Would you think it had ended? Is it home, and is home different? Mend what you would send back.
+2. Run `lofi_desk check` until there are no faults, and `lofi_desk sheet` to read it from the first bar to the last as a musician who has never seen it and isn't listening closely. Where does it leave home? Would you notice? Would you think it had ended? Is it home, and is home different? Mend what you would send back.
 3. Ask once of the tune: do I know it from anywhere? Sing its main figure in its own rhythm. If it is a phrase of a song you know, notes and rhythm both, write another, unless your task names that song. The same notes in another rhythm are nobody's.
 
 Answer with the idea in one sentence; how the song runs, in five lines at most; any clash you kept and why; what of your task you let go and why; and what you are least sure of. A reader who has never seen it then looks over your grid, and you get one chance to repair.

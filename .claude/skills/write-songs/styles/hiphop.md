@@ -9,4 +9,4 @@ What its playlist's tracks do, measured off 74 of them on 2026-12-24, where ours
 - One bar in three opens with a strike on the 1 and one on the sixteenth after it, and one in seven has no strike on the 1. The figure's first three strikes go up in about one bar in ten.
 - **A tune comes back near its place**: laid over the fourth bar after it, a third of a bar's notes are the same. In ours a fifth were.
 
-The song takes two of the turn's changes at once.
+A song that goes far takes two of the B section's changes at once.

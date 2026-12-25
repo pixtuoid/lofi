@@ -23,4 +23,4 @@ What its playlist's tracks do, measured off 33 of them on 2026-12-24, where ours
 
 **Touch**: nothing is struck hard. A `++` here is a mistake nine times in ten. The last bars are emptier than the ones before them.
 
-The song takes one of the turn's changes. It has little beat to lose, so who leaves and what the tune does carry it.
+A song that goes far takes one of the B section's changes, and keeps it for its eight bars. It has little beat to lose, so who leaves and what the tune does carry it.
