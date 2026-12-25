@@ -1,4 +1,5 @@
-//! What any seed draws of a song for its writer.
+//! What any seed draws of a song for its writer, and what every score shares:
+//! its instruments' names, its swing and its words.
 
 use std::collections::{BTreeMap, BTreeSet};
 

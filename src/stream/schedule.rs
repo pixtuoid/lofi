@@ -173,9 +173,9 @@ impl Pick {
     }
 
     /// The form it plays: the one it is written in, with no edge and no dip where
-    /// its first bar's intensity plays no beat, since both move a groove, and the
-    /// judge's Empty takes heard an edge as worse (the figures are in the PR that
-    /// made this rule, #30).
+    /// its first bar's intensity plays no beat. There either thins a band already
+    /// without its kit, and the judge's Empty takes heard an edge as worse (the
+    /// figures are in the PR that made this rule, #30).
     pub fn form(&self) -> Form {
         let form = self.song.form().clone();
         let sound = &self.song.style().sound;
@@ -1625,7 +1625,7 @@ mod tests {
     fn a_fading_songs_rain_holds_where_it_ended() {
         let (seed, c) = (2, Controls::default().with_intensity(0.0));
         let bars = first(seed, c).bar_frames();
-        let len = audition_len(seed, c);
+        let len = first(seed, c).frames();
         let last = bars[bars.len() - 1] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let (run, _) = latched(seed, c, &[(last, c.with_rain(1.0))], len + 1);
         let fading = run.fading.first().expect("song 0 fades");
@@ -1648,11 +1648,6 @@ mod tests {
             len,
             "the tilts' rain kept ramping"
         );
-    }
-
-    /// Song 0's length under `c`.
-    fn audition_len(seed: u64, c: Controls) -> usize {
-        unedged_song(seed, c, SAMPLE_RATE).window.len
     }
 
     #[test]

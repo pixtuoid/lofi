@@ -6,9 +6,9 @@
 use std::fmt;
 
 use crate::compose::{
-    CompStyle, Degree, DrumStyle, Edge, FormChances, GrooveChances, HarmonyChances, HatFigure,
-    Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PartSwing, Playing, SongChances,
-    Spread, Swing,
+    BassStyle, CompStyle, Degree, DrumStyle, Edge, FormChances, GrooveChances, HarmonyChances,
+    HatFigure, Instrument, Kit, Layer, LeadEntry, LeadStyle, PHRASE_BARS, PartSwing, Playing,
+    SongChances, Spread, Swing,
 };
 use crate::synth::{ChordTone, DRIVE, Gains, PadTone, Recipe, Sound};
 
@@ -61,7 +61,10 @@ pub(crate) static ALL_SWING: Style = Style {
             snare_swing: PartSwing::Songs,
             ..SLEEP.playing.drums
         },
-        bass_swing: PartSwing::Songs,
+        bass: BassStyle {
+            swing: PartSwing::Songs,
+            ..SLEEP.playing.bass
+        },
         ..SLEEP.playing
     },
     ..SLEEP
@@ -105,6 +108,13 @@ const SNARE_SWING: PartSwing = PartSwing::Own(Swing::Straight);
 /// Opinion: the tracks' basses show no link to the swing their kicks keep, which
 /// doesn't say they keep none (LOFI-BIBLE §3).
 const BASS_SWING: PartSwing = PartSwing::Own(Swing::Straight);
+
+/// A stroke on its chord's first 16th says the chord, and an answer to the lead
+/// struck as hard stands over the mix where the lead rests (opinion).
+const COMP_ANSWER_GAIN: f32 = 0.8;
+
+/// The one strong 16th of a bass that leans on its bar's first (opinion).
+const DOWNBEAT: &[usize] = &[0];
 
 /// The velocities the guitar's string and cabinet and the piano's hammer were
 /// fitted at, which every comp of hiphop's is struck at and the nylon's in any
@@ -227,6 +237,7 @@ pub(crate) static HIPHOP: Style = Style {
             },
             NYLON,
         ],
+        comp_answer_gain: COMP_ANSWER_GAIN,
         hands_swing: HANDS_SWING,
         drums: DrumStyle {
             kick_swing: PartSwing::Songs,
@@ -236,8 +247,11 @@ pub(crate) static HIPHOP: Style = Style {
             snare_gain: 0.85,
             mark_gains: MARK_GAINS,
         },
-        bass_swing: BASS_SWING,
-        bass_lag: Spread::between(0.035, 0.05),
+        bass: BassStyle {
+            lag: Spread::between(0.035, 0.05),
+            swing: BASS_SWING,
+            strong: DOWNBEAT,
+        },
         // an even spread whose quartiles are about its playlist's
         bpm: Spread::between(62.0, 85.0),
         // each span ends where our kit, read as its playlist's tracks are,
@@ -279,7 +293,7 @@ pub(crate) static HIPHOP: Style = Style {
             drive: DRIVE,
             gains: Gains {
                 into_tape: 1.0414,
-                out: 0.5369,
+                out: 0.6590,
             },
         },
         comp: COMP,
@@ -365,6 +379,7 @@ pub(crate) static SLEEP: Style = Style {
             },
             NYLON,
         ],
+        comp_answer_gain: COMP_ANSWER_GAIN,
         hands_swing: HANDS_SWING,
         drums: DrumStyle {
             kick_swing: PartSwing::Own(Swing::Straight),
@@ -375,8 +390,11 @@ pub(crate) static SLEEP: Style = Style {
             snare_gain: 0.43,
             mark_gains: MARK_GAINS,
         },
-        bass_swing: BASS_SWING,
-        bass_lag: Spread::between(0.05, 0.07),
+        bass: BassStyle {
+            lag: Spread::between(0.05, 0.07),
+            swing: BASS_SWING,
+            strong: DOWNBEAT,
+        },
         // an even spread whose quartiles are about its playlist's
         bpm: Spread::between(56.0, 76.0),
         // set as hiphop's are
@@ -414,7 +432,7 @@ pub(crate) static SLEEP: Style = Style {
             drive: DRIVE,
             gains: Gains {
                 into_tape: 1.1510,
-                out: 0.4403,
+                out: 0.4839,
             },
         },
         comp: Recipe {
@@ -440,7 +458,7 @@ pub(crate) static SLEEP: Style = Style {
             },
         },
         pop_peak_db: -53.5,
-        level_db: [2.0, 4.1, 3.7],
+        level_db: [2.1, 4.2, 3.7],
     },
 };
 
