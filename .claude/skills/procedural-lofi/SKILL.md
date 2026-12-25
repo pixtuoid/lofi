@@ -180,20 +180,20 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | the chords a draft deals   | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
 | the songs                  | `src/songs`, a file each, which says its style; a new one, or another note in one, goes the way of the `write-songs` skill |
-| how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, how much softer a comp's answers are, the drums' gains, the shaker's hand, the bass's lag and strong 16ths, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing`; the register a comp keeps to: `compose::desk`'s `COMP` |
+| how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the pad's lowest note and the comps' and the bass's highest, how fast the keys roll a chord, how much softer a comp's answers are, the drums' gains and how loosely they strike, the shaker's hand, the bass's lag and strong 16ths, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing` |
 | the instruments, harmony, groove and form a seed draws, for a song's draft | `style.rs`: the `SongChances` in its record's `draft` |
 | a style's lane tones and levels | `style.rs`: its record's `sound` |
 | how loud the rooms play | `stream::master`'s `ROOM_LUFS`, for every style and room; what holds a style's to it: `style.rs`'s `level_db`, which `lofi_measure --pins` prints |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
-| the drums a draft deals (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances` |
-| the bass's register and velocity | `compose::bass`' consts |
+| the drums a draft deals (kick figures, backbeat, hats, swing, lag) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances`; the hats' levels: its record's `playing` |
+| the bass's lowest note and velocity | `compose::bass`' consts |
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
 | each lane's gain beside the others by intensity | `stream::master`: `tier_gains`, a style's pad's in `style.rs` |
 | a lane's dip under a kick | how deep: `style.rs`'s `duck_db`; how fast: `stream::lanes`' `SIDECHAIN_*_S` |
 | a lane's width, the side's turn | the pad's, the lead's and the comp's: `style.rs`'s `melodic_side_db`; the bass's and the kit's: `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; what ends a note: `compose::song`'s `WrittenSong::ends`; a part's numbers: `style.rs` |
-| what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums`; its B section: LOFI-BIBLE R11, and `lofi_desk b-section` for whether it is heard |
+| what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes, its pad's lowest, and its comps' and its bass's highest: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums`; its B section: LOFI-BIBLE R11, and `lofi_desk b-section` for whether it is heard |
 | the form a draft deals (who plays when, edges, the comp's hand-off) | `compose::arrange`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form` |
 | the corner a song's filtered edge or its dip closes to | `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
