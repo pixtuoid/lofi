@@ -8,11 +8,12 @@ use std::ops::Range;
 use super::{GEN_LOOP_BARS, OCTAVE, SIXTEENTHS_PER_BAR, chance, in_octave_from, nth, pick};
 use crate::dsp::NoiseStream;
 
+/// The chances a seed draws a song's harmony by in a style.
 pub(crate) struct HarmonyStyle {
-    /// The share of its songs a style writes over [`MAJOR_LOOPS`], the rest
-    /// over [`MINOR_LOOPS`].
+    /// The share of songs drawn over [`MAJOR_LOOPS`], the rest over
+    /// [`MINOR_LOOPS`].
     pub(crate) major_share: f32,
-    /// The share of its songs whose loop changes chord inside a bar, as its
+    /// The share of songs whose loop changes chord inside a bar, as its
     /// playlist's do (LOFI-BIBLE R3).
     pub(crate) split_share: f32,
     /// The chance a song's chords on a degree are triads, without their 7th:
@@ -313,10 +314,10 @@ mod tests {
         }
     }
 
-    /// A song plays a loop of its own mode as it is written, over and over: its
-    /// chords in their order, each over its share of its own bar.
+    /// A drawn song plays a loop of its own mode as it is written, over and over:
+    /// its chords in their order, each over its share of its own bar.
     #[test]
-    fn a_songs_chords_cycle_a_loop_as_written() {
+    fn a_drawn_songs_chords_cycle_a_loop_as_written() {
         let written = |table: &[Loop]| -> Vec<Vec<(u8, Range<usize>)>> {
             let cycled = table.iter().map(|bars| {
                 (bars.iter().cycle().take(GEN_LOOP_BARS).enumerate())
@@ -346,10 +347,10 @@ mod tests {
         }
     }
 
-    /// A song keeps each chord's kind every time the chord returns, as its
+    /// A drawn song keeps each chord's kind every time the chord returns, as its
     /// playlist's tracks mostly do (LOFI-BIBLE R1).
     #[test]
-    fn a_song_keeps_each_chords_kind() {
+    fn a_drawn_song_keeps_each_chords_kind() {
         for (style, seed, Drawn { harmony, .. }) in drawn() {
             for span in &harmony.spans {
                 let kept = (harmony.spans.iter())
@@ -364,10 +365,10 @@ mod tests {
     /// [`MINOR_LOOPS`] are written in.
     const C_MAJOR: [u8; 7] = [0, 2, 4, 5, 7, 9, 11];
 
-    /// A song keeps to its key as the tracks do (LOFI-BIBLE R3): every tone of
-    /// every chord in it.
+    /// A drawn song keeps to its key as the tracks do (LOFI-BIBLE R3): every
+    /// tone of every chord in it.
     #[test]
-    fn every_chord_keeps_to_its_songs_key() {
+    fn a_drawn_song_keeps_to_its_key() {
         for (style, seed, Drawn { harmony, .. }) in drawn() {
             let key = C_MAJOR.map(|pc| (pc + major_tonic(&harmony)) % OCTAVE);
             for Span { chord, .. } in &harmony.spans {
@@ -379,10 +380,10 @@ mod tests {
         }
     }
 
-    /// A key a style never reaches would narrow what hours of songs can sound
-    /// like: the tracks sit in all twelve.
+    /// A key no seed draws would narrow what hours of songs can sound like: the
+    /// tracks sit in all twelve.
     #[test]
-    fn every_style_reaches_every_key() {
+    fn seeds_draw_every_key() {
         for style in STYLES {
             let keys: BTreeSet<u8> = (0..SWEEP)
                 .map(|seed| major_tonic(&Drawn::of(style, seed).harmony))
@@ -443,10 +444,10 @@ mod tests {
         }
     }
 
-    /// A style's songs draw both modes and both paces, and each degree's
-    /// triads, at its shares.
+    /// Seeds draw both modes and both paces, and each degree's triads, at their
+    /// style's shares.
     #[test]
-    fn a_styles_songs_draw_its_shares() {
+    fn seeds_draw_their_styles_shares() {
         const DRAWS: u32 = 8000;
         for style in STYLES {
             let harmony = &style.writing.harmony;

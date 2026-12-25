@@ -9,14 +9,14 @@ use crate::style::{HIPHOP, STYLES};
 
 pub(super) const SWEEP: u64 = 64;
 
-/// Every song a style draws in the sweep, before a note of it is chosen.
+/// What each of the sweep's seeds draws of each style's song.
 pub(super) fn drawn() -> impl Iterator<Item = (&'static Style, u64, Drawn)> {
     (STYLES.into_iter())
         .flat_map(|style| (0..SWEEP).map(move |seed| (style, seed, Drawn::of(style, seed))))
 }
 
 #[test]
-fn a_song_draws_its_tempo_inside_its_styles_spread() {
+fn a_seed_draws_its_tempo_inside_its_styles_spread() {
     for (style, seed, Drawn { bpm, .. }) in drawn() {
         let spread = style.writing.bpm;
         assert!(
@@ -29,7 +29,7 @@ fn a_song_draws_its_tempo_inside_its_styles_spread() {
 /// Each seed draws a kit of its own, inside its style's spread: the playlist's
 /// tracks each sound a kit of their own.
 #[test]
-fn a_song_draws_its_kit_inside_its_styles_spread() {
+fn a_seed_draws_its_kit_inside_its_styles_spread() {
     for style in STYLES {
         let kits: Vec<Kit> = (0..SWEEP).map(|seed| Drawn::of(style, seed).kit).collect();
         let spread = style.writing.kit;
@@ -45,7 +45,7 @@ fn a_song_draws_its_kit_inside_its_styles_spread() {
         assert_eq!(
             distinct.len(),
             kits.len(),
-            "{style:?}: every song a kit of its own"
+            "{style:?}: every seed a kit of its own"
         );
     }
 }
@@ -100,9 +100,9 @@ fn assert_drawn_at(what: &str, n: usize, p: f64) {
 }
 
 /// Each instrument in the pool of a style's lead or comp is drawn for its
-/// weight's share of the style's songs, and a song's second comp instrument is
-/// another of its pool's, each drawn its weight's share of the rest, or, where
-/// the pool holds one, that one again.
+/// weight's share of the songs seeds draw, and such a song's second comp
+/// instrument is another of its pool's, each drawn its weight's share of the
+/// rest, or, where the pool holds one, that one again.
 #[test]
 fn every_instrument_draws_its_pools_weight() {
     for style in STYLES {
