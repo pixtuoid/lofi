@@ -165,7 +165,7 @@ fn measure(batch: &Batch) {
 /// Frames' gated loudness, on their two channels.
 fn frames_lufs(frames: &[Frame]) -> f64 {
     let [left, right] = channels(frames);
-    gated_lufs(&[&left, &right], SAMPLE_RATE)
+    gated_lufs(&[&left, &right])
 }
 
 /// How much `lufs` vary: their sample standard deviation, in LU.
