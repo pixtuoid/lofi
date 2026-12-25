@@ -1,6 +1,6 @@
 # The rows a song is dealt
 
-[Hiphop's](#hiphop), after what the columns say. A song takes a row whole.
+[Hiphop's](#hiphop) and [sleep's](#sleep), after what the columns say. A song takes a row whole.
 
 **The tune's six columns are ours, not the playlist's**: each choice comes as often as its column's others, and no two rows of a style open alike (opinion). The first four say how the main figure opens, the figure the song is known by. It is one phrase, which ends where half a bar passes with no new note. A note is long when the next one starts a beat or more after it.
 
@@ -86,4 +86,23 @@ enters  notes  starts  again  sits  peaks  comp on  comp odd  comp after
 4       9+     sss     no     high  early  0.28     0.60      0.33
 4       9+     sss     yes    low   mid    0.34     0.30      0.13
 4       9+     sL      no     low   mid    0.41     0.15      0.12
+```
+
+## sleep
+
+```text
+enters  notes  starts  again  sits  peaks  comp on  comp odd  comp after
+1       4-5    ssL     no     low   late   0.27     0.50      0.25
+1       6-8    ssL     yes    low   mid    0.20     0.55      0.29
+1       9+     sss     yes    high  early  0.40     0.22      0.07
+1+      3      sL      yes    mid   mid    0.40     0.30      0.15
+1+      4-5    L       no     high  early  0.38     0.23      0.11
+1+      6-8    sss     yes    low   late   0.26     0.45      0.20
+2       3      L       no     mid   early  0.37     0.24      0.11
+2       4-5    sL      no     high  early  0.42     0.11      0.06
+2       9+     sss     no     low   mid    0.53     0.27      0.13
+3       3      sL      yes    low   early  0.45     0.43      0.21
+3       6-8    L       no     high  late   0.37     0.38      0.22
+4       3      ssL     no     mid   late   0.34     0.38      0.13
+4       9+     ssL     yes    mid   mid    0.58     0.23      0.13
 ```

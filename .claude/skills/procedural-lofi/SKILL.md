@@ -31,12 +31,12 @@ anti-repetition row names the sources). Synthesizing it solves all three:
   U.S.C. § 102(b)); that this covers measured numbers is opinion, not legal advice.
 - **Size**: a few kilobytes of constant tables + a synth function, and a few more
   for each written song, vs. megabytes of PCM.
-- **Never repeats (in practice)**, from stacked tricks: (1) a style holds many songs, written ones
-  (`songs`), all of which play before one comes round, whatever style plays in
-  between, or a new one a seed (`compose`), and within a composed song the musical lanes loop in lockstep on a loop made **long
-  enough** not to fatigue (the day loop doubled from 4 to 8 bars because a short looped
+- **Never repeats (in practice)**, from stacked tricks: (1) a style holds many written songs
+  (`songs`), all of which play before one comes round, whatever style plays in between, each
+  struck anew each time (`compose::hands`); within a song the chords loop, on a loop **long
+  enough** not to fatigue (the first takes' doubled from 4 to 8 bars because a short looped
   melody *was* audibly repetitive — "loop the bed" does not mean "make it short"); (2)
-  each song has a form (LOFI-BIBLE R11) that mutes and restores lanes, and a
+  each song has a form (LOFI-BIBLE R11), its players entering and leaving as its file says, and a
   `Performance` layers each lane's gain by `Controls::intensity` on top, which
   a consumer sets, e.g. by how busy an office is.
 
@@ -111,8 +111,8 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
   (the "stall-clock" bug). Clamp big `dt` gaps.
 - **Loop the frozen composition, scatter only the stochastic layers.** All the musical
   stems (pad/drums/keys/sparkle) tile in lockstep on one loop length — make that loop long
-  enough to not fatigue, and let the song's form and the busy-ness mute and fade whole
-  stems (see "Never repeats" above). Tiny RAM: one copy of each stem loop.
+  enough to not fatigue, and let the busy-ness fade whole stems (see "Never repeats"
+  above). Tiny RAM: one copy of each stem loop.
 - **Keep the sub band clear.** The sub-bass register must belong to the bass alone or the
   low end turns to mud. Two ways to get there: the textbook one is to high-pass every
   non-bass stem ~140 Hz (LOFI-BIBLE §4); the cheaper one this project used is to *voice the
@@ -167,10 +167,10 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 
 ---
 
-## The GENERATOR loop (this crate's composer — iterate in minutes, not design cycles)
+## The GENERATOR loop (iterate in minutes, not design cycles)
 
-Once a project graduates from frozen takes to a theory-constrained generator
-(`compose`'s scores, which a `Performance` plays through `synth`'s voices and `stream`'s
+Once a project graduates from frozen takes to a theory-constrained generator, or as here
+to songs written ahead (`songs`, struck by `compose::hands`, which a `Performance` plays through `synth`'s voices and `stream`'s
 chains), the iteration loop changes shape: the gate becomes **statistical** (`ab_judge.py`
 judges a batch of songs, "Judging a change"; PASS = the GENERATOR ships — REGRESSION = tighten a
 constraint and re-batch), and every taste axis is a data table or named const with ONE home:
@@ -178,23 +178,22 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | Want to change…            | Edit                                                     |
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
-| the chord loops a seed draws | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
-| hiphop's songs             | `src/songs`, a file each, which says its style; a new one, or another note in one, goes the way of the `write-songs` skill |
-| how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the drums' gains, the bass's lag, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing`; the register a written comp keeps to: `compose::desk`'s `COMP` |
-| the instruments, harmony, groove and form a seed draws, for a hiphop song's draft or a sleep song | `style.rs`: the `SongChances` in its record's `songs` |
+| the chords a draft deals   | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
+| the songs                  | `src/songs`, a file each, which says its style; a new one, or another note in one, goes the way of the `write-songs` skill |
+| how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the drums' gains, the bass's lag, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing`; the register a comp keeps to: `compose::desk`'s `COMP` |
+| the instruments, harmony, groove and form a seed draws, for a song's draft | `style.rs`: the `SongChances` in its record's `draft` |
 | a style's lane tones and levels | `style.rs`: its record's `sound` |
 | how loud the rooms play | `stream::master`'s `ROOM_LUFS`, for every style and room; what holds a style's to it: `style.rs`'s `level_db`, which `lofi_measure --pins` prints |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
-| sleep's melody rules       | `compose.rs`: the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
-| the drums a seed draws (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances` |
-| the bass's register and velocity, and the line sleep's plays | `compose::bass`' consts; the line's chances: `style.rs`'s `BassChances` |
+| the drums a draft deals (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances` |
+| the bass's register and velocity | `compose::bass`' consts |
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
 | each lane's gain beside the others by intensity | `stream::master`: `tier_gains`, a style's pad's in `style.rs` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
-| how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; a part's numbers: `style.rs` |
+| how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; what ends a note: `compose::song`'s `WrittenSong::ends`; a part's numbers: `style.rs` |
 | what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums`; its B section: LOFI-BIBLE R11, and `lofi_desk b-section` for whether it is heard |
-| the form a seed draws (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form` |
+| the form a draft deals (who plays when, edges, the comp's hand-off) | `compose::arrange`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form` |
 | the corner a song's filtered edge or its dip closes to | `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 

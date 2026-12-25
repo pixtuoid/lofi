@@ -12,10 +12,10 @@ use super::form::{in_a_row, runs};
 use super::hands::Hand;
 use super::harmony::{MAJOR_SEVENTH, VOICING_FLOOR, muddy};
 use super::song::{
-    HUNDREDTHS, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke,
-    bar_of, marks, note_name, pitch_name, symbol, to_a_tenth,
+    Ends, HUNDREDTHS, Hold, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong,
+    WrittenStroke, bar_of, marks, note_name, pitch_name, symbol, to_a_tenth,
 };
-use super::{LeadStyle, OCTAVE, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Spread, Swing};
+use super::{LeadStyle, OCTAVE, SIXTEENTHS_PER_BAR, Spread, Swing};
 
 /// The notes a comp is written between: E2, a guitar's lowest string
 /// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
@@ -54,8 +54,8 @@ const MOST_RUBBED: usize = 2;
 /// The harder leans that move a part and not a stroke of it, once over half its
 /// strokes have them (opinion).
 const LOUD: RangeInclusive<i8> = 1..=MOST_LEAN;
-/// The softer leans that do. Not `-`: a lead marked with it throughout is still no
-/// softer on the whole than a seed's may be.
+/// The softer leans that do. Not `-`: a part a shade soft throughout is no fault,
+/// where one a shade hard is (opinion).
 const FAINT: RangeInclusive<i8> = -MOST_LEAN..=-MOST_LEAN;
 
 /// The semitones past which two notes are too far apart to clash (opinion).
@@ -512,62 +512,28 @@ impl WrittenSong {
         (seconds / self.sixteenth_s()).round() as usize
     }
 
-    /// `part`'s notes in the order struck, each stroke's lowest first, held as
-    /// [`strike`](WrittenSong::strike) holds them.
+    /// `part`'s notes in the order struck, each stroke's lowest first.
     pub(super) fn sounded(&self, part: WrittenPart) -> Vec<Heard> {
-        // what holds a stroke the song gives no length: the `dur` it is played
-        // by, in seconds, or where that is none, its chord
-        let part_holds_s = match part {
-            WrittenPart::Pad => return self.pad(),
-            WrittenPart::Lead => Some(self.style.playing.lead.dur),
-            WrittenPart::Comp => self.comp_styles[0].dur,
-            WrittenPart::Comp2 => self.comp_styles[1].dur,
-            WrittenPart::Bass => None,
-            WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
-                return Vec::new();
+        if part == WrittenPart::Pad {
+            return self.pad();
+        }
+        let heard = |stroke: &WrittenStroke, midi| {
+            let Ends { hold, cut } = self.ends(part, stroke, midi);
+            let end = match hold {
+                Hold::Written(steps) => stroke.step + steps,
+                Hold::Rings(seconds) => stroke.step + self.in_sixteenths(seconds),
+                Hold::Chord(end) => end,
+            };
+            let end = cut.map_or(end, |(by, _)| end.min(by.step));
+            Heard {
+                part,
+                steps: stroke.step..end,
+                midi,
             }
         };
-        let strokes = self.strokes(part);
-        let part_holds = part_holds_s.map(|seconds| self.in_sixteenths(seconds));
-        let mut out = Vec::new();
-        for (i, stroke) in strokes.iter().enumerate() {
-            let held = stroke.held.or(part_holds);
-            let end = match held {
-                Some(held) => stroke.step + held,
-                None => self
-                    .chord_at(stroke.step)
-                    .map_or(stroke.step, |c| c.steps.end),
-            };
-            for &midi in &stroke.notes {
-                let stops = |next: &&WrittenStroke| match part {
-                    WrittenPart::Bass => true,
-                    _ => held.is_none() && next.notes.contains(&midi),
-                };
-                let next = strokes[i + 1..].iter().find(stops).map_or(end, |s| s.step);
-                out.push(Heard {
-                    part,
-                    steps: stroke.step..end.min(next),
-                    midi,
-                });
-            }
-        }
-        out
-    }
-
-    /// `part`'s strokes: none for the pad, whose notes are in `chords`, nor for a
-    /// drum, whose strikes are in `hits`.
-    pub(super) fn strokes(&self, part: WrittenPart) -> &[WrittenStroke] {
-        match part {
-            WrittenPart::Lead => &self.lead,
-            WrittenPart::Comp => &self.comps[0],
-            WrittenPart::Comp2 => &self.comps[1],
-            WrittenPart::Bass => &self.bass,
-            WrittenPart::Pad
-            | WrittenPart::Kick
-            | WrittenPart::Snare
-            | WrittenPart::Hat
-            | WrittenPart::Open => &[],
-        }
+        (self.strokes(part).iter())
+            .flat_map(|stroke| stroke.notes.iter().map(move |&midi| heard(stroke, midi)))
+            .collect()
     }
 
     fn pad(&self) -> Vec<Heard> {
@@ -582,10 +548,6 @@ impl WrittenSong {
         };
         self.chords.iter().flat_map(voices).collect()
     }
-
-    fn sixteenth_s(&self) -> f32 {
-        self.beat_s() * SIXTEENTH_BEATS
-    }
 }
 
 #[cfg(test)]
@@ -595,13 +557,13 @@ mod tests {
 
     #[test]
     fn a_note_is_heard_until_it_stops() {
-        let song = song(&[]);
-        let part = |part: WrittenPart| -> Vec<(std::ops::Range<usize>, u8)> {
-            (song.heard().into_iter())
-                .filter(|note| note.part == part)
+        let part_of = |song: &WrittenSong, part| -> Vec<(std::ops::Range<usize>, u8)> {
+            (song.sounded(part).into_iter())
                 .map(|note| (note.steps, note.midi))
                 .collect()
         };
+        let whole = song(&[]);
+        let part = |part| part_of(&whole, part);
         // a kalimba's note with no length rings for the lead's `dur`
         assert_eq!(
             part(WrittenPart::Lead)[..5],
@@ -614,7 +576,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            part(WrittenPart::Comp)[..7],
+            part(WrittenPart::Comp)[..11],
             [
                 (0..9, 42),
                 (0..9, 49),
@@ -623,6 +585,11 @@ mod tests {
                 (10..16, 50),
                 (10..16, 54),
                 (10..16, 57),
+                // a B struck again
+                (16..32, 52),
+                (16..32, 56),
+                (16..22, 59),
+                (22..32, 59),
             ]
         );
         // a piano's stops where its length ends, or with none its chord
@@ -637,76 +604,15 @@ mod tests {
             ]
         );
         assert_eq!(part(WrittenPart::Bass)[..2], [(32..38, 30), (42..46, 38)]);
+        let walks = song(&[("bass 3: 0:6 F#1 | 10:4 D2", "bass 3: 8 F#1 | 10:4 D2")]);
+        assert_eq!(
+            part_of(&walks, WrittenPart::Bass)[..2],
+            [(40..42, 30), (42..46, 38)]
+        );
         assert_eq!(
             part(WrittenPart::Pad)[..3],
             [(0..8, 49), (0..8, 54), (0..8, 57)]
         );
-    }
-
-    /// The grid's copy of when a note starts and stops is the hands'.
-    #[test]
-    fn a_note_is_heard_as_the_hands_strike_it() {
-        // with no length written, a guitar's or a piano's note rings until struck
-        // again or its chord ends, an ep's for its `dur`, and a bass note until
-        // the next or its chord's end
-        let slow = ("tempo 80", "tempo 70");
-        let first = [
-            ("comp guitar", "comp ep"),
-            ("0>:9 F#2", "0:9 F#2"),
-            ("10<+ D3", "10+ D3"),
-            ("0:6 F#1 | 10:4 D2", "0 F#1 | 10 D2"),
-            slow,
-        ];
-        let second = [
-            ("comp2 piano", "comp2 ep"),
-            ("12+ A3 C#4", "9+ A3 C#4"),
-            ("0:6 F#1 | 10:4 D2", "8:6 D2 | 10:4 D2"),
-            slow,
-        ];
-        for (song, seed) in [song(&[]), song(&first), song(&second)]
-            .iter()
-            .flat_map(|s| (0..16).map(move |k| (s, k)))
-        {
-            let score = song.strike(seed);
-            let lanes = [
-                (
-                    WrittenPart::Lead,
-                    &score.sparkle,
-                    Some(song.style.playing.lead.dur),
-                ),
-                (
-                    WrittenPart::Comp,
-                    &score.comps[0].notes,
-                    song.comp_styles[0].dur,
-                ),
-                (
-                    WrittenPart::Comp2,
-                    &score.comps[1].notes,
-                    song.comp_styles[1].dur,
-                ),
-                (WrittenPart::Bass, &score.bass, None),
-            ];
-            for (part, struck, part_holds) in lanes {
-                let on_grid = |seconds: f32| seconds / song.sixteenth_s();
-                let mut struck = struck.clone();
-                let mut heard = song.sounded(part);
-                struck.sort_by_key(|n| (on_grid(n.at) as usize, n.midi));
-                heard.sort_by_key(|note| (note.steps.start, note.midi));
-                assert_eq!(struck.len(), heard.len(), "{part:?}");
-                for (n, note) in struck.into_iter().zip(heard) {
-                    let start = on_grid(n.at) as usize;
-                    assert_eq!((start, n.midi), (note.steps.start, note.midi), "{part:?}");
-                    if part_holds == Some(n.dur) {
-                        let longer = on_grid(n.dur) - note.steps.len() as f32;
-                        assert!(longer.abs() <= 0.5, "{note:?} lasts {longer} longer");
-                    } else {
-                        // a hand strikes late within its 16th, and a held note ends as late
-                        let late = on_grid(n.at + n.dur) - note.steps.end as f32;
-                        assert!((-0.01..1.0).contains(&late), "{note:?} ends {late} late");
-                    }
-                }
-            }
-        }
     }
 
     /// Strokes and chords that break a rule, each with the bars it is in, and

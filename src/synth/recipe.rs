@@ -149,7 +149,7 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
 }
 
 impl Part<'_> {
-    /// Each note's first sample in the loop at `sr`, in event order.
+    /// Each note's first sample in the song at `sr`, in event order.
     pub(crate) fn onsets(&self, sr: u32) -> Vec<usize> {
         match *self {
             Part::Chords { chords, .. } => chords.iter().map(|c| onset(c.at, sr)).collect(),

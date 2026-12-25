@@ -6,7 +6,7 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 
 ## Traps: the obvious reading is wrong here
 
-- **The rng draw order is the sound.** A draw added anywhere but the tail of a `compose::Stage`'s stream, or a re-pinned `every_seed_composes_the_score_it_did`, `every_seed_arranges_the_form_it_did`, `the_test_song_is_struck_as_it_was`, `a_seed_shuffles_a_library_as_it_did` or `every_frozen_take_matches_its_ratified_fingerprint`, is a sound change, never a test fix: CI goes green on a recomposed office.
+- **The rng draw order is the sound.** A draw added anywhere but the tail of one of `compose::hands`' streams, or a re-pinned `the_test_song_is_struck_as_it_was`, `a_song_plays_every_cue_where_it_did`, `a_seed_shuffles_a_library_as_it_did` or `every_frozen_take_matches_its_ratified_fingerprint`, is a sound change, never a test fix: CI goes green on an office that plays its songs another way.
 - **Semver rides the PR's title**, which the queue's squash makes main's commit title (the org's `.mergify.yml`, `commit_message_format`), and so the changelog line. A change [`AGENTS.md`](AGENTS.md#workflow) says takes `!`, without `!` there, ships a break as a patch.
 
 ## Always check

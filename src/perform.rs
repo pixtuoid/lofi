@@ -177,19 +177,19 @@ impl Performance {
 
     /// Starts at the first of `seed`'s songs.
     ///
-    /// The seed picks every song that follows, or where a style's songs are
-    /// written, the order they come in: each is heard once before any of them
-    /// comes back, whatever other styles play in between. lofi reads no clock, so
-    /// for another run each time, pass a seed that changes, such as the time.
+    /// The seed picks how each song is struck, and the order a style's songs come
+    /// in: each is heard once before any of them comes back, whatever other styles
+    /// play in between. lofi reads no clock, so for another run each time, pass a
+    /// seed that changes, such as the time.
     pub fn new(seed: u64, controls: Controls) -> Self {
         Self::of(seed, controls)
     }
 
-    /// [`new`](Self::new), every song playing each of its loop's lanes in
-    /// every bar: what a test of a mechanism a form would mute plays.
+    /// [`new`](Self::new), every song's form unedged, for a test of a mechanism an
+    /// edge or a dip would move.
     #[cfg(test)]
-    pub(crate) fn plain(queue: impl Into<Queue>, controls: Controls) -> Self {
-        Self::with_schedule(Schedule::plain(queue, SAMPLE_RATE), controls)
+    pub(crate) fn unedged(queue: impl Into<Queue>, controls: Controls) -> Self {
+        Self::with_schedule(Schedule::unedged(queue, SAMPLE_RATE), controls)
     }
 
     /// A performance of the songs `queue` gives.
@@ -283,40 +283,18 @@ mod tests {
 
     use super::*;
     use crate::audition;
-    use crate::compose::song::tests::{SONG, read, song};
-    use crate::compose::{ANTICIPATION_S, Edge, Form, Lane};
+    use crate::compose::song::tests::{song, song_in};
+    use crate::compose::{ANTICIPATION_S, Edge, Lane};
     use crate::dsp::{NoiseStream, gain_of_db};
     use crate::stream::master::lane_gain;
-    use crate::stream::schedule::{Pick, Run, bars_and_len, controls_of, first, picks};
+    use crate::stream::schedule::{
+        Pick, Run, controls_of, first, picks, span_a_form, spanning_seed,
+    };
     use crate::style::{HIPHOP, SLEEP, Style};
-
-    /// The bars' first frames of `seed`'s first song under `c` playing
-    /// [`Form::plain`], and its length.
-    fn plain_bars(seed: u64, c: Controls) -> (Vec<usize>, usize) {
-        bars_and_len(&first(seed, c).score(), &Form::plain(), SAMPLE_RATE)
-    }
 
     /// A phrase of `pick`, in frames.
     fn phrase_frames(pick: &Pick) -> usize {
         audition::samples_at(pick.score().phrase_secs(), SAMPLE_RATE)
-    }
-
-    /// Whether `picks` span a form, so an invariance proven over them is proven
-    /// over one.
-    fn span_a_form(picks: &[Pick]) -> Result<(), String> {
-        let forms: Vec<Form> = picks.iter().map(Pick::form).collect();
-        audition::spans_a_form(&forms)
-    }
-
-    /// The seed whose `picks` span a form in the fewest frames: a fixture chosen
-    /// by the property its proof needs, so a recomposition re-picks it.
-    fn spanning_seed<P: AsRef<[Pick]>>(picks: impl Fn(u64) -> P) -> u64 {
-        (0..64)
-            .map(|seed| (seed, picks(seed)))
-            .filter(|(_, picks)| span_a_form(picks.as_ref()).is_ok())
-            .min_by_key(|(_, picks)| picks.as_ref().iter().map(Pick::frames).sum::<usize>())
-            .expect("a seed's songs span a form")
-            .0
     }
 
     fn night() -> Controls {
@@ -380,10 +358,9 @@ mod tests {
             gains[0] = [0.75, 0.45, 0.40][i];
             (intensity, gains)
         });
-        // each run's first phrase strikes every lane, before any song but the
-        // first plays
-        let written = Run::Written(Arc::new(read(SONG)), 2);
-        for (run, style, tiers) in [(written, &HIPHOP, hiphop), (Run::Seed(2), &SLEEP, sleep)] {
+        for (style, tiers) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
+            // the song's first phrase strikes every lane
+            let run = Run::Written(Arc::new(song_in(style)), 2);
             assert_plays_its_tiers(&run, style, tiers);
         }
     }
@@ -406,7 +383,7 @@ mod tests {
             );
             // only the lanes this tier plays, since a lane ducks only under a
             // kick that sounds
-            let mut whole = Schedule::plain(run.clone(), SAMPLE_RATE);
+            let mut whole = Schedule::unedged(run.clone(), SAMPLE_RATE);
             whole.start_song_at(c, gains.map(|gain| f64::from(u8::from(gain > 0.0))));
             let mut unity = vec![Vec::with_capacity(frames); Lane::ALL.len()];
             while unity[0].len() < frames {
@@ -420,7 +397,7 @@ mod tests {
                 assert_eq!(sounds, gain > 0.0, "{lane:?} at intensity {intensity}");
             }
             let (_, Parts { dry: got, .. }) =
-                mixed(&mut Performance::plain(run.clone(), c), frames);
+                mixed(&mut Performance::unedged(run.clone(), c), frames);
             let first_diff = (0..frames).position(|i| {
                 let lanes: f64 = (unity.iter().zip(gains))
                     .map(|(lane, gain)| f64::from(gain) * lane[i])
@@ -457,15 +434,17 @@ mod tests {
             .collect();
         // each corner's song into the opposite corner's, whose first phrase
         // the first one's tails ring over
-        let runs: Vec<(u64, Controls, Controls)> = (0..2)
-            .flat_map(|seed| {
-                (corners.iter().zip(corners.iter().rev())).map(move |(&a, &b)| (seed, a, b))
-            })
+        let into: Vec<(Controls, Controls)> =
+            (corners.iter().copied().zip(corners.iter().rev().copied())).collect();
+        let songs = |seed| -> Vec<Pick> {
+            (into.iter())
+                .flat_map(|&(a, b)| picks(seed, [a, b]))
+                .collect()
+        };
+        let seed = spanning_seed(songs);
+        let runs: Vec<(u64, Controls, Controls)> = (seed..seed + 2)
+            .flat_map(|seed| into.iter().map(move |&(a, b)| (seed, a, b)))
             .collect();
-        let songs: Vec<Pick> = (runs.iter())
-            .flat_map(|&(seed, a, b)| picks(seed, [a, b]))
-            .collect();
-        span_a_form(&songs).unwrap();
         let heard: Vec<Heard> = std::thread::scope(|scope| {
             let runs: Vec<_> = (runs.iter())
                 .map(|&(seed, a, b)| {
@@ -607,7 +586,7 @@ mod tests {
     #[test]
     fn render_plays_the_mid_and_side_limited_and_clamped() {
         let c = Controls::default().with_intensity(1.0);
-        let playing = || Performance::of(Run::Written(Arc::new(read(SONG)), 8), c);
+        let playing = || Performance::of(Run::Written(Arc::new(song(&[])), 8), c);
         let frames = 10 * SAMPLE_RATE as usize;
         let got = next(&mut playing(), frames);
         let (mut mix, Parts { dry, side, plate }) = mixed(&mut playing(), frames);
@@ -790,22 +769,15 @@ mod tests {
 
     #[test]
     fn a_cold_start_after_a_ringing_or_fading_close_plays_as_it_does_alone() {
-        type Close = (&'static str, fn(&Form) -> bool);
-        // only a composed song's form rings out
-        let c = night();
-        let closes: [Close; 2] = [
-            ("ring-out", Form::rings_out),
-            ("fade-out", |f| f.outro_edge() == Some(Edge::Fade)),
-        ];
-        for (name, closes) in closes {
-            let (seed, [_, second]) = (0..512)
-                .map(|seed| (seed, picks(seed, [c; 2])))
-                .find(|(_, [first, second])| closes(&first.form()) && second.form().intro() == 0)
-                .expect("a seed plays the pair");
-            let mut playing = Performance::new(seed, c);
+        let c = Controls::default();
+        for (name, outro) in [("ringing", "outro 2"), ("fading", "outro 2 fade")] {
+            let cold = song(&[("intro 2 filter", "intro 0"), ("outro 2 fade", outro)]);
+            let run = Run::Written(Arc::new(cold), 0);
+            let mut playing = Performance::of(run.clone(), c);
             let closing = playing.finish_song();
-            let mut after = Queue::from(seed);
+            let mut after = Queue::from(run);
             after.next(c);
+            let second = after.clone().next(c);
             let reached = playing.finish_song();
             let alone = audition::song(after, c, &[]);
             assert_eq!(reached.len(), alone.len(), "{name}");
@@ -974,12 +946,12 @@ mod tests {
     fn a_call_is_heard_from_the_next_bars_latch_and_the_last_call_before_it_wins() {
         let (seed, c) = (6, Controls::default());
         let busy = c.with_intensity(1.0);
-        let (bars, _) = plain_bars(seed, c);
+        let bars = first(seed, c).bar_frames();
         let anticipation = crate::synth::samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let [previous, latch, after] = [3, 4, 5].map(|bar| bars[bar] - anticipation);
         let frames = bars[6];
         let play = |seed, c, asks: &[(usize, Controls)], sizes: &[usize], frames| {
-            play_from(Performance::plain(seed, c), asks, sizes, frames)
+            play_from(Performance::unedged(seed, c), asks, sizes, frames)
         };
         let unasked = play(seed, c, &[], &[], frames);
         let at_latch = play(seed, c, &[(latch, busy)], &[], frames);
@@ -1009,13 +981,13 @@ mod tests {
             "the last call didn't win"
         );
         // the first bar latches the controls a call before the first render asks for
-        let mut first = Performance::plain(seed, c);
+        let mut first = Performance::unedged(seed, c);
         first.set_controls(night());
         let second = SAMPLE_RATE as usize;
         assert_eq!(
             first_diff(
                 &next(&mut first, second),
-                &next(&mut Performance::plain(seed, night()), second)
+                &next(&mut Performance::unedged(seed, night()), second)
             ),
             None,
             "a call before the first render missed the first bar"
@@ -1025,17 +997,19 @@ mod tests {
     #[test]
     fn the_daylight_grades_the_playing_song_and_picks_the_next_songs_style() {
         let seed = 6;
-        let (bars, boundary) = plain_bars(seed, Controls::default());
-        let [of_the_day, of_the_night] =
-            picks(seed, [Controls::default(), night()]).map(|pick| pick.score());
+        let [of_the_day, of_the_night] = picks(seed, [Controls::default(), night()]);
+        let (bars, boundary) = (of_the_day.bar_frames(), of_the_day.frames());
         let anticipation = crate::synth::samples_at(ANTICIPATION_S, SAMPLE_RATE);
         let latch = bars[8] - anticipation;
-        let mut p = Performance::plain(seed, Controls::default());
+        let mut p = Performance::unedged(seed, Controls::default());
         let mut heard = next(&mut p, latch);
         p.set_controls(night());
         heard.extend(next(&mut p, boundary - latch));
-        assert_eq!(p.schedule.playing(), Some(&of_the_day));
-        let unasked = next(&mut Performance::plain(seed, Controls::default()), boundary);
+        assert_eq!(p.schedule.playing(), Some(&of_the_day.score()));
+        let unasked = next(
+            &mut Performance::unedged(seed, Controls::default()),
+            boundary,
+        );
         let graded = first_diff(&heard, &unasked);
         assert!(
             graded.is_some_and(|at| at >= latch + lookahead()),
@@ -1044,7 +1018,7 @@ mod tests {
         next(&mut p, 1);
         assert_eq!(
             p.schedule.playing(),
-            Some(&of_the_night),
+            Some(&of_the_night.score()),
             "the next song isn't the night's"
         );
     }
@@ -1100,9 +1074,11 @@ mod tests {
         const DEEPEST_REDUCTION_DB: f64 = 1.0;
         // the timelines' random intensities are above 0, where every song plays
         // its own form, and their random daylight picks each song's style, of
-        // which only a composed one's forms mute a layer
-        let composed: Vec<Pick> = (0..4).flat_map(|seed| picks(seed, [night(); 3])).collect();
-        span_a_form(&composed).unwrap();
+        // which only hiphop's hand a comp on
+        let day: Vec<Pick> = (0..4)
+            .flat_map(|seed| picks(seed, [Controls::default(); 3]))
+            .collect();
+        span_a_form(&day).unwrap();
         let runs: Vec<Heard> = std::thread::scope(|scope| {
             let runs: Vec<_> = (0..4u64)
                 .map(|seed| {
