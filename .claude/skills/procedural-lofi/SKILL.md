@@ -177,7 +177,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 
 | Want to change…            | Edit (all in `compose.rs` unless noted)                  |
 |----------------------------|----------------------------------------------------------|
-| what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
+| what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh [--mix \| --fad] TREE REFS OUT`'s scorecard, `--mix` for the mix's rows alone, no split, `--fad` for the stems' FAD rows alone; one factor's A/B: `study/ab.sh` |
 | the chords a draft deals   | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
 | the songs                  | `src/songs`, a file each, which says its style; `lofi_desk` drafts one, checks it and prints it |
 | how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the drums' gains, the bass's lag, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing`; the register a comp keeps to: `compose::desk`'s `COMP` |
@@ -190,6 +190,9 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
 | each lane's gain beside the others by intensity | `stream::master`: `tier_gains`, a style's pad's in `style.rs` |
+| a lane's echo              | `stream::plate`: how far under its lane, `*_RETURN_UNDER_LU`, and the `*_SEND_DB` that puts it there; how it rings, `PLATE_*` |
+| what rain does to a song   | `stream::rain`'s `RAIN_*`                                |
+| how the lanes dip under the kick | `stream::lanes`' `SIDECHAIN_*`                     |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
 | how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; what ends a note: `compose::song`'s `WrittenSong::ends`; a part's numbers: `style.rs` |
 | what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style plays, in `style.rs` and `compose::drums`; its B section, which the desk doesn't check: LOFI-BIBLE R11 |

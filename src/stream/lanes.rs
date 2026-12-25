@@ -32,8 +32,8 @@ const TILT_HZ: f32 = 1200.0;
 pub(super) const TILT_LIFT: f32 = 0.8;
 
 /// The sidechain every lane but the drums and the crackle sits under: what
-/// Lofi Girl's stems do around a kick (LOFI-BIBLE.md §2, measured in the commit
-/// that set these). Its attack keeps a held chord from clicking.
+/// Lofi Girl's stems do around a kick (LOFI-BIBLE.md §2, measured in the PR
+/// that set these, #63). Its attack keeps a held chord from clicking.
 const SIDECHAIN_DB: f32 = -6.0;
 pub(super) const SIDECHAIN_ATTACK_S: f32 = 0.01;
 const SIDECHAIN_RELEASE_S: f32 = 0.19;

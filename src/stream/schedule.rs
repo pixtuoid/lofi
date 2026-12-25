@@ -174,8 +174,8 @@ impl Pick {
 
     /// The form it plays: the one it is written in, with no edge and no dip where
     /// its first bar's intensity plays no beat, since both move a groove, and the
-    /// judge's Empty takes heard an edge as worse (the figures are in the commit
-    /// that made this rule).
+    /// judge's Empty takes heard an edge as worse (the figures are in the PR that
+    /// made this rule, #30).
     pub fn form(&self) -> Form {
         let form = self.song.form().clone();
         let sound = &self.song.style().sound;

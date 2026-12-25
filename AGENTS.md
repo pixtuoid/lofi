@@ -38,7 +38,7 @@ A PR that changes the render records in its body the judge's verdict at its head
 ## Map
 
 - `perform`: the public engine, `Performance`, its `Controls` and lofi's output level.
-- `stream`: the engine's chunk-invariant parts: the song schedule, the lane chains, the plate and the side's widener and shifter, and the master: each lane's gain for the intensity, and the ceiling.
+- `stream`: the engine's chunk-invariant parts: the song schedule, the lane chains, the plate, what rain does to a song, the side's widener and shifter, and the master: each lane's gain for the intensity, and the ceiling.
 - `compose`: a song's `Score` and `Form`, from its file, which `song` reads and `hands` strike. `desk` says which sixteenths each written note sounds on, which `sheet` prints, and holds the rules `lofi_desk` checks a song by, which reading and playing it don't; `draft` writes the file a song's writer fills in, dealt from a seed, who plays when by `arrange`, and `sheet` prints a song for a reader.
 - `style`: one record per style: how its band plays its songs, what a seed draws for a new one's writer, and how it sounds, its level beside the other styles' included.
 - `songs`: the songs, a text file each, which says its style, and the list that names them.
