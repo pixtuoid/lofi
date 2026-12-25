@@ -383,6 +383,7 @@ pub(crate) struct Playing {
 /// What a seed draws of a style's song before a note of it is chosen, but for its
 /// tempo and its kit, whose spreads [`Playing`] holds: a writer is given it as a
 /// draft.
+#[derive(Debug)]
 pub(crate) struct SongChances {
     /// The instruments a seed's leads play, of those [`Playing`] has, each with
     /// its weight.
@@ -427,6 +428,7 @@ pub(crate) struct CompStyle {
 }
 
 /// The chances a style's songs are composed by, from a seed.
+#[derive(Debug)]
 pub(crate) struct Composer {
     pub(crate) song: SongChances,
     pub(crate) lead: LeadChances,
@@ -436,6 +438,7 @@ pub(crate) struct Composer {
     pub(crate) bass: BassChances,
 }
 
+#[derive(Debug)]
 pub(crate) struct LeadChances {
     /// The chance a statement bar rests.
     pub(crate) rest_p: f32,
@@ -606,7 +609,7 @@ fn nth(u: f32, n: usize) -> usize {
     ((u * n as f32) as usize).min(n.saturating_sub(1))
 }
 
-pub(crate) fn pick(rng: &mut NoiseStream, n: usize) -> usize {
+fn pick(rng: &mut NoiseStream, n: usize) -> usize {
     nth(rng.unit(), n)
 }
 

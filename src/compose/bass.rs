@@ -25,6 +25,7 @@ pub(crate) struct BassStyle {
 }
 
 /// The chances a style's bass is composed by.
+#[derive(Debug)]
 pub(crate) struct BassChances {
     /// The chance a kick after a chord's first sixteenth has a note struck
     /// with it, drawn once a song: the tracks' run from almost none of their
