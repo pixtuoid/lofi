@@ -30,7 +30,7 @@ fn take(
     };
     Score {
         bpm,
-        loop_bars: score::LOOP_BARS,
+        bars: score::LOOP_BARS,
         chords: (0..score::LOOP_BARS)
             .map(|bar| HeldChord {
                 at: bar as f32 * bar_s,
@@ -45,8 +45,6 @@ fn take(
         drums: drums.to_vec(),
         kit: Kit::UNIT,
         style,
-        // only a scorecard's batch reads it
-        tonic_pc: 0,
     }
 }
 
@@ -126,9 +124,9 @@ fn day(take: &'static DayTake) -> Score {
     )
 }
 
-/// `score`'s `lane` over its loop.
+/// `score`'s `lane`, its whole length.
 fn stem(score: &Score, lane: Lane) -> Vec<f32> {
-    lane_alone(score, lane, samples_at(score.loop_secs(), SAMPLE_RATE))
+    lane_alone(score, lane, samples_at(score.secs(), SAMPLE_RATE))
 }
 
 /// A stem's pin: its centroid, and each band's `(low, high, share)` of its

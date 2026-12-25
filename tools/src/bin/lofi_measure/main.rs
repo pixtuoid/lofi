@@ -90,20 +90,13 @@ fn measure(batch: &Batch) {
         let mix = fold(&frames);
         // rendered again, so the render's time is the shipped one's
         let stems = take.stems();
-        // none for a written song, whose score spans it whole
-        let loop_len = Some(audition::samples_at(score.loop_secs(), SAMPLE_RATE))
-            .filter(|&len| len < mix.len());
         println!(
-            "{} {}: {:.1} bpm; lead {}, comp {}; {}song {:.1} s: {}",
+            "{} {}: {:.1} bpm; lead {}, comp {}; song {:.1} s: {}",
             take.group_name(),
             take.name(),
             score.bpm(),
             score.lead_instrument_name(),
             batch::comp_names(&score),
-            loop_len.map_or(String::new(), |len| format!(
-                "loop {:.2} s; ",
-                len as f64 / SR
-            )),
             song.frames() as f64 / SR,
             song.form()
         );
@@ -142,17 +135,12 @@ fn measure(batch: &Batch) {
             "",
         );
         let slope = spectrum.ltas_slope();
-        let repeats = loop_len.map(|len| {
-            let alike = loop_autocorrelation(&mix, len);
-            format!("; autocorrelation at the loop {alike:.4}")
-        });
         println!(
-            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of hiphop's corpus){}; rendered at {:.4} of real time",
+            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of hiphop's corpus); rendered at {:.4} of real time",
             take.mix_name(),
             LTAS_SPAN_HZ[0],
             LTAS_SPAN_HZ[1],
             percentile(slope, CORPUS.ltas_db_per_oct),
-            repeats.unwrap_or_default(),
             took.as_secs_f64() / (mix.len() as f64 / SR)
         );
         loudness.push((take, lufs));
@@ -331,18 +319,6 @@ fn band_label((lo, hi): (f64, f64)) -> String {
     } else {
         format!("{}-{}", hz(lo), hz(hi))
     }
-}
-
-/// How alike the soak is to itself a loop later, 1 when every loop repeats.
-fn loop_autocorrelation(mix: &[f32], loop_len: usize) -> f64 {
-    let (mut ab, mut aa, mut bb) = (0.0, 0.0, 0.0);
-    for (&a, &b) in mix.iter().zip(&mix[loop_len..]) {
-        let (a, b) = (f64::from(a), f64::from(b));
-        ab += a * b;
-        aa += a * a;
-        bb += b * b;
-    }
-    ab / (aa * bb).sqrt()
 }
 
 /// A buffer's DFT, zero-padded to a power of two.

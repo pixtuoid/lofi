@@ -12,7 +12,7 @@ use pixtuoid_lofi::{Controls, Frame, Performance, audition};
 /// The most heap a `Performance` may hold at once, in bytes: the highest
 /// high-water this test measured plus 25 % (opinion), both of which the
 /// commit that set it records.
-const BUDGET: usize = 12_980_959;
+const BUDGET: usize = 14_798_095;
 
 /// Bytes allocated and not yet freed, and the most there have been.
 static LIVE: AtomicUsize = AtomicUsize::new(0);
@@ -102,15 +102,15 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
 fn a_performance_plays_two_songs_and_a_transition_within_its_heap_budget() {
     let busy_day = Controls::default().with_intensity(1.0);
     let night = Controls::default().with_daylight(0.0);
-    // the heaviest a sweep of seeds 0 to 127 found of two written songs, of a
-    // written and a composed one, and of two composed ones
+    // the heaviest a sweep of seeds 0 to 127 found of two songs by day, of one by
+    // day and one by night, and of two by night
     let runs = [
         (86, busy_day, busy_day),
-        (6, busy_day, busy_day.with_daylight(0.0)),
-        (6, night, night),
+        (86, busy_day, busy_day.with_daylight(0.0)),
+        (26, night, night),
     ];
-    // the budget holds for a song's form, not only for one that plays every
-    // layer throughout
+    // the budget holds for a song's form, not only for one that hands no comp on and
+    // neither fades nor filters
     let forms: Vec<_> = (runs.iter())
         .flat_map(|&(seed, a, b)| {
             let mut queue = Queue::from(seed);

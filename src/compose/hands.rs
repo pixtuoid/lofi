@@ -9,7 +9,7 @@ use super::song::{
 };
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompStyle, DrumKind, HAND_ACCENT, HeldChord, Hit,
-    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTHS_PER_BAR, Score, Spread, Swing,
+    LEAD_LAG, Note, SIXTEENTHS_PER_BAR, Score, Spread, Swing,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -17,6 +17,9 @@ use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 /// that one says the chord, and an answer to the lead struck as hard stands
 /// over the mix where the lead rests (opinion).
 const ANSWER_SOFTER: f32 = 0.8;
+
+/// How far over its velocity's hardest a lead's hardest mark is struck.
+const PEAK_ACCENT: f32 = 0.06;
 
 /// A velocity of `spread` by a stroke's `lean`: from its middle, evenly down to
 /// its softest, and evenly up to `peak` over its hardest.
@@ -162,7 +165,7 @@ impl WrittenSong {
         Score {
             style: self.style,
             bpm: self.bpm,
-            loop_bars: self.form.bars(),
+            bars: self.form.bars(),
             chords: self.held(beat_s),
             sparkle: self.lead(seed, beat_s),
             comps: Chair::ALL.map(|chair| Comp {
@@ -173,7 +176,6 @@ impl WrittenSong {
             drums,
             lead_instrument: self.lead_instrument,
             kit: self.kit,
-            tonic_pc: self.key.tonic_pc,
         }
     }
 
@@ -298,7 +300,6 @@ impl WrittenSong {
 
 #[cfg(test)]
 mod tests {
-    use super::super::drums::kicks_by_step;
     use super::super::song::tests::{SONG, read, with_bars};
     use super::super::{SIXTEENTH_BEATS, assert_golden};
     use super::*;
@@ -447,6 +448,13 @@ mod tests {
         assert!(open.count() > 0);
     }
 
+    /// When `score`, struck from `song`, sounds the kick written on the 16th `step`.
+    fn kick_at(song: &WrittenSong, score: &Score, step: usize) -> f32 {
+        let mut hits = song.hits.iter().zip(&score.drums);
+        let kick = hits.find(|(hit, _)| (hit.step, hit.drum) == (step, DrumKind::Kick));
+        kick.expect("a kick is written there").1.at
+    }
+
     /// Each on a 16th its song swings, and the bass on one its kick strikes too.
     #[test]
     fn the_hands_and_the_bass_swing_with_a_song_where_its_style_says() {
@@ -460,7 +468,6 @@ mod tests {
                 let bar_at = (bar - 1) as f32 * BEATS_PER_BAR * score.beat_s();
                 bar_at + song.touch.swing.at(step, score.beat_s())
             };
-            let kicks = kicks_by_step(&score.drums, score.beat_s());
             let bass_lag = ALL_SWING.playing.bass_lag;
             let [first, second] = &score.comps;
             for (note, on, lag) in [
@@ -468,11 +475,7 @@ mod tests {
                 (first.notes[0], on(1, 2), COMP_LAG),
                 (second.notes[0], on(2, 2), COMP_LAG),
                 (score.bass[0], on(3, 2), bass_lag),
-                (
-                    score.bass[1],
-                    kicks[&(2 * SIXTEENTHS_PER_BAR + 10)],
-                    bass_lag,
-                ),
+                (score.bass[1], kick_at(&song, &score, 42), bass_lag),
             ] {
                 assert!(lags(note.at, on, lag), "seed {seed}: {note:?}, not by {on}");
             }
@@ -490,9 +493,9 @@ mod tests {
         for seed in SEEDS {
             let score = song.strike(seed);
             let sixteenth = score.beat_s() * SIXTEENTH_BEATS;
-            let kicks = kicks_by_step(&score.drums, score.beat_s());
+            let kick = |step| kick_at(&song, &score, step);
             let grid = |step: f32| step * sixteenth;
-            let ons = [kicks[&32], grid(35.0), grid(40.0), grid(51.0), kicks[&55]];
+            let ons = [kick(32), grid(35.0), grid(40.0), grid(51.0), kick(55)];
             for (note, on) in score.bass.iter().zip(ons) {
                 assert!(lags(note.at, on, song.style.playing.bass_lag), "{note:?}");
             }
@@ -538,7 +541,7 @@ mod tests {
     #[test]
     fn the_drums_strike_what_is_written_and_nothing_else() {
         for seed in SEEDS {
-            let (song, score, _) = played(seed);
+            let (song, score, sixteenth) = played(seed);
             let kinds = |kind| {
                 score
                     .drums
@@ -551,12 +554,17 @@ mod tests {
             assert_eq!(kinds(DrumKind::OpenHat), 1);
             assert_eq!(kinds(DrumKind::Snare), 8 * 2);
             assert_eq!(kinds(DrumKind::Kick), 4 * (2 + 3));
-            let steps: Vec<usize> = (song.hits.iter())
-                .filter(|hit| hit.drum == DrumKind::Kick)
-                .map(|hit| hit.step)
-                .collect();
-            let struck = kicks_by_step(&score.drums, score.beat_s());
-            assert_eq!(struck.into_keys().collect::<Vec<_>>(), steps);
+            assert_eq!(score.drums.len(), song.hits.len());
+            for (written, hit) in song.hits.iter().zip(&score.drums) {
+                assert_eq!(hit.kind, written.drum);
+                let off = hit.at - written.step as f32 * sixteenth;
+                assert!(
+                    off.abs() < sixteenth,
+                    "{:?} on {}: {off} s off",
+                    written.drum,
+                    written.step
+                );
+            }
         }
     }
 

@@ -17,7 +17,7 @@ If you heard it on [pixtuoid.dev](https://pixtuoid.dev/), say so instead of the 
 
 First [play it on your computer](README.md#play-it-on-your-computer). Then:
 
-1. Pick a song. Each hip-hop one is a text file in `src/songs`, named after the song, with a line that says `style hiphop`. Save it as it is now, so that you can put the old and the new side by side:
+1. Pick a song. Each is a text file in `src/songs`, named after the song, with a line that says `style hiphop` or `style sleep`. Save it as it is now, so that you can put the old and the new side by side:
 
    ```sh
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --song src/songs/two-small-knocks.txt --out audio-demos/before
@@ -26,18 +26,18 @@ First [play it on your computer](README.md#play-it-on-your-computer). Then:
 2. Change something. An easy first one is the tempo: in the song's file, make the number after `tempo` larger.
 3. Save it again, with the command from step 1 and `audio-demos/after` in place of `audio-demos/before`, and listen for the difference. If the song can't be read, the command names the line.
 
-A song is made in [layers](README.md#how-a-song-is-made), and each has its place. Layers 2 to 4 of a hip-hop song are written in its file. The code composes the sleepy style's songs, each from a number, its seed:
+A song is made in [layers](README.md#how-a-song-is-made), and each has its place. Layers 2 to 4 are written in the song's file:
 
 | Layer | Where |
 |---|---|
 | 1 · Instruments: how each one sounds, and how loud beside the others | `src/synth/voices.rs`, and a file of its own in `src/synth/voices/` for an instrument that has one |
-| 2 · Playing: the beat, the bass line, how the chords are played | hip-hop: the song's file, and `src/compose/hands.rs` for how its notes are struck; sleepy: `src/compose.rs`, `src/compose/drums.rs` and `src/compose/bass.rs` |
-| 3 · Chords and melody | hip-hop: the song's file; sleepy: `src/compose/harmony.rs` for the chords, `src/compose.rs` for the melody |
-| 4 · The song: how it begins and ends, and who plays when | hip-hop: the song's file; sleepy: `src/compose/form.rs`, and `form` under `SLEEP` in `src/style.rs` |
+| 2 · Playing: the beat, the bass line, how the chords are played | the song's file, and `src/compose/hands.rs` for how its notes are struck |
+| 3 · Chords and melody | the song's file |
+| 4 · The song: how it begins and ends, and who plays when | the song's file |
 | 5 · The style: which instruments it has, and how loud the tune, the chords, the bass and the drums are | `src/style.rs` |
 | The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/`; how loud the pad, the chords held long under the rest, plays then is in `src/style.rs`, and so is what keeps each style as loud in every room |
 
-When you know what you want to change but not what it is called, [this table](.claude/skills/procedural-lofi/SKILL.md#the-generator-loop-this-crates-composer--iterate-in-minutes-not-design-cycles) names the exact setting.
+When you know what you want to change but not what it is called, [this table](.claude/skills/procedural-lofi/SKILL.md#the-generator-loop-iterate-in-minutes-not-design-cycles) names the exact setting.
 
 ## Add an instrument
 
@@ -51,18 +51,16 @@ Before you change anything, save the songs. You'll compare with them later:
 cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --out audio-demos/before
 ```
 
-That saves every hip-hop song. If your instrument is for the sleepy style, put `--style sleep` at the end of every `lofi_audition` command in this section, the one above included, and it saves twelve sleepy ones.
+That saves every hip-hop song. If your instrument is for the sleepy style, put `--style sleep` at the end of every `lofi_audition` command in this section, the one above included, and it saves every sleepy one.
 
 1. **Write its sound.** In `src/synth/voices.rs`, `kalimba_note` is a short one to copy. It is given a note, how long it lasts, how hard it is played, and how many numbers make a second of sound, and it returns those numbers. Start from how the real thing makes its sound, then tune it by ear. Beside each number you choose, say where it comes from: a measurement, a paper, or your own ear.
 2. **Give it a name.** Add it to `Instrument` in `src/compose.rs`, and to the lists the compiler then asks you for: its name, the function you wrote, and whether a hand strums a chord on it, as on a guitar, or rolls it, as on keys.
-3. **Let a song play it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune. A sleepy song picks its own, so under `SLEEP` add it to `lead_instruments` too, with a number for how often it comes up beside the others. A hip-hop song names its instruments, so open one in `src/songs` and put yours, by its name from step 2, on the line that says `lead`.
+3. **Let a song play it.** In `src/style.rs`, add it to the `instruments` of a style's `lead`, which is what the code calls the tune, and to the style's `lead_instruments`, with a number for how often a new song is dealt it beside the others. Then open one of the style's songs in `src/songs` and put your instrument, by its name from step 2, on the line that says `lead`.
 4. **Hear it.** This saves the same songs as they are now, and prints which instrument has the `lead` in each:
 
    ```sh
    cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --out audio-demos/after
    ```
-
-   If no sleepy song has it, make its number in step 3 larger.
 
    To hear the tune, which this tool calls `sparkle`, with nothing else playing:
 
@@ -73,16 +71,15 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
    The tune plays where its song brings it in, which can be about a minute from the start, so a silent start doesn't mean your instrument is broken.
 
 5. **Set how loud it is.** Pick a song whose `lead` is your instrument, and play it from `before` beside the same one from `after`. The tune should sit as well in the mix as it did. If it's too loud or too soft, multiply every number your function returns by a constant of its own, as `PIANO_LEVEL` does for the piano, then save the songs again with step 4's first command and listen again. Nothing else evens it out. If you aren't sure, leave it as it is and tell us.
-6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do. One is `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. The other, for a sleepy instrument, is `every_seed_composes_the_score_it_did`, because some songs now choose yours, and for a hip-hop one, `the_judge_batch_gives_every_instrument_its_floor_and_no_more`, because few songs play yours yet.
+6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do. One is `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. The other is `the_judge_batch_gives_every_instrument_its_floor`, because few songs play yours yet.
 
 ### If it plays the chords
 
 The chords play under the tune for most of a song, and often pass from one instrument to another partway. So how they are played matters as much as how they sound.
 
-- In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompStyle`: the instrument, how hard it is played, and how long a note rings, which a sleepy one has to say. Under `SLEEP` add the instrument to `comp_instruments` too, with its number. A hip-hop song names it on the line that says `comp`.
+- In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompStyle`: the instrument, how hard it is played, and how long a note rings. Add the instrument to the style's `comp_instruments` too, with its number. A song names it on the line that says `comp`.
 - In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays the chords alone, on whichever has them.
 - In step 5, the chords should sound as loud as they do on the first instrument in the style's list.
-- In step 6, `a_plain_form_plays_every_cue_where_it_did` can fail too for a sleepy instrument, because songs choose differently now.
 
 ## Send it to us
 

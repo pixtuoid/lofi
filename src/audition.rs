@@ -3,7 +3,6 @@
 //! change it.
 
 use std::collections::VecDeque;
-use std::ops::Range;
 
 mod loudness;
 
@@ -39,10 +38,9 @@ use crate::stream::schedule::{WetLane, song_seed, song_style, wet_lanes};
 use crate::{Controls, Frame, Performance, style};
 
 /// The song `seed` draws in the style `controls` play, as its writer is given
-/// it: a file [`WrittenSong::read`] reads, its notes yet to be written. It is the
-/// first of `seed`'s run where the style's songs are composed, and in the key it
-/// is drawn in, or moved whole onto `tonic`. `None` in a style no seed draws a
-/// song of.
+/// it: a file [`WrittenSong::read`] reads, its notes yet to be written. It is in
+/// the key it is drawn in, or moved whole onto `tonic`. `None` in a style no seed
+/// draws a song of.
 pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> Option<String> {
     crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
 }
@@ -171,13 +169,10 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
     (re, im)
 }
 
-/// Every song written for the style `controls` play, or the first of each of
-/// `LIBRARY_SEEDS`' runs where a seed composes its songs.
+/// Every song written for the style `controls` play.
 fn library(controls: Controls) -> Vec<Run> {
-    match written_songs(controls) {
-        Some(songs) => songs.into_iter().map(|(_, run)| run).collect(),
-        None => LIBRARY_SEEDS.map(Run::from).collect(),
-    }
+    let songs = written_songs(controls).into_iter();
+    songs.map(|(_, run)| run).collect()
 }
 
 /// `read` of each of `runs`: a song a core, since each holds its own frames and
@@ -215,9 +210,10 @@ pub fn held_levels(controls: Controls) -> [f64; TIER_INTENSITIES.len()] {
 
 /// How far each wet lane's plate return at unity reads under the lane on the
 /// fold, in LU, which the plate's sends are set from: the mean of the styles'
-/// medians, so neither's count of songs outweighs the other's. They are read in
-/// the empty room, where a form rests none of them and no kick dips one, and a
-/// song whose notes leave a lane silent reads nothing of it.
+/// medians, so neither's count of songs outweighs the other's. A style's is
+/// over every song written for it. They are read in the empty room, where no
+/// kick dips a lane, and a song whose notes leave a lane silent reads nothing
+/// of it.
 pub fn returns_under() -> Vec<(Lane, f64)> {
     let styles = STYLES.map(|(_, daylight)| {
         let controls = Controls::default()
@@ -266,10 +262,6 @@ pub fn median(mut values: Vec<f64>) -> f64 {
 /// target.
 pub const TARGET_LUFS: f64 = -16.0;
 
-/// The seeds whose first songs stand for the library of a style whose songs are
-/// composed.
-const LIBRARY_SEEDS: Range<u64> = 0..6;
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -281,27 +273,6 @@ mod tests {
     use crate::stream::plate;
     use crate::stream::schedule::first;
     use crate::synth::AUDIBLE_STEP_DB;
-
-    /// A writer hears the song they write to by its seed.
-    #[test]
-    fn a_composed_styles_draft_is_the_first_song_of_its_seeds_run() {
-        let controls = Controls::default().with_daylight(0.0);
-        for seed in 0..8 {
-            let draft = draft(seed, controls, None).expect("a composed style's seeds draw");
-            let song = WrittenSong::read(&draft).expect("a draft reads");
-            let first = first(seed, controls);
-            let (score, form) = (first.score(), first.form());
-            let drafted = song.strike(0);
-            assert_eq!(drafted.bpm, score.bpm, "{seed}");
-            assert_eq!(drafted.tonic_pc, score.tonic_pc, "{seed}");
-            let on = |score: &Score| {
-                let comps = score.comps.each_ref().map(|comp| comp.instrument);
-                (score.lead_instrument, comps)
-            };
-            assert_eq!(on(&drafted), on(&score), "{seed}");
-            assert_eq!(song.bars(), form.bars(), "{seed}");
-        }
-    }
 
     /// A lane of a written song is silent until its first stroke's bar, and
     /// sounds in it.
@@ -413,42 +384,43 @@ mod tests {
 
     /// A note of sleep's comp or lead seldom lifts the whole of its mix, as the
     /// owner heard one do: what covers a note is the rest of the mix, so another
-    /// lane turned down brings it out as surely as its own turned up.
+    /// lane turned down brings it out as surely as its own turned up. Read over
+    /// each song written for it, in the room where its pad covers least.
     #[test]
     fn sleeps_notes_seldom_lift_its_mix() {
-        const SONGS: u64 = 3;
-        const BODY_S: usize = 60;
+        const BODY_S: usize = 30;
         // what counts as lifted, in LU: by the note's lane, and over the song's
         // median (opinion)
         const LIFTED_LU: f64 = 3.0;
-        // the most blocks that may be lifted, as a share: under what the mix
-        // reads with the pad set back without the comp, the lead or both (the PR
-        // that added this holds the readings)
-        const MOST: f64 = 0.001;
+        // the most blocks that may be lifted, as a share: between what the songs
+        // read and what they do with the comp or the lead 3 dB up or the pad 4
+        // down (the PR that gave sleep its songs holds the readings)
+        const MOST: f64 = 0.002;
         // with the bass's fundamentals in, the comp turned back up would pass
         let level = |x: &[f32]| momentary_lufs(&bandpass(x, 100.0, 20_000.0));
-        let night = Controls::default().with_daylight(0.0);
-        let (mut lifted, mut blocks) = (0, 0);
-        for controls in TIER_INTENSITIES.map(|intensity| night.with_intensity(intensity)) {
-            for seed in 0..SONGS {
-                let song = first(seed, controls);
-                let body = song.bar_frames()[song.form().intro()];
-                let mut out = vec![Frame::default(); body + BODY_S * SAMPLE_RATE as usize];
-                let mut stems = Stems::default();
-                stems.render(&mut Performance::new(seed, controls), &mut out);
-                let mix = fold(&out[body..]);
-                let mix_level = level(&mix);
-                let over = median(mix_level.clone()) + LIFTED_LU;
-                blocks += mix_level.len();
-                for lane in [Lane::Comp, Lane::Sparkle] {
-                    let stem = &stems.lanes()[lane as usize][body..];
-                    let rest: Vec<f32> = mix.iter().zip(stem).map(|(m, x)| m - x).collect();
-                    lifted += (mix_level.iter().zip(level(&rest)))
-                        .filter(|&(&all, others)| all >= over && all - others >= LIFTED_LU)
-                        .count();
-                }
-            }
-        }
+        let busy = Controls::default()
+            .with_daylight(0.0)
+            .with_intensity(TIER_INTENSITIES[2]);
+        let songs = read_each(&library(busy), |run| {
+            let song = first(run.clone(), busy);
+            let body = song.bar_frames()[song.form().intro()];
+            let mut out = vec![Frame::default(); body + BODY_S * SAMPLE_RATE as usize];
+            let mut stems = Stems::default();
+            stems.render(&mut performance(run.clone(), busy), &mut out);
+            let mix = fold(&out[body..]);
+            let mix_level = level(&mix);
+            let over = median(mix_level.clone()) + LIFTED_LU;
+            let lifted = [Lane::Comp, Lane::Sparkle].map(|lane| {
+                let stem = &stems.lanes()[lane as usize][body..];
+                let rest: Vec<f32> = mix.iter().zip(stem).map(|(m, x)| m - x).collect();
+                (mix_level.iter().zip(level(&rest)))
+                    .filter(|&(&all, others)| all >= over && all - others >= LIFTED_LU)
+                    .count()
+            });
+            (lifted.iter().sum::<usize>(), mix_level.len())
+        });
+        let (lifted, blocks) =
+            (songs.into_iter()).fold((0, 0), |(lifted, blocks), (l, b)| (lifted + l, blocks + b));
         assert!(
             lifted as f64 <= MOST * blocks as f64,
             "a note lifts sleep's mix in {lifted} of {blocks} blocks: a lane turned up, or one that covers it turned down"

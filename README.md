@@ -37,7 +37,7 @@ flowchart BT
   L1 --> L2 --> L3 --> L4 --> L5 --> MIX --> OUT
 ```
 
-The style is picked first, by the time of day, and shapes every layer under it. The hip-hop songs are written ahead, note by note, and played live: no two times through one are struck quite alike. The sleepy ones are made up as you listen. When one song ends, another begins. The music also follows the room: tell it the time of day, how busy it is and whether it's raining, and it adjusts as it plays.
+The style is picked first, by the time of day, and shapes every layer under it. The songs are written ahead, note by note, and played live: no two times through one are struck quite alike. When one song ends, another begins. The music also follows the room: tell it the time of day, how busy it is and whether it's raining, and it adjusts as it plays.
 
 ## Play it on your computer
 
@@ -67,7 +67,7 @@ In the same folder, this writes one song to a wav file:
 cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --song src/songs/two-small-knocks.txt
 ```
 
-Every hip-hop song has a file beside that one. Leave `--song` and its file out to save them all.
+Every song has a file beside that one. Leave `--song` and its file out to save all the hip-hop ones, and put `--style sleep` in their place to save all the sleepy ones.
 
 ## Use it in your own program
 
