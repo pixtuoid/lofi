@@ -40,7 +40,7 @@ A PR that changes the render records in its body the judge's verdict at its head
 - `perform`: the public engine, `Performance`, its `Controls` and lofi's output level.
 - `stream`: the engine's chunk-invariant parts: the song schedule, the lane chains, the plate and the side's widener and shifter, and the master: each lane's gain for the intensity, and the ceiling.
 - `compose`: a song's `Score` and `Form`. A written song's come from its file, which `song` reads and `hands` strike. A composed song's are drawn from its seed, each `Stage` from a stream of its own, whose draw order is the sound. `desk` says which sixteenths each written note sounds on, which `sheet` prints, and holds the rules `lofi_desk` checks a song by, which reading and playing it don't; `draft` writes a seed's song as the file its writer fills in, and `sheet` prints a song for a reader.
-- `style`: one record per style: its songs or their composer, how its band plays any song, what a seed draws of one, and how it sounds.
+- `style`: one record per style: whether its songs are written, or their composer; how its band plays any song; what a seed draws of one; and how it sounds.
 - `songs`: the written songs, a text file each, which says its style, and the list that names them.
 - `synth`: voices, what each lane plays on them, and the recipe its chain in `stream` reads.
 - `dsp`: the public primitives, and the causal filters `stream` and `synth` share, dependency-free on purpose.
