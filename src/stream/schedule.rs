@@ -31,7 +31,7 @@ const GRADE_RAMP_BARS: f32 = 1.0;
 
 /// Song `k`'s seed, which composes or strikes its score and seeds its noise: any song is
 /// reached without composing the ones before it.
-fn song_seed(seed: u64, k: u64) -> u64 {
+pub(crate) fn song_seed(seed: u64, k: u64) -> u64 {
     splitmix_draw(seed, k + 1)
 }
 

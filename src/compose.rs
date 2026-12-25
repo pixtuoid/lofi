@@ -26,12 +26,15 @@ use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
 
 mod bass;
+pub(crate) mod desk;
+pub(crate) mod draft;
 mod drums;
 mod form;
 mod guitar;
 mod hands;
 mod harmony;
 mod piano;
+mod sheet;
 pub(crate) mod song;
 
 pub use bass::BASS_LOW;
@@ -391,6 +394,9 @@ pub(crate) struct LeadStyle {
     /// style's frozen take's lead, which LOFI-BIBLE R7's judging held.
     pub(crate) lo: u8,
     pub(crate) hi: u8,
+    /// The highest a written song's lead may sing, from `lo` up (opinion, the
+    /// song writers').
+    pub(crate) written_hi: u8,
     /// The chance a statement bar rests, where the style rests at all.
     pub(crate) rest_p: Option<f32>,
     /// The chance each slot of [`LEAD_GRID`] sounds in a bar that doesn't
@@ -561,8 +567,8 @@ impl Kit {
     };
 }
 
-#[cfg(test)]
 impl<T: Copy> Kit<T> {
+    /// Its factors, as a written song's file lists them.
     pub(crate) fn factors(self) -> [T; 5] {
         [
             self.kick_fall,
@@ -1198,7 +1204,7 @@ fn composed(style: &'static Style, seed: u64) -> (Score, Harmony) {
     let beat_s = 60.0 / bpm;
     let sparkle = lead(&mut stream(Stage::Lead), &harmony, &writing.lead, beat_s);
     let first_notes = parts[0].write(&mut stream(Stage::Comp), &harmony.spans, beat_s);
-    let drums = (writing.drums).write(&mut stream(Stage::Drums), beat_s);
+    let drums = (writing.drums).write(seed, beat_s);
     let bass = (writing.bass).write(&mut stream(Stage::Bass), &harmony.spans, &drums, beat_s);
     let lead_instrument = kind(
         stream(Stage::LeadInstrument).unit(),
