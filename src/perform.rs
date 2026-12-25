@@ -395,22 +395,20 @@ mod tests {
         // first plays
         let written = Run::Written(Arc::new(read(SONG)), 2);
         for (run, style, tiers) in [(written, &HIPHOP, hiphop), (Run::Seed(2), &SLEEP, sleep)] {
-            let raised = std::array::from_fn(|room| {
-                let (intensity, gains) = tiers[room];
-                let level = gain_of_db(style.sound.level_db[room]) as f32;
-                (intensity, gains.map(|gain| gain * level))
-            });
-            assert_plays_its_tiers(&run, style, raised);
+            assert_plays_its_tiers(&run, style, tiers);
         }
     }
 
     /// Asserts that `run`'s first song, a `style` one, plays each lane at its gain
-    /// in `tiers` at each intensity there, and that [`lane_gain`] is midway
-    /// between two neighbours' at their midpoint.
+    /// in `tiers`, raised by the style's level, at each intensity there, and that
+    /// at the midpoint of two neighbours [`lane_gain`] raises the balance midway
+    /// between theirs by one level for every lane.
     fn assert_plays_its_tiers(run: &Run, style: &Style, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
         let controls = controls_of(style);
         let frames = phrase_frames(run.clone(), 0, controls);
-        for (intensity, gains) in tiers {
+        let levels = style.sound.level_db.map(|db| gain_of_db(db) as f32);
+        for ((intensity, gains), level) in tiers.into_iter().zip(levels) {
+            let gains = gains.map(|gain| gain * level);
             let c = controls.with_intensity(intensity);
             assert_eq!(
                 Lane::ALL.map(|lane| lane_gain(&style.sound, lane, intensity)),
@@ -442,12 +440,14 @@ mod tests {
             });
             assert_eq!(first_diff, None, "{c:?}: lanes off their gains");
         }
-        for ((below, low), (above, high)) in tiers.iter().zip(&tiers[1..]) {
-            let between = f32::midpoint(*below, *above);
+        for room in 1..tiers.len() {
+            let [(below, low), (above, high)] = [tiers[room - 1], tiers[room]];
+            let between = f32::midpoint(below, above);
+            let level = f32::midpoint(levels[room - 1], levels[room]);
             assert_eq!(
                 Lane::ALL.map(|lane| lane_gain(&style.sound, lane, between)),
-                std::array::from_fn(|i| f32::midpoint(low[i], high[i])),
-                "intensity {between} isn't halfway between its anchors' gains"
+                std::array::from_fn(|i| f32::midpoint(low[i], high[i]) * level),
+                "intensity {between} isn't its anchors' balance, halfway, at one level"
             );
         }
     }

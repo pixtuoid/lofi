@@ -23,13 +23,12 @@ pub const ROOM_LUFS: f64 = -18.2;
 /// but the comp's at Empty, the lead's at the working tiers, the drums' there,
 /// set toward the scorecard's `drums %` of the hiphop playlist, and the pad's,
 /// which are its style's. They say how a lane's level beside the others moves
-/// with the intensity. The style's [`level_db`](crate::synth::Sound::level_db) at
-/// each then raises every lane's alike. How loud a style sounds the lane beside
-/// them is its recipe's [`Gains`](crate::synth::Gains), or the crackle's
+/// with the intensity. How loud a style sounds the lane beside them is its
+/// recipe's [`Gains`](crate::synth::Gains), or the crackle's
 /// [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
 fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
     // ahead of the style's `level_db`, which can turn a rise here into a fall
-    let gains = match lane {
+    match lane {
         Lane::Pad => sound.pad.tier_gains,
         // melody is one of a lofi track's layers (Fields-Meyer 2025, p.115);
         // that it plays at every tier, and how loud, is opinion, but for more
@@ -45,14 +44,20 @@ fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
         // never 0, and rising where the pad's falls: the lane must hold up
         // once the drums and pixtuoid's typing enter and the comp gets louder
         Lane::Bass => [0.60, 0.70, 0.75],
-    };
-    std::array::from_fn(|room| gains[room] * gain_of_db(sound.level_db[room]) as f32)
+    }
 }
 
-/// `lane`'s gain at `intensity` in a song of this `sound`: its tier's at each of
-/// [`TIER_INTENSITIES`], linear between them, which is opinion.
+/// `lane`'s gain at `intensity` in a song of this `sound`: its [`tier_gains`],
+/// raised by the style's [`level_db`](crate::synth::Sound::level_db). Each is
+/// read there by itself, so one level raises every lane between two tiers too.
 pub(crate) fn lane_gain(sound: &Sound, lane: Lane, intensity: f32) -> f32 {
-    let gains = tier_gains(sound, lane);
+    let level = sound.level_db.map(|db| gain_of_db(db) as f32);
+    at_intensity(tier_gains(sound, lane), intensity) * at_intensity(level, intensity)
+}
+
+/// `gains`' at `intensity`: its own at each of [`TIER_INTENSITIES`], linear
+/// between them, which is opinion.
+fn at_intensity(gains: [f32; 3], intensity: f32) -> f32 {
     let k = usize::from(intensity >= TIER_INTENSITIES[1]);
     let (lo, hi) = (TIER_INTENSITIES[k], TIER_INTENSITIES[k + 1]);
     let t = (intensity - lo) / (hi - lo);
@@ -69,7 +74,9 @@ pub(crate) fn resting_gain(sound: &Sound, lane: Lane, intensity: f32) -> f32 {
     if gain > 0.0 {
         return gain;
     }
-    (TIER_INTENSITIES.iter().zip(tier_gains(sound, lane)))
+    TIER_INTENSITIES
+        .map(|tier| (tier, lane_gain(sound, lane, tier)))
+        .into_iter()
         .filter(|&(_, gain)| gain > 0.0)
         .min_by(|a, b| (a.0 - intensity).abs().total_cmp(&(b.0 - intensity).abs()))
         .map_or(gain, |(_, gain)| gain)
