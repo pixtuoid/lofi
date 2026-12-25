@@ -16,8 +16,8 @@ use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame};
 
 /// The written songs played, picked so that their openings leave nothing
-/// [`unheard`]. By name, since a song that joined the library would move the
-/// one a seed plays, and CodSpeed would compare two songs.
+/// [`unheard`]. By name, since a song that joined the library could take the
+/// place of the one a seed plays, and CodSpeed would compare two songs.
 const SONGS: [&str; 4] = [
     "got-here-first",
     "lamp-between-rooms",

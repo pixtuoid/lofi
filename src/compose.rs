@@ -609,7 +609,7 @@ fn nth(u: f32, n: usize) -> usize {
     ((u * n as f32) as usize).min(n.saturating_sub(1))
 }
 
-pub(crate) fn pick(rng: &mut NoiseStream, n: usize) -> usize {
+fn pick(rng: &mut NoiseStream, n: usize) -> usize {
     nth(rng.unit(), n)
 }
 

@@ -1385,12 +1385,13 @@ mod tests {
         );
     }
 
-    /// Songs for a shuffle, which reads no more of one than its name.
+    /// Songs for a shuffle, which reads no more of one than its name: all of it,
+    /// as only names that share their letters show.
     const FIVE: [SongFile; 5] = {
         const fn song(name: &'static str) -> SongFile {
             SongFile { name, text: "" }
         }
-        [song("a"), song("b"), song("c"), song("d"), song("e")]
+        [song("aa"), song("ab"), song("ba"), song("bb"), song("abc")]
     };
 
     /// The names of `songs` as `seed` shuffles them.
@@ -1452,8 +1453,8 @@ mod tests {
 
     #[test]
     fn a_seed_shuffles_a_library_as_it_did() {
-        let orders = [0, 1].map(|seed| names(seed, &FIVE).concat());
-        assert_eq!(orders, ["daecb", "cdeba"]);
+        let orders = [0, 1].map(|seed| names(seed, &FIVE).join(" "));
+        assert_eq!(orders, ["ba abc ab aa bb", "bb abc ba ab aa"]);
     }
 
     /// Each place of the order holds each song as often as any other: a listener
