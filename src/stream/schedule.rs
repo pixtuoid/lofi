@@ -1406,7 +1406,7 @@ mod tests {
     /// none: the office plays one style by day and another by night.
     #[test]
     fn a_style_comes_back_to_its_songs_where_it_left_them() {
-        // a day of ten songs, then a night of twelve
+        // a night of twelve songs before each day of ten
         const DAY: usize = 10;
         const NIGHT: usize = 12;
         let day = Controls::default();

@@ -762,9 +762,9 @@ mod tests {
             let (mut bars, mut start) = (Vec::new(), 0);
             let (mut queue, mut counts) = (take.queue(), Vec::new());
             for &(controls, len) in &timeline.songs {
-                let song = queue.next(controls).bar_frames();
-                counts.push(song.len());
-                bars.extend(song.iter().map(|&at| start + at));
+                let grid = queue.next(controls).bar_frames();
+                counts.push(grid.len());
+                bars.extend(grid.iter().map(|&at| start + at));
                 start += len;
             }
             assert!(

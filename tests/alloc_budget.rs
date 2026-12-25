@@ -5,14 +5,14 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use pixtuoid_lofi::audition::{Pick, Queue};
+use pixtuoid_lofi::audition::Queue;
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance, audition};
 
 /// The most heap a `Performance` may hold at once, in bytes: the highest
 /// high-water this test measured plus 25 % (opinion), both of which the
 /// commit that set it records.
-const BUDGET: usize = 13_273_240;
+const BUDGET: usize = 12_980_959;
 
 /// Bytes allocated and not yet freed, and the most there have been.
 static LIVE: AtomicUsize = AtomicUsize::new(0);
@@ -59,14 +59,10 @@ fn fingerprint(frames: &[Frame]) -> u64 {
 /// `a`, `b` from its second bar, then song 1 under `b`; panics unless it
 /// played those two songs.
 fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
-    // the budget holds for a song's form, not only for one that plays every
-    // layer throughout
     let mut queue = Queue::from(seed);
     let first = queue.next(a);
     let after_first = queue.clone();
-    let songs = [first, queue.next(b)];
-    audition::spans_a_form(&songs.each_ref().map(Pick::form)).unwrap();
-    let span = songs.iter().map(Pick::frames).sum::<usize>();
+    let span = first.frames() + queue.next(b).frames();
     // a chunk as a player renders ahead, allocated before the count starts
     let mut chunk = vec![Frame::default(); SAMPLE_RATE as usize / 2];
     let before = LIVE.load(Relaxed);
@@ -106,12 +102,22 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
 fn a_performance_plays_two_songs_and_a_transition_within_its_heap_budget() {
     let busy_day = Controls::default().with_intensity(1.0);
     let night = Controls::default().with_daylight(0.0);
-    // the heaviest pairs a sweep of seeds found: of a written song and a composed
-    // one, and of composed songs alone
+    // the heaviest a sweep of seeds 0 to 127 found of two written songs, of a
+    // written and a composed one, and of two composed ones
     let runs = [
+        (86, busy_day, busy_day),
         (6, busy_day, busy_day.with_daylight(0.0)),
         (6, night, night),
     ];
+    // the budget holds for a song's form, not only for one that plays every
+    // layer throughout
+    let forms: Vec<_> = (runs.iter())
+        .flat_map(|&(seed, a, b)| {
+            let mut queue = Queue::from(seed);
+            [a, b].map(|c| queue.next(c).form())
+        })
+        .collect();
+    audition::spans_a_form(&forms).unwrap();
     let over: Vec<String> = runs
         .into_iter()
         .map(|(seed, a, b)| (seed, a, b, high_water(seed, a, b)))

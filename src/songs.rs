@@ -79,7 +79,7 @@ mod tests {
 
     /// A file the list leaves out would never play, unseen.
     #[test]
-    fn the_list_names_every_file_in_the_folder_by_name() {
+    fn the_list_names_every_file_in_the_folder_once() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/songs");
         let mut files: Vec<String> = fs::read_dir(folder)
             .expect("the songs have a folder")
@@ -90,7 +90,8 @@ mod tests {
             .map(|file| file.strip_suffix(".txt").unwrap_or(&file).to_owned())
             .collect();
         files.sort_unstable();
-        let listed: Vec<&str> = SONGS.iter().map(|song| song.name).collect();
+        let mut listed: Vec<&str> = SONGS.iter().map(|song| song.name).collect();
+        listed.sort_unstable();
         assert_eq!(listed, files);
     }
 
