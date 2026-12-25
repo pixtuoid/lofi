@@ -9,7 +9,7 @@ use super::song::{
 };
 use super::{
     BEATS_PER_BAR, COMP_LAG, Chair, Comp, CompStyle, DrumKind, HAND_ACCENT, HeldChord, Hit,
-    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Score, Spread, Swing,
+    LEAD_LAG, Note, PEAK_ACCENT, SIXTEENTHS_PER_BAR, Score, Spread, Swing,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
 
@@ -187,8 +187,8 @@ impl WrittenSong {
 
     /// `struck`, `part`'s notes in the order struck and the stroke each is of, held
     /// until each ends.
-    fn ring(&self, part: WrittenPart, struck: &[(&WrittenStroke, Note)], beat_s: f32) -> Vec<Note> {
-        let sixteenth = beat_s * SIXTEENTH_BEATS;
+    fn ring(&self, part: WrittenPart, struck: &[(&WrittenStroke, Note)]) -> Vec<Note> {
+        let sixteenth = self.sixteenth_s();
         (struck.iter().enumerate())
             .map(|(i, &(stroke, note))| {
                 let Ends { hold, cut } = self.ends(part, stroke, note.midi);
@@ -197,10 +197,10 @@ impl WrittenSong {
                     Hold::Rings(seconds) => seconds,
                     Hold::Chord(end) => end as f32 * sixteenth - note.at,
                 };
-                let cuts = |(by, next): &&(&WrittenStroke, Note)| {
-                    cut.is_some_and(|(cut, midi)| (by.step, next.midi) == (cut.step, midi))
-                };
-                let next = struck[i + 1..].iter().find(cuts);
+                let next = cut.and_then(|(by, midi)| {
+                    let mut later = struck[i + 1..].iter();
+                    later.find(|(stroke, next)| (stroke.step, next.midi) == (by.step, midi))
+                });
                 let dur = next.map_or(hold, |(_, next)| hold.min(next.at - note.at));
                 Note { dur, ..note }
             })
@@ -217,7 +217,7 @@ impl WrittenSong {
             let notes = together(at, &stroke.notes, vel);
             struck.extend(notes.into_iter().map(|note| (stroke, note)));
         }
-        self.ring(WrittenPart::Lead, &struck, beat_s)
+        self.ring(WrittenPart::Lead, &struck)
     }
 
     fn comp(&self, seed: u64, chair: Chair, beat_s: f32) -> Vec<Note> {
@@ -245,7 +245,7 @@ impl WrittenSong {
             };
             struck.extend(notes.into_iter().map(|note| (stroke, note)));
         }
-        self.ring(written, &struck, beat_s)
+        self.ring(written, &struck)
     }
 
     /// The bass under `drums`, a hit for each of the song's.
@@ -266,7 +266,7 @@ impl WrittenSong {
             let notes = together(at, &stroke.notes, vel);
             struck.extend(notes.into_iter().map(|note| (stroke, note)));
         }
-        self.ring(WrittenPart::Bass, &struck, beat_s)
+        self.ring(WrittenPart::Bass, &struck)
     }
 
     fn drums(&self, seed: u64, beat_s: f32) -> Vec<Hit> {
@@ -289,9 +289,9 @@ impl WrittenSong {
 
 #[cfg(test)]
 mod tests {
-    use super::super::assert_golden;
     use super::super::drums::kicks_by_step;
     use super::super::song::tests::{SONG, read, with_bars};
+    use super::super::{SIXTEENTH_BEATS, assert_golden};
     use super::*;
     use crate::compose::tests::words;
     use crate::style::ALL_SWING;
@@ -476,25 +476,28 @@ mod tests {
     #[test]
     fn a_bass_note_follows_its_kick_and_stops_for_the_next() {
         let song = with_bars(
-            "lead 3: 0 C5\ncomp 1: 0 E3\ncomp2 2: 0 E3\nbass 3: 0 F#1 | 3 F#1 | 8:2 D2\nbass 4: 7 E1\n",
+            "lead 3: 0 C5\ncomp 1: 0 E3\ncomp2 2: 0 E3\nbass 3: 0 F#1 | 3 F#1 | 8:2 D2\nbass 4: 3:9 E1 | 7 E1\n",
         );
         for seed in SEEDS {
             let score = song.strike(seed);
             let sixteenth = score.beat_s() * SIXTEENTH_BEATS;
             let kicks = kicks_by_step(&score.drums, score.beat_s());
-            let ons = [kicks[&32], 35.0 * sixteenth, 40.0 * sixteenth, kicks[&55]];
+            let grid = |step: f32| step * sixteenth;
+            let ons = [kicks[&32], grid(35.0), grid(40.0), grid(51.0), kicks[&55]];
             for (note, on) in score.bass.iter().zip(ons) {
                 assert!(lags(note.at, on, song.style.playing.bass.lag), "{note:?}");
             }
             let ends: Vec<f32> = score.bass.iter().map(|n| n.at + n.dur).collect();
-            let [first, second, third, fourth] = score.bass[..] else {
-                panic!("four notes: {:?}", score.bass);
+            let [first, second, third, _, last] = score.bass[..] else {
+                panic!("five notes: {:?}", score.bass);
             };
             assert!((ends[0] - second.at).abs() < SLACK_S);
-            assert!((ends[1] - 40.0 * sixteenth).abs() < SLACK_S);
+            assert!((ends[1] - grid(40.0)).abs() < SLACK_S);
             assert!((third.dur - 2.0 * sixteenth).abs() < SLACK_S);
-            assert!((ends[3] - 64.0 * sixteenth).abs() < SLACK_S);
-            assert!(first.vel > second.vel && first.vel > fourth.vel);
+            // written past the next, and cut by it
+            assert!((ends[3] - last.at).abs() < SLACK_S);
+            assert!((ends[4] - grid(64.0)).abs() < SLACK_S);
+            assert!(first.vel > second.vel && first.vel > last.vel);
         }
     }
 

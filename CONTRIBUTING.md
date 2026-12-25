@@ -35,7 +35,7 @@ A song is made in [layers](README.md#how-a-song-is-made), and each has its place
 | 3 · Chords and melody | hip-hop: the song's file; sleepy: `src/compose/harmony.rs` for the chords, `src/compose.rs` for the melody |
 | 4 · The song: how it begins and ends, and who plays when | hip-hop: the song's file; sleepy: `src/compose/form.rs`, and `form` under `SLEEP` in `src/style.rs` |
 | 5 · The style: which instruments it has, and how loud the tune, the chords, the bass and the drums are | `src/style.rs` |
-| The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/`; how loud the pad, the chords held long under the rest, plays then is in `src/style.rs` |
+| The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/`; how loud the pad, the chords held long under the rest, plays then is in `src/style.rs`, and so is what keeps each style as loud in every room |
 
 When you know what you want to change but not what it is called, [this table](.claude/skills/procedural-lofi/SKILL.md#the-generator-loop-this-crates-composer--iterate-in-minutes-not-design-cycles) names the exact setting.
 
@@ -79,7 +79,7 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
 
 The chords play under the tune for most of a song, and often pass from one instrument to another partway. So how they are played matters as much as how they sound.
 
-- In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompStyle`: the instrument, how hard it is played, and how long a note rings. Under `SLEEP` add the instrument to `comp_instruments` too, with its number. A hip-hop song names it on the line that says `comp`.
+- In step 3, add it to the style's `comp` instead, which is what the code calls the chords. Each entry is a `CompStyle`: the instrument, how hard it is played, and how long a note rings, which a sleepy one has to say. Under `SLEEP` add the instrument to `comp_instruments` too, with its number. A hip-hop song names it on the line that says `comp`.
 - In step 4, look for it under `comp`. That lists the instrument a song starts its chords on, then one it may pass them to, so pick a song that lists yours first. `--solo comp` plays the chords alone, on whichever has them.
 - In step 5, the chords should sound as loud as they do on the first instrument in the style's list.
 - In step 6, `a_plain_form_plays_every_cue_where_it_did` can fail too for a sleepy instrument, because songs choose differently now.

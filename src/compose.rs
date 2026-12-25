@@ -421,8 +421,8 @@ pub(crate) struct CompStyle {
     pub(crate) instrument: Instrument,
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say, or none
-    /// where its chord holds it, a written song's to its pitch struck again
-    /// ([`WrittenSong::ends`](song::WrittenSong::ends)).
+    /// where its chord holds it ([`Hold::Chord`](song::Hold::Chord)), unless its
+    /// pitch is struck again before. A composed comp has to have one.
     pub(crate) dur: Option<f32>,
 }
 
@@ -1079,10 +1079,8 @@ fn comp(
     p: f32,
     beat_s: f32,
 ) -> Vec<Note> {
-    let sixteenth = beat_s * SIXTEENTH_BEATS;
     let mut out = Vec::new();
     for Span { steps, chord } in spans {
-        let end = steps.end as f32 * sixteenth;
         for step in steps.clone().step_by(STEPS_PER_EIGHTH) {
             if !chance(rng, p) {
                 continue;
@@ -1093,7 +1091,7 @@ fn comp(
                 at,
                 midi: tones[pick(rng, tones.len())],
                 vel: comp_style.velocity.draw(rng),
-                dur: comp_style.dur.unwrap_or(end - at),
+                dur: (comp_style.dur).expect("a composed comp's notes have a length"),
             });
         }
     }
