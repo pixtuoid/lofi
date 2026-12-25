@@ -292,10 +292,10 @@ impl WrittenSong {
 #[cfg(test)]
 mod tests {
     use super::super::song::tests::{SONG, read, with_bars};
-    use super::super::{SIXTEENTH_BEATS, assert_golden};
+    use super::super::{Playing, SIXTEENTH_BEATS, assert_golden};
     use super::*;
     use crate::compose::tests::words;
-    use crate::style::ALL_SWING;
+    use crate::style::{ALL_SWING, Style};
 
     const SEEDS: std::ops::Range<u64> = 0..16;
     const SLACK_S: f32 = 1e-4;
@@ -517,17 +517,32 @@ mod tests {
         }
     }
 
-    /// Marked alike, a comp's stroke on its chord's first 16th is the harder.
+    /// Marked alike, a comp's stroke on its chord's first 16th is the harder, by
+    /// what its style says.
     #[test]
-    fn a_comps_answer_is_softer_than_its_chord() {
-        let song = with_bars("lead 3: 0 C5\ncomp 2: 0 E3 | 4 E3\ncomp2 3: 0 E3\n");
-        let sums = SEEDS.fold([0.0; 2], |sums, seed| {
-            let notes = song.strike(seed).comps[0].notes.clone();
-            [sums[0] + notes[0].vel, sums[1] + notes[1].vel]
-        });
-        let ratio = sums[1] / sums[0];
-        let answer_gain = read(SONG).style.playing.comp_answer_gain;
-        assert!((ratio - answer_gain).abs() < 0.05, "{ratio}");
+    fn a_comps_answer_is_as_soft_as_its_style_says() {
+        static HALF_AS_HARD: Style = Style {
+            playing: Playing {
+                comp_answer_gain: 0.5,
+                ..ALL_SWING.playing
+            },
+            draft: None,
+            ..ALL_SWING
+        };
+        let mut song = with_bars("lead 3: 0 C5\ncomp 2: 0 E3 | 4 E3\ncomp2 3: 0 E3\n");
+        for style in [&ALL_SWING, &HALF_AS_HARD] {
+            song.style = style;
+            let sums = SEEDS.fold([0.0; 2], |sums, seed| {
+                let notes = song.strike(seed).comps[0].notes.clone();
+                [sums[0] + notes[0].vel, sums[1] + notes[1].vel]
+            });
+            let ratio = sums[1] / sums[0];
+            let answer_gain = style.playing.comp_answer_gain;
+            assert!(
+                (ratio - answer_gain).abs() < 0.05,
+                "{ratio}, for {answer_gain}"
+            );
+        }
     }
 
     #[test]

@@ -7,6 +7,7 @@ use super::{OCTAVE, PartSwing, SIXTEENTHS_PER_BAR, Spread, Swing, VOICING_FLOOR}
 use crate::dsp::NoiseStream;
 
 /// How a style's bass is struck.
+#[derive(Clone, Copy)]
 pub(crate) struct BassStyle {
     /// How far behind its kick, or where its swing puts it, each note lands, in
     /// seconds: about its tracks' median, its spread opinion.
