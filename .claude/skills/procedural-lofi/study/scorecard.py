@@ -48,8 +48,8 @@ tracks' 7ths for triads and few of our takes' (LOFI-BIBLE R1).
 The judge's FAD reads a mono fold, so the side rows are the card's alone. That
 it reads harmony poorly is opinion, from #65's factor runs. Every reference has
 been through Opus and no take has, and the codec leaves a little side of its own
-under 125 Hz, which the PR that says so here measures: a take whose
-`side <125 dB` is low by no more than that is no evidence.
+under 125 Hz, which #312 measures: a take whose `side <125 dB` is low by no more
+than that is no evidence.
 """
 
 import json
