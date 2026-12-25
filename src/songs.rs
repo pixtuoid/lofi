@@ -77,9 +77,7 @@ mod tests {
     use super::*;
     use crate::style::{STYLES, Songs};
 
-    /// A file the list leaves out would never play, unseen. The list keeps the
-    /// names' order, since a seed shuffles places in it: moving a song there would
-    /// change what every seed plays.
+    /// A file the list leaves out would never play, unseen.
     #[test]
     fn the_list_names_every_file_in_the_folder_by_name() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/songs");

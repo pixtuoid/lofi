@@ -16,10 +16,9 @@ use super::widener::Widener;
 use super::{BLOCK, LANES};
 use crate::Controls;
 use crate::compose::{
-    ANTICIPATION_S, Chair, Composer, Edge, Form, Lane, Layer, Score, arrange, compose, kicks, pick,
-    song,
+    ANTICIPATION_S, Chair, Composer, Edge, Form, Lane, Layer, Score, arrange, compose, kicks, song,
 };
-use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw, splitmix64};
+use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
 use crate::songs::{SONGS, SongFile, written_in};
 use crate::style::{HIPHOP, SLEEP, Songs, Style};
 use crate::synth::{Part, WowFlutter, bar_onset, crackle_pop, part, samples_at};
@@ -38,16 +37,19 @@ pub(crate) fn song_seed(seed: u64, k: u64) -> u64 {
     splitmix_draw(seed, k + 1)
 }
 
-/// The order `seed` shuffles `n` songs into, as Fisher and Yates do
-/// (<https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle>).
-fn order(seed: u64, n: usize) -> Vec<usize> {
-    // hashed, or neighbouring seeds' streams would overlap
-    let mut rng = NoiseStream::new(splitmix64(seed));
-    let mut order: Vec<usize> = (0..n).collect();
-    for last in (1..n).rev() {
-        order.swap(last, pick(&mut rng, last + 1));
-    }
-    order
+/// `songs` as `seed` shuffles them: sorted by a random number each
+/// (<https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle#Sorting>), drawn
+/// from the seed and the song's name alone, so a song that joins the list, of any
+/// style, swaps no two others.
+fn shuffled(seed: u64, songs: &[SongFile]) -> Vec<&SongFile> {
+    let drawn = |song: &&SongFile| {
+        (song.name.bytes()).fold(seed, |drawn, letter| {
+            splitmix_draw(drawn, u64::from(letter))
+        })
+    };
+    let mut songs: Vec<&SongFile> = songs.iter().collect();
+    songs.sort_by_cached_key(drawn);
+    songs
 }
 
 /// The song `file` holds.
@@ -108,9 +110,7 @@ pub struct Queue {
 impl From<Run> for Queue {
     fn from(run: Run) -> Self {
         let songs = match run {
-            Run::Seed(seed) => (order(seed, SONGS.len()).into_iter())
-                .map(|i| &SONGS[i])
-                .collect(),
+            Run::Seed(seed) => shuffled(seed, SONGS),
             Run::Written(..) => Vec::new(),
         };
         Self {
@@ -1385,6 +1385,21 @@ mod tests {
         );
     }
 
+    /// Songs for a shuffle, which reads no more of one than its name.
+    const FIVE: [SongFile; 5] = {
+        const fn song(name: &'static str) -> SongFile {
+            SongFile { name, text: "" }
+        }
+        [song("a"), song("b"), song("c"), song("d"), song("e")]
+    };
+
+    /// The names of `songs` as `seed` shuffles them.
+    fn names(seed: u64, songs: &[SongFile]) -> Vec<&'static str> {
+        (shuffled(seed, songs).into_iter())
+            .map(|song| song.name)
+            .collect()
+    }
+
     /// A style's songs come round in one order, each heard once before any comes
     /// back, and seeds part in that order. Songs of another style between them move
     /// none: the office plays one style by day and another by night.
@@ -1421,10 +1436,24 @@ mod tests {
         assert_ne!(heard(0, 0), heard(1, 0));
     }
 
+    /// Songs join the list release after release, of one style or another.
+    #[test]
+    fn a_song_that_joins_the_list_swaps_no_two_others() {
+        for seed in 0..64 {
+            for joins in FIVE {
+                let mut with = names(seed, &FIVE);
+                with.retain(|&name| name != joins.name);
+                let mut rest = Vec::from(FIVE);
+                rest.retain(|song| song.name != joins.name);
+                assert_eq!(with, names(seed, &rest), "seed {seed}, {joins:?} joins");
+            }
+        }
+    }
+
     #[test]
     fn a_seed_shuffles_a_library_as_it_did() {
-        let orders = [0, 1].map(|seed| order(seed, 5));
-        assert_eq!(orders, [[2, 3, 0, 1, 4], [0, 2, 4, 1, 3]]);
+        let orders = [0, 1].map(|seed| names(seed, &FIVE).concat());
+        assert_eq!(orders, ["daecb", "cdeba"]);
     }
 
     /// Each place of the order holds each song as often as any other: a listener
@@ -1432,11 +1461,13 @@ mod tests {
     #[test]
     fn an_order_favours_no_song() {
         const SEEDS: u64 = 4000;
-        const N: usize = 5;
+        const N: usize = FIVE.len();
         let mut counts = [[0u32; N]; N];
         for seed in 0..SEEDS {
-            for (place, song) in order(seed, N).into_iter().enumerate() {
-                counts[place][song] += 1;
+            let order = names(seed, &FIVE);
+            for (song, counts) in FIVE.iter().zip(&mut counts) {
+                let place = order.iter().position(|&name| name == song.name);
+                counts[place.expect("a shuffle loses no song")] += 1;
             }
         }
         let (mean, p) = (SEEDS as f64 / N as f64, 1.0 / N as f64);
