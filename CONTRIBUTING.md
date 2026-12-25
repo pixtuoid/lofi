@@ -35,7 +35,7 @@ A song is made in [layers](README.md#how-a-song-is-made), and each has its place
 | 3 · Chords and melody | the song's file |
 | 4 · The song: how it begins and ends, and who plays when | the song's file |
 | 5 · The style: which instruments it has, and how loud the tune, the chords, the bass and the drums are | `src/style.rs` |
-| The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/`; how loud the pad, the chords held long under the rest, plays then is in `src/style.rs`, and so is what keeps each style as loud in every room |
+| The mix: how the balance changes as the room gets busier, echo and stereo | `src/stream/`; how loud the pad, the chords held long under the rest, plays then is in `src/style.rs`, and so are what keeps each style as loud in every room, how far each kick presses the rest down, and how wide the tune and the chords play |
 
 When you know what you want to change but not what it is called, [this table](.claude/skills/procedural-lofi/SKILL.md#the-generator-loop-iterate-in-minutes-not-design-cycles) names the exact setting.
 

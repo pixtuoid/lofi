@@ -1298,7 +1298,11 @@ clap 6: 4 12
             ("comp 1: 0>:9", "comp 1: 0:9"),
             ("10<+ D3", "10+ D3"),
         ]);
-        read(&text)
+        // a test's own style reads as the one listed under its name
+        WrittenSong {
+            style,
+            ..read(&text)
+        }
     }
 
     /// [`song_in`]'s song struck.

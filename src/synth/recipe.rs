@@ -17,6 +17,10 @@ pub(crate) struct Sound {
     /// Its gains bring the kit toward the scorecard's `drums %` of the style's
     /// playlist.
     pub(crate) drums: Recipe,
+    /// How far its lanes dip under each kick.
+    pub(crate) duck_db: Ducks,
+    /// The level of its pad's, lead's and comp's side, in dB re their mid.
+    pub(crate) melodic_side_db: f64,
     /// The peak of the median pop of the texture's crackle, in dB re full scale
     /// ahead of the lane's tilt and the mix's gains, set for a take's pops to
     /// peak as far under its loudness as its playlist's ticks do under their
@@ -28,6 +32,27 @@ pub(crate) struct Sound {
     /// [`ROOM_LUFS`](crate::stream::master::ROOM_LUFS) in each dry room.
     /// `lofi_measure --pins` prints the levels that do.
     pub(crate) level_db: [f64; 3],
+}
+
+/// How deep the lanes a kick moves dip under it, in dB: the pad, the lead and the
+/// comp together, since the split a playlist's dips are read on holds them in one
+/// stem, and the bass.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Ducks {
+    pub(crate) melodic: f32,
+    pub(crate) bass: f32,
+}
+
+impl Ducks {
+    /// `lane`'s, if a kick moves it: none moves its own lane, nor the crackle,
+    /// which is the record's own noise.
+    pub(crate) fn of(self, lane: Lane) -> Option<f32> {
+        match lane {
+            Lane::Pad | Lane::Sparkle | Lane::Comp => Some(self.melodic),
+            Lane::Bass => Some(self.bass),
+            Lane::Drums | Lane::Texture => None,
+        }
+    }
 }
 
 /// A pad's tone before the tape (a low-pass, then a slow swell) and its levels,
