@@ -54,7 +54,6 @@ snare 40: 4
 snare 56 = 40
 kick 40: 0 6
 kick 56 = 40
-// the hat slows and goes out
 hat 41: 0 4 8 12
 hat 42: 4 12
 // the beat is home first, the hat and then the kick; the snare waits for the others

@@ -142,7 +142,6 @@ bass 21: 0:13 F#1 | 14-:2 E1
 bass 22: 0:9 B1 | 10-:5 B1
 bass 23: 0:13 D2 | 14:2 C#2
 bass 24: 0:16 F#1
-// long notes where it walked
 bass 25: 0:15 G1
 bass 26: 0-:13 G1
 bass 27: 0:8 E1 | 8-:8 A1

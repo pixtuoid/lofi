@@ -17,7 +17,7 @@ outro 4 fade
 dip 24
 bars 44
 
-// ---- the pad: an F stays and the hands move a step
+// ---- the pad: in the loop an F stays and the hands move a step
 pad 1: 0 F F3 A3 C4
 pad 2: 0 Bb F3 Bb3 D4
 pad 3 = 1

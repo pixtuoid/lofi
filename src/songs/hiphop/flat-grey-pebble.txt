@@ -51,11 +51,9 @@ hat 33: 4 12
 hat 34 = 33
 hat 40: 0 4 8 12
 hat 41-47 = 9
-// at half the pace, to the line
 hat 48: 0 4 8 12
 snare 9: 4 12
 snare 10-31 = 9
-// before the turn the second stroke is left out
 snare 32: 4
 // before the ending the snare is the one to go first, and the hat and the bass go on without it
 snare 41-47 = 9

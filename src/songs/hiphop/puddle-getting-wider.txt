@@ -26,7 +26,7 @@ pad 5-7 = 1
 pad 8: 0 G D3 G3 B3 D4
 pad 9-32 = 1
 // The minor side of the key, each chord held twice as long as any in the loop. One voice sinks a semitone
-// from chord to chord, as the bass does, so a small speaker has the way down too.
+// from chord to chord, as the bass does, so that the chords have the way down too.
 pad 33: 0 Am7 E3 A3 C4 E4
 pad 34 = 33
 pad 35: 0 E7 E3 G#3 D4

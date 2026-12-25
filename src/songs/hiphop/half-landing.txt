@@ -201,13 +201,11 @@ bass 28: 0--:14 Gb1
 bass 29: 0 Db2
 bass 30: 0- Db2 | 10 Ab1 | 15 F1
 bass 31: 0 Gb1
-// held to the line, then down half a step
 bass 32: 0-:16 Gb1
 bass 33: 0:16 F1
 
 bass 34: 0-:16 Bb1
 bass 35: 0-:16 Eb2
-// up two half steps and down again, a bar each, and home
 bass 36: 0-:16 Ab1
 bass 37: 0:16 A1
 bass 38: 0-:16 Bb1

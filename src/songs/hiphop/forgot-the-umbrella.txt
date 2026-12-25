@@ -223,7 +223,6 @@ bass 21-22 = 13
 bass 23-24 = 7
 bass 25-26 = 5
 bass 27 = 15
-// it walks down into G, and from there goes mostly with the chords
 bass 28: 0:12 Bb1 | 14-:2 A1
 bass 29: 0:16 G1
 bass 30: 0:14 G1

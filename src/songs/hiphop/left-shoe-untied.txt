@@ -82,7 +82,6 @@ lead 33: 0:4 Ab4 | 4-:2 A4 | 6:6 B4 | 12:12 Db5
 lead 35: 0-:4 Ab4 | 4-:2 A4 | 6:6 B4 | 12-:12 Gb4
 // up from there, to the one note between the two its stumble is made of
 lead 37: 0-:4 A4 | 4-:2 B4 | 6:6 Db5 | 12:12 E5
-// and down by steps, to a step below home
 lead 39: 0:12 Eb5 | 12-:4 Db5
 lead 40: 0-:6 B4
 // home, the guitar tripping with it an octave below; after the fall it picks itself up
@@ -207,12 +206,10 @@ bass 30: 0 Gb1
 bass 31: 0 F1
 bass 32: 0 Gb1 | 12 Ab1
 
-// long and low, down to its lowest string
 bass 33: 0:16 A1
 bass 34: 0:12 A1 | 12-:4 Gb1
 bass 35: 0-:16 E1
 bass 36: 0-:8 E1 | 8-:8 Ab1
-// and up again, past the tune on its way down, and home before it
 bass 37: 0-:16 Gb1
 bass 38: 0-:8 Gb1 | 8-:8 A1
 bass 39: 0:16 B1

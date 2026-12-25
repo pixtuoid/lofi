@@ -16,7 +16,7 @@ intro 8 fade
 outro 2
 bars 42
 
-// ---- the pad: every voice stays or steps, and a top one comes and goes
+// ---- the pad: in the loop every voice stays or steps, and a top one comes and goes
 pad 1: 0 C# F3 G#3 C#4 | 8 F# F#3 A#3 C#4
 pad 2: 0 Bmaj7 F#3 A#3 D#4
 pad 3-4 = 1

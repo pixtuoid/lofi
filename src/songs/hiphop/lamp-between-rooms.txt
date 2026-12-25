@@ -18,7 +18,7 @@ intro 4 fade
 outro 2
 bars 30
 
-// ---- the pad: its voices stay or step
+// ---- the pad: in the loop its voices stay or step
 pad 1: 0 Db Ab3 Db4 F4
 pad 2: 0 Fm7 Ab3 C4 Eb4
 pad 3: 0 Gbmaj7 Bb3 Db4 F4

@@ -233,7 +233,6 @@ bass 37: 0 G1 | 10 D2
 bass 38: 0 A1 | 8 C#2 | 10 E2 | 15 A1
 bass 39: 0 B1 | 10 F#1
 bass 40: 0 B1 | 10:4 A1
-// low and long, then up by steps into the loop
 bass 43: 0--:16 E1
 bass 44: 0--:12 E1
 bass 45: 0-:12 D2

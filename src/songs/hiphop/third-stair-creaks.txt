@@ -17,7 +17,7 @@ intro 8
 outro 4 fade
 bars 44
 
-// ---- the pad: every voice stays or moves a step
+// ---- the pad: in the loop every voice stays or moves a step
 pad 1: 0 Gm7 F3 G3 Bb3 D4
 pad 2: 0 Eb Eb3 G3 Bb3 Eb4
 pad 3: 0 Cm7 Eb3 G3 C4 Eb4
@@ -186,7 +186,6 @@ bass 28: 0:4 C2 | 4:4 Bb1 | 8:4 G1 | 12:4 E1
 bass 29: 0:4 F1 | 4:4 Ab1 | 8:4 C2 | 12:4 Ab1
 bass 30: 0:4 Bb1 | 4:4 D2 | 8:4 F2 | 12:4 Bb1
 bass 31: 0:4 A1 | 4:4 C2 | 8:8 Eb2
-// and climbs the last steps into home
 bass 32: 0:4 D2 | 4:4 A1 | 8:4 E1 | 12:4 F#1
 
 bass 33: 0:9 G1 | 10:6 D2
