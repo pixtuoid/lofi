@@ -7,6 +7,7 @@ use crate::dsp::NoiseStream;
 
 /// Every recipe a style's lanes sound with: the ONE authority the lane chains
 /// read.
+#[derive(Clone, Copy)]
 pub(crate) struct Sound {
     /// The sounds the stream grades its note and hit lanes' corners and drives
     /// between, at no daylight and at full: itself at the end its songs start
