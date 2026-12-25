@@ -1,8 +1,6 @@
-// The idea: a note is struck, and struck again once the chord has moved under it.
-// The kalimba is the heron. The guitar is the water: it keeps moving, and seldom strikes a note again.
-// The turn is the other way about: the heron is up and off, no note struck twice running, and the piano
-// takes the water's part and stands, rocking on the same few notes while the chords go where the loop
-// never does.
+// The kalimba is a heron: it strikes a note, and the same note again, over a guitar that
+// keeps moving like water. The B section is the other way about: the heron is up and off,
+// no note struck twice running, and the piano stands, rocking on the same few notes.
 
 style hiphop
 key Eb minor
@@ -26,7 +24,7 @@ pad 5 = 1
 pad 6: 0 Bmaj7 Gb3 Bb3 Eb4 | 8 Db7 F3 Ab3 Db4
 pad 7-9 = 3
 pad 10-40 = 2
-// The turn's chords.
+// B section
 pad 41: 0 Abm7 Gb3 B3 Eb4
 pad 42: 0 Abm7 Gb3 B3 Eb4
 pad 43: 0 Emaj7 E3 Ab3 Eb4
@@ -77,7 +75,7 @@ lead 37: 0:6 Db5 | 6:4 Eb5 | 10-:7 Bb4
 lead 38: 2+:6 Ab5 | 8:3 Ab5 | 11:4 F5
 lead 39: 0:6 Db5 | 6-:4 Db5 | 10-:12 Bb4
 
-// The turn.
+// B section
 lead 41: 0-:8 Eb5 | 8:8 Bb5
 lead 42: 0:14 B5
 lead 43: 0-:10 Gb5 | 10:14 Ab5
@@ -86,22 +84,22 @@ lead 46: 4-:8 C6
 lead 47: 0-:16 B5
 lead 48: 0-:8 Bb5 | 8-:6 Ab5 | 14:11 Gb5
 
+// home
 lead 49: 14:6 Gb5
-// Home.
 lead 50: 4:4 Ab5 | 8+:3 Ab5 | 11-:4 F5
-
 lead 51: 0:6 Bb4 | 6-:6 Bb4
 lead 52: 14-:2 Db5
 lead 53: 0:6 Db5 | 6-:4 Eb5 | 14:6 Gb5
 lead 54: 4:4 Ab5 | 8+:6 B5 | 14:6 Bb5
 lead 55: 4:6 Ab5 | 10-:12 Gb5
 
+// outro
 lead 57: 12-:2 Ab5 | 14-:6 Gb5
 lead 58: 4:4 Ab5 | 8--:3 Ab5 | 11-:4 F5
 lead 59: 0:12 Gb5
 lead 60: 8--:8 Gb5
 
-// Intro.
+// intro
 comp 1: 0> B2 Gb3 Bb3 Eb4 | 14:6 Gb4
 comp 2: 4:4 Ab4 | 8 Db3 B3 F4
 comp 3: 0>:10 Eb3 Bb3 Db4 Gb4 | 10-:6 Bb3
@@ -129,14 +127,12 @@ comp 22: 0-:6 Gb3 Bb3 Eb4 | 6-:2 Gb4 | 8-:6 Ab3 B3 Eb4
 comp 23: 0>:9 Gb3 Eb4 Gb4 | 12-:2 Db4 | 14:2 Eb4
 comp 24: 0:4 Bb3 Eb4 Gb4 | 4-:2 Eb4 | 6-:2 Db4 | 8>-:8 Gb3 Bb3 Db4
 
-// The kalimba rests.
 comp2 25: 0:6 B2 Gb3 Eb4 Bb4 | 6-:4 Gb4 | 10-:6 Eb4
 comp2 26: 0:8 B2 Gb3 Db4 | 8:6 Db3 Ab3 B3 F4 | 14-:2 Ab4
 comp2 27: 0:8 Eb3 Bb3 Gb4 | 8-:4 Eb4 | 12-:4 Db4
 comp2 28: 0-:8 Eb3 Bb3 | 8:6 Gb2 Db3 Bb3 Db4 | 14-:2 F4
 comp2 29: 0:6 B2 Gb3 Eb4 Gb4 | 6:4 Bb4 | 10-:6 Ab4
 comp2 30: 0:8 B2 Gb3 Bb3 Gb4 | 8 Db3 Ab3 B3 F4
-// The top line drops from its F past the key's own note: a close here would sound like the end.
 comp2 31: 0:8 Eb3 Bb3 Gb4 | 8-:2 F4 | 10-:6 Db4
 comp2 32: 0-:8 Eb3 Gb3 Bb3 | 8:4 Gb2 Db3 Bb3 Db4 | 12:2 Eb4 | 14+:2 Ab4
 
