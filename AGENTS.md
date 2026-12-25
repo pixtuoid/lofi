@@ -43,7 +43,7 @@ A PR that changes the render records in its body the judge's verdict at its head
 - `style`: one record per style: its songs or their composer, how its band plays any song, what a seed draws of one, and how it sounds.
 - `songs`: the songs written for a style, a text file each in the style's folder, and the list that names them.
 - `synth`: voices, what each lane plays on them, and the recipe its chain in `stream` reads.
-- `dsp`: the public primitives, and the causal filters `stream` and `synth` share, dependency-free on purpose.
+- `dsp`: the public primitives, and the causal filters other modules share, dependency-free on purpose.
 - `score`: test-only frozen takes that the fingerprint pins guard.
 - `audition`: lofi's own tools' access to the parts; no contract.
 
