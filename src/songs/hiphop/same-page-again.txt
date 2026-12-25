@@ -1,0 +1,171 @@
+// Somebody keeps losing their place in a book: each line picks up the note the last one stopped on,
+// says it three times over, leaps, and runs down to stop on the note the next will need.
+// The piano takes the note over in the rest and hands it back.
+
+key D major
+tempo 64
+swing none
+lead pluck
+comp ep
+comp2 piano
+hats 55 51
+kick-late 1
+kit kick 137, snare 68 89, hat 160 125
+intro 4
+outro 4 fade
+bars 40
+
+// no bass here: open, on the low D
+pad 1: 0 D D3 A3 F#4
+pad 2 = 1
+pad 3: 0 Gmaj7 D3 B3 F#4
+pad 4 = 3
+
+pad 5: 0 D F#3 A3 D4
+pad 6 = 5
+// the G is the lead's root in its second line, so F# is left to the comp
+pad 7: 0 Gmaj7 G3 B3 D4
+pad 8 = 7
+
+pad 9: 0 D F#3 A3 D4 F#4
+pad 10 = 9
+pad 11-12 = 7
+pad 13-20 = 5
+// lower still in the rest: the piano's tune sits on top of it
+pad 21: 0 D D3 F#3 A3
+pad 22 = 21
+pad 23: 0 Gmaj7 D3 F#3 B3
+pad 24 = 23
+pad 25-28 = 21
+
+pad 29-36 = 13
+pad 37-40 = 29
+
+hat 5: 0 2 4 6 8 10 12 14
+hat 6-20 = 5
+hat 29-36 = 13
+hat 37-40 = 36
+snare 5: 8
+snare 6-20 = 5
+snare 29-36 = 13
+snare 37-40 = 36
+kick 5: 0
+kick 6: 0 10
+kick 7-20 = 5
+kick 29-36 = 13
+kick 37-40 = 35
+
+// one shape on many notes: a step down, a fifth up. On D it starts from B and stops on A; on G, the other way
+lead 1: 8-:2 B4 | 10-:1 B4 | 11:2 B4 | 13-:2 A4 | 15+:3 E5
+lead 2: 2:1 D5 | 3+:2 D5 | 5:1 A4 | 6:3 B4 | 10-:1 B4 | 11--:1 B4 | 12-:5 A4
+// the place lost after three words; with the band it goes on
+lead 3: 8-:2 A4 | 10-:1 A4 | 11-:6 A4
+lead 4: 10-:1 A4 | 11--:1 A4 | 12-:5 B4
+lead 5 = 1
+lead 6 = 2
+lead 7: 8-:2 A4 | 10-:1 A4 | 11:2 A4 | 13-:2 G4 | 15+:3 D5
+lead 8: 2:1 B4 | 3+:2 B4 | 5-:1 G4 | 6:3 A4 | 10-:1 A4 | 11--:1 A4 | 12-:5 B4
+lead 9: 8-:3 B4 | 11:2 B4 | 13-:2 A4 | 15+:3 E5
+lead 10 = 2
+// a beat late, and no last words
+lead 11: 14-:1 A4 | 15-:1 A4
+lead 12: 0:2 A4 | 2-:1 G4 | 3+:3 D5 | 6:1 B4 | 7:2 B4 | 9-:1 A4 | 10:5 E5
+// the line at half its speed, on E, then F#; the leap falls
+lead 13: 4-:4 E5 | 8:2 E5 | 10+:4 E5 | 14:2 F#5
+lead 14: 0-:6 B4 | 10-:1 D5 | 11-:1 D5 | 12:5 F#5
+lead 15: 4-:4 F#5 | 8:2 F#5 | 10+:4 F#5 | 14:2 E5
+lead 16: 0-:6 B4 | 10-:1 D5 | 11-:1 D5 | 12:5 E5
+// at its own speed again, from the same two notes; the leap rises, to the top
+lead 17: 8-:2 E5 | 10-:1 E5 | 11:2 E5 | 13:2 D5 | 15+:3 A5
+lead 18: 2:1 F#5 | 3+:2 F#5 | 5:1 C#5 | 6:3 D5 | 10-:1 D5 | 11-:1 D5 | 12:5 F#5
+lead 19: 8-:2 F#5 | 10:1 F#5 | 11:2 F#5 | 13:2 E5 | 15++:3 B5
+lead 20: 2:1 A5 | 3+:2 A5 | 5:1 F#5 | 6:2 E5 | 8-:2 B4 | 10-:1 D5 | 11--:1 D5 | 12-:6 D5
+// after the rest: one word sooner
+lead 29: 6-:2 B4 | 8-:2 B4 | 10-:1 B4 | 11:2 B4 | 13-:2 A4 | 15+:3 E5
+lead 30 = 2
+lead 31 = 7
+lead 32 = 8
+// the last word leaps, and the high line comes back, over the other chord
+lead 33 = 1
+lead 34: 2:1 D5 | 3+:2 D5 | 5:1 A4 | 6:3 B4 | 10-:1 B4 | 11-:1 B4 | 12:5 E5
+lead 35: 8-:2 E5 | 10-:1 E5 | 11:2 E5 | 13:2 D5 | 15+:3 A5
+lead 36: 2:1 F#5 | 3+:2 F#5 | 5:1 E5 | 6-:7 B4
+lead 37 = 9
+lead 38: 2:1 D5 | 3:2 D5 | 5-:1 A4 | 6-:3 B4 | 10--:2 B4 | 12--:4 B4
+// the leap isn't held over this time: it comes down on the 1, and that is home
+lead 39: 8-:2 B4 | 10--:1 B4 | 11-:2 B4 | 13-:2 A4 | 15:1 E5
+lead 40: 0:16 D5
+
+comp 1: 0:9 D3 A3 | 4-:1 E4 | 5-:1 E4 | 6:4 F#4
+comp 2: 0:7 A3 D4 F#4 | 14-:2 A3 E4
+comp 3: 0:9 G2 D3 B3 | 4-:4 F#4
+comp 4: 0:4 A3 B3 D4 | 4-:1 E4 | 5-:1 E4 | 6:3 A3 F#4 | 14:2 A3 C#4 E4
+comp 5: 0:7 F#3 A3 D4
+comp 6: 0:6 A3 B3 E4 | 14-:2 B3 D4
+comp 7: 0:4 A3 B3 D4 | 4-:1 F#4 | 5-:1 F#4 | 6:2 A3 E4
+comp 8: 0:6 A3 B3 D4 | 8-:2 A3 D4 | 14-:2 A3 E4
+comp 9: 0:5 A3 B3 E4 | 6-:2 A3 F#4
+comp 10: 0:6 F#3 A3 D4 | 14-:2 A3 E4
+comp 11: 0:4 A3 B3 D4 | 4-:1 F#4 | 5-:1 F#4 | 6:4 B3 A4 | 10-:1 F#4 | 11-:3 B3 E4
+comp 12: 0:6 A3 B3 D4 | 12-:3 B3 D4
+comp 13: 0:4 F#3 A3 D4 | 12-:2 A3 D4
+comp 14: 0:4 F#3 B3 D4 | 4-:1 E4 | 5-:1 E4 | 6:3 A3 F#4 | 14-:2 A3 E4
+comp 15: 0:4 A3 B3 D4 | 12-:2 B3 D4
+comp 16: 0:4 B3 D4 F#4 | 4-:2 F#4 | 6:3 B3 A4 | 14-:2 A3 E4
+comp 17: 0:5 A3 D4 F#4 | 6-:2 A3 D4 A4
+comp 18: 0:7 A3 E4 F#4 | 8-:2 A3 E4 | 14-:2 A3 D4 F#4
+comp 19: 0:4 B3 D4 F#4 | 4-:2 F#4 | 6:2 A3 D4 A4
+comp 20: 0:8 A3 B3 F#4 | 14-:2 A3 E4
+
+// ---- comp: piano, alone with the pad ----
+comp2 21: 0:14 D3 A3 | 4-:4 D4 | 8:2 D4 | 10:4 D4 | 14-:2 B3
+comp2 22: 0:8 D3 A3 F#4 | 10-:1 D4 | 11-:1 D4 | 12:4 A3 F#4
+comp2 23: 0:14 G2 D3 | 4-:4 F#4 | 8:2 F#4 | 10:4 F#4 | 14-:2 E4
+comp2 24: 0:8 G2 D3 A4 | 10-:1 F#4 | 11-:1 F#4 | 12-:4 B3 E4
+comp2 25: 0:7 D3 A3 F#4 | 8-:2 E4 | 10-:1 E4 | 11:2 E4 | 13-:2 D4 | 15:3 A4
+comp2 26: 0-:9 D3 A3 | 2-:1 F#4 | 3:2 F#4 | 5-:1 C#4 | 6:3 D4 | 10-:1 D4 | 11-:1 D4 | 12:4 A3 F#4
+comp2 27: 0:9 G2 D3 B3 | 4:2 F#4 | 6-:1 F#4 | 7:2 F#4 | 9-:2 E4 | 11:3 A4 | 14-:1 F#4 | 15:1 F#4
+comp2 28: 0-:8 G2 D3 B3 | 1-:1 E4 | 2-:5 D4 | 10-:1 A3 | 11-:1 A3 | 12:2 B3 | 14:2 A3 C#4 E4
+
+// ---- comp: piano, with the band ----
+comp2 29: 0:4 F#3 A3 D4 | 4-:2 B3 E4
+comp2 30: 0:7 F#3 A3 D4 | 14-:2 A3 D4
+comp2 31: 0:4 D3 B3 F#4 | 4-:2 F#4 | 6:2 A3 E4
+comp2 32: 0:6 A3 B3 D4 | 14-:2 A3 E4
+comp2 33: 0:5 D3 A3 F#4 | 6-:2 A3 E4
+comp2 34: 0:6 A3 D4 E4 | 8-:2 A3 E4 | 14-:2 A3 F#4
+comp2 35: 0:4 D3 B3 F#4 | 4:2 A4 | 6-:2 B3 F#4
+comp2 36: 0:6 A3 B3 D4 | 10-:1 A3 | 11-:1 A3 | 12:4 B3 D4
+comp2 37: 0:4 F#3 A3 D4 | 4-:4 A3 E4
+comp2 38: 0:8 F#3 A3 D4
+comp2 39: 0:6 D3 B3 F#4 | 6-:2 B3 D4
+comp2 40: 0:16 D3 B3 F#4
+
+bass 5: 0:12 D2
+bass 6: 0:9 D2 | 10:6 A1
+bass 7: 0:12 G1
+bass 8: 0:9 G1 | 10:6 A1
+bass 9: 0:12 D2
+bass 10: 0:9 D2 | 10:6 F#1
+bass 11: 0:7 G1 | 8:7 D2
+bass 12: 0:9 G1 | 10:4 B1 | 14:2 A1
+bass 13: 0:12 D2
+bass 14: 0:9 D2 | 10:6 A1
+bass 15: 0:12 G1
+bass 16: 0:9 G1 | 10:6 A1
+bass 17: 0:12 D2
+bass 18: 0:9 D2 | 10:6 F#1
+bass 19: 0:12 G1
+bass 20: 0:9 G1 | 10:6 A1
+bass 29: 0:12 D2
+bass 30: 0:9 D2 | 10:6 A1
+bass 31: 0:12 G1
+bass 32: 0:9 G1 | 10:6 A1
+bass 33: 0:12 D2
+bass 34: 0:9 D2 | 10:6 F#1
+bass 35: 0:12 G1
+bass 36: 0:9 G1 | 10:4 B1 | 14:2 A1
+bass 37: 0:12 D2
+bass 38: 0:9 D2 | 10:6 A1
+bass 39: 0:14 G1
+bass 40: 0:16 G1

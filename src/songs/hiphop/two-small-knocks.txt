@@ -1,0 +1,217 @@
+// The idea: two soft knocks on the same Bb, and each time the door opens a little
+// wider (a third, a fourth, a fifth, once a seventh), then closes a stair at a time.
+// The guitar knocks back in the gaps, the bass on the kicks.
+
+key Db major
+tempo 62
+swing 8th 56
+lead pluck
+comp guitar
+comp2 piano
+hats 67 24
+kick-late 9
+kit kick 119, snare 126 83, hat 123 109
+intro 8 filter
+outro 4 fade
+dip 24
+bars 60
+
+// ---- the pad: hands still, steps only
+pad 1: 0 Db F3 Ab3 Db4 F4
+pad 2: 0 Ab Eb3 Ab3 C4 Eb4
+pad 3: 0 Bbm F3 Bb3 Db4 F4
+pad 4: 0 Gbmaj7 Gb3 Bb3 Db4 F4
+pad 5-23 = 1
+pad 24: 0 Gbmaj7 Gb3 Bb3 Db4
+pad 25-39 = 9
+pad 40-60 = 36
+
+hat 9: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+hat 10-24 = 9
+hat 29-40 = 13
+hat 41-56 = 40
+snare 9: 4 12
+snare 10-24 = 9
+snare 29-40 = 13
+snare 41-56 = 40
+kick 9: 0 7 10
+kick 10: 0 10
+kick 11 = 9
+kick 12: 0 8 10
+kick 13-24 = 9
+kick 29-40 = 13
+kick 41-56 = 37
+
+// ---- intro: the guitar alone has the knock, and opens it, then a little wider
+comp 1: 0 Db3 Ab3 Db4 | 4:2 F4 | 6-:1 F4 | 7:8 Ab4
+comp 2: 0:10 Ab2 Eb3 C4 | 10:4 Eb4 | 14-:2 C4
+comp 3: 0 Bb2 F3 Db4 | 4:2 F4 | 6-:1 F4 | 7+:7 Bb4 | 14-:2 Ab4
+comp 4: 0:12 Gb2 Bb3 F4 | 12-:2 Db4 | 14:2 Eb4
+comp 5: 0 Db3 Ab3 F4 | 10:2 Ab4 | 12-:4 F4
+comp 6: 0:8 Ab2 Eb3 C4 | 8:2 Eb4 | 10-:1 Eb4 | 11-:5 C4
+comp 7: 0 Bb2 F3 Db4 | 6-:1 F4 | 7:5 Bb4 | 12:2 Ab4 | 14-:2 F4
+comp 8: 0:8 Gb2 Bb3 Db4 | 8-:2 Db4 | 10-:2 Eb4 | 12:4 F4
+
+// ---- the band comes in, the guitar still speaks
+comp 9: 0:12 Db3 Ab3 F4 | 12:2 F4 | 14-:1 F4 | 15+:7 Eb4 Ab4
+comp 10: 8:2 C4 Eb4 | 10-:5 Ab3 C4
+comp 11: 0:12 F3 Bb3 Db4 | 12:2 F4 | 14-:1 F4 | 15+:7 F4 Bb4
+comp 12: 8:2 Ab4 | 10-:2 F4 | 12-:4 Db4
+comp 13: 0:4 Db3 Ab3 | 4:2 Db4 F4 | 6-:1 Db4 F4 | 7+:8 F4 Ab4
+comp 14: 0:8 Eb3 Ab3 C4 Eb4 | 8:2 C4 Eb4 | 10-:1 C4 Eb4 | 11-:5 Ab3 C4
+comp 15: 0:4 F3 Bb3 Db4 | 4:2 F4 | 6-:1 F4 | 7+:5 Bb4 | 12:2 Ab4 | 14-:2 F4
+comp 16: 0:10 Gb3 Bb3 Db4 F4 | 12:2 Bb4 | 14-:2 Bb4
+
+bass 9: 0:6 Db2 | 7:2 Db2 | 10:5 Ab1
+bass 10: 0:9 Ab1 | 10:5 C2
+bass 11: 0:6 Bb1 | 7:2 Bb1 | 10:5 Ab1
+bass 12: 0:7 Gb1 | 8:2 Gb1 | 10:5 Ab1
+bass 13: 0:6 Db2 | 7:2 Db2 | 10:5 Bb1
+bass 14: 0:9 Ab1 | 10:3 Eb2 | 14:2 C2
+bass 15: 0:6 Bb1 | 7:2 Bb1 | 10:5 F1
+bass 16: 0:7 Gb1 | 8:2 Gb1 | 10:3 Ab1 | 14:2 Eb2
+
+// ---- the tune: a third, a fourth, a fifth, and home
+lead 17: 4:2 Bb4 | 6-:1 Bb4 | 7+:5 Db5 | 12-:2 Ab4 | 14:2 Bb4
+lead 18: 0:7 C5
+lead 19: 4:2 Bb4 | 6-:1 Bb4 | 7+:7 Eb5 | 14:2 Db5
+lead 20: 0-:2 Bb4 | 2:6 Db5
+lead 21: 4:2 Bb4 | 6-:1 Bb4 | 7+:5 F5 | 12-:2 C5 | 14:2 Db5
+lead 22: 0:7 Eb5
+lead 23: 4:2 Bb4 | 6-:1 Bb4 | 7:3 Db5 | 10:2 C5 | 12-:2 Ab4 | 14-:2 Bb4
+lead 24: 0-:10 F4
+
+comp 17: 0- Db3 Ab3 Db4 F4
+comp 18: 0:8 Eb3 Ab3 C4 Eb4 | 8:2 C4 Eb4 | 10-:1 C4 Eb4 | 11-:5 Ab3 C4
+comp 19: 0- F3 Bb3 Db4
+comp 20: 0:12 Gb3 Bb3 Db4 F4 | 12:2 F4 | 14-:1 F4 | 15:5 Db4 F4 Ab4
+comp 21: 10-:5 Ab3 Db4
+comp 22: 0:8 Eb3 Ab3 C4 Eb4 | 8:2 Ab4 | 10-:1 Ab4 | 11-:5 C4 Eb4
+comp 23: 0- F3 Bb3 Db4 F4
+comp 24: 0:12 Gb3 Bb3 Db4 | 12-:2 Db4 | 14-:2 Eb4
+
+bass 17: 0:6 Db2 | 7:3 Db2 | 10:6 Ab1
+bass 18: 0:9 Ab1 | 10:5 C2
+bass 19: 0:6 Bb1 | 7:3 Bb1 | 10:5 Bb1
+bass 20: 0:7 Gb1 | 8:2 Gb1 | 10:5 Ab1
+bass 21: 0:6 Db2 | 7:3 Db2 | 10:6 Ab1
+bass 22: 0:9 Ab1 | 10:3 Eb2 | 14:2 C2
+bass 23: 0:6 Bb1 | 7:3 Bb1 | 10:5 Ab1
+bass 24: 0:8 Gb1 | 8-:8 Gb1
+
+// ---- the rest: the piano has the knock at half the pace
+comp2 25: 0 Db3 Ab3 Db4 | 4:4 F4 | 8-:2 F4 | 10:6 Db4 Ab4
+comp2 26: 0 Ab2 Eb3 C4 | 8:4 Ab3 Eb4 | 12-:4 Ab3 C4
+comp2 27: 0 Bb2 F3 Db4 | 4:4 F4 | 8-:2 F4 | 10+:6 F4 Bb4
+comp2 28: 0 Gb2 Db3 Bb3 | 4:4 F4 Ab4 | 8-:2 Db4 | 10-:2 F4 | 12:4 Ab4
+
+// ---- it comes back, a note longer
+lead 29: 4:2 Bb4 | 6-:1 Bb4 | 7+:5 Db5 | 12-:2 Ab4 | 14:2 Bb4
+lead 30: 0:4 C5 | 4+:6 Eb5
+lead 31: 4:2 Bb4 | 6-:1 Bb4 | 7+:5 F5 | 12:2 Db5 | 14:2 Eb5
+lead 32: 0:6 F5 | 12:2 Bb4 | 14-:1 Bb4 | 15+:7 Db5
+
+comp 29: 0 Db3 Ab3 Db4 F4 | 10-:5 Ab3 Db4
+comp 30: 0:11 Eb3 Ab3 C4 Eb4 | 12-:2 C4 Eb4 | 14-:2 C4 Eb4
+comp 31: 0 F3 Bb3 Db4 F4
+comp 32: 0:8 Gb3 Bb3 Db4 | 8:2 Ab4 | 10-:2 F4
+
+bass 29: 0:6 Db2 | 7:3 Db2 | 10:6 Ab1
+bass 30: 0:9 Ab1 | 10:5 C2
+bass 31: 0:6 Bb1 | 7:3 Bb1 | 10:5 Ab1
+bass 32: 0:7 Gb1 | 8:2 Gb1 | 10:6 Db2
+
+// ---- the knock as a pickup, the open note held over the bar
+lead 33: 8:2 Eb5 | 10:2 Db5 | 12-:4 Ab4
+lead 34: 12:2 Bb4 | 14-:1 Bb4 | 15+:7 Eb5
+lead 35: 8:2 F5 | 10:2 Eb5 | 12-:4 Bb4
+lead 36: 12:2 Bb4 | 14-:1 Bb4 | 15+:7 F5
+lead 37: 8-:2 Eb5 | 10:5 F5
+lead 38: 12:2 Eb5 | 14-:1 Eb5 | 15:7 Db5
+lead 39: 8-:2 Bb4 | 10:2 Db5 | 12:2 C5 | 14-:2 F4
+lead 40: 0:7 Bb4
+
+comp 33: 0 Db3 Ab3 F4
+comp 34: 0:4 Eb3 Ab3 C4 | 4:2 C4 Eb4 | 6-:1 C4 Eb4 | 7:4 Eb4 Ab4
+comp 35: 0- F3 Bb3 Db4 F4
+comp 36: 0:6 Gb3 Bb3 Db4 | 6-:2 Db4 | 8:2 F4 | 10-:2 Db4
+comp 37: 0- Db3 Ab3 F4
+comp 38: 0:4 Ab3 C4 Eb4 | 4:2 Ab4 | 6-:1 Ab4 | 7-:5 C4 Eb4
+comp 39: 0- F3 Bb3 Db4
+comp 40: 0:8 Gb3 Bb3 Db4 | 8:2 Db4 F4 | 10:2 Db4 F4 | 12+:4 F4 Ab4
+
+bass 33: 0:9 Db2 | 10:6 Ab1
+bass 34: 0:9 Ab1 | 10:5 Ab1
+bass 35: 0:9 Bb1 | 10:5 Ab1
+bass 36: 0:7 Gb1 | 8:2 Gb1 | 10:6 Db2
+bass 37: 0:6 Db2 | 7:2 Db2 | 10:5 Bb1
+bass 38: 0:9 Ab1 | 10:5 Ab1
+bass 39: 0:9 Bb1 | 10:5 F1
+bass 40: 0:7 Gb1 | 8:2 Gb1 | 10:3 Gb1 | 14:2 Ab1
+
+// ---- it climbs, opens widest, and closes stair by stair
+lead 41: 4:2 Bb4 | 6-:1 Bb4 | 7+:7 Eb5 | 14-:2 F5
+lead 42: 0:7 C5
+lead 43: 4:2 Db5 | 6-:1 Db5 | 7+:5 F5 | 12:2 Eb5 | 14:2 F5
+lead 44: 0:7 Db5 | 12:2 Bb4 | 14:1 Bb4 | 15++:7 Ab5
+lead 45: 8+:2 F5 | 10:1 F5 | 11:5 Eb5
+lead 46: 4:2 Eb5 | 6-:1 Eb5 | 7:5 C5
+lead 47: 4:2 Db5 | 6-:1 Db5 | 7:5 Bb4 | 12-:2 Ab4 | 14-:2 Bb4
+lead 48: 0:7 Db5
+
+comp 41: 0- Db3 Ab3 Db4 F4
+comp 42: 0:8 Eb3 Ab3 C4 Eb4 | 8-:2 C4 | 10:2 Eb4 | 12:4 Ab4
+comp 43: 0 F3 Bb3 Db4 F4
+comp 44: 0:8 Gb3 Bb3 Db4 F4 | 8:2 Bb3 Db4 F4 | 10+:2 Bb3 Db4 F4
+comp 45: 0>+ Db3 Ab3 Db4 F4 Ab4
+comp 46: 0 Eb3 Ab3 C4 | 12-:4 C4 Eb4
+comp 47: 0- F3 Bb3 Db4 F4
+comp 48: 0:8 Gb3 Bb3 Db4 | 8:2 Ab4 | 10-:2 F4 | 12-:4 Db4
+
+bass 41: 0:6 Db2 | 7:3 Db2 | 10:6 Ab1
+bass 42: 0:9 Ab1 | 10:3 Eb2 | 14:2 C2
+bass 43: 0:6 Bb1 | 7:3 Bb1 | 10:5 Ab1
+bass 44: 0:7 Gb1 | 8:2 Gb1 | 10+:3 Gb1 | 14:2 Ab1
+bass 45: 0+:6 Db2 | 7:3 Db2 | 10:6 Ab1
+bass 46: 0:9 Ab1 | 10:5 C2
+bass 47: 0:6 Bb1 | 7:3 Bb1 | 10:5 Ab1
+bass 48: 0:7 Gb1 | 8:2 Gb1 | 10:5 Ab1
+
+// ---- the doors close in: a fifth, a fourth, a third, home
+lead 49: 4:2 Bb4 | 6-:1 Bb4 | 7+:9 F5
+lead 50: 0:6 Eb5
+lead 51: 4:3 Bb4 | 7+:9 Eb5
+lead 52: 0:6 Db5
+lead 53: 4:2 Bb4 | 6-:1 Bb4 | 7+:5 Db5 | 12-:2 Ab4 | 14:2 Bb4
+lead 54: 0:8 C5
+lead 55: 4:2 Bb4 | 6-:1 Bb4 | 7:3 Db5 | 10:2 C5 | 12-:2 Ab4 | 14-:2 Bb4
+lead 56: 0:10 Db5
+
+comp 49: 0:10 Db3 Ab3 F4 | 10-:2 Ab3 | 12-:2 Db4 | 14-:2 F4
+comp 50: 0:8 Eb3 Ab3 C4 Eb4 | 8:4 C4 Eb4 | 12-:4 Ab3 C4
+comp 51: 0 F3 Bb3 Db4 F4
+comp 52: 0:8 Gb3 Bb3 Db4 F4 | 8:2 F4 | 10-:1 F4 | 11-:5 Db4
+comp 53: 0- Db3 Ab3 Db4 F4
+comp 54: 0:8 Eb3 Ab3 C4 Eb4 | 8:2 Eb4 | 10-:1 Eb4 | 11-:5 C4
+comp 55: 0- F3 Bb3 Db4
+comp 56: 0:12 Gb3 Bb3 Db4 F4 | 12-:2 Db4 | 14-:2 Eb4
+
+bass 49: 0:6 Db2 | 7:2 Db2 | 10:5 Bb1
+bass 50: 0:9 Ab1 | 10:5 C2
+bass 51: 0:6 Bb1 | 7:2 Bb1 | 10:5 F1
+bass 52: 0:7 Gb1 | 8:2 Gb1 | 10:5 Ab1
+bass 53: 0:6 Db2 | 7:3 Db2 | 10:6 Ab1
+bass 54: 0:9 Ab1 | 10:5 C2
+bass 55: 0:6 Bb1 | 7:3 Bb1 | 10:5 Ab1
+bass 56: 0:8 Gb1 | 8-:8 Gb1
+
+// ---- outro: the knock slows, and the last one stays where it is
+lead 57: 4:4 Bb4 | 8-:2 Bb4 | 10:6 Db5
+lead 58: 0-:8 C5
+lead 59: 8-:3 Bb4 | 12-:3 Bb4
+lead 60: 0-:14 Bb4
+
+comp 57: 0 Db3 Ab3 F4
+comp 58: 0:8 Ab2 Eb3 C4 | 8-:4 Eb4 | 12-:4 C4
+comp 59: 0 Bb2 F3 Db4
+comp 60: 0- Gb2 Bb3 Db4 F4
