@@ -348,10 +348,19 @@ mod tests {
                 .map(|i| (gain * (step * f64::from(i)).sin()) as f32)
                 .collect()
         };
-        let low = Sound::of(&tone(200.0, 0.1));
+        // a saw sounds in every band, where a tone leaves most to the floor
+        let saw = |gain: f64| -> Vec<f32> {
+            let step = 50.0 / f64::from(SAMPLE_RATE);
+            (0..SAMPLE_RATE)
+                .map(|i| (gain * (step * f64::from(i)).fract()) as f32)
+                .collect()
+        };
         // ten times the amplitude is 20 dB, of level alone
-        let louder = Sound::of(&tone(200.0, 1.0)).apart_from(&low);
+        let louder = Sound::of(&saw(1.0)).apart_from(&Sound::of(&saw(0.1)));
         assert!((louder.level_db - 20.0).abs() < 0.01, "{}", louder.level_db);
+        assert!(louder.shape_db < 0.1, "{}", louder.shape_db);
+        assert!(louder.struck_pct.abs() < 1.0, "{}", louder.struck_pct);
+        let low = Sound::of(&tone(200.0, 0.1));
         let higher = Sound::of(&tone(2000.0, 0.1)).apart_from(&low);
         assert!(higher.level_db.abs() < 0.1, "{}", higher.level_db);
         assert!(higher.shape_db > SHAPE_DB, "{}", higher.shape_db);
