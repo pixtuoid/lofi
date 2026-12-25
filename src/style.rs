@@ -69,8 +69,8 @@ pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static S
     (STYLES.into_iter()).filter_map(|style| Some((style, style.song_chances()?)))
 }
 
-/// Sleep's record but for its parts' swing, each its song's, which a test of that
-/// choice plays.
+/// Sleep's band, but for its parts' swing, each its song's, in songs written with
+/// no drafts: for a test of either.
 #[cfg(test)]
 pub(crate) static ALL_SWING: Style = Style {
     name: "all swing",

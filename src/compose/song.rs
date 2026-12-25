@@ -1215,9 +1215,9 @@ bass 4-10 = 3
         }
     }
 
-    /// A score in `style` that plays every part, a written one's comps hiphop's,
-    /// for a test that asks no more of it: not one of the style's own songs, which
-    /// may leave any out.
+    /// A score in `style` that plays every part, a written one's lead and comps
+    /// hiphop's, for a test that asks no more of it: not one of the style's own
+    /// songs, which may leave any out.
     pub(crate) fn test_score(style: &'static Style) -> Score {
         match &style.songs {
             Songs::Written { .. } => WrittenSong {
