@@ -503,8 +503,8 @@ impl WrittenSong {
     /// `part`'s notes in the order struck, each stroke's lowest first, held as
     /// [`strike`](WrittenSong::strike) holds them.
     pub(super) fn sounded(&self, part: WrittenPart) -> Vec<Heard> {
-        // what holds a stroke the song gives no length: its part, in seconds,
-        // or where that is none, its chord
+        // what holds a stroke the song gives no length: the `dur` it is played
+        // by, in seconds, or where that is none, its chord
         let part_holds_s = match part {
             WrittenPart::Pad => return self.pad(),
             WrittenPart::Lead => Some(self.style.playing.lead.dur),
@@ -590,7 +590,7 @@ mod tests {
                 .map(|note| (note.steps, note.midi))
                 .collect()
         };
-        // a kalimba's note with no length rings as long as its part says
+        // a kalimba's note with no length rings for the lead's `dur`
         assert_eq!(
             part(WrittenPart::Lead)[..5],
             [
