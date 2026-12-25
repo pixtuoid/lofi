@@ -25,19 +25,17 @@ pad 5-6 = 1
 pad 7: 0 B D#3 F#3 B3 D#4
 pad 8: 0 G#m D#3 G#3 B3 D#4
 pad 9-28 = 1
-// the chords walk down by steps; the pad stays, so that the long high notes stand on something
+// the pad stays, so that the long high notes stand on something
 pad 29: 0 Gmaj7 F#3 B3 D4
 pad 30: 0 F#m7 E3 A3 C#4
 pad 31: 0 Em7 D3 G3 B3
 pad 32: 0 Dmaj7 D3 F#3 A3
 pad 33: 0 Gmaj7 F#3 B3 D4
 pad 34: 0 F#m7 E3 A3 C#4
-// the walk stops here, on home's first root: two voices stay, two have a semitone to climb
 pad 35: 0 Em7 E3 G3 B3 D4
 pad 36 = 35
 
 pad 37-43 = 5
-// the turn's first chord once more, in passing
 pad 44: 0 G#m G#3 B3 D#4 | 8 Gmaj7 F#3 B3 D4
 
 pad 45-52 = 5
@@ -119,9 +117,7 @@ bass 18: 0:11 F#1 | 11-:5 F#1
 bass 19: 0:11 B1 | 11-:5 F#1
 bass 20: 0:9 G#1 | 10:6 B1
 
-// ---- second time: it comes back as it was, and the end of it jumps; then it lies on F# twice as long,
-// and the roll arrives on the next bar's 1; the way home turns aside at its last note,
-// and the band leaves room behind it
+// ---- second time
 lead 21: 0+:4 D#5 | 4-:3 F#4 | 7:2 G#4 | 9+:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
 lead 22: 0:3 G#4 | 3:3 A#4 | 6+:6 F#5
 lead 23: 4-:1 D#5 | 5+:1 G#5 | 6:2 F#5 | 8-:3 C#5 | 11-:5 D#5
@@ -149,13 +145,11 @@ bass 26: 0:11 F#1 | 11:5 C#2
 bass 27: 0:9 B1 | 10-:6 F#1
 bass 28: 0:3 G#1 | 3-:9 G#1
 
-// ---- the turn: a second tune, begun above anything the first has reached. It has the answer's jump of a fourth and step back,
-// but takes two bars over it
+// ---- the turn: a second tune
 lead 29: 0-:6 B5 | 6-:2 A5 | 8:8 D6
 lead 30: 0-:12 C#6
 lead 31: 0:6 B5 | 6-:2 A5 | 8-:8 F#5
 lead 32: 0-:12 A5
-// again, and at its end it doesn't step back: it steps on, to the note that home holds too, and stays on it
 lead 33: 0:6 B5 | 6-:2 A5 | 8:8 D6
 lead 34: 0-:10 C#6 | 12-:4 A5
 lead 35: 0-:6 G5 | 6-:2 F#5 | 8:10 A5
@@ -164,7 +158,6 @@ lead 36: 8:16 B5
 comp 29: 0-:16 G2 F#3 | 4-:2 B3 | 6:2 D4 | 8:4 B3 | 12-:2 D4 | 14:2 B3
 comp 30: 0-:16 F#2 E3 | 4-:2 A3 | 6:2 C#4 | 8-:2 A3 | 10:2 C#4 | 12:4 A3
 comp 31: 0-:16 E2 G3 | 4:2 D4 | 6-:2 B3 | 8:4 D4 | 12:4 B3
-// it has no low D: its bottom stays down, on the chord's third, a semitone under where the walk begins again
 comp 32: 0-:16 F#2 A3 | 4:2 D4 | 6:2 F#4 | 8-:4 D4 | 12:4 C#4
 
 comp 33: 0:16 G2 F#3 | 4:2 D4 | 6-:2 B3 | 8:2 D4 | 10-:2 B3 | 12:4 D4
@@ -177,21 +170,18 @@ bass 34: 0-:14 F#1
 bass 35: 0-:12 E1
 bass 36: 0-:8 E1 | 8-:7 B1
 
-// ---- home: the guitar has the tune from its first note, under the held one, and the lead falls in with it for the run;
-// then the turn's tune in the song's own key, where its step back is the loop's own way to B
+// ---- home
 lead 37: 9+:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
 lead 38: 0:6 C#5 | 6-:2 B4 | 8+:8 E5
 lead 39: 0:12 D#5
-// ---- then the highest place the roll lies, and the way home, which steps on into its last note as the turn did
 lead 41: 0+:4 G#5 | 4-:3 C#5 | 7:2 D#5 | 9+:1 B5 | 10:1 A#5 | 11-:1 F#5 | 12:4 G#5
 lead 42: 0-:3 D#5 | 3:6 E5
 lead 43: 4-:1 G#4 | 5+:1 C#5 | 6:2 B4 | 8-:3 F#4 | 11:5 A#4
-// the B stays again while the ground slips under it
 lead 44: 0:14 B4
 
 // one note at a time and no chord, so that it is heard as the tune
 comp 37: 0+:4 D#4 | 4:3 F#3 | 7:2 G#3 | 9+:1 E4 | 10:1 D#4 | 11-:1 A#3 | 12-:4 B3
-// the rocking stays under the tune it came with; then the guitar climbs into the lead's high place
+
 comp 38: 0:16 F#2 E3 | 4-:2 A#3 | 6:2 C#4 | 8:4 A#3 | 12:2 C#4 | 14-:2 A#3
 comp 39: 0:16 B2 F#3 | 4-:2 B3 | 6:2 D#4 | 8:4 B3 | 12:4 D#4
 comp 40: 0-:16 G#2 F#3 B3 | 4:4 C#4 | 8:3 D#4 | 11+:5 F#4
@@ -209,7 +199,7 @@ bass 42: 0:8 F#1 | 8-:3 C#2 | 11:5 F#1
 bass 43: 0:11 B1 | 11-:5 F#1
 bass 44: 0:3 G#1 | 3-:5 G#1 | 8-:8 G1
 
-// ---- outro: the roll runs out; the last time it falls to G# and not a step too far, and lies still on B
+// ---- outro
 lead 45: 0:4 D#5 | 4-:3 F#4 | 7:2 G#4 | 9:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
 lead 46: 0-:3 G#4 | 3:8 A#4
 lead 47: 4-:1 B4 | 5+:1 E5 | 6:2 D#5 | 8-:8 B4

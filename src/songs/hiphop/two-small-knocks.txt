@@ -27,7 +27,6 @@ pad 4: 0 Gbmaj7 Gb3 Bb3 Db4 F4
 pad 5-23 = 1
 pad 24: 0 Gbmaj7 Gb3 Bb3 Db4
 pad 25-32 = 9
-// the room's chords, which the piano has alone; the pad is back when they lean home
 pad 33: 0 Amaj7
 pad 34: 0 Amaj7
 pad 35: 0 Gbm7
@@ -38,7 +37,6 @@ pad 39: 0 Ebm7 Gb3 Bb3 Db4 Eb4
 pad 40: 0 Ab7 Gb3 C4 Eb4
 
 pad 41-47 = 1
-// home, and for half a bar the room's dark chord looks in
 pad 48: 0 Gbmaj7 Gb3 Bb3 Db4 F4 | 8 Gbm7 Gb3 A3 Db4 E4
 
 pad 49-51 = 1
@@ -134,8 +132,7 @@ bass 22: 0:9 Ab1 | 10:3 Eb2 | 14:2 C2
 bass 23: 0:6 Bb1 | 7:3 Bb1 | 10:5 Ab1
 bass 24: 0:8 Gb1 | 8-:8 Gb1
 
-// ---- the band thins: the piano has the knock at half the pace, and the bass and the
-// hat go on under it
+// ---- the band thins
 comp2 25: 0 Db3 Ab3 Db4 | 4:4 F4 | 8-:2 F4 | 10:6 Db4 Ab4
 comp2 26: 0 Ab2 Eb3 C4 | 8:4 Ab3 Eb4 | 12-:4 Ab3 C4
 comp2 27: 0 Bb2 F3 Db4 | 4:4 F4 | 8-:2 F4 | 10+:6 F4 Bb4
@@ -162,9 +159,7 @@ bass 30: 0:9 Ab1 | 10:5 C2
 bass 31: 0:6 Bb1 | 7:3 Bb1 | 10:5 Ab1
 bass 32: 0:7 Gb1 | 8:3 Gb1
 
-// ---- the turn: the last knock's Db is held, and the chord under it is another room.
-// Long notes on the beat, none struck twice; the second time the stair goes through F,
-// not E, and that is the way home
+// ---- the turn
 lead 33: 8-:8 E5
 lead 34: 0:12 Ab5 | 12-:4 Gb5
 lead 35: 0:8 E5 | 8-:8 Db5
@@ -174,8 +169,7 @@ lead 38: 0+:12 Ab5 | 12-:4 Gb5
 lead 39: 0:8 F5 | 8-:8 Db5
 lead 40: 0-:8 C5
 
-// the piano keeps the time in eighths; where the tune rests on one note it says the
-// stair's first steps after it, an octave down
+// the piano keeps the time
 comp2 33: 0:16 A2 E3 | 2-:2 E4 | 4:2 Db4 | 6-:2 Ab3 | 8:4 Db4 | 12-:2 E4 | 14-:2 Db4
 comp2 34: 0:16 A2 E3 | 2-:2 Db4 | 4:2 Ab3 | 6-:2 Db4 | 8:4 E4 | 12-:2 Db4 | 14-:2 Ab3
 comp2 35: 0:16 Gb2 Db3 | 2-:2 Db4 | 4:2 E4 | 6-:2 Db4 | 8:4 A3 | 12-:2 Db4 | 14-:2 A3
@@ -184,7 +178,6 @@ comp2 37: 0:8 E3 Ab3 | 2-:2 Db4 | 4:2 E4 | 6-:2 Db4 | 8:4 Ab3 | 12-:2 Db4 | 14-:
 comp2 38: 0:4 A3 E4 | 4:2 Db4 | 6-:2 A3 | 8:8 Db3 | 10-:2 A3 | 12:2 Db4 | 14-:2 E4
 comp2 39: 0:4 Gb3 Bb3 Eb4 | 4:2 Db4 | 6-:2 Bb3 | 8:8 Gb3 | 10-:2 Bb3 | 12-:2 Eb4 | 14-:2 Db4
 
-// the guitar takes the eighths over from the piano, and knocks on the tune's own note
 comp 40: 0:4 Gb3 C4 | 2-:2 Eb4 | 4:2 C4 | 6-:6 Ab3 | 12:2 Bb4 | 14-:2 Bb4
 
 bass 37: 0-:15 A1
@@ -192,8 +185,7 @@ bass 38: 0:14 Gb1
 bass 39: 0:9 Gb1 | 10:6 Eb2
 bass 40: 0:9 Ab1 | 10:4 Bb1 | 14:2 C2
 
-// ---- home: the knock climbs, opens the whole octave to its own Bb, and comes down by
-// the stair from the turn, at the song's own pace
+// ---- home
 lead 41: 4:2 Bb4 | 6-:1 Bb4 | 7+:5 Eb5 | 12-:2 Db5 | 14:2 Bb4
 lead 42: 0:7 C5
 lead 43: 4:2 Db5 | 6-:1 Db5 | 7+:5 F5 | 12:2 Eb5 | 14:2 F5
@@ -210,7 +202,6 @@ comp 44: 0:8 Gb3 Bb3 Db4 F4 | 8:2 Bb3 Db4 F4 | 10+:2 Bb3 Db4 F4
 comp 45: 0>+ Db3 Ab3 Db4 F4 Ab4
 comp 46: 0:8 Eb3 Ab3 C4 | 8:2 Eb4 | 10-:1 Eb4 | 11-:5 Ab4
 comp 47: 0- F3 Bb3 Db4 F4
-// the guitar has heard the piano's stair, and its E
 comp 48: 0:8 Gb3 Bb3 Db4 | 8:4 Db4 Ab4 | 12-:2 Gb4 | 14-:2 E4
 
 bass 41: 0:6 Db2 | 7:3 Db2 | 10:6 Ab1
@@ -240,7 +231,6 @@ comp2 52: 0:4 Gb3 Db4 | 2-:2 F4 | 4:2 Db4 | 6-:2 Bb3 | 8:4 Ab4 | 12:2 Gb4 | 14-:
 comp 53: 0- Db3 Ab3 Db4 F4
 comp 54: 0:8 Eb3 Ab3 C4 Eb4 | 8:2 Eb4 | 10-:1 Eb4 | 11-:5 C4
 comp 55: 0- F3 Bb3 Db4
-// the room's chord once more, and its E goes up into the outro's F
 comp 56: 0:8 Gb3 Bb3 Db4 F4 | 8:4 A3 Db4 E4 | 12-:2 Db4 | 14-:2 E4
 
 bass 49: 0:6 Db2 | 7:2 Db2 | 10:5 Bb1

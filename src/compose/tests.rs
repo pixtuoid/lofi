@@ -33,7 +33,7 @@ pub(super) fn songs() -> impl Iterator<Item = (u64, Score, Harmony)> {
     })
 }
 
-/// Every song a style draws in the sweep, before a note of it is chosen.
+/// What each of the sweep's seeds draws of each style's song.
 pub(super) fn drawn() -> impl Iterator<Item = (&'static Style, u64, Drawn)> {
     (STYLES.into_iter())
         .flat_map(|style| (0..SWEEP).map(move |seed| (style, seed, Drawn::of(style, seed))))
@@ -64,7 +64,7 @@ fn a_bars_lead_notes_keep_their_gap() {
 }
 
 #[test]
-fn a_song_draws_its_tempo_inside_its_styles_spread() {
+fn a_seed_draws_its_tempo_inside_its_styles_spread() {
     for (style, seed, Drawn { bpm, .. }) in drawn() {
         let spread = style.writing.bpm;
         assert!(
@@ -77,7 +77,7 @@ fn a_song_draws_its_tempo_inside_its_styles_spread() {
 /// Each seed draws a kit of its own, inside its style's spread: the playlist's
 /// tracks each sound a kit of their own.
 #[test]
-fn a_song_draws_its_kit_inside_its_styles_spread() {
+fn a_seed_draws_its_kit_inside_its_styles_spread() {
     for style in STYLES {
         let kits: Vec<Kit> = (0..SWEEP).map(|seed| Drawn::of(style, seed).kit).collect();
         let spread = style.writing.kit;
@@ -93,7 +93,7 @@ fn a_song_draws_its_kit_inside_its_styles_spread() {
         assert_eq!(
             distinct.len(),
             kits.len(),
-            "{style:?}: every song a kit of its own"
+            "{style:?}: every seed a kit of its own"
         );
     }
 }
