@@ -1020,8 +1020,12 @@ mod tests {
                 .map(|run| run.join().expect("a run panicked"))
                 .collect()
         });
+        assert!(
+            runs.iter().all(|h| h.loudest > 0.0),
+            "a run plays silence, which no ceiling limits"
+        );
         let off: Vec<String> = (runs.iter().enumerate())
-            .filter(|(_, h)| h.loudest == 0.0 || !h.stays_a_backstop())
+            .filter(|(_, h)| !h.stays_a_backstop())
             .map(|(seed, h)| format!("seed {seed}: {h:?}"))
             .collect();
         assert!(
