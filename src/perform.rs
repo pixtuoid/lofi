@@ -28,12 +28,13 @@ pub struct Controls {
     /// that starts below [`DUSK`](Self::DUSK) is a sleepy one, any other a
     /// hip-hop one.
     pub daylight: f32,
-    /// 0 = an empty room … 1 = a busy one, the music as loud in each: at 0 the
-    /// drums are silent and the rhythm of the chords is at its softest, and both
-    /// come forward in the mix as it rises.
+    /// 0 = an empty room … 1 = a busy one, the music about as loud in each while
+    /// it is dry: at 0 the drums are silent and the rhythm of the chords is at
+    /// its softest, and both come forward in the mix as it rises.
     pub intensity: f32,
-    /// 0 = dry … 1 = raining: the playing song grows darker and softer, its
-    /// notes and its tempo kept. lofi plays no rain sound itself.
+    /// 0 = dry … 1 = raining: the playing song grows darker, its melody and its
+    /// drums softer, its notes and its tempo kept. lofi plays no rain sound
+    /// itself.
     pub rain: f32,
 }
 

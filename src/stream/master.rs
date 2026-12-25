@@ -11,9 +11,9 @@ use crate::synth::Sound;
 /// offices.
 pub const TIER_INTENSITIES: [f32; 3] = [0.0, 0.5, 1.0];
 
-/// How loud every style's median song plays every room, in LUFS: a listener
-/// crosses from one style to another as day turns to night, and from room to
-/// room as the office fills, and neither may turn the music up or down.
+/// How loud every style's median song plays every room while it is dry, in LUFS:
+/// a listener crosses from one style to another as day turns to night, and from
+/// room to room as the office fills, and neither may turn the music up or down.
 /// Hiphop's in 0.3.0, which leaves the ceiling a rare backstop.
 pub const ROOM_LUFS: f64 = -18.2;
 
@@ -28,12 +28,12 @@ pub const ROOM_LUFS: f64 = -18.2;
 /// lane beside them is its recipe's [`Gains`](crate::synth::Gains), or the
 /// crackle's [`pop_peak_db`](crate::synth::Sound::pop_peak_db).
 fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
+    // ahead of the style's `level_db`, which can turn a rise here into a fall
     let gains = match lane {
         Lane::Pad => sound.pad.tier_gains,
         // melody is one of a lofi track's layers (Fields-Meyer 2025, p.115);
         // that it plays at every tier, and how loud, is opinion, but for more
-        // at Busy than at Moderate, beside the others: "busy adds"
-        // (docs/phase0-ratification.md)
+        // at Busy than at Moderate: "busy adds" (docs/phase0-ratification.md)
         Lane::Sparkle => [0.70, 0.50, 0.55],
         // at Empty too, as the playlists' tracks play keys where no kit does
         // (LOFI-BIBLE.md R11), and softest there, so it still rises with the
@@ -42,9 +42,8 @@ fn tier_gains(sound: &Sound, lane: Lane) -> [f32; 3] {
         Lane::Drums => [0.0, 0.65, 0.80],
         // the gains each style's `pop_peak_db` is set at
         Lane::Texture => [0.78, 0.84, 0.78],
-        // never 0, and rising beside the others where the pad's falls: the lane
-        // must hold up once the drums and pixtuoid's typing enter and the comp
-        // comes forward
+        // never 0, and rising where the pad's falls: the lane must hold up
+        // once the drums and pixtuoid's typing enter and the comp gets louder
         Lane::Bass => [0.60, 0.70, 0.75],
     };
     std::array::from_fn(|room| gains[room] * gain_of_db(sound.level_db[room]) as f32)

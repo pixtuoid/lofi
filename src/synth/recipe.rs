@@ -29,7 +29,7 @@ pub(crate) struct Sound {
     /// How much every lane's gain in the mix is raised, in dB, at each of
     /// [`TIER_INTENSITIES`](crate::stream::master::TIER_INTENSITIES), which puts
     /// the style's median song at
-    /// [`ROOM_LUFS`](crate::stream::master::ROOM_LUFS) in each room.
+    /// [`ROOM_LUFS`](crate::stream::master::ROOM_LUFS) in each dry room.
     /// `lofi_measure --pins` prints the levels that do.
     pub(crate) level_db: [f64; 3],
 }

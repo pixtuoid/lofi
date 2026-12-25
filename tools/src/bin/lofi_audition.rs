@@ -13,7 +13,7 @@ use clap::Parser;
 use clap::builder::TypedValueParser as _;
 use hound::{SampleFormat, WavSpec, WavWriter};
 use pixtuoid_lofi::Frame;
-use pixtuoid_lofi::audition::{self, Lane, TARGET_LUFS, channels, gain_of_db, gated_lufs};
+use pixtuoid_lofi::audition::{self, Lane, TARGET_LUFS, frames_lufs, gain_of_db};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
@@ -201,15 +201,13 @@ fn levelled(mut take: Vec<Frame>, target: f64) -> (Vec<Frame>, Option<f64>) {
     if peak == 0.0 {
         return (take, None);
     }
-    let [left, right] = channels(&take);
     let lufs_at = |gain: f64| {
-        let scaled =
-            |channel: &[f32]| -> Vec<f32> { channel.iter().map(|v| v * gain as f32).collect() };
-        gated_lufs(&[&scaled(&left), &scaled(&right)])
+        let scaled = |frame: &Frame| frame.map(|v| v * gain as f32);
+        frames_lufs(&take.iter().map(scaled).collect::<Vec<_>>())
     };
     // the absolute gate counts a block by its level, so a gain moves which
     // blocks count and one pass can land off target
-    let mut to_target = gain_of_db(target - gated_lufs(&[&left, &right]));
+    let mut to_target = gain_of_db(target - frames_lufs(&take));
     for _ in 1..LEVEL_PASSES {
         let lufs = lufs_at(to_target);
         if (target - lufs).abs() <= LEVEL_TOLERANCE_LU {
@@ -277,7 +275,7 @@ mod tests {
     use clap::ValueEnum as _;
     use hound::WavReader;
     use pixtuoid_lofi::Controls;
-    use pixtuoid_lofi::audition::{STYLES, frames_lufs};
+    use pixtuoid_lofi::audition::STYLES;
     use pixtuoid_lofi_tools::batch::{Sweep, spelled};
 
     use super::*;

@@ -79,7 +79,7 @@ pub fn fold(frames: &[Frame]) -> Vec<f32> {
 }
 
 /// Stereo `frames` as their left and right channels.
-pub fn channels(frames: &[Frame]) -> [Vec<f32>; 2] {
+fn channels(frames: &[Frame]) -> [Vec<f32>; 2] {
     [0, 1].map(|side| frames.iter().map(|frame| frame[side]).collect())
 }
 
@@ -92,7 +92,7 @@ pub fn channels(frames: &[Frame]) -> [Vec<f32>; 2] {
 /// # Panics
 ///
 /// If the channels differ in length.
-pub fn gated_lufs(channels: &[&[f32]]) -> f64 {
+fn gated_lufs(channels: &[&[f32]]) -> f64 {
     let z = block_powers(channels);
     // equation (5) over the blocks louder than `gate`
     let gated = |gate: f64| {

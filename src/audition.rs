@@ -7,7 +7,7 @@ use std::ops::Range;
 
 mod loudness;
 
-pub use loudness::{channels, fold, frames_lufs, gated_lufs, mono_lufs};
+pub use loudness::{fold, frames_lufs, mono_lufs};
 #[cfg(test)]
 pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
@@ -528,8 +528,8 @@ mod tests {
         // few, since each is played whole, and spread over the library, whose
         // median their mean stands for
         const SONGS: usize = 4;
-        // "a tolerance of ±1.0 LU is permitted" where a programme can't be set
-        // exactly (EBU R 128 h, <https://tech.ebu.ch/docs/r/r128.pdf>)
+        // opinion: more than so few songs' mean strays from their library's
+        // median, so a style at its level passes
         const MOST_OFF_LU: f64 = 1.0;
         for (style, daylight) in STYLES {
             for intensity in TIER_INTENSITIES {
