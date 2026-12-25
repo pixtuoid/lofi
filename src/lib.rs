@@ -9,6 +9,7 @@ mod compose;
 mod perform;
 #[cfg(test)]
 mod score;
+mod songs;
 mod stream;
 mod style;
 mod synth;

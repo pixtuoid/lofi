@@ -1,17 +1,12 @@
 """How a stem is heard and set against a style's references: per-song FAD over
 the judge's hearing (scripts/hearing.py), which `stemfad.py` runs. It imports
-the standard library and `grid` alone, so its tests run without a venv."""
-
-from statistics import median
-
-from grid import has_kit
+the standard library alone, so its tests run without a venv."""
 
 STEMS = ("drums", "bass", "other")
 # the middle of a track, where every stem plays, for a fraction of the whole
 # track's embedding cost
 MIDDLE_S = 60
 LEVEL_LUFS = -23.0
-HOLDOUT_EVERY = 9
 
 
 def middle(x, sr):
@@ -44,47 +39,16 @@ def heard(model, hearing, read):
     return frames
 
 
-def without_kitless_drums(frames, powers):
-    """`frames`, by track, with no drums for a track whose stems' `powers(key)`
-    hold no kit (`grid.has_kit`)."""
-    for key, rows in frames.items():
-        if not has_kit(powers(key)):
-            rows.pop("drums", None)
-    return frames
-
-
-def held_out(keys):
-    """The references `keys` split into the held-out tracks, which say what a
-    real track scores, and the rest, whose frames the distances read
-    against."""
-    keys = sorted(keys)
-    held = keys[::HOLDOUT_EVERY]
-    return held, [k for k in keys if k not in held]
-
-
 def distances(frames, refs, takes, against):
-    """Each held-out reference's and each take's distance, stem by stem, from
-    the training references', `frames` holding each track's frames by stem
-    and `against(known)` giving a track's distance from the frames `known`;
-    and, by stem, the median and count of the held-out references' and of
-    the takes', or None for a stem no training reference holds."""
-    held, train = held_out(refs)
-    by_track, report = {}, {}
+    """Each take's distance, stem by stem, from all the references', or, with
+    no takes, each reference's from all the others', which is what a real track
+    scores: `frames` holds each track's frames by stem, and `against(known)`
+    gives a track's distance from the frames `known`."""
+    by_track = {}
     for name in STEMS:
-        known = [frames[k][name] for k in train if name in frames[k]]
-        if not known:
-            report[name] = None
-            continue
-        distance = against(known)
-        rows = {k: distance(frames[k][name]) for k in [*held, *takes] if name in frames[k]}
-        for key, value in rows.items():
-            by_track.setdefault(key, {})[name] = value
-        groups = {"held": [rows[k] for k in held if k in rows], "takes": [rows[k] for k in takes if k in rows]}
-        report[name] = {g: (round(median(v), 3), len(v)) for g, v in groups.items() if v}
-    return by_track, report
-
-
-def printed(report):
-    """`report`, as `distances` gives it, a line a stem."""
-    for name, groups in report.items():
-        print(name, "no reference holds it" if groups is None else groups)
+        known = {ref: frames[ref][name] for ref in refs if name in frames[ref]}
+        for key in takes or refs:
+            if name in frames[key]:
+                distance = against([rows for ref, rows in known.items() if ref != key])
+                by_track.setdefault(key, {})[name] = distance(frames[key][name])
+    return by_track

@@ -5,7 +5,7 @@ use std::fmt;
 
 use crate::dsp::SAMPLE_RATE;
 use crate::stream::master::{Ceiling, TIER_INTENSITIES};
-use crate::stream::schedule::Schedule;
+use crate::stream::schedule::{Run, Schedule};
 use crate::stream::{BLOCK, LANES};
 
 /// One stereo frame, `[left, right]`, each from -1 to 1, at [`SAMPLE_RATE`].
@@ -176,8 +176,9 @@ impl Performance {
 
     /// Starts at the first of `seed`'s songs.
     ///
-    /// The seed picks every song that follows. lofi reads no clock, so for
-    /// other songs each time, pass a seed that changes, such as the time.
+    /// The seed picks every song that follows, or where a style's songs are
+    /// written, the order they come in. lofi reads no clock, so for another run
+    /// each time, pass a seed that changes, such as the time.
     pub fn new(seed: u64, controls: Controls) -> Self {
         Self::from_song(seed, 0, controls)
     }
@@ -185,18 +186,19 @@ impl Performance {
     /// [`new`](Self::new), every song playing each of its loop's lanes in
     /// every bar: what a test of a mechanism a form would mute plays.
     #[cfg(test)]
-    pub(crate) fn plain(seed: u64, controls: Controls) -> Self {
-        let mut performance = Self::new(seed, controls);
-        performance.schedule = Schedule::plain(seed, 0, SAMPLE_RATE);
+    pub(crate) fn plain(run: impl Into<Run>, controls: Controls) -> Self {
+        let run = run.into();
+        let mut performance = Self::from_song(run.clone(), 0, controls);
+        performance.schedule = Schedule::plain(run, 0, SAMPLE_RATE);
         performance
     }
 
-    /// A performance of `seed`'s run from song `first` on.
-    pub(crate) fn from_song(seed: u64, first: u64, controls: Controls) -> Self {
+    /// A performance of `run` from song `first` on.
+    pub(crate) fn from_song(run: impl Into<Run>, first: u64, controls: Controls) -> Self {
         Self {
             asked: controls,
             position: 0,
-            schedule: Schedule::new(seed, first, SAMPLE_RATE),
+            schedule: Schedule::new(run, first, SAMPLE_RATE),
             mix: Vec::with_capacity(BLOCK),
             ceiling: Ceiling::new(SAMPLE_RATE),
         }
@@ -274,15 +276,16 @@ impl Performance {
 
 #[cfg(test)]
 mod tests {
-    use std::cmp::Reverse;
+    use std::sync::Arc;
 
     use super::*;
     use crate::audition;
-    use crate::compose::Lane;
-    use crate::compose::{Edge, Form};
+    use crate::compose::song::tests::{SONG, read, song};
+    use crate::compose::{ANTICIPATION_S, Edge, Form, Lane};
     use crate::dsp::NoiseStream;
     use crate::stream::master::lane_gain;
-    use crate::stream::schedule::{ANTICIPATION_S, bars_and_len};
+    use crate::stream::schedule::{bars_and_len, controls_of};
+    use crate::style::{HIPHOP, SLEEP, Style};
 
     /// The bars' first frames of song `k` of `seed`'s run under `c` playing
     /// [`Form::plain`], and its length.
@@ -295,8 +298,8 @@ mod tests {
     }
 
     /// A phrase of song `k` under `c`, in frames.
-    fn phrase_frames(seed: u64, k: u64, c: Controls) -> usize {
-        audition::samples_at(audition::song_score(seed, k, c).phrase_secs(), SAMPLE_RATE)
+    fn phrase_frames(run: impl Into<Run>, k: u64, c: Controls) -> usize {
+        audition::samples_at(audition::song_score(run, k, c).phrase_secs(), SAMPLE_RATE)
     }
 
     /// Asserts `songs`, `(seed, k, the controls k's first bar latches)`, span
@@ -375,25 +378,41 @@ mod tests {
 
     #[test]
     fn the_intensity_anchors_play_their_tiers_lane_for_lane() {
-        // `tier_gains`, each tier's lanes in `Lane::ALL` order
-        let tiers: [(f32, [f32; Lane::ALL.len()]); 3] = [
+        // `tier_gains`, each tier's lanes in `Lane::ALL` order: hiphop's pad
+        // sits further under its beat than sleep's
+        let hiphop: [(f32, [f32; Lane::ALL.len()]); 3] = [
             (0.0, [0.75, 0.70, 0.40, 0.0, 0.78, 0.60]),
-            (0.5, [0.45, 0.50, 0.60, 0.65, 0.84, 0.70]),
-            (1.0, [0.40, 0.55, 0.70, 0.80, 0.78, 0.75]),
+            (0.5, [0.225, 0.50, 0.60, 0.65, 0.84, 0.70]),
+            (1.0, [0.20, 0.55, 0.70, 0.80, 0.78, 0.75]),
         ];
-        let seed = 2;
-        // the first phrase, before any song but the first plays
-        let frames = phrase_frames(seed, 0, Controls::default());
+        let sleep = std::array::from_fn(|i| {
+            let (intensity, mut gains) = hiphop[i];
+            gains[0] = [0.75, 0.45, 0.40][i];
+            (intensity, gains)
+        });
+        // each run's first phrase strikes every lane, before any song but the
+        // first plays
+        let written = Run::Written(Arc::new(read(SONG)), 2);
+        assert_plays_its_tiers(&written, &HIPHOP, hiphop);
+        assert_plays_its_tiers(&Run::Seed(2), &SLEEP, sleep);
+    }
+
+    /// Asserts that `run`'s first song, a `style` one, plays each lane at its gain
+    /// in `tiers` at each intensity there, and that [`lane_gain`] is midway
+    /// between two neighbours' at their midpoint.
+    fn assert_plays_its_tiers(run: &Run, style: &Style, tiers: [(f32, [f32; Lane::ALL.len()]); 3]) {
+        let controls = controls_of(style);
+        let frames = phrase_frames(run.clone(), 0, controls);
         for (intensity, gains) in tiers {
+            let c = controls.with_intensity(intensity);
             assert_eq!(
-                Lane::ALL.map(|lane| lane_gain(lane, intensity)),
+                Lane::ALL.map(|lane| lane_gain(&style.sound, lane, intensity)),
                 gains,
-                "intensity {intensity}"
+                "{c:?}"
             );
-            let c = Controls::default().with_intensity(intensity);
             // only the lanes this tier plays, since a lane ducks only under a
             // kick that sounds
-            let mut whole = Schedule::plain(seed, 0, SAMPLE_RATE);
+            let mut whole = Schedule::plain(run.clone(), 0, SAMPLE_RATE);
             whole.start_song_at(c, gains.map(|gain| f64::from(u8::from(gain > 0.0))));
             let mut unity = vec![Vec::with_capacity(frames); Lane::ALL.len()];
             while unity[0].len() < frames {
@@ -402,22 +421,24 @@ mod tests {
                     lane.extend_from_slice(sum);
                 }
             }
-            let (_, Parts { dry: got, .. }) = mixed(&mut Performance::plain(seed, c), frames);
+            for ((lane, sum), gain) in Lane::ALL.iter().zip(&unity).zip(gains) {
+                let sounds = sum.iter().any(|&x| x != 0.0);
+                assert_eq!(sounds, gain > 0.0, "{lane:?} at intensity {intensity}");
+            }
+            let (_, Parts { dry: got, .. }) =
+                mixed(&mut Performance::plain(run.clone(), c), frames);
             let first_diff = (0..frames).position(|i| {
                 let lanes: f64 = (unity.iter().zip(gains))
                     .map(|(lane, gain)| f64::from(gain) * lane[i])
                     .sum();
                 got[i] != lanes
             });
-            assert_eq!(
-                first_diff, None,
-                "intensity {intensity}: lanes off their gains"
-            );
+            assert_eq!(first_diff, None, "{c:?}: lanes off their gains");
         }
         for ((below, low), (above, high)) in tiers.iter().zip(&tiers[1..]) {
             let between = f32::midpoint(*below, *above);
             assert_eq!(
-                Lane::ALL.map(|lane| lane_gain(lane, between)),
+                Lane::ALL.map(|lane| lane_gain(&style.sound, lane, between)),
                 std::array::from_fn(|i| f32::midpoint(low[i], high[i])),
                 "intensity {between} isn't halfway between its anchors' gains"
             );
@@ -589,10 +610,11 @@ mod tests {
 
     #[test]
     fn render_plays_the_mid_and_side_limited_and_clamped() {
-        let (seed, c) = (8, Controls::default().with_intensity(1.0));
+        let c = Controls::default().with_intensity(1.0);
+        let playing = || Performance::from_song(Run::Written(Arc::new(read(SONG)), 8), 0, c);
         let frames = 10 * SAMPLE_RATE as usize;
-        let got = next(&mut Performance::new(seed, c), frames);
-        let (mut mix, Parts { dry, side, plate }) = mixed(&mut Performance::new(seed, c), frames);
+        let got = next(&mut playing(), frames);
+        let (mut mix, Parts { dry, side, plate }) = mixed(&mut playing(), frames);
         // the dry lanes and the plates as the mid, the side added left and
         // taken right
         let apart = (0..frames).position(|i| {
@@ -743,45 +765,37 @@ mod tests {
     #[test]
     fn every_edge_plays_the_same_however_it_is_chunked() {
         let c = Controls::default();
-        type Kind = (&'static str, fn(&Form) -> bool);
-        let mut left: Vec<Kind> = vec![
-            ("fade-in", |f| f.intro_edge() == Some(Edge::Fade)),
-            ("filtered intro", |f| f.intro_edge() == Some(Edge::Filter)),
-            ("dip", |f| f.dip().is_some()),
-            ("fade-out", |f| f.outro_edge() == Some(Edge::Fade)),
-            ("filtered outro", |f| f.outro_edge() == Some(Edge::Filter)),
+        // the test song plays a filtered intro, a dip and a fade-out, and its
+        // twin the edges it leaves
+        let twin = [
+            ("intro 2 filter", "intro 2 fade"),
+            ("outro 2 fade", "outro 2 filter"),
         ];
+        let runs = [&[][..], &twin].map(|with| Run::Written(Arc::new(song(with)), 0));
+        let edges = runs.each_ref().map(|run| {
+            let form = audition::song_form(run.clone(), 0, c);
+            (form.intro_edge(), form.dip().is_some(), form.outro_edge())
+        });
+        let (fade, filter) = (Some(Edge::Fade), Some(Edge::Filter));
+        assert_eq!(edges, [(filter, true, fade), (fade, true, filter)]);
         let mut rng = NoiseStream::new(2);
-        while !left.is_empty() {
-            // the song that plays the most of what is left, the shortest that does
-            let seed = (0..512)
-                .max_by_key(|&seed| {
-                    let form = audition::song_form(seed, 0, c);
-                    let plays = left.iter().filter(|(_, kind)| kind(&form)).count();
-                    (plays, Reverse(audition::song_len(seed, 0, c)))
-                })
-                .expect("seeds to pick from");
-            let form = audition::song_form(seed, 0, c);
-            let (played, unplayed): (Vec<Kind>, _) =
-                left.into_iter().partition(|(_, kind)| kind(&form));
-            left = unplayed;
-            let names: Vec<&str> = played.iter().map(|&(name, _)| name).collect();
-            assert!(!names.is_empty(), "a seed draws every edge");
-            let whole = audition::song(seed, 0, c, &[]);
-            let mut p = Performance::from_song(seed, 0, c);
+        for (run, edges) in runs.into_iter().zip(edges) {
+            let whole = audition::song(run.clone(), 0, c, &[]);
+            let mut p = Performance::from_song(run, 0, c);
             let mut chunked = Vec::with_capacity(whole.len());
             while chunked.len() < whole.len() {
                 let size = (1 + (rng.unit() * 6000.0) as usize).min(whole.len() - chunked.len());
                 chunked.extend(next(&mut p, size));
             }
-            assert_eq!(first_diff(&chunked, &whole), None, "{names:?}");
+            assert_eq!(first_diff(&chunked, &whole), None, "{edges:?}");
         }
     }
 
     #[test]
     fn a_cold_start_after_a_ringing_or_fading_close_plays_as_it_does_alone() {
         type Close = (&'static str, fn(&Form) -> bool);
-        let c = Controls::default();
+        // only a composed song's form rings out
+        let c = night();
         let closes: [Close; 2] = [
             ("ring-out", Form::rings_out),
             ("fade-out", |f| f.outro_edge() == Some(Edge::Fade)),
@@ -1088,11 +1102,12 @@ mod tests {
         // opinion, as the corners' row: few frames turned down, and not far
         const MOST_LIMITED_SHARE: f64 = 0.001;
         const DEEPEST_REDUCTION_DB: f64 = 1.0;
-        // the timelines' random intensities are above 0, where every song
-        // plays the form it draws
+        // the timelines' random intensities are above 0, where every song plays
+        // its own form, and their random daylight picks each song's style, of
+        // which only a composed one's forms mute a layer
         assert_spans_a_form(
             &(0..4)
-                .flat_map(|seed| (0..3).map(move |k| (seed, k, Controls::default())))
+                .flat_map(|seed| (0..3).map(move |k| (seed, k, night())))
                 .collect::<Vec<_>>(),
         );
         let runs: Vec<Heard> = std::thread::scope(|scope| {

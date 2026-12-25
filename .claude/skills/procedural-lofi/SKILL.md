@@ -29,13 +29,15 @@ anti-repetition row names the sources). Synthesizing it solves all three:
   oscillator code hitting those numbers. US copyright doesn't extend to "any idea,
   procedure, process, system, method of operation, concept, principle, or discovery" (17
   U.S.C. § 102(b)); that this covers measured numbers is opinion, not legal advice.
-- **Size**: a few kilobytes of constant tables + a synth function vs. megabytes of PCM.
-- **Never repeats (in practice)**, from stacked tricks: (1) every seed composes a new song
-  (`compose`), and within a song the musical lanes loop in lockstep on a loop made **long
+- **Size**: a few kilobytes of constant tables + a synth function, and a few more
+  for each written song, vs. megabytes of PCM.
+- **Never repeats (in practice)**, from stacked tricks: (1) a style holds many songs, written ones
+  (`songs`), all of which play before one comes round while the style holds, or a
+  new one a seed (`compose`), and within a composed song the musical lanes loop in lockstep on a loop made **long
   enough** not to fatigue (the day loop doubled from 4 to 8 bars because a short looped
   melody *was* audibly repetitive — "loop the bed" does not mean "make it short"); (2)
-  each song has a form (LOFI-BIBLE R11) that mutes and restores lanes over
-  its loop, and a `Performance` layers each lane's gain by `Controls::intensity` on top, which
+  each song has a form (LOFI-BIBLE R11) that mutes and restores lanes, and a
+  `Performance` layers each lane's gain by `Controls::intensity` on top, which
   a consumer sets, e.g. by how busy an office is.
 
 The one law of the whole method:
@@ -114,7 +116,7 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 - **Keep the sub band clear.** The sub-bass register must belong to the bass alone or the
   low end turns to mud. Two ways to get there: the textbook one is to high-pass every
   non-bass stem ~140 Hz (LOFI-BIBLE §4); the cheaper one this project used is to *voice the
-  other stems out of that register in the first place* (mid-register EP plucks; the sub
+  other stems out of that register in the first place* (mid-register EP notes; the sub
   register belongs to the bass lane alone) so there's nothing to filter. Either way, any
   "medium" noise goes in ONE texture stem — per-stem hiss *stacks* (every musical stem
   adding a little sums to real mud) — 25–35 dB below the music. This crate's holds its
@@ -170,64 +172,49 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 Once a project graduates from frozen takes to a theory-constrained generator
 (`compose`'s scores, which a `Performance` plays through `synth`'s voices and `stream`'s
 chains), the iteration loop changes shape: the gate becomes **statistical** (`ab_judge.py`
-judges a batch of seeds, "Judging a change"; PASS = the GENERATOR ships — REGRESSION = tighten a
+judges a batch of songs, "Judging a change"; PASS = the GENERATOR ships — REGRESSION = tighten a
 constraint and re-batch), and every taste axis is a data table or named const with ONE home:
 
 | Want to change…            | Edit (all in `compose.rs` unless noted)                  |
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
-| harmony vocabulary         | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
-| a style's tempo, harmony (`HarmonyStyle`: major, split bars, triads), lead register and density, comping, the lead's and the comp's instruments, drum kit spread (`kit`), lane tones and levels | `style.rs`: the `HIPHOP` / `SLEEP` records |
+| the chord loops a seed draws | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
+| hiphop's songs             | `src/songs/hiphop`, a file each; `lofi_desk` drafts one, checks it and prints it |
+| how a style's band plays (the lead's and the comps' instruments, registers, velocities and holds, the drums' gains, the bass's lag, which parts swing with the hats) | `style.rs`: its record's `playing` |
+| what a seed draws of a song, a hiphop one's draft or a sleep one (tempo, harmony, groove, kit, form) | `style.rs`: its record's `writing` |
+| a style's lane tones and levels | `style.rs`: its record's `sound` |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
-| the guitar's part (hand shapes, strum, pick) | `compose::guitar`'s rules and consts; its strum share and chances: `style.rs` |
-| the piano's part (the left hand's shell, the right hand's reach) | `compose::piano`'s rules and consts; its fills: `style.rs` |
-| melody rules               | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
-| the drums' part (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; its shares, chances and gains: `style.rs`'s `DrumPart`s |
-| the bass's part (figures, tones, pickups, register, velocity) | `compose::bass`' consts; its chances and lag: `style.rs`'s `BassPart`s |
+| sleep's melody rules       | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
+| the drums a seed draws (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances` |
+| the bass's register and velocity, and the line sleep's plays | `compose::bass`' consts; the line's chances: `style.rs`'s `BassChances` |
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
 | the crackle                | `stream::schedule`'s `CRACKLE_POPS_PER_SEC` and `synth::voices`' `POP_*` consts; a style's level: `style.rs`'s `pop_peak_db` |
-| each lane's gain by intensity, mix level | `stream::master`: `tier_gains`; `Performance::MASTER_GAIN` |
+| each lane's gain by intensity, mix level | `stream::master`: `tier_gains`, a style's pad's in `style.rs`; `Performance::MASTER_GAIN` |
 | a lane's width, the side's turn | `stream::widener`'s `*_SIDE_DB` and `KIT_SIDE_HZ`; `stream::shifter::SHIFT_HZ` |
-| song form (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form`; a filtered edge's corner: `stream::lanes::FILTERED_HZ` |
+| how a written song is struck | `compose::hands`, and the strokes of `compose::drums` and `compose::bass` it plays through; a part's numbers: `style.rs` |
+| what a written song is held to | `compose::desk`'s consts and `register`; its lead's notes: `style.rs`'s record; its tempo, 8th swing and drums' numbers: what its style draws, in `style.rs` and `compose::drums`; its B section, which the desk doesn't check: LOFI-BIBLE R11 |
+| the form a seed draws (intro, sections, outro, edges, the comp's hand-off) | `compose::form`'s consts; a style's lengths, intro edges and rests, and its lead's entry and rests: `style.rs`'s `form` |
+| the corner a song's filtered edge or its dip closes to | `stream::lanes::FILTERED_HZ` |
 | **a new instrument**       | [CONTRIBUTING.md](../../../CONTRIBUTING.md#add-an-instrument)'s steps |
 
-Mix LANES stay instrument-blind (`stream::master::lane_gain` sees lanes, never voices; a
-consumer sets `Controls` and receives `Frame`s) — a lane is a busy-ness ROLE, whatever instrument
-a song draws for it.
+Mix LANES stay instrument-blind (`stream::master::lane_gain` takes a lane and its song's `Sound`,
+never the instrument the song plays; a consumer sets `Controls` and receives `Frame`s) — a lane is a
+busy-ness ROLE, whatever instrument a song plays in it.
 
 ### Judging a change
 
 Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition --
---solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then the batch the judge
-scores (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --batch judge`) → `ab_judge.py` gates it → tighten
-or ship. A change to a shipped sound runs `study/ab.sh TREE REFS OUT` from a clean tree: it renders the batch at
+--solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then judge the change, and
+tighten or ship. `study/ab.sh TREE REFS OUT` judges it, from a clean tree: it renders the judge's batch at
 the merge-base (`git merge-base origin/main HEAD`) and at the committed head, keeps the verdict in OUT, durable and
 outside the repo, and the takes in the take store, which drops the least recently used past its limit
-(`judge/takestore.py`), and `ab_judge.py` gates the pair (its header holds FAD's blind
-spots; `verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
+(`judge/takestore.py`), and `ab_judge.py` gates the pair (`record.UNJUDGED` names what it can't hear;
+`verdict.judged` holds the verdict rule) against REFS, which holds each style's private corpus at
 REFS/STYLE (`audio/` and its `manifest.json` of sha256s, never committed), in the venv `study/venv.sh` syncs to
 `venvs/judge/uv.lock`. The PR body carries the `summary.md` that `ab_judge.py` writes into the batch
 beside `judge.json`, judged at the PR's head; bytes judged before read their kept verdict, so a head that renders
-what the last one did costs a render. A batch made by hand, DIR/base and DIR/cand each with the commit it rendered at in COMMIT, is judged
-the same way:
+what the last one did costs a render. `study/ab.sh TREE REFS OUT BASE CAND`
+judges two commits of your own choosing. To run the judge or its tests by themselves, `$J` is that venv's Python:
 ```bash
 S=.claude/skills/procedural-lofi; J=$($S/study/venv.sh $S/venvs/judge)
-$J -I $S/scripts/ab_judge.py DIR --refs REFS
-```
-The owner's blind listen is optional and, when given, overrides the judge. A sitting checks the
-judge: it hears `ab_listen.py`'s `PAIRS` pairs of the batch, each a clip of either side and none a sitting
-beside it drew, and the judge scoring those same clips measures how often its FAD sides with the owner,
-over every sitting; its tally overrides the judge only when the owner gives it as their verdict. The
-judge's verdict on a sitting's few pairs a group is no gate, so the INSUFFICIENT it often exits 1 with is
-expected, and `agreement` reads each pair's gain alone:
-```bash
-python3 $S/scripts/ab_listen.py listen DIR --out DIR/sitting-1
-$J -I $S/scripts/ab_judge.py DIR/sitting-1 --refs REFS
-python3 $S/scripts/ab_listen.py agreement DIR/sitting-1 [DIR/sitting-2 ...]
-```
-`ab.sh`'s batch is `OUT/ab-BASE-CAND`, whose `base` and `cand` are links into the take store. Where a sitting on it
-says that one `is not a directory`, the store has dropped its takes: render them again, at the commit the batch's
-name gives that side:
-```bash
-python3 -I $S/judge/takestore.py run $S/study/render.sh TREE COMMIT judge
 ```

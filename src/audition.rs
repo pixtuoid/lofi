@@ -12,10 +12,13 @@ pub use loudness::{channels, fold, gated_lufs, mono_lufs};
 pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
+pub use crate::compose::song::{Fault, KeyNote, WrittenSong, key_note};
 pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
 pub use crate::stream::master::TIER_INTENSITIES;
 pub use crate::stream::plate::wet as plate_wet;
-pub use crate::stream::schedule::{bar_frames, song_form, song_score};
+pub use crate::stream::schedule::{
+    Run, bar_frames, song_form, song_name, song_score, written_songs,
+};
 pub use crate::synth::samples_at;
 
 use crate::style::{HIPHOP, SLEEP};
@@ -33,19 +36,48 @@ use crate::dsp::SAMPLE_RATE;
 use crate::perform::Probe;
 use crate::stream::LANES;
 use crate::stream::master::lookahead;
-use crate::stream::schedule::{WetLane, wet_lanes};
+use crate::stream::schedule::{WetLane, song_seed, song_style, wet_lanes};
 use crate::{Controls, Frame, Performance};
 
-/// Song `k` of `seed`'s run, from its first bar to the next song's, played
-/// from `controls` with no earlier song ringing into it, each of `calls`
-/// made to [`Performance::set_controls`] once its frame of the song has
-/// played.
+/// The song `text` writes in the style `controls` play, or what is wrong with
+/// it.
+///
+/// # Errors
+///
+/// If a line of it doesn't read or doesn't fit the rest, a stroke may start too
+/// late to sound, or it lacks a line.
+pub fn read_song(text: &str, controls: Controls) -> Result<WrittenSong, Vec<Fault>> {
+    WrittenSong::read(song_style(controls), text)
+}
+
+/// The song `seed` draws in the style `controls` play, as its writer is given
+/// it: a file [`read_song`] reads, its notes yet to be written. It is the first
+/// of `seed`'s run where the style's songs are composed, and in the key it is
+/// drawn in, or moved whole onto `tonic`.
+pub fn draft(seed: u64, controls: Controls, tonic: Option<KeyNote>) -> String {
+    crate::compose::draft::draft(song_style(controls), song_seed(seed, 0), tonic)
+}
+
+/// A performance of `run`, from its first song.
+pub fn performance(run: impl Into<Run>, controls: Controls) -> Performance {
+    Performance::from_song(run, 0, controls)
+}
+
+/// Song `k` of `run`, from its first bar to the next song's, played from
+/// `controls` with no earlier song ringing into it, each of `calls` made to
+/// [`Performance::set_controls`] once its frame of the song has played.
 ///
 /// # Panics
 ///
 /// If `calls` aren't in order, or one falls at or past the song's end, which
 /// would render a frame twice or another song's.
-pub fn song(seed: u64, k: u64, controls: Controls, calls: &[(usize, Controls)]) -> Vec<Frame> {
+pub fn song(
+    run: impl Into<Run>,
+    k: u64,
+    controls: Controls,
+    calls: &[(usize, Controls)],
+) -> Vec<Frame> {
+    let run = run.into();
     assert!(calls.is_sorted_by_key(|&(at, _)| at), "calls out of order");
     // a call before the first render picks the song, as `set_controls` says
     let first = calls.iter().take_while(|&&(at, _)| at == 0).count();
@@ -53,12 +85,12 @@ pub fn song(seed: u64, k: u64, controls: Controls, calls: &[(usize, Controls)]) 
         calls[..first].last().map_or(controls, |&(_, c)| c),
         &calls[first..],
     );
-    let len = song_len(seed, k, controls);
+    let len = song_len(run.clone(), k, controls);
     assert!(
         calls.iter().all(|&(at, _)| at < len),
         "a call at or past the song's {len} frames"
     );
-    let mut performance = Performance::from_song(seed, k, controls);
+    let mut performance = Performance::from_song(run, k, controls);
     let mut played = Vec::new();
     for &(at, controls) in calls {
         let mut frames = vec![Frame::default(); at - played.len()];
@@ -70,10 +102,10 @@ pub fn song(seed: u64, k: u64, controls: Controls, calls: &[(usize, Controls)]) 
     played
 }
 
-/// How many frames song `k` of `seed`'s run lasts under `controls`: where
-/// the next song's first bar falls, without rendering a frame.
-pub fn song_len(seed: u64, k: u64, controls: Controls) -> usize {
-    crate::stream::schedule::song_len(seed, k, controls, SAMPLE_RATE)
+/// How many frames song `k` of `run` lasts under `controls`: where the next
+/// song's first bar falls, without rendering a frame.
+pub fn song_len(run: impl Into<Run>, k: u64, controls: Controls) -> usize {
+    crate::stream::schedule::song_len(run, k, controls, SAMPLE_RATE)
 }
 
 /// A performance's mix as the sum it is, on the fold a spectrum reads:
@@ -158,28 +190,56 @@ pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
 }
 
 /// How far each wet lane's plate return at unity reads under the lane on the
-/// fold, in LU: a reading for each of `PLATE_SEEDS` in each of [`STYLES`],
-/// which the plate's sends are set from. They are read in the empty room,
-/// where a form rests none of them and no kick dips one.
-pub fn returns_under() -> Vec<(Lane, Vec<f64>)> {
-    let mut read: Vec<(Lane, Vec<f64>)> = (Lane::ALL.into_iter())
-        .filter(|&lane| plate_wet(lane).is_some())
-        .map(|lane| (lane, Vec::new()))
-        .collect();
-    for (_, daylight) in STYLES {
+/// fold, in LU, which the plate's sends are set from: the mean of the styles'
+/// medians, so neither's count of songs outweighs the other's. A style's is
+/// over every song written for it, or over the first of each of `PLATE_SEEDS`'
+/// runs. They are read in the empty room, where a form rests none of them and
+/// no kick dips one, and a song whose notes leave a lane silent reads nothing of
+/// it.
+pub fn returns_under() -> Vec<(Lane, f64)> {
+    let styles = STYLES.map(|(_, daylight)| {
         let controls = Controls::default()
             .with_daylight(daylight)
             .with_intensity(TIER_INTENSITIES[0]);
-        for seed in PLATE_SEEDS {
+        let runs: Vec<Run> = match written_songs(controls) {
+            Some(songs) => songs.into_iter().map(|(_, run)| run).collect(),
+            None => PLATE_SEEDS.map(Run::from).collect(),
+        };
+        let read = |run: &Run| {
             // over the song's second phrase, the first its own tails ring into
-            let phrase = samples_at(song_score(seed, 0, controls).phrase_secs(), SAMPLE_RATE);
-            let wet = wet_lanes(seed, 0, controls, 2 * phrase);
-            for ((_, gaps), WetLane { dry, returned, .. }) in read.iter_mut().zip(wet) {
-                gaps.push(mono_lufs(&dry[phrase..]) - mono_lufs(&returned[phrase..]));
-            }
+            let score = song_score(run.clone(), 0, controls);
+            let phrase = samples_at(score.phrase_secs(), SAMPLE_RATE);
+            wet_lanes(run, controls, 2 * phrase)
+                .into_iter()
+                .map(|WetLane { dry, returned, .. }| {
+                    mono_lufs(&dry[phrase..]) - mono_lufs(&returned[phrase..])
+                })
+                .collect::<Vec<f64>>()
+        };
+        // a song a core, since each holds its lanes' phrases and a library grows
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        let songs: Vec<Vec<f64>> = std::thread::scope(|scope| {
+            let reads: Vec<_> = (runs.chunks(runs.len().div_ceil(cores)))
+                .map(|runs| scope.spawn(move || runs.iter().map(read).collect::<Vec<_>>()))
+                .collect();
+            (reads.into_iter())
+                .flat_map(|read| read.join().expect("a reading panicked"))
+                .collect()
+        });
+        move |lane: usize| {
+            let gaps = songs.iter().map(|gaps| gaps[lane]);
+            median(gaps.filter(|gap| gap.is_finite()).collect())
         }
-    }
-    read
+    });
+    let wet = Lane::ALL
+        .into_iter()
+        .filter(|&lane| plate_wet(lane).is_some());
+    wet.enumerate()
+        .map(|(i, lane)| {
+            let sum: f64 = styles.iter().map(|median_of| median_of(i)).sum();
+            (lane, sum / styles.len() as f64)
+        })
+        .collect()
 }
 
 /// The median of `values`, the middle two's mean when they are even.
@@ -198,20 +258,82 @@ pub fn median(mut values: Vec<f64>) -> f64 {
 /// target.
 pub const TARGET_LUFS: f64 = -16.0;
 
-/// The seeds the plate's sends were measured over, each seed's first song.
+/// The seeds the plate's sends are measured over in a style whose songs are
+/// composed, each seed's first song.
 const PLATE_SEEDS: Range<u64> = 0..6;
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
+    use crate::compose::ANTICIPATION_S;
+    use crate::compose::song::tests::SONG;
     use crate::dsp::bandpass;
     use crate::stream::plate;
     use crate::synth::AUDIBLE_STEP_DB;
+
+    /// A writer hears the song they write to by its seed.
+    #[test]
+    fn a_composed_styles_draft_is_the_first_song_of_its_seeds_run() {
+        let controls = Controls::default().with_daylight(0.0);
+        for seed in 0..8 {
+            let song = read_song(&draft(seed, controls, None), controls).expect("a draft reads");
+            let (score, form) = (song_score(seed, 0, controls), song_form(seed, 0, controls));
+            let drafted = song.strike(0);
+            assert_eq!(drafted.bpm, score.bpm, "{seed}");
+            assert_eq!(drafted.tonic_pc, score.tonic_pc, "{seed}");
+            let on = |score: &Score| {
+                let comps = score.comps.each_ref().map(|comp| comp.instrument);
+                (score.lead_instrument, comps)
+            };
+            assert_eq!(on(&drafted), on(&score), "{seed}");
+            assert_eq!(song.bars(), form.bars(), "{seed}");
+        }
+    }
 
     #[test]
     fn the_tools_name_every_style() {
         let named = STYLES.map(|(name, _)| name);
         assert_eq!(named, crate::style::STYLES.map(|style| style.name));
+    }
+
+    #[test]
+    fn a_song_is_read_in_the_style_its_controls_play() {
+        let night = Controls::default().with_daylight(Controls::DUSK.next_down());
+        let asleep = WrittenSong::read(&crate::style::SLEEP, SONG).expect_err("it is hiphop's");
+        assert_eq!(read_song(SONG, night).err(), Some(asleep));
+    }
+
+    /// A lane of a written song is silent until its first stroke's bar, and
+    /// sounds in it.
+    #[test]
+    fn a_written_songs_lanes_enter_where_they_are_written() {
+        let busy = Controls::default().with_intensity(TIER_INTENSITIES[2]);
+        let song = Arc::new(read_song(SONG, busy).expect("the test song reads"));
+        let run = Run::Written(song, 3);
+        let bars = bar_frames(run.clone(), 0, busy);
+        let mut out = vec![Frame::default(); bars[4]];
+        let mut stems = Stems::default();
+        stems.render(&mut performance(run, busy), &mut out);
+        // the ceiling plays late, and a downbeat may be struck a hair early
+        let late = lookahead(SAMPLE_RATE);
+        let early = samples_at(ANTICIPATION_S, SAMPLE_RATE);
+        for (lane, bar) in [
+            (Lane::Pad, 0),
+            (Lane::Comp, 0),
+            (Lane::Sparkle, 2),
+            (Lane::Drums, 2),
+            (Lane::Bass, 2),
+        ] {
+            let stem = &stems.lanes()[lane as usize];
+            let enters = stem.iter().position(|&x| x != 0.0).expect("it plays");
+            let due = (bars[bar] + late).saturating_sub(early)..bars[bar + 1];
+            assert!(
+                due.contains(&enters),
+                "{lane:?} at {enters}, not in {due:?}"
+            );
+        }
     }
 
     #[test]
@@ -237,15 +359,16 @@ mod tests {
     fn a_takes_stems_sum_to_its_fold() {
         // f32's rounding, of each stem and of the frame it sums to
         let rounding = 8.0 * f64::from(f32::EPSILON);
-        let (seed, busy) = (8, Controls::default().with_intensity(1.0));
+        let busy = Controls::default().with_intensity(1.0);
+        let night = busy.with_daylight(0.0);
         let frames = 20 * SAMPLE_RATE as usize;
-        // in two renders, night asked for between them
+        // in two renders, day asked for between them
         let take = |render: &mut dyn FnMut(&mut Performance, &mut [Frame])| {
-            let mut performance = Performance::new(seed, busy);
+            let mut performance = Performance::new(8, night);
             let mut out = vec![Frame::default(); frames];
             let (head, tail) = out.split_at_mut(frames / 2);
             render(&mut performance, head);
-            performance.set_controls(busy.with_daylight(0.0));
+            performance.set_controls(busy);
             render(&mut performance, tail);
             out
         };
@@ -358,20 +481,14 @@ mod tests {
             [Lane::Pad, Lane::Sparkle, Lane::Comp],
             "a wet lane is dry, or a dry one wet"
         );
-        for (lane, gaps) in returns {
+        for (lane, gap) in returns {
             let (_, under) = plate_wet(lane).expect("a wet lane sends");
             // the gain a song's lane goes in at, not `wet`'s dB behind it
             let send = 20.0 * plate::send(lane).expect("a wet lane sends").log10();
-            let read: Vec<f64> = gaps.into_iter().map(|gap| gap - send).collect();
+            let read = gap - send;
             assert!(
-                read.iter().all(|gap| gap.is_finite()),
-                "a silent {}: {read:.2?}",
-                lane.name()
-            );
-            let median = median(read);
-            assert!(
-                (median - under).abs() < AUDIBLE_STEP_DB,
-                "the {}'s return reads {median:.2} LU under it, for {under}: \
+                (read - under).abs() < AUDIBLE_STEP_DB,
+                "the {}'s return reads {read:.2} LU under it, for {under}: \
                  `lofi_measure --pins` prints the send that puts it there",
                 lane.name()
             );
