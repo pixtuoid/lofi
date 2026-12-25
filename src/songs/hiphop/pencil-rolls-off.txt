@@ -1,9 +1,5 @@
-// One idea: every jump goes a step too far and comes back.
-// The tune is a long note that tips into a roll gathering speed (gaps of 4, 3, 2, 1, 1, 1):
-// it falls past G# and steps back up to it, jumps past D# and steps back, falls past B and steps back.
-// The answer is the same thing running down (gaps of 1, 1, 2, 3, 5): up a fourth, back; down a fourth, back.
-// The turn is that idea with the hurry taken out: the ground itself slips a semitone too far, under a B that stays,
-// and there the tune is high, slow and even, and nothing rolls. Then a B stays again, and the chord steps back up under it.
+// A long note tips into a roll that gathers speed. The B section takes the hurry out: the
+// tune is high and slow, and nothing rolls.
 
 key B major
 tempo 68
@@ -25,7 +21,6 @@ pad 5-6 = 1
 pad 7: 0 B D#3 F#3 B3 D#4
 pad 8: 0 G#m D#3 G#3 B3 D#4
 pad 9-28 = 1
-// the pad stays, so that the long high notes stand on something
 pad 29: 0 Gmaj7 F#3 B3 D4
 pad 30: 0 F#m7 E3 A3 C#4
 pad 31: 0 Em7 D3 G3 B3
@@ -42,7 +37,6 @@ pad 45-52 = 5
 
 hat 5: 0 2 4 6 8 10 12 14
 hat 6-28 = 5
-// it goes on through the turn, thinly, between the kick's strokes, so that the long notes have a pulse under them
 hat 29: 4 12
 hat 30-35 = 29
 
@@ -59,13 +53,12 @@ kick 7 = 5
 kick 8: 0 3 9 10
 kick 9-27 = 5
 kick 28: 0 3
-// through the turn it only keeps the time
 kick 29: 0 8
 kick 30-36 = 29
 
 kick 37-44 = 5
 
-// ---- intro: the guitar starts the roll, stops; starts again, gets as far as the jump and back
+// intro
 comp 1: 0>:16 E2 B2 D#4 | 4-:3 F#3 | 7:9 G#3
 comp 2: 0>-:14 F#2 E3 A#3 C#4
 comp 3: 0>:16 B2 D#4 | 4-:3 F#3 | 7:2 G#3 | 9+:1 E4 | 10:6 D#4
@@ -89,7 +82,6 @@ bass 10: 0:8 F#1 | 8-:3 F#1 | 11:5 C#2
 bass 11: 0:6 B1 | 6-:2 D#2 | 8:3 B1 | 11:5 F#1
 bass 12: 0:9 G#1 | 10-:6 B1
 
-// ---- first time: lying on D#, then a third higher on F#
 lead 13: 0+:4 D#5 | 4-:3 F#4 | 7:2 G#4 | 9+:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
 lead 14: 0:3 G#4 | 3:6 A#4
 lead 15: 4-:1 B4 | 5+:1 E5 | 6:2 D#5 | 8-:3 A#4 | 11:5 B4
@@ -117,7 +109,6 @@ bass 18: 0:11 F#1 | 11-:5 F#1
 bass 19: 0:11 B1 | 11-:5 F#1
 bass 20: 0:9 G#1 | 10:6 B1
 
-// ---- second time
 lead 21: 0+:4 D#5 | 4-:3 F#4 | 7:2 G#4 | 9+:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
 lead 22: 0:3 G#4 | 3:3 A#4 | 6+:6 F#5
 lead 23: 4-:1 D#5 | 5+:1 G#5 | 6:2 F#5 | 8-:3 C#5 | 11-:5 D#5
@@ -145,7 +136,7 @@ bass 26: 0:11 F#1 | 11:5 C#2
 bass 27: 0:9 B1 | 10-:6 F#1
 bass 28: 0:3 G#1 | 3-:9 G#1
 
-// ---- the turn: a second tune
+// B section
 lead 29: 0-:6 B5 | 6-:2 A5 | 8:8 D6
 lead 30: 0-:12 C#6
 lead 31: 0:6 B5 | 6-:2 A5 | 8-:8 F#5
@@ -170,7 +161,7 @@ bass 34: 0-:14 F#1
 bass 35: 0-:12 E1
 bass 36: 0-:8 E1 | 8-:7 B1
 
-// ---- home
+// home
 lead 37: 9+:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
 lead 38: 0:6 C#5 | 6-:2 B4 | 8+:8 E5
 lead 39: 0:12 D#5
@@ -179,7 +170,6 @@ lead 42: 0-:3 D#5 | 3:6 E5
 lead 43: 4-:1 G#4 | 5+:1 C#5 | 6:2 B4 | 8-:3 F#4 | 11:5 A#4
 lead 44: 0:14 B4
 
-// one note at a time and no chord, so that it is heard as the tune
 comp 37: 0+:4 D#4 | 4:3 F#3 | 7:2 G#3 | 9+:1 E4 | 10:1 D#4 | 11-:1 A#3 | 12-:4 B3
 
 comp 38: 0:16 F#2 E3 | 4-:2 A#3 | 6:2 C#4 | 8:4 A#3 | 12:2 C#4 | 14-:2 A#3
@@ -199,7 +189,7 @@ bass 42: 0:8 F#1 | 8-:3 C#2 | 11:5 F#1
 bass 43: 0:11 B1 | 11-:5 F#1
 bass 44: 0:3 G#1 | 3-:5 G#1 | 8-:8 G1
 
-// ---- outro
+// outro
 lead 45: 0:4 D#5 | 4-:3 F#4 | 7:2 G#4 | 9:1 E5 | 10:1 D#5 | 11-:1 A#4 | 12-:4 B4
 lead 46: 0-:3 G#4 | 3:8 A#4
 lead 47: 4-:1 B4 | 5+:1 E5 | 6:2 D#5 | 8-:8 B4

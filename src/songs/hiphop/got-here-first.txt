@@ -1,8 +1,6 @@
-// The kalimba reaches each chord before it comes and waits there: short, long, down a
-// fourth (F G - D). The guitar turns the figure over (D C - F) and lands it on the one.
-// The kalimba never plays on a bar's 1 until it has been away. In the turn the chord is
-// there first, and it comes a beat late, slow and high, in F minor's light; then they come
-// home together, on the one, and so they end.
+// The kalimba is there before the chord and waits for it: short, long, down a fourth. In
+// the B section the chord is there first, and the kalimba comes a beat late, slow and
+// high.
 
 key F major
 tempo 81
@@ -56,7 +54,7 @@ hat 47: 0 4 8 12
 hat 48 = 9
 kick 48: 0 10
 
-// ---- the intro: the figure, and a climb that finds it again
+// intro
 lead 1: 10-:2 F5 | 12+:6 G5
 lead 2: 2:7 D5 | 10-:2 C5 | 12:5 A4
 lead 3: 2:5 G4 | 8-:9 C5
@@ -73,7 +71,6 @@ comp 6: 0- A2 G3 C4 E4 | 10- G2 F3 Bb3 D4
 comp 7: 0- F2 A3 C4
 comp 8: 0 C3 G3 E4 | 8 D3 A3 C4 F4 | 14:2 D4
 
-// ---- the figure, then again a fourth lower; the tapping one, up to the top
 lead 9: 10:2 F5 | 12+:6 G5
 lead 10: 2:5 D5 | 8-:2 D5 | 10-:2 C5 | 12:5 A4
 lead 11: 10:2 C5 | 12:6 D5
@@ -99,7 +96,6 @@ bass 14: 0 A1 | 8 G1
 bass 15: 0:9 F1 | 10:5 A1
 bass 16: 0 C2 | 8 D2 | 14:2 C2
 
-// ---- the note that waits is tapped; the figure up a step; down to rest
 lead 17: 10:2 F5 | 12+:6 G5
 lead 18: 2:2 D5 | 4-:6 D5 | 12-:5 C5
 lead 19: 2:2 D5 | 4-:5 D5 | 10:2 G5 | 12+:6 A5
@@ -126,7 +122,6 @@ bass 22: 0 A1 | 8 G1
 bass 23: 0:9 F1 | 14:2 Bb1
 bass 24: 0 C2 | 8 D2 | 14:2 C2
 
-// ---- the rest: the guitar has the kalimba's figure, on time
 comp 25: 0+:6 A3 C4 G4 | 6:8 D4
 comp 26: 0 G3 C4 E4 | 8:6 F3 Bb3 D4 | 14-:2 C4
 comp 27: 0:6 F3 A3 D4 | 6:4 A3 | 10-:5 C4
@@ -145,7 +140,6 @@ bass 30: 0 A1 | 8 G1
 bass 31: 0:9 F1 | 10:4 A1 | 14:2 Bb1
 bass 32: 0 C2 | 8:6 D2 | 14:2 C2
 
-// ---- as it was, the guitar's answer, the figure a step up; the low one
 lead 33: 10:2 F5 | 12+:6 G5
 lead 34: 2:9 D5
 lead 35: 10:2 G5 | 12+:6 A5
@@ -172,7 +166,7 @@ bass 38: 0 A1 | 8 G1
 bass 39: 0:9 F1 | 14:2 Bb1
 bass 40: 0 C2 | 8:8 D2
 
-// ---- the turn: a second tune
+// B section
 lead 41: 4:8 C6 | 12-:4 Ab5
 lead 42: 4:8 Bb5 | 12-:4 G5
 lead 43: 4:8 Ab5 | 12:4 Bb5
@@ -182,7 +176,6 @@ lead 46: 4-:4 Ab5 | 8:4 Bb5 | 12:4 C6
 lead 47: 4:8 Bb5 | 12-:4 G5
 lead 48: 4-:9 E5
 
-// the guitar keeps the time
 comp 41: 0:6 Db3 | 2-:4 F4 | 6-:2 C4 | 8:6 Ab3 | 10-:4 F4 | 14-:2 C4
 comp 42: 0:6 C3 | 2-:4 Eb4 | 6-:2 C4 | 8:6 Ab3 | 10-:4 Eb4 | 14-:2 C4
 comp 43: 0:6 Bb2 | 2-:4 Db4 | 6-:2 Ab3 | 8:6 F3 | 10-:4 Db4 | 14-:2 Ab3
@@ -197,7 +190,7 @@ comp 48: 0:6 C3 | 2-:4 E4 | 6-:2 Bb3 | 8:6 G3 | 10-:4 E4 | 14-:2 Bb3
 bass 47: 0-:12 G1
 bass 48: 0-:9 C2 | 10-:5 C2
 
-// ---- home
+// home
 lead 49: 0:2 F5 | 2+:6 G5 | 8:6 D5
 lead 50: 2-:5 D5 | 8:2 Db5 | 10-:2 C5 | 12:4 Bb4
 lead 51: 4-:8 C6 | 12-:6 A5
@@ -225,7 +218,7 @@ bass 54: 0 A1 | 8 G1
 bass 55: 0:9 F1 | 14:2 Bb1
 bass 56: 0 C2 | 8 D2
 
-// ---- the outro
+// outro
 lead 57: 10-:2 F5 | 12:6 G5
 lead 58: 2-:9 D5
 lead 61: 10-:2 D5 | 12:6 E5

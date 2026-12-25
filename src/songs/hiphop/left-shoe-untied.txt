@@ -1,8 +1,6 @@
-// The idea: the lead trips on one note (F, struck twice) and falls from it, further each
-// time (a 4th, a 5th, a 6th, an octave); the guitar trips too, but climbs. Then somebody
-// kneels to tie the shoe: another key, only the kick for time, and the stumble at half its
-// speed is no stumble but a step, low down and rising. Home again it trips as before, but now
-// it can also walk; at the end the falls shrink until the tune stands at home.
+// The lead trips on one note, struck twice. In the B section somebody kneels to tie the
+// shoe: another key, only the kick for time, and the stumble at half its speed is a step,
+// low down and rising.
 
 key Db major
 tempo 79
@@ -24,7 +22,6 @@ pad 5-6 = 1
 pad 7: 0 Fm7 Eb3 Ab3 C4
 pad 8-10 = 4
 pad 11-32 = 3
-// with most of the beat gone the pad tells the tune where it is, so it holds throughout
 pad 33: 0 Amaj7 E3 A3 Db4
 pad 34 = 33
 pad 35: 0 Emaj7 E3 Ab3 B3
@@ -42,8 +39,6 @@ pad 49-56 = 1
 pad 57: 0 Dbmaj7 F3 Ab3 Db4
 pad 58-60 = 50
 
-// once begun the beat goes on through the lead's rest, so that the floor first goes at the turn:
-// two stops so near would spend each other
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-32 = 9
 
@@ -57,13 +52,11 @@ snare 32: 4
 snare 41-56 = 9
 kick 9: 0
 kick 10-32 = 9
-// alone it keeps the time
 kick 33: 0 8
 kick 34-40 = 33
 
 kick 41-56 = 9
 
-// the falls widen
 lead 17: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:8 C5
 lead 19: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:8 Bb4
 lead 21: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:4 Ab4 | 10-:2 Bb4 | 12-:1 C5 | 13:3 C5
@@ -73,7 +66,7 @@ lead 23: 0:2 Eb5 | 2-:1 F5 | 3+:5 F5 | 8-:7 F4
 lead 29: 0:2 Eb5 | 2-:1 F5 | 3:3 F5 | 6+:9 Ab5
 lead 30: 0:6 Db5 | 10-:2 Db5 | 12-:1 Eb5 | 13:3 Eb5
 lead 31: 0:5 C5 | 6-:2 Ab4 | 8:7 Eb5
-// the turn
+// B section
 lead 33: 0:4 Ab4 | 4-:2 A4 | 6:6 B4 | 12:12 Db5
 lead 35: 0-:4 Ab4 | 4-:2 A4 | 6:6 B4 | 12-:12 Gb4
 lead 37: 0-:4 A4 | 4-:2 B4 | 6:6 Db5 | 12:12 E5
@@ -86,14 +79,12 @@ lead 43: 0-:4 Bb4 | 4-:2 C5 | 6:6 Db5 | 12+:12 F5
 lead 45: 10:2 Eb5 | 12-:1 F5 | 13+:3 F5
 lead 46: 0+:6 Bb5 | 6:2 F5 | 8-:1 Eb5 | 9:3 Eb5 | 12:2 C5 | 14-:1 Bb4 | 15:3 Bb4
 lead 47: 2:4 C5 | 6-:9 Ab4
-// the falls shrink
 lead 49: 0:2 Eb5 | 2-:1 F5 | 3+:5 F5 | 8-:7 F4
 lead 51: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:4 Ab4 | 10-:5 Bb4
-
 lead 53: 0:4 Eb5 | 4-:2 F5 | 6:6 F5 | 12-:8 Ab4
 lead 54: 4-:2 Bb4 | 6:8 Db5
-
 lead 55: 0:2 Eb5 | 2-:1 F5 | 3+:3 F5 | 6:9 C5
+// outro
 lead 57: 0:2 Eb5 | 2-:1 F5 | 3:3 F5 | 6-:9 Db5
 lead 59: 0-:3 Eb5 | 3:3 F5 | 6-:9 Eb5
 lead 60: 0-:14 Db5
