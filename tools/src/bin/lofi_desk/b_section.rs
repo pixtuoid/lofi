@@ -4,7 +4,6 @@
 //! that played on is new on the sheet and one long section to the ear.
 
 use std::array;
-use std::f64::consts::TAU;
 use std::fmt;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
@@ -14,12 +13,13 @@ use pixtuoid_lofi::Controls;
 use pixtuoid_lofi::audition::{self, Run, WrittenSong, fold};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 
+use crate::within;
+
 /// How many bars are heard as one: a phrase of the tune.
 const STRETCH: usize = 4;
 
 /// How many times as far as the song's own bars a B section stands that is
-/// heard: it parts 45 of the first 47 written, hiphop's and sleep's, 2.3 times as
-/// far or more, from the two faintest, 0.8 and 1.2.
+/// heard. The PR that set it holds the songs it parts.
 const HEARD: f64 = 2.0;
 
 /// The frames one spectrum is read over, and from one to the next.
@@ -27,7 +27,8 @@ const WINDOW: usize = 4096;
 const HOP: usize = WINDOW / 4;
 
 /// The bands a stretch's sound is read in, evenly spaced in pitch between two
-/// frequencies: from under the bass's lowest note to over the hat (opinion).
+/// frequencies: from over the bass's lowest notes, since read from under them
+/// [`HEARD`] parts the songs less clearly, to over the hat (opinion).
 const BANDS: usize = 24;
 const SPAN_HZ: [f64; 2] = [60.0, 10_000.0];
 
@@ -50,17 +51,7 @@ struct Sound {
 
 impl Sound {
     fn of(heard: &[f32]) -> Self {
-        let hann: Vec<f32> = (0..WINDOW)
-            .map(|i| (0.5 - 0.5 * (TAU * i as f64 / WINDOW as f64).cos()) as f32)
-            .collect();
-        let spectra: Vec<[f64; BANDS]> = heard
-            .windows(WINDOW)
-            .step_by(HOP)
-            .map(|frames| {
-                let windowed: Vec<f32> = frames.iter().zip(&hann).map(|(x, w)| x * w).collect();
-                bands(&windowed)
-            })
-            .collect();
+        let spectra: Vec<[f64; BANDS]> = heard.windows(WINDOW).step_by(HOP).map(bands).collect();
         let count = spectra.len() as f64;
         let mean = |band: usize| spectra.iter().map(|s| s[band]).sum::<f64>() / count;
         let means: [f64; BANDS] = array::from_fn(mean);
@@ -124,11 +115,7 @@ impl Stands {
         controls: Controls,
         bars: RangeInclusive<usize>,
     ) -> anyhow::Result<Self> {
-        let last = song.bars();
-        ensure!(
-            *bars.start() >= 1 && *bars.end() <= last,
-            "the song has bars 1 to {last}"
-        );
+        within(&song, &bars)?;
         let run = Run::Written(Arc::new(song), 0);
         // an intro is thin on purpose, so a section as thin would pass for it
         let intro = audition::song_form(run.clone(), 0, controls).intro();
@@ -216,11 +203,11 @@ fn nearest<'a>(sound: &Sound, others: impl Iterator<Item = &'a Sound>) -> Apart 
         .expect("a stretch to be near")
 }
 
-/// Each band's power in one windowed run of frames.
-fn bands(windowed: &[f32]) -> [f64; BANDS] {
+/// Each band's power in one run of frames.
+fn bands(frames: &[f32]) -> [f64; BANDS] {
     /// Under any band a song sounds in, so an empty one has a level.
     const FLOOR: f64 = 1e-9;
-    let (re, im) = audition::transform(windowed);
+    let (re, im) = audition::transform(&audition::hann(frames));
     let hz_per_bin = f64::from(SAMPLE_RATE) / re.len() as f64;
     let [lo, hi] = SPAN_HZ;
     let edge = |band: usize| lo * (hi / lo).powf(band as f64 / BANDS as f64);
@@ -237,12 +224,14 @@ fn db(power: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use std::f64::consts::TAU;
+
     use super::*;
 
-    /// Four bars of intro on the pad alone, eight of the band, whose comp
-    /// changes halfway, and four more in which the parts of `goes_on` play as
+    /// Bars `bars` of four of intro on the pad alone, eight of the band, whose
+    /// comp changes halfway, and four more in which the parts of `goes_on` play as
     /// the band's first four.
-    fn stands(goes_on: &[&str]) -> Stands {
+    fn asked(goes_on: &[&str], bars: RangeInclusive<usize>) -> anyhow::Result<Stands> {
         const HEAD: &str = "key C major\ntempo 80\nswing none\nlead kalimba\ncomp guitar\n\
              hats 80 40\nkick-late 0\nkit kick 110, snare 100 100, hat 100 100\n\
              intro 4\noutro 0\nbars 16\n\
@@ -254,7 +243,12 @@ mod tests {
         let on = goes_on.iter().map(|part| format!("{part} 13-16 = 5\n"));
         let text = HEAD.to_owned() + &on.collect::<String>();
         let song = audition::read_song(&text, Controls::default()).expect("the song reads");
-        Stands::of(song, Controls::default(), 13..=16).expect("a section of the song")
+        Stands::of(song, Controls::default(), bars)
+    }
+
+    /// The last four of [`asked`]'s bars.
+    fn stands(goes_on: &[&str]) -> Stands {
+        asked(goes_on, 13..=16).expect("a section of the song")
     }
 
     #[test]
@@ -327,18 +321,17 @@ mod tests {
 
     #[test]
     fn a_section_too_short_or_too_early_is_no_section() {
-        let text = include_str!("../../../testdata/two-bars.txt");
-        let asked = |bars| {
-            let song = audition::read_song(text, Controls::default()).expect("the song reads");
-            Stands::of(song, Controls::default(), bars).map(|stands| stands.to_string())
-        };
+        let few = "4 bars or more, 8 or more after the intro";
         for (bars, says) in [
-            (0..=1, "bars 1 to 2"),
-            (1..=3, "bars 1 to 2"),
-            (1..=2, "4 bars or more, 8 or more after the intro"),
+            (0..=4, "bars 1 to 16"),
+            (13..=17, "bars 1 to 16"),
+            (13..=15, few),
+            // one stretch lies before it, with none to stand near
+            (9..=12, few),
         ] {
-            let error = asked(bars).expect_err("no section").to_string();
-            assert!(error.contains(says), "{error}");
+            let refused = asked(&[], bars.clone()).err();
+            let error = refused.expect("no section").to_string();
+            assert!(error.contains(says), "{bars:?}: {error}");
         }
     }
 

@@ -13,67 +13,67 @@ Where the rest is said, so that it isn't said here:
 
 - how a file is written: the first comment of `src/compose/song.rs`;
 - what breaks a rule, and the registers: `src/compose/desk.rs`, which `lofi_desk check` runs;
-- what the tools answer: `lofi_desk --help`, `lofi_audition --help`. Run them as `cargo run -q --release -p pixtuoid-lofi-tools --bin lofi_desk -- --style STYLE check FILE`;
+- what the tools answer: `lofi_desk --help`, `lofi_audition --help`;
 - how a change reaches main: `AGENTS.md`.
 
 ## The way of a song
 
 Work in a folder of your own outside the checkout, a folder a song. Every reader and voter is a fresh agent that gets a brief and the sheets it names, and is told nothing of what others found. Songs that wait for nothing run side by side.
 
+The words in capitals in a brief are yours to fill. DESK is `cargo run -q --release -p pixtuoid-lofi-tools --bin lofi_desk -- --style STYLE`, run in the checkout: without its style the desk holds a song to hiphop's numbers.
+
 ### 1. Draw
 
-One song's task is a seed's draft, a row of its style's page, and how far it leaves home.
+One song's task is a seed's draft, a row of [rows.md](styles/rows.md), and how far it leaves home.
 
-1. **The draft**: `lofi_desk draft SEED` prints the chords, the drums, the tempo, the instruments and who plays when. Take seeds in order, and pass over one whose
+1. **The draft**: `DESK draft SEED` prints the chords, the drums, the tempo, the instruments and who plays when. Take seeds in order, and pass over one whose
    - chord loop another song of the batch has, wherever in the loop it starts;
    - lead instrument more than half the batch has already;
-   - lead another song of the style has within 1 bpm of its tempo: voters called such pairs one song. `grep -E '^(key|tempo|lead|comp) ' src/songs/STYLE/*.txt` shows what there is.
+   - lead another song of the style has within 1 bpm of its tempo: voters called such pairs one song. `grep -E '^(key|tempo|(lead|comp) [a-z])' src/songs/STYLE/*.txt` shows what there is.
 
    Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp.
-2. **The row**: how the tune opens and what it is like, off one track of the style's playlist. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar. Take the row out of the page in the pull request that adds the song.
+2. **The row**: how the tune opens and what it is like, off one track of the style's playlist. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar. The task holds the row under its columns' names, with that page's two tables of what they say. Take the row out in the pull request that adds the song.
 3. **How far it leaves home**: its B section, or none (LOFI-BIBLE's R11). Every song that goes away in one place for one length is a habit too, so deal it. Of four songs one goes far, two a little and one stays (opinion):
 
    | | |
    |---|---|
    | far | eight bars or more, with as many changes at once as the style's page says |
-   | a little | four or eight bars, with one change |
+   | a little | four bars, with one change |
    | stays | no B section: only who plays changes, and the first tune and its return carry the song |
 
-   Deal the bars as well: they start on a section's first bar, at least eight bars after the intro, and leave a section to come home in; not always past the middle. Then one of each of the three lists in [write.md](briefs/write.md#the-b-section), so that neighbours differ.
+   Deal the bars as well: they start on a section's first bar, at least eight bars after the intro, and leave a section to come home in; not always past the middle. Then, from the three lists in [write.md](briefs/write.md#the-b-section), as many changes as its size takes, one player who keeps the time and one way back, so that neighbours differ.
 4. **A name's ground**: the names already taken, so that the writer gives another.
 
 A song about something, or on a carol, gets that in its task as well, and only tunes [known-tunes.md](known-tunes.md) lists may be used.
 
 ### 2. Write
 
-An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `lofi_desk check` finds no fault in.
+An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `DESK check` finds no fault in, and whose B section `DESK b-section` hears. Readers of the notes don't replace that measure: they kept B sections nobody would hear, since the whole band played on through them.
 
 ### 3. Read, and look at the tune
 
 Two agents, neither told of the other:
 
-- [read.md](briefs/read.md), with the song's sheet (`lofi_desk sheet FILE`) and nothing else;
+- [read.md](briefs/read.md), with the song's sheet (`DESK sheet FILE`) and nothing else;
 - [tune.md](briefs/tune.md), the one look for a tune in copyright. A song goes back only when it sings a phrase of a song in copyright, notes and rhythm both, that a listener would name (the owner's rule). A stricter one was tried: counting notes alone, more than half of our songs shared five in a row with some famous line, and what was mended for it got worse.
 
 Then the writer gets both reports with [repair.md](briefs/repair.md), once. A phrase changed for its tune is looked at once more by the same reader, and that is the end of it.
 
-### 4. Measure the B section
-
-`lofi_desk b-section FILE FIRST-LAST` says whether somebody working beside the song hears it leave. Where it says `not heard`, the writer changes who plays, not the tune: B sections that every reader of the notes had kept weren't heard, since the whole band played on through them. A song that stays skips this step.
-
-### 5. Vote
+### 4. Vote
 
 Three agents with [vote.md](briefs/vote.md), each with the same sheets: the batch's songs among three from `src/songs/STYLE/` that they are most like, the same lead at the nearest tempo first, numbered in an order you draw. Nothing says which are new.
 
 A song goes in with three keeps, none calling it the same as another. Of two new songs called one, one goes. A song voted out isn't mended and put again. Stop and say so if fewer than four of six go in: what is wrong then is the task or the brief.
 
-### 6. Hold the comments to the notes
+### 5. Hold the comments to the notes
 
-[comments.md](briefs/comments.md), a fresh agent for up to six songs. In our first 47 songs dozens had gone untrue when a note was mended after them.
+[comments.md](briefs/comments.md), a fresh agent for up to six songs. In our first 47 songs dozens had gone untrue when a note was mended after them. You change what it reports, comments alone, and run `DESK check` again.
 
-### 7. Add
+### 6. Add
 
 The file goes to `src/songs/STYLE/`, named by the song's name in lower case with hyphens, and that name into the list. Drop the draft's `// plays` lines, the writer's task. `just test` reads every file. The pull request's body gives, for each song, its votes, what any voter called it the same as, and what the look at its tune answered.
+
+A new song changes what the engine plays, so the pull request also waits for the judge's verdict (`AGENTS.md`, "Changing the sound"), which only the owner's Mac gives.
 
 Songs go in a pull request with nothing else in it. One that needs a new voice or another level waits for that change's own.
 
@@ -82,5 +82,4 @@ Songs go in a pull request with nothing else in it. One that needs a new voice o
 A session with only this repo makes a song from end to end. What it can't do, and says so:
 
 - hear a song beside the playlists, or run the judge: the recordings are copyrighted and stay there;
-- measure a library beside its playlist, trait by trait. The rows in `styles/` are what was read off the tracks, numbers alone;
-- hold a tune against `~/Developer/lofi-listen/library/tunes/openings.txt`, 591 famous first phrases. They are in copyright, so they aren't here. The list only told the reader where to look first, and the reader's own memory is the check in both places.
+- measure a library beside its playlist, trait by trait. [rows.md](styles/rows.md) is what was read off the tracks, numbers alone.

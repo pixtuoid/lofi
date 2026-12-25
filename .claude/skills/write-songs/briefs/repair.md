@@ -2,7 +2,7 @@ Two readers who had never seen your song, and weren't told whose it was, looked 
 
 This is your one repair. A reader may be wrong: take what you agree would bother an ear, leave what you mean, and don't lose the moment the reader wants kept. Where the report on the tune says yes, that isn't taste: write another phrase in that place, not the same one bent, and keep the band.
 
-Mend the cause, not only the note named. A mend can trade a clash for sameness, one new bar copied to six places: look at how many bars share one rhythm and how many phrases close alike, before and after. Then run `lofi_desk check` until there are no faults, and read the bars you changed with those round them. Change a copy, and put it in the song's place whole: others read that file while you work.
+Mend the cause, not only the note named. A mend can trade a clash for sameness, one new bar copied to six places: look at how many bars share one rhythm and how many phrases close alike, before and after. Then run `DESK check FILE` until there are no faults and, if you touched its B section, `DESK b-section FILE FIRST-LAST` until it is heard, and read the bars you changed with those round them. Change a copy, and put it in the song's place whole: others read that file while you work.
 
 Read the comments that speak of the bars you changed too, the song's opening lines among them, and rewrite each that isn't true any more.
 

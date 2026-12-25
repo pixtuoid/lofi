@@ -1,6 +1,6 @@
 # Tunes a song may sing
 
-A song sings a tune somebody would name only where its task names one of these. Each was printed before 1900, by its page on English Wikipedia (all read 2026-12-25), and works published before 1931 are in the public domain in the United States ([copyright.gov](https://www.copyright.gov/what-is-copyright/)). That it is free elsewhere is opinion, not legal advice. **The tune alone is taken**: chords, band and arrangement are ours, never a recording's or a later book's.
+A song sings one of these on purpose, where its task names it. Each was printed before 1900, by its page on English Wikipedia (all read 2026-12-25). [copyright.gov](https://www.copyright.gov/what-is-copyright/) says that works published in the United States before 1931 are in the public domain there; that those first printed elsewhere are, there or anywhere else, is opinion, not legal advice. **The tune alone is taken**: chords, band and arrangement are ours, never a recording's or a later book's.
 
 | tune | first printed |
 |---|---|
@@ -17,14 +17,10 @@ A song sings a tune somebody would name only where its task names one of these. 
 | [O Come, All Ye Faithful](https://en.wikipedia.org/wiki/O_Come,_All_Ye_Faithful) | 1751, Wade's "Cantus Diversi" |
 | [O Little Town of Bethlehem](https://en.wikipedia.org/wiki/O_Little_Town_of_Bethlehem) | by 1882, Redner's "St. Louis"; the English tune, "Forest Green", is Vaughan Williams's of 1906 and isn't listed |
 
-"Silent Night" (1833), "The First Noel" (1823), "Away in a Manger" (1887) and "O Tannenbaum" (1820) are as old and are in three. A bar in a song's file is in four, so they wait for one that isn't.
-
-**Not free, though they sound old**: "We Wish You a Merry Christmas" is known by Warrell's arrangement of 1935, and "Carol of the Bells" by Wilhousky's of 1936.
-
-To add a tune: its page, the year and place of its first printing, and what a later arranger added.
+To add a tune: its page, the year and place of its first printing, and what a later arranger added. It is in four, as every bar of a song's file is.
 
 ## How a task names one
 
 > The song sings "Deck the Halls": its first two lines are the main figure, in the song's own rhythm where that helps it. Whoever knows it recognises it at once, and hears it in this room for the first time.
 
-The look at the tune ([briefs/tune.md](briefs/tune.md)) is told: `It is meant to sing "Deck the Halls". Any other song is a yes, and so is a part of a later arrangement of this one.` The song's opening lines say which tune it is, and the pull request where that was looked up.
+The look at the tune ([briefs/tune.md](briefs/tune.md)) is told: `It is meant to sing "Deck the Halls". Any other song in copyright is a yes, and so is a part of a later arrangement of this one.` The song's opening lines say which tune it is, and the pull request where that was looked up.

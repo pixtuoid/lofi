@@ -41,12 +41,8 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
         }
         Ask::Sheet { file, bars } => {
             let song = args.song(file)?;
-            let last = song.bars();
-            let bars = bars.clone().unwrap_or(1..=last);
-            ensure!(
-                *bars.start() >= 1 && *bars.end() <= last,
-                "the song has bars 1 to {last}"
-            );
+            let bars = bars.clone().unwrap_or(1..=song.bars());
+            within(&song, &bars)?;
             write!(out, "{}", song.sheet(bars))?;
         }
         Ask::List { file } => write!(out, "{}", lines("", &args.song(file)?.listing()))?,
@@ -129,6 +125,16 @@ fn bars(says: &str) -> anyhow::Result<RangeInclusive<usize>> {
     let (first, last) = (first.parse()?, last.parse()?);
     ensure!(first <= last, "no bars from {first} to {last}");
     Ok(first..=last)
+}
+
+/// Refuses `bars` that `song` hasn't.
+fn within(song: &WrittenSong, bars: &RangeInclusive<usize>) -> anyhow::Result<()> {
+    let last = song.bars();
+    ensure!(
+        *bars.start() >= 1 && *bars.end() <= last,
+        "the song has bars 1 to {last}"
+    );
+    Ok(())
 }
 
 fn text(file: &Path) -> anyhow::Result<String> {

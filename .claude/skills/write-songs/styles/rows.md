@@ -16,7 +16,7 @@ A row is one track of the style's playlist, one we have written no song to, as a
 | column | says |
 |---|---|
 | top at | how far through the tune its highest note comes, the middle one where it is struck more than once |
-| high | the note over which the highest tenth of its notes lie; its very highest lies up to a fourth over that |
+| high | the note over which the highest tenth of its notes lie; its very highest lies up to a fourth over that, as far as the style's lead goes |
 | same | of its moves from one note to the next inside a phrase, those that strike the same note again |
 | quick | of the notes struck again, those that come within an eighth of the first; the others wait a beat or more |
 | falls | where it moves on from a note struck again, how often it goes down |
