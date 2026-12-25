@@ -524,36 +524,30 @@ mod tests {
     /// A part turned up or down turns its style's rooms with it, which the judge
     /// can't hear: its takes are all turned to one loudness.
     #[test]
-    fn songs_play_every_room_near_its_loudness() {
-        // spread over the library, and few, since each is played whole
+    fn every_style_plays_every_room_near_one_loudness() {
+        // few, since each is played whole, and spread over the library, whose
+        // median their mean stands for
         const SONGS: usize = 4;
-        // the "±1.0 LU" a programme may stand off its target (EBU R 128 h,
-        // <https://tech.ebu.ch/docs/r/r128.pdf>), once for a style's level and
-        // once for a song off its style's median (opinion)
-        const MOST_OFF_LU: f64 = 2.0;
-        let mut off = Vec::new();
+        // "a tolerance of ±1.0 LU is permitted" where a programme can't be set
+        // exactly (EBU R 128 h, <https://tech.ebu.ch/docs/r/r128.pdf>)
+        const MOST_OFF_LU: f64 = 1.0;
         for (style, daylight) in STYLES {
-            let style_controls = Controls::default().with_daylight(daylight);
             for intensity in TIER_INTENSITIES {
-                let room = style_controls.with_intensity(intensity);
+                let room = Controls::default()
+                    .with_daylight(daylight)
+                    .with_intensity(intensity);
                 let runs = library(room);
-                let songs: [usize; SONGS] = std::array::from_fn(|i| i * runs.len() / SONGS);
-                let played = songs.map(|song| runs[song].clone());
-                let read = read_each(&played, |run| song_lufs(run, room));
-                off.extend(
-                    (songs.into_iter().zip(read))
-                        .filter(|(_, lufs)| (lufs - ROOM_LUFS).abs() > MOST_OFF_LU)
-                        .map(|(song, lufs)| {
-                            format!("{style}'s song {song} at intensity {intensity}: {lufs:.2}")
-                        }),
+                let songs: [Run; SONGS] =
+                    std::array::from_fn(|i| runs[i * runs.len() / SONGS].clone());
+                let lufs = read_each(&songs, |run| song_lufs(run, room));
+                let mean = lufs.iter().sum::<f64>() / SONGS as f64;
+                assert!(
+                    (mean - ROOM_LUFS).abs() <= MOST_OFF_LU,
+                    "{style} plays {mean:.2} LUFS at intensity {intensity}, for {ROOM_LUFS} ({lufs:.2?}): \
+                     `lofi_measure --pins` prints the `level_db` that puts it there"
                 );
             }
         }
-        assert!(
-            off.is_empty(),
-            "songs over {MOST_OFF_LU} LU from {ROOM_LUFS} LUFS: {off:#?}; \
-             `lofi_measure --pins` prints the `level_db` that puts their style there"
-        );
     }
 
     #[test]
