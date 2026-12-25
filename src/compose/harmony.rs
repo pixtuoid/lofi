@@ -60,28 +60,28 @@ pub(super) struct Quality {
     /// In semitones over the root, lowest first: the root, the third or the
     /// fourth in its place, the fifth and any sixth or seventh, then, past the
     /// octave, the ninth and the thirteenth it adds.
-    notes: &'static [u8],
+    intervals: &'static [u8],
 }
 
 static MAJOR: Quality = Quality {
     suffix: "",
-    notes: &[0, 4, 7],
+    intervals: &[0, 4, 7],
 };
 static MINOR: Quality = Quality {
     suffix: "m",
-    notes: &[0, 3, 7],
+    intervals: &[0, 3, 7],
 };
 static MAJ7: Quality = Quality {
     suffix: "maj7",
-    notes: &[0, 4, 7, 11],
+    intervals: &[0, 4, 7, 11],
 };
 static MIN7: Quality = Quality {
     suffix: "m7",
-    notes: &[0, 3, 7, 10],
+    intervals: &[0, 3, 7, 10],
 };
 static DOMINANT: Quality = Quality {
     suffix: "7",
-    notes: &[0, 4, 7, 10],
+    intervals: &[0, 4, 7, 10],
 };
 
 /// Every quality a chord is written with: those the loops draw, then those a
@@ -93,19 +93,19 @@ static QUALITIES: [&Quality; 17] = [
     &MAJ7,
     &MIN7,
     &DOMINANT,
-    &Quality { suffix: "mmaj7", notes: &[0, 3, 7, 11] },
-    &Quality { suffix: "6",     notes: &[0, 4, 7, 9] },
-    &Quality { suffix: "m6",    notes: &[0, 3, 7, 9] },
-    &Quality { suffix: "6/9",   notes: &[0, 4, 7, 9, 14] },
-    &Quality { suffix: "maj9",  notes: &[0, 4, 7, 11, 14] },
-    &Quality { suffix: "m9",    notes: &[0, 3, 7, 10, 14] },
-    &Quality { suffix: "9",     notes: &[0, 4, 7, 10, 14] },
+    &Quality { suffix: "mmaj7", intervals: &[0, 3, 7, 11] },
+    &Quality { suffix: "6",     intervals: &[0, 4, 7, 9] },
+    &Quality { suffix: "m6",    intervals: &[0, 3, 7, 9] },
+    &Quality { suffix: "6/9",   intervals: &[0, 4, 7, 9, 14] },
+    &Quality { suffix: "maj9",  intervals: &[0, 4, 7, 11, 14] },
+    &Quality { suffix: "m9",    intervals: &[0, 3, 7, 10, 14] },
+    &Quality { suffix: "9",     intervals: &[0, 4, 7, 10, 14] },
     // without the 11th a 13 implies, which clashes with the third (the page above)
-    &Quality { suffix: "13",    notes: &[0, 4, 7, 10, 14, 21] },
-    &Quality { suffix: "7b9",   notes: &[0, 4, 7, 10, 13] },
-    &Quality { suffix: "9sus4", notes: &[0, 5, 7, 10, 14] },
-    &Quality { suffix: "m7b5",  notes: &[0, 3, 6, 10] },
-    &Quality { suffix: "dim7",  notes: &[0, 3, 6, 9] },
+    &Quality { suffix: "13",    intervals: &[0, 4, 7, 10, 14, 21] },
+    &Quality { suffix: "7b9",   intervals: &[0, 4, 7, 10, 13] },
+    &Quality { suffix: "9sus4", intervals: &[0, 5, 7, 10, 14] },
+    &Quality { suffix: "m7b5",  intervals: &[0, 3, 6, 10] },
+    &Quality { suffix: "dim7",  intervals: &[0, 3, 6, 9] },
 ];
 
 /// A chord as its symbol names it, by its root's pitch class and its quality.
@@ -127,7 +127,8 @@ impl Chord {
     /// (LOFI-BIBLE R8).
     pub(super) fn notes(&self) -> Vec<u8> {
         let root = in_octave_from(VOICING_FLOOR, self.root_pc);
-        self.quality.notes.iter().map(|over| root + over).collect()
+        let intervals = self.quality.intervals.iter();
+        intervals.map(|interval| root + interval).collect()
     }
 
     /// Its notes' pitch classes, in [`notes`](Self::notes)' order.
@@ -137,7 +138,7 @@ impl Chord {
 
     /// The pitch class that says major, minor or suspended.
     pub(super) fn third_or_fourth(&self) -> u8 {
-        (self.root_pc + self.quality.notes[1]) % OCTAVE
+        (self.root_pc + self.quality.intervals[1]) % OCTAVE
     }
 
     /// Whether `midi` is a note its symbol names.
@@ -148,8 +149,8 @@ impl Chord {
     /// Whether `midi` is a ninth or thirteenth its symbol adds.
     pub(super) fn adds(&self, midi: u8) -> bool {
         let over = self.over_root(midi);
-        let mut added = self.quality.notes.iter().filter(|&&note| note > OCTAVE);
-        added.any(|note| note % OCTAVE == over)
+        let mut added = (self.quality.intervals.iter()).filter(|&&interval| interval > OCTAVE);
+        added.any(|interval| interval % OCTAVE == over)
     }
 
     /// Whether `midi` stands a semitone over one of its notes, in any octave,
@@ -159,8 +160,8 @@ impl Chord {
     /// third and seventh.
     pub(super) fn rubs(&self, midi: u8) -> bool {
         let over = self.over_root(midi);
-        let mut within = self.quality.notes.iter().filter(|&&note| note < OCTAVE);
-        within.any(|note| (note + 1) % OCTAVE == over) && !self.adds(midi)
+        let mut within = (self.quality.intervals.iter()).filter(|&&interval| interval < OCTAVE);
+        within.any(|interval| (interval + 1) % OCTAVE == over) && !self.adds(midi)
     }
 
     fn over_root(&self, midi: u8) -> u8 {
@@ -525,10 +526,10 @@ mod tests {
         assert_eq!(Chord::named(0, "dim"), None);
     }
 
-    /// A quality names each of its notes once, from its root up:
-    /// [`Chord::third_or_fourth`] takes its second.
+    /// A quality's intervals climb from the root, each to a note of its own:
+    /// [`Chord::third_or_fourth`] takes the second.
     #[test]
-    fn a_qualitys_notes_climb_from_its_root() {
+    fn a_qualitys_intervals_climb_from_its_root() {
         for quality in QUALITIES {
             let chord = Chord {
                 root_pc: 0,
