@@ -1,8 +1,10 @@
 //! The note and hit voices.
 
+mod clap;
 mod curve;
 mod nylon;
 mod plucked;
+mod shaker;
 
 use super::{NoteVoice, env_ar, midi_freq, samples_at};
 use crate::compose::{DrumKind, Instrument, Kit};
@@ -117,6 +119,14 @@ struct Noise {
     decay: f32,
 }
 
+/// `n` samples of steady white noise from `rng` through [`soft_bandpass_at`] of
+/// `order` over `band`.
+fn noise_in(band: (f32, f32), order: u8, n: usize, rng: &mut NoiseStream, sr: u32) -> Vec<f32> {
+    let white = white_noise_gain(sr);
+    let raw: Vec<f32> = (0..n).map(|_| rng.norm() * white).collect();
+    soft_bandpass_at(&raw, band.0, band.1, order, sr)
+}
+
 /// How long a hit's end fades for, on a raised cosine: an open hat is cut
 /// while it still sounds, as a foot closes it, and the fade ends it without
 /// a click.
@@ -128,8 +138,6 @@ impl Drum {
     /// own.
     fn hit(&self, rng: &mut NoiseStream, fall: f32, band: f32, sr: u32) -> Vec<f32> {
         let n = samples_at(self.len_s * fall, sr);
-        let white = white_noise_gain(sr);
-        let raw: Vec<f32> = (0..n).map(|_| rng.norm() * white).collect();
         let Noise {
             lo_hz,
             hi_hz,
@@ -137,7 +145,7 @@ impl Drum {
             level,
             decay,
         } = self.noise;
-        let noise = soft_bandpass_at(&raw, lo_hz * band, hi_hz * band, order, sr);
+        let noise = noise_in((lo_hz * band, hi_hz * band), order, n, rng, sr);
         let tau = std::f32::consts::TAU;
         let attack_rate = self.attack_s.recip();
         let partials: Vec<Partial> = (self.body.iter())
@@ -998,6 +1006,19 @@ pub(super) fn chord(tone: ChordTone, notes: &[u8], dur_s: f32, sr: u32) -> Vec<f
     sig
 }
 
+/// How long a hit of `kind` sounds before the time it is struck for.
+pub(super) fn drum_lead_in_s(kind: DrumKind) -> f32 {
+    match kind {
+        DrumKind::Clap => clap::LEAD_IN_S,
+        DrumKind::Kick | DrumKind::Snare | DrumKind::Hat | DrumKind::OpenHat | DrumKind::Shaker => {
+            0.0
+        }
+    }
+}
+
+/// The longest [`drum_lead_in_s`] gives.
+pub(crate) const LONGEST_DRUM_LEAD_IN_S: f32 = clap::LEAD_IN_S;
+
 /// Every hit's NOISE is fresh each call, drawn from `rng`; `kit` is the
 /// song's.
 pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, kit: &Kit, sr: u32) -> Vec<f32> {
@@ -1006,6 +1027,8 @@ pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, kit: &Kit, sr: u32
         DrumKind::Snare => SNARE.hit(rng, kit.snare_fall, kit.snare_band, sr),
         DrumKind::Hat => HAT.hit(rng, kit.hat_fall, kit.hat_band, sr),
         DrumKind::OpenHat => OPEN_HAT.hit(rng, kit.hat_fall, kit.hat_band, sr),
+        DrumKind::Shaker => shaker::hit(rng, sr),
+        DrumKind::Clap => clap::hit(rng, sr),
     }
 }
 
@@ -1151,12 +1174,12 @@ mod tests {
     /// How near a noise burst's energy, over the many [`burst_db`] draws, sits
     /// to its set one: over what its filter's edges and its draws move it
     /// (opinion).
-    const BURST_NEAR_DB: f64 = 2.0;
+    pub(super) const BURST_NEAR_DB: f64 = 2.0;
 
     /// The energy noise bursts hold in their first `span_s` and in their
     /// second, in dB, the mean of enough of them that their draws stray
     /// little.
-    fn burst_db(span_s: f32, mut burst: impl FnMut(usize) -> Vec<f32>) -> [f64; 2] {
+    pub(super) fn burst_db(span_s: f32, mut burst: impl FnMut(usize) -> Vec<f32>) -> [f64; 2] {
         const BURSTS: usize = 200;
         let span = samples_at(span_s, SAMPLE_RATE);
         let mut energy = [0.0f64; 2];
@@ -1170,7 +1193,12 @@ mod tests {
 
     /// What [`burst_db`] reads of unit white noise in the band `(lo, hi)` that
     /// starts at `level` and falls at `rate`.
-    fn want_burst_db(level: f32, rate: f32, (lo, hi): (f32, f32), span_s: f32) -> [f64; 2] {
+    pub(super) fn want_burst_db(
+        level: f32,
+        rate: f32,
+        (lo, hi): (f32, f32),
+        span_s: f32,
+    ) -> [f64; 2] {
         let span = samples_at(span_s, SAMPLE_RATE);
         let share = f64::from(2.0 * (hi - lo)) / f64::from(SAMPLE_RATE);
         [0, span].map(|from| {
@@ -2187,17 +2215,39 @@ mod tests {
         );
     }
 
-    /// A hat strikes fresh noise each hit, as a kick and a snare do: a hat
-    /// the same every hit reads as a machine (opinion).
+    /// A drum strikes fresh noise each hit: one the same every hit reads as a
+    /// machine (opinion).
     #[test]
-    fn a_hat_strikes_fresh_noise_each_hit() {
+    fn a_drum_strikes_fresh_noise_each_hit() {
         let mut rng = NoiseStream::new(0);
-        for kind in [DrumKind::Hat, DrumKind::OpenHat] {
+        for kind in DrumKind::ALL {
             let first = drum_hit(&mut rng, kind, &Kit::UNIT, SAMPLE_RATE);
             assert_ne!(
                 first,
                 drum_hit(&mut rng, kind, &Kit::UNIT, SAMPLE_RATE),
                 "{kind:?}"
+            );
+        }
+    }
+
+    /// How many hits a level is read over, since one's strays by its draws.
+    pub(super) const STRUCK: usize = 64;
+
+    /// Every hit is as loud at a rate above the ratified one as at the ratified
+    /// one: noise set by the sample rather than by the second would be quieter
+    /// in its band there.
+    #[test]
+    fn a_hit_at_96_khz_is_as_loud_as_at_the_ratified_rate() {
+        const RATE: u32 = 96_000;
+        for kind in DrumKind::ALL {
+            let [ratified, at] = [SAMPLE_RATE, RATE].map(|sr| {
+                let mut noise = NoiseStream::new(1);
+                let struck = (0..STRUCK).flat_map(|_| drum_hit(&mut noise, kind, &Kit::UNIT, sr));
+                mean_square_db(&struck.collect::<Vec<f32>>())
+            });
+            assert!(
+                (at - ratified).abs() < AUDIBLE_STEP_DB,
+                "{kind:?}: {at:.2} vs {ratified:.2} dB"
             );
         }
     }
@@ -2344,7 +2394,7 @@ mod tests {
 
     /// The power of `window` that sounds in `[lo_hz, hi_hz)`, in dB of all
     /// of it.
-    fn band_db(window: &[f32], (lo_hz, hi_hz): (f32, f32)) -> f32 {
+    pub(super) fn band_db(window: &[f32], (lo_hz, hi_hz): (f32, f32)) -> f32 {
         10.0 * crate::dsp::band_energy_share(window, lo_hz, hi_hz).log10()
     }
 

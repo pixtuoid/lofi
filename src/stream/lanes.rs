@@ -1175,6 +1175,42 @@ mod tests {
         );
     }
 
+    /// A clap is as loud as the snare it stands in for and a shaker as a closed
+    /// hat, so that a gain says one loudness whichever is struck at it.
+    #[test]
+    fn a_clap_is_as_loud_as_a_snare_and_a_shaker_as_a_hat() {
+        use crate::audition::mono_lufs;
+        use crate::synth::AUDIBLE_STEP_DB;
+        // enough that a hit's draws average out, each past the last one's end
+        const HITS: usize = 32;
+        const APART_S: f32 = 0.5;
+        let lufs = |kind| {
+            let song = test_score(&HIPHOP);
+            let gain = HIPHOP.playing.drums.snare_gain;
+            let drums = (0..HITS).map(|i| Hit {
+                at: i as f32 * APART_S,
+                kind,
+                gain,
+            });
+            let score = Score {
+                drums: drums.collect(),
+                kit: Kit::UNIT,
+                ..song
+            };
+            let frames = samples_at(HITS as f32 * APART_S, SAMPLE_RATE);
+            mono_lufs(&lane_alone(&score, Lane::Drums, frames))
+        };
+        let over = [
+            (DrumKind::Clap, DrumKind::Snare),
+            (DrumKind::Shaker, DrumKind::Hat),
+        ]
+        .map(|(kind, like)| (kind, lufs(kind) - lufs(like)));
+        assert!(
+            over.iter().all(|(_, db)| db.abs() < AUDIBLE_STEP_DB),
+            "dB over the one it stands in for: {over:.1?}"
+        );
+    }
+
     /// A style strikes its lead's line at one velocity on every instrument that
     /// can play it (its [`LeadStyle`](crate::compose::LeadStyle)), so each has to
     /// sound it as loud, or how far a song's lead stands from its band turns on

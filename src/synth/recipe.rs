@@ -1,7 +1,7 @@
 //! What each lane plays, and the recipe `stream`'s chain for it reads.
 
-use super::voices::{ChordTone, bass_note, chord, drum_hit};
-use super::{NoteVoice, onset};
+use super::voices::{ChordTone, bass_note, chord, drum_hit, drum_lead_in_s};
+use super::{NoteVoice, onset, samples_at};
 use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score};
 use crate::dsp::NoiseStream;
 
@@ -138,18 +138,22 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
 }
 
 impl Part<'_> {
-    /// Each note's first sample in the song at `sr`, in event order.
+    /// Each note's first sample in the song at `sr`, in event order: a hit's
+    /// is its lead-in ahead of its time.
     pub(crate) fn onsets(&self, sr: u32) -> Vec<usize> {
         match *self {
             Part::Chords { chords, .. } => chords.iter().map(|c| onset(c.at, sr)).collect(),
             Part::Notes { events, .. } => events.iter().map(|n| onset(n.at, sr)).collect(),
-            Part::Hits { hits, .. } => hits.iter().map(|h| onset(h.at, sr)).collect(),
+            Part::Hits { hits, .. } => (hits.iter())
+                .map(|h| onset(h.at, sr).saturating_sub(lead_in(h, sr)))
+                .collect(),
             Part::Crackle { .. } => Vec::new(),
         }
     }
 
     /// Note `i` of [`onsets`](Self::onsets) at `sr`, and the gain it mixes in
-    /// at; a hit draws its noise from `rng`.
+    /// at; a hit draws its noise from `rng`, and one too near the song's start
+    /// for its lead-in loses what would sound before it.
     pub(crate) fn note(&self, i: usize, rng: &mut NoiseStream, sr: u32) -> (Vec<f32>, f32) {
         match *self {
             Part::Chords { chords, sound } => {
@@ -161,18 +165,91 @@ impl Part<'_> {
                 (voice(n.midi, n.dur, n.vel, sr), 1.0)
             }
             Part::Hits { hits, kit, .. } => {
-                let h = hits[i];
-                (drum_hit(rng, h.kind, &kit, sr), h.gain)
+                let h = &hits[i];
+                let cut = lead_in(h, sr).saturating_sub(onset(h.at, sr));
+                (drum_hit(rng, h.kind, &kit, sr).split_off(cut), h.gain)
             }
             Part::Crackle { .. } => (Vec::new(), 1.0),
         }
     }
 }
 
+/// How many samples ahead of its time `hit` sounds from, at `sr`.
+fn lead_in(hit: &Hit, sr: u32) -> usize {
+    samples_at(drum_lead_in_s(hit.kind), sr)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compose::DrumKind;
     use crate::compose::song::tests::test_score;
+
+    /// A clap's time is its last hand's, the one a listener hears the beat on:
+    /// the hands before it sound ahead of the beat, and none after.
+    #[test]
+    fn a_claps_last_hand_lands_on_its_time() {
+        use crate::dsp::SAMPLE_RATE;
+        // enough that the noise's own swings average out
+        const CLAPS: usize = 64;
+        const APART_S: f32 = 0.5;
+        const SPAN_S: f32 = 0.002;
+        let times: Vec<f32> = (1..=CLAPS).map(|i| i as f32 * APART_S).collect();
+        let claps = |&at| Hit {
+            at,
+            kind: DrumKind::Clap,
+            gain: 1.0,
+        };
+        let score = Score {
+            drums: times.iter().map(claps).collect(),
+            ..test_score(&crate::style::HIPHOP)
+        };
+        let part = part(&score, Lane::Drums, Chair::First);
+        let mut lane = vec![0.0; samples_at((CLAPS + 1) as f32 * APART_S, SAMPLE_RATE)];
+        let mut noise = NoiseStream::new(0);
+        for (i, from) in part.onsets(SAMPLE_RATE).into_iter().enumerate() {
+            let (clap, _) = part.note(i, &mut noise, SAMPLE_RATE);
+            for (out, x) in lane[from..].iter_mut().zip(clap) {
+                *out += x;
+            }
+        }
+        let power = |past_s: f32| {
+            let span = samples_at(SPAN_S, SAMPLE_RATE);
+            let from = |at: &f32| samples_at(at + past_s, SAMPLE_RATE);
+            let heard = times.iter().flat_map(|at| &lane[from(at)..from(at) + span]);
+            heard.map(|x| x * x).sum::<f32>()
+        };
+        let lead_in = drum_lead_in_s(DrumKind::Clap);
+        let [first, before, on, late] = [-lead_in, -SPAN_S, 0.0, lead_in].map(power);
+        assert!(first > 4.0 * before, "none ahead: {first} then {before}");
+        assert!(on > 4.0 * before, "none on the beat: {before} then {on}");
+        assert!(late < on / 2.0, "one past the beat: {on} then {late}");
+    }
+
+    /// Nothing of a song sounds before its start, and a clap there still lands
+    /// its last hand there.
+    #[test]
+    fn a_clap_on_a_songs_first_beat_loses_the_hands_before_it() {
+        use crate::dsp::SAMPLE_RATE;
+        let clap = |at| Hit {
+            at,
+            kind: DrumKind::Clap,
+            gain: 1.0,
+        };
+        let score = Score {
+            drums: vec![clap(0.0), clap(1.0)],
+            ..test_score(&crate::style::HIPHOP)
+        };
+        let part = part(&score, Lane::Drums, Chair::First);
+        let [first, second] = part.onsets(SAMPLE_RATE)[..] else {
+            panic!("a clap was lost");
+        };
+        let [on_the_first, whole] =
+            [0, 1].map(|i| part.note(i, &mut NoiseStream::new(0), SAMPLE_RATE).0);
+        let beat = samples_at(1.0, SAMPLE_RATE);
+        assert_eq!(first, 0);
+        assert_eq!(on_the_first, whole[beat - second..]);
+    }
 
     /// The lead plays each note on its song's instrument, whichever of its
     /// style's that is and whichever chair the bar is in; the comp, in each
@@ -259,7 +336,8 @@ mod tests {
         }
     }
 
-    /// Each hit plays on its song's kit, not the voices' own.
+    /// Each hit plays on its song's kit, not the voices' own; a shaker and a
+    /// clap are no piece of a kit.
     #[test]
     fn a_hit_plays_its_songs_kit() {
         use crate::dsp::SAMPLE_RATE;
@@ -274,10 +352,8 @@ mod tests {
             let hit = |kit| drum_hit(&mut NoiseStream::new(5), h.kind, kit, SAMPLE_RATE);
             let (played, _) = drums.note(i, &mut NoiseStream::new(5), SAMPLE_RATE);
             assert!(played == hit(&score.kit), "hit {i} left its song's kit");
-            assert!(
-                played != hit(&Kit::UNIT),
-                "hit {i} plays the voices' own kit"
-            );
+            let of_a_kit = !matches!(h.kind, DrumKind::Shaker | DrumKind::Clap);
+            assert_eq!(played != hit(&Kit::UNIT), of_a_kit, "hit {i}: {:?}", h.kind);
         }
     }
 }

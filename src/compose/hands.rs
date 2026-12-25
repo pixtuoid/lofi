@@ -105,6 +105,8 @@ pub(super) enum Hand {
     Hat = 7,
     /// The level a bar's drums share.
     Drummer = 8,
+    Shaker = 9,
+    Clap = 10,
 }
 
 impl Hand {
@@ -114,6 +116,8 @@ impl Hand {
             DrumKind::Kick => Self::Kick,
             DrumKind::Snare => Self::Snare,
             DrumKind::Hat | DrumKind::OpenHat => Self::Hat,
+            DrumKind::Shaker => Self::Shaker,
+            DrumKind::Clap => Self::Clap,
         }
     }
 
@@ -565,6 +569,8 @@ mod tests {
             assert_eq!(kinds(DrumKind::OpenHat), 1);
             assert_eq!(kinds(DrumKind::Snare), 8 * 2);
             assert_eq!(kinds(DrumKind::Kick), 4 * (2 + 3));
+            assert_eq!(kinds(DrumKind::Shaker), 4);
+            assert_eq!(kinds(DrumKind::Clap), 2);
             assert_eq!(score.drums.len(), song.hits.len());
             for (written, hit) in song.hits.iter().zip(&score.drums) {
                 assert_eq!(hit.kind, written.drum);
@@ -586,9 +592,14 @@ mod tests {
         // how far accents alone set two hits apart, and two read over two others
         let accent = HIT_ACCENT.hi() / HIT_ACCENT.base + ROUNDING;
         let accents = accent * accent;
+        let song = SONG.replace(
+            "shaker 5: 2 6 10 14\nclap 6: 4 12\n",
+            "shaker 3: 2 6 10 14\nshaker 4-10 = 3\nclap 3: 4 12\nclap 4-10 = 3\n",
+        );
+        let song = read(&song);
         let mut wobbling = 0;
         for seed in SEEDS {
-            let (song, score, _) = played(seed);
+            let score = song.strike(seed);
             let struck = |bar: usize| {
                 (song.hits.iter().zip(&score.drums))
                     .filter(move |(written, _)| written.step / SIXTEENTHS_PER_BAR == bar)
@@ -609,7 +620,7 @@ mod tests {
                     .fold((f32::MAX, 0.0f32), |(lo, hi), over| {
                         (lo.min(over), hi.max(over))
                     });
-                assert_eq!(hands.len(), 3, "bars {} and {}", bar + 1, bar + 3);
+                assert_eq!(hands.len(), 5, "bars {} and {}", bar + 1, bar + 3);
                 assert!(
                     hi <= lo * accents,
                     "seed {seed}: bar {} plays from {lo} to {hi} over bar {}",
@@ -653,6 +664,25 @@ mod tests {
         }
     }
 
+    /// Each piece of the drums is struck by a hand of its own: two on one hand
+    /// would draw one time and one accent.
+    #[test]
+    fn drums_written_on_one_sixteenth_land_apart() {
+        let text = SONG
+            .replace("shaker 5: 2 6 10 14", "shaker 5: 4")
+            .replace("clap 6: 4 12", "clap 5: 4");
+        let score = read(&text).strike(0);
+        let sixteenth = score.beat_s() * SIXTEENTH_BEATS;
+        let on = (4 * SIXTEENTHS_PER_BAR + 4) as f32 * sixteenth;
+        let mut landed: Vec<(f32, DrumKind)> = (score.drums.iter())
+            .filter(|hit| (hit.at - on).abs() < sixteenth / 2.0)
+            .map(|hit| (hit.at, hit.kind))
+            .collect();
+        landed.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(landed.len(), 4, "{landed:?}");
+        assert!(landed.windows(2).all(|w| w[0].0 < w[1].0), "{landed:?}");
+    }
+
     #[test]
     fn mending_a_stroke_redraws_no_other() {
         let mended = [
@@ -686,5 +716,5 @@ mod tests {
         assert_golden(words(&read(SONG).strike(0)), STRUCK_GOLDEN);
     }
 
-    const STRUCK_GOLDEN: u64 = 0x162e_2cf5_b72e_b0a7;
+    const STRUCK_GOLDEN: u64 = 0x3901_3f4d_01e2_f3af;
 }

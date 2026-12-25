@@ -15,7 +15,7 @@ use super::song::{
     Ends, HUNDREDTHS, Hold, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong,
     WrittenStroke, bar_of, marks, note_name, pitch_name, symbol, to_a_tenth,
 };
-use super::{LeadStyle, OCTAVE, SIXTEENTHS_PER_BAR, Spread, Swing};
+use super::{DrumKind, LeadStyle, OCTAVE, SIXTEENTHS_PER_BAR, Spread, Swing};
 
 /// The notes a comp is written between: E2, a guitar's lowest string
 /// (<https://en.wikipedia.org/wiki/Guitar_tunings>), and A#4 (opinion, the song
@@ -34,9 +34,7 @@ fn register(part: WrittenPart, lead: &LeadStyle) -> Option<RangeInclusive<u8>> {
         WrittenPart::Bass => BASS_LOW..=BASS_HIGH,
         // to the major 7th over the highest root
         WrittenPart::Pad => VOICING_FLOOR..=VOICING_FLOOR + (OCTAVE - 1) + MAJOR_SEVENTH,
-        WrittenPart::Kick | WrittenPart::Snare | WrittenPart::Hat | WrittenPart::Open => {
-            return None;
-        }
+        WrittenPart::Drum(_) => return None,
     })
 }
 
@@ -350,9 +348,9 @@ impl WrittenSong {
             (WrittenPart::Bass.name(), leans_of(&self.bass)),
         ];
         let mut hands = BTreeMap::<Hand, (Vec<&str>, Vec<i8>)>::new();
-        for (part, drum) in WrittenPart::drums() {
+        for drum in DrumKind::ALL {
             let (names, _) = hands.entry(Hand::of(drum)).or_default();
-            names.push(part.name());
+            names.push(WrittenPart::Drum(drum).name());
         }
         for hit in &self.hits {
             let (_, leans) = hands.entry(Hand::of(hit.drum)).or_default();
@@ -473,9 +471,9 @@ impl WrittenSong {
             let (part, at) = (note.part.name(), at(note.steps.start));
             format!("{part} {at} {} {}", note.midi, note.steps.len())
         });
-        let hits = WrittenPart::drums().flat_map(|(part, drum)| {
-            let hits = self.hits.iter().filter(move |hit| hit.drum == drum);
-            hits.map(move |hit| format!("{} {}", part.name(), at(hit.step)))
+        let hits = DrumKind::ALL.into_iter().flat_map(|drum| {
+            let struck = self.hits.iter().filter(move |hit| hit.drum == drum);
+            struck.map(move |hit| format!("{} {}", WrittenPart::Drum(drum).name(), at(hit.step)))
         });
         chords.chain(notes).chain(hits).collect()
     }
@@ -493,7 +491,7 @@ impl WrittenSong {
     /// Every note but the drums', a part after another, each part's in the
     /// order struck.
     pub(super) fn heard(&self) -> Vec<Heard> {
-        (WrittenPart::ALL.into_iter())
+        (WrittenPart::NOTES.into_iter())
             .flat_map(|part| self.sounded(part))
             .collect()
     }
