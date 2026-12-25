@@ -1,5 +1,6 @@
 //! Gated loudness, as Annex 1 of
-//! [ITU-R BS.1770-6](https://www.itu.int/rec/R-REC-BS.1770/en) measures it.
+//! [ITU-R BS.1770-6](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-6-202612-I!!PDF-E.pdf)
+//! measures it.
 
 use std::f64::consts::PI;
 
