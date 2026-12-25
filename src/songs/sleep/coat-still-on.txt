@@ -23,7 +23,6 @@ pad 7: 0 Gm7 D3 G3 Bb3 F4
 pad 8 = 7
 pad 9-24 = 1
 // The pad goes out with the snare: the other tune sings where its upper notes lay.
-// The chords come to rest on E flat, which the loop goes round and never sits down on.
 pad 25: 0 Abmaj7
 pad 26: 0 Bb7
 pad 27: 0 Ebmaj7
@@ -41,7 +40,7 @@ pad 37-44 = 5
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-24 = 9
-// The beat isn't cut off, it thins out, and the comp's rocking has the time from there.
+// The beat thins out, so that it isn't cut off.
 hat 25: 0 4 8 12
 hat 26: 0 8
 hat 32: 8 12
@@ -63,8 +62,7 @@ kick 25: 0
 kick 33-39 = 9
 kick 40: 0 8
 
-// The figure: short, long, rest (F C Bb), a good night said at the door. It rests on Bb, which
-// every chord hears otherwise, and says it there once or a few times over.
+// The figure.
 lead 2: 10-:2 F5 | 12:6 C5
 lead 3: 2-:9 Bb4
 lead 6: 10-:2 F5 | 12:6 C5
@@ -81,12 +79,11 @@ lead 21: 2-:2 Eb5 | 4:5 Eb5 | 10-:3 C5 | 14:2 F5
 lead 22: 0+:5 F5 | 6-:3 C5 | 10:2 F5 | 12+:5 F5
 lead 23: 2+:3 G5 | 6:2 G5 | 8+:10 G5
 lead 24: 6:2 F5 | 8:8 C5
-// The other tune takes that C an octave down. It is the figure walked backwards, up a step and up a
-// fourth, and it sits where that one stands: long notes, on the beat, low, none of them struck twice.
+// The other tune.
 lead 25: 0:4 C4 | 4-:4 D4 | 8:11 G4
 lead 26: 4-:7 F4 | 12-:4 D4
 lead 27: 0:18 Eb4
-// The same a step higher, so that it ends on F, the good night's first note.
+// A step higher, so that it ends on F, the good night's first note.
 lead 29: 0-:4 D4 | 4:4 Eb4 | 8:11 Ab4
 lead 30: 4-:7 G4 | 12-:4 Eb4
 lead 31: 0:12 F4
@@ -127,11 +124,10 @@ comp 21: 0-:5 F3 | 1--:5 C4 | 4--:3 Ab3 | 7-:3 C4 | 10--:2 Ab3 | 12:3 Eb4 | 15--
 comp 22: 2-:4 Ab3 | 3--:4 C4 | 6--:2 Ab3 | 8:4 Eb4 | 11--:2 C4 | 14:2 F4
 comp 23: 0+:6 F3 Bb3 D4 F4 | 6--:3 G3 | 8-:4 D4 | 11--:4 Bb3
 comp 24: 0:4 F4 | 1--:4 D4 | 4-:3 Bb3 | 7--:3 D4 | 10--:3 G3 | 12-:3 D4 | 14--:2 Bb3
-// It rocks, low note and high note, in the eighths the hat has let go of: the chair, not the door.
 comp 25: 0:4 Eb3 | 2--:2 Ab3 | 4-:4 Eb3 | 6-:2 Ab3 | 8-:4 Eb3 | 10-:2 C4 | 12--:4 Ab3 | 14-:2 C4
 comp 26: 0:4 F3 | 2-:2 Bb3 | 4--:4 F3 | 6-:2 Bb3 | 8-:4 F3 | 10--:3 Ab3 | 14--:2 Ab3
 comp 27: 0:4 G3 | 2--:2 Bb3 | 4-:4 G3 | 6-:2 Bb3 | 8-:4 Eb3 | 10-:2 Bb3 | 12--:4 G3 | 14-:2 Bb3
-// The good night's own three notes, backwards and left hanging, so that the tune doesn't close here.
+// Left hanging, so that the tune doesn't close here.
 comp 28: 0-:4 Eb3 | 2-:2 Bb3 | 4-:4 G3 | 6:2 Bb3 | 8:2 C4 | 10:5 F4 | 12--:4 G3 | 14--:2 Bb3
 
 comp 29: 0:4 F3 | 2--:2 Ab3 | 4-:4 F3 | 6-:2 Ab3 | 8-:4 Eb3 | 10-:2 C4 | 12--:4 Ab3 | 14-:2 C4
@@ -142,8 +138,6 @@ comp 32: 0-:6 G3 | 2--:4 Bb3 | 6-:4 D4
 comp 33: 0:5 C3 Bb3 Eb4 | 3--:3 G3 | 7--:1 Bb3 | 8-:4 C4 | 12--:2 Bb3 | 14--:2 Eb4
 comp 34: 0-:4 C4 | 1--:5 G3 | 6:4 Eb4 | 11--:1 C4 | 12-:3 G3 | 15--:1 Bb3
 comp 35: 0-:5 Eb3 | 1--:4 C4 | 4:3 Eb4 | 8-:4 Eb3 | 10--:2 Ab3 | 12-:4 Eb3 | 14-:2 Ab3
-// The lead is still, and the comp has the other tune's first words, on the chord they were first
-// said on; the lead goes on from their last note, a step up.
 comp 36: 0:4 Eb3 C4 | 2--:2 Ab3 | 4:4 D4 | 6--:2 Ab3 | 8+:8 G4 | 10--:2 Ab3 | 12--:4 Eb3 | 14--:2 Ab3
 
 comp 37: 0-:4 F3 | 2--:2 C4 | 4--:3 Ab3 | 7--:3 C4 | 10--:4 Ab3 | 14--:2 Eb4
@@ -172,7 +166,7 @@ bass 21: 0:7 F1 | 8-:7 C2
 bass 22: 0:9 F1 | 10-:3 F1 | 13:3 Ab1
 bass 23: 0+:14 G1
 bass 24: 0:7 G1 | 8-:8 G1
-// Long notes while the comp has the time.
+// Long notes, since the comp has the time.
 bass 25: 0:15 Ab1
 bass 26: 0:15 Bb1
 bass 27: 0:15 Eb2

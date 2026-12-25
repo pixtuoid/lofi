@@ -20,7 +20,7 @@ pad 4: 0 E7 E3 G#3 D4
 pad 5-14 = 1
 pad 15: 0 Dmaj7 F#3 A3 C#4
 pad 16-24 = 4
-// the loop is a ring too, so here the chords walk a step at a time, but for the last one, and never touch the home chord
+// the loop is a ring too, so here the chords walk
 pad 25: 0 Dmaj7 F#3 A3 C#4
 pad 26: 0 C#m7 E3 G#3 B3
 pad 27: 0 Bm7 D3 F#3 A3
@@ -55,13 +55,13 @@ snare 33-39 = 17
 snare 40: 4
 kick 9: 0
 kick 10-24 = 9
-// low and even, twice a bar: it keeps the time while the snare is away
+// it keeps the time while the snare is away
 kick 25: 0 8
 kick 26-32 = 25
 
 kick 33-40 = 17
 
-// the ring: each pair of notes starts where the last one ended
+// the ring
 lead 4: 8:6 D5 | 14-:3 E5
 lead 5: 2:5 E5 | 8-:7 C#5
 lead 6: 8-:7 C#5
@@ -75,10 +75,10 @@ lead 15: 2:5 B4 | 8-:3 F#4 | 12-:6 F#4
 lead 20: 8:6 D5 | 14-:3 E5
 lead 21: 2+:3 E5 | 6:3 E5 | 10-:5 C#5
 lead 22: 10:3 C#5 | 14-:3 B4
-// a climb begins and stays on its second step: the rest of it waits for the home
+// it stops on its second step: the rest of the climb waits for the home
 lead 23: 2:5 B4 | 8:3 B4 | 12+:3 D5
 lead 24: 0-:10 D5
-// the thread: under the ring, long, on the beat, no note twice running; its top is the ring's lowest note
+// the thread
 lead 25: 0:8 F#4 | 8-:4 G#4 | 12:4 A4
 lead 26: 0+:8 B4 | 8-:8 G#4
 lead 27: 0:8 A4 | 8-:8 F#4
@@ -86,21 +86,18 @@ lead 28: 0:11 E4
 lead 29: 0:8 F#4 | 8-:4 G#4 | 12:4 A4
 lead 30: 0+:12 B4 | 12-:4 G#4
 lead 31: 0:12 A4 | 12-:4 F#4
-// it leans home and breathes; then the ring's own E, held into the home chord
 lead 32: 0:5 G#4 | 8-:10 E5
 lead 33: 2+:5 E5 | 8:7 C#5
 lead 34: 10:3 C#5 | 14-:3 B4
 lead 35: 2:3 B4 | 6-:3 B4 | 12+:3 D5
 lead 36: 0:6 D5 | 8+:6 E5 | 14:3 F#5
 lead 37: 4:5 F#5 | 10:5 C#5
-// the thread's first notes, and this time they run on into the ring
 lead 39: 0:8 F#4 | 8-:4 G#4 | 12:4 A4
 lead 40: 0+:8 B4 | 10:3 D5 | 14-:3 E5
 lead 41: 2+:5 E5 | 8:7 C#5
 lead 44: 8+:6 D5 | 14-:3 C#5
 lead 45: 2:5 C#5 | 8-:12 A4
 
-// the comp starts the ring an octave down, and the lead takes it over
 comp 1: 0:14 A2 | 2:5 E4 | 4-:4 G#3 | 7-:1 B3 | 8:6 C#4 | 11-:3 G#3 | 14-:2 B3
 comp 2: 0:14 F#2 | 3-:4 A3 | 6-:2 E4 | 8:6 C#4 | 11-:3 A3 | 14:3 B3
 comp 3: 0:14 D3 | 2:5 B3 | 4-:4 F#3 | 7-:1 A3 | 8:5 D4 | 11-:3 A3 | 14-:3 D4
@@ -142,7 +139,6 @@ comp 34: 2-:4 A3 | 6-:2 C#4 | 7-:3 E4 | 12-:3 C#4
 comp 35: 4-:4 F#3 | 7-:3 A3 | 10-:3 B3 | 14-:2 D4
 comp 36: 0-:7 E3 | 3-:4 G#3 | 6-:2 B3 | 8-:5 D4 | 11-:3 B3 | 14-:2 E4
 comp 37: 0:10 C#3 G#3 B3 | 6-:5 E4 | 12-:3 G#3 | 14-:2 B3
-// the fall from the top, answered an octave down
 comp 38: 0-:4 A3 | 4:5 F#4 | 7-:3 A3 | 10:4 C#4 | 14-:2 A3
 
 comp 39: 0-:4 A3 | 4-:4 F#3 | 7-:3 A3 | 12-:2 C#4 | 14-:2 A3

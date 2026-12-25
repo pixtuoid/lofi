@@ -24,7 +24,7 @@ pad 22: 0 C#m7 G#3 C#4 E4 G#4
 pad 23: 0 Emaj7 G#3 B3 D#4 G#4
 pad 24: 0 Bmaj7 F#3 A#3 D#4 F#4
 // it comes down to leave the comp the room above it, and has each chord's own root or its third at the
-// bottom while the bass is away; one chord is from outside the key
+// bottom while the bass is away
 pad 25: 0 G#m7 D#3 G#3 B3
 pad 26: 0 Emaj7 E3 G#3 B3
 pad 27: 0 C#m7 E3 G#3 C#4
@@ -33,7 +33,6 @@ pad 29: 0 G#m7 F#3 G#3 B3
 pad 30: 0 Amaj7 E3 A3 C#4
 pad 31: 0 C#m7 E3 G#3 B3
 pad 32: 0 F#7 E3 A#3 C#4
-// the third of the chord before goes up to the root, so that it is home
 pad 33 = 8
 
 pad 34 = 2
@@ -46,7 +45,7 @@ pad 48: 0 Bmaj7 D#3 F#3 B3 D#4
 hat 5: 0 2 4 6 8 10 12 14
 hat 6-23 = 5
 hat 24: 0 2 4 6 8 12
-// kick and snare leave for the turn, and the hat, on the beats alone, is what keeps the time there
+// the hat alone keeps the time in the turn
 hat 25: 0 4 8 12
 hat 26-31 = 25
 hat 32: 0 4 8 10 12 14
@@ -66,8 +65,7 @@ kick 31: 0
 kick 32-43 = 5
 kick 44: 0 10
 
-// one dip of three notes, a third and a step, tossed up a sixth; the same dip again, tossed less.
-// Its last note hangs over F#7 and is home over Bmaj7.
+// the figure
 lead 2: 12:2 D#5 | 14-:1 B4 | 15:1 A#4
 lead 3: 0+:3 F#5 | 3:3 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12+:10 D#5
 lead 6 = 2
@@ -83,8 +81,7 @@ lead 21: 8:6 A#5 | 14-:2 F#5
 lead 22: 0:9 E5 | 12:2 A#5 | 14-:1 F#5 | 15:1 E5
 lead 23: 0:3 C#6 | 3:3 B5 | 6:2 A#5 | 8:3 F#5 | 11:1 E5 | 12:7 C#6
 lead 24: 4-:3 C#6 | 7-:1 B5 | 8:12 F#5
-// home: tossed up to the note the comp is holding, an octave over it. It is over the key's own chord for
-// the first time, and stays up longer before it falls
+// home
 lead 32 = 2
 lead 33: 0+:5 F#5 | 5-:1 E5 | 6:2 D#5 | 8:3 B4 | 11-:1 A#4 | 12:7 D#5
 lead 36: 12:2 F#5 | 14-:1 D#5 | 15:1 C#5
@@ -118,7 +115,6 @@ comp 14: 0:4 G#3 | 4:2 B3 | 6+:2 E4 | 8+:6 G#4 | 9-:5 E4 | 14:2 G#3
 comp 15: 0:6 G#3 | 2-:4 B3 | 6:2 E4 | 8+:6 F#4 | 9-:5 B3 | 14:2 G#3
 comp 16: 0:8 F#3 | 4:4 B3 | 5-:3 D#4 | 8+:4 F#4 | 10:4 D#4 | 14:2 B3
 comp 17: 0:6 F#3 | 2-:5 A#3 | 7-:1 C#4 | 8+:2 D#4 | 10+:5 F#4
-// the comp has the figure to itself
 comp 18: 0:8 F#3 | 4:5 A#3 | 5-:4 C#4 | 12:2 D#4 | 14:1 B3 | 15-:1 A#3
 comp 19: 0+:3 G#3 F#4 | 3+:3 E4 | 6:2 D#4 | 8:3 G#3 B3 | 11-:1 A#3 | 12+:8 D#4
 comp 20: 0-:10 F#3 | 4+:3 D#4 | 7-:1 B3 | 8:8 A#3 | 10-:6 E4
@@ -128,20 +124,17 @@ comp 22: 0:6 G#3 | 6:2 C#4 | 8+:6 E4 | 9-:5 C#4 | 14:2 G#3
 comp 23: 2-:4 B3 | 6:2 G#3 | 8:5 B3 | 9-:4 D#4 | 13+:3 F#4
 // it leaves off early: a breath before it sings
 comp 24: 0:10 F#3 | 6:3 A#3 | 9:4 D#4
-// the turn: the feather is down, and walks. The comp stops accompanying and sings, one note at a time in an
-// emptied room, and what it sings is the dip turned over: a step and then a third, upward and slow
+// the turn: the comp sings
 comp 25: 0+:4 C#4 | 4+:4 D#4 | 8+:8 F#4
 comp 26: 0+:6 G#4 | 6:2 F#4 | 8+:8 D#4
 comp 27: 0+:6 E4 | 6:4 D#4 | 10+:6 C#4
 comp 28: 0:13 D#4
 comp 29: 0+:4 C#4 | 4+:4 D#4 | 8+:8 F#4
 comp 30: 0+:6 G#4 | 6:2 F#4 | 8+:8 E4
-// and it goes on up instead of down, to its top, and settles on a note that it keeps until home is under it
 comp 31: 0:6 E4 | 6:2 F#4 | 8+:8 G#4
 comp 32: 0+:4 A#4 | 4-:2 G#4 | 6:18 F#4 | 8--:7 C#4
 
 comp 33: 2-:6 F#3 | 4:4 B3 | 6-:2 D#4 | 8+:2 F#4 | 10:4 D#4 | 14:2 B3
-// what the turn found stays: its climb answers the figure, with the old rocking under it
 comp 34: 0:4 C#4 | 2-:6 F#3 | 4+:4 D#4 | 8+:6 F#4 | 10-:4 A#3 | 14-:2 C#4
 comp 35: 0:6 G#4 | 2-:5 B3 | 7-:1 D#4 | 8+:2 F#4 | 10:4 D#4
 

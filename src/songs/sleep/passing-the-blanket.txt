@@ -15,7 +15,6 @@ pad 2: 0 F7 Eb3 F3 A3 C4
 pad 3: 0 Gm7 D3 F3 Bb3 D4
 pad 4: 0 Gm7 D3 G3 Bb3 D4
 pad 5-24 = 1
-// The loop climbs by step; in the turn the chords go down one every two bars, till a dominant leads home.
 pad 25: 0 Cm7 Eb3 G3 Bb3 C4
 pad 26 = 25
 pad 27: 0 Bbmaj7 D3 F3 A3 D4
@@ -66,21 +65,18 @@ lead 19: 0+:5 Bb4 | 6-:8 F4
 lead 21: 4+:6 F5 | 10-:2 D5 | 12:5 C5
 lead 22: 2+:4 D5 | 6-:2 C5 | 8:5 C5 | 14-:4 A4
 lead 23: 2:10 G4
-// The turn is the figure's own three notes said backwards, at half its speed, from a note above them.
-// The first time it ends a step up, just under where it began.
+// The turn.
 lead 25: 0:12 Eb5 | 12-:4 D5
 lead 26: 0-:4 Bb4 | 4:11 C5
 lead 27: 0-:4 C5 | 4:11 D5
 lead 29: 0:12 Eb5 | 12-:4 D5
 lead 30: 0-:4 Bb4 | 4:11 C5
 lead 31: 0-:6 Bb4 | 6:10 Ab4
-// Home. Where the figure used to fall it now rises, to the turn's first note, and the turn's tune
-// comes after it.
+// Home.
 lead 33: 0:6 C5 | 6-:1 Bb4 | 7-:1 D5 | 8+:5 D5 | 14:10 Eb5
 lead 34: 10:5 D5
 lead 35: 0-:4 Bb4 | 4:6 C5 | 10+:10 D5
-// Once more, and it rises a step further, to the top of the home, and from there walks down, and rests
-// above the key's own note: that one is the ending's to say.
+// It rests above the key's own note: that one is the ending's to say.
 lead 37: 0+:6 C5 | 6-:1 Bb4 | 7-:1 D5 | 8:6 D5 | 14:8 F5
 lead 38: 8:4 D5 | 12-:4 C5
 lead 39: 0+:5 Bb4 | 7-:1 A4 | 8:10 Bb4
@@ -94,8 +90,6 @@ comp 2: 0:5 F3 | 3:6 C4 | 6+:4 Eb4 | 10:2 C4 | 11-:3 A3 | 14-:2 C4
 comp 3: 0:5 G3 | 3:5 D4 | 6+:3 F4 | 9:2 D4 | 11:4 D4 | 14-:2 Bb3
 comp 4: 0:5 G3 | 2:5 Bb3 | 6:4 D4 | 11-:2 C4 | 14+:2 C4
 comp 5: 2:4 Bb3 | 5:5 G4 | 10-:4 Bb3 | 13-:3 D4
-// Where the lead ends a phrase the comp often takes its last note an octave down, and hands back
-// the note the next one starts on.
 comp 6: 0:5 F3 | 3:3 A3 | 5:3 C4 | 7+:4 Eb4 | 10-:2 C4 | 11-:2 A3 | 14:2 A3
 comp 7: 0:5 G3 | 3:4 Bb3 | 5:5 D4 | 10-:4 F4 | 14-:2 D4
 comp 8: 3:4 D4 | 6:4 Bb3 | 9:2 G3 | 11-:2 Bb3 | 14+:2 Bb3
@@ -119,12 +113,10 @@ comp 24: 0:5 G3 | 3:5 D4 | 6:4 F4 | 10:8 G4
 comp 25: 2-:8 Eb4 | 6-:8 C4 | 12-:6 G3
 comp 26: 2-:8 Eb4 | 8:8 Bb3 | 12-:4 G3
 comp 27: 0:9 F4 | 6-:8 D4 | 12-:4 A3
-// The lead's last step again, an octave down, while the lead is quiet.
 comp 28: 0:14 F3 | 4:4 C4 | 8:8 D4
 
 comp 29: 0:9 G4 | 6-:8 C4 | 10-:6 Eb4
 comp 30: 2-:8 G3 | 8:8 Eb4 | 12-:4 C4
-// The old gait comes back with the beat, and hands the lead its first note.
 comp 31: 0:6 F3 | 3-:5 C4 | 8-:6 Eb4 | 12-:4 C4
 comp 32: 0:5 F3 | 3:4 Ab3 | 6:5 D4 | 9:4 F4 | 14-:2 C4
 comp 33: 3:4 Bb3 | 5:4 G4 | 10-:3 G3 | 12-:4 Bb3

@@ -23,7 +23,7 @@ pad 7: 0 Cmaj7 C3 G3 E4
 pad 8 = 5
 pad 9-15 = 1
 pad 16: 0 Em7 D3 G3 B3
-// another room, on the major side. The pad is the last to leave: one chord that lets go half-way, then none while the floor goes down
+// the turn
 pad 17: 0 Cmaj7 C3 G3 E4 | 8 C
 pad 18: 0 G
 pad 19: 0 Am7
@@ -38,11 +38,9 @@ pad 33-40 = 1
 
 hat 5: 0 4 8 12
 hat 6-15 = 5
-// the last beat before the turn is left out, so the backbeat has let go before the new room opens
+// the last beat before the turn is left out, so that the backbeat has let go before the new room opens
 hat 16: 0 4 8
-// the beat that was missing on the way in is the one that brings the hat back
 hat 20: 12
-// one stroke a beat and never two together: the hat only answers, until it walks the band home
 hat 21: 4 12
 hat 22 = 21
 hat 23: 0 4 8 12
@@ -57,7 +55,6 @@ snare 6-15 = 5
 snare 16: 4
 snare 21: 8
 snare 22-23 = 21
-// the backbeat is back in its old place one beat before home, and that is all the fill there is
 snare 24: 12
 
 snare 25-35 = 5
@@ -87,26 +84,21 @@ lead 13: 4:3 F#5 | 7+:3 G5 | 10+:5 D5
 lead 14: 0-:3 D5 | 3+:3 E5 | 6:5 A4 | 12:3 A4 | 15+:3 B4
 lead 15: 2:5 G4 | 8-:3 G4 | 11+:3 A4 | 14+:6 E4
 lead 16: 4:7 E4
-// the nod asleep: twice as slow as the opening's, a fifth lower, and from the first beat on
+// the turn
 lead 17: 0:6 B4 | 6:6 C5 | 12-:10 G4
 lead 18: 8-:4 A4 | 12:4 B4
 lead 19: 0:10 C5 | 10-:6 A4
 lead 20: 0:10 B4
-// said again a step higher, since the bass has begun to climb
 lead 21: 0:6 C5 | 6:6 D5 | 12-:10 A4
 lead 22: 8:4 B4 | 12:4 D5
-// this time it does not come to rest: the last note hangs over the line, and the chord that comes makes it its own
 lead 23: 0:12 E5 | 12-:8 D5
 lead 25: 4:3 F#5 | 7+:3 G5 | 10:6 D5
 lead 26: 4:3 C5 | 8-:3 C5 | 11:3 D5 | 14:5 E5
-// the highest nod, not heard since the opening: there it dropped at once, here it stays up and walks down
 lead 27: 4:3 A5 | 7+:5 B5 | 12:3 A5 | 15-:4 F#5
 lead 28: 3+:3 E5 | 6:4 D5 | 10:6 B4
 
 lead 30: 4:4 C5 | 8-:7 C5
-// what the turn found: the slow nod on the chord it began on, now with the whole beat under it
 lead 31: 0:6 B4 | 6+:6 C5 | 12:10 G4
-// in the other room it went on up from here; at home it sinks back and is done
 lead 32: 8-:4 A4 | 12:6 G4
 
 lead 37 = 1
@@ -130,8 +122,7 @@ comp 13: 0+:6 D3 B3 | 3:4 D4 | 6-:3 B3 | 8:4 G3 | 12:2 D4 | 13:4 B3
 comp 14: 2:3 C4 | 4-:3 G3 | 7:1 B3 | 8:4 C4 | 12:2 G3 | 14:2 E3
 comp 15: 0:7 E3 | 1-:5 G3 | 4:4 B3 | 8:4 G3 | 10:3 B3 | 12:5 E3
 comp 16: 0-:6 G3 | 3:3 B3 | 8:4 G3 | 12:2 B3 | 14-:4 D4
-// a cradle: the hand rocks between low and high over the bass's long notes and keeps the time; now and then a stroke is
-// left out, as by a hand that is nodding off itself
+// it keeps the time; a stroke left out now and then is a hand that is nodding off itself
 comp 17: 2:3 G3 | 4:4 D4 | 6-:4 E3 | 10:3 G3 | 12:4 D4 | 14:2 E3
 comp 18: 0:4 G3 | 4:4 D4 | 6-:4 B3 | 10:3 G3 | 12:4 D4 | 14:2 B3
 comp 19: 2:3 G3 | 4:4 D4 | 6-:6 E3 | 12:4 D4 | 14:2 E3
@@ -146,10 +137,8 @@ comp 25: 0+:4 E3 G3 | 4-:3 D4 | 7:3 E4 | 10:4 B3 | 14-:3 G3
 comp 26: 2:3 C4 | 4-:3 G3 | 8+:4 C4 | 10:3 A3 | 12:3 G3 | 14:2 C4
 comp 27: 0+:5 F#3 B3 | 3:4 D4 | 6-:3 A3 | 8:4 F#3 | 12:2 A3 | 14:3 D4
 comp 28: 2:3 D4 | 4-:4 A3 | 8:4 F#3 | 9:3 A3 | 12:2 F#3 | 14:2 G3
-// now the same nod without the tune, for the tune to answer
 comp 29: 0+:5 D3 G3 | 4:3 D4 | 7+:3 E4 | 10:5 B3 | 14-:3 G3
 comp 30: 2:3 C4 | 4-:4 G3 | 8+:4 C4 | 9:3 A3 | 12:3 G3 | 14:3 E3
-// the cradle comes back with the slow nod, rocked a little more surely now that the beat is under it
 comp 31: 2:3 G3 | 4+:4 D4 | 6-:4 E3 | 10:3 G3 | 12+:4 D4 | 14:2 E3
 comp 32: 0:4 G3 | 4+:4 D4 | 6-:4 B3 | 10:3 G3 | 12:4 D4 | 14:2 B3
 

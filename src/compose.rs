@@ -239,8 +239,7 @@ pub struct Score {
 /// bars cut from: not the form's phrase.
 const GEN_LOOP_BARS: usize = 8;
 
-/// Bars in a lead's statement, and in its answer, and those the kick's figures
-/// run over.
+/// Bars in a statement: the kick's figures run over one.
 const STATEMENT_BARS: usize = 4;
 
 /// How far a hat may land from its slot, end to end: each lands within half of

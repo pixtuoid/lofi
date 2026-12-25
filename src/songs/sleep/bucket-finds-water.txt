@@ -1,5 +1,5 @@
 // A bucket let down a well: the tune leans on a note over the line and then drops, and the chords go down with it.
-// In the middle it is hauled up. The guitar sings, hand over hand, and the chords climb under it, in the major.
+// In the middle it is hauled up. The guitar sings, hand over hand, and at first the chords climb under it, in the major.
 // Back home the electric piano has its falling figure again, and the guitar's climb stays as the answer to it.
 
 key G# minor
@@ -22,7 +22,7 @@ pad 5-12 = 1
 pad 13: 0 Emaj7 E3 G#3 B3
 pad 14-16 = 2
 pad 17-28 = 1
-// the loop only ever goes down, so here the hands go up a step with every chord, from the major it never lands on
+// the loop only ever goes down, so here the hands begin by going up, from the major it never lands on
 pad 29: 0 B D#3 F#3 B3
 pad 30: 0 C#m7 E3 G#3 B3
 pad 31: 0 D#m7 F#3 A#3 C#4
@@ -67,7 +67,7 @@ lead 38: 14:6 D#5
 lead 39: 4-:3 C#5 | 8:2 C#5 | 10:6 E5
 lead 40: 14:6 F#5
 lead 41: 4-:3 G#5 | 8-:2 G#5 | 10:6 D#5
-// it steps down as the chords do and stops short of the root, which the ending keeps for itself
+// it stops short of the root, which the ending keeps for itself
 lead 43: 4:4 E5 | 8-:2 D#5 | 10:4 C#5 | 14-:8 B4
 
 lead 46: 14:6 D#5
@@ -121,7 +121,6 @@ comp 35: 0:6 F#4 | 6-:2 E4 | 8:7 D#4 | 12--:3 B3
 comp 36: 0>-:10 F#3 A#3 C#4 | 8-:7 G#3
 
 comp 37: 0>:7 E3 B3 D#4 | 7-:5 G#3 | 11-:3 B3 | 14-:2 C#4
-// its climb from the middle, now the answer to the falling figure
 comp 38: 0:4 F#3 D#4 | 4:4 F#4 | 8:6 A#4 | 11--:4 C#4
 
 comp 39: 0-:5 G#3 | 3-:5 B3 | 6:5 E4 | 11-:4 B3 | 14-:2 G#3
@@ -129,7 +128,7 @@ comp 40: 0:3 G#3 D#4 | 2:5 B3 | 6-:4 G#3 | 7:4 D#4 | 10+:4 F#4 | 11-:4 D#4
 comp 41: 0>:7 E3 B3 G#4 | 7-:4 D#4 | 10-:4 B3 | 14-:2 C#4
 comp 42: 0-:4 F#3 D#4 | 4:4 F#4 | 8:8 A#4
 comp 43: 0-:7 E3 G#4 | 7-:5 B3 | 11-:4 G#3
-// the guitar goes over the line as bass and drums let go one by one: the band leaves, the song doesn't stop
+// the guitar goes over the line as bass and drums let go one by one, so that the song doesn't stop with the band
 comp 44: 0:5 D#3 | 2-:4 B3 | 6-:5 D#4 | 7-:4 B3 | 12-:4 F#3 | 15-:4 B3
 
 comp 45: 0:14 E2 | 3-:7 B3 | 6:6 D#4 | 12-:4 C#4
@@ -165,7 +164,7 @@ bass 25: 0:14 E2
 bass 26: 0:7 D#2 | 8:7 A#1
 bass 27: 0:14 C#2
 bass 28: 0:5 G#1 | 6:5 G#1 | 12-:3 A#1
-// two even steps a bar: with the snare gone it keeps the time
+// with the snare gone it keeps the time
 bass 29: 0:7 B1 | 8-:7 F#1
 bass 30: 0:7 C#2 | 8-:7 G#1
 bass 31: 0:7 D#2 | 8-:7 A#1

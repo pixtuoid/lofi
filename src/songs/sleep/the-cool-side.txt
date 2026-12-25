@@ -18,12 +18,10 @@ pad 2: 0 Bm7 D3 F#3 A3 D4
 pad 3: 0 Dmaj7 D3 F#3 A3 C#4
 pad 4: 0 E7 E3 G#3 B3 D4
 pad 5-24 = 1
-// E7 resolves for once, to a plain triad after all the sevenths. One voice lies still and two go up a semitone and back.
 pad 25: 0 A E3 A3 C#4
 pad 26: 0 Dm F3 A3 D4
 pad 27-28 = 25
 pad 29-31 = 25
-// The F that darkened A is the third here, a semitone under home.
 pad 32: 0 C#7 F3 G#3 B3 C#4
 
 pad 33: 0 F#m7 E3 A3 C#4 F#4
@@ -52,8 +50,8 @@ kick 26-32 = 25
 kick 33-35 = 5
 kick 36: 0
 
-// The figure lands on one F# every third bar while the chords go round in four:
-// E7's 9th, Dmaj7's 3rd, Bm7's 5th, and at last F#m7's own root.
+// The figure lands on its F# every third bar while the chords go round in four, so that each time
+// another chord is under it.
 lead 3: 10-:1 G#5 | 11-:1 A5 | 12:3 C#6 | 15:3 B5
 lead 4: 2:2 G#5 | 4+:10 F#5
 lead 6 = 3
@@ -66,27 +64,24 @@ lead 18: 2:2 E5 | 4:3 D5 | 7:4 B4 | 12-:2 B4 | 15:3 C#5
 lead 19: 2:8 E5
 lead 21: 0+:3 F#5 | 3:3 E5 | 6:5 C#5 | 12-:3 C#5 | 15:3 D5
 lead 22: 2:2 F#5 | 4+:5 A5 | 10-:2 A5 | 12+:6 B5
-// It comes down to the F#, on the beat where the figure has always landed: the last F# before the chord bends it.
 lead 23: 2-:2 A5 | 4:8 F#5
-// The other room: low, slow and from the bar's 1, where the figure is high, quick and late. It sinks to E and the chord bends it to F.
+// The other room.
 lead 25: 0:6 C#5 | 6:2 B4 | 8:4 A4 | 12-:4 E4
 lead 26: 0:6 F4 | 6:7 A4
 lead 27: 0:6 E5 | 6-:2 D5 | 8:4 C#5 | 12:4 A4
 lead 28: 0-:6 B4 | 6-:2 A4 | 8-:6 F4
 lead 29: 0:6 C#5 | 6:2 B4 | 8:4 A4 | 12:4 E5
 lead 30: 0:6 F5 | 6:2 A5 | 8:8 B5
-// Down by steps to G#, and after a breath that G# starts the figure.
 lead 31: 0:11 A5 | 12-:4 A5
 lead 32: 0:8 G#5 | 14-:1 G#5 | 15-:1 A5
-// Home: the figure's top falls on the 1 and its F# on the chord's own root.
+// Home.
 lead 33: 0:3 C#6 | 3:3 B5 | 6:2 G#5 | 8+:6 F#5
 
 lead 34: 10-:1 A5 | 11:1 B5 | 12+:3 D6 | 15:3 C#6
 lead 35: 2:2 G#5 | 4+:9 F#5
-// The other room's phrase, over the loop's E7: this time its E goes to F#, the root, not to F.
 lead 36: 0:6 C#5 | 6:2 B4 | 8:4 G#4 | 12-:4 E4
 lead 37: 0:6 F#4 | 6-:6 A4
-// The figure once more as a goodbye, late enough to let the phrase before it come to rest.
+// Late enough to let the phrase before it come to rest.
 lead 40: 10-:1 G#5 | 11-:1 A5 | 12:3 C#6 | 15:3 B5
 lead 41: 2-:2 G#5 | 4:12 F#5
 
@@ -152,7 +147,7 @@ bass 22: 0:14 B1
 bass 23: 0:15 D2
 // No step towards the next root, since it won't be there to play it.
 bass 24: 0:15 E2
-// A floor for the kick, one soft held root to a bar. The first A goes without: a root there would sound like an ending.
+// The first A goes without its root, which would sound like an ending there.
 bass 26: 0-:15 D2
 bass 27: 0-:15 A1
 bass 28: 0-:15 D2

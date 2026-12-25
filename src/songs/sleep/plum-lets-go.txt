@@ -15,7 +15,7 @@ pad 2: 0 Fmaj7 F3 A3 C4 E4
 pad 3: 0 Dm7 F3 A3 C4 D4
 pad 4 = 1
 pad 5-16 = 1
-// another room: C and G, where the loop never goes, and the pad thinner, under the tune
+// the pad is thinner, to lie under the tune
 pad 17: 0 Cmaj7 E3 G3 B3
 pad 18: 0 Em7 D3 G3 B3
 pad 19: 0 Fmaj7 C3 F3 A3
@@ -23,7 +23,6 @@ pad 20: 0 G D3 G3 B3
 pad 21 = 17
 pad 22: 0 Fmaj7 E3 A3 C4
 pad 23: 0 Dm7 F3 A3 C4
-// the G turns sharp, and only home answers it
 pad 24: 0 Em7 E3 G3 D4 | 8 E7 E3 G#3 D4
 pad 25: 0 Am7 A3 C4 E4
 pad 26: 0 Fmaj7 A3 C4 E4
@@ -36,7 +35,7 @@ pad 33-36 = 1
 
 hat 9: 0 4 8 12
 hat 10-16 = 9
-// the hat alone keeps the time, where the snare was; the bass has the other two beats
+// of the drums only the hat stays, to keep the time
 hat 17: 4 12
 hat 18-22 = 17
 hat 23-30 = 9
@@ -55,11 +54,7 @@ kick 24-30 = 9
 kick 31-32 = 9
 
 // The idea: a note is held, touched again, lifts a little and lets go.
-// Held on C, then on E. Then the electric piano has the tune, and does the opposite: it begins
-// with the drop, walks back up out of it, and stays there.
-// Home again it is held on C, on E and on the high C, whose lift comes late and falls the whole way;
-// at the end it falls without the lift.
-// the figure, on C
+// The electric piano's tune is the opposite: it begins with the drop.
 lead 2: 10-:2 B4 | 12+:6 C5
 lead 3: 2:2 C5 | 4+:3 D5 | 7:8 A4
 lead 5: 2-:2 D5 | 4+:6 E5 | 10:2 D5 | 12-:2 D5 | 14:2 B4
@@ -72,7 +67,7 @@ lead 12: 0+:8 C5
 lead 14: 10:2 B4 | 12+:6 C5
 lead 15: 2:2 C5 | 4+:3 D5 | 7-:3 A4 | 10:2 D5 | 12-:2 D5 | 14+:2 E5
 lead 16: 0:9 B4
-// the B the comp put down, taken up an octave higher: the figure, home on the 1
+// home
 lead 24: 14-:2 B4
 lead 25: 0+:6 C5 | 6-:2 C5 | 8:3 D5 | 11:8 A4
 lead 26: 10:2 D5 | 12:6 E5
@@ -103,20 +98,18 @@ comp 14: 0:3 E4 | 3:5 F3 | 8:2 A3 | 10+:3 E4 | 12:4 C4 | 13-:3 A3
 comp 15: 0:4 D4 | 3:4 A3 | 5-:5 F3 | 8:3 C4 | 9-:4 A3 | 11+:3 D4 | 14-:2 F3
 // the wave thins out and is let go, so that what comes next is a tune
 comp 16: 2+:4 E4 | 4:5 A3 | 7:5 E3 | 11-:5 G3
-// the comp's tune: the vibe's drop first, then up out of it, and it stays up
+// the comp's tune
 comp 17: 0+:4 E4 | 4-:4 B3 | 8:6 D4 | 14:2 E4
 comp 18: 0+:11 G4 | 6--:5 B3
 comp 19: 0:6 A4 | 3-:5 C4 | 6:2 G4 | 8:4 E4 | 12:4 C4
 comp 20: 0:11 D4 | 6--:5 G3
 comp 21: 0+:4 E4 | 4-:4 B3 | 8:6 D4 | 10--:5 G3 | 14:2 E4
 comp 22: 0+:11 A4 | 6--:5 C4
-// down to the B that the figure starts from
 comp 23: 0:6 G4 | 3-:5 A3 | 6:2 F4 | 8:4 D4 | 12:4 C4
 comp 24: 0:10 B3 | 4-:6 E3
 comp 25: 0:4 C4 | 1-:5 G3 | 4:3 E4 | 7:3 C4 | 10:3 A3 | 12:2 C4 | 14+:3 E4
 comp 26: 0:5 A3 | 3:3 E4 | 6:3 C4 | 10+:3 E4 | 12:3 C4 | 13-:4 A3 | 15-:3 F3
 comp 27: 0:5 D4 | 2:4 A3 | 3:4 F3 | 6:3 C4 | 8:5 D4 | 14:2 C4
-// what the turn leaves behind: the comp's tune in the vibe's rest, its drop only to C now
 comp 28: 0+:4 E4 | 4-:4 C4 | 8:6 D4 | 14:2 E4
 comp 29: 0+:7 G4 | 1-:5 C4 | 6:4 A3 | 7:4 D4 | 11:4 C4
 

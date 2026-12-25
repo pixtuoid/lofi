@@ -566,7 +566,7 @@ mod tests {
     }
 
     /// Seeds 0..64's forms, every row and edge: a change to the grammar, its
-    /// weights or its draw order moves this, a sound change, never a test fix.
+    /// weights or its draw order moves this, and with it what every draft deals.
     #[test]
     fn every_seed_arranges_the_form_it_did() {
         let mut words = Vec::new();

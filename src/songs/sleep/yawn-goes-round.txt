@@ -14,16 +14,14 @@ bars 32
 pad 1: 0 F#maj7 C#3 F#3 A#3 E#4
 pad 2: 0 Bmaj7 D#3 F#3 A#3 D#4
 pad 3-12 = 1
-// the minor side, where the loop never stands; the hands stay still or go a step
+// the turn
 pad 13: 0 D#m7 D#3 F#3 C#4
 pad 14: 0 A#m7 C#3 E#3 G#3 C#4
 pad 15: 0 G#m7 D#3 F#3 B3
 pad 16: 0 C#7 E#3 G#3 B3
-// the chord that should lead home goes up a step instead, and round once more
 pad 17: 0 D#m7 F#3 A#3 C#4
 pad 18: 0 A#m7 E#3 G#3 C#4
 pad 19: 0 G#m7 D#3 F#3 B3
-// the same chord again, and now its low C# is held into the loop's own
 pad 20: 0 C#7 C#3 E#3 B3
 
 pad 21-31 = 1
@@ -63,24 +61,20 @@ lead 9 = 3
 lead 10 = 4
 lead 11: 0:5 A#4 | 6-:5 A#4 | 12:4 G#4
 lead 12: 0-:10 G#4
-// the breath out: the yawn's fourth taken a step at a time, on the beat, and down again to rest
+// the breath out
 lead 13: 0:12 A#4 | 12-:4 B4
 lead 14: 0:12 C#5 | 12-:4 D#5
 lead 15: 0:8 B4 | 8-:8 A#4
 lead 16: 0-:10 G#4
-// the same walk a third higher; it stops one step short of the song's top, and leaves that to the home
+// it stops a step short of the song's top, which is left to the home
 lead 17: 0:12 C#5 | 12-:4 D#5
 lead 18: 0:14 E#5
 lead 19: 0:8 D#5 | 8-:8 C#5
-// a held breath, then the two notes on which the yawn shuts: one nearly alone, the other home, softly,
-// with the band
 lead 20: 0-:9 B4 | 14-:2 G#4
 lead 21: 0-:10 A#4 | 14-:1 G#4 | 15:1 A#4
-// it leaves its shutting to the keys, who breathe in with it
 lead 22: 0+:3 D#5 | 3-:5 D#5 | 8:5 C#5
 lead 23 = 3
 lead 24: 0+:3 F#5 | 3-:5 F#5 | 8:8 D#5
-// what the turn found: its long notes, now on the way down
 lead 25: 0:14 C#5
 lead 26: 0-:10 A#4
 lead 28: 0:3 D#5 | 3--:5 D#5 | 8-:5 C#5 | 14--:2 G#4
@@ -88,7 +82,7 @@ lead 29: 0:12 A#4
 lead 30: 0--:8 A#4
 lead 31: 6-:2 G#4 | 8-:16 A#4
 
-// the keys: a wave up and back, 3 and 3 and 2, with fewer notes under the lead
+// the keys
 comp 1: 0:8 C#3 | 3-:5 A#3 | 6-:4 C#4 | 8:5 E#4 | 11-:4 C#4 | 12--:6 F#3 | 14-:3 A#3
 comp 2: 0:8 F#3 | 3-:5 A#3 | 6-:3 C#4 | 8:5 D#4 | 11-:3 A#3 | 14--:1 G#3 | 15-:1 A#3
 comp 3: 0:3 C#3 C#4 | 3-:5 C#4 | 6--:6 F#3 | 8:5 A#3 | 12--:4 C#3
@@ -101,12 +95,10 @@ comp 9: 0:5 C#3 E#4 | 3-:5 C#4 | 6-:5 A#3 | 8:4 C#4 | 11--:5 F#3 | 12-:4 A#3
 comp 10: 6-:6 F#3 | 7-:5 A#3 D#4 | 10--:5 F#3 | 12-:4 D#4
 comp 11: 3-:6 C#4 | 4:5 E#4 | 10-:5 C#4 | 11--:5 F#3 | 15-:4 A#3
 comp 12: 3-:7 F#3 | 6-:5 A#3 | 8:5 D#4 | 11-:5 A#3
-// the wave stops for a slow rocking behind the bass; it may leave out a stroke, since the bass and the
-// foot have the time
+// a stroke may be left out, since the bass and the foot have the time
 comp 13: 2-:4 F#3 | 4:6 C#4 | 10-:4 F#3 | 12-:4 C#4
 comp 14: 2-:4 E#3 | 4:6 C#4 | 10-:6 G#3
 comp 15: 4-:4 D#3 B3 | 10-:4 F#3 | 12-:4 D#4
-// three soft notes up while the lead breathes
 comp 16: 2-:4 E#3 | 4:6 B3 | 10-:2 G#3 | 12-:2 B3 | 14-:2 C#4
 comp 17: 2:4 C#4 | 4-:6 A#3 | 10-:6 F#3
 comp 18: 2-:3 G#3 | 4-:3 C#4 | 6:6 E#4 | 11-:5 C#4
@@ -118,11 +110,9 @@ comp 21: 0:3 E#4 | 0-:8 C#3 | 3-:5 C#4 | 6--:5 F#3 | 8:5 C#4 | 11--:4 A#3
 comp 22: 0-:6 F#3 A#3 | 6-:6 D#4 | 14--:1 G#3 | 15-:1 A#3
 comp 23: 0:3 D#4 | 0--:6 C#3 | 3-:5 D#4 | 6--:6 F#3 | 8:5 C#4 | 11--:4 A#3
 comp 24: 0:5 F#3 D#4 | 3-:4 A#3 | 6-:5 D#4 | 10--:5 F#3
-// the turn's rocking once more, while the lead holds as it did there
 comp 25 = 13
 
 comp 26: 0:8 F#3 | 3-:5 A#3 | 6-:4 D#4 | 8:5 F#4 | 11-:4 D#4 | 12--:4 A#3
-// they breathe in for the lead, and open with it
 comp 27: 0:5 C#3 E#4 | 3-:5 C#4 | 6-:5 A#3 | 8:4 C#4 | 11--:3 F#3 | 14--:1 G#3 | 15-:1 A#3
 comp 28: 0-:6 F#3 D#4 | 7-:4 A#3 | 11--:5 F#3
 
@@ -141,8 +131,7 @@ bass 8: 0:9 B1 | 10-:4 F#1 | 14-:2 G#1
 bass 9: 0:12 F#1 | 14-:2 C#2
 bass 10: 0:14 B1
 bass 11: 0:14 F#1
-// the tune stops here and the band is dull, so the bass doesn't rest as well: it steps up into the
-// turn, and there it walks, two to the bar, and keeps the time
+// the tune stops here and the band is dull, so the bass doesn't rest as well
 bass 12: 0-:11 B1 | 12-:4 C#2
 bass 13: 0:8 D#2 | 8:7 C#2
 bass 14: 0:8 A#1 | 8:7 C#2

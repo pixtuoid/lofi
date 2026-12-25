@@ -1,5 +1,5 @@
 // A wave is three strokes on one note, and what it says comes over the line.
-// The turn is that wave at half its speed, from the bar's 1 and up a stair instead of on the spot,
+// The turn is that wave at half its speed, from the bar's 1 and along a stair instead of on the spot,
 // in a room where the song's F# is an F. The song comes home knowing how to climb.
 
 key E minor
@@ -20,14 +20,13 @@ pad 2: 0 Em7 G3 B3 D4
 pad 3: 0 Cmaj7 G3 B3 E4
 pad 4 = 2
 pad 5-28 = 1
-// every hand goes up a step into the next room, and a chord has two bars to itself until the way home
+// the turn
 pad 29: 0 Fmaj7 A3 C4 E4
 pad 30 = 29
 pad 31: 0 Am7 G3 C4 E4
 pad 32 = 31
 pad 33-34 = 29
 pad 35: 0 Dm7 A3 C4 F4
-// two of these three notes are home's already: only the F has to fall
 pad 36: 0 G7 G3 B3 F4
 
 pad 37-51 = 1
@@ -35,8 +34,7 @@ pad 52: 0 Em7 G3 B3 E4
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-27 = 9
-// the snare goes and the hat thins, until it is left on the two beats the kick leaves free;
-// there it stays, so that a held note never dies away over the kick alone
+// the hat stays, so that a held note never dies away over the kick alone
 hat 28: 0 2 4 6 8 12
 hat 29: 0 4 8 12
 hat 30: 4 12
@@ -57,7 +55,7 @@ kick 10: 0 6
 kick 11 = 9
 kick 12: 0
 kick 13-28 = 9
-// low and even: with the hat between its strokes it keeps the time while the others let go
+// it keeps the time while the others let go
 kick 29: 0 8
 kick 30-36 = 29
 
@@ -85,7 +83,7 @@ lead 24: 0:11 E5
 lead 25: 0:3 B4 | 3:2 C5 | 6-:1 A4 | 7:3 A4 | 10:5 A4
 lead 26: 0:3 D5 | 3+:3 E5 | 6-:1 B4 | 7:3 B4 | 10:5 B4
 lead 28 = 10
-// the wave in slow motion: the note the last phrase left hanging is a chord's third now, and climbs from there
+// the turn
 lead 29: 0:8 A4 | 8-:2 C5 | 10:6 E5
 lead 30: 0-:4 D5 | 4:10 C5
 lead 31: 0:8 G4 | 8-:2 A4 | 10:6 C5
@@ -97,9 +95,7 @@ lead 36: 0-:8 A4 | 8:12 B4
 lead 37 = 1
 lead 38: 2:2 C5 | 4-:6 B4
 lead 39: 6:2 B4 | 8+:6 E5 | 14-:1 D5 | 15:3 D5
-// home's highest place: the tune has its F# back, and goes on up to the G
 lead 40: 2-:1 F#5 | 3:3 G5 | 6:8 E5
-// what the turn found: the wave climbs the stair, at its old quick speed
 lead 41: 10+:4 A4 | 14-:1 C5 | 15:3 E5
 lead 42: 2:2 D5 | 4-:7 B4
 
@@ -141,7 +137,6 @@ comp 30: 4-:7 F3 A3 | 12:4 C4
 comp 31: 0:8 E4 | 2-:10 A3 | 6:8 C4 | 12-:4 G3
 comp 32: 4-:8 E3 C4 | 12-:4 A3
 comp 33: 0:12 F3 | 2-:10 C4 | 6:9 A3
-// as the held note ends it takes the stair, and hands the tune its next step
 comp 34: 4:6 A3 | 10-:2 C4 | 12:4 E4
 
 comp 35: 0:11 C4 | 2-:9 F3 | 6:8 A3 | 12-:4 D4
@@ -154,9 +149,7 @@ comp 40: 0:6 G3 | 1:4 B3 | 6-:5 G3 | 10+:4 D4 | 14:2 B3
 comp 41: 0+:6 G3 E4 | 1:4 B3 | 3+:3 D4 | 6:2 B3 | 8:7 F#3 | 9:4 D4 | 12-:3 C4 | 14-:2 A3
 comp 42: 0:9 E3 | 1:5 B3 | 2-:4 D4 | 7-:3 G3 | 10+:4 B3 | 13:3 D4
 comp 43: 0:7 G3 | 2:4 D4 | 6:2 B3 | 8+:6 E4 | 10:4 G3 | 14-:1 D4 | 15+:3 D4
-// the neighbour gives the tune's high moment back, an octave down
 comp 44: 0:9 E3 | 1:5 G3 | 2-:1 F#4 | 3+:3 G4 | 6:7 E4 | 11:4 G3 | 13-:3 B3
-// for one phrase it has the turn's slow hand again, while the tune gets ready to end
 comp 45: 0:7 C3 | 2-:5 B3 | 8:8 F#3 | 10-:6 C4
 comp 46: 0:12 E3 | 2-:9 B3 | 6:6 D4 | 12-:4 G3
 

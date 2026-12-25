@@ -18,8 +18,7 @@ pad 2: 0 Abm7 Eb3 Gb3 Ab3 B3
 pad 3-17 = 1
 pad 18: 0 Abm7 Eb3 Gb3 B3 Eb4
 pad 19-20 = 17
-// out of the loop, where the F is a chord's own third: the chords stand for two bars each, not one,
-// till the last two, and there the hands sink a step while the bass climbs home under them
+// the turn
 pad 21: 0 Db F3 Ab3 Db4
 pad 22 = 21
 pad 23: 0 Gbmaj7 Gb3 Bb3 Db4
@@ -55,7 +54,7 @@ kick 13-20 = 9
 kick 21: 0
 kick 29-32 = 9
 
-// the figure: a long note leaning on the one over it, which it takes only an octave down
+// the figure
 lead 1: 0:9 F5 | 10-:2 Db5 | 12:10 Gb4
 lead 3: 8-:2 Eb5 | 10:5 Eb5
 lead 4: 0:5 B4 | 6-:5 Gb4
@@ -74,8 +73,7 @@ lead 18: 0+:5 B4 | 6-:6 B4 | 14-:2 F5
 lead 19: 0+:5 Db5 | 6-:6 Db5
 lead 20: 0:9 B4
 
-// the figure's opposite: from a low F it walks up, and its long note comes last, after the one leap;
-// again from a step higher, then turned round and down to the F it came from
+// the walk
 lead 21: 0:6 F4 | 6-:2 Gb4 | 8:4 Ab4 | 12:12 Db5
 lead 23: 0:6 Gb4 | 6-:2 Ab4 | 8:4 Bb4 | 12:8 Eb5
 lead 24: 4-:8 Db5
@@ -83,15 +81,13 @@ lead 25: 0:6 Db5 | 6-:2 Bb4 | 8:4 Ab4 | 12-:15 F4
 lead 27: 8-:4 Bb4 | 12:8 Eb5
 lead 28: 4-:5 Db5
 
-// the figure is home, and its low last note is where the second walk began: it walks on from there,
-// to the high Gb at last, which comes down in the figure's own rhythm
+// home
 lead 29: 0:9 F5 | 10-:2 Db5 | 12:10 Gb4
 lead 30: 6-:2 Ab4 | 8:4 Bb4 | 12:4 Eb5
 lead 31: 0+:9 Gb5 | 10-:2 Eb5 | 12:4 Db5
 lead 32: 0:7 B4 | 8-:7 Ab4
 
 lead 33: 0:9 F5 | 10-:2 Db5 | 12-:10 Gb4
-// the walk's leap, once more, where the opening struck one note twice
 lead 35: 8-:4 Bb4 | 12:4 Eb5
 
 lead 36: 0-:5 B4 | 6-:5 Gb4
@@ -102,7 +98,6 @@ comp 2: 0:7 Ab2 B3 | 3-:4 Eb3 | 6-:2 Gb3 | 8:3 B3 | 11-:1 Db4 | 12:4 Eb4
 comp 3: 0:6 Eb3 Db4 | 3-:1 Gb3 | 4:7 Bb3 | 15-:1 Bb3
 comp 4: 0:7 Ab2 B3 | 3-:1 Eb3 | 4:4 Gb3 | 7-:1 B3 | 8:7 Eb4
 
-// the comp has the figure, then a climb by steps to Eb, and the lead takes the next one, F
 comp 5: 0+:10 Eb3 F4 | 3-:1 Gb3 | 4:6 Bb3 | 11-:1 Db4 | 12:4 Gb3 | 15-:1 Bb3
 comp 6: 0:6 Ab2 B3 | 3-:4 Eb3 | 7-:1 B3 | 8+:7 Db4 | 11-:4 Gb3
 comp 7: 0:6 Eb3 Db4 | 3-:4 Gb3 | 7-:1 Db4 | 8+:7 Eb4 | 11-:1 Gb3 | 12:4 Bb3
@@ -122,14 +117,13 @@ comp 18: 3-:1 Eb4 | 4+:6 Gb4 | 11-:1 Eb4 | 12:3 B3
 comp 19: 3-:1 Gb3 | 4:6 Bb3 | 11-:1 Db4 | 12:4 F4
 comp 20: 0:6 Gb3 Eb4 | 7-:1 B3 | 8:3 Gb3 | 11-:1 B3 | 12:4 Eb4
 
-// a cradle: two notes rock between the bass's steps, the upper one where the snare fell,
-// and keep the time while the drums are out; now and then a stroke stays away
+// it keeps the time while the drums are out
 comp 21: 2-:4 Ab3 | 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
 comp 22: 2-:4 Ab3 | 4:5 Eb4 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
 comp 23: 2-:4 Bb3 | 4:3 Db4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:4 Db4
 comp 24: 2-:4 Bb3 | 4:3 F4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:3 Db4 | 14-:2 Bb3
 comp 25: 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:3 Db4 | 14-:2 Ab3
-// as the lead lets its F go the cradle's top takes it up and rocks on: only the lead draws breath
+// the cradle rocks on, so that only the lead draws breath
 comp 26: 2-:4 Ab3 | 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:3 F4 | 14-:2 Db4
 comp 27: 2-:4 Bb3 | 4:3 Eb4 | 6-:2 Bb3 | 10-:4 Bb3 | 12:3 Eb4 | 14-:2 Bb3
 comp 28: 2-:4 Ab3 | 4:3 Db4 | 6-:2 Ab3 | 10-:4 Ab3 | 12:4 Eb4

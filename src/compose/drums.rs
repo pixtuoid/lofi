@@ -137,7 +137,7 @@ pub(super) struct Touch {
 
 impl DrumPart {
     /// `kind` struck for `step` of a bar that starts at `bar_at` and plays
-    /// `wobble` loud, clamped so a first bar's jitter can't leave the loop.
+    /// `wobble` loud, clamped so a first bar's jitter can't start before the song.
     pub(super) fn strike(
         &self,
         rng: &mut NoiseStream,

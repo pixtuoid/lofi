@@ -98,8 +98,9 @@ fn high_water(seed: u64, a: Controls, b: Controls) -> usize {
 fn a_performance_plays_two_songs_and_a_transition_within_its_heap_budget() {
     let busy_day = Controls::default().with_intensity(1.0);
     let night = Controls::default().with_daylight(0.0);
-    // the heaviest pair a sweep of seeds found, and the heaviest that hands a comp
-    // on: of the libraries as they were, which a song added to one deals anew
+    // a sweep of seeds' heaviest pair from the day into the night, which hands a
+    // comp on, and its heaviest of all: of the libraries as they were, which a song
+    // added to one deals anew
     let runs = [
         (0, busy_day, busy_day.with_daylight(0.0)),
         (1, night, night),

@@ -167,7 +167,7 @@ Port the numpy synth to your runtime language reading the frozen tables. Key eng
 
 ---
 
-## The GENERATOR loop (this crate's composer — iterate in minutes, not design cycles)
+## The GENERATOR loop (iterate in minutes, not design cycles)
 
 Once a project graduates from frozen takes to a theory-constrained generator, or as here
 to songs written ahead (`songs`, struck by `compose::hands`, which a `Performance` plays through `synth`'s voices and `stream`'s

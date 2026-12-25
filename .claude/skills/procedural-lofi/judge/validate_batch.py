@@ -19,8 +19,8 @@ def take_of(name):
 
 
 # a valid batch's take names, each sorted: on both sides, then on cand's or
-# base's alone, as a run of seeds that changed length leaves them, or takes
-# that were `replaced`; then the pairs whose sides differ
+# base's alone, as a song that joined its style's library or left it leaves
+# them, or takes that were `replaced`; then the pairs whose sides differ
 Takes = namedtuple("Takes", "paired new gone differ")
 
 
@@ -55,7 +55,7 @@ def validate(batch):
 
 def replaced(takes):
     """Whether cand plays `takes` in place of base's, which no pair compares:
-    each side holds some the other lacks, past those a change of length leaves.
+    each side holds some the other lacks, past those a library's growth or loss leaves.
     A song that joins its style's library or leaves it adds a take to a group's
     mix or drops one, so a mix that still pairs and only gained takes, or only
     lost some, replaced none."""

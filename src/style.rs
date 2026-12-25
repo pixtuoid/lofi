@@ -70,9 +70,10 @@ const COMP: Recipe = Recipe {
     },
 };
 
-/// Hiphop's comps' velocities, which the guitar's string and cabinet and the
-/// piano's hammer were fitted at.
-const HIPHOP_COMP: Spread = Spread {
+/// The velocities the guitar's string and cabinet and the piano's hammer were
+/// fitted at, which every comp of hiphop's is struck at and the nylon's in any
+/// style.
+const FITTED_COMP: Spread = Spread {
     base: 0.42,
     span: 0.30,
 };
@@ -81,7 +82,7 @@ const HIPHOP_COMP: Spread = Spread {
 /// it.
 const NYLON: CompPart = CompPart {
     instrument: Instrument::Nylon,
-    velocity: HIPHOP_COMP,
+    velocity: FITTED_COMP,
     dur: None,
 };
 
@@ -111,7 +112,7 @@ pub(crate) static HIPHOP: Style = Style {
             (
                 CompPart {
                     instrument: Instrument::EpVel,
-                    velocity: HIPHOP_COMP,
+                    velocity: FITTED_COMP,
                     dur: Some(0.9),
                 },
                 29,
@@ -119,7 +120,7 @@ pub(crate) static HIPHOP: Style = Style {
             (
                 CompPart {
                     instrument: Instrument::Guitar,
-                    velocity: HIPHOP_COMP,
+                    velocity: FITTED_COMP,
                     dur: None,
                 },
                 39,
@@ -127,7 +128,7 @@ pub(crate) static HIPHOP: Style = Style {
             (
                 CompPart {
                     instrument: Instrument::Piano,
-                    velocity: HIPHOP_COMP,
+                    velocity: FITTED_COMP,
                     dur: None,
                 },
                 32,
@@ -261,8 +262,7 @@ pub(crate) static SLEEP: Style = Style {
     songs: songs::SLEEP,
     playing: Playing {
         lead: LeadStyle {
-            // C4 to D6: half of its playlist's tracks a transcriber reads reach a
-            // note from A#5 to D#6
+            // C4 to D6, as high as its playlist's leads go (LOFI-BIBLE R7)
             lo: 60,
             hi: 86,
             velocity: Spread {

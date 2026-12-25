@@ -1,6 +1,6 @@
 // The lead: a short step up onto a long note, a drop to A, two taps, and it reaches the long note again,
 // then again from C. The third reach is the one that changes: where it lies down, or how high it gets.
-// The turn is the other way about: a long note first, and down from it.
+// The turn is the other way about: the long note comes first.
 
 key F major
 tempo 72
@@ -19,14 +19,12 @@ pad 2: 0 Am7 G3 A3 C4 E4
 pad 3: 0 Bbmaj7 F3 A3 D4 F4
 pad 4 = 1
 pad 5-20 = 1
-// the turn is on the minor side, and slower, a chord for two bars until the way home: the top voice goes,
-// and a low D comes in under the ones that stay
+// the turn
 pad 21: 0 Dm7 D3 F3 A3 C4
 pad 22 = 21
 pad 23: 0 Gm7 D3 F3 G3 Bb3
 pad 24 = 23
 pad 25-27 = 21
-// the low voice goes up, to a semitone under home; the top one is a note home has too
 pad 28: 0 C7 E3 G3 Bb3 C4
 
 pad 29-36 = 1
@@ -72,7 +70,7 @@ lead 17: 0+:7 E5 | 8-:2 A4 | 10:1 D5 | 11:4 D5 | 15+:5 E5
 lead 18 = 2
 lead 19: 2-:2 A4 | 4:4 D5 | 8-:4 D5 | 12:8 C5
 
-// the turn: the short note that always hurried up a step stays where it is, and then walks down
+// the turn
 lead 21: 0:8 D5 | 8-:2 C5 | 10-:2 Bb4 | 12:4 A4
 lead 22: 0:8 F4 | 8-:2 G4 | 10:6 A4
 lead 23: 0:8 Bb4 | 8-:2 A4 | 10-:2 G4 | 12:4 F4
@@ -82,11 +80,9 @@ lead 25: 0:8 D5 | 8-:2 C5 | 10-:2 Bb4 | 12:4 C5
 lead 26: 0:12 A4 | 12:4 F4
 lead 27: 0:8 G4 | 8-:2 A4 | 10-:2 Bb4 | 12:12 C5
 
-// home: the short note goes up again. The taps are left out; it walks, as it learned to in the turn,
-// and so it gets to the highest note of the song
+// home
 lead 29: 0-:2 D5 | 2+:6 E5 | 8-:2 A4 | 10:5 D5 | 15+:5 E5
 lead 30: 4-:2 C5 | 6:2 D5 | 8+:8 E5
-// from there it drops to the turn's long note, and comes down the turn's way
 lead 31: 0:2 F5 | 2+:6 G5 | 8:8 D5
 lead 32: 0-:2 C5 | 2-:2 Bb4 | 4:7 A4
 
@@ -121,8 +117,6 @@ comp 18: 0:3 G3 C4 | 3+:4 E4 | 5-:3 C4 | 7-:3 G3 | 10-:2 C4 | 13-:1 D4 | 14:2 E4
 comp 19: 0:4 F3 | 3-:2 A3 | 4+:4 D4 | 7-:3 A3 | 9-:3 F3 | 12:4 A3
 comp 20: 4+:4 E4 | 5-:4 C4 | 7:3 A3 | 10-:2 C4 | 12:8 E4
 
-// no rolling under the new tune: low notes, then two above them on the beat the snare has left, and they ring;
-// where the tune waits, the top one comes down a step
 comp 21: 0-:15 D3 A3 | 4-:11 C4 F4
 comp 22: 0-:15 D3 F3 | 4-:11 A3 C4
 comp 23: 0-:15 D3 G3 | 4-:11 Bb3 D4
@@ -135,7 +129,7 @@ comp 28: 0-:4 G3 | 3-:3 Bb3 | 5:5 E4 | 9-:3 C4 | 11-:3 G3 | 13-:3 Bb3
 comp 29: 0:3 F3 A3 C4 E4 | 3-:3 A3 | 5-:3 C4 | 7+:4 E4 | 10-:3 A3 | 12:3 C4 | 15-:1 A3
 comp 30: 0:4 G3 C4 | 3+:4 E4 | 5-:3 C4 | 8-:3 G3 | 11-:3 C4 | 14-:2 E4
 comp 31: 0:4 F3 A3 | 3-:4 D4 | 5-:2 A3 | 7-:3 F3 | 10-:2 A3 | 12:4 D4
-// the tune has come down to rest and the kit lets go: this climbs to the line, so that it isn't the end yet
+// this climbs to the line, so that it isn't the end yet
 comp 32: 0:5 F3 A3 | 3-:2 C4 | 5:5 E4 | 9-:2 C4 | 10-:2 G3 | 12:2 C4 | 14-:2 D4
 
 comp 33: 0:3 A3 C4 | 3-:3 F3 | 5-:3 C4 | 6+:4 E4 | 9-:3 C4 | 12-:3 A3
@@ -155,7 +149,6 @@ bass 17: 0+:13 F1
 bass 18: 0:12 A1
 bass 19: 0:13 Bb1
 bass 20: 0:8 F1 | 10-:6 C2
-// twice a bar, where the kick was
 bass 21: 0:8 D2 | 8-:7 A1
 bass 22 = 21
 bass 23: 0:8 G1 | 8-:7 D2
