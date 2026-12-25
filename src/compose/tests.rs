@@ -148,9 +148,9 @@ fn assert_drawn_at(what: &str, n: usize, p: f64) {
 }
 
 /// Each instrument in the pool of a style's lead or comp is drawn for its
-/// weight's share of the style's songs, and a song's second comp instrument is
-/// another of its pool's, each drawn its weight's share of the rest, or, where
-/// the pool holds one, that one again.
+/// weight's share of the songs seeds draw, and such a song's second comp
+/// instrument is another of its pool's, each drawn its weight's share of the
+/// rest, or, where the pool holds one, that one again.
 #[test]
 fn every_instrument_draws_its_pools_weight() {
     for style in STYLES {

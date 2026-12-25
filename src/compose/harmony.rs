@@ -504,10 +504,10 @@ mod tests {
         }
     }
 
-    /// A style's songs draw both modes and both paces, and each degree's
-    /// triads, at its shares.
+    /// Seeds draw both modes and both paces, and each degree's triads, at their
+    /// style's shares.
     #[test]
-    fn a_styles_songs_draw_its_shares() {
+    fn seeds_draw_their_styles_shares() {
         const DRAWS: u32 = 8000;
         for style in STYLES {
             let harmony = &style.writing.harmony;
