@@ -743,6 +743,12 @@ mod tests {
                 "bars 2, 4, 6, 8, 10: voices in the pad's E on 0: 2, not 3 to 4; \
                  bars 2, 4, 6, 8, 10: the pad's E on 0 is without its G#",
             ),
+            ("0 E E3 G#3 B3", "0 E9sus4 E3 A3 B3 D4", ""),
+            (
+                "0 E E3 G#3 B3",
+                "0 E9sus4 E3 B3 D4",
+                "bars 2, 4, 6, 8, 10: the pad's E9sus4 on 0 is without its A",
+            ),
             (
                 "0 E E3 G#3 B3",
                 "0 E E3 G#3 A3",
@@ -1064,6 +1070,8 @@ mod tests {
         let named = ("0 E E3 G#3 B3", "0 E7b9 E3 G#3 D4");
         assert!(listed(&[struck], flat_ninth));
         assert!(!listed(&[struck, named], flat_ninth));
+        let foreign = "the pad's A3 on 0 clashes with the pad's G#3";
+        assert!(listed(&[("0 E E3 G#3 B3", "0 E E3 G#3 A3")], foreign));
         // Dmaj7 names both, but two parts strike them
         let root = "the comp2's D4 on 8 clashes with the pad's C#4";
         assert!(listed(&[("12+ A3 C#4", "8 D4")], root));

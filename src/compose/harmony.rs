@@ -50,7 +50,7 @@ pub(super) fn muddy(a: u8, b: u8) -> bool {
 /// register.
 pub(super) const VOICING_FLOOR: u8 = LOW_INTERVAL_LIMITS[MINOR_THIRD as usize];
 
-/// What a chord's symbol says after its root, and the notes that names
+/// What a chord's symbol says after its root, and the notes it names
 /// (<https://en.wikipedia.org/wiki/Chord_notation>).
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Quality {
