@@ -387,9 +387,9 @@ pub(crate) struct Playing {
 pub(crate) struct SongChances {
     /// The instruments a seed's leads play, of those [`Playing`] has, each with
     /// its weight.
-    pub(crate) leads: &'static [(Instrument, u32)],
+    pub(crate) lead_instruments: &'static [(Instrument, u32)],
     /// Those its comps play, the same way.
-    pub(crate) comps: &'static [(Instrument, u32)],
+    pub(crate) comp_instruments: &'static [(Instrument, u32)],
     pub(crate) harmony: HarmonyChances,
     pub(crate) drums: GrooveChances,
     pub(crate) form: FormChances,
@@ -1155,9 +1155,15 @@ impl Drawn {
         Self {
             harmony: Harmony::draw(&mut stream(Stage::Harmony), &chances.harmony),
             bpm: playing.bpm.draw(&mut stream(Stage::Tempo)).round(),
-            lead_instrument: kind(stream(Stage::LeadInstrument).unit(), chances.leads),
-            comp_styles: comp_instruments(&mut stream(Stage::CompInstruments), chances.comps)
-                .map(|instrument| playing.comp_on(instrument)),
+            lead_instrument: kind(
+                stream(Stage::LeadInstrument).unit(),
+                chances.lead_instruments,
+            ),
+            comp_styles: comp_instruments(
+                &mut stream(Stage::CompInstruments),
+                chances.comp_instruments,
+            )
+            .map(|instrument| playing.comp_on(instrument)),
             kit: playing.kit.draw(&mut stream(Stage::Kit)),
         }
     }

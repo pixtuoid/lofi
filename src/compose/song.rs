@@ -189,8 +189,8 @@ impl WrittenSong {
             );
         }
 
-        let drums = &self.style.playing.drums;
-        let drum_late_s = |kind, step| drums.late_s(&self.touch, kind, step, beat_s);
+        let drum_style = &self.style.playing.drums;
+        let drum_late_s = |kind, step| drum_style.late_s(&self.touch, kind, step, beat_s);
         for (part, kind) in WrittenPart::drums() {
             for &(step, _) in self.hits.iter().filter(|&&(_, of)| of == kind) {
                 judge(

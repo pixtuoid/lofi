@@ -138,7 +138,7 @@ pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
     songs: Songs::Written {
         draft: Some(SongChances {
-            leads: &[
+            lead_instruments: &[
                 (Instrument::Pluck, 35),
                 (Instrument::Kalimba, 25),
                 (Instrument::EpVel, 40),
@@ -146,7 +146,7 @@ pub(crate) static HIPHOP: Style = Style {
             // each instrument's mean share of its playlist's typical tracks'
             // melodic stems, the EP's that of the stem Logic Pro's split puts it
             // in (the PR that added the guitar holds their stems' split)
-            comps: &[
+            comp_instruments: &[
                 (Instrument::EpVel, 29),
                 (Instrument::Guitar, 39),
                 (Instrument::Piano, 32),
@@ -314,8 +314,8 @@ pub(crate) static SLEEP: Style = Style {
     name: "sleep",
     songs: Songs::Composed(Composer {
         song: SongChances {
-            leads: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
-            comps: &[(Instrument::EpVel, 1)],
+            lead_instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
+            comp_instruments: &[(Instrument::EpVel, 1)],
             harmony: HarmonyChances {
                 major_share: 0.42,
                 split_share: 0.2,

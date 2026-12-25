@@ -181,7 +181,7 @@ mod tests {
     use super::super::harmony::MINOR_THIRD;
     use super::super::song::{WrittenSong, key_note};
     use super::*;
-    use crate::style::{HIPHOP, drawn_styles};
+    use crate::style::{ALL_SWING, HIPHOP, drawn_styles};
 
     /// The seeds a draft is read back over, whose forms end every way.
     const SEEDS: std::ops::Range<u64> = 0..200;
@@ -216,6 +216,11 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_style_no_seed_draws_in_has_no_draft() {
+        assert_eq!(draft(&ALL_SWING, 0, None), None);
     }
 
     /// D# minor has as many sharps as Eb minor has flats.

@@ -264,7 +264,7 @@ impl WrittenSong {
     }
 
     fn drums(&self, seed: u64, beat_s: f32) -> Vec<Hit> {
-        let drums = &self.style.playing.drums;
+        let drum_style = &self.style.playing.drums;
         (self.hits.iter())
             .map(|&(step, kind)| {
                 let (bar, slot) = (step / SIXTEENTHS_PER_BAR, step % SIXTEENTHS_PER_BAR);
@@ -276,7 +276,7 @@ impl WrittenSong {
                 let bar_at = bar as f32 * BEATS_PER_BAR * beat_s;
                 let wobble = WOBBLE.draw(&mut Hand::Drummer.stream(seed, bar));
                 let rng = &mut hand.stream(seed, step);
-                drums.strike(rng, &self.touch, kind, slot, (bar_at, wobble), beat_s)
+                drum_style.strike(rng, &self.touch, kind, slot, (bar_at, wobble), beat_s)
             })
             .collect()
     }
