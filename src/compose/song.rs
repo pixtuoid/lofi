@@ -23,7 +23,6 @@ use std::ops::Range;
 
 use super::drums::Touch;
 use super::form::Form;
-use super::guitar::Way;
 use super::{
     ANTICIPATION_S, Chair, CompPart, DrumKind, Edge, Instrument, Kit, LEAD_LAG, OCTAVE,
     SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, SWING_COMP, Spread, Swing, harmony,
@@ -58,6 +57,15 @@ pub(super) struct WrittenChord {
     pub(super) steps: Range<usize>,
     pub(super) name: harmony::Chord,
     pub(super) notes: Vec<u8>,
+}
+
+/// Which way a strum crosses the strings: down them, low to high, or up, high
+/// to low: "An upstrum generally produces a descending arpeggiated chord"
+/// (<https://patents.google.com/patent/US7420114B1/en>).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Way {
+    Down,
+    Up,
 }
 
 /// How far a stroke may lean, as many marks as a file may give it.
@@ -165,7 +173,7 @@ impl WrittenSong {
             );
         }
 
-        let drums = &self.style.writing.drums;
+        let drums = &self.style.playing.drums;
         let drum_late_s = |kind, step| drums.late_s(&self.touch, kind, step, beat_s);
         for (part, kind) in WrittenPart::drums() {
             for &(step, _) in self.hits.iter().filter(|&&(_, of)| of == kind) {
@@ -198,7 +206,7 @@ impl WrittenSong {
             for (i, stroke) in strokes.iter().enumerate() {
                 let step = stroke.step;
                 let bar_ends = bar_of(step) * SIXTEENTHS_PER_BAR;
-                let rings = stroke.held.is_none() && comp.dur().is_none();
+                let rings = stroke.held.is_none() && comp.dur.is_none();
                 let chord_ends = chord_ends(step).filter(|_| rings);
                 let chord_s = chord_ends.map(|end| after_s(step, end));
                 for &midi in &stroke.notes {
@@ -217,11 +225,11 @@ impl WrittenSong {
 
         let kicks = self.hits.iter().filter(|(_, kind)| *kind == DrumKind::Kick);
         let kicks: BTreeSet<usize> = kicks.map(|&(step, _)| step).collect();
-        // as `BassPart::onset` plays it
+        // as `bass::onset` plays it
         let bass_late_s = |step| {
             let kick = kicks.contains(&step).then_some(DrumKind::Kick);
             kick.map_or(Spread::only(0.0), |kick| drum_late_s(kick, step))
-                + self.style.writing.bass.lag
+                + self.style.playing.bass_lag
         };
         for (i, stroke) in self.bass.iter().enumerate() {
             let step = stroke.step;
@@ -494,28 +502,24 @@ impl<'t> Page<'t> {
 
     /// The song the page writes in `style`, or none, and its faults.
     fn song(&mut self, style: &'static Style) -> Option<WrittenSong> {
-        let writing = &style.writing;
+        let playing = &style.playing;
         let key = self.word("key", key);
-        // no number is refused for lying outside what its style's own songs
-        // draw: a style fitted again would refuse a song that read before
+        // no number is refused for lying outside what its style draws: a style
+        // fitted again would refuse a song that read before
         let bpm = self.word("tempo", |says| over_zero(says, 1.0));
         let swing = self.word("swing", swing);
         let lead = self.word("lead", |says| {
-            let pool = writing.lead.instruments.iter();
+            let pool = playing.lead.instruments.iter();
             one_of("lead", says, pool.map(|&(on, _)| (on.name(), on)))
         });
         let comp = |says: &str| {
-            let parts = writing.every_comp();
-            one_of(
-                "comp",
-                says,
-                parts.map(|part| (part.instrument().name(), part)),
-            )
+            let parts = playing.every_comp();
+            one_of("comp", says, parts.map(|p| (p.instrument.name(), p)))
         };
         let first = self.word("comp", comp);
         let second = self.word_if_said("comp2", |says| {
             let second = comp(says)?;
-            if first.is_some_and(|first| first.instrument() == second.instrument()) {
+            if first.is_some_and(|first| first.instrument == second.instrument) {
                 return Err(format!("both comps on the {says}"));
             }
             Ok(second)
@@ -530,10 +534,9 @@ impl<'t> Page<'t> {
             Ok([count(on_beat, HUNDREDTHS)?, count(off_eighth, HUNDREDTHS)?])
         });
         let kick_lag = self.word("kick-late", |says| count(says, MS_PER_S));
-        let snare = writing.drums.snare_gain;
         let touch = match (hats, swing, kick_lag) {
             (Some(hats), Some(swing), Some(kick_lag)) => Some(Touch {
-                hat_gains: hats.map(|over_snare| snare * over_snare),
+                hats_over_snare: hats,
                 swing,
                 kick_lag,
             }),
@@ -698,9 +701,8 @@ impl<'t> Page<'t> {
                     WrittenPart::Comp2 => second.ok_or("a comp2 with no instrument")?,
                     _ => return Ok(()),
                 };
-                let strung = matches!(on, CompPart::Guitar(_));
                 match strokes.iter().find(|stroke| stroke.way.is_some()) {
-                    Some(strum) if !strung => Err(no_strings(strum.step)),
+                    Some(strum) if !on.instrument.strums() => Err(no_strings(strum.step)),
                     _ => Ok(()),
                 }
             });
@@ -1084,7 +1086,8 @@ fn no_strings(step: usize) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::style::HIPHOP;
+    use crate::compose::{Score, compose};
+    use crate::style::{HIPHOP, Songs};
 
     /// A song with every word and mark a file has.
     pub(crate) const SONG: &str = "\
@@ -1133,10 +1136,19 @@ bass 4-10 = 3
 ";
 
     /// The song `text` writes in hiphop, which has no fault.
-    pub(in crate::compose) fn read(text: &str) -> WrittenSong {
+    pub(crate) fn read(text: &str) -> WrittenSong {
         match WrittenSong::read(&HIPHOP, text) {
             Ok(song) => song,
             Err(faults) => panic!("{faults:#?}"),
+        }
+    }
+
+    /// A score in `style` that plays every part, for a test that asks no more of
+    /// it: not one of the style's own songs, which may leave any out.
+    pub(crate) fn test_score(style: &'static Style) -> Score {
+        match &style.songs {
+            Songs::Written(_) => read(SONG).strike(0),
+            Songs::Composed(composer) => compose(style, composer, 0),
         }
     }
 
@@ -1159,7 +1171,7 @@ bass 4-10 = 3
     }
 
     /// [`changed`]'s song, which has no fault.
-    pub(in crate::compose) fn song(changes: &[(&str, &str)]) -> WrittenSong {
+    pub(crate) fn song(changes: &[(&str, &str)]) -> WrittenSong {
         read(&changed(changes))
     }
 
@@ -1208,11 +1220,10 @@ bass 4-10 = 3
         assert_eq!((song.key.tonic_pc, song.bpm), (6, 80.0));
         assert_eq!(song.lead_instrument, Instrument::Kalimba);
         assert_eq!(
-            song.comp_parts.map(CompPart::instrument),
+            song.comp_parts.map(|part| part.instrument),
             [Instrument::Guitar, Instrument::Piano]
         );
-        let snare = HIPHOP.writing.drums.snare_gain;
-        assert_eq!(song.touch.hat_gains, [snare * 0.8, snare * 0.4]);
+        assert_eq!(song.touch.hats_over_snare, [0.8, 0.4]);
         assert_eq!(
             (song.touch.swing, song.touch.kick_lag),
             (Swing::Eighths(0.55), 0.005)
@@ -1559,7 +1570,7 @@ bass 4-10 = 3
             .collect();
         let song = read(&text);
         assert_eq!(
-            song.comp_parts.map(CompPart::instrument),
+            song.comp_parts.map(|part| part.instrument),
             [Instrument::Guitar; 2]
         );
         assert!(song.comps[1].is_empty());
