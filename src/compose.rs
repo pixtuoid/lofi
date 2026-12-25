@@ -368,8 +368,12 @@ pub(crate) struct Playing {
     pub(crate) comp: &'static [(CompPart, u32)],
     /// The parts only a song's writer picks.
     pub(crate) written_comp: &'static [CompPart],
+    /// The swing the comps play in, and a written song's lead.
+    pub(crate) hands_swing: PartSwing,
     pub(crate) drums: DrumPart,
-    /// How far behind its kick, or its place on the grid, each of the bass's
+    /// The swing of a bass note with no kick under it.
+    pub(crate) bass_swing: PartSwing,
+    /// How far behind its kick, or where its swing puts it, each of the bass's
     /// notes lands, in seconds: about its tracks' median, its spread opinion.
     pub(crate) bass_lag: Spread,
 }
@@ -377,6 +381,7 @@ pub(crate) struct Playing {
 /// What a seed draws of a style's song before a note of it is chosen, but for its
 /// instruments, whose weights stand beside them in [`Playing`]: a writer is given
 /// it as a draft, and the desk holds a written song's tempo and kit to it.
+#[derive(Clone, Copy)]
 pub(crate) struct Writing {
     pub(crate) harmony: HarmonyStyle,
     /// A song's tempo, in beats per minute, drawn once a song and rounded.
@@ -394,6 +399,7 @@ impl Playing {
     }
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct LeadStyle {
     /// The lowest and highest notes the lead sings (MIDI).
     pub(crate) lo: u8,
@@ -1034,10 +1040,24 @@ impl Swing {
     }
 }
 
-/// The comp's swing, and a written lead's: the median of hiphop's tracks'
-/// comps, apart from the drums', since over those tracks the two show no link,
-/// and sleep's are too few to tell (LOFI-BIBLE §2).
-const SWING_COMP: Swing = Swing::Eighths(0.515);
+/// The swing a part plays in.
+#[derive(Clone, Copy)]
+pub(crate) enum PartSwing {
+    /// Its song's, as the hats do.
+    Songs,
+    /// Its own, whatever its song's is.
+    Own(Swing),
+}
+
+impl PartSwing {
+    /// The part's swing in a song of `swing`.
+    fn within(self, swing: Swing) -> Swing {
+        match self {
+            Self::Songs => swing,
+            Self::Own(own) => own,
+        }
+    }
+}
 
 /// The 16ths in a beat.
 const STEPS_PER_BEAT: usize = (1.0 / SIXTEENTH_BEATS) as usize;
@@ -1080,9 +1100,15 @@ fn struck_on(note: &Note, beat_s: f32) -> usize {
     (note.at / (beat_s * SIXTEENTH_BEATS)) as usize
 }
 
-/// The comp stage: `part` over each of the loop's chords, one of its tones on
-/// each eighth the chance `p` strikes.
-fn comp(rng: &mut NoiseStream, spans: &[Span], part: CompPart, p: f32, beat_s: f32) -> Vec<Note> {
+/// The comp stage: `part` in `swing` over each of the loop's chords, one of its
+/// tones on each eighth the chance `p` strikes.
+fn comp(
+    rng: &mut NoiseStream,
+    spans: &[Span],
+    (part, swing): (CompPart, Swing),
+    p: f32,
+    beat_s: f32,
+) -> Vec<Note> {
     let sixteenth = beat_s * SIXTEENTH_BEATS;
     let mut out = Vec::new();
     for Span { steps, chord } in spans {
@@ -1091,7 +1117,7 @@ fn comp(rng: &mut NoiseStream, spans: &[Span], part: CompPart, p: f32, beat_s: f
             if !chance(rng, p) {
                 continue;
             }
-            let at = SWING_COMP.at(step, beat_s) + COMP_LAG.draw(rng);
+            let at = swing.at(step, beat_s) + COMP_LAG.draw(rng);
             let tones = chord.notes();
             notes.push(Note {
                 at,
@@ -1167,7 +1193,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
         notes: comp(
             &mut stream(Stage::Comp),
             &harmony.spans,
-            part,
+            (part, playing.hands_swing.within(groove.touch.swing)),
             composer.comp_p,
             beat_s,
         ),
@@ -1177,6 +1203,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
         &mut stream(Stage::Bass),
         &harmony.spans,
         &drums,
+        playing.bass_swing.within(groove.touch.swing),
         playing.bass_lag,
         beat_s,
     );
