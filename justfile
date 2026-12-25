@@ -85,8 +85,11 @@ songs base="origin/main":
     set -euo pipefail
     # fails where no song lies, which would check none and pass
     ls src/songs/*.txt > /dev/null
-    git diff -z --name-only --diff-filter=d --merge-base "{{ base }}" -- 'src/songs/*.txt' |
-        xargs -0r cargo run -q -p pixtuoid-lofi-tools --bin lofi_desk -- check
+    # `git diff` leaves out a song git doesn't track yet
+    {
+        git diff -z --name-only --diff-filter=d --merge-base "{{ base }}" -- 'src/songs/*.txt'
+        git ls-files -z --others --exclude-standard -- 'src/songs/*.txt'
+    } | xargs -0r cargo run -q -p pixtuoid-lofi-tools --bin lofi_desk -- check
 
 # `--workspace`, since from the root cargo-mutants changes the library alone. A
 # mutant is tested by its own crate's tests (https://mutants.rs/workspaces.html).
