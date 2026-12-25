@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 
+use super::song::MOST_LEAN;
 use super::{
     BEATS_PER_BAR, DrumKind, GEN_LOOP_BARS, HAT_JITTER_S, Hit, PartSwing, SIXTEENTH_BEATS,
     SIXTEENTHS_PER_BAR, STATEMENT_BARS, STEPS_PER_BEAT, STEPS_PER_EIGHTH, Spread, Stage, Swing,
@@ -25,6 +26,9 @@ pub(crate) struct DrumStyle {
     pub(crate) kick_gain: f32,
     /// The snare's gain, which its hats' follow ([`Touch::hats_over_snare`]).
     pub(crate) snare_gain: f32,
+    /// The gain of a written stroke marked `--`, and of one marked `++`, over the
+    /// same stroke with no mark.
+    pub(crate) mark_gains: [f32; 2],
 }
 
 /// How a seed draws a song's drums in a style. Its shares and chances are its
@@ -182,6 +186,13 @@ impl DrumStyle {
             kind,
             gain: gain * wobble * HIT_ACCENT.draw(rng),
         }
+    }
+
+    /// The gain of a written stroke of a `lean`, over the same one with none.
+    pub(super) fn lean_gain(&self, lean: i8) -> f32 {
+        let [softest, hardest] = self.mark_gains;
+        let end = if lean < 0 { softest } else { hardest };
+        1.0 + (end - 1.0) * f32::from(lean.abs()) / f32::from(MOST_LEAN)
     }
 
     /// The swing `kind` keeps, how far behind it lands, and how far each hit

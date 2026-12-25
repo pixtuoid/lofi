@@ -3,12 +3,13 @@
 //! rules its writer is held to, beyond what its file must say to be read. A rule
 //! reads that grid, so no draw of the hands moves a verdict.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Range, RangeInclusive};
 
 use super::bass::BASS_LOW;
 use super::drums::{HAT_OVER_SNARE, KICK_LAG, SWUNG};
 use super::form::{in_a_row, runs};
+use super::hands::Hand;
 use super::harmony::{MAJOR_SEVENTH, VOICING_FLOOR, muddy};
 use super::song::{
     HUNDREDTHS, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong, WrittenStroke,
@@ -50,10 +51,12 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 /// writers').
 const MOST_RUBBED: usize = 2;
 
-/// The leans that move a part and not a stroke of it, once over half its strokes
-/// have them (opinion). `-` isn't among them: a lead marked with it throughout
-/// is still no softer on the whole than a seed's may be.
-const MOVE_A_PART: [RangeInclusive<i8>; 2] = [1..=MOST_LEAN, -MOST_LEAN..=-MOST_LEAN];
+/// The harder leans that move a part and not a stroke of it, once over half its
+/// strokes have them (opinion).
+const LOUD: RangeInclusive<i8> = 1..=MOST_LEAN;
+/// The softer leans that do. Not `-`: a lead marked with it throughout is still no
+/// softer on the whole than a seed's may be.
+const FAINT: RangeInclusive<i8> = -MOST_LEAN..=-MOST_LEAN;
 
 /// The semitones past which two notes are too far apart to clash (opinion).
 const WIDEST_CLASH: u8 = 2 * OCTAVE + 1;
@@ -325,29 +328,46 @@ impl WrittenSong {
     }
 
     /// Parts marked harder, or as softly as can be, through more than half of
-    /// their strokes.
+    /// their strokes: both comps are one part, and both hats, which one hand plays.
     fn marked_through(&self) -> impl Iterator<Item = String> {
+        let through = |part: &str, leans: &[i8], moves: RangeInclusive<i8>| {
+            let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
+            let count = leans.len();
+            (marked * 2 > count).then(|| {
+                let quoted = |lean| format!("`{}`", marks(lean).collect::<String>());
+                let marks = moves.map(quoted).collect::<Vec<_>>().join(" or ");
+                format!(
+                    "strokes of the {part} marked {marks}: {marked} of {count}, over half: \
+                     mark fewer"
+                )
+            })
+        };
         let leans_of =
             |strokes: &[WrittenStroke]| strokes.iter().map(|s| s.lean).collect::<Vec<_>>();
-        let parts = [
+        let notes = [
             (WrittenPart::Lead.name(), leans_of(&self.lead)),
             (self.comps_named(), leans_of(&self.comps.concat())),
             (WrittenPart::Bass.name(), leans_of(&self.bass)),
         ];
-        parts.into_iter().flat_map(|(part, leans)| {
-            MOVE_A_PART.into_iter().filter_map(move |moves| {
-                let marked = leans.iter().filter(|lean| moves.contains(lean)).count();
-                let count = leans.len();
-                (marked * 2 > count).then(|| {
-                    let quoted = |lean| format!("`{}`", marks(lean).collect::<String>());
-                    let marks = moves.map(quoted).collect::<Vec<_>>().join(" or ");
-                    format!(
-                        "strokes of the {part} marked {marks}: {marked} of {count}, over half: \
-                         mark fewer"
-                    )
-                })
+        let mut hands = BTreeMap::<Hand, (Vec<&str>, Vec<i8>)>::new();
+        for (part, drum) in WrittenPart::drums() {
+            let (names, _) = hands.entry(Hand::of(drum)).or_default();
+            names.push(part.name());
+        }
+        for hit in &self.hits {
+            let (_, leans) = hands.entry(Hand::of(hit.drum)).or_default();
+            leans.push(hit.lean);
+        }
+        // not held to `FAINT`: most of a snare's strokes may be ghosts
+        let drums = (hands.into_values())
+            .filter_map(move |(names, leans)| through(&names.join(" and "), &leans, LOUD));
+        (notes.into_iter())
+            .flat_map(move |(part, leans)| {
+                [LOUD, FAINT]
+                    .into_iter()
+                    .filter_map(move |moves| through(part, &leans, moves))
             })
-        })
+            .chain(drums)
     }
 
     /// Notes a semitone apart, or that and whole octaves up to `WIDEST_CLASH`,
@@ -454,8 +474,8 @@ impl WrittenSong {
             format!("{part} {at} {} {}", note.midi, note.steps.len())
         });
         let hits = WrittenPart::drums().flat_map(|(part, drum)| {
-            let hits = self.hits.iter().filter(move |&&(_, kind)| kind == drum);
-            hits.map(move |&(step, _)| format!("{} {}", part.name(), at(step)))
+            let hits = self.hits.iter().filter(move |hit| hit.drum == drum);
+            hits.map(move |hit| format!("{} {}", part.name(), at(hit.step)))
         });
         chords.chain(notes).chain(hits).collect()
     }
@@ -986,6 +1006,28 @@ mod tests {
             song(&[("0:6 F#1 | 10:4 D2", "0+:6 F#1 | 10+:4 D2")]).faults(),
             ["strokes of the bass marked `+` or `++`: 16 of 16, over half: mark fewer"]
         );
+        for (from, to, faults) in [
+            ("snare 3: 4 12", "snare 3: 4-- 12--", ""),
+            (
+                "snare 3: 4 12",
+                "snare 3: 4+ 12++",
+                "strokes of the snare marked `+` or `++`: 16 of 16, over half: mark fewer",
+            ),
+            (
+                "kick 4: 0 7 10++",
+                "kick 4: 0+ 7+ 10++",
+                "strokes of the kick marked `+` or `++`: 12 of 20, over half: mark fewer",
+            ),
+            // an open hat is one of the hats' strokes, so it may be the one accent
+            ("open 4: 14", "open 4: 14+", ""),
+            (
+                "hat 4: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 15--",
+                "hat 4: 0+ 1+ 2+ 3+ 4+ 5+ 6+ 7+ 8+ 9+ 10+ 11+ 12+ 13+",
+                "strokes of the hat and open marked `+` or `++`: 56 of 89, over half: mark fewer",
+            ),
+        ] {
+            assert_eq!(song(&[(from, to)]).faults().join("; "), faults, "{to}");
+        }
     }
 
     #[test]
