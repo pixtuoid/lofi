@@ -7,8 +7,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
-  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
-  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
+  "measuring": "c553a7861e9e19c0f480831be2f54f4a82eb1f56d9202a64b75ac3743420d812",
+  "scorecard": "67df1738aab189b69d48f341c6ed45a1d7f8bf2df3fe89241d69586357b81340",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -119,67 +119,7 @@
      0.45
     ]
    },
-   "3 melody": {
-    "lead pentatonic share": [
-     0.7,
-     0.77,
-     0.855
-    ],
-    "lead step share": [
-     0.587,
-     0.625,
-     0.694
-    ],
-    "lead notes /bar": [
-     2.235,
-     2.95,
-     3.805
-    ],
-    "lead bars sung share": [
-     0.818,
-     0.889,
-     0.966
-    ],
-    "lead on a downbeat /bar": [
-     0.104,
-     0.206,
-     0.284
-    ],
-    "lead on a beat": [
-     0.202,
-     0.242,
-     0.308
-    ],
-    "lead on an off-eighth": [
-     0.167,
-     0.217,
-     0.263
-    ],
-    "lead median MIDI": [
-     72.0,
-     76.0,
-     78.0
-    ],
-    "lead P10-P90 st": [
-     8.7,
-     10.0,
-     12.0
-    ],
-    "lead repeat at 4 bars": [
-     0.04,
-     0.094,
-     0.163
-    ],
-    "lead repeat at 8 bars": [
-     0.026,
-     0.058,
-     0.107
-    ],
-    "lead repeat at 16 bars": [
-     0.014,
-     0.039,
-     0.109
-    ],
+   "3 voicing": {
     "polyphony": [
      2.56,
      2.81,
@@ -378,8 +318,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
-  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
-  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
+  "measuring": "c553a7861e9e19c0f480831be2f54f4a82eb1f56d9202a64b75ac3743420d812",
+  "scorecard": "67df1738aab189b69d48f341c6ed45a1d7f8bf2df3fe89241d69586357b81340",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -490,67 +430,7 @@
      0.72
     ]
    },
-   "3 melody": {
-    "lead pentatonic share": [
-     0.784,
-     0.859,
-     0.923
-    ],
-    "lead step share": [
-     0.521,
-     0.623,
-     0.679
-    ],
-    "lead notes /bar": [
-     1.785,
-     2.3,
-     2.93
-    ],
-    "lead bars sung share": [
-     0.739,
-     0.832,
-     0.923
-    ],
-    "lead on a downbeat /bar": [
-     0.111,
-     0.208,
-     0.324
-    ],
-    "lead on a beat": [
-     0.282,
-     0.346,
-     0.445
-    ],
-    "lead on an off-eighth": [
-     0.198,
-     0.278,
-     0.351
-    ],
-    "lead median MIDI": [
-     71.0,
-     74.0,
-     77.0
-    ],
-    "lead P10-P90 st": [
-     7.0,
-     10.0,
-     12.0
-    ],
-    "lead repeat at 4 bars": [
-     0.055,
-     0.118,
-     0.24
-    ],
-    "lead repeat at 8 bars": [
-     0.049,
-     0.103,
-     0.198
-    ],
-    "lead repeat at 16 bars": [
-     0.036,
-     0.09,
-     0.17
-    ],
+   "3 voicing": {
     "polyphony": [
      2.768,
      3.25,
@@ -749,8 +629,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
-  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
-  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
+  "measuring": "c553a7861e9e19c0f480831be2f54f4a82eb1f56d9202a64b75ac3743420d812",
+  "scorecard": "67df1738aab189b69d48f341c6ed45a1d7f8bf2df3fe89241d69586357b81340",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -861,67 +741,7 @@
      0.312
     ]
    },
-   "3 melody": {
-    "lead pentatonic share": [
-     0.729,
-     0.869,
-     0.925
-    ],
-    "lead step share": [
-     0.563,
-     0.643,
-     0.756
-    ],
-    "lead notes /bar": [
-     1.28,
-     1.78,
-     2.26
-    ],
-    "lead bars sung share": [
-     0.59,
-     0.744,
-     0.828
-    ],
-    "lead on a downbeat /bar": [
-     0.023,
-     0.071,
-     0.117
-    ],
-    "lead on a beat": [
-     0.079,
-     0.114,
-     0.173
-    ],
-    "lead on an off-eighth": [
-     0.25,
-     0.312,
-     0.393
-    ],
-    "lead median MIDI": [
-     67.0,
-     70.0,
-     73.0
-    ],
-    "lead P10-P90 st": [
-     5.0,
-     8.0,
-     12.0
-    ],
-    "lead repeat at 4 bars": [
-     0.054,
-     0.108,
-     0.173
-    ],
-    "lead repeat at 8 bars": [
-     0.092,
-     0.139,
-     0.202
-    ],
-    "lead repeat at 16 bars": [
-     0.036,
-     0.092,
-     0.171
-    ],
+   "3 voicing": {
     "polyphony": [
      2.19,
      2.93,
@@ -1120,8 +940,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
-  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
-  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
+  "measuring": "c553a7861e9e19c0f480831be2f54f4a82eb1f56d9202a64b75ac3743420d812",
+  "scorecard": "67df1738aab189b69d48f341c6ed45a1d7f8bf2df3fe89241d69586357b81340",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -1232,67 +1052,7 @@
      0.509
     ]
    },
-   "3 melody": {
-    "lead pentatonic share": [
-     0.704,
-     0.774,
-     0.833
-    ],
-    "lead step share": [
-     0.502,
-     0.587,
-     0.66
-    ],
-    "lead notes /bar": [
-     1.973,
-     2.235,
-     2.627
-    ],
-    "lead bars sung share": [
-     0.75,
-     0.831,
-     0.881
-    ],
-    "lead on a downbeat /bar": [
-     0.177,
-     0.278,
-     0.362
-    ],
-    "lead on a beat": [
-     0.294,
-     0.369,
-     0.444
-    ],
-    "lead on an off-eighth": [
-     0.165,
-     0.229,
-     0.286
-    ],
-    "lead median MIDI": [
-     73.0,
-     76.0,
-     77.0
-    ],
-    "lead P10-P90 st": [
-     9.0,
-     10.0,
-     12.0
-    ],
-    "lead repeat at 4 bars": [
-     0.025,
-     0.056,
-     0.085
-    ],
-    "lead repeat at 8 bars": [
-     0.016,
-     0.03,
-     0.068
-    ],
-    "lead repeat at 16 bars": [
-     0.009,
-     0.037,
-     0.09
-    ],
+   "3 voicing": {
     "polyphony": [
      3.06,
      3.32,
@@ -1491,8 +1251,8 @@
    "venvs/judge/uv.lock": "a340e8c19dd8dc212d2bce676c15ac87c272561da2113065a2b15b55685fd317",
    "venvs/split/uv.lock": "5625bd95b5139efb3d45dc345bc6fade14343aca516f1c4635ea1e46ed78d0fe"
   },
-  "measuring": "4b808399659c1080e0aeeefeef582a74f001077f4b51f1a5c12b30857f4c6b19",
-  "scorecard": "b69eb0626aedb3df96c085a21c74060f8a4dc508e3065de4914a8c6fda53adcb",
+  "measuring": "c553a7861e9e19c0f480831be2f54f4a82eb1f56d9202a64b75ac3743420d812",
+  "scorecard": "67df1738aab189b69d48f341c6ed45a1d7f8bf2df3fe89241d69586357b81340",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -1603,67 +1363,7 @@
      0.715
     ]
    },
-   "3 melody": {
-    "lead pentatonic share": [
-     0.793,
-     0.867,
-     0.928
-    ],
-    "lead step share": [
-     0.565,
-     0.633,
-     0.709
-    ],
-    "lead notes /bar": [
-     1.427,
-     1.955,
-     2.69
-    ],
-    "lead bars sung share": [
-     0.678,
-     0.778,
-     0.881
-    ],
-    "lead on a downbeat /bar": [
-     0.087,
-     0.211,
-     0.293
-    ],
-    "lead on a beat": [
-     0.288,
-     0.363,
-     0.466
-    ],
-    "lead on an off-eighth": [
-     0.215,
-     0.297,
-     0.396
-    ],
-    "lead median MIDI": [
-     70.875,
-     74.0,
-     76.0
-    ],
-    "lead P10-P90 st": [
-     8.0,
-     10.0,
-     12.5
-    ],
-    "lead repeat at 4 bars": [
-     0.046,
-     0.115,
-     0.166
-    ],
-    "lead repeat at 8 bars": [
-     0.028,
-     0.062,
-     0.155
-    ],
-    "lead repeat at 16 bars": [
-     0.018,
-     0.07,
-     0.171
-    ],
+   "3 voicing": {
     "polyphony": [
      2.995,
      3.31,
