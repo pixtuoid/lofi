@@ -34,7 +34,7 @@ One song's task is a seed's draft, a row of [rows.md](styles/rows.md), and how f
    - lead another song of the style has within 1 bpm of its tempo: voters called such pairs one song. `grep -E '^(key|tempo|(lead|comp) [a-z])' src/songs/STYLE/*.txt` shows what there is.
 
    Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp.
-2. **The row**: how the tune opens and what it is like, off one track of the style's playlist. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar. The task holds the row under its columns' names, with that page's two tables of what they say. Take the row out in the pull request that adds the song.
+2. **The row**: how the tune opens, how high it sits and where it peaks, and where the comp strikes. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar. The task holds the row under its columns' names, with that page's two tables of what they say. Take the row out in the pull request that adds the song.
 3. **How far it leaves home**: its B section, or none (LOFI-BIBLE's R11). Every song that goes away in one place for one length is a habit too, so deal it. Of four songs one goes far, two a little and one stays (opinion):
 
    | | |
@@ -84,4 +84,4 @@ Songs go in a pull request with nothing else in it. One that needs a new voice o
 A session with only this repo makes a song from end to end. What it can't do, and says so:
 
 - hear a song beside the playlists, or run the judge: the recordings are copyrighted and stay there;
-- measure a library beside its playlist, trait by trait. [rows.md](styles/rows.md) is what was read off the tracks, numbers alone.
+- measure a library beside its playlist, trait by trait. The comp's columns of [rows.md](styles/rows.md) are what was read off the tracks, numbers alone.
