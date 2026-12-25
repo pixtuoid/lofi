@@ -2,7 +2,7 @@
 //! how hard, and how long it rings. The song says what is struck; nothing here
 //! chooses a note.
 
-use super::bass::{DOWNBEAT_VELOCITY, LATER_VELOCITY, onset, velocity};
+use super::bass::{STRONG_VELOCITY, WEAK_VELOCITY};
 use super::drums::WOBBLE;
 use super::song::{
     Ends, Hold, MOST_LEAN, Way, WrittenHit, WrittenPart, WrittenSong, WrittenStroke,
@@ -12,11 +12,6 @@ use super::{
     LEAD_LAG, Note, SIXTEENTHS_PER_BAR, Score, Spread, Swing,
 };
 use crate::dsp::{NoiseStream, splitmix_draw, splitmix64};
-
-/// A comp's stroke off its chord's first 16th, under the velocity of one on it:
-/// that one says the chord, and an answer to the lead struck as hard stands
-/// over the mix where the lead rests (opinion).
-const ANSWER_SOFTER: f32 = 0.8;
 
 /// How far over its velocity's hardest a lead's hardest mark is struck.
 const PEAK_ACCENT: f32 = 0.06;
@@ -192,11 +187,6 @@ impl WrittenSong {
         self.style.playing.hands_swing.within(self.touch.swing)
     }
 
-    /// The swing of a bass note with no kick under it.
-    pub(super) fn bass_swing(&self) -> Swing {
-        self.style.playing.bass_swing.within(self.touch.swing)
-    }
-
     /// `struck`, `part`'s notes in the order struck and the stroke each is of, held
     /// until each ends.
     fn ring(&self, part: WrittenPart, struck: &[(&WrittenStroke, Note)]) -> Vec<Note> {
@@ -239,13 +229,14 @@ impl WrittenSong {
             Chair::First => Hand::Comp,
             Chair::Second => Hand::SecondComp,
         };
+        let answer_gain = self.style.playing.comp_answer_gain;
         let mut struck: Vec<(&WrittenStroke, Note)> = Vec::new();
         for stroke in self.strokes(written) {
             let rng = &mut hand.stream(seed, stroke.step);
             let at = COMP_LAG.after(self.hands_swing().at(stroke.step, beat_s), rng);
             let mut chords = self.chords.iter();
             let first = chords.any(|chord| chord.steps.start == stroke.step);
-            let softer = if first { 1.0 } else { ANSWER_SOFTER };
+            let softer = if first { 1.0 } else { answer_gain };
             let vel = leant(comp_style.velocity, 0.0, stroke.lean) * softer;
             // an uneven hand strikes no harder than its voice was fitted at
             let vel = (vel * HAND_ACCENT.draw(rng)).min(comp_style.velocity.hi());
@@ -261,7 +252,7 @@ impl WrittenSong {
 
     /// The bass under `drums`, a hit for each of the song's.
     fn bass(&self, seed: u64, drums: &[Hit], beat_s: f32) -> Vec<Note> {
-        let (swing, lag) = (self.bass_swing(), self.style.playing.bass_lag);
+        let bass = &self.style.playing.bass;
         let kicks = (self.hits.iter().zip(drums))
             .filter(|(written, _)| written.drum == DrumKind::Kick)
             .map(|(written, hit)| (written.step, hit.at))
@@ -269,11 +260,11 @@ impl WrittenSong {
         let mut struck: Vec<(&WrittenStroke, Note)> = Vec::new();
         for stroke in &self.bass {
             let rng = &mut Hand::Bass.stream(seed, stroke.step);
-            let at = onset(lag, rng, stroke.step, &kicks, swing, beat_s);
-            let velocity = velocity(stroke.step);
+            let at = bass.onset(rng, stroke.step, &kicks, self.touch.swing, beat_s);
+            let velocity = bass.velocity(stroke.step);
             let vel = leant(velocity, 0.0, stroke.lean) * HAND_ACCENT.draw(rng);
             // an uneven hand strikes no harder or softer than the bass does
-            let vel = vel.clamp(LATER_VELOCITY.base, DOWNBEAT_VELOCITY.hi());
+            let vel = vel.clamp(WEAK_VELOCITY.base, STRONG_VELOCITY.hi());
             let notes = together(at, &stroke.notes, vel);
             struck.extend(notes.into_iter().map(|note| (stroke, note)));
         }
@@ -301,10 +292,10 @@ impl WrittenSong {
 #[cfg(test)]
 mod tests {
     use super::super::song::tests::{SONG, read, with_bars};
-    use super::super::{SIXTEENTH_BEATS, assert_golden};
+    use super::super::{Playing, SIXTEENTH_BEATS, assert_golden};
     use super::*;
     use crate::compose::tests::words;
-    use crate::style::ALL_SWING;
+    use crate::style::{ALL_SWING, Style};
 
     const SEEDS: std::ops::Range<u64> = 0..16;
     const SLACK_S: f32 = 1e-4;
@@ -408,8 +399,8 @@ mod tests {
             with_bars("lead 3: 0 C5\ncomp 1: 0++ E3\ncomp2 2: 0 E3\nbass 3: 0++ F#1 | 7-- F#1\n");
         let hardest = [
             song.comp_styles[0].velocity.hi(),
-            DOWNBEAT_VELOCITY.hi(),
-            -LATER_VELOCITY.base,
+            STRONG_VELOCITY.hi(),
+            -WEAK_VELOCITY.base,
         ];
         let mut reached = [f32::MIN; 3];
         for seed in SEEDS {
@@ -468,7 +459,7 @@ mod tests {
                 let bar_at = (bar - 1) as f32 * BEATS_PER_BAR * score.beat_s();
                 bar_at + song.touch.swing.at(step, score.beat_s())
             };
-            let bass_lag = ALL_SWING.playing.bass_lag;
+            let bass_lag = ALL_SWING.playing.bass.lag;
             let [first, second] = &score.comps;
             for (note, on, lag) in [
                 (score.sparkle[0], on(3, 2), LEAD_LAG),
@@ -497,7 +488,7 @@ mod tests {
             let grid = |step: f32| step * sixteenth;
             let ons = [kick(32), grid(35.0), grid(40.0), grid(51.0), kick(55)];
             for (note, on) in score.bass.iter().zip(ons) {
-                assert!(lags(note.at, on, song.style.playing.bass_lag), "{note:?}");
+                assert!(lags(note.at, on, song.style.playing.bass.lag), "{note:?}");
             }
             let ends: Vec<f32> = score.bass.iter().map(|n| n.at + n.dur).collect();
             let [first, second, third, _, last] = score.bass[..] else {
@@ -526,16 +517,32 @@ mod tests {
         }
     }
 
-    /// Marked alike, a comp's stroke on its chord's first 16th is the harder.
+    /// Marked alike, a comp's stroke on its chord's first 16th is the harder, by
+    /// what its style says.
     #[test]
-    fn a_comps_answer_is_softer_than_its_chord() {
-        let song = with_bars("lead 3: 0 C5\ncomp 2: 0 E3 | 4 E3\ncomp2 3: 0 E3\n");
-        let sums = SEEDS.fold([0.0; 2], |sums, seed| {
-            let notes = song.strike(seed).comps[0].notes.clone();
-            [sums[0] + notes[0].vel, sums[1] + notes[1].vel]
-        });
-        let ratio = sums[1] / sums[0];
-        assert!((ratio - ANSWER_SOFTER).abs() < 0.05, "{ratio}");
+    fn a_comps_answer_is_as_soft_as_its_style_says() {
+        static HALF_AS_HARD: Style = Style {
+            playing: Playing {
+                comp_answer_gain: 0.5,
+                ..ALL_SWING.playing
+            },
+            draft: None,
+            ..ALL_SWING
+        };
+        let mut song = with_bars("lead 3: 0 C5\ncomp 2: 0 E3 | 4 E3\ncomp2 3: 0 E3\n");
+        for style in [&ALL_SWING, &HALF_AS_HARD] {
+            song.style = style;
+            let sums = SEEDS.fold([0.0; 2], |sums, seed| {
+                let notes = song.strike(seed).comps[0].notes.clone();
+                [sums[0] + notes[0].vel, sums[1] + notes[1].vel]
+            });
+            let ratio = sums[1] / sums[0];
+            let answer_gain = style.playing.comp_answer_gain;
+            assert!(
+                (ratio - answer_gain).abs() < 0.05,
+                "{ratio}, for {answer_gain}"
+            );
+        }
     }
 
     #[test]
