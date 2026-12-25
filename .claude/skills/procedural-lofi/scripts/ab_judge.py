@@ -29,9 +29,8 @@ A score is a guard against regression from a base batch to a candidate,
 never an objective to maximize: lofi's character is held by LOFI-BIBLE.md,
 its roll-off by the descriptors too. No learned judge of preference
 sits beside the distance: the two that did, Audiobox Aesthetics' CE and
-TuneJury, too often rated a held-out reference with another style's mixed
-under it no worse than the reference itself to be seated (opinion; #168 holds
-the run).
+TuneJury, too often rated a reference with another style's mixed under it no
+worse than the reference itself to be seated (opinion; #168 holds the run).
 
 Per-song FAD, the method of https://arxiv.org/abs/2311.01616 (ICASSP 2024) and
 of its toolkit, fadtk:
@@ -108,10 +107,6 @@ FULL_SCALE_STEPS = 1 << 15
 # two cuts of one sound part by under two; `moved` fits its gain to the cuts,
 # which adds a little at the peaks (the commit that set this measures it)
 ROUNDING_STEPS = 2
-
-# reference tracks left out of the frames a take is read against, so their own
-# per-song FAD shows what real lofi scores (opinion)
-HOLDOUT = 12
 
 # the smoke's take, at lofi's own rate (`SAMPLE_RATE` in src/dsp.rs), the one
 # a batch's takes arrive at
@@ -222,10 +217,15 @@ class Fad:
         with locked(lock_file(caches, self.manifest_sha)):
             self.lufs = self.level(tracks, takes_lufs, caches)
             frames = self.corpus(tracks, caches)
-        # by their sha256s, so no manifest's order moves the choice
-        held = [path.name for path, _ in sorted(tracks, key=lambda t: t[1])[:HOLDOUT]]
-        self.distance = against(np.concatenate([f for track, f in frames.items() if track not in held]))
-        self.calibration = {track: self.distance(frames[track]) for track in sorted(held)}
+        self.distance = against(np.concatenate(list(frames.values())))
+        # what a real track of the style scores, for `verdict.margin`: each read
+        # against all the others, as near as a corpus without it comes to the one
+        # a take is read against
+        # (https://scikit-learn.org/stable/modules/cross_validation.html, "Leave One Out")
+        self.calibration = {
+            track: against(np.concatenate([f for other, f in frames.items() if other != track]))(own)
+            for track, own in frames.items()
+        }
 
     def level(self, tracks, takes_lufs, caches):
         """The one level every input is heard at: the takes', unless a
@@ -389,9 +389,9 @@ def record_of(args, takes, sides):
     ]
     record = {"floor_re_take_db": FLOOR_RE_TAKE_DB, **seat}
     corpora = seat.get("corpora", {})
-    held = {style: list(corpus["fad_calibration"].values()) for style, corpus in corpora.items()}
+    calibration = {style: list(corpus["fad_calibration"].values()) for style, corpus in corpora.items()}
 
-    result = judged(pairs, held, replaced(takes))
+    result = judged(pairs, calibration, replaced(takes))
     verdict = {}
     for group, g in result["groups"].items():
         v = {
@@ -461,10 +461,10 @@ def record_of(args, takes, sides):
         table.append(f"DISSENT {group}: {DISSENT}")
     if scored:
         table.append(f"alpha {result['alpha']:.4g} a test, so one needs {result['min_untied']} untied pairs to ever reject\n")
-    for style, fads in held.items():
+    for style, fads in calibration.items():
         mine = [p for p in pairs if p["style"] == style and "gain" in p]
         table.append(
-            f"FAD calibration, {style}: {len(fads)} held-out references, median {np.median(fads):.4f}"
+            f"FAD calibration, {style}: {len(fads)} references, each from the others, median {np.median(fads):.4f}"
             f" ({min(fads):.4f}..{max(fads):.4f}), so its guard's margin is {result['margin'][style]:.4f};"
             f" takes: base median {np.median([p['base']['fad'] for p in mine]):.4f},"
             f" cand median {np.median([p['cand']['fad'] for p in mine]):.4f}"
