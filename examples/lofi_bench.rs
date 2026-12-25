@@ -208,11 +208,11 @@ fn plays_day_then_night(
     Ok(())
 }
 
-/// Plays [`ROOM_S`] of `room` under `controls` in `buf`-long chunks, and
-/// says whether it passed its gates: the mean real-time factor within
-/// [`MEAN_RTF`], every frame finite, and not all of them silent, as a build
-/// that plays nothing would be.
-fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
+/// Plays [`ROOM_S`] of a room under `controls` in `buf`-long chunks, named by
+/// `label` in what it prints, and says whether it passed its gates: the mean
+/// real-time factor within [`MEAN_RTF`], every frame finite, and not all of
+/// them silent, as a build that plays nothing would be.
+fn play_room(buf: &mut [Frame], label: &str, controls: Controls) -> bool {
     let mut music = Performance::new(SEEDS.start, controls);
     let (mut took, mut sounded) = (0.0, false);
     while music.position() < u64::from(ROOM_S) * u64::from(SAMPLE_RATE) {
@@ -222,7 +222,7 @@ fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
         took += clock.secs();
         if let Some(i) = buf.iter().position(|f| !f.iter().all(|v| v.is_finite())) {
             say(&format!(
-                "{room}: frame {} plays {:?}",
+                "{label}: frame {} plays {:?}",
                 at + i as u64,
                 buf[i]
             ));
@@ -238,7 +238,7 @@ fn play_room(buf: &mut [Frame], room: &str, controls: Controls) -> bool {
         "silent"
     };
     say(&format!(
-        "{room}, {:.0} min: mean real-time factor {rtf:.4} (gate {MEAN_RTF}), {heard}",
+        "{label}, {:.0} min: mean real-time factor {rtf:.4} (gate {MEAN_RTF}), {heard}",
         played / 60.0
     ));
     rtf <= MEAN_RTF && sounded
