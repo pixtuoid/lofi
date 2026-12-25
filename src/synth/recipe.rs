@@ -184,6 +184,7 @@ mod tests {
     use super::*;
     use crate::compose::DrumKind;
     use crate::compose::song::tests::test_score;
+    use crate::style::Style;
 
     /// A clap's time is its last hand's, the one a listener hears the beat on:
     /// the hands before it sound ahead of the beat, and none after.
@@ -267,7 +268,7 @@ mod tests {
             let (played, _) = part.note(0, &mut NoiseStream::new(0), SAMPLE_RATE);
             played == instrument.voice()(n.midi, n.dur, n.vel, SAMPLE_RATE)
         };
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             for &instrument in style.playing.lead.instruments {
                 let score = Score {
                     lead_instrument: instrument,
@@ -312,8 +313,7 @@ mod tests {
     /// chair's instrument moved would play through the first's chain.
     #[test]
     fn both_chairs_of_a_lane_read_one_recipe() {
-        use crate::style::STYLES;
-        for style in STYLES {
+        for &style in Style::ALL {
             let score = test_score(style);
             for lane in Lane::ALL {
                 let [first, second] = Chair::ALL.map(|chair| part(&score, lane, chair));

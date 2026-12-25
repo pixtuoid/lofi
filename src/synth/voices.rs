@@ -1091,7 +1091,7 @@ mod tests {
     use crate::compose::highest_hat_band;
     use crate::dsp::{band_energy_share, centroid_hz, hann, power};
     use crate::stream::lanes::ROLLOFF_HZ;
-    use crate::style::HIPHOP;
+    use crate::style::{HIPHOP, Style};
     use crate::synth::{AUDIBLE_STEP_DB, onset};
 
     /// A guitar's low open string.
@@ -1100,7 +1100,7 @@ mod tests {
     /// The notes the voice tests sweep: from [`E2`] up to the highest a
     /// style's lead sings.
     fn sweep() -> RangeInclusive<u8> {
-        let leads = crate::style::STYLES.iter().map(|style| &style.playing.lead);
+        let leads = Style::ALL.iter().map(|style| &style.playing.lead);
         E2..=(leads.map(|lead| lead.hi).max()).expect("a style sings a lead")
     }
 
@@ -1670,7 +1670,7 @@ mod tests {
     /// style so an instrument it gains is held where it can sound.
     fn played_instruments() -> Vec<Instrument> {
         let mut played = Vec::new();
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let leads = style.playing.lead.instruments.iter().copied();
             let comps = style.playing.comp.iter().map(|comp| comp.instrument);
             for instrument in leads.chain(comps) {
@@ -1729,7 +1729,7 @@ mod tests {
     #[test]
     fn a_triad_sounds_under_a_chord_with_its_7th() {
         let notes = [48, 52, 55, 59];
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let [triad, seventh] = [&notes[..3], &notes[..]]
                 .map(|notes| mean_square_db(&chord(style.sound.chord, notes, 2.0, SAMPLE_RATE)));
             let under = seventh - triad;
@@ -1842,7 +1842,7 @@ mod tests {
                 (VIBE_H3_RATIO, VIBE_H3_LEVEL, VIBE_H3_RATE),
             ],
         );
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let tone = style.sound.chord;
             check(
                 &format!("{style:?}'s chord"),
@@ -2003,7 +2003,7 @@ mod tests {
     fn a_pads_chord_fades_in_each_note_slower_than_the_last() {
         // no two of their first three harmonics sound within a window's reach
         const CHORD: [u8; 4] = [57, 62, 66, 71];
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let tone = style.sound.chord;
             let sound = chord(tone, &CHORD, 1.0, SAMPLE_RATE);
             let halfway = tone.attack_s / 2.0;
@@ -2026,7 +2026,7 @@ mod tests {
     #[test]
     fn a_pads_chord_rings_past_its_bar() {
         const BAR_S: f32 = 3.0;
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let tone = style.sound.chord;
             let sound = chord(tone, &[69; 4], BAR_S, SAMPLE_RATE);
             assert_eq!(sound.len(), samples_at(BAR_S + tone.ring_s, SAMPLE_RATE));
@@ -2064,7 +2064,7 @@ mod tests {
         for instrument in played_instruments() {
             voices.push((format!("{instrument:?}"), note(instrument.voice()), a4));
         }
-        for style in crate::style::STYLES {
+        for &style in Style::ALL {
             let tone = style.sound.chord;
             let render = move |sr| chord(tone, &[69; 4], 1.0, sr);
             voices.push((format!("{style:?} chord"), Box::new(render), a4));
@@ -2544,7 +2544,7 @@ mod tests {
     /// the corner, as one did, played little the chain lets through.
     #[test]
     fn a_hat_sounds_under_the_drums_chain() {
-        let corner = (crate::style::STYLES.iter())
+        let corner = (Style::ALL.iter())
             .map(|style| style.sound.drums.cutoff_hz)
             .fold(ROLLOFF_HZ, f32::min);
         let Noise { lo_hz, hi_hz, .. } = HAT.noise;

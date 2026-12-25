@@ -11,10 +11,8 @@ use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, anyhow, ensure};
-use clap::builder::TypedValueParser as _;
 use clap::{Parser, Subcommand};
-use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, KeyNote, STYLES, WrittenSong};
+use pixtuoid_lofi::audition::{self, HIPHOP, KeyNote, Style, WrittenSong};
 use pixtuoid_lofi_tools::batch;
 
 use b_section::Contrast;
@@ -50,7 +48,7 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
             write!(out, "{}", Contrast::of(song(file)?, bars.clone())?)?;
         }
         Ask::Draft { seed, style, key } => {
-            let draft = audition::draft(*seed, *style, *key);
+            let draft = audition::draft(*seed, style, *key);
             write!(
                 out,
                 "{}",
@@ -100,13 +98,8 @@ enum Ask {
     Draft {
         seed: u64,
         /// The style it is written in
-        #[arg(
-            long,
-            default_value = STYLES[0].0,
-            value_parser = batch::index_in(STYLES.map(|(name, _)| name))
-                .map(|i| Controls::default().with_daylight(STYLES[i].1))
-        )]
-        style: Controls,
+        #[arg(long, default_value = HIPHOP.name(), value_parser = batch::style())]
+        style: &'static Style,
         /// Move it whole onto this note, in place of the one the seed draws
         #[arg(long, value_name = "NOTE", value_parser = audition::key_note)]
         key: Option<KeyNote>,
@@ -299,8 +292,7 @@ mod tests {
         // a minor song, whose key on Eb would else be spelled D#
         let (moved, _) = asked(&["draft", "5053", "--key", "Eb"]);
         assert!(moved.starts_with("style hiphop\nkey Eb minor\n"), "{moved}");
-        let night = Controls::default().with_daylight(0.0);
-        let drawn = audition::draft(7, night, None).expect("a seed draws sleep's songs");
+        let drawn = audition::draft(7, &audition::SLEEP, None).expect("a seed draws sleep's songs");
         assert_eq!(asked(&["draft", "7", "--style", "sleep"]).0, drawn);
         assert_ne!(asked(&["draft", "7"]).0, drawn);
     }

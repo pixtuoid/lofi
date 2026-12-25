@@ -27,7 +27,7 @@ use super::{
     ANTICIPATION_S, Chair, CompStyle, DrumKind, Edge, Instrument, Kit, LEAD_LAG, OCTAVE,
     SIXTEENTH_BEATS, SIXTEENTHS_PER_BAR, Spread, Swing, harmony,
 };
-use crate::style::{STYLES, Style};
+use crate::style::Style;
 
 /// A song as its file has it, each stroke on the grid and none struck yet.
 #[derive(Debug)]
@@ -166,13 +166,8 @@ impl WrittenSong {
     }
 
     /// The style the song is written in.
-    pub(crate) fn style(&self) -> &'static Style {
+    pub fn style(&self) -> &'static Style {
         self.style
-    }
-
-    /// The name of the style the song is written in.
-    pub fn style_name(&self) -> &'static str {
-        self.style.name
     }
 
     /// What of the song sounds in each bar.
@@ -823,7 +818,11 @@ fn said(text: &str) -> impl Iterator<Item = (usize, &str)> {
 
 /// The style `says` names.
 fn style(says: &str) -> Result<&'static Style, String> {
-    one_of(STYLE, says, STYLES.map(|style| (style.name, style)))
+    one_of(
+        STYLE,
+        says,
+        Style::ALL.iter().map(|&style| (style.name, style)),
+    )
 }
 
 /// The one of `pool` that `name` names, a `what`.
@@ -1410,7 +1409,7 @@ clap 6: 4 12
                 "style polka",
                 format!(
                     "line 1: no such style: polka ({})",
-                    STYLES.map(|style| style.name).join(", ")
+                    Vec::from_iter(Style::ALL.iter().map(|style| style.name)).join(", ")
                 ),
             ),
         ] {

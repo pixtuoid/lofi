@@ -311,9 +311,9 @@ impl Score {
             .collect()
     }
 
-    /// The name of the style this score was written in.
-    pub fn style_name(&self) -> &'static str {
-        self.style.name
+    /// The style this score was written in.
+    pub fn style(&self) -> &'static Style {
+        self.style
     }
 
     /// Every kick's time in the song, in order.
@@ -401,7 +401,7 @@ pub(crate) struct CompStyle {
 /// The most any song has of what `said` reads off it.
 #[cfg(test)]
 fn most(said: fn(&song::WrittenSong) -> f32) -> f32 {
-    let files = (super::style::STYLES.into_iter()).flat_map(super::songs::written_in);
+    let files = (Style::ALL.iter()).flat_map(|&style| super::songs::written_in(style));
     let songs = files.map(|file| song::WrittenSong::read(file.text).expect("a song reads"));
     songs.map(|song| said(&song)).fold(0.0, f32::max)
 }
@@ -550,7 +550,7 @@ fn nth(u: f32, n: usize) -> usize {
     ((u * n as f32) as usize).min(n.saturating_sub(1))
 }
 
-fn pick(rng: &mut NoiseStream, n: usize) -> usize {
+pub(crate) fn pick(rng: &mut NoiseStream, n: usize) -> usize {
     nth(rng.unit(), n)
 }
 
