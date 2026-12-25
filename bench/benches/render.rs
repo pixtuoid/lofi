@@ -74,10 +74,13 @@ fn render(c: &mut Criterion) {
 /// The runs whose first songs are played under `controls`, by name.
 fn runs(controls: Controls) -> Vec<(String, Run)> {
     match written_songs(controls) {
-        Some(songs) => (songs.into_iter())
-            .filter(|(name, _)| SONGS.contains(name))
-            .map(|(name, run)| (name.to_owned(), run))
-            .collect(),
+        Some(songs) => SONGS
+            .map(|name| {
+                let song = songs.iter().find(|&&(listed, _)| listed == name);
+                let (_, run) = song.unwrap_or_else(|| panic!("no song is called {name}"));
+                (name.to_owned(), run.clone())
+            })
+            .into(),
         None => SEEDS.map(|seed| (seed.to_string(), seed.into())).into(),
     }
 }

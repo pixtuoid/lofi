@@ -1443,7 +1443,9 @@ bass 4-10 = 3
                 223,
                 [38, 39],
             ),
-            // its lowest string, which it strikes last, struck again
+            // a guitar's chord on its bar's last 16th, plucked at once
+            (guitar, "15 F#2 C#3 F#3 A3 C#4", "comp on 15", 404, [35, 37]),
+            // the lowest string, which an upstroke strikes last, struck again
             (
                 guitar,
                 "0< F#2 C#3 F#3 A3 C#4 | 1 F#2",

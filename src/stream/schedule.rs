@@ -2983,8 +2983,8 @@ mod tests {
             .collect()
     }
 
-    /// The test song of `style` on each instrument its lead and its comps can
-    /// play, in as few scores as the more of the two has instruments.
+    /// [`test_score`]'s score in `style` on each instrument its lead and its comps
+    /// can play, in as few scores as the more of the two has instruments.
     fn scores_on_every_instrument(style: &'static Style) -> Vec<Score> {
         let leads = (style.playing.lead.instruments.iter()).map(|&(lead, _)| lead);
         let comps = style.playing.every_comp().map(|part| part.instrument);
