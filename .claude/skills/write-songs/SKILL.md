@@ -73,7 +73,7 @@ A song goes in with three keeps, none calling it the same as another. Of two new
 
 ### 6. Add
 
-The file goes to `src/songs/STYLE/`, named by the song's name in lower case with hyphens, and that name into the list. Drop the draft's `// plays` lines, the writer's task. `just test` reads every file. The pull request's body gives, for each song, its votes, what any voter called it the same as, and what the look at its tune answered.
+The file goes to `src/songs/STYLE/`, named by the song's name in lower case with hyphens, and that name into the list. Drop the draft's `// plays` lines, the writer's task, and the `// name` line, which the file's own name says. `just test` reads every file. The pull request's body gives, for each song, its votes, what any voter called it the same as, and what the look at its tune answered.
 
 A new song changes what the engine plays, so the pull request also waits for the judge's verdict (`AGENTS.md`, "Changing the sound"), which only the owner's Mac gives.
 

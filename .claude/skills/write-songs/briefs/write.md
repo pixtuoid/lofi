@@ -2,7 +2,7 @@
 
 You write one song's lead, its comp, its bass, and how the pad voices the chords. Tempo, key, chords, instruments, the drums, and which part plays in which bar are in the file you are given, and stay as they are but in the bars of its B section. Your task says how the tune opens, what the whole tune is like, and how far the song leaves home; the style's page says who hears it and what its tracks do.
 
-Read this, the style's page, your task, the first comment of `src/compose/song.rs` (how a file is written) and the notes a part is written between, in `src/compose/desk.rs` and, for the lead, your style's record in `src/style.rs`. Read no other song: writers who saw one wrote it again. Work in your own folder. Start no other agents, commit nothing.
+Read this, the style's page, your task, the first comment of `src/compose/song.rs` (how a file is written) and what a song is held to: `src/compose/desk.rs` down to its tests, each rule in the comment over it, and for the lead's notes your style's record in `src/style.rs`. What the desk checks isn't said again here. Read no other song: writers who saw one wrote it again. Work in your own folder. Start no other agents, commit nothing.
 
 You can't hear it. So write what you can hear in your head, sing each line slowly against the chord under it, at the tempo, and read the grid as a musician reads a score.
 
@@ -26,7 +26,7 @@ These are relations, not recipes. No song has them all, and each was built round
 - A note struck again isn't always soft and then loud: the second may be the echo, or neither the louder.
 - Its phrases don't all close alike. The songs that were liked come down by two steps at the end of four phrases in ten at most.
 - It comes back by more than one door: on another note, in another place of the bar, or after a phrase that is something else.
-- Where the bar or the loop is entered matters: a pickup into it, a note held over it, or plain silence before it. A note held over it is one the next chord takes.
+- Where the bar or the loop is entered matters: a pickup into it, a note held over it, or plain silence before it.
 - Your task's row wins where it pulls against a line here. A little outside it is near enough. If a good line and the row can't live together, keep the line and say so.
 
 How far apart songs may be, not a list to choose from: a long line that hardly stops, winding down through an octave, then two bars of nothing. A long note on the bar's 1 that falls a step late, each time over another chord. A figure that starts before the bar and is over by its 1. A phrase that loses a note each time it comes, until one is left. A call low down and its answer high up, both the lead's, that swap places. Four neighbouring notes all song, and only their rhythm moves.
@@ -39,8 +39,8 @@ How far apart songs may be, not a list to choose from: a long line that hardly s
 - It goes on under the lead, as busy while the lead moves as in its gaps. The lead speaks, it stops, the comp fills the hole: readers named that in every song that did it. What leaves the lead room is place and touch: lower, softer, one note at a time.
 - Its strikes keep their places whatever the lead does, so some land on a lead note. Don't dodge them.
 - An answer, a small tune of its own that takes up what the lead said, is an event: once or twice in a song. In a bar where the lead is out, the comp is what one hears.
-- Its top note is a line: it stays or steps from chord to chord, under the lead note that is sounding. Its middle note lies about B3 to C4.
-- Write what the player's hands would do. A guitarist has six strings and one hand on the neck, and can leave the root to the bass; low down a chord is a fifth, a 7th or a tenth, and its third goes up.
+- Its top note is a line: it stays or steps from chord to chord. Its middle note lies about B3 to C4.
+- Write what the player's hands would do. A guitarist has six strings and one hand on the neck, and can leave the root to the bass.
 
 **The bass**: with the kick on the chord's root, then somewhere: a step, a semitone or a fifth that leads into the next root. It moves in the bars the lead leaves alone. Few notes, and most of them on a kick.
 
@@ -50,7 +50,7 @@ How far apart songs may be, not a list to choose from: a long line that hardly s
 
 - In any bar one part is speaking, and the others go on under it.
 - An opening without the lead still says something: the comp can hint there at what the lead will sing.
-- Harder and softer strokes follow the phrase: up to its top, away after it. No note is much louder than its line. As many strokes lean as fall away, or the part comes out louder or softer than it is mixed.
+- Harder and softer strokes follow the phrase: up to its top, away after it. No note is much louder than its line.
 - The end comes to rest.
 
 **What the ear forgives least**: two notes a semitone apart from different parts, held together; the desk lists them, and each is there because you mean it, or it goes. And a note that hangs on over the ones after it: write every length, and the silence after it.
@@ -89,7 +89,7 @@ The chords and the drums of the B section's bars are yours: `kick 41: 0 10`, and
 
 ## Hand it over
 
-1. Name it on the file's first line, `// name: Two Or Three Words`, and under it what the idea is, in a line or two. What it says of a part holds to the end, through the B section too. A comment elsewhere gives a reason ("softer, so that the lead stands clear"), says what job a player has ("keeps the time while the band is out") or whose tune a line takes up. One that says what the lines under it already say ("walks on the beats, under notes that stand") goes: review sends the song back for it. It stands over the first line it is about, and names no bars and no run of notes. Nothing in the file claims a fact about other music, but for the name of the tune your task gave you to sing.
+1. Name it on the file's first line, `// name: Two Or Three Words`, and under it what the idea is, in a line or two. What it says of a part holds to the end, through the B section too. Its other comments are the few that [comments.md](comments.md) allows. Nothing in the file claims a fact about other music, but for the name of the tune your task gave you to sing.
 2. Run `DESK check FILE` until there are no faults. If the song has a B section, run `DESK b-section FILE FIRST-LAST` on its bars, and where it says `not heard` change who plays there, not the tune. Only a tune handed to another player in the same register is heard and reads low: say so if that is yours. Then `DESK sheet FILE`, to read it from the first bar to the last as a musician who has never seen it and isn't listening closely. Where does it leave home? Would you notice? Would you think it had ended? Is it home, and is home different? Mend what you would send back.
 3. Ask once of the tune: do I know it from anywhere? Sing its main figure in its own rhythm. If it is a phrase of a song you know, notes and rhythm both, write another, unless your task names that song. The same notes in another rhythm are nobody's.
 
