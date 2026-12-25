@@ -248,16 +248,18 @@ fn kick(rng: &mut NoiseStream, fall: f32, sr: u32) -> Vec<f32> {
     buf
 }
 
-/// The snare: the recorded kit's snare's head modes, the six strongest spectral
-/// peaks under 1.2 kHz over its hits' first 300 ms, each with the rate its
-/// level fell at there, and its wires, noise whose skirt reaches over 4 kHz as
-/// the playlist's snares' does. Its attack is fitted to that snare's time to
-/// its peak, as the commit that set it measures. The tune sets the modes where
-/// the playlist's shells ring, and the pace at the fall its snares read before
-/// the drums were read again on 2026-12-23 (LOFI-BIBLE.md's Drums). Tune and
-/// wires are fitted to six of its tracks as Logic Pro's split reads them (the
-/// PR that set them holds the fit), and its level to the share of the kit's
-/// power its snares hold there, as the PR that set it measures.
+/// The snare. The recorded kit's snare gives its modes, the six strongest
+/// spectral peaks under 1.2 kHz over the recorded hits' first 300 ms, each with
+/// the rate its level fell at there, and its attack, fitted to those hits' time
+/// to their peak, as the commit that set it measures.
+///
+/// The hiphop playlist's snares give the rest: the tune is where their shells
+/// ring; the pace is the fall they read before the drums were read again on
+/// 2026-12-23 (LOFI-BIBLE.md's Drums); the wires are noise whose skirt reaches
+/// over 4 kHz as theirs does. Tune and wires are fitted to six of the
+/// playlist's tracks as Logic Pro's split reads them (the PR that set them
+/// holds the fit), and the level to the share of the kit's power the playlist's
+/// snares hold there, as the PR that set it measures.
 const SNARE: Drum = Drum {
     len_s: 0.2,
     attack_s: 0.003,
