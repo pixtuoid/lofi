@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Judges TREE's committed head against its merge-base with origin/main on this
-# machine, the verdict a PR that changes the render records in its body: renders
+# machine, the verdict AGENTS.md's "Changing the sound" asks of a PR: renders
 # both commits (`render.sh`), and runs TREE's `ab_judge.py` over the pair against
 # REFS, each style's private corpus, in the judge's venv, synced to its lock
 # first. OUT, which stays outside the repo, keeps the verdict in a directory of

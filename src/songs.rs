@@ -1,8 +1,5 @@
 //! The written songs, a text file each in `src/songs`, which
 //! [`crate::compose::song`] reads.
-//!
-//! Whoever adds or edits one runs `lofi_desk check` on it. No test does: a song
-//! is accepted once, and a rule of the desk's may get stricter after.
 
 use crate::compose::song::WrittenSong;
 use crate::style::Style;
@@ -95,7 +92,6 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::style::STYLES;
 
     /// A file the list leaves out would never play, unseen.
     #[test]
@@ -132,7 +128,7 @@ mod tests {
     /// A run of a style that has none would have nothing to play.
     #[test]
     fn every_style_has_a_song() {
-        for style in STYLES {
+        for &style in Style::ALL {
             assert!(!written_in(style).is_empty(), "{style:?}");
         }
     }

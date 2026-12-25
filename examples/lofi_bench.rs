@@ -15,7 +15,7 @@ use std::hint::black_box;
 use std::ops::Range;
 use std::process::ExitCode;
 
-use pixtuoid_lofi::audition::{self, Queue, STYLES, TIER_INTENSITIES};
+use pixtuoid_lofi::audition::{self, Queue, Style, TIER_INTENSITIES};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
 
@@ -74,15 +74,14 @@ fn main() -> ExitCode {
         at as f64 / f64::from(SAMPLE_RATE)
     ));
     let mut pass = share <= WORST_CHUNK_SHARE;
-    for (style, daylight) in STYLES {
+    for &style in Style::ALL {
         for (room, intensity) in [
             ("empty", TIER_INTENSITIES[0]),
             ("busy", TIER_INTENSITIES[2]),
         ] {
-            let controls = Controls::default()
-                .with_daylight(daylight)
-                .with_intensity(intensity);
-            pass &= play_room(&mut buf, &format!("{style}, {room} room"), controls);
+            let controls = audition::in_style(Controls::default(), style).with_intensity(intensity);
+            let room = format!("{}, {room} room", style.name());
+            pass &= play_room(&mut buf, &room, controls);
         }
     }
     if pass {

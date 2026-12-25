@@ -20,9 +20,9 @@ use rodio::{
 /// Plays endless lofi through your speakers. Press Ctrl+C to stop it.
 #[derive(Debug, Parser)]
 struct Args {
-    /// The kind of lofi
+    /// The time of day it is for
     #[arg(long, value_enum, default_value_t)]
-    style: Style,
+    time: Time,
     /// How much goes on in it
     #[arg(long, value_enum, default_value_t)]
     mood: Mood,
@@ -37,12 +37,12 @@ struct Args {
 }
 
 #[derive(Clone, Copy, Debug, Default, ValueEnum)]
-enum Style {
-    /// Hip-hop beats, for the day
+enum Time {
+    /// Songs to work to
     #[default]
-    HipHop,
-    /// Soft, for the night
-    Sleepy,
+    Day,
+    /// Soft, slow ones to wind down to
+    Night,
 }
 
 #[derive(Clone, Copy, Debug, Default, ValueEnum)]
@@ -65,9 +65,9 @@ impl Args {
 
     /// The same choices as lofi knows them.
     fn controls(&self) -> Controls {
-        let daylight = match self.style {
-            Style::HipHop => 1.0,
-            Style::Sleepy => 0.0,
+        let daylight = match self.time {
+            Time::Day => 1.0,
+            Time::Night => 0.0,
         };
         let controls = Controls::default()
             .with_daylight(daylight)
@@ -81,15 +81,15 @@ impl Args {
 
     /// What to tell the listener while `seed`'s songs play.
     fn playing(&self, seed: u64) -> String {
-        let (style, mood) = (spelled(self.style), spelled(self.mood));
+        let (time, mood) = (spelled(self.time), spelled(self.mood));
         let (weather, rain) = match self.rain {
             true => (", in the rain", " --rain"),
             false => ("", ""),
         };
         format!(
-            "Playing {style} lofi, {mood}{weather}. Press Ctrl+C to stop.\n\n\
+            "Playing lofi for the {time}, {mood}{weather}. Press Ctrl+C to stop.\n\n\
              To hear these songs again, on this version:\n  \
-             {COMMAND} -- --style {style} --mood {mood}{rain} --seed {seed}\n\
+             {COMMAND} -- --time {time} --mood {mood}{rain} --seed {seed}\n\
              To see what else it plays:\n  \
              {COMMAND} -- --help"
         )
@@ -241,8 +241,8 @@ mod tests {
     fn each_choice_is_the_control_it_names() {
         let default = Controls::default();
         assert_eq!(args(&[]).controls(), default);
-        assert!(args(&["--style", "sleepy"]).controls().daylight < Controls::DUSK);
-        assert!(args(&["--style", "hip-hop"]).controls().daylight >= Controls::DUSK);
+        assert!(args(&["--time", "night"]).controls().daylight < Controls::DUSK);
+        assert!(args(&["--time", "day"]).controls().daylight >= Controls::DUSK);
         assert_eq!(args(&["--mood", "calm"]).controls().intensity, 0.0);
         assert!(args(&["--mood", "lively"]).controls().intensity > default.intensity);
         assert_eq!(args(&["--rain"]).controls(), default.with_rain(1.0));
@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn it_says_how_to_stop_it_and_how_to_hear_the_same_songs_again() {
-        for flags in [&[][..], &["--style", "sleepy", "--mood", "calm", "--rain"]] {
+        for flags in [&[][..], &["--time", "night", "--mood", "calm", "--rain"]] {
             let plays = args(flags);
             let said = plays.playing(7);
             assert!(said.contains("Ctrl+C"), "{said}");

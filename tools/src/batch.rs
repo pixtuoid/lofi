@@ -10,7 +10,7 @@ use anyhow::{anyhow, ensure};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, ValueEnum};
 use pixtuoid_lofi::audition::{
-    self, Lane, Queue, Run, STYLES, Score, Stems, TIER_INTENSITIES, WrittenSong,
+    self, HIPHOP, Lane, Queue, Run, Score, Stems, Style, TIER_INTENSITIES, WrittenSong,
 };
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi::{Controls, Frame, Performance};
@@ -56,12 +56,12 @@ enum Named {
 #[derive(Clone, Copy, Debug, PartialEq, ValueEnum)]
 enum Sweep {
     /// Asks for Empty, Busy over the take's middle half, then Empty again,
-    /// at full day.
+    /// in the hiphop style.
     Intensity,
     /// Asks for night as a day song plays, so a sleep song follows it.
     Dusk,
-    /// Asks for rain over the take's middle half, dry around it, at full day
-    /// and a moderate room.
+    /// Asks for rain over the take's middle half, dry around it, in the hiphop
+    /// style and a moderate room.
     Rain,
 }
 
@@ -69,22 +69,28 @@ enum Sweep {
 /// since a song's style latches at its first bar.
 const DUSK_SONGS: u64 = 2;
 
+/// The style a sweep of the room or of the rain holds still.
+const SWEPT_STYLE: &Style = &HIPHOP;
+
 impl Sweep {
+    /// The style it asks for, or `None` where it leaves it to the time of day.
+    fn style(self) -> Option<&'static Style> {
+        match self {
+            Sweep::Intensity | Sweep::Rain => Some(SWEPT_STYLE),
+            Sweep::Dusk => None,
+        }
+    }
+
     /// The controls its takes begin under, named for what the sweep holds still
     /// in them.
     fn start(self) -> (String, Controls) {
-        let (day, moderate) = (STYLES[0], Tier::Moderate);
-        let at_day = Controls::default().with_daylight(day.1);
-        match self {
-            Sweep::Intensity => (
-                day.0.to_owned(),
-                at_day.with_intensity(Tier::Empty.intensity()),
-            ),
-            Sweep::Dusk | Sweep::Rain => (
-                spelled(moderate),
-                at_day.with_intensity(moderate.intensity()),
-            ),
-        }
+        let (held, tier) = match self {
+            Sweep::Intensity => (SWEPT_STYLE.name().to_owned(), Tier::Empty),
+            Sweep::Dusk | Sweep::Rain => (spelled(Tier::Moderate), Tier::Moderate),
+        };
+        let day = Controls::default();
+        let controls = (self.style()).map_or(day, |style| audition::in_style(day, style));
+        (held, controls.with_intensity(tier.intensity()))
     }
 
     /// The songs a take spans unless `--songs` says.
@@ -160,15 +166,26 @@ fn spelled(value: impl ValueEnum) -> String {
     named.get_name().to_owned()
 }
 
-/// A flag's parser over `names`, reading each as its index.
+/// A flag's parser of a name into the one of `all` that has it.
 ///
 /// # Panics
 ///
 /// Never, as the parser it maps refuses any other name first.
-pub fn index_in<const N: usize>(names: [&'static str; N]) -> impl TypedValueParser<Value = usize> {
-    PossibleValuesParser::new(names).map(move |name| {
-        (names.iter().position(|&n| n == name)).expect("the parser takes only the names")
+pub fn by_name<T: Clone + Send + Sync + 'static>(
+    all: impl IntoIterator<Item = (&'static str, T)>,
+) -> impl TypedValueParser<Value = T> {
+    let all = Vec::from_iter(all);
+    PossibleValuesParser::new(all.iter().map(|&(name, _)| name)).map(move |said| {
+        let mut all = all.iter();
+        let (_, it) =
+            (all.find(|&&(name, _)| name == said)).expect("the parser takes only the names");
+        it.clone()
     })
+}
+
+/// A flag's parser of a style's name.
+pub fn style() -> impl TypedValueParser<Value = &'static Style> {
+    by_name(Style::ALL.iter().map(|&style| (style.name(), style)))
 }
 
 /// The flags that name a run's takes, of one `--style` heard at `--tier` or
@@ -177,9 +194,9 @@ pub fn index_in<const N: usize>(names: [&'static str; N]) -> impl TypedValuePars
 #[derive(Args, Clone, Copy, Debug)]
 pub struct Batch {
     /// The style each take plays
-    #[arg(long, default_value = STYLES[0].0, value_parser = index_in(STYLES.map(|(name, _)| name)))]
-    style: usize,
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default with --start, or more than one song a take: {DEFAULT_SEEDS}]"))]
+    #[arg(long, default_value = HIPHOP.name(), value_parser = style())]
+    style: &'static Style,
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default with --start, --sweep dusk, or more than one song a take: {DEFAULT_SEEDS}]"))]
     seeds: Option<u64>,
     /// The first seed, in place of each song written for the style
     #[arg(long, value_name = "SEED")]
@@ -226,8 +243,11 @@ impl Batch {
     fn over(&self, setting: Setting) -> Vec<Take> {
         let songs = self.songs.unwrap_or(setting.songs());
         let seeded = self.seeds.is_some() || self.start.is_some();
-        if !seeded && songs == 1 {
-            return setting.written();
+        if !seeded
+            && songs == 1
+            && let Some(written) = setting.written()
+        {
+            return written;
         }
         let start = self.start.unwrap_or(0);
         (start..start + self.seeds.unwrap_or(DEFAULT_SEEDS))
@@ -244,10 +264,6 @@ impl Batch {
     /// # Errors
     ///
     /// If a take can't be named so, or `text` is no song.
-    ///
-    /// # Panics
-    ///
-    /// Never, as a song's style is one of [`STYLES`].
     pub fn written(&self, name: &str, text: &str) -> anyhow::Result<Take> {
         ensure!(
             name.starts_with(|c: char| c.is_ascii_lowercase())
@@ -258,9 +274,8 @@ impl Batch {
             let faults: Vec<String> = faults.iter().map(ToString::to_string).collect();
             anyhow!("{name}:\n{}", faults.join("\n"))
         })?;
-        let style = (STYLES.iter()).position(|&(name, _)| name == song.style_name());
         let setting = Setting::Room {
-            style: style.expect("a song's style is one of STYLES"),
+            style: song.style(),
             tier: self.tier,
         };
         let run = Run::Written(Arc::new(song), 0);
@@ -275,26 +290,26 @@ impl Batch {
 /// its sweeps'.
 fn judge_takes() -> Vec<Take> {
     let rooms = [Tier::Empty, Tier::Moderate, Tier::Busy];
-    let in_rooms = (0..STYLES.len()).flat_map(|style| library_takes(style, rooms));
+    let in_rooms = (Style::ALL.iter()).flat_map(|style| library_takes(style, rooms));
     let sweeps = JUDGE_SWEEPS.into_iter().map(Setting::Swept);
-    in_rooms.chain(sweeps.flat_map(Setting::written)).collect()
+    (in_rooms.chain(sweeps.flat_map(|sweep| sweep.written().unwrap_or_default()))).collect()
 }
 
 /// Each song written for `style`, in the one of `rooms` its name picks.
-fn library_takes<const N: usize>(style: usize, rooms: [Tier; N]) -> Vec<Take> {
-    let tier = rooms[0];
-    let mut takes = Setting::Room { style, tier }.written();
-    for take in &mut takes {
-        let tier = room_of(&take.name, rooms);
-        take.setting = Setting::Room { style, tier };
-    }
-    takes
+fn library_takes<const N: usize>(style: &'static Style, rooms: [Tier; N]) -> Vec<Take> {
+    let take = |(name, run)| {
+        let tier = room_of(name, rooms);
+        Take::of_song(name, run, Setting::Room { style, tier })
+    };
+    (audition::written_songs(style).into_iter())
+        .map(take)
+        .collect()
 }
 
 /// The takes the scorecard reads: each song written for a style, in the working
 /// room its name picks.
 fn card_takes() -> Vec<Take> {
-    (0..STYLES.len())
+    (Style::ALL.iter())
         .flat_map(|style| library_takes(style, WORKING_ROOMS))
         .collect()
 }
@@ -302,22 +317,22 @@ fn card_takes() -> Vec<Take> {
 /// What a take is heard under.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Setting {
-    /// One of [`STYLES`], by its place there, in one of the office's rooms.
+    /// A style, in one of the office's rooms.
     Room {
-        style: usize,
+        style: &'static Style,
         tier: Tier,
     },
     Swept(Sweep),
 }
 
 impl Setting {
-    /// What a take starts under: its sweep's start, or else the style's
-    /// daylight and the tier's intensity.
+    /// What a take starts under: its sweep's start, or else its style and the
+    /// tier's intensity.
     fn controls(self) -> Controls {
         match self {
-            Self::Room { style, tier } => Controls::default()
-                .with_daylight(STYLES[style].1)
-                .with_intensity(tier.intensity()),
+            Self::Room { style, tier } => {
+                audition::in_style(Controls::default(), style).with_intensity(tier.intensity())
+            }
             Self::Swept(sweep) => sweep.start().1,
         }
     }
@@ -330,11 +345,20 @@ impl Setting {
         }
     }
 
-    /// A take of each song written for the style it plays.
-    fn written(self) -> Vec<Take> {
-        (audition::written_songs(self.controls()).into_iter())
-            .map(|(name, run)| Take::of_song(name, run, self))
-            .collect()
+    /// The style it asks for, or `None` where its sweep asks for none.
+    fn style(self) -> Option<&'static Style> {
+        match self {
+            Self::Room { style, .. } => Some(style),
+            Self::Swept(sweep) => sweep.style(),
+        }
+    }
+
+    /// A take of each song written for the style it asks for, or `None` where it
+    /// asks for none.
+    fn written(self) -> Option<Vec<Take>> {
+        let songs = audition::written_songs(self.style()?).into_iter();
+        let takes = songs.map(|(name, run)| Take::of_song(name, run, self));
+        Some(takes.collect())
     }
 }
 
@@ -388,7 +412,7 @@ impl Take {
     /// Its first name: its sweep's, or else its style's.
     pub fn group_name(&self) -> String {
         match self.setting {
-            Setting::Room { style, .. } => STYLES[style].0.to_owned(),
+            Setting::Room { style, .. } => style.name().to_owned(),
             Setting::Swept(sweep) => spelled(sweep),
         }
     }
@@ -410,7 +434,7 @@ impl Take {
         format!(
             "gen_{}_{mix}_{}_{}.wav",
             self.group_name(),
-            self.score().style_name(),
+            self.score().style().name(),
             self.name
         )
     }
@@ -431,9 +455,9 @@ impl Take {
         let mut asked = self.controls();
         let mut timeline = Timeline::default();
         let mut song_start = 0;
-        // each song's bars, known before a call is made: only a sweep that never
-        // moves the daylight reads the take's bar count, so every song keeps the
-        // first's style, and a form keeps its bars with its edges dropped
+        // each song's bars, known before a call is made: only a sweep that asks for
+        // a style reads the take's bar count, so every song keeps the first's
+        // style, and a form keeps its bars with its edges dropped
         let mut queue = self.queue();
         let take_bars = (0..self.songs)
             .map(|_| queue.next(asked).form().bars())
@@ -528,6 +552,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use clap::Parser;
+    use pixtuoid_lofi::audition::SLEEP;
 
     use super::*;
 
@@ -552,9 +577,9 @@ mod tests {
         read(flags).expect("the flags parse").takes()
     }
 
-    /// The names of the songs written for the style `take` plays.
-    fn library(take: &Take) -> Vec<&'static str> {
-        (audition::written_songs(take.controls()).into_iter())
+    /// The names of the songs written for `style`.
+    fn library(style: &'static Style) -> Vec<&'static str> {
+        (audition::written_songs(style).into_iter())
             .map(|(name, _)| name)
             .collect()
     }
@@ -586,7 +611,7 @@ mod tests {
     }
 
     /// The judge batch's takes, each style's in its rooms alone.
-    fn judged_in_rooms() -> impl Iterator<Item = (usize, Tier, Take)> {
+    fn judged_in_rooms() -> impl Iterator<Item = (&'static Style, Tier, Take)> {
         let takes = takes(&["--batch", "judge"]).into_iter();
         takes.filter_map(|take| match take.setting {
             Setting::Room { style, tier } => Some((style, tier, take)),
@@ -641,10 +666,13 @@ mod tests {
                 assert_eq!(take.controls().intensity, intensity, "{name}");
             }
         }
-        // the parse reads STYLES, and a take's name its score's style
-        for (name, _) in STYLES {
-            for take in takes(&["--style", name]) {
-                assert_eq!(take.score().style_name(), name);
+        for &style in Style::ALL {
+            let name = style.name();
+            // its songs come from their files, and a seed's from what the take asks
+            let written = takes(&["--style", name]);
+            let seeded = takes(&["--style", name, "--seeds", "1"]);
+            for take in written.iter().chain(&seeded) {
+                assert_eq!(take.score().style(), style, "{}", take.name());
             }
         }
         assert!(read(&["--style", "day"]).is_err());
@@ -672,7 +700,8 @@ mod tests {
             (Score::comp_instrument_name, Score::playable_comps),
         ];
         let mut few: Vec<(&str, &str)> = Vec::new();
-        for (style, (name, _)) in STYLES.iter().enumerate() {
+        for &style in Style::ALL {
+            let name = style.name();
             let (tiers, takes): (Vec<Tier>, Vec<Take>) = judged_in_rooms()
                 .filter(|&(of, ..)| of == style)
                 .map(|(_, tier, take)| (tier, take))
@@ -684,9 +713,9 @@ mod tests {
                 assert_ne!(heard(tier), 0, "{name} never plays the {tier:?} room");
             }
             let played: Vec<&str> = takes.iter().map(Take::name).collect();
-            assert_eq!(played, library(&takes[0]));
+            assert_eq!(played, library(style));
             for part in parts {
-                few.extend(short(&takes, part).into_iter().map(|on| (*name, on)));
+                few.extend(short(&takes, part).into_iter().map(|on| (name, on)));
             }
         }
         assert_eq!(
@@ -696,19 +725,20 @@ mod tests {
         for takes in judged_in_sweeps() {
             // the whole library again, whose floors its style's group holds
             let played: Vec<&str> = takes.iter().map(Take::name).collect();
-            assert_eq!(played, library(&takes[0]));
+            assert_eq!(played, library(takes[0].score().style()));
         }
     }
 
     #[test]
     fn the_card_batch_plays_each_song_once_in_a_working_room() {
         let card = takes(&["--batch", "card"]);
-        for (name, _) in STYLES {
+        for &style in Style::ALL {
+            let name = style.name();
             let played: Vec<&Take> = (card.iter())
-                .filter(|take| take.score().style_name() == name)
+                .filter(|take| take.score().style() == style)
                 .collect();
             let names: Vec<&str> = played.iter().map(|take| take.name()).collect();
-            assert_eq!(names, library(played[0]), "{name}'s songs");
+            assert_eq!(names, library(style), "{name}'s songs");
             let works = |take: &&Take| matches!(take.setting, Setting::Room { tier, .. } if WORKING_ROOMS.contains(&tier));
             assert!(played.iter().all(works), "{name} plays an empty room");
         }
@@ -798,12 +828,15 @@ mod tests {
         let named = |flags: &[&str]| -> Vec<String> {
             takes(flags).iter().map(|t| t.name().to_owned()).collect()
         };
-        let songs = library(&takes(&[])[0]);
+        let songs = library(&HIPHOP);
         assert_eq!(named(&[]), songs);
         assert_eq!(named(&["--songs", "1"]), songs);
         assert_eq!(named(&["--start", "3", "--seeds", "2"]), ["003", "004"]);
         assert_eq!(named(&["--songs", "2", "--seeds", "1"]), ["000"]);
-        assert_eq!(named(&["--songs", "2"]).len() as u64, DEFAULT_SEEDS);
+        let runs = named(&["--songs", "2"]);
+        assert_eq!(runs.len() as u64, DEFAULT_SEEDS);
+        // a sweep that asks for no style has no songs to play in their place
+        assert_eq!(named(&["--sweep", "dusk", "--songs", "1"]), runs);
     }
 
     /// Every take each sweep renders.
@@ -852,30 +885,22 @@ mod tests {
 
     #[test]
     fn every_sweep_asks_for_the_controls_it_names() {
-        let (day, night) = (1.0, 0.0);
         let [empty, _, busy] = TIER_INTENSITIES;
         for (sweep, take) in sweep_takes() {
             let (name, timeline) = (take.name(), take.timeline());
             let asked: Vec<Controls> = timeline.calls.iter().map(|&(_, c)| c).collect();
             match sweep {
                 Sweep::Intensity => {
-                    assert_eq!(
-                        take.controls(),
-                        Controls::default().with_daylight(day).with_intensity(empty)
-                    );
-                    let tiers: Vec<f32> = asked.iter().map(|c| c.intensity).collect();
-                    assert_eq!(tiers, [busy, empty], "{name}");
-                    assert!(asked.iter().all(|c| c.daylight == day), "{name}");
+                    let hiphop = audition::in_style(Controls::default(), &HIPHOP);
+                    assert_eq!(take.controls(), hiphop.with_intensity(empty));
+                    let tiers = [busy, empty].map(|tier| hiphop.with_intensity(tier));
+                    assert_eq!(asked, tiers, "{name}");
                 }
                 Sweep::Dusk => {
-                    assert_eq!(take.controls().daylight, day);
-                    let latched: Vec<f32> =
-                        timeline.songs.iter().map(|&(c, _)| c.daylight).collect();
-                    assert_eq!(
-                        latched,
-                        [day, night],
-                        "{name}: a day song, then a night one"
-                    );
+                    let mut queue = take.queue();
+                    let played = (timeline.songs.iter())
+                        .map(|&(c, _)| queue.next(c).score().style() == &SLEEP);
+                    assert_eq!(Vec::from_iter(played), [false, true], "{name}");
                 }
                 Sweep::Rain => {
                     assert_eq!(take.controls().rain, 0.0, "the rain sweep starts dry");

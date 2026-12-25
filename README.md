@@ -37,7 +37,7 @@ flowchart BT
   L1 --> L2 --> L3 --> L4 --> L5 --> MIX --> OUT
 ```
 
-The style is picked first, by the time of day, and shapes every layer under it. The songs are written ahead, note by note, and played live: no two times through one are struck quite alike. When one song ends, another begins. The music also follows the room: tell it how busy it is and whether it's raining, and it adjusts as it plays.
+Every song has a style, which shapes every layer under it. The songs are written ahead, note by note, and played live: no two times through one are struck quite alike. When one song ends, another begins, in a style that suits the time of day. The music also follows the room: tell it how busy it is and whether it's raining, and it adjusts as it plays.
 
 ## Play it on your computer
 
@@ -51,10 +51,10 @@ cargo run --release -p pixtuoid-lofi-play
 
 The first run takes a little longer, because it builds the player. On Linux, install `pkg-config` and ALSA's development files before it: `libasound2-dev` on Debian and Ubuntu, `alsa-lib-devel` on Fedora.
 
-To choose what you hear, add your choices after `--`. This is sleepy lofi with no drums, on a rainy day:
+To choose what you hear, add your choices after `--`. This is lofi for a rainy night, with no drums:
 
 ```sh
-cargo run --release -p pixtuoid-lofi-play -- --style sleepy --mood calm --rain
+cargo run --release -p pixtuoid-lofi-play -- --time night --mood calm --rain
 ```
 
 `--help` in the same place lists them all.
@@ -91,7 +91,7 @@ It brings in no other crates, and it doesn't play the sound itself: your program
 
 [The docs of `Controls`](https://docs.rs/pixtuoid-lofi/latest/pixtuoid_lofi/struct.Controls.html) say what each one changes in the music.
 
-The same seed, given the same `Controls` at the same moments, plays the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do.
+The same seed, given the same `Controls` at the same moments, plays the same songs on every computer. The sound can differ very slightly between them, because Rust's [`sin`](https://doc.rust-lang.org/std/primitive.f32.html#method.sin) and `exp` do. This holds within one release of lofi. Any new release, even a patch, may bring new songs, and the seed then plays others.
 
 ## Work on it
 

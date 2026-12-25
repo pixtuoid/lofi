@@ -297,7 +297,7 @@ mod tests {
         SNARE_JITTER, STEPS_PER_BEAT, Touch, WOBBLE,
     };
     use crate::dsp::NoiseStream;
-    use crate::style::{ALL_SWING, HIPHOP, SLEEP, STYLES, Style, drawn_styles};
+    use crate::style::{ALL_SWING, HIPHOP, SLEEP, Style, drawn_styles};
 
     /// The songs each share is read over.
     const SONGS: u64 = 2000;
@@ -859,7 +859,7 @@ mod tests {
             swing: Swing::Eighths(0.7),
             kick_lag: 0.01,
         };
-        for style in STYLES {
+        for &style in Style::ALL {
             let drum_style = &style.playing.drums;
             for (kind, step) in (DrumKind::ALL.into_iter())
                 .flat_map(|kind| (0..SIXTEENTHS_PER_BAR).map(move |step| (kind, step)))

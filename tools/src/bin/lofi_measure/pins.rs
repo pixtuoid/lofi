@@ -3,7 +3,7 @@
 //! source holds. A sound change moves them.
 
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, ROOM_LUFS, STYLES, TIER_INTENSITIES};
+use pixtuoid_lofi::audition::{self, ROOM_LUFS, Style, TIER_INTENSITIES};
 
 pub(crate) fn print() {
     sends();
@@ -28,14 +28,15 @@ fn sends() {
 /// The levels that play each style's median song at [`ROOM_LUFS`] in each room.
 fn levels() {
     println!("// each style's levels, from how loud it plays the rooms");
-    for (style, daylight) in STYLES {
-        let style_controls = Controls::default().with_daylight(daylight);
-        let held = audition::held_levels(style_controls);
-        let rooms = TIER_INTENSITIES
-            .map(|intensity| audition::style_lufs(style_controls.with_intensity(intensity)));
+    for &style in Style::ALL {
+        let held = audition::held_levels(style);
+        let rooms = TIER_INTENSITIES.map(|intensity| {
+            audition::style_lufs(style, Controls::default().with_intensity(intensity))
+        });
         let level: [f64; 3] = std::array::from_fn(|room| held[room] + ROOM_LUFS - rooms[room]);
         println!(
-            "level_db: {level:.1?}, // {style}: held {held:.1?}; its rooms read {rooms:.2?} LUFS, for {ROOM_LUFS}"
+            "level_db: {level:.1?}, // {}: held {held:.1?}; its rooms read {rooms:.2?} LUFS, for {ROOM_LUFS}",
+            style.name()
         );
     }
 }

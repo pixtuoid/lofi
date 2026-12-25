@@ -207,8 +207,8 @@ busy-ness ROLE, whatever instrument a song plays in it.
 ### Judging a change
 
 Render the lane you changed alone (`cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition --
---solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then judge the change, and
-tighten or ship. `study/ab.sh TREE REFS OUT` judges it, from a clean tree: it renders the judge's batch at
+--solo <lane>`) for the owner's listen (AGENTS.md, "Changing the sound"), then, where AGENTS.md
+asks a verdict of it, judge the change, and tighten or ship. `study/ab.sh TREE REFS OUT` judges it, from a clean tree: it renders the judge's batch at
 the merge-base (`git merge-base origin/main HEAD`) and at the committed head, keeps the verdict in OUT, durable and
 outside the repo, and the takes in the take store, which drops the least recently used past its limit
 (`judge/takestore.py`), and `ab_judge.py` gates the pair (`record.UNJUDGED` names what it can't hear;
