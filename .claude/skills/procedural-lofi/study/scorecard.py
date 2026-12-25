@@ -23,12 +23,6 @@ prints only the rows the takes' mixes measure, from DIR's timbre.json alone,
 which no stem and so no split decides. `fad` prints only the stems' FAD rows,
 from DIR's stemfad.json alone.
 
-The lead's rows read the notes `lead.py` picks. It misses some and picks some of
-the comp's, most where the two share a sound and a register, so a small gap on
-these rows is no evidence; and it picks a line whether or not a track has a
-lead. Where a lead sings inside its comp, as jazz lofi's saxophones do, the line
-it picks lies above the lead, so `lead median MIDI` is no evidence there.
-
 A drum's fall reads no longer than the window `analyze.py` reads it in, so
 where a quartile is that window, a take that reads it too is no evidence
 either, and a gap there gives its side and not its size.
@@ -66,7 +60,7 @@ from typing import Any, NamedTuple
 # (https://docs.python.org/3/using/cmdline.html#cmdoption-I), so the study's
 # modules and the judge's are put on it
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "judge")]
-from analyze import PITCH_CLASSES, REGISTER_PERCENTILES, REPEAT_LAGS
+from analyze import PITCH_CLASSES, REGISTER_PERCENTILES
 from corpus import MANIFESTS
 from grid import STEPS, STEPS_PER_BEAT
 from record import identity
@@ -98,15 +92,6 @@ def item(index, *keys):
         for key in keys:
             row = row.get(key) if isinstance(row, dict) else None
         return row[index] if isinstance(row, list) and len(row) > index else None
-
-    return read
-
-
-def spread(*keys):
-    low, high = item(0, *keys), item(-1, *keys)
-
-    def read(row):
-        return None if low(row) is None else high(row) - low(row)
 
     return read
 
@@ -217,17 +202,7 @@ LAYERS = [
         ("bass on an off-eighth", STUDY, path("bass", "off_eighth_share")),
         ("bass with a kick", STUDY, path("bass", "with_kick_share")),
     ]),
-    ("3 melody", [
-        ("lead pentatonic share", STUDY, path("melody", "pentatonic_share")),
-        ("lead step share", STUDY, path("melody", "step_share")),
-        ("lead notes /bar", STUDY, path("melody", "notes_per_bar")),
-        ("lead bars sung share", STUDY, path("melody", "bars_sung_share")),
-        ("lead on a downbeat /bar", STUDY, item(0, "melody", "steps")),
-        ("lead on a beat", STUDY, path("melody", "on_beat_share")),
-        ("lead on an off-eighth", STUDY, path("melody", "off_eighth_share")),
-        ("lead median MIDI", STUDY, item(REGISTER_PERCENTILES.index(50), "melody", "register")),
-        (f"lead P{REGISTER_PERCENTILES[0]}-P{REGISTER_PERCENTILES[-1]} st", STUDY, spread("melody", "register")),
-        *((f"lead repeat at {lag} bars", STUDY, path("melody", "repeat_at_bars", str(lag))) for lag in REPEAT_LAGS),
+    ("3 voicing", [
         ("polyphony", STUDY, path("polyphony")),
         ("other median MIDI", STUDY, item(REGISTER_PERCENTILES.index(50), "other_register")),
     ]),
