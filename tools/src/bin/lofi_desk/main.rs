@@ -1,6 +1,8 @@
 //! A song writer's desk: drafts the file a writer fills in, checks it by the
-//! rules a song is written to, prints it on its sixteenths for a reader, and
-//! lists what it strikes for a script.
+//! rules a song is written to, prints it on its sixteenths for a reader, lists
+//! what it strikes for a script, and measures whether its turn is heard.
+
+mod turn;
 
 use std::fs;
 use std::io::{self, Write};
@@ -13,6 +15,8 @@ use clap::{Parser, Subcommand};
 use pixtuoid_lofi::Controls;
 use pixtuoid_lofi::audition::{self, KeyNote, STYLES, WrittenSong};
 use pixtuoid_lofi_tools::batch;
+
+use turn::Stands;
 
 fn main() -> anyhow::Result<()> {
     run(&Args::parse(), &mut io::stdout().lock())
@@ -45,6 +49,10 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
             write!(out, "{}", song.sheet(bars))?;
         }
         Ask::List { file } => write!(out, "{}", lines("", &args.song(file)?.listing()))?,
+        Ask::Turn { file, bars } => {
+            let song = args.song(file)?;
+            write!(out, "{}", Stands::of(song, args.style, bars.clone())?)?;
+        }
         Ask::Draft { seed, key } => {
             write!(out, "{}", audition::draft(*seed, args.style, *key))?;
         }
@@ -52,8 +60,8 @@ fn run(args: &Args, out: &mut impl Write) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Drafts a song's file from a seed, and checks, prints and lists songs written
-/// in files.
+/// Drafts a song's file from a seed, and checks, prints, lists and measures songs
+/// written in files.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
@@ -88,6 +96,15 @@ enum Ask {
     /// List what a song or a draft strikes, for a script: `chord BAR SIXTEENTH
     /// NAME LASTS`, `PART BAR SIXTEENTH MIDI LASTS`, `DRUM BAR SIXTEENTH`
     List { file: PathBuf },
+    /// Say whether a song's turn is heard: how far each four bars of it stand
+    /// from the nearest four before it. A tune another player of one register
+    /// takes over is heard and reads low
+    Turn {
+        file: PathBuf,
+        /// The bars it turns in
+        #[arg(value_name = "FIRST-LAST", value_parser = bars)]
+        bars: RangeInclusive<usize>,
+    },
     /// Print the file a writer fills in: a seed's chords and drums, and who
     /// plays when
     Draft {
@@ -164,7 +181,7 @@ fn lines(margin: &str, what: &[impl ToString]) -> String {
 mod tests {
     use super::*;
 
-    const TEXT: &str = include_str!("../../testdata/two-bars.txt");
+    const TEXT: &str = include_str!("../../../testdata/two-bars.txt");
 
     fn checked(text: &str) -> Checked {
         check(text, Controls::default())

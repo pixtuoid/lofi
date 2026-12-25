@@ -1,0 +1,96 @@
+# Write one lofi song
+
+You write one song's lead, its comp, its bass, and how the pad voices the chords. Tempo, key, chords, instruments, the drums, and which part plays in which bar are in the file you are given, and stay as they are but in the bars where the song turns. Your task says how the tune opens, what the whole tune is like, and how the song turns; the style's page says who hears it and what its tracks do.
+
+Read this, the style's page, your task, the first comment of `src/compose/song.rs` (how a file is written) and the notes a part is written between in `src/compose/desk.rs`. Read no other song: writers who saw one wrote it again. Work in your own folder. Start no other agents, render nothing, commit nothing.
+
+You can't hear it. So write what you can hear in your head, sing each line slowly against the chord under it, at the tempo, and read the grid as a musician reads a score.
+
+## What the owner said of earlier songs
+
+- "像乱按", keys pressed at random: notes that fit the chord but belong to no idea.
+- Parts that sound like different pieces played at once.
+- One note that sticks out of everything round it.
+- "平", flat: nothing is said, nothing grows, nothing comes to rest. "歌曲不是基本会有起承转合？" A song states, carries on, turns and comes home.
+
+## The song
+
+These are relations, not recipes. No song has them all, and each was built round a different idea. Find yours first, in one sentence, before any note, and how the parts share it.
+
+**The tune**
+
+- It is one small idea, a rhythm above all, said again with something changed. A listener hears that it came back, and what is new. Unchanged every time it is a machine; new every time it is nothing. Where it comes back for the third time one thing in it is new: its last note, a length, its place in the bar, how hard it is struck.
+- It goes somewhere, and it comes home.
+- It breathes: there is silence between phrases.
+- It moves mostly by step or strikes its note again, with a leap where it means one, and turns back after it.
+- A note struck again isn't always soft and then loud: the second may be the echo, or neither the louder.
+- Its phrases don't all close alike. The songs that were liked come down by two steps at the end of four phrases in ten at most.
+- It comes back by more than one door: on another note, in another place of the bar, or after a phrase that is something else.
+- Where the bar or the loop is entered matters: a pickup into it, a note held over it, or plain silence before it. A note held over it is one the next chord takes.
+- Your task's row wins where it pulls against a line here. A little outside it is near enough. If a good line and the row can't live together, keep the line and say so.
+
+How far apart songs may be, not a list to choose from: a long line that hardly stops, winding down through an octave, then two bars of nothing. A long note on the bar's 1 that falls a step late, each time over another chord. A figure that starts before the bar and is over by its 1. A phrase that loses a note each time it comes, until one is left. A call low down and its answer high up, both the lead's, that swap places. Four neighbouring notes all song, and only their rhythm moves.
+
+**The comp**
+
+- Its unit is a figure and not a chord set down: the chord's notes one after the other, a rocking between two, a low note and its answer above, a chord with its tail. It has a shape of its own that one could sing.
+- The figure isn't the same in every bar, nor another in every bar: what changes follows the phrase.
+- It doesn't climb out of every bar, and it doesn't open every bar alike. It may start on its top or its middle note, fall and turn, rock, or go on from where the last bar left it.
+- It goes on under the lead, as busy while the lead moves as in its gaps. The lead speaks, it stops, the comp fills the hole: readers named that in every song that did it. What leaves the lead room is place and touch: lower, softer, one note at a time.
+- Its strikes keep their places whatever the lead does, so some land on a lead note. Don't dodge them.
+- An answer, a small tune of its own that takes up what the lead said, is an event: once or twice in a song. In a bar where the lead is out, the comp is what one hears.
+- Its top note is a line: it stays or steps from chord to chord, under the lead note that is sounding. Its middle note lies about B3 to C4.
+- Write what the player's hands would do. A guitarist has six strings and one hand on the neck, and can leave the root to the bass; low down a chord is a fifth, a 7th or a tenth, and its third goes up.
+
+**The bass**: with the kick on the chord's root, then somewhere: a step, a semitone or a fifth that leads into the next root. It moves in the bars the lead leaves alone. Few notes, and most of them on a kick.
+
+**The pad**: its hands stay still. Each voice holds its note into the next chord or moves a step. The chord needn't start from its root, which the bass has.
+
+**The whole**
+
+- In any bar one part is speaking, and the others go on under it.
+- An opening without the lead still says something: the comp can hint there at what the lead will sing.
+- Harder and softer strokes follow the phrase: up to its top, away after it. No note is much louder than its line. As many strokes lean as fall away, or the part comes out louder or softer than it is mixed.
+- The end comes to rest.
+
+**What the ear forgives least**: two notes a semitone apart from different parts, held together; the desk lists them, and each is there because you mean it, or it goes. And a note that hangs on over the ones after it: write every length, and the silence after it.
+
+## How a song turns
+
+Your task says which bars, and one of each of these three lists. Hiphop takes two of the first list at once, sleep one.
+
+**What changes**
+
+| | |
+|---|---|
+| other chords | four or eight bars on chords the loop doesn't have, the relative key's or its neighbours, that lead back into the loop's first chord by the bass or by one held note; the tune there is a new line made of the figure's rhythm |
+| a second tune | in the register the first one leaves alone and with another gait: long notes where the first one taps, or the other way round |
+| handed over | the tune goes to the comp's instrument, in its own register and touch, and the lead plays under it, little and low. From one electric piano to another nobody hears it |
+| the band drops | all but one or two players leave, and those left say something new, no louder than before |
+| the beat | it halves, its snare on 3 alone, or stops but for the hat; over that room the tune goes at half its speed |
+
+**Who keeps the time through it**: the hat, the bass, the comp, the kick, or the tune itself.
+
+**How the way back is led**: a bass that climbs into the loop's first root, a note held over the line, a pickup, a player who is home a bar early, or a line that falls into it.
+
+Say to yourself what the song's idea is, and what its opposite would be. That is the turn. What readers held against the first ones:
+
+- **A new tune over the same band isn't heard.** For at least four bars somebody leaves, comes in or plays quite another way.
+- **Going down isn't ending.** After a bar or two where hardly anything sounds, somebody working takes it for the end of the track. One held breath, not two bars.
+- **Not everybody leaves on one beat.** Drums, pad and comp all gone at once is a cut. One goes on softly for a bar or two, and a high tune never stands over a bare bass. The bar before the turn already leaves something out, or runs over the line.
+- **The way back is led, not shouted.** Players may come in over the last two bars; a fill is a stroke or two, never the loudest thing in the song.
+- **Thin bars make every stroke louder.** Nothing in the turn is struck harder than the song's usual line.
+- **One new thing**, said, and said again changed. Two ideas in eight bars and neither has room. One clear singer from its first bar.
+- **A rest within a dozen bars before the turn spends it.** Let only the lead rest there, and the beat play on.
+- **Home isn't the opening copied.** It is fuller or barer, and something the turn found stays in it: a note, a chord, an answer. The main figure is said once and has a breath before it. Its highest place comes a few bars in, and the turn stays under that note.
+- **The last band bar before the ending thins too**, by another gesture than the one that led into the turn.
+
+The chords and the drums of the turn's bars are yours: `kick 41: 0 10`, and no line for a bar a drum is silent in. A copy that runs over the turn is split round it.
+
+## Hand it over
+
+1. Name it on the file's first line, `// name: Two Or Three Words`, and under it what the idea is, in a line or two. A comment elsewhere says why, stands over the first line it is about, and names no bars and no run of notes.
+2. Run `lofi_desk check` until there are no faults, and `lofi_desk sheet` to read it from the first bar to the last as a musician who has never seen it and isn't listening closely. Where does it turn? Would you notice? Would you think it had ended? Is it home, and is home different? Mend what you would send back.
+3. Ask once of the tune: do I know it from anywhere? Sing its main figure in its own rhythm. If it is a phrase of a song you know, notes and rhythm both, write another, unless your task names that song. The same notes in another rhythm are nobody's.
+
+Answer with the idea in one sentence; how the song runs, in five lines at most; any clash you kept and why; what of your task you let go and why; and what you are least sure of. A reader who has never seen it then looks over your grid, and you get one chance to repair.
