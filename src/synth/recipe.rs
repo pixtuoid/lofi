@@ -13,9 +13,8 @@ pub(crate) struct Sound {
     pub(crate) sparkle: Recipe,
     pub(crate) comp: Recipe,
     pub(crate) bass: Recipe,
-    /// Its gains bring the kit toward LOFI-BIBLE.md §3's stem share, as far as
-    /// a take at [`TARGET_LUFS`](crate::audition::TARGET_LUFS) keeps from
-    /// clipping.
+    /// Its gains bring the kit toward the scorecard's `drums %` of the style's
+    /// playlist.
     pub(crate) drums: Recipe,
     /// The peak of the median pop of the texture's crackle, in dB re full scale
     /// ahead of the lane's tilt and the mix's gains, set for a take's pops to
@@ -24,13 +23,18 @@ pub(crate) struct Sound {
     pub(crate) pop_peak_db: f64,
 }
 
-/// A pad's tone before the tape: a low-pass, then a slow swell.
+/// A pad's tone before the tape (a low-pass, then a slow swell) and its levels,
+/// around the tape and in the mix.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PadTone {
     pub(crate) cutoff_hz: f32,
     pub(crate) swell_hz: f32,
     pub(crate) swell_depth: f32,
     pub(crate) gains: Gains,
+    /// Its gain in the mix at each of
+    /// [`TIER_INTENSITIES`](crate::stream::master::TIER_INTENSITIES): the bed
+    /// of an empty room, and under the beat in the others.
+    pub(crate) tier_gains: [f32; 3],
 }
 
 impl PadTone {
@@ -163,9 +167,9 @@ mod tests {
     use super::*;
     use crate::compose::song::tests::test_score;
 
-    /// The lead plays each note on the instrument its song drew, whichever its
-    /// pool holds and whichever chair the bar is in; the comp, in each chair,
-    /// that chair's notes on its instrument.
+    /// The lead plays each note on its song's instrument, whichever of its
+    /// style's that is and whichever chair the bar is in; the comp, in each
+    /// chair, that chair's notes on its instrument.
     #[test]
     fn a_part_plays_its_songs_instrument() {
         use crate::compose::Instrument;

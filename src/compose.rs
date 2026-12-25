@@ -87,7 +87,7 @@ impl Lane {
 /// `CONTRIBUTING.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Instrument {
-    /// The velocity-keyed EP (the ratified night/day-take Rhodes).
+    /// An electric piano, its 2nd harmonic keyed to the velocity.
     EpVel,
     /// Plucked-string lead.
     Pluck,
@@ -225,7 +225,7 @@ impl HeldChord {
     }
 }
 
-/// One composed song — tempo, chords, every lane's events, and the instruments
+/// One song — tempo, chords, every lane's events, and the instruments
 /// and kit they sound on — that `synth`'s voices play.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Score {
@@ -270,6 +270,10 @@ const _: () = assert!(GEN_LOOP_BARS.is_multiple_of(PERIOD_BARS));
 /// How far a hat may land from its slot, end to end: each lands within half of
 /// it either side, so a downbeat's hat may sound that much before its bar.
 pub(crate) const HAT_JITTER_S: f32 = 0.012;
+
+/// How long before its line a bar begins, for what sounds from there to be its
+/// own: as early as a downbeat hat may anticipate it.
+pub(crate) const ANTICIPATION_S: f32 = HAT_JITTER_S / 2.0;
 
 impl Score {
     /// Tempo in beats per minute.
@@ -360,7 +364,7 @@ pub(crate) fn kicks(hits: &[Hit]) -> Vec<f32> {
 /// How a style's band plays its songs, whoever wrote their notes.
 pub(crate) struct Playing {
     pub(crate) lead: LeadStyle,
-    /// The parts a seed draws its songs' comps from, each with its weight.
+    /// The parts a seed draws a song's comps from, each with its weight.
     pub(crate) comp: &'static [(CompPart, u32)],
     /// The parts only a song's writer picks.
     pub(crate) written_comp: &'static [CompPart],
@@ -379,7 +383,7 @@ pub(crate) struct Writing {
     /// once a song and rounded.
     pub(crate) bpm: Spread,
     pub(crate) drums: GrooveChances,
-    /// The spread its songs' kits are drawn over.
+    /// The spread a kit is drawn over.
     pub(crate) kit: Kit<Spread>,
     pub(crate) form: FormStyle,
 }
@@ -398,7 +402,8 @@ pub(crate) struct LeadStyle {
     pub(crate) velocity: Spread,
     /// How long a note is held, in seconds, where its song doesn't say.
     pub(crate) dur: f32,
-    /// The instruments the lead's songs draw from, each with its weight.
+    /// The instruments a song's lead may play on, each with its weight in a
+    /// seed's draw.
     pub(crate) instruments: &'static [(Instrument, u32)],
 }
 
@@ -483,6 +488,11 @@ impl Spread {
         }
     }
 
+    /// The draw that is always `at`.
+    const fn only(at: f32) -> Self {
+        Self::between(at, at)
+    }
+
     /// The draw's top end.
     pub(crate) const fn hi(self) -> f32 {
         self.base + self.span
@@ -498,9 +508,21 @@ impl Spread {
     }
 }
 
+/// Where the sum of two draws may fall.
+impl std::ops::Add for Spread {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            base: self.base + other.base,
+            span: self.span + other.span,
+        }
+    }
+}
+
 /// A song's own kit, as multiples of the drum voices' own falls and noise
 /// bands: how long each piece takes to fall, and where its noise's band sits.
-/// A style draws each from a [`Spread`].
+/// A seed draws each from its style's [`Spread`]; a written song's file gives it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Kit<T = f32> {
     pub(crate) kick_fall: T,
@@ -1133,8 +1155,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
     let playing = &style.playing;
     let stream = |stage: Stage| stage.stream(seed);
     let beat_s = 60.0 / bpm;
-    let mut drummer = stream(Stage::Drums);
-    let groove = (style.writing.drums).groove(&mut drummer);
+    let (groove, mut drummer) = (style.writing.drums).groove(seed);
     let sparkle = lead(
         &mut stream(Stage::Lead),
         &harmony,
@@ -1176,7 +1197,7 @@ fn composed(style: &'static Style, composer: &Composer, seed: u64) -> (Score, Ha
     (score, harmony)
 }
 
-/// The parts a song's comps draw from `pool`, by weight.
+/// The parts a seed's comps draw from `pool`, by weight.
 fn comp_parts(rng: &mut NoiseStream, pool: &[(CompPart, u32)]) -> [CompPart; Chair::ALL.len()] {
     let (first, u) = (kind(rng.unit(), pool), rng.unit());
     let rest: Vec<(CompPart, u32)> = (pool.iter().copied())

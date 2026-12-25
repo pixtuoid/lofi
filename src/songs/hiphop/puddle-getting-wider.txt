@@ -1,7 +1,9 @@
 // A note waits over the bar line; the chord changes under it, it is struck again and jumps, lands a step
-// back, drops, and steps up to where it waited. The jump widens: a fourth (18), a fifth (23), a sixth (30),
-// an octave (46); then it dries up: a fifth (55), a fourth (58), a third (62).
+// back, drops, and steps up to where it waited. From that note the jump widens from a fourth to an octave,
+// and dries up again a size at a time, to a third.
 // The comp answers with the same shape upside down: drops, steps back, reaches over, comes home.
+// In the middle the lead looks up and makes a tune of that answer, slow and high, over chords the loop never
+// stands on; the bass sinks under it by semitones, and the next one down is the loop's own first chord.
 
 key C major
 tempo 80
@@ -22,18 +24,47 @@ pad 3 = 1
 pad 4: 0 G D3 G3 B3
 pad 5-7 = 1
 pad 8: 0 G D3 G3 B3 D4
-pad 9-64 = 1
+pad 9-32 = 1
+pad 33: 0 Am7 E3 A3 C4 E4
+pad 34 = 33
+pad 35: 0 E7 E3 G#3 D4
+pad 36 = 35
+pad 37: 0 Am7 E3 G3 A3 C4
+pad 38 = 37
+pad 39: 0 D7 D3 F#3 A3 C4
+pad 40 = 39
+
+pad 41-47 = 1
+pad 48: 0 G D3 G3 B3 D4 | 8 D7 D3 F#3 A3 C4
+
+pad 49-64 = 1
 
 hat 9: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
-hat 10-56 = 9
+hat 10-31 = 9
+// The hat leaves by halves, so the beat is never cut off.
+hat 32: 0 2 4 6 8 10 12 14
+hat 33: 0 4 8 12
+hat 34: 4 12
+hat 35-39 = 34
+
+hat 40: 4 8 12 14
+hat 41-55 = 9
+
+hat 56: 0 4 8 12
+
 snare 9: 4 12
-snare 10-56 = 9
+snare 10-31 = 9
+snare 32: 4
+snare 41-55 = 9
+snare 56: 4
 kick 9: 0 6 8 10
 kick 10-11 = 9
 kick 12: 0 6 10
-kick 13-56 = 9
+kick 13-31 = 9
+kick 32: 0 6
+kick 41-55 = 9
+kick 56: 0
 
-// ---- lead
 lead 17: 14:5 A4
 lead 18: 3-:1 A4 | 4+:2 D5 | 6:1 C5 | 7-:3 C5 | 10-:3 G4 | 14:8 A4
 lead 21: 14:5 A4
@@ -43,13 +74,14 @@ lead 23: 3:1 A4 | 4+:2 E5 | 6:1 D5 | 7-:3 D5 | 10:2 A4 | 12-:6 G4
 lead 29: 10-:3 G4 | 14+:5 A4
 lead 30: 3:1 A4 | 4+:2 F5 | 6:1 E5 | 7-:3 E5 | 10-:3 C5 | 14:5 D5
 lead 31: 4:4 E5 | 8-:6 C5
-lead 32: 14:5 A4
-lead 33: 3-:1 A4 | 4+:2 F5 | 6:1 E5 | 7-:3 E5 | 10-:5 C5
-lead 34: 12:7 A4
-lead 35: 3-:1 A4 | 4+:2 D5 | 6:1 C5 | 7-:3 C5 | 10-:5 G4
-lead 37: 4+:2 F5 | 6:1 E5 | 7-:3 E5 | 10-:3 C5 | 14:5 D5
-lead 38: 3:1 D5 | 4-:2 A4 | 6:1 C5 | 7-:5 C5 | 12-:2 G4 | 14:5 A4
-lead 39: 3-:1 A4 | 4:2 D5 | 6+:1 E5 | 7:5 E5
+lead 33: 0:11 G5 | 12-:4 E5
+lead 34: 0:12 A5
+lead 35: 0:11 G#5 | 12-:4 E5
+lead 36: 0-:11 B5
+lead 37: 0:11 C6 | 12-:4 G5
+lead 38: 0-:9 A5 | 10-:6 G5
+lead 39: 0:10 F#5 | 14-:5 A4
+lead 40: 3-:1 A4 | 4:2 D5 | 6:1 C5 | 7-:5 C5 | 14:6 A4
 
 lead 41: 14:5 D5
 lead 42: 3:1 D5 | 4+:5 G5 | 9:1 F5 | 10-:3 F5 | 14:6 D5
@@ -58,10 +90,12 @@ lead 45: 10:9 A4
 lead 46: 3:1 A4 | 4+:2 A5 | 6+:1 G5 | 7:3 G5 | 10-:3 D5 | 14:5 E5
 lead 47: 3-:1 E5 | 4+:2 A5 | 6:1 G5 | 7-:3 G5 | 10-:2 E5 | 12-:7 D5
 
-lead 49 = 17
-lead 50 = 18
-lead 53: 14:5 A4
-lead 54: 3-:1 A4 | 4+:2 D5 | 6:1 C5 | 7-:3 C5 | 10-:3 G4 | 14:5 A4
+lead 49: 14:5 A4
+lead 50: 3-:1 A4 | 4+:2 D5 | 6:1 G5 | 7-:6 F5
+lead 51: 0-:8 C6 | 12-:4 G5
+lead 52: 0-:11 A5 | 12-:4 G5
+lead 53: 0-:7 F5 | 14:5 A4
+lead 54: 3-:1 A4 | 4+:2 F5 | 6:1 E5 | 7-:3 E5 | 10-:3 C5 | 14:5 A4
 lead 55: 3-:1 A4 | 4+:2 E5 | 6:1 D5 | 7-:3 D5 | 10:3 A4 | 14-:8 G4
 
 lead 57: 14:5 A4
@@ -70,7 +104,6 @@ lead 61: 12:7 A4
 lead 62: 3-:1 A4 | 4:5 C5 | 10-:3 G4 | 14:7 A4
 lead 63: 8-:16 G4
 
-// ---- comp, piano
 comp 1: 0-:8 F2 C3 A3 E4 | 8-:8 C3 G3 E4
 comp 2: 0-:13 D3 A3 F4 | 14:5 G4
 comp 3: 0--:8 F2 C3 A3 | 3-:1 G4 | 4:2 D4 | 6:4 E4 | 8--:8 C3 G3 | 10:3 A4 | 14-:5 G4
@@ -97,35 +130,36 @@ comp 21: 0--:7 A3 C4 | 8-:3 G3 C4 E4 | 11-:3 D4
 comp 22: 0-:7 A3 C4 F4 | 8--:5 A3 D4
 comp 23: 0-:8 A3 C4 E4 | 8--:7 G3 C4 E4
 comp 24: 0--:6 B3 D4 | 6:2 G4 | 8-:2 D4 | 10:3 E4 | 14-:2 D4
+// The piano and the bass keep the time that the drums have put down.
+comp 33: 2--:4 A3 C4 | 6-:4 E4 | 10--:4 A3 C4 | 14-:4 G4
+comp 34: 2--:4 A3 C4 | 6-:2 E4 | 8:2 G4 | 10-:4 E4 | 14--:2 C4
+comp 35: 2--:4 G#3 D4 | 6-:4 E4 | 10--:4 G#3 D4 | 14-:2 E4
+comp 36: 2--:4 G#3 B3 | 6-:2 D4 | 8:2 E4 | 10-:4 D4 | 14--:2 B3
+comp 37: 2--:4 G3 C4 | 6-:4 E4 | 10--:4 G3 C4 | 14-:4 D4
+comp 38: 2--:4 A3 C4 | 6-:2 G4 | 8:2 E4 | 10-:4 C4 | 14--:2 A3
+comp 39: 2--:4 F#3 C4 | 6-:4 D4 | 10--:6 A3 C4
 
-// ---- comp, guitar
-comp2 25: 0>-:8 F2 C3 A3 C4 | 8-:7 C3 G3 E4
+// The lead rests and the guitar comes in with its tune, low down, so somebody goes on speaking.
+comp2 25: 0>-:3 F2 C3 A3 | 3-:1 A3 | 4:2 D4 | 6:1 C4 | 7-:3 C4 | 8--:8 C3 | 10-:5 G3
 comp2 26: 0>-:12 D3 A3 C4 F4 | 14:5 A3
 comp2 27: 0--:8 F2 C3 | 3-:1 A3 | 4:2 D4 | 6:4 C4 | 8--:8 C3 | 10-:3 G3 | 14:5 A3
 comp2 28: 0--:12 G2 D3 | 4:4 B3 D4 | 8-:2 G4 | 10:3 E4 | 14-:2 D4
+
 comp2 29: 0>-:8 A3 C4 E4 | 8--:7 G3 C4 E4
 comp2 30: 0-:8 A3 C4 F4 | 12--:3 C4 E4
 comp2 31: 0-:8 A3 C4 F4 | 8--:4 G3 C4 | 12-:2 D4 | 14:3 E4
-comp2 32: 0--:8 G3 B3 | 3-:1 G4 | 4:2 D4 | 6:4 E4 | 10-:5 D4
-comp2 33: 0-:8 A3 C4 F4 | 8--:7 G3 C4 E4
-comp2 34: 0-:4 A3 C4 F4 | 4-:2 C4 | 6:2 D4 | 8:3 G4 | 11-:4 F4
-comp2 35: 0--:8 A3 C4 E4 | 8--:7 G3 C4 E4
-comp2 36: 0-:6 G3 B3 D4 | 6-:2 D4 | 8:2 E4 | 10:4 G4 | 14-:2 E4
-comp2 37: 0-:8 A3 C4 F4 | 8--:7 G3 C4 E4
-comp2 38: 0-:10 A3 C4 F4
-comp2 39: 0-:8 A3 C4 E4 | 8--:3 G3 C4 E4 | 11:3 G4 | 14-:2 E4
-comp2 40: 0--:8 G3 B3 D4 | 4-:2 G4 | 6:2 D4 | 8:2 E4 | 10:3 A4 | 14-:2 G4
+comp2 32: 0--:8 G3 B3 | 3-:1 G4 | 4:2 D4 | 6:4 E4 | 10:3 A4 | 14-:8 G4
 
-comp2 41: 0:7 A3 C4 E4 | 8-:3 G3 C4 E4 | 11-:3 G4
-comp2 42: 0-:6 A3 C4 F4 | 6--:6 C4 F4
-comp2 43: 0-:8 A3 C4 E4 | 8--:4 G3 C4 E4 | 12-:2 D4 | 14:2 E4
+comp2 41: 0:6 A3 C4 E4 | 6-:2 G4 | 8--:2 G3 C4 | 10-:4 E4 | 14--:2 C4
+comp2 42: 0-:6 A3 C4 F4 | 6--:4 C4 F4 | 10--:4 A3 C4 | 14-:2 F4
+comp2 43: 0-:6 A3 C4 E4 | 6--:2 C4 | 8--:2 G3 C4 | 10-:2 E4 | 12-:2 D4 | 14:2 E4
 comp2 44: 0-:3 G3 B3 D4 | 3-:1 B3 G4 | 4:2 D4 | 6:4 E4 | 10:3 A4 | 14-:4 G4
-comp2 45: 0-:6 A3 C4 E4 | 6-:2 D4 | 8:6 G3 C4 E4
-comp2 46: 0-:8 A3 C4 F4 | 8-:6 C4 F4 A4
+comp2 45: 0-:6 A3 C4 E4 | 6-:2 D4 | 8--:2 G3 C4 | 10-:4 E4 | 14--:2 C4
+comp2 46: 0-:6 A3 C4 F4 | 6--:2 C4 | 8-:6 C4 F4 A4 | 14--:2 E4
 comp2 47: 0-:8 C4 E4 A4 | 8-:7 C4 E4 G4
-comp2 48: 0--:6 B3 D4 G4 | 6-:2 D4 | 8:2 E4 | 10:3 A4 | 14-:2 G4
+comp2 48: 0--:6 B3 D4 G4 | 6-:2 D4 | 8:2 E4 | 10:3 A4 | 14-:2 F#4
 
-comp2 49: 0-:8 A3 C4 E4 | 8--:6 G3 C4 E4
+comp2 49: 0-:8 A3 C4 F4 | 8--:6 G3 C4 E4
 comp2 50: 0-:8 A3 C4 F4 | 12--:3 A3 D4
 comp2 51: 0-:8 A3 C4 E4 | 8--:5 G3 C4 E4 | 14:5 G4
 comp2 52: 0--:8 G3 B3 | 3-:1 G4 | 4:2 D4 | 6:4 E4 | 10:3 A4 | 14-:4 G4
@@ -143,7 +177,6 @@ comp2 62: 0--:12 A3 C4 F4
 comp2 63: 0--:8 A3 C4 E4 | 8--:8 G3 C4 E4
 comp2 64: 0>--:16 G3 B3 D4
 
-// ---- bass
 bass 5: 0-:7 F1 | 8-:7 C2
 bass 6: 0-:13 D2
 bass 7: 0-:7 F1 | 8-:7 C2
@@ -164,18 +197,25 @@ bass 21: 0:5 F1 | 6-:2 A1 | 8:7 C2
 bass 22: 0:9 D2 | 10-:5 A1
 bass 23: 0:7 F1 | 8:7 C2
 bass 24: 0:12 G1
+// The bass stays under the guitar, so that the floor isn't gone while the lead rests.
+bass 25: 0:5 F1 | 6-:2 A1 | 8:5 C2 | 14-:2 C#2
+bass 26: 0:7 D2 | 10-:3 A1 | 14-:2 G1
+bass 27: 0:5 F1 | 6-:2 A1 | 8:7 C2
+bass 28: 0:6 G1 | 6-:3 B1 | 10-:5 D2
+
 bass 29: 0:7 F1 | 8:7 C2
 bass 30: 0:9 D2 | 10-:5 A1
 bass 31: 0:7 F1 | 8:7 C2
-bass 32: 0:6 G1 | 10-:5 D2
-bass 33: 0:7 F1 | 8:7 C2
-bass 34: 0:7 D2 | 10-:3 A1 | 14-:2 G1
-bass 35: 0:7 F1 | 8:7 C2
-bass 36: 0:6 G1 | 6-:3 B1 | 10-:5 D2
-bass 37: 0:7 F1 | 8:7 C2
-bass 38: 0:9 D2 | 10-:5 A1
-bass 39: 0:7 F1 | 8:7 C2
-bass 40: 0:6 G1 | 10-:3 D2 | 14-:2 G1
+bass 32: 0:6 G1 | 8-:4 D2 | 12-:4 B1
+bass 33: 0:4 A1 | 4-:4 C2 | 8:4 D2 | 12-:4 E2
+bass 34: 0:4 C2 | 4-:4 E2 | 8:4 D2 | 12-:4 A1
+bass 35: 0:4 G#1 | 4-:4 B1 | 8:4 D2 | 12-:4 E2
+bass 36: 0:4 D2 | 4-:4 E2 | 8:4 B1 | 12-:4 G#1
+bass 37: 0:4 G1 | 4-:4 A1 | 8:4 C2 | 12-:4 E2
+bass 38: 0:4 C2 | 4-:4 E2 | 8:4 A1 | 12-:4 G1
+bass 39: 0:4 F#1 | 4-:4 A1 | 8:4 D2 | 12-:4 C2
+bass 40: 0-:8 A1 | 8-:8 F#1
+
 bass 41: 0:5 F1 | 6-:2 A1 | 8:7 C2
 bass 42: 0:9 D2 | 10-:5 A1
 bass 43: 0:7 F1 | 8:7 C2
@@ -183,7 +223,8 @@ bass 44: 0:6 G1 | 6-:3 B1 | 10-:3 D2 | 14-:2 G1
 bass 45: 0:5 F1 | 6-:2 A1 | 8:7 C2
 bass 46: 0:7 D2 | 8-:7 A1
 bass 47: 0:7 F1 | 8:7 C2
-bass 48: 0:6 G1 | 10-:3 D2 | 14-:2 G1
+bass 48: 0:4 G1 | 4-:4 A1 | 8:4 D2 | 12-:4 F#1
+
 bass 49: 0:7 F1 | 8:7 C2
 bass 50: 0:9 D2 | 10-:5 A1
 bass 51: 0:5 F1 | 6-:2 A1 | 8:7 C2

@@ -1,8 +1,9 @@
 // The idea: three notes climb to Eb and lean down to D, the same half step the chords make
 // when Ab turns to Eb. The lead leans there a moment before the chord; only at the end do they land together.
-// The electric piano's word is the plain one: three steps down in the Fm bar, three steps up in the Bb bar.
-
-// PAD: Eb-D on top all the way; the second half of the loop adds a low voice that hardly moves
+// The electric piano's word is the plain one: three steps, down or up.
+// The turn is all of it the other way about: the electric piano sings, slowly, a moment after the chord, and its
+// half step goes up, in Eb minor. Home keeps its answer and its half step up,
+// and the last thing to happen is that D goes up to Eb.
 
 key Eb major
 tempo 85
@@ -15,8 +16,9 @@ kit kick 142, snare 95 75, hat 104 118
 intro 8
 outro 8
 dip 16
-bars 40
+bars 48
 
+// PAD
 pad 1: 0 Abmaj7 G3 C4 Eb4 | 8 Ebmaj7 G3 Bb3 D4
 pad 2: 0 Fm7 Ab3 C4 Eb4
 pad 3 = 1
@@ -25,20 +27,50 @@ pad 5: 0 Abmaj7 Eb3 G3 C4 Eb4 | 8 Ebmaj7 Eb3 G3 Bb3 D4
 pad 6: 0 Fm7 F3 Ab3 C4 Eb4
 pad 7 = 5
 pad 8: 0 Bb D3 F3 Bb3 D4
-pad 9-40 = 1
+pad 9-32 = 1
+pad 33: 0 Cbmaj7 Eb3 Gb3 Bb3 Eb4
+pad 34: 0 Gb Db3 Gb3 Bb3 Db4
+pad 35: 0 Abm7 Eb3 Gb3 Cb4 Eb4
+pad 36: 0 Db7 Db3 F3 Cb4 Db4
+pad 37-38 = 33
+pad 39: 0 Ebm7 Eb3 Gb3 Bb3 Db4
+pad 40: 0 Eb7 Eb3 G3 Bb3 Db4
+pad 41-44 = 5
+pad 45-47 = 5
+pad 48: 0 Bb D3 F3 Bb3 D4 | 8 Eb Eb3 G3 Bb3 Eb4
 
 hat 9: 0 2 4 6 8 10 12 14
 hat 10-16 = 9
-hat 25-32 = 9
+hat 25-31 = 9
 snare 9: 4 12
 snare 10-16 = 9
-snare 25-32 = 9
+snare 25-31 = 9
 kick 9: 0 6 8 10
 kick 10: 0 10
 kick 11-16 = 9
-kick 25-32 = 9
+kick 25-31 = 9
+// the beat stops halfway, so that the electric piano's first long note comes with none under it
+hat 32: 0 2 4 6 8
+snare 32: 4
+kick 32: 0
 
-// INTRO: the piano says the three notes on the chord, twice; then one slow line of its own: C Eb D, Ab C Bb, G Bb C, D C D
+hat 33: 0 4 8 12
+hat 34-39 = 33
+snare 33: 8
+snare 34-40 = 33
+kick 33: 0 6
+kick 34-39 = 33
+hat 40: 0 2 4 6 8 10 12 14
+kick 40: 0
+hat 41-45 = 9
+snare 41-45 = 9
+kick 41-45 = 9
+// the turn's count, once more, to let the beat go
+hat 46: 0 4 8 12
+snare 46: 4
+kick 46: 0
+
+// INTRO: the electric piano says the three notes on the chord, twice; then a slow line that starts from them
 comp 1: 0:7 Ab2 Eb3 | 4-:2 C4 | 6+:2 Eb4 | 8:8 Eb3 G3 D4
 comp 2: 0:10 F2 C3 Ab3 C4
 comp 3: 0:7 Ab2 Eb3 | 4-:2 C4 | 6+:2 Eb4 | 8:4 Eb3 G3 D4 | 12-:4 Bb3
@@ -48,7 +80,6 @@ comp 6: 0:7 F2 C3 Ab3 | 8:4 C4 | 12-:4 Bb3
 comp 7: 0-:7 Ab2 Eb3 G3 | 8:4 Eb3 G3 Bb3 | 12:4 C4
 comp 8: 0+:7 Bb2 F3 D4 | 8-:4 C4 | 12:4 D4
 
-// THE BAND COMES IN
 comp 9: 0+:5 C3 G3 Eb4 | 10:4 Bb2 G3 D4
 comp 10: 0:5 C3 Ab3 C4 | 8:2 Eb4 | 10:2 C4 | 12:2 Bb3 | 14-:2 Ab3
 comp 11: 0-:4 C3 G3 | 4:2 C4 | 6+:2 Eb4 | 8:6 Bb2 G3 D4
@@ -71,7 +102,7 @@ bass 14: 0:9 F2 | 10:5 C2
 bass 15: 0:5 Ab1 | 6:7 Eb2 | 14-:2 C2
 bass 16: 0:9 Bb1 | 10:5 F1
 
-// THE REST: the piano has only the tune's tail (Bb C, then Bb C D); then the three notes come back, and once more lower
+// THE REST: the electric piano has only the tune's tail; then the three notes come back, and once more lower
 comp 17: 0:7 Eb3 G3 C4 | 8-:4 Eb3 G3 | 12-:2 Bb3 | 14:8 C4
 comp 18: 0-:12 C3 Eb3 Ab3
 comp 19: 0-:7 C3 Eb3 G3 | 8-:4 Bb2 Eb3 G3 | 12-:2 Bb3 | 14:2 C4
@@ -94,7 +125,7 @@ lead 25: 2-:2 C5 | 4+:2 Eb5 | 6:5 D5 | 12-:2 Bb4 | 14:7 C5
 lead 27: 2-:2 C5 | 4:2 Eb5 | 6:4 D5 | 10-:2 Bb4 | 12:2 D5 | 14+:8 F5
 lead 29: 2-:2 Eb5 | 4+:2 G5 | 6:5 F5 | 12-:2 D5 | 14:6 Eb5
 lead 30: 12-:2 Eb5 | 14:4 F5
-lead 31: 2+:2 G5 | 4+:2 Bb5 | 6+:5 G5 | 12:2 F5 | 14:2 Eb5
+lead 31: 2+:2 G5 | 4+:2 Bb5 | 6+:5 G5 | 12:2 Eb5 | 14:2 F5
 lead 32: 0:4 D5 | 4-:2 C5 | 6-:8 Bb4
 comp 25: 0-:6 C3 G3 | 10-:4 Bb2 Eb3 G3
 comp 26: 0-:5 C3 Eb3 Ab3 | 8:2 C4 | 10:2 Bb3 | 12-:4 Ab3
@@ -103,7 +134,9 @@ comp 28: 0-:6 D3 F3 Bb3 | 8:2 Bb3 | 10:2 C4 | 12:4 D4
 comp 29: 0-:6 Eb3 G3 C4 | 10-:4 Eb3 G3 Bb3
 comp 30: 0-:5 C3 Eb3 Ab3 | 6-:2 Ab3 | 8:2 Bb3 | 10:3 C4
 comp 31: 0:6 C3 G3 C4 | 8-:7 Bb2 G3 Bb3
-comp 32: 0-:8 D3 F3 Bb3 | 10--:5 F3 Bb3
+
+comp 32: 0-:9 D3 F3 Bb3 | 12-:10 F4
+
 bass 25: 0:5 Ab1 | 6:8 Eb2
 bass 26: 0:9 F2 | 10:4 C2 | 14-:2 Bb1
 bass 27: 0:7 Ab1 | 8:7 Eb2
@@ -111,21 +144,48 @@ bass 28: 0:9 Bb1 | 10-:6 Bb1
 bass 29: 0:5 Ab1 | 6:8 Eb2
 bass 30: 0:9 F1 | 10:5 C2
 bass 31: 0:7 Ab1 | 8:4 Eb2 | 12-:2 D2 | 14-:2 C2
-bass 32: 0:9 Bb1 | 10:5 F1
+bass 32: 0:11 Bb1
 
-// OUTRO: piano has the roots; the tune thins to its half step, which from there lands with the chords, and looks up once before the end
-lead 33: 2-:2 C5 | 4:2 Eb5 | 6:7 D5 | 14-:6 Bb4
-lead 35: 4:4 Eb5 | 8-:6 D5
-lead 36: 0:7 D5
-lead 37: 2-:2 C5 | 4:2 Eb5 | 6:8 G5 | 14-:2 F5
-lead 38: 0-:8 Eb5
-lead 39: 4-:2 C5 | 6:2 Eb5 | 8:12 D5
-lead 40: 4-:10 Bb4
-comp 33: 0:7 Ab2 Eb3 G3 | 8-:8 Eb3 G3 Bb3
-comp 34: 0:6 F2 C3 Ab3 | 8:3 C4 | 11:3 Bb3 | 14-:2 Ab3
-comp 35: 0:7 Ab2 Eb3 G3 | 8-:8 Eb3 G3 Bb3
-comp 36: 0-:8 Bb2 F3 D4 | 8-:4 C4 | 12--:4 Bb3
-comp 37: 0:7 Ab2 Eb3 C4 | 8-:8 Eb3 G3 Bb3
-comp 38: 0:7 F2 C3 Ab3 | 8-:2 Ab3 | 10:2 Bb3 | 12:4 C4
-comp 39: 0:7 Ab2 Eb3 G3 | 8-:8 Eb3 G3 Bb3
-comp 40: 0-:8 Bb2 F3 D4 | 8--:8 F3 Bb3
+// THE TURN
+comp 33: 0-:8 Cb3 Gb3 | 4--:2 Bb3 | 6+:5 Gb4 | 10--:2 Bb3 | 12+:10 Bb4
+comp 34: 2-:6 Db3 Gb3 | 6+:4 Ab4 | 10:2 Gb4 | 12+:10 Eb4
+comp 35: 0-:8 Ab2 Eb3 | 4--:2 Cb4 | 6+:5 Gb4 | 10--:2 Cb4 | 12+:10 Ab4
+comp 36: 0-:6 Db3 Ab3 | 6:5 F4 | 8--:3 Cb4 | 12+:10 Db4 F4
+comp 37: 0-:8 Cb3 Gb3 | 4--:2 Bb3 | 6+:5 Eb4 Gb4 | 10--:2 Bb3 | 12+:10 Gb4 Bb4
+comp 38: 2-:6 Db3 Bb3 | 6+:4 F4 Ab4 | 10:2 Db4 Gb4 | 12+:10 Eb4
+comp 39: 0-:6 Eb3 Bb3 | 6+:4 Db4 F4 | 8--:2 Bb3 | 10+:6 Eb4 Gb4
+comp 40: 0+:12 Eb3 Db4 G4 | 6--:2 Bb3 | 10--:2 Bb3
+bass 33: 0:8 Cb2 | 8:4 Eb2 | 12-:4 Db2
+bass 34: 0:8 Bb1 | 8:4 Db2 | 12-:4 Bb1
+bass 35: 0:8 Ab1 | 8:4 Cb2 | 12-:4 Eb2
+bass 36: 0:8 Db2 | 8:4 F1 | 12-:4 Ab1
+bass 37: 0:8 Cb2 | 8:4 Eb2 | 12-:4 Db2
+bass 38: 0:8 Bb1 | 8:4 Gb1 | 12-:4 Bb1
+bass 39: 0:8 Eb2 | 8:4 Bb1 | 12-:4 Db2
+bass 40: 0:7 Eb2 | 8:4 F1 | 12:4 G1
+lead 40: 12-:2 Bb4 | 14-:2 Db5
+
+// HOME
+lead 41: 2-:2 C5 | 4+:2 Eb5 | 6:6 D5 | 12:10 Bb4
+lead 44: 10-:2 Eb5 | 12-:4 D5
+lead 45: 2-:2 C5 | 4:2 Eb5 | 6+:8 G5 | 14:8 Ab5
+
+lead 46: 8-:6 Eb5
+lead 47: 4-:2 C5 | 6:2 Eb5 | 8:12 D5
+lead 48: 4-:12 Bb4
+comp 41: 0:7 Ab2 Eb3 G3 | 8-:7 Eb3 G3 Bb3
+comp 42: 0-:5 C3 Eb3 Ab3 | 6+:4 Ab4 | 10:2 G4 | 12+:10 Eb4
+comp 43: 0-:6 C3 G3 | 6+:10 G4 | 8--:6 Bb2 Eb3
+comp 44: 0:6 D3 F3 Bb3 Ab4 | 6:9 F4 | 10--:4 F3 Bb3
+comp 45: 0:7 Ab2 Eb3 C4 | 8-:6 Eb3 G3 Bb3
+comp 46: 0:7 F2 C3 Ab3 | 8-:2 Ab3 | 10:2 Bb3 | 12:4 C4
+comp 47: 0:7 Ab2 Eb3 G3 | 8-:8 Eb3 G3 Bb3
+comp 48: 0-:8 Bb2 F3 D4 | 8-:8 Eb3 G3 Eb4
+
+bass 41: 0:5 Ab1 | 6:8 Eb2
+bass 42: 0:9 F1 | 10:4 C2 | 14-:2 Bb1
+bass 43: 0:7 Ab1 | 8:7 Eb2
+bass 44: 0:9 Bb1 | 10:4 F1 | 14-:2 G1
+bass 45: 0:5 Ab1 | 6:8 Eb2
+bass 46: 0:9 F1 | 10-:6 C2
+bass 48: 8-:8 Eb2
