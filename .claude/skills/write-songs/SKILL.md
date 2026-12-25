@@ -50,7 +50,7 @@ A song about something, or on a carol, gets that in its task as well, and only t
 
 ### 2. Write
 
-An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `DESK check` finds no fault in, and whose B section `DESK b-section` hears, but for the one case write.md names. Readers of the notes don't replace that measure: they kept B sections it doesn't hear, through which the whole band played on.
+An agent a song, with [write.md](briefs/write.md), the style's page and its task. It hands over a file `DESK check` finds no fault in, and whose B section `DESK b-section` hears, but for the one case write.md names. Readers of the notes don't replace that measure: they had kept two songs whose B section it didn't hear, the whole band playing on through it.
 
 ### 3. Read, and look at the tune
 
@@ -59,7 +59,7 @@ Two agents, neither told of the other:
 - [read.md](briefs/read.md), with the song's sheet (`DESK sheet FILE`) and nothing else;
 - [tune.md](briefs/tune.md), whether its tune is a song's in copyright. A song goes back only when it sings a phrase of a song in copyright, notes and rhythm both, that a listener would name (the owner's rule). A stricter one was tried: counting notes alone, more than half of our songs shared five in a row with some famous line, and what was mended for it got worse.
 
-Then the writer gets both reports with [repair.md](briefs/repair.md), once. If a phrase was changed for its tune, a fresh agent looks at the tune once more with [tune.md](briefs/tune.md); on a second yes the song doesn't go in.
+Then the writer gets both reports with [repair.md](briefs/repair.md), once. If a part that sings the tune changed in that repair, for whatever reason, a fresh agent looks at the tune once more with [tune.md](briefs/tune.md); on a yes then the song doesn't go in.
 
 ### 4. Vote
 
