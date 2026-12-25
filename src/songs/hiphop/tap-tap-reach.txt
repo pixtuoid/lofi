@@ -50,16 +50,16 @@ hat 9: 0 2 4 6 8 10 12 14
 hat 10-15 = 9
 hat 16: 0 2 4 6 8 10 12
 hat 17-23 = 9
+// the beat stops short, one breath, and nothing is struck as the piano's tune starts
 hat 24: 0 2 4 6 8
+// halved: the hat keeps the beats, the snare has the third alone
 hat 25: 0 4 8 12
 hat 26-30 = 25
+// the eighths come back before the beat does
 hat 31: 0 4 8 12 14
 hat 32: 0 4 8 10 12
-hat 33-40 = 9
-// the beat stops short, one breath, and nothing is struck as the piano's tune starts
-// halved: the hat keeps the beats, the snare has the third alone
-// the eighths come back before the beat does
 
+hat 33-40 = 9
 open 16: 14
 open 32 = 16
 open 40 = 16
