@@ -271,7 +271,7 @@ pub(crate) static HIPHOP: Style = Style {
             drive: 2.2,
             gains: Gains {
                 into_tape: 0.5398,
-                out: 0.9418,
+                out: 1.3303,
             },
         },
         pop_peak_db: -41.5,
