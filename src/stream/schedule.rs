@@ -1874,7 +1874,7 @@ mod tests {
     /// products, so they hold on every platform.
     #[test]
     fn a_song_plays_every_cue_where_it_did() {
-        const FRAMES_GOLDEN: u64 = 0x9e52_5a05_aef7_881d;
+        const FRAMES_GOLDEN: u64 = 0x566e_2c1a_e686_e2e9;
         let mut words: Vec<u64> = Vec::new();
         for pick in picks(written(0), [Controls::default(); 2]) {
             let song = Song::new(&pick, SAMPLE_RATE);

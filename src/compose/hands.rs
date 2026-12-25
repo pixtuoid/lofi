@@ -107,6 +107,7 @@ pub(super) enum Hand {
     Drummer = 8,
     Shaker = 9,
     Clap = 10,
+    CrossStick = 11,
 }
 
 impl Hand {
@@ -118,6 +119,7 @@ impl Hand {
             DrumKind::Hat | DrumKind::OpenHat => Self::Hat,
             DrumKind::Shaker => Self::Shaker,
             DrumKind::Clap => Self::Clap,
+            DrumKind::CrossStick => Self::CrossStick,
         }
     }
 
@@ -571,6 +573,7 @@ mod tests {
             assert_eq!(kinds(DrumKind::Kick), 4 * (2 + 3));
             assert_eq!(kinds(DrumKind::Shaker), 4);
             assert_eq!(kinds(DrumKind::Clap), 2);
+            assert_eq!(kinds(DrumKind::CrossStick), 1);
             assert_eq!(score.drums.len(), song.hits.len());
             for (written, hit) in song.hits.iter().zip(&score.drums) {
                 assert_eq!(hit.kind, written.drum);
@@ -593,8 +596,9 @@ mod tests {
         let accent = HIT_ACCENT.hi() / HIT_ACCENT.base + ROUNDING;
         let accents = accent * accent;
         let song = SONG.replace(
-            "shaker 5: 2 6 10 14\nclap 6: 4 12\n",
-            "shaker 3: 2 6 10 14\nshaker 4-10 = 3\nclap 3: 4 12\nclap 4-10 = 3\n",
+            "shaker 5: 2 6 10 14\nclap 6: 4 12\nstick 6: 7\n",
+            "shaker 3: 2 6 10 14\nshaker 4-10 = 3\nclap 3: 4 12\nclap 4-10 = 3\n\
+             stick 3: 4 12\nstick 4-10 = 3\n",
         );
         let song = read(&song);
         let mut wobbling = 0;
@@ -620,7 +624,7 @@ mod tests {
                     .fold((f32::MAX, 0.0f32), |(lo, hi), over| {
                         (lo.min(over), hi.max(over))
                     });
-                assert_eq!(hands.len(), 5, "bars {} and {}", bar + 1, bar + 3);
+                assert_eq!(hands.len(), 6, "bars {} and {}", bar + 1, bar + 3);
                 assert!(
                     hi <= lo * accents,
                     "seed {seed}: bar {} plays from {lo} to {hi} over bar {}",
@@ -670,7 +674,8 @@ mod tests {
     fn drums_written_on_one_sixteenth_land_apart() {
         let text = SONG
             .replace("shaker 5: 2 6 10 14", "shaker 5: 4")
-            .replace("clap 6: 4 12", "clap 5: 4");
+            .replace("clap 6: 4 12", "clap 5: 4")
+            .replace("stick 6: 7", "stick 5: 4");
         let score = read(&text).strike(0);
         let sixteenth = score.beat_s() * SIXTEENTH_BEATS;
         let on = (4 * SIXTEENTHS_PER_BAR + 4) as f32 * sixteenth;
@@ -679,7 +684,7 @@ mod tests {
             .map(|hit| (hit.at, hit.kind))
             .collect();
         landed.sort_by(|a, b| a.0.total_cmp(&b.0));
-        assert_eq!(landed.len(), 4, "{landed:?}");
+        assert_eq!(landed.len(), 5, "{landed:?}");
         assert!(landed.windows(2).all(|w| w[0].0 < w[1].0), "{landed:?}");
     }
 
@@ -716,5 +721,5 @@ mod tests {
         assert_golden(words(&read(SONG).strike(0)), STRUCK_GOLDEN);
     }
 
-    const STRUCK_GOLDEN: u64 = 0x3901_3f4d_01e2_f3af;
+    const STRUCK_GOLDEN: u64 = 0xfdc8_6d5e_ceff_e52e;
 }

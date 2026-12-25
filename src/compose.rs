@@ -154,16 +154,18 @@ pub(super) enum DrumKind {
     OpenHat,
     Shaker,
     Clap,
+    CrossStick,
 }
 
 impl DrumKind {
-    pub(super) const ALL: [DrumKind; 6] = [
+    pub(super) const ALL: [DrumKind; 7] = [
         DrumKind::Kick,
         DrumKind::Snare,
         DrumKind::Hat,
         DrumKind::OpenHat,
         DrumKind::Shaker,
         DrumKind::Clap,
+        DrumKind::CrossStick,
     ];
 }
 
