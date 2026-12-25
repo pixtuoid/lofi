@@ -16,8 +16,22 @@ use pixtuoid_lofi_tools::spectrum::Spectrum;
 
 use crate::within;
 
-/// How many bars are heard as one: a phrase of the tune.
+/// How many bars are heard as one: half a form's phrase, and no more than the
+/// shortest B section the `write-songs` skill deals, or that one is refused.
 const STRETCH: usize = 4;
+/// How many of them lie between the intro and a B section, to be held against.
+const FEWEST_BEFORE: usize = 2;
+
+/// What `b-section` answers, for `--help`.
+pub(crate) fn help() -> String {
+    format!(
+        "Say whether a song's B section is heard: how far each {STRETCH} bars of it stand from the \
+         nearest {STRETCH} before it. It takes a section of {STRETCH} bars or more, {} or more \
+         after the intro. A tune that another player takes over in the same register is heard and \
+         reads low",
+        FEWEST_BEFORE * STRETCH
+    )
+}
 
 /// How many times as far as the song's own bars a B section stands that is
 /// heard. The PR that set it holds the songs it parts.
@@ -27,17 +41,17 @@ const HEARD: f64 = 2.0;
 const WINDOW: usize = 4096;
 const HOP: usize = WINDOW / 4;
 
-/// The bands a stretch's sound is read in, evenly spaced in pitch between two
+/// The bands a stretch's shape is read in, evenly spaced in pitch between two
 /// frequencies: from over the bass's lowest notes, since read from under them
 /// [`HEARD`] parts the songs less clearly, to over the hat (opinion).
 const BANDS: usize = 24;
 const SPAN_HZ: [f64; 2] = [60.0, 10_000.0];
 
-/// The level, the sound and the busyness that count as much as one another
+/// The level, the shape and the busyness that count as much as one another
 /// (opinion): 2 dB louder is as far as a spectrum 1 dB apart band for band, or
 /// as a fifth more struck.
 const LEVEL_DB: f64 = 2.0;
-const SOUND_DB: f64 = 1.0;
+const SHAPE_DB: f64 = 1.0;
 const BUSY_PCT: f64 = 20.0;
 
 /// How a stretch of a song sounds.
@@ -74,7 +88,7 @@ impl Sound {
         let bands = self.shape_db.iter().zip(&other.shape_db);
         Apart {
             level_db: self.level_db - other.level_db,
-            sound_db: bands.map(|(a, b)| (a - b).abs()).sum::<f64>() / BANDS as f64,
+            shape_db: bands.map(|(a, b)| (a - b).abs()).sum::<f64>() / BANDS as f64,
             busy_pct: 100.0 * (self.busy_db / other.busy_db - 1.0),
         }
     }
@@ -83,13 +97,13 @@ impl Sound {
 /// How far one stretch is from another, in each way it can be.
 struct Apart {
     level_db: f64,
-    sound_db: f64,
+    shape_db: f64,
     busy_pct: f64,
 }
 
 impl Apart {
     fn far(&self) -> f64 {
-        self.level_db.abs() / LEVEL_DB + self.sound_db / SOUND_DB + self.busy_pct.abs() / BUSY_PCT
+        self.level_db.abs() / LEVEL_DB + self.shape_db / SHAPE_DB + self.busy_pct.abs() / BUSY_PCT
     }
 }
 
@@ -115,8 +129,8 @@ impl Contrast {
     ///
     /// # Errors
     ///
-    /// If the section holds no whole stretch of the song, or fewer than two lie
-    /// between the song's intro and it.
+    /// If the song hasn't all of `bars`, they hold no whole stretch, or fewer than
+    /// [`FEWEST_BEFORE`] lie between the song's intro and them.
     pub(crate) fn of(song: WrittenSong, bars: RangeInclusive<usize>) -> anyhow::Result<Self> {
         within(&song, &bars)?;
         let controls = heard_under(&song);
@@ -126,9 +140,9 @@ impl Contrast {
         let before = stretches(intro + 1..=bars.start() - 1);
         let section = stretches(bars);
         ensure!(
-            !section.is_empty() && before.len() >= 2,
+            !section.is_empty() && before.len() >= FEWEST_BEFORE,
             "a B section is {STRETCH} bars or more, {} or more after the intro",
-            2 * STRETCH
+            FEWEST_BEFORE * STRETCH
         );
         let starts = audition::bar_frames(run.clone(), 0, controls);
         let mix = fold(&audition::song(run, 0, controls, &[]));
@@ -169,15 +183,16 @@ impl fmt::Display for Contrast {
         for (bars, apart) in &self.section {
             writeln!(
                 f,
-                "bars {}-{}: {:+.1} dB, sound {:.1} dB apart, {:+.0}% struck",
+                "bars {}-{}: {:+.1} dB, shape {:.1} dB apart, {:+.0}% struck",
                 bars.start(),
                 bars.end(),
                 apart.level_db,
-                apart.sound_db,
+                apart.shape_db,
                 apart.busy_pct
             )?;
         }
-        let ratio = self.ratio();
+        // to the tenth it is printed to, so the verdict never contradicts it
+        let ratio = (10.0 * self.ratio()).round() / 10.0;
         let heard = if ratio < HEARD { "not heard" } else { "heard" };
         writeln!(
             f,
@@ -290,20 +305,38 @@ mod tests {
         assert_eq!(contrast.ratio(), 5.0);
     }
 
+    /// Just under [`HEARD`] and just under what still rounds to it.
+    #[test]
+    fn a_verdict_never_contradicts_the_number_beside_it() {
+        let sound = |level_db| Sound {
+            level_db,
+            shape_db: [0.0; BANDS],
+            busy_db: 1.0,
+        };
+        for (away, says) in [
+            (HEARD - 0.04, "\nheard: 2.0 times"),
+            (HEARD - 0.06, "\nnot heard: 1.9 times"),
+        ] {
+            let section = vec![(sound(1.0 + away), 9..=12)];
+            let contrast = Contrast::beside(&[sound(0.0), sound(1.0)], section).to_string();
+            assert!(contrast.contains(says), "{contrast}");
+        }
+    }
+
     #[test]
     fn each_way_two_stretches_differ_counts_by_its_own_measure() {
-        let far = |level_db, sound_db, busy_pct| {
+        let far = |level_db, shape_db, busy_pct| {
             Apart {
                 level_db,
-                sound_db,
+                shape_db,
                 busy_pct,
             }
             .far()
         };
         assert_eq!(far(-LEVEL_DB, 0.0, 0.0), 1.0);
-        assert_eq!(far(0.0, SOUND_DB, 0.0), 1.0);
+        assert_eq!(far(0.0, SHAPE_DB, 0.0), 1.0);
         assert_eq!(far(0.0, 0.0, -BUSY_PCT), 1.0);
-        assert_eq!(far(LEVEL_DB, SOUND_DB, BUSY_PCT), 3.0);
+        assert_eq!(far(LEVEL_DB, SHAPE_DB, BUSY_PCT), 3.0);
     }
 
     #[test]
@@ -320,7 +353,7 @@ mod tests {
         assert!((louder.level_db - 20.0).abs() < 0.01, "{}", louder.level_db);
         let higher = Sound::of(&tone(2000.0, 0.1)).apart_from(&low);
         assert!(higher.level_db.abs() < 0.1, "{}", higher.level_db);
-        assert!(higher.sound_db > SOUND_DB, "{}", higher.sound_db);
+        assert!(higher.shape_db > SHAPE_DB, "{}", higher.shape_db);
         // struck anew every eighth of a second
         let eighth = SAMPLE_RATE as usize / 8;
         let mut struck = tone(200.0, 0.1);

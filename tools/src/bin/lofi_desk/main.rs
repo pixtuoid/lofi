@@ -83,9 +83,7 @@ enum Ask {
     /// List what a song or a draft strikes, for a script: `chord BAR SIXTEENTH
     /// NAME LASTS`, `PART BAR SIXTEENTH MIDI LASTS`, `DRUM BAR SIXTEENTH`
     List { file: PathBuf },
-    /// Say whether a song's B section is heard: how far each four bars of it
-    /// stand from the nearest four before it. A tune that another player takes
-    /// over in one register is heard and reads low
+    #[command(about = b_section::help())]
     BSection {
         file: PathBuf,
         /// The bars it lasts

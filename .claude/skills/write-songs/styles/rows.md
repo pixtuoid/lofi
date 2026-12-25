@@ -10,7 +10,7 @@
 | notes | how many it has |
 | starts | `ssL` two short notes, then a long one; `sss` short notes that run on; `sL` a short note, then a long one; `L` a long note |
 | again | whether one of its first four notes is the one before it struck again |
-| sits | where the middle one of all the tune's notes lies: `low` under C5, `mid` from C5 to E5, `high` over E5. Left alone, 37 of our first 47 tunes sat in `mid` |
+| sits | where the middle one of all the tune's notes lies: `low` under C5, `mid` from C5 to E5, `high` over E5. Left alone, 37 of our first 47 tunes, hiphop's 27 and sleep's 20, sat in `mid` |
 | peaks | in which third of the song the tune's highest note comes. Where it is struck more than once, its middle strike counts |
 
 **The comp's three are one track's of the style's playlist**, one we have written no song to, measured 2026-12-24 as [basic-pitch](https://github.com/spotify/basic-pitch) hears it, its usual error on takes of ours taken off, as shares of all the comp's strikes. Within a tenth is near enough (opinion).

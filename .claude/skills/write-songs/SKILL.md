@@ -1,6 +1,6 @@
 ---
 name: write-songs
-description: "Writes songs for lofi's engine, note by note, as the text files it plays: draw a task, write, check, read, look for known tunes, vote, add. Use when asked for a new song, more songs in a style, a set of songs such as a Christmas one, or a change to a written song's notes. For how a song sounds (a voice, a mix level, the generator), use procedural-lofi."
+description: "Writes songs for lofi's engine, note by note, as the text files it plays: draw a task, write, check, read, look for a tune in copyright, vote, add. Use when asked for a new song, more songs in a style, a set of songs such as a Christmas one, or a change to a written song's notes. For how a song sounds (a voice, a mix level, the generator), use procedural-lofi."
 ---
 
 # Write songs
@@ -26,7 +26,7 @@ The words in capitals in a brief are yours to fill. STYLE is a style that has it
 
 ### 1. Draw
 
-One song's task is a seed's draft, a row of [rows.md](styles/rows.md), and how far it leaves home.
+A batch is the songs dealt together, of any number. One song's task is a seed's draft, a row of [rows.md](styles/rows.md), how far it leaves home, and the names already taken.
 
 1. **The draft**: `DESK draft SEED --style STYLE` prints the chords, the drums, the tempo, the instruments and who plays when. Take seeds in order, and pass over one whose
    - chord loop another song of the batch has, wherever in the loop it starts;
@@ -35,7 +35,7 @@ One song's task is a seed's draft, a row of [rows.md](styles/rows.md), and how f
 
    Move it with `--key` onto a note few songs stand on, and never one where a song has the same lead with the same comp. No draft deals a comp of the style's `written_comp` (`src/style.rs`), hiphop's nylon guitar: put its name in the `comp` line yourself, in about one song of nine (opinion).
 2. **The row**: how the tune opens, how high it sits and where it peaks, and where the comp strikes. Whatever a task leaves open, every writer settles in the same way, and songs that agree on it are one song to whoever hears them all day. Of two songs on one lead within 5 bpm, no two enter at one place of the bar (opinion). The task holds the row under its columns' names, with all that page says above its rows.
-3. **How far it leaves home**: its B section, or none ([LOFI-BIBLE](../procedural-lofi/reference/LOFI-BIBLE.md)'s R11). Every song that goes away in one place for one length is a habit too, so deal it. Of four songs one goes far, two a little and one stays (opinion):
+3. **How far it leaves home**: its B section, or none ([LOFI-BIBLE](../procedural-lofi/reference/LOFI-BIBLE.md)'s R11). Every song that goes away in one place for one length is a habit too, so deal it. Of every four songs dealt in a row one goes far, two a little and one stays, in any order (opinion):
 
    | | |
    |---|---|
@@ -43,8 +43,8 @@ One song's task is a seed's draft, a row of [rows.md](styles/rows.md), and how f
    | a little | four bars, with one change |
    | stays | no B section: only who plays changes, and the first tune and its return carry the song |
 
-   Deal the bars as well: they start eight bars after the intro or later, by fours, and leave eight to come home in; not always past the middle. Then, from the three lists in [write.md](briefs/write.md#the-b-section), as many changes as its size takes, one player who keeps the time and one way back, so that neighbours differ. Other chords or a second tune move nobody, and a B section where nobody moves isn't heard: deal either with a player who leaves or comes in.
-4. **A name's ground**: the names already taken, so that the writer gives another.
+   Deal the bars as well: they start as far after the intro as `DESK help b-section` asks or later, by fours, and leave eight to come home in; not always past the middle. Then, from the three lists in [write.md](briefs/write.md#the-b-section), as many changes as its size takes, one player who keeps the time and one way back, so that neighbours differ. Other chords or a second tune move nobody, and a B section where nobody moves isn't heard: deal either with a player who leaves or comes in.
+4. **The names taken**: those in `src/songs`, so that the writer gives another.
 
 A song about something, or on a carol, gets that in its task as well, and only tunes [known-tunes.md](known-tunes.md) lists may be used.
 
@@ -65,11 +65,11 @@ Then the writer gets both reports with [repair.md](briefs/repair.md), once. A ph
 
 Three agents with [vote.md](briefs/vote.md), each with the same sheets: the batch's songs among three of the style's in `src/songs` that they are most like, the same lead at the nearest tempo first, numbered in an order you draw. Nothing says which are new. ROOM is the first sentence of the style's page.
 
-A song goes in with three keeps, none calling it the same as another. Of two new songs called one, one goes. A song voted out isn't mended and put again. Stop and say so if fewer than four of six go in (opinion): what is wrong then is the task or the brief.
+A song goes in with three keeps, none calling it the same as another. Of two new songs called one, one goes. A song voted out isn't mended and put again. Stop and say so if fewer than two in three of a batch go in (opinion): what is wrong then is the task or the brief.
 
 ### 5. Hold the comments to the notes
 
-Name the file by its `// name` line, in lower case with hyphens, and drop that line and the draft's `// plays` lines. Then [comments.md](briefs/comments.md), a fresh agent for up to six songs. In our first 47 songs dozens had gone untrue when a note was mended after them. You change what it reports, comments alone, and run `DESK check` again.
+Name the file by its `// name` line, in lower case with hyphens, and drop that line and the draft's `// plays` lines. Then [comments.md](briefs/comments.md), a fresh agent for up to six songs. In our first songs dozens had gone untrue when a note was mended after them. You change what it reports, comments alone, and run `DESK check` again.
 
 ### 6. Add
 

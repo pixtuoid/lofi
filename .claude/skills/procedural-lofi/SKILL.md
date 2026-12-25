@@ -175,7 +175,7 @@ chains), the iteration loop changes shape: the gate becomes **statistical** (`ab
 judges a batch of songs, "Judging a change"; PASS = the GENERATOR ships — REGRESSION = tighten a
 constraint and re-batch), and every taste axis is a data table or named const with ONE home:
 
-| Want to change…            | Edit (all in `compose.rs` unless noted)                  |
+| Want to change…            | Edit                                                     |
 |----------------------------|----------------------------------------------------------|
 | what to work on next       | the Roadmap's order (AGENTS.md, "Changing the sound"); where a change stands: `study/score.sh TREE REFS OUT`'s scorecard; the mix's rows alone, no split: `--mix`; the stems' FAD rows alone: `--fad`; one factor's A/B: `study/ab.sh` |
 | the chord loops a seed draws | `compose::harmony`: `MAJOR_LOOPS` / `MINOR_LOOPS` (rows of bars of `Degree`s) |
@@ -184,7 +184,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | what a seed draws of a song, a hiphop one's draft or a sleep one (tempo, harmony, groove, kit, form) | `style.rs`: its record's `writing` |
 | a style's lane tones and levels | `style.rs`: its record's `sound` |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
-| sleep's melody rules       | the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
+| sleep's melody rules       | `compose.rs`: the lead stage's consts and its `Role`s (quote, close, peak, leap bound, grid) |
 | the drums a seed draws (kick figures, backbeat, hats, swing, lag, levels) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances` |
 | the bass's register and velocity, and the line sleep's plays | `compose::bass`' consts; the line's chances: `style.rs`'s `BassChances` |
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |
