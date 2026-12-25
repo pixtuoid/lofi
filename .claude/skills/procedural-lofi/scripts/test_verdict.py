@@ -191,8 +191,7 @@ class Guard(unittest.TestCase):
 
 
 class PerStyle(unittest.TestCase):
-    """A group may hold several styles' takes, each judged in its own
-    corpus's units."""
+    """Each pair is judged in its own style's units, whichever group it is in."""
 
     N = MIN_UNTIED * 2
 
@@ -202,7 +201,7 @@ class PerStyle(unittest.TestCase):
         calibration = {"hiphop": FADS, "sleep": [10 * fad for fad in FADS]}
         loss = -2 * margin(FADS)
         for style, verdict in (("hiphop", "REGRESSION"), ("sleep", "PASS")):
-            batch = [pair("twilight", loss, style) for _ in range(self.N)]
+            batch = [pair("rain", loss, style) for _ in range(self.N)]
             self.assertEqual(judged(batch, calibration, False)["overall"], verdict, style)
 
 

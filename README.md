@@ -37,7 +37,7 @@ flowchart BT
   L1 --> L2 --> L3 --> L4 --> L5 --> MIX --> OUT
 ```
 
-The style is picked first, by the time of day, and shapes every layer under it. The songs are written ahead, note by note, and played live: no two times through one are struck quite alike. When one song ends, another begins. The music also follows the room: tell it the time of day, how busy it is and whether it's raining, and it adjusts as it plays.
+The style is picked first, by the time of day, and shapes every layer under it. The songs are written ahead, note by note, and played live: no two times through one are struck quite alike. When one song ends, another begins. The music also follows the room: tell it how busy it is and whether it's raining, and it adjusts as it plays.
 
 ## Play it on your computer
 
