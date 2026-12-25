@@ -564,7 +564,7 @@ mod tests {
         };
         let whole = song(&[]);
         let part = |part| part_of(&whole, part);
-        // a kalimba's note with no length rings as long as its part says
+        // a kalimba's note with no length rings for the lead's `dur`
         assert_eq!(
             part(WrittenPart::Lead)[..5],
             [

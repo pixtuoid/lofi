@@ -94,7 +94,7 @@ pub(super) struct WrittenStroke {
 pub(super) enum Hold {
     /// The 16ths its song writes.
     Written(usize),
-    /// The seconds its part lets a note ring.
+    /// The seconds of the `dur` it is played by.
     Rings(f32),
     /// Its chord, to the 16th that one ends on.
     Chord(usize),
@@ -104,8 +104,8 @@ pub(super) enum Hold {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Ends<'a> {
     pub(super) hold: Hold,
-    /// The later stroke whose note of this pitch cuts it if it still sounds by
-    /// then.
+    /// The later stroke that cuts it if it still sounds by then, and the pitch
+    /// there that does: its own, or a bass's next.
     pub(super) cut: Option<(&'a WrittenStroke, u8)>,
 }
 
@@ -1591,11 +1591,11 @@ bass 4-10 = 3
                 ((50, 28), Hold::Chord(64), None),
             ]
         );
-        // an electric piano's part holds its notes
+        // an electric piano's `dur` holds its notes
         let ep = read(&SONG.replace("comp2 piano", "comp2 ep"));
         let stroke = (ep.comps[1].iter()).find(|stroke| stroke.held.is_none());
         let stroke = stroke.expect("a stroke with no length");
-        let held = ep.comp_styles[1].dur.expect("an ep's part holds its notes");
+        let held = ep.comp_styles[1].dur.expect("an ep holds its notes");
         let ends = ep.ends(WrittenPart::Comp2, stroke, stroke.notes[0]);
         assert_eq!(ends.hold, Hold::Rings(held));
         assert!(ends.cut.is_none());
