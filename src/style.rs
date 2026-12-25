@@ -69,8 +69,8 @@ pub(crate) fn drawn_styles() -> impl Iterator<Item = (&'static Style, &'static S
     (STYLES.into_iter()).filter_map(|style| Some((style, style.song_chances()?)))
 }
 
-/// Sleep's record but for its parts' swing, each its song's, which a test of that
-/// choice plays.
+/// Sleep's band, but for its parts' swing, each its song's, in songs written with
+/// no drafts: for a test of either.
 #[cfg(test)]
 pub(crate) static ALL_SWING: Style = Style {
     name: "all swing",
@@ -133,6 +133,11 @@ const HIPHOP_COMP: Spread = Spread {
     base: 0.42,
     span: 0.30,
 };
+
+/// `--` is a ghost note: a third of hiphop's snare is inside LOFI-BIBLE §2's 25
+/// to 50% of full velocity. That its other drums and sleep's softer kit take the
+/// same share, and what `++` is worth, are opinion.
+const MARK_GAINS: [f32; 2] = [1.0 / 3.0, 1.2];
 
 pub(crate) static HIPHOP: Style = Style {
     name: "hiphop",
@@ -248,6 +253,7 @@ pub(crate) static HIPHOP: Style = Style {
             downbeat_gain: 0.82,
             kick_gain: 0.70,
             snare_gain: 0.85,
+            mark_gains: MARK_GAINS,
         },
         bass_swing: BASS_SWING,
         bass_lag: Spread::between(0.035, 0.05),
@@ -399,6 +405,7 @@ pub(crate) static SLEEP: Style = Style {
             downbeat_gain: 0.5,
             kick_gain: 0.38,
             snare_gain: 0.43,
+            mark_gains: MARK_GAINS,
         },
         bass_swing: BASS_SWING,
         bass_lag: Spread::between(0.05, 0.07),
