@@ -157,12 +157,18 @@ impl Probe for Stems {
     }
 }
 
+/// `buf` under [`dsp`](crate::dsp)'s Hann window, for a [`transform`] of a stretch
+/// cut from a longer take.
+pub fn hann(buf: &[f32]) -> Vec<f64> {
+    crate::dsp::hann(buf)
+}
+
 /// `buf` zero-padded to the next power of two through [`dsp`](crate::dsp)'s
-/// FFT in f64, `(re, im)`: a whole take's spectrum, whose millions of bins a
-/// tool sums past what f32 would keep.
-pub fn transform(buf: &[f32]) -> (Vec<f64>, Vec<f64>) {
+/// FFT, `(re, im)`: in f64, since a tool sums a whole take's millions of bins
+/// past what f32 would keep.
+pub fn transform<T: Copy + Into<f64>>(buf: &[T]) -> (Vec<f64>, Vec<f64>) {
     let n = buf.len().next_power_of_two();
-    let mut re: Vec<f64> = buf.iter().map(|&v| f64::from(v)).collect();
+    let mut re: Vec<f64> = buf.iter().map(|&v| v.into()).collect();
     re.resize(n, 0.0);
     let mut im = vec![0.0; n];
     crate::dsp::fft(&mut re, &mut im, &crate::dsp::twiddles(n), false);
