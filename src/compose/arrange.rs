@@ -60,11 +60,9 @@ impl Plays {
     }
 }
 
-/// A song's form, who plays in each of its bars, and the bar of the seed's loop
-/// it starts on.
+/// A song's form, and who plays in each of its bars.
 pub(super) struct Arrangement {
     pub(super) form: Form,
-    pub(super) starts_on: usize,
     plays: Vec<Plays>,
 }
 
@@ -72,6 +70,12 @@ impl Arrangement {
     /// Whether `layer` plays song bar `bar`.
     pub(super) fn strikes(&self, bar: usize, layer: Layer) -> bool {
         self.plays[bar].has(layer)
+    }
+
+    /// The bar of the seed's loop that song bar `bar` plays. The intro ends where
+    /// the loop does, so the body starts on its first.
+    pub(super) fn loop_bar(&self, bar: usize) -> usize {
+        (bar + GEN_LOOP_BARS - self.form.intro()) % GEN_LOOP_BARS
     }
 }
 
@@ -241,9 +245,6 @@ pub(super) fn arrange(seed: u64, chances: &FormChances) -> Arrangement {
     }
     Arrangement {
         form: Form::new((intro_bars, intro_edge), outro, dip, chairs),
-        // the intro ends where the loop does, so the body's first beat is the
-        // loop's
-        starts_on: (GEN_LOOP_BARS - intro_bars % GEN_LOOP_BARS) % GEN_LOOP_BARS,
         plays,
     }
 }
@@ -315,11 +316,8 @@ mod tests {
     fn every_arrangement_is_well_formed() {
         for (name, song) in songs() {
             let form = &song.form;
-            assert_eq!(
-                (song.starts_on + form.intro()) % GEN_LOOP_BARS,
-                0,
-                "body off loop bar 0: {name}"
-            );
+            let first = song.loop_bar(form.intro());
+            assert_eq!(first, 0, "body off loop bar 0: {name}");
             assert_eq!(form.body() % PHRASE_BARS, 0, "a phrase cut short: {name}");
             let last = form.bars() - 1;
             for bar in 0..form.bars() {
@@ -329,8 +327,12 @@ mod tests {
                     !silent,
                     "bar {bar}: {name}"
                 );
+                if bar > 0 {
+                    let next = (song.loop_bar(bar - 1) + 1) % GEN_LOOP_BARS;
+                    assert_eq!(song.loop_bar(bar), next, "the loop jumps at {bar}: {name}");
+                }
                 if bar > 0 && !silent && song.plays[bar] != song.plays[bar - 1] {
-                    let into = (bar + GEN_LOOP_BARS - form.intro()) % HALF_PHRASE;
+                    let into = song.loop_bar(bar) % HALF_PHRASE;
                     assert_eq!(into, 0, "a change off the line at {bar}: {name}");
                 }
             }

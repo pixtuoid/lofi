@@ -6,7 +6,7 @@ use super::drums::Groove;
 use super::form::runs;
 use super::harmony::Chord;
 use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
-use super::{Chair, Drawn, DrumKind, Edge, GEN_LOOP_BARS, OCTAVE, SIXTEENTHS_PER_BAR};
+use super::{Chair, Drawn, DrumKind, Edge, OCTAVE, SIXTEENTHS_PER_BAR};
 use crate::style::Style;
 
 /// `seed`'s song in `style` as a file with its notes yet to be written, in the
@@ -25,7 +25,7 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
     };
     let key = Key::on(tonic.unwrap_or(drawn), harmony.minor);
     let chords = |bar: usize| {
-        let from = loop_bar(&plan, bar) * SIXTEENTHS_PER_BAR;
+        let from = plan.loop_bar(bar) * SIXTEENTHS_PER_BAR;
         let named: Vec<String> = (harmony.spans.iter())
             .filter(|span| (from..from + SIXTEENTHS_PER_BAR).contains(&span.steps.start))
             .map(|span| {
@@ -51,11 +51,6 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
         cast(&song, &plan),
     ];
     Some(parts.map(|lines| lines.join("\n") + "\n").join("\n"))
-}
-
-/// The bar of the seed's loop that `plan` plays as the song's bar `bar`.
-fn loop_bar(plan: &Arrangement, bar: usize) -> usize {
-    (plan.starts_on + bar) % GEN_LOOP_BARS
 }
 
 /// What the song keeps throughout, its style and its key aside.
@@ -102,7 +97,7 @@ fn beat(plan: &Arrangement, groove: &Groove) -> Vec<String> {
     let part = |(part, drum): (WrittenPart, DrumKind)| {
         let struck = |bar: usize| {
             let strikes = |&step: &usize| {
-                (groove.drums_on(loop_bar(plan, bar), step)).any(|kind| kind == drum)
+                (groove.drums_on(plan.loop_bar(bar), step)).any(|kind| kind == drum)
             };
             let steps: Vec<String> = (0..SIXTEENTHS_PER_BAR)
                 .filter(strikes)
@@ -312,7 +307,7 @@ mod tests {
                 }
                 let mut hits = Vec::new();
                 for bar in 0..form.bars() {
-                    let loop_bar = loop_bar(&plan, bar);
+                    let loop_bar = plan.loop_bar(bar);
                     let (from, on) = (loop_bar * SIXTEENTHS_PER_BAR, bar * SIXTEENTHS_PER_BAR);
                     let chords: Vec<_> = (song.chords.iter())
                         .filter(|chord| chord.steps.start / SIXTEENTHS_PER_BAR == bar)
