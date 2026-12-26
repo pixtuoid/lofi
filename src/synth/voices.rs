@@ -829,7 +829,7 @@ pub(crate) enum BassVoice {
         not(test),
         expect(
             dead_code,
-            reason = "no style names it: the first that does takes this out"
+            reason = "no style names it: the first that does takes this out, and its entry in `a_voice_at_48_khz_peaks_where_it_does_at_the_ratified_rate`"
         )
     )]
     Double,
@@ -1381,16 +1381,17 @@ mod tests {
     }
 
     /// The plucked strings and the saxophone, and the notes these tests sweep on
-    /// each: the ones it is fitted to, or [`sweep`]'s, and the saxophone's on to
-    /// E5, which the high F♯ key of "many models" sounds
-    /// (<https://en.wikipedia.org/wiki/Tenor_saxophone>).
-    fn plucked_and_blown() -> [(Instrument, RangeInclusive<u8>); 5] {
+    /// each: the ones it is fitted to, or [`sweep`]'s, the double bass's from its
+    /// lowest string, and the saxophone's on to E5, which the high F♯ key of
+    /// "many models" sounds (<https://en.wikipedia.org/wiki/Tenor_saxophone>).
+    fn plucked_and_blown() -> [(&'static str, NoteVoice, RangeInclusive<u8>); 6] {
         [
-            (Instrument::Pluck, sweep()),
-            (Instrument::Guitar, sweep()),
-            (Instrument::Nylon, E2..=76),
-            (Instrument::Archtop, sweep()),
-            (Instrument::Saxophone, 48..=76),
+            ("pluck", Instrument::Pluck.voice(), sweep()),
+            ("guitar", Instrument::Guitar.voice(), sweep()),
+            ("nylon", Instrument::Nylon.voice(), E2..=76),
+            ("archtop", Instrument::Archtop.voice(), sweep()),
+            ("saxophone", Instrument::Saxophone.voice(), 48..=76),
+            ("double bass", BassVoice::Double.voice(), 28..=53),
         ]
     }
 
@@ -1405,8 +1406,7 @@ mod tests {
         const SOFT: f32 = 0.3;
         const HARD: f32 = 0.9;
         const DUR_S: f32 = 0.5;
-        for (instrument, notes) in plucked_and_blown() {
-            let voice = instrument.voice();
+        for (name, voice, notes) in plucked_and_blown() {
             for midi in notes {
                 let f0 = f64::from(midi_freq(f32::from(midi)));
                 let overtones = |vel| {
@@ -1417,7 +1417,7 @@ mod tests {
                 let (soft, hard) = (overtones(SOFT), overtones(HARD));
                 assert!(
                     soft < hard,
-                    "{instrument:?}, MIDI {midi}: overtones {soft} of the fundamental at {SOFT}, {hard} \
+                    "{name}, MIDI {midi}: overtones {soft} of the fundamental at {SOFT}, {hard} \
                      at {HARD}"
                 );
             }
@@ -2152,7 +2152,8 @@ mod tests {
             let render = move |sr| chord(tone, &[69; 4], 1.0, sr);
             voices.push((format!("{style:?} chord"), Box::new(render), a4));
         }
-        for bass in [BassVoice::Electric, BassVoice::Double] {
+        let played = Style::ALL.iter().map(|style| style.sound.bass_voice);
+        for bass in played.chain([BassVoice::Double]) {
             voices.push((format!("{bass:?} bass"), note(bass.voice()), a4));
         }
         for (name, kind, band) in [
@@ -2213,15 +2214,14 @@ mod tests {
     /// through lifts one, so a part never jumps note to note.
     #[test]
     fn a_note_sounds_as_loud_as_its_neighbours() {
-        for (instrument, notes) in plucked_and_blown() {
-            let voice = instrument.voice();
+        for (name, voice, notes) in plucked_and_blown() {
             let levels: Vec<f64> = (notes.clone())
                 .map(|midi| mean_square_db(&voice(midi, 0.9, 0.6, SAMPLE_RATE)))
                 .collect();
             for (midi, two) in notes.skip(1).zip(levels.windows(2)) {
                 assert!(
                     (two[1] - two[0]).abs() < AUDIBLE_STEP_DB,
-                    "{instrument:?}, MIDI {midi}: {:.2} dB, {:.2} a semitone under",
+                    "{name}, MIDI {midi}: {:.2} dB, {:.2} a semitone under",
                     two[1],
                     two[0]
                 );
