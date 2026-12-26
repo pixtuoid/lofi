@@ -1,13 +1,13 @@
 //! A fractional delay line: tape wow and flutter as a moving read head, the
 //! lattices of [`allpass`](super::allpass), and the plate's delays and taps.
 
-/// Reads its input back `delay(n)` samples late, at fractional delays.
+/// Reads its input back late, by a fractional number of samples.
 #[derive(Debug)]
 pub(crate) struct DelayLine {
     /// The latest input, a power of two long so a position masks into it.
     ring: Vec<f64>,
     max_delay: f64,
-    /// Every sample taken so far: the read head's timeline, which no loop wraps.
+    /// Every sample taken so far, which no loop wraps.
     written: u64,
 }
 
@@ -23,15 +23,14 @@ impl DelayLine {
         }
     }
 
-    /// Replaces each sample with the input `delay(n)` samples before it, `n`
-    /// counting every sample this line has taken; before the first, it reads
-    /// silence. A delay out of range reads at the nearer end and NaN at 0,
-    /// since a panic on the render path costs more than a misread delay.
-    pub(crate) fn process(&mut self, buf: &mut [f64], mut delay: impl FnMut(u64) -> f64) {
-        for x in buf {
-            let n = self.written;
+    /// Replaces each sample of `buf` with the input as many samples before it as
+    /// `delays` holds at its index; before the first, it reads silence. A delay
+    /// out of range reads at the nearer end and NaN at 0, since a panic on the
+    /// render path costs more than a misread delay.
+    pub(crate) fn process(&mut self, buf: &mut [f64], delays: &[f64]) {
+        for (x, &delay) in buf.iter_mut().zip(delays) {
             self.push(*x);
-            *x = self.tap(delay(n));
+            *x = self.tap(delay);
         }
     }
 
@@ -91,7 +90,7 @@ mod tests {
         for k in [0, 1, 37, max] {
             let mut line = DelayLine::new(f64::from(max));
             let mut got = input.clone();
-            line.process(&mut got, |_| f64::from(k));
+            line.process(&mut got, &vec![f64::from(k); input.len()]);
             let k = k as usize;
             for (n, &g) in got.iter().enumerate() {
                 let want = if n < k { 0.0 } else { input[n - k] };
@@ -121,12 +120,12 @@ mod tests {
         // linear interpolation is exact on a ramp, and these dyadic values keep
         // every product exact, so any slip in the neighbors, the weights or
         // the instant the delay is read shows as an inequality
-        let delay = |n: u64| 3.0 + (n % 4) as f64 * 0.25;
+        let delays: Vec<f64> = (0..1000).map(|n| 3.0 + f64::from(n % 4) * 0.25).collect();
         let mut buf: Vec<f64> = (0..1000).map(f64::from).collect();
         let mut line = DelayLine::new(4.0);
-        line.process(&mut buf, delay);
-        for (n, &got) in buf.iter().enumerate().skip(4) {
-            assert_eq!(got, n as f64 - delay(n as u64), "at {n}");
+        line.process(&mut buf, &delays);
+        for (n, (&got, delay)) in buf.iter().zip(delays).enumerate().skip(4) {
+            assert_eq!(got, n as f64 - delay, "at {n}");
         }
     }
 
@@ -136,7 +135,7 @@ mod tests {
         let input = crate::dsp::burst_then_silence(0);
         let read = |d: f64| {
             let mut buf = input.clone();
-            DelayLine::new(max).process(&mut buf, |_| d);
+            DelayLine::new(max).process(&mut buf, &vec![d; input.len()]);
             buf
         };
         for (d, end) in [
@@ -161,9 +160,9 @@ mod tests {
         let mut line = DelayLine::new(32.0);
         let mut burst = crate::dsp::burst_then_silence(1);
         let (first, rest) = burst.split_at_mut(1);
-        line.process(first, |_| 32.0);
+        line.process(first, &[32.0]);
         assert!(!line.at_rest());
-        line.process(rest, |_| 32.0);
+        line.process(rest, &vec![32.0; rest.len()]);
         assert!(line.at_rest());
     }
 
@@ -174,10 +173,14 @@ mod tests {
             1,
             || DelayLine::new(32.0),
             |line, buf| {
-                line.process(buf, |n| {
-                    let t = n as f64 / sr;
-                    16.0 + 12.0 * (TAU * 3.0 * t).sin() + 3.0 * (TAU * 40.0 * t).sin()
-                });
+                let from = line.written as usize;
+                let delays: Vec<f64> = (from..from + buf.len())
+                    .map(|n| {
+                        let t = n as f64 / sr;
+                        16.0 + 12.0 * (TAU * 3.0 * t).sin() + 3.0 * (TAU * 40.0 * t).sin()
+                    })
+                    .collect();
+                line.process(buf, &delays);
             },
         );
     }

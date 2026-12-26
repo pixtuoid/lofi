@@ -318,6 +318,8 @@ pub(crate) struct Scratch {
     lane: Vec<f64>,
     gains: Vec<f64>,
     work: Vec<f64>,
+    /// How far behind the song its tape's head reads on each frame.
+    lags: Vec<f64>,
     /// The music lanes' edge gain on each frame where an edge ramps.
     edged: Vec<f64>,
     /// The plate's send and its stereo return.
@@ -341,6 +343,7 @@ impl Scratch {
             lane: block(),
             gains: block(),
             work: block(),
+            lags: block(),
             edged: block(),
             send: block(),
             wet: [block(), block()],
@@ -818,6 +821,7 @@ impl Song {
             lane: buf,
             gains,
             work,
+            lags,
             edged,
             send: sent,
             wet,
@@ -833,6 +837,7 @@ impl Song {
         let hit = |at: usize| rain::hit(rain.at(at));
         let unity = |_: usize| 1.0;
         let edge = self.edge_over(self.played, n, edged);
+        self.automation.lags(self.played, n, self.sr, lags);
         for (i, lane) in Lane::ALL.into_iter().enumerate() {
             let parts = Chair::ALL.map(|chair| part(&self.score, lane, chair));
             let voice: &dyn Fn(usize) -> f32 = match parts[Chair::First as usize] {
@@ -862,7 +867,14 @@ impl Song {
             buf.resize(n, 0.0);
             ring.take(buf);
             let drums_present = self.present[Lane::Drums as usize];
-            (self.chains[i]).process(buf, self.played, &self.automation, drums_present, work);
+            (self.chains[i]).process(
+                buf,
+                self.played,
+                &self.automation,
+                lags,
+                drums_present,
+                work,
+            );
             // the lane at its gain, once: what both its sum and its send hear
             gains.resize(n, 0.0);
             self.gain_over(i, self.played, (edge, edged), gains);
@@ -1401,12 +1413,15 @@ mod tests {
     #[test]
     fn each_song_bends_by_a_wow_of_its_own() {
         // opinion: a time inside every song
-        const T: f64 = 10.3;
+        const AT_S: f32 = 10.3;
         let c = Controls::default();
         let mut later = Queue::from(5);
         later.next(c);
-        let lags = [5.into(), later, 6.into()]
-            .map(|queue| unedged_song(queue, c, SAMPLE_RATE).automation.lag_s(T));
+        let lags = [5.into(), later, 6.into()].map(|queue| {
+            let (song, mut lags) = (unedged_song(queue, c, SAMPLE_RATE), Vec::new());
+            (song.automation).lags(samples_at(AT_S, SAMPLE_RATE), 1, SAMPLE_RATE, &mut lags);
+            lags
+        });
         for (i, a) in lags.iter().enumerate() {
             assert!(
                 lags[i + 1..].iter().all(|b| a != b),
@@ -2443,7 +2458,7 @@ mod tests {
         let automation = Automation::new(0.0, None, wow_flutter);
         let score = test_score(style);
         let mut chain = Chain::new(&score, Lane::Texture, &[], sr);
-        chain.process(&mut pops, 0, &automation, false, &mut Vec::new());
+        chain.process(&mut pops, 0, &automation, &[], false, &mut Vec::new());
         (gaps, pops.iter().map(|&v| v as f32).collect())
     }
 

@@ -119,18 +119,20 @@ impl Chain {
     }
 
     /// Plays the lane's frames from song frame `from` in place, under
-    /// `automation`, working in `work`; a lane that ducks does so under the
-    /// kicks in them if `drums_present`.
+    /// `automation`, whose [`lags`](Automation::lags) over them are `lags`,
+    /// working in `work`; a lane that ducks does so under the kicks in them if
+    /// `drums_present`.
     pub(crate) fn process(
         &mut self,
         buf: &mut [f64],
         from: usize,
         automation: &Automation,
+        lags: &[f64],
         drums_present: bool,
         work: &mut Vec<f64>,
     ) {
         match self {
-            Self::Tape(tape) => tape.process(buf, from, automation, drums_present, work),
+            Self::Tape(tape) => tape.process(buf, from, automation, lags, drums_present, work),
             Self::Crackle(tilt) => tilt.process(buf),
         }
     }
@@ -187,9 +189,13 @@ impl Automation {
         self.rain.hold(at);
     }
 
-    /// How far behind the song the tape's head reads at time `t`, in seconds.
-    pub(super) fn lag_s(&self, t: f64) -> f64 {
-        WowFlutter::REACH_S - self.wow_flutter.lead_s(t)
+    /// How many frames behind the song the tape's head reads on each of the `n`
+    /// from `from`, into `lags`, once for every lane on the tape.
+    pub(super) fn lags(&self, from: usize, n: usize, sr: u32, lags: &mut Vec<f64>) {
+        let rate = f64::from(sr);
+        let lag_s = |t| WowFlutter::REACH_S - self.wow_flutter.lead_s(t);
+        lags.clear();
+        lags.extend((from..from + n).map(|n| lag_s(n as f64 / rate) * rate));
     }
 
     /// The rain, on every frame.
@@ -343,12 +349,14 @@ impl Tape {
     }
 
     /// Plays `buf`, song frames from `from` on, under `automation`, its head
-    /// bump's band in `band`, and under its sidechain if `drums_present`.
+    /// `lags` behind, its head bump's band in `band`, and under its sidechain if
+    /// `drums_present`.
     fn process(
         &mut self,
         buf: &mut [f64],
         from: usize,
         automation: &Automation,
+        lags: &[f64],
         drums_present: bool,
         band: &mut Vec<f64>,
     ) {
@@ -370,8 +378,7 @@ impl Tape {
         for (n, x) in (from..).zip(buf.iter_mut()) {
             *x *= self.swell(n) * into_tape;
         }
-        let rate = f64::from(self.sr);
-        (self.warp).process(buf, |n| automation.lag_s(n as f64 / rate) * rate);
+        self.warp.process(buf, lags);
         saturate(buf, f64::from(drive));
         band.clear();
         band.extend_from_slice(buf);
@@ -512,6 +519,13 @@ mod tests {
         WowFlutter::new(&mut NoiseStream::new(1))
     }
 
+    /// `automation`'s lags over the song's first `n` frames.
+    fn lags(automation: &Automation, n: usize) -> Vec<f64> {
+        let mut lags = Vec::new();
+        automation.lags(0, n, SAMPLE_RATE, &mut lags);
+        lags
+    }
+
     #[test]
     fn a_kick_never_pre_echoes() {
         let sr = SAMPLE_RATE;
@@ -534,16 +548,13 @@ mod tests {
                 *slot = f64::from(s * gain);
             }
             let automation = Automation::new(0.0, None, wow_flutter());
+            let lags = lags(&automation, drums.len());
             let mut chain = Chain::new(&test_score(style), Lane::Drums, &[], sr);
-            chain.process(&mut drums, 0, &automation, true, &mut Vec::new());
+            chain.process(&mut drums, 0, &automation, &lags, true, &mut Vec::new());
             // from rest, a causal chain is exactly silent until the tape's
             // head reads between the last silent frame and the kick's first
-            let heard = (onset..)
-                .find(|&n| {
-                    let rate = f64::from(sr);
-                    let lag = automation.lag_s(n as f64 / rate) * rate;
-                    n as f64 - lag > onset as f64 - 1.0
-                })
+            let heard = (onset..drums.len())
+                .find(|&n| n as f64 - lags[n] > onset as f64 - 1.0)
                 .expect("the head reaches the kick");
             let first = drums.iter().position(|&v| v != 0.0);
             if first.is_none_or(|f| f < heard) {
@@ -558,13 +569,22 @@ mod tests {
         tape: Tape,
         automation: Automation,
         at: usize,
+        lags: Vec<f64>,
         work: Vec<f64>,
     }
 
     impl Playing {
         fn process(&mut self, buf: &mut [f64]) {
-            (self.tape).process(buf, self.at, &self.automation, false, &mut self.work);
-            self.at += buf.len();
+            let Self {
+                tape,
+                automation,
+                at,
+                lags,
+                work,
+            } = self;
+            automation.lags(*at, buf.len(), SAMPLE_RATE, lags);
+            tape.process(buf, *at, automation, lags, false, work);
+            *at += buf.len();
         }
     }
 
@@ -575,6 +595,7 @@ mod tests {
                 tape: *tape,
                 automation: Automation::new(rain, None, wow_flutter()),
                 at: 0,
+                lags: Vec::new(),
                 work: Vec::new(),
             },
             Chain::Crackle { .. } => panic!("{lane:?} plays through no tape"),
@@ -725,7 +746,8 @@ mod tests {
             let mut buf: Vec<f64> = (0..samples_at(0.1, sr))
                 .map(|i| (2.0 * PI * 440.0 * i as f64 / f64::from(sr)).sin())
                 .collect();
-            tape.process(&mut buf, 0, &automation, false, &mut Vec::new());
+            let lags = lags(&automation, buf.len());
+            tape.process(&mut buf, 0, &automation, &lags, false, &mut Vec::new());
             buf
         };
         for (got, unity) in play(3.0).iter().zip(play(1.0)) {
@@ -749,7 +771,8 @@ mod tests {
             let automation = Automation::new(0.0, None, wow_flutter());
             let mut tape = Tape::new(recipe, None, UNMOVED, None, sr);
             let mut buf: Vec<f64> = input.iter().map(|&v| f64::from(v)).collect();
-            tape.process(&mut buf, 0, &automation, false, &mut Vec::new());
+            let lags = lags(&automation, buf.len());
+            tape.process(&mut buf, 0, &automation, &lags, false, &mut Vec::new());
             buf.iter().map(|&v| v as f32).collect()
         };
         let n = samples_at(2.0, sr);
@@ -815,11 +838,8 @@ mod tests {
                 f64::atan2(cos, sin)
             })
             .collect();
-        let rate = f64::from(SAMPLE_RATE);
-        let lag = |k: usize| {
-            let middle = (k * WINDOW) as f64 + WINDOW as f64 / 2.0;
-            playing.automation.lag_s(middle / rate) * rate
-        };
+        let lags = lags(&playing.automation, buf.len());
+        let lag = |k: usize| lags[k * WINDOW + WINDOW / 2];
         // past the first window, where the filters are still filling
         let off: Vec<String> = (phases.windows(2).enumerate().skip(1))
             .filter_map(|(k, pair)| {
@@ -827,7 +847,7 @@ mod tests {
                 let bend = step / (per_frame * WINDOW as f64);
                 let want = (lag(k) - lag(k + 1)) / WINDOW as f64;
                 ((bend - want).abs() >= WITHIN).then(|| {
-                    let t = ((k + 1) * WINDOW) as f64 / rate;
+                    let t = ((k + 1) * WINDOW) as f64 / f64::from(SAMPLE_RATE);
                     format!("{t:.3} s: bent {bend:.5}, not {want:.5}")
                 })
             })
@@ -993,7 +1013,8 @@ mod tests {
             let mut chain = Chain::new(&score, lane, kicks, sr);
             let mut rng = NoiseStream::new(3);
             let mut buf: Vec<f64> = (0..=bottom).map(|_| f64::from(rng.norm())).collect();
-            chain.process(&mut buf, 0, &automation, true, &mut Vec::new());
+            let lags = lags(&automation, buf.len());
+            chain.process(&mut buf, 0, &automation, &lags, true, &mut Vec::new());
             buf[bottom]
         };
         let ducks = UNEVEN_LANES.sound.duck_db;
