@@ -92,6 +92,8 @@ pub(crate) enum Instrument {
     Piano,
     /// A nylon-string guitar, plucked by the fingers.
     Nylon,
+    /// A hollow-bodied electric guitar, plucked by the thumb.
+    Archtop,
 }
 
 impl Instrument {
@@ -99,7 +101,7 @@ impl Instrument {
     /// its strings, where it rolls a chord on keys.
     const fn strums(self) -> bool {
         match self {
-            Instrument::Guitar | Instrument::Nylon => true,
+            Instrument::Guitar | Instrument::Nylon | Instrument::Archtop => true,
             Instrument::EpVel
             | Instrument::Pluck
             | Instrument::Kalimba
@@ -118,6 +120,7 @@ impl Instrument {
             Instrument::Guitar => "guitar",
             Instrument::Piano => "piano",
             Instrument::Nylon => "nylon",
+            Instrument::Archtop => "archtop",
         }
     }
 }

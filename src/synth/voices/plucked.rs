@@ -1,5 +1,5 @@
-//! A finger-plucked string on a wooden body, which the nylon-string guitar is a
-//! record of.
+//! A finger-plucked string on a wooden body, which the nylon-string guitar and
+//! the archtop are records of.
 
 use super::curve::{Curve, read};
 use super::{Aftersound, Phasor, Strike, pick_comb, ring, strike};
@@ -108,6 +108,7 @@ impl Plucked {
 
 #[cfg(test)]
 mod tests {
+    use super::super::archtop::ARCHTOP;
     use super::super::nylon::NYLON;
     use super::super::tests::{
         FALL_HEARD, fall_db_s, mean_square_db, partial_db, peak_cents, want_partial_db,
@@ -117,8 +118,8 @@ mod tests {
     use crate::synth::AUDIBLE_STEP_DB;
 
     /// Each record, and a note whose partials sit clear of each other.
-    const PLAYED: [(&str, Plucked, u8); 1] = [("nylon", NYLON, 57)];
-    /// The ends of the notes a record is fitted to, and one between.
+    const PLAYED: [(&str, Plucked, u8); 2] = [("nylon", NYLON, 57), ("archtop", ARCHTOP, 57)];
+    /// The ends of the notes the nylon is fitted to, and one between.
     const NOTES: [u8; 3] = [40, 57, 76];
     const DUR_S: f32 = 1.5;
     /// A share of a level too small to hear.
