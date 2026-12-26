@@ -111,7 +111,7 @@ Then open a pull request, with one change in it. [GitHub's guide](https://docs.g
 git remote set-url origin https://github.com/YOUR-NAME/lofi
 ```
 
-In the pull request, tell us what it changes and why, and which songs show it best. If it changes the sound, attach a song from before and the same one from after, saved again if you have changed anything since. GitHub takes audio files [up to 25 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files), and the wav of a whole song is usually bigger, so make an mp3 of each. [ffmpeg](https://ffmpeg.org/) does it, with the name of your song in place of `SONG`:
+In the pull request, tell us what it changes and why, and which songs show it best. If it changes the sound, attach a song from before and the same one from after, saved again if you have changed anything since. GitHub takes audio files [up to 25 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files), and the wav of a whole song is usually bigger, so make an mp3 of each. [ffmpeg](https://ffmpeg.org/) does it. In place of `SONG.wav`, put the file name that saving your song printed:
 
 ```sh
 ffmpeg -i audio-demos/before/SONG.wav audio-demos/before.mp3

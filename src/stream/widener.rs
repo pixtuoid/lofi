@@ -1,10 +1,10 @@
 //! The lanes' stereo width. A widened lane's mono sum is its mid, and its
 //! side that sum through a decorrelator at the lane's width, the kit's wider
 //! the higher it sounds, `L = M + S`, `R = M − S`: mid/side pseudo-stereo, as
-//! Orban's and Gerzon's networks are ("Pseudo-stereo Techniques", Csound
-//! Journal 14, <https://csoundjournal.com/issue14/PseudoStereo.html>). The
-//! fold `(L + R) / 2` is the centred lane exactly, which their all-pass pairs
-//! give up, so the judge's mono fold and every level read off it hold. An
+//! Orban's network is ("Pseudo-stereo Techniques", Csound Journal 14,
+//! <https://csoundjournal.com/issue14/PseudoStereo.html>). The fold
+//! `(L + R) / 2` is the centred lane exactly, where Orban's is that through an
+//! all-pass, so the judge's mono fold and every level read off it hold. An
 //! all-pass side at one width makes the pair power-complementary too,
 //! `|1 + wA|² + |1 − wA|²` flat, where an amplitude-complementary pair alone,
 //! at its widest, is "perceived as severely corrupted and colored" (Zotter &

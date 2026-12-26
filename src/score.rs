@@ -1,7 +1,6 @@
 //! The FROZEN musical compositions. Each take's tables ARE one owner-ratified
 //! realization's events — deterministic data, not a re-roll. No take's
-//! exporter is kept: a regen is a NEW take and needs a fresh A/B verdict
-//! before it ships.
+//! exporter is kept: a regen is a NEW take.
 
 use super::compose::{BEATS_PER_BAR, DrumKind, Hit, Note};
 
@@ -303,9 +302,9 @@ mod night_tests {
     }
 }
 
-// TEST ANCHORS, not dead code: the library is all-generative and never plays
-// these frozen takes, but their tables + the pins over them (`stream::frozen`)
-// are what prove the stream still renders the ratified sound.
+// TEST ANCHORS, not dead code: lofi never plays these frozen takes, but their
+// tables + the pins over them (`stream::frozen`) are what prove the stream
+// still renders the ratified sound.
 // Their humanization is baked into the at-seconds timestamps, as the night's
 // is. Day 2 "morning": royal-road IV-V-iii-vi in C, boom-bap backbeats on 2&4,
 // a hand-written lead motif. Day 3 "golden hour": I-vi-ii-V turnaround with

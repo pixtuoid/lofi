@@ -2551,10 +2551,9 @@ mod tests {
     fn a_song_at_96_khz_plays_as_it_does_at_the_ratified_rate() {
         const RATE: u32 = 96_000;
         // per lane in `Lane::ALL` order, how far a third octave, and the
-        // envelope at its 90th percentile, may stray between the rates: just
-        // past what they stray by, the drums' noise being drawn apart and the
-        // comp's guitar straying the most of the voices
-        // (`a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate`) (opinion);
+        // envelope at its 90th percentile, may stray between the rates (opinion):
+        // the drums' noise is drawn apart, and the comp's guitar strays the most
+        // of the voices (`a_note_at_96_khz_is_as_loud_as_at_the_ratified_rate`);
         // none for the crackle, whose loudest few pops hold most of a phrase's
         // power, too few to average the noise each rate draws apart, and which
         // `crackle_pops_at_its_rate_at_poisson_times` holds over an hour
