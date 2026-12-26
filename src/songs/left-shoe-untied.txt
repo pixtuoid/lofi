@@ -12,8 +12,11 @@ hats 26 42
 kick-late 12
 kit kick 134, snare 120 91, hat 167 97
 intro 8
-outro 4 filter
+outro 4
 bars 60
+
+filter 57: 0 open
+filter 61: 0 800
 
 pad 1: 0 Dbmaj7 F3 Ab3 C4
 pad 2: 0 Gbmaj7 F3 Bb3 Db4

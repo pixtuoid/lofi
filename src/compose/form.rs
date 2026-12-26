@@ -1,53 +1,40 @@
-//! A song's FORM: its intro, its body and its outro, how the two ends fade or
-//! filter, the bar it goes dull in, and which of its two comps plays each bar.
+//! A song's FORM: its intro, its body and its outro, which of its two ends fade,
+//! where its filter shuts and opens, and which of its two comps plays each bar.
 //! Its file says them.
 
 use std::fmt;
 use std::ops::Range;
 
-use super::Chair;
+use super::{Chair, SIXTEENTHS_PER_BAR};
 
 /// Bars in a phrase: what a song's tails rest within and its lengths are dealt
 /// in.
 pub(crate) const PHRASE_BARS: usize = 8;
 
-/// How a song's intro or outro moves its lanes' level or colour.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Edge {
-    /// The music lanes' level rises across the intro, or falls across the outro.
-    Fade,
-    /// The low-pass on the lanes its style filters opens across the intro, or
-    /// closes across the outro.
-    Filter,
-}
-
-/// As a written song's file names it.
-impl fmt::Display for Edge {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Fade => "fade",
-            Self::Filter => "filter",
-        })
-    }
-}
-
 /// A song's intro or its outro. No bars is the body's first bar being the
 /// song's, or its last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct End {
-    bars: usize,
-    /// How its bars move its lanes, if they do.
-    edge: Option<Edge>,
+pub(super) struct End {
+    pub(super) bars: usize,
+    /// Whether the music lanes' level rises across it, an intro, or falls, an
+    /// outro.
+    pub(super) fades: bool,
 }
 
 impl End {
-    /// `bars` bars through `edge`, or no bars and no edge.
-    fn new(bars: usize, edge: Option<Edge>) -> Self {
-        Self {
-            bars,
-            edge: edge.filter(|_| bars > 0),
-        }
-    }
+    pub(super) const NONE: Self = Self {
+        bars: 0,
+        fades: false,
+    };
+}
+
+/// A point of the curve a song's filter follows: the 16th of the song it stands
+/// on, the line the song ends on among them, and the corner it has there, in
+/// hertz, or none where it stands open, at each lane's own.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct FilterPoint {
+    pub(crate) step: usize,
+    pub(crate) corner_hz: Option<f32>,
 }
 
 /// One song's form: an intro, a body and an outro, each bar naming the comp that
@@ -56,24 +43,25 @@ impl End {
 pub struct Form {
     intro: End,
     outro: End,
-    /// The bar the lanes its style filters low-pass in, if any.
-    dip: Option<usize>,
+    /// Its filter's points, each on a later 16th than the one before, or none
+    /// where it stands open throughout.
+    filter: Vec<FilterPoint>,
     chairs: Vec<Chair>,
 }
 
 impl Form {
     /// The form whose bars are `chairs`, the comp of each, its intro and its
-    /// outro each a count of them and what moves them.
+    /// outro each a count of them.
     pub(super) fn new(
-        intro: (usize, Option<Edge>),
-        outro: (usize, Option<Edge>),
-        dip: Option<usize>,
+        intro: End,
+        outro: End,
+        filter: Vec<FilterPoint>,
         chairs: Vec<Chair>,
     ) -> Self {
         Self {
-            intro: End::new(intro.0, intro.1),
-            outro: End::new(outro.0, outro.1),
-            dip,
+            intro,
+            outro,
+            filter,
             chairs,
         }
     }
@@ -108,19 +96,20 @@ impl Form {
         ]
     }
 
-    /// How the intro moves its lanes, if it does.
-    pub(crate) fn intro_edge(&self) -> Option<Edge> {
-        self.intro.edge
+    /// Whether the music lanes' level rises across the intro.
+    pub(crate) fn fades_in(&self) -> bool {
+        self.intro.fades
     }
 
-    /// How the outro moves its lanes, if it does.
-    pub(crate) fn outro_edge(&self) -> Option<Edge> {
-        self.outro.edge
+    /// Whether the music lanes' level falls across the outro.
+    pub(crate) fn fades_out(&self) -> bool {
+        self.outro.fades
     }
 
-    /// The song bar the lanes its style filters low-pass in, if any.
-    pub(crate) fn dip(&self) -> Option<usize> {
-        self.dip
+    /// Its filter's points, in order: its corner moves straight in octaves from
+    /// each to the next, and holds before the first and after the last.
+    pub(crate) fn filter(&self) -> &[FilterPoint] {
+        &self.filter
     }
 
     /// Which of its song's comps plays song bar `bar`.
@@ -128,17 +117,21 @@ impl Form {
         self.chairs[bar]
     }
 
-    /// Whether the form fades or filters somewhere: an edge or a dip.
+    /// Whether the form fades or filters somewhere.
     pub(crate) fn edged(&self) -> bool {
-        self.intro_edge().is_some() || self.outro_edge().is_some() || self.dip.is_some()
+        self.fades_in() || self.fades_out() || !self.filter.is_empty()
     }
 
-    /// The form with no edge and no dip.
+    /// The form with no fade and no filter.
     pub(crate) fn unedged(self) -> Self {
+        let level = |end: End| End {
+            fades: false,
+            ..end
+        };
         Self {
-            intro: End::new(self.intro.bars, None),
-            outro: End::new(self.outro.bars, None),
-            dip: None,
+            intro: level(self.intro),
+            outro: level(self.outro),
+            filter: Vec::new(),
             ..self
         }
     }
@@ -149,16 +142,16 @@ impl Form {
         self.chairs[bars].fill(chair);
     }
 
-    /// The form of `bars` bars that no edge or dip moves, its song's first comp
-    /// in every one.
+    /// The form of `bars` bars that neither fades nor filters, its song's first
+    /// comp in every one.
     #[cfg(test)]
     pub(crate) fn plain(bars: usize) -> Self {
-        Self::new((0, None), (0, None), None, vec![Chair::First; bars])
+        Self::new(End::NONE, End::NONE, Vec::new(), vec![Chair::First; bars])
     }
 }
 
 /// Whether `forms` span a form: a proof over songs that hand no comp on, or
-/// that no edge moves, proves nothing of one.
+/// that neither fade nor filter, proves nothing of one.
 ///
 /// # Errors
 ///
@@ -177,22 +170,26 @@ pub fn spans_a_form<'a>(forms: impl IntoIterator<Item = &'a Form>) -> Result<(),
     }
 }
 
-/// Each part's bar count and edge, then its dip's bar, then the bars its song's
-/// second comp plays: `intro 4 · body 40 · outro 4 fade · dip 23 · handed 20-27`.
+/// Each part's bar count and whether it fades, then its filter's points, each by
+/// its bar and its 16th there, then the bars its song's second comp plays:
+/// `intro 4 · body 40 · outro 4 fade · filter 0:0 800, 4:0 open · handed 20-27`.
 impl fmt::Display for Form {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let edge = |edge: Option<Edge>| edge.map_or(String::new(), |edge| format!(" {edge}"));
+        let fade = |fades: bool| if fades { " fade" } else { "" };
         write!(
             f,
             "intro {}{} · body {} · outro {}{}",
             self.intro(),
-            edge(self.intro_edge()),
+            fade(self.fades_in()),
             self.body(),
             self.outro(),
-            edge(self.outro_edge())
+            fade(self.fades_out())
         )?;
-        if let Some(dip) = self.dip() {
-            write!(f, " · dip {dip}")?;
+        let mut sep = " · filter";
+        for FilterPoint { step, corner_hz } in self.filter() {
+            let (bar, step) = (step / SIXTEENTHS_PER_BAR, step % SIXTEENTHS_PER_BAR);
+            write!(f, "{sep} {bar}:{step} {}", corner_name(*corner_hz))?;
+            sep = ",";
         }
         let handed: Vec<usize> = (0..self.bars())
             .filter(|&bar| self.chair(bar) == Chair::Second)
@@ -203,6 +200,14 @@ impl fmt::Display for Form {
         Ok(())
     }
 }
+
+/// A filter's corner as a file says it: its hertz, or `open`.
+pub(super) fn corner_name(corner_hz: Option<f32>) -> String {
+    corner_hz.map_or(OPEN.to_owned(), |hz| hz.to_string())
+}
+
+/// What a file says of a filter that stands open.
+pub(super) const OPEN: &str = "open";
 
 /// `bars`, in order, split where one doesn't follow the last.
 pub(super) fn in_a_row(bars: &[usize]) -> impl Iterator<Item = &[usize]> {
@@ -224,6 +229,11 @@ pub(super) fn runs(bars: &[usize]) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// Shut to 800 Hz at `from`, open again at `to`, each a 16th of the song.
+    fn shut(from: usize, to: usize) -> [FilterPoint; 2] {
+        [(from, Some(800.0)), (to, None)].map(|(step, corner_hz)| FilterPoint { step, corner_hz })
+    }
+
     #[test]
     fn a_form_prints_its_parts() {
         let mut form = Form::plain(32);
@@ -234,11 +244,11 @@ mod tests {
             "intro 0 · body 32 · outro 0 · handed 8-15"
         );
         form.seat(Chair::Second, 20..21);
-        let ends = [(4, Some(Edge::Filter)), (8, Some(Edge::Fade))];
-        let form = Form::new(ends[0], ends[1], Some(11), form.chairs);
+        let [intro, outro] = [(4, false), (8, true)].map(|(bars, fades)| End { bars, fades });
+        let form = Form::new(intro, outro, shut(0, 4 * 16 + 2).to_vec(), form.chairs);
         assert_eq!(
             form.to_string(),
-            "intro 4 filter · body 20 · outro 8 fade · dip 11 · handed 8-15, 20"
+            "intro 4 · body 20 · outro 8 fade · filter 0:0 800, 4:2 open · handed 8-15, 20"
         );
         assert_eq!(
             form.unedged().to_string(),
@@ -248,25 +258,28 @@ mod tests {
 
     #[test]
     fn songs_span_a_form_only_where_one_hands_on_and_one_fades_or_filters() {
-        // an end with no edge fades or filters none
-        let ends = [(PHRASE_BARS, None); 2];
-        let whole = Form::new(ends[0], ends[1], None, vec![Chair::First; 32]);
+        let end = |fades| End {
+            bars: PHRASE_BARS,
+            fades,
+        };
+        // a plain end fades none
+        let whole = Form::new(end(false), end(false), Vec::new(), vec![Chair::First; 32]);
         let mut hands = whole.clone();
         hands.seat(Chair::Second, 7..8);
         let fades_in = Form {
-            intro: End::new(PHRASE_BARS, Some(Edge::Fade)),
+            intro: end(true),
             ..whole.clone()
         };
-        let filters_out = Form {
-            outro: End::new(PHRASE_BARS, Some(Edge::Filter)),
+        let fades_out = Form {
+            outro: end(true),
             ..whole.clone()
         };
-        let dips = Form {
-            dip: Some(0),
+        let filters = Form {
+            filter: shut(0, 1).to_vec(),
             ..whole.clone()
         };
 
-        for edged in [&fades_in, &filters_out, &dips] {
+        for edged in [&fades_in, &fades_out, &filters] {
             // two of each: a second one must not cancel the first
             assert_eq!(
                 spans_a_form([&hands, &hands, edged, edged]),

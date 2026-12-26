@@ -13,8 +13,10 @@ kick-late 3
 kit kick 136, snare 125 94, hat 104 156
 intro 8
 outro 4 fade
-dip 24
 bars 44
+
+filter 24: 0 open | 4 800
+filter 25: 0 800 | 4 open
 
 pad 1: 0 F F3 A3 C4
 pad 2: 0 Bb F3 Bb3 D4

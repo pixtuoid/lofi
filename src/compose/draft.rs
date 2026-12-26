@@ -1,12 +1,13 @@
 //! A seed's song as its writer is given it, in the file they fill in: the
-//! header, the chords and the drums the seed draws, and who plays when.
+//! header, the chords, the drums and the filter the seed draws, and who plays
+//! when.
 
 use super::arrange::{Arrangement, Layer, arrange};
 use super::drums::Groove;
-use super::form::runs;
+use super::form::{corner_name, runs};
 use super::harmony::Chord;
-use super::song::{HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
-use super::{Chair, Drawn, DrumKind, Edge, OCTAVE, SIXTEENTHS_PER_BAR};
+use super::song::{FILTER, HUNDREDTHS, Key, KeyNote, MS_PER_S, WrittenPart, symbol};
+use super::{Chair, Drawn, DrumKind, FilterPoint, Form, OCTAVE, SIXTEENTHS_PER_BAR};
 use crate::style::Style;
 
 /// `seed`'s song in `style` as a file with its notes yet to be written, in the
@@ -46,8 +47,8 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
             header,
         ]
         .concat(),
-        written(WrittenPart::Pad, (0..plan.form.bars()).map(chords)),
-        beat(&plan, &groove),
+        written(WrittenPart::Pad.name(), (0..plan.form.bars()).map(chords)),
+        [beat(&plan, &groove), filter(&plan.form)].concat(),
         cast(&song, &plan),
     ];
     Some(parts.map(|lines| lines.join("\n") + "\n").join("\n"))
@@ -60,9 +61,9 @@ fn header(song: &Drawn, plan: &Arrangement, groove: &Groove) -> Vec<String> {
     let [on_beat, off_eighth] = groove.touch.hats_over_snare.map(hundredths);
     let kit = &song.kit;
     let [first, second] = song.comp_styles.map(|comp| comp.instrument.name());
-    let end = |bars: usize, edge: Option<Edge>| match edge {
-        Some(edge) => format!("{bars} {edge}"),
-        None => bars.to_string(),
+    let end = |bars: usize, fades: bool| {
+        let fade = if fades { " fade" } else { "" };
+        format!("{bars}{fade}")
     };
     let mut lines = vec![
         format!("tempo {}", song.bpm),
@@ -84,12 +85,27 @@ fn header(song: &Drawn, plan: &Arrangement, groove: &Groove) -> Vec<String> {
             hundredths(kit.hat_fall),
             hundredths(kit.hat_band)
         ),
-        format!("intro {}", end(form.intro(), form.intro_edge())),
-        format!("outro {}", end(form.outro(), form.outro_edge())),
+        format!("intro {}", end(form.intro(), form.fades_in())),
+        format!("outro {}", end(form.outro(), form.fades_out())),
+        format!("bars {}", form.bars()),
     ]);
-    lines.extend(form.dip().map(|bar| format!("dip {}", bar + 1)));
-    lines.push(format!("bars {}", form.bars()));
     lines
+}
+
+/// The filter's points, by the bar each stands in, or on the line the song ends
+/// on.
+fn filter(form: &Form) -> Vec<String> {
+    let points = |bar: usize| {
+        let within = |point: &&FilterPoint| point.step / SIXTEENTHS_PER_BAR == bar;
+        let points: Vec<String> = (form.filter().iter().filter(within))
+            .map(|point| {
+                let step = point.step % SIXTEENTHS_PER_BAR;
+                format!("{step} {}", corner_name(point.corner_hz))
+            })
+            .collect();
+        (!points.is_empty()).then(|| points.join(" | "))
+    };
+    written(FILTER, (0..=form.bars()).map(points))
 }
 
 /// The drums, bar by bar where the song plays them.
@@ -106,7 +122,10 @@ fn beat(plan: &Arrangement, groove: &Groove) -> Vec<String> {
             let plays = plan.strikes(bar, Layer::Drums) && !steps.is_empty();
             plays.then(|| steps.join(" "))
         };
-        written(WrittenPart::Drum(drum), (0..plan.form.bars()).map(struck))
+        written(
+            WrittenPart::Drum(drum).name(),
+            (0..plan.form.bars()).map(struck),
+        )
     };
     DrumKind::ALL.into_iter().flat_map(part).collect()
 }
@@ -146,8 +165,7 @@ fn bars_of(song: &Drawn, plan: &Arrangement, layer: Layer, chair: Option<Chair>)
 
 /// `part`'s lines: each of `bars` as written, or none where it rests, and the
 /// longest stretch that plays what bars before it do as a copy of them.
-fn written(part: WrittenPart, bars: impl Iterator<Item = Option<String>>) -> Vec<String> {
-    let part = part.name();
+fn written(part: &str, bars: impl Iterator<Item = Option<String>>) -> Vec<String> {
     let bars: Vec<Option<String>> = bars.collect();
     let mut lines = Vec::new();
     let mut at = 0;
@@ -246,7 +264,7 @@ mod tests {
         let bars = ["a", "a", "a", "", "a", "b", "a", "b", "a", "c"];
         let bars = bars.map(|bar| (!bar.is_empty()).then(|| bar.to_owned()));
         assert_eq!(
-            written(WrittenPart::Drum(DrumKind::Kick), bars.into_iter()),
+            written("kick", bars.into_iter()),
             [
                 "kick 1: a",
                 "kick 2-3 = 1",
@@ -279,11 +297,11 @@ mod tests {
                 assert_eq!(song.key.to_string().ends_with("minor"), minor, "{seed}");
                 assert_eq!(song.lead_instrument, drawn.lead_instrument);
                 assert_eq!(
-                    (song.form.bars(), song.form.parts(), song.form.dip()),
-                    (form.bars(), form.parts(), form.dip())
+                    (song.form.bars(), song.form.parts(), song.form.filter()),
+                    (form.bars(), form.parts(), form.filter())
                 );
-                assert_eq!(song.form.intro_edge(), form.intro_edge());
-                assert_eq!(song.form.outro_edge(), form.outro_edge());
+                let fades = |form: &Form| (form.fades_in(), form.fades_out());
+                assert_eq!(fades(&song.form), fades(form));
                 let near = |a: f32, b: f32, by: f32| (a - b).abs() <= by / 2.0 + 1e-4;
                 let first = |swing| match swing {
                     Swing::Straight => 0.5,

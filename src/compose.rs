@@ -25,10 +25,10 @@ pub(crate) mod song;
 
 pub use bass::BASS_LOW;
 
-pub(crate) use arrange::{FormChances, Layer, LeadEntry};
+pub(crate) use arrange::{Edge, FormChances, Layer, LeadEntry};
 pub(crate) use bass::BassStyle;
 pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure, Looseness, SIXTEENTH_SOFTER};
-pub(crate) use form::{Edge, PHRASE_BARS};
+pub(crate) use form::{FilterPoint, PHRASE_BARS};
 pub use form::{Form, spans_a_form};
 use harmony::Harmony;
 pub(crate) use harmony::{Degree, HarmonyChances, VOICING_FLOOR};
@@ -146,7 +146,7 @@ pub(super) const BEATS_PER_BAR: f32 = 4.0;
 /// Eighth notes in one bar.
 const EIGHTHS_PER_BAR: usize = 8;
 /// Sixteenth notes in one bar, the steps the chords and the parts keep to.
-const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
+pub(crate) const SIXTEENTHS_PER_BAR: usize = 2 * EIGHTHS_PER_BAR;
 
 /// Drum event kinds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -602,7 +602,7 @@ fn in_octave_from(lo: u8, pc: u8) -> u8 {
     lo + (pc + OCTAVE - lo % OCTAVE) % OCTAVE
 }
 
-const SIXTEENTH_BEATS: f32 = 0.25;
+pub(crate) const SIXTEENTH_BEATS: f32 = 0.25;
 
 /// How far behind the grid a lead note sounds, in seconds, and how a hand's
 /// velocity swells or softens as it plays: the lead's, the comps' and the
