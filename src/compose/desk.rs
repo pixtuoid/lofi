@@ -15,7 +15,7 @@ use super::song::{
     Ends, HUNDREDTHS, Hold, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong,
     WrittenStroke, bar_of, marks, note_name, pitch_name, symbol, to_a_tenth,
 };
-use super::{DrumKind, OCTAVE, Playing, SIXTEENTHS_PER_BAR, Spread, Swing};
+use super::{DrumKind, OCTAVE, Playing, SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, Spread, Swing};
 
 /// The lowest note a comp is written on: E2, a guitar's lowest string
 /// (<https://en.wikipedia.org/wiki/Guitar_tunings>).
@@ -50,6 +50,10 @@ const MOST_RUBBED: usize = 2;
 /// <https://web.uvic.ca/~aschloss/course_mat/MU320/Global%20Rhtyhm%20and%20Human%20Consciousness/ARTICLES%20AND%20REFS%20FOR%20320/Brazilian_groove_ginga.pdf>),
 /// and one more (opinion).
 const MOST_AHEAD: usize = 2;
+
+/// The sixteenths a blown lead note is held before a comp may answer over it
+/// (opinion, the song writers').
+const ANSWERED_AFTER: usize = STEPS_PER_BEAT;
 
 /// The harder leans that move a part and not a stroke of it, once over half its
 /// strokes have them (opinion).
@@ -310,9 +314,15 @@ impl WrittenSong {
         }
     }
 
-    /// Comp notes struck at or over the lead note sounding, which they cover.
+    /// Comp notes struck at or over the lead note sounding, which they cover,
+    /// but for one a breath has held as loud for [`ANSWERED_AFTER`].
     fn comp_over_the_lead(&self, found: &mut Found) {
-        let melody = self.melody();
+        let mut melody = self.melody();
+        if self.lead_instrument.blown() {
+            for note in &mut melody {
+                note.steps.end = note.steps.end.min(note.steps.start + ANSWERED_AFTER);
+            }
+        }
         for part in [WrittenPart::Comp, WrittenPart::Comp2] {
             for note in self.sounded(part) {
                 let sung = melody
@@ -1068,6 +1078,21 @@ mod tests {
             ("comp 3-6 = 1", "comp 3: 15 E3 G#3 B3"),
         ]);
         assert_eq!(ep.faults(), [""; 0]);
+    }
+
+    #[test]
+    fn a_comp_answers_over_a_note_blown_for_a_beat() {
+        let faults = |held: &str, strikes: &str| {
+            let to = format!("comp 3: {strikes}");
+            let mut song = song(&[("comp 3-6 = 1", &to), ("6++:6 E5", held)]);
+            song.lead_instrument = Instrument::Saxophone;
+            song.faults()
+        };
+        let fault = "bar 3: the comp's A4 on 9 is struck at or over the lead's A4, sounding then";
+        assert_eq!(faults("6++:6 A4", "9 A4"), [fault]);
+        assert_eq!(faults("6++:6 A4", "10 A4"), [""; 0]);
+        // once let go, one isn't covered, even inside its beat
+        assert_eq!(faults("6++:2 A4", "9 A4"), [""; 0]);
     }
 
     #[test]
