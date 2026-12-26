@@ -92,4 +92,13 @@ mod tests {
         assert!(s.share(62.0, 125.0) > 0.99, "{}", s.share(62.0, 125.0));
         assert!((s.centroid() - 100.0).abs() < 1.0, "{}", s.centroid());
     }
+
+    #[test]
+    fn two_bands_that_meet_share_no_bin() {
+        let click = [1.0f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        let s = Spectrum::of(&click);
+        let (meet, _) = s.bins().nth(1).expect("a bin to meet at");
+        let all = s.power(0.0, f64::INFINITY);
+        assert_eq!(s.power(0.0, meet) + s.power(meet, f64::INFINITY), all);
+    }
 }

@@ -361,7 +361,7 @@ mod tests {
         assert!(louder.shape_db < 0.1, "{}", louder.shape_db);
         assert!(louder.struck_pct.abs() < 1.0, "{}", louder.struck_pct);
         let low = Sound::of(&tone(200.0, 0.1));
-        let higher = Sound::of(&tone(2000.0, 0.1)).apart_from(&low);
+        let higher = Sound::of(&tone(8000.0, 0.1)).apart_from(&low);
         assert!(higher.level_db.abs() < 0.1, "{}", higher.level_db);
         assert!(higher.shape_db > SHAPE_DB, "{}", higher.shape_db);
         // struck anew every eighth of a second
@@ -375,6 +375,44 @@ mod tests {
     }
 
     #[test]
+    fn two_shapes_are_as_far_apart_as_their_bands_in_the_mean() {
+        let sound = |shape_db| Sound {
+            level_db: 0.0,
+            shape_db,
+            struck_db: 1.0,
+        };
+        let mut one_band = [0.0; BANDS];
+        one_band[0] = BANDS as f64;
+        let apart = sound(one_band).apart_from(&sound([0.0; BANDS]));
+        assert_eq!(apart.shape_db, 1.0);
+    }
+
+    /// A song's last stretch takes in what rings past its last bar.
+    #[test]
+    fn a_stretch_sounds_the_same_however_long_it_goes_on() {
+        // a beat of whole hops, so that each is read alike
+        let beat = 8 * HOP;
+        let struck = |beats: usize| {
+            let frames = (0..WINDOW + beats * beat).map(|i| {
+                let at = (i % beat) as f64 / beat as f64;
+                ((1.0 - at) * (TAU * 40.0 * at).sin()) as f32
+            });
+            Sound::of(&frames.collect::<Vec<_>>())
+        };
+        let longer = struck(8).apart_from(&struck(2));
+        assert!(longer.level_db.abs() < 1.0, "{}", longer.level_db);
+        assert!(longer.struck_pct.abs() < 1.0, "{}", longer.struck_pct);
+    }
+
+    #[test]
+    fn a_strike_out_of_silence_is_no_endless_rise() {
+        let mut frames = vec![0.0; 2 * WINDOW];
+        frames.extend([0.1, -0.1].repeat(WINDOW));
+        let struck_db = Sound::of(&frames).struck_db;
+        assert!(struck_db.is_finite(), "{struck_db}");
+    }
+
+    #[test]
     fn a_section_too_short_or_too_early_is_no_section() {
         let few = "4 bars or more, 8 or more after the intro";
         for (bars, says) in [
@@ -382,7 +420,7 @@ mod tests {
             (13..=17, "bars 1 to 16"),
             (13..=15, few),
             // one stretch lies before it, with none to stand near
-            (9..=12, few),
+            (12..=15, few),
         ] {
             let refused = asked(&[], bars.clone()).err();
             let error = refused.expect("no section").to_string();
