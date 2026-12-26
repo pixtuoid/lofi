@@ -49,7 +49,7 @@ impl TimeOfDay {
 
 impl Style {
     /// Every style, one of which a song's file names.
-    pub const ALL: &'static [&'static Self] = &[&HIPHOP, &SLEEP];
+    pub const ALL: &'static [&'static Self] = &[&HIPHOP, &SLEEP, &JAZZ];
 
     /// Its name.
     pub const fn name(&self) -> &'static str {
@@ -119,9 +119,10 @@ pub(crate) static ALL_SWING: Style = Style {
     ..SLEEP
 };
 
-/// Hiphop's record but for how its lanes sound, which the tests of those play:
-/// its chords and lead dip one depth under a kick and its bass another, and the
-/// chords and lead play at one width, all three figures no style's.
+/// Hiphop's record, in songs written with no drafts, but for how its lanes
+/// sound, which the tests of those play: its chords and lead dip one depth under
+/// a kick and its bass another, and the chords and lead play at one width, all
+/// three figures no style's.
 #[cfg(test)]
 pub(crate) static UNEVEN_LANES: Style = Style {
     draft: None,
@@ -146,7 +147,7 @@ const MUSIC: &[Lane] = &[
 ];
 
 /// How far the stems of hiphop's playlist dip (LOFI-BIBLE.md §2). That sleep's
-/// lanes dip as far is opinion.
+/// and jazz lofi's lanes dip as far is opinion.
 const DUCK_DB: Ducks = Ducks {
     melodic: 6.0,
     bass: 6.0,
@@ -155,10 +156,10 @@ const DUCK_DB: Ducks = Ducks {
 /// Hiphop's piano and guitar stems' median, as the PR that set it measured them
 /// on Logic Pro's stem split, their width as much in the 30 ms after an onset as
 /// in the tail. Opinion: the pad and the lead, which the split gives no stem of
-/// their own, play as wide, and sleep's three as hiphop's.
+/// their own, play as wide, and sleep's three and jazz lofi's as hiphop's.
 const MELODIC_SIDE_DB: f64 = -6.85;
 
-/// Hiphop's bass recipe, which sleep's darkens.
+/// Hiphop's bass recipe, which every other style's starts from.
 const BASS: Recipe = Recipe {
     cutoff_hz: 900.0,
     // barely, since the voice sounds the hiphop playlist's basses' harmonics
@@ -174,7 +175,7 @@ const BASS: Recipe = Recipe {
     },
 };
 
-/// Hiphop's comp recipe, which sleep's darkens and sets back.
+/// Hiphop's comp recipe, which every other style's starts from.
 const COMP: Recipe = Recipe {
     cutoff_hz: 2400.0,
     drive: DRIVE,
@@ -237,13 +238,13 @@ const NYLON: CompStyle = CompStyle {
 /// near the share of the kit their voice was fitted at.
 const HAT_OVER_SNARE: Spread = Spread::between(0.24, 0.88);
 
-/// A shaker's hand that shakes as hard as [`HAT_OVER_SNARE`]'s middle strikes
-/// the hats: no measure says how a playlist's shakers sit beside them (opinion).
-const SHAKEN_AS_HATS: [f32; STEPS_PER_BEAT] = {
-    let eighth = HAT_OVER_SNARE.base + HAT_OVER_SNARE.span / 2.0;
+/// A shaker's hand that shakes as hard as the middle of a style's `hats` strikes
+/// its hats: no measure says how a playlist's shakers sit beside them (opinion).
+const fn shaken_as(hats: Spread) -> [f32; STEPS_PER_BEAT] {
+    let eighth = hats.base + hats.span / 2.0;
     let odd = eighth * SIXTEENTH_SOFTER;
     [eighth, odd, eighth, odd]
-};
+}
 
 /// `--` is a ghost note: a third of hiphop's snare is inside LOFI-BIBLE §2's 25
 /// to 50% of full velocity. That its other drums and sleep's softer kit take the
@@ -365,7 +366,7 @@ pub static HIPHOP: Style = Style {
             kick_gain: 0.70,
             snare_gain: 0.85,
             hats_over_snare: HAT_OVER_SNARE,
-            shaker_over_snare: SHAKEN_AS_HATS,
+            shaker_over_snare: shaken_as(HAT_OVER_SNARE),
             mark_gains: MARK_GAINS,
             looseness: Looseness::HAND,
         },
@@ -430,6 +431,7 @@ pub static HIPHOP: Style = Style {
                 out: 1.3303,
             },
         },
+        lead_gains_db: &[],
         filtered: MUSIC,
         duck_db: DUCK_DB,
         melodic_side_db: MELODIC_SIDE_DB,
@@ -532,7 +534,7 @@ pub static SLEEP: Style = Style {
             kick_gain: 0.38,
             snare_gain: 0.43,
             hats_over_snare: HAT_OVER_SNARE,
-            shaker_over_snare: SHAKEN_AS_HATS,
+            shaker_over_snare: shaken_as(HAT_OVER_SNARE),
             mark_gains: MARK_GAINS,
             looseness: Looseness::HAND,
         },
@@ -605,11 +607,161 @@ pub static SLEEP: Style = Style {
                 out: 0.9123,
             },
         },
+        lead_gains_db: &[],
         filtered: MUSIC,
         duck_db: DUCK_DB,
         melodic_side_db: MELODIC_SIDE_DB,
         pop_peak_db: -53.5,
         level_db: [2.1, 4.2, 3.7],
+    },
+};
+
+/// Jazz lofi's comps' velocities, about the strokes of the take of "Last Desk
+/// Lamp" the owner liked.
+const JAZZ_COMP: Spread = Spread {
+    base: 0.34,
+    span: 0.14,
+};
+
+/// How hard the take of "Last Desk Lamp" the owner liked strikes its snare.
+const JAZZ_SNARE: f32 = 0.44;
+
+/// Hiphop's hats, over a snare struck softer than hiphop's.
+const JAZZ_HATS: Spread = {
+    let softer = HIPHOP.playing.drums.snare_gain / JAZZ_SNARE;
+    Spread::between(HAT_OVER_SNARE.base * softer, HAT_OVER_SNARE.hi() * softer)
+};
+
+pub(crate) static JAZZ: Style = Style {
+    name: "jazzlofi",
+    time_of_day: TimeOfDay::Day,
+    draft: None,
+    playing: Playing {
+        lead: LeadStyle {
+            // E3 to C6: a tenor's low notes to a pianist's right hand (opinion,
+            // the song writers')
+            lo: 52,
+            hi: 84,
+            // opinion
+            velocity: Spread {
+                base: 0.46,
+                span: 0.20,
+            },
+            dur: 2.0,
+            instruments: &[Instrument::Saxophone, Instrument::Piano],
+        },
+        comp: &[
+            CompStyle {
+                instrument: Instrument::Piano,
+                velocity: JAZZ_COMP,
+                dur: None,
+            },
+            CompStyle {
+                instrument: Instrument::Guitar,
+                velocity: JAZZ_COMP,
+                dur: None,
+            },
+        ],
+        // one swing for the whole band, as its songs' hats have it (opinion)
+        comp_swing: PartSwing::Song,
+        roll: HANDS_ROLL,
+        // none of its songs gives the pad a note
+        pad_lo: VOICING_FLOOR,
+        // D#5, where a pianist's left hand still lies under a saxophone
+        // (opinion, the song writers')
+        comp_hi: 75,
+        // its writers mark which strokes are soft
+        comp_answer_gain: 1.0,
+        drums: DrumStyle {
+            kick_swing: PartSwing::Song,
+            snare_swing: PartSwing::Song,
+            // the kick as the take of "Last Desk Lamp" the owner liked strikes it
+            downbeat_gain: 0.74,
+            kick_gain: 0.63,
+            snare_gain: JAZZ_SNARE,
+            hats_over_snare: JAZZ_HATS,
+            mark_gains: MARK_GAINS,
+            shaker_over_snare: shaken_as(JAZZ_HATS),
+            looseness: Looseness::HAND,
+        },
+        bass: BassStyle {
+            // as in the take of "Last Desk Lamp" the owner liked
+            lag: Spread::between(0.018, 0.032),
+            swing: PartSwing::Song,
+            strong: DOWNBEAT,
+            // F3, the highest note its voice is fitted to: a bass that has the
+            // tune lies where a small speaker still says it (opinion)
+            hi: 53,
+        },
+        // its playlist's 5th to 95th percentile over 74 tracks, since each of its
+        // songs takes one track's
+        bpm: Spread::between(60.0, 84.0),
+        // the falls of the kick and the snare are opinion: with them its songs'
+        // die away inside its playlist's quartiles. The other spans end where
+        // our kit, read as its playlist's tracks are, reads their P25 and P75,
+        // but for the hats' upper ends, which stop where hiphop's do: no longer
+        // hat has been heard, and `a_hat_sounds_under_the_drums_chain` lets no
+        // style's go higher
+        kit: Kit {
+            kick_fall: Spread::between(1.17, 1.66),
+            snare_fall: Spread::between(0.80, 1.06),
+            snare_band: Spread::between(0.77, 1.13),
+            hat_fall: Spread::between(1.14, HIPHOP.playing.kit.hat_fall.hi()),
+            hat_band: Spread::between(1.01, HIPHOP.playing.kit.hat_band.hi()),
+        },
+    },
+    sound: Sound {
+        // none of its songs gives the pad a note
+        pad: HIPHOP.sound.pad,
+        chord: HIPHOP.sound.chord,
+        // each lane's corner, and the drums' drive, are those of the take of
+        // "Last Desk Lamp" the owner liked
+        sparkle: Recipe {
+            cutoff_hz: 1050.0,
+            gains: Gains {
+                out: 0.6901,
+                ..HIPHOP.sound.sparkle.gains
+            },
+            ..HIPHOP.sound.sparkle
+        },
+        comp: Recipe {
+            cutoff_hz: 3000.0,
+            gains: Gains {
+                out: 0.9577,
+                ..COMP.gains
+            },
+            ..COMP
+        },
+        bass_voice: BassVoice::Double,
+        // driven as little as hiphop's: the double bass is fitted to stems too,
+        // harmonics and all
+        bass: Recipe {
+            cutoff_hz: 1400.0,
+            gains: Gains {
+                out: 0.4301,
+                ..BASS.gains
+            },
+            ..BASS
+        },
+        drums: Recipe {
+            cutoff_hz: 16000.0,
+            drive: 2.4,
+            gains: Gains {
+                out: 1.0243,
+                ..HIPHOP.sound.drums.gains
+            },
+        },
+        // the piano's level was set in hiphop's comps' lane, and this lead's, cut
+        // lower, takes more off it than off a saxophone
+        // (`a_styles_leads_sound_a_line_as_loud`)
+        lead_gains_db: &[(Instrument::Piano, 3.8)],
+        filtered: MUSIC,
+        duck_db: DUCK_DB,
+        melodic_side_db: MELODIC_SIDE_DB,
+        // its playlist's ticks read nearer their tracks than hiphop's, by less
+        // than the reading can tell from none
+        pop_peak_db: HIPHOP.sound.pop_peak_db,
+        level_db: [4.4, 4.6, 3.4],
     },
 };
 
@@ -621,6 +773,17 @@ mod tests {
     fn a_style_prints_its_name() {
         for &style in Style::ALL {
             assert_eq!(format!("{style:?}"), style.name);
+        }
+    }
+
+    #[test]
+    fn a_shaker_is_as_loud_as_its_styles_hats() {
+        for &style in Style::ALL {
+            let drums = &style.playing.drums;
+            let middle = f32::midpoint(drums.hats_over_snare.base, drums.hats_over_snare.hi());
+            let [eighth, odd, ..] = drums.shaker_over_snare;
+            assert!((eighth - middle).abs() < 1e-6, "{style:?}: {eighth}");
+            assert!(odd < eighth, "{style:?}: {odd}");
         }
     }
 }

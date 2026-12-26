@@ -1,0 +1,247 @@
+// The tune circles the place where it means to sit, and sits.
+
+style jazzlofi
+key F major
+tempo 60
+swing 16th 67
+lead sax
+comp piano
+hats 102 73
+kick-late 13
+kit kick 149, snare 102 106, hat 119 115
+intro 4
+outro 4
+bars 40
+
+pad 1: 0 Am7
+pad 2: 0 Bbmaj9
+pad 3: 0 Gm9
+pad 4: 0 C9sus4
+pad 5: 0 Fmaj9
+pad 6 = 5
+pad 7 = 3
+pad 8 = 3
+pad 9 = 1
+pad 10 = 2
+pad 11 = 3
+pad 12 = 4
+pad 13 = 5
+pad 14 = 5
+pad 15 = 3
+pad 16 = 3
+pad 17 = 1
+pad 18 = 2
+pad 19 = 3
+pad 20 = 4
+pad 21 = 1
+pad 22 = 2
+pad 23 = 3
+pad 24 = 4
+pad 25 = 1
+pad 26 = 2
+pad 27 = 3
+pad 28 = 4
+pad 29 = 5
+pad 30 = 5
+pad 31 = 3
+pad 32 = 3
+pad 33 = 1
+pad 34 = 2
+pad 35 = 3
+pad 36 = 4
+pad 37 = 1
+pad 38 = 2
+pad 39 = 3
+pad 40 = 5
+
+lead 5: 10- C5 | 11 C5 | 13- G#4
+lead 6: 0-:9 A4
+lead 7: 10- C5 | 11 C5 | 13- A4
+lead 8: 0-:10 Bb4
+lead 9: 7- G4 | 13 C5
+lead 10: 4:10 D5
+lead 11: 9- A4 | 15 Bb4
+lead 12: 6-:8 G4
+
+lead 13: 7 D5 | 10 C5 | 11 C5 | 13- G#4
+lead 14: 0:6 A4 | 11- A4 | 13 D5
+lead 15: 0+ D5 | 2 A4 | 5:5 Bb4
+lead 16: 3 Bb4 | 5 A4 | 8- F4 | 11:3 G4
+lead 17: 2 D5 | 5 D5 | 7- A4 | 10:4 C5
+lead 18: 2 G4 | 6 G4 | 9 C5 | 12+ D5
+lead 19: 4:4 Bb4 | 12- A4 | 14- Bb4
+lead 20: 4-:4 G4 | 10- C5 | 11 C5 | 13:3 G#4
+
+lead 28: 10- C5 | 11 C5 | 13- G#4
+lead 29: 0:6 A4 | 8-:7 A4
+lead 30: 8 C5 | 11 C5 | 13- A4
+lead 31: 0 Bb4 | 6 Bb4 | 8 A4 | 11- F4 | 14:7 G4
+lead 32: 11 G4
+lead 33: 0+:8 C5 | 10 C5 | 11+ C5 | 13 C#5
+lead 34: 0+:7 D5 | 11 C5 | 13 A4
+lead 35: 0:6 Bb4 | 12 A4 | 14 Bb4
+lead 36: 3 G4 | 8:8 F4
+
+lead 39: 3-- C5 | 6- C5 | 10- G#4
+lead 40: 0-:16 A4
+
+comp 1: 0:9 A3 | 3-:7 C4 | 6-:4 E4 | 8-:5 C4 | 10-:1 G4 | 11:2 G4 | 13-:3 E4
+comp 2: 0:15 Bb2 A3 D4 F4 | 6-:6 D4 | 9:5 G4 | 12-:4 D4 | 14--:2 A3
+comp 3: 0:10 G3 | 2-:9 Bb3 | 5-:9 D4 | 8:6 F4 | 11-:5 Bb3 | 14--:2 D4
+comp 4: 0:12 C3 F3 Bb3 D4 | 5:3 G4 | 8-:4 F4
+
+comp 5: 0-:9 E3 | 3--:9 A3 | 6-:7 D4 | 9--:3 G4
+comp 6: 2-:9 E3 | 5--:7 D4 | 8--:6 A3
+comp 7: 0-:9 F3 | 3--:9 Bb3 | 6-:6 D4 | 8--:4 G4 | 12--:4 D4
+comp 8: 1-:8 F3 D4 | 6--:7 Bb3 | 11--:4 D4
+comp 9: 0-:7 D3 G3 C4 | 6--:5 E4 | 10-:4 C4 | 14--:2 G3
+comp 10: 0:9 F3 | 3-:9 A3 | 6-:7 D4 | 9--:5 G4
+comp 11: 0-:9 F3 | 4--:9 Bb3 | 7-:6 D4 | 10--:3 G4 | 13--:3 D4
+comp 12: 1-:7 F3 Bb3 D4 | 8-:6 Bb3 | 11-:5 D4 | 14-:2 Bb3
+
+comp 13: 0:9 E3 | 2-:8 A3 | 5-:4 C4 | 8-:4 E4 | 11--:4 A3 | 14-:2 D4
+comp 14: 0:8 E3 | 3-:4 A3 | 6-:6 D4 | 9-:3 G4 | 12-:4 D4 | 14--:2 E3
+comp 15: 0:9 F3 | 3-:9 Bb3 | 5-:3 D4 | 8-:2 G4 | 10-:1 F4 | 11:2 F4 | 13-:3 C#4
+comp 16: 0:8 F3 D4 | 9-:6 F3 Bb3
+comp 17: 0-:9 D3 | 3-:8 G3 | 6-:5 C4 | 9-:4 E4 | 11--:4 C4 | 14--:2 G3
+comp 18: 0:6 F3 A3 D4 | 5-:6 A3 | 7-:5 D4 | 10-:4 G4 | 12--:3 D4 | 15--:1 A3
+comp 19: 1-:9 F3 Bb3 D4 | 10--:5 G4
+comp 20: 0--:3 F3 Bb3 D4
+comp 21: 0-:12 C3 G3 | 0:5 A4 | 6-:2 E4 | 8:4 A4 | 12-:6 G4
+comp 22: 0--:12 D3 A3 | 6-:2 D4 | 8:4 G4 | 12-:6 F4
+comp 23: 0--:10 Bb2 F3 | 4-:2 C4 | 6:4 F4 | 10:11 D4
+comp 24: 0--:14 F3 Bb3 | 8-:9 D4
+comp 25: 0-:9 C3 G3 | 4-:2 E4 | 6:4 A4 | 10:6 G4 | 13--:3 G3
+comp 26: 0-:9 D3 | 0-:3 A3 | 2-:2 F4 | 4:4 Bb4 | 8:6 A4 | 11--:5 D3 | 14--:2 A3
+comp 27: 0-:8 Bb2 F3 | 0:2 A4 | 2:5 D5 | 7:5 Bb4 | 9--:4 D3 | 12-:4 F4 | 14--:2 Bb2
+comp 28: 0-:6 F3 Bb3 | 0:7 G4 | 3-:5 D4 | 6-:6 F3 | 9--:5 Bb3 | 12-:4 D4
+
+comp 29: 0:10 E3 A3 D4 | 11-:5 A3 D4
+comp 30: 0:8 E3 | 2-:8 A3 | 3-:8 D4 | 6:6 G4
+comp 31: 0:9 F3 Bb3 D4 | 10:5 F3 Bb3 D4
+comp 32: 0:8 F3 | 3:7 Bb3 | 6-:2 C4 | 8:4 F4 | 12:4 D4 | 14:2 Bb3
+comp 33: 0+:6 D3 G3 C4 E4 | 3:6 G3 | 6:4 E4 | 8:5 D3 | 10:1 G4 | 11+:2 G4 | 13:3 E4
+comp 34: 0+:7 F3 A3 D4 F4 | 3:6 A3 | 6:5 D4 | 9:4 G4 | 12-:4 A3 | 14-:2 D4
+comp 35: 0:9 F3 Bb3 D4 | 3:5 G4 | 6-:5 D4 | 9-:6 Bb3
+comp 36: 0:7 F3 Bb3 D4 | 4-:7 Bb3 | 7-:5 D4 | 11--:5 Bb3 | 14--:2 F3
+
+comp 37: 1-:9 D3 | 4-:9 G3 | 7-:7 C4 | 10-:1 G4 | 11-:2 G4 | 13-:3 E4
+comp 38: 0-:14 F3 A3 D4 F4 | 6--:3 D4 | 9-:4 G4 | 13--:3 F4
+comp 39: 0--:12 F3 | 3--:12 Bb3 | 7--:9 D4
+comp 40: 1--:15 E3 | 3--:13 A3 | 6--:10 D4
+
+bass 5: 0- F2 | 9- C2
+bass 6: 0- F2 | 8- C2 | 14- A1
+bass 7: 0- G1 | 9- D2
+bass 8: 0- G1 | 9- D2 | 14- G#1
+bass 9: 0 A1 | 9- E2
+bass 10: 0 Bb1 | 9- F2 | 14- F#2
+bass 11: 0 G2 | 10- D2
+bass 12: 0 C2 | 6- G1 | 12 D2 | 14 E2
+bass 13: 0 F2 | 10- C2
+bass 14: 0 F2 | 8- C2 | 14- F#2
+bass 15: 0 G2 | 8- G2
+bass 16: 0 G2 | 8- D2 | 12- Bb1 | 14 G1
+bass 17: 0 A1 | 8- E2
+bass 18: 0- Bb1 | 7- F2 | 12- D2 | 14- F2
+bass 19: 0- G2 | 8- F2 | 12- D2
+bass 20: 0- C2 | 9- G1 | 12 C2
+bass 21: 0-- A1
+bass 22: 0-- Bb1
+bass 23: 0-- G1
+bass 24: 0- C2 | 6 F2 | 10- D2 | 14- Bb1
+bass 25: 0- A1 | 8-- E2
+bass 26: 0- Bb1 | 9- F2
+bass 27: 0- G1 | 9- D2
+bass 28: 0 C2 | 6- G1 | 12- D2 | 14 E2
+bass 29: 0 F2 | 9- C2
+bass 30: 0 F1 | 9- C2 | 14 A1
+bass 31: 0 G1 | 9 D2 | 15- D2
+bass 32: 0+ G2 | 9 D2 | 14 Bb1
+bass 33: 0+ A1 | 9 E2 | 15 A1
+bass 34: 0+ Bb1 | 9 F2 | 14 A1
+bass 35: 0 G1 | 9 D2 | 14 Db2
+bass 36: 0 C2 | 7- G1 | 12- Bb1
+bass 37: 0- A1 | 10- E2
+bass 38: 0- Bb1 | 9- F2
+bass 39: 0- G1 | 8- C2
+bass 40: 0- F1 | 8--:8 F2
+
+kick 5: 0 9-
+kick 6: 0 9- 15--
+kick 7: 0 9-
+kick 8: 0 11- 15--
+kick 9: 0 9-
+kick 10: 0 9- 15-
+kick 11: 0 9-
+kick 12: 0 9- 15-
+snare 5: 4- 12-
+snare 6-9 = 5
+snare 10: 4 8-- 12
+snare 11: 4 12
+snare 12: 4 12
+hat 5: 4- 8- 12-
+hat 6: 4- 7-- 8- 12-
+hat 7: 0-- 4- 8- 12-
+hat 8: 2-- 4- 7-- 8- 12-
+hat 9: 0- 4 6- 8 10- 12
+hat 10: 2- 4 7- 8 10- 12
+hat 11: 0- 4 6- 8 10- 12
+hat 12: 2- 4 7- 8 10- 12
+
+kick 13: 0 10-
+kick 14: 0 15--
+kick 15: 0 10-
+kick 16: 0 10-
+kick 17: 0-
+kick 18: 0- 11--
+kick 19: 0-
+kick 20: 0--
+kick 26: 0-
+kick 27: 0- 10--
+kick 28: 0- 10-
+snare 13: 4- 12-
+snare 14-16 = 13
+snare 17: 12-
+snare 18: 12-
+snare 19: 12--
+snare 20: 12--
+snare 27: 12--
+snare 28: 4- 12-
+hat 13: 4- 8-
+hat 14: 4- 7-- 12-
+hat 15: 4- 8-
+hat 16: 4- 7-- 10--
+hat 17: 0-- 4- 8- 12-
+hat 18: 0-- 4- 8-- 12-
+hat 19: 0-- 4-- 8-- 12--
+hat 20: 4--
+hat 25: 4-- 12--
+hat 26: 4-- 8-- 12--
+hat 27: 4- 8-- 12-
+hat 28: 4- 7-- 8- 12-
+
+kick 29: 0 9-
+kick 30: 0 9- 11--
+kick 31: 0 9 15-
+kick 32: 0+ 7- 11 15-
+kick 33: 0+ 9 15
+kick 34: 0+ 9 11-
+kick 35: 0 9- 15-
+kick 36: 0 9-
+snare 29: 4 12
+snare 30: 4 12
+snare 31: 4 12
+snare 32: 4+ 8-- 12+
+snare 33: 4+ 12+
+snare 34: 4+ 8-- 12+
+snare 35: 4 12
+snare 36: 4 12-
+hat 29: 0- 4 6- 8 10- 12
+hat 30: 2- 4 7- 8 10- 12
+hat 31: 0 2- 4 6 7- 8 10 12
+hat 32: 0 2 4+ 6- 8+ 10 12+ 15-
+hat 33: 0 2- 4+ 6 7- 8+ 10 12+
+hat 34: 0 2 4+ 7 8+ 10 12+
+hat 35: 0 2- 4 6- 8 10- 12
+hat 36: 0 2- 4 6- 8-

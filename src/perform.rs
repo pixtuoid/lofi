@@ -298,7 +298,7 @@ mod tests {
     use crate::dsp::{NoiseStream, gain_of_db};
     use crate::stream::master::lane_gain;
     use crate::stream::schedule::{Pick, Run, first, picks, spanning_seed};
-    use crate::style::{HIPHOP, SLEEP};
+    use crate::style::SLEEP;
 
     /// A phrase of `pick`, in frames.
     fn phrase_frames(pick: &Pick) -> usize {
@@ -354,22 +354,22 @@ mod tests {
 
     #[test]
     fn the_intensity_anchors_play_their_tiers_lane_for_lane() {
-        // each tier's gains ahead of the style's level, in `Lane::ALL` order:
-        // hiphop's pad sits further under its beat than sleep's
-        let hiphop: [(f32, [f32; Lane::ALL.len()]); 3] = [
-            (0.0, [0.75, 0.70, 0.40, 0.0, 0.78, 0.60]),
-            (0.5, [0.225, 0.50, 0.60, 0.65, 0.84, 0.70]),
-            (1.0, [0.20, 0.55, 0.70, 0.80, 0.78, 0.75]),
-        ];
-        let sleep = std::array::from_fn(|i| {
-            let (intensity, mut gains) = hiphop[i];
-            gains[0] = [0.75, 0.45, 0.40][i];
-            (intensity, gains)
-        });
-        for (style, tiers) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
+        // each tier's gains ahead of the style's level, in `Lane::ALL` order: only
+        // the pad's differ by style
+        let tiers = |pad: [f32; 3]| {
+            [
+                (0.0, [pad[0], 0.70, 0.40, 0.0, 0.78, 0.60]),
+                (0.5, [pad[1], 0.50, 0.60, 0.65, 0.84, 0.70]),
+                (1.0, [pad[2], 0.55, 0.70, 0.80, 0.78, 0.75]),
+            ]
+        };
+        // in `Style::ALL`'s order
+        let pads: [[f32; 3]; Style::ALL.len()] =
+            [[0.75, 0.225, 0.20], [0.75, 0.45, 0.40], [0.75, 0.225, 0.20]];
+        for (&style, pad) in Style::ALL.iter().zip(pads) {
             // the song's first phrase strikes every lane
             let run = Run::Written(Arc::new(song_in(style)), 2);
-            assert_plays_its_tiers(&run, style, tiers);
+            assert_plays_its_tiers(&run, style, tiers(pad));
         }
     }
 

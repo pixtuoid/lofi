@@ -2454,7 +2454,8 @@ mod tests {
     #[test]
     fn the_crackle_plays_at_its_level() {
         let secs = 3600.0;
-        for (style, level_db) in [(&HIPHOP, -59.2), (&SLEEP, -71.2)] {
+        let levels_db: [f64; Style::ALL.len()] = [-59.2, -71.2, -59.2];
+        for (&style, level_db) in Style::ALL.iter().zip(levels_db) {
             let (_, pops) = crackle_over(style, secs, SAMPLE_RATE);
             let energy: f64 = pops.iter().map(|&v| f64::from(v).powi(2)).sum();
             let got = 10.0 * (energy / f64::from(secs * SAMPLE_RATE as f32)).log10();

@@ -1132,7 +1132,7 @@ mod tests {
     fn a_voice_sounds_its_note_at_its_level() {
         use crate::audition::loudest_lufs;
         use crate::compose::{Comp, Instrument};
-        use crate::style::SLEEP;
+        use crate::style::{JAZZ, SLEEP};
         use crate::synth::AUDIBLE_STEP_DB;
         // each lane's note, amid those its songs play
         let note = |midi, vel, dur| Note {
@@ -1179,8 +1179,17 @@ mod tests {
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
             (Lane::Comp, Some(Instrument::Nylon), -17.6),
         ];
+        let jazz: &[Row] = &[
+            (Lane::Pad, None, -8.6),
+            (Lane::Drums, None, -8.1),
+            (Lane::Bass, None, -12.5),
+            (Lane::Sparkle, Some(Instrument::Saxophone), -15.5),
+            (Lane::Sparkle, Some(Instrument::Piano), -13.2),
+            (Lane::Comp, Some(Instrument::Piano), -16.3),
+            (Lane::Comp, Some(Instrument::Guitar), -16.3),
+        ];
         let mut off = Vec::new();
-        for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
+        for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep), (&JAZZ, jazz)] {
             let song = song(style);
             let kick = Score {
                 drums: vec![Hit {
@@ -1293,7 +1302,8 @@ mod tests {
         assert!(
             apart.is_empty(),
             "a lead's instruments apart on one line: set a new one's level constant in \
-             `synth::voices` until it reads as the others do, in LUFS: {apart:#?}"
+             `synth::voices` if no other style plays it, else its gain in this style's \
+             `lead_gains_db`, until it reads as the others do, in LUFS: {apart:#?}"
         );
     }
 

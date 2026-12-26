@@ -559,7 +559,7 @@ mod tests {
     /// `verdict.py`'s `MIN_UNTIED`, which `test_verdict.py` reads here: the
     /// untied pairs a change to one instrument alone reaches in each group that
     /// plays it.
-    const JUDGE_MIN_UNTIED: usize = 6;
+    const JUDGE_MIN_UNTIED: usize = 7;
 
     #[derive(Debug, Parser)]
     struct Line {
@@ -781,6 +781,9 @@ mod tests {
             ["hiphop", "busy", "hiphop"],
             ["hiphop", "empty", "hiphop"],
             ["hiphop", "moderate", "hiphop"],
+            ["jazzlofi", "busy", "jazzlofi"],
+            ["jazzlofi", "empty", "jazzlofi"],
+            ["jazzlofi", "moderate", "jazzlofi"],
             ["rain", "moderate", "hiphop"],
             ["sleep", "busy", "sleep"],
             ["sleep", "empty", "sleep"],

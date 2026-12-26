@@ -104,9 +104,9 @@ fn a_performance_plays_two_songs_and_a_transition_within_its_heap_budget() {
     // the heaviest a sweep of seeds 0 to 127 found of two songs by day, of one by
     // day and one by night, and of two by night
     let runs = [
-        (86, busy_day, busy_day),
+        (31, busy_day, busy_day),
         (86, busy_day, busy_day.with_daylight(0.0)),
-        (26, night, night),
+        (93, night, night),
     ];
     // the budget holds for a song's form, not only for one that hands no comp on and
     // neither fades nor filters
