@@ -567,6 +567,19 @@ mod tests {
         assert!(slope.abs() < 0.5, "{slope}");
     }
 
+    /// Noise of one slope reads the same over most bands, so the tests beside this
+    /// one can pass on the wrong ones.
+    #[test]
+    fn a_tone_in_the_spans_top_band_tilts_the_slope() {
+        let step = std::f64::consts::TAU * 0.95 * LTAS_SPAN_HZ[1] / SR;
+        let mut rng = NoiseStream::new(1);
+        let noise: Vec<f32> = (0..1 << 20)
+            .map(|i| rng.unit() - 0.5 + (step * f64::from(i)).sin() as f32)
+            .collect();
+        let slope = ltas_slope(&Spectrum::of(&noise));
+        assert!(slope > 1.0, "{slope}");
+    }
+
     #[test]
     fn brown_noise_falls_6_db_per_octave() {
         let mut rng = NoiseStream::new(1);

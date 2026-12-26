@@ -839,6 +839,17 @@ mod tests {
         assert_eq!(named(&["--sweep", "dusk", "--songs", "1"]), runs);
     }
 
+    #[test]
+    fn a_take_fades_in_from_silence_and_out_to_it() {
+        let take = faded(vec![[1.0; 2]; 3 * EDGE_FADE]);
+        for (i, want) in [(0, 0.0), (EDGE_FADE / 2, 0.5), (EDGE_FADE, 1.0)] {
+            for at in [i, take.len() - 1 - i] {
+                // half of an odd length falls a little short of halfway
+                assert!((take[at][0] - want).abs() < 0.01, "{at}: {:?}", take[at]);
+            }
+        }
+    }
+
     /// Every take each sweep renders.
     fn sweep_takes() -> Vec<(Sweep, Take)> {
         (Sweep::value_variants().iter())
