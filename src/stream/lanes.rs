@@ -1175,6 +1175,7 @@ mod tests {
             (Lane::Bass, None, -10.2),
             (Lane::Sparkle, Some(Instrument::Vibraphone), -16.2),
             (Lane::Sparkle, Some(Instrument::EpVel), -15.9),
+            (Lane::Sparkle, Some(Instrument::Archtop), -16.2),
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
             (Lane::Comp, Some(Instrument::Nylon), -17.6),
         ];

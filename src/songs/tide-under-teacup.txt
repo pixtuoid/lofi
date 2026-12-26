@@ -1,0 +1,187 @@
+// A short note reaches up to a long one, which is struck again once the chord
+// under it has moved. In the B section it goes at half speed and reaches down
+// instead; at the very end it stays where it is.
+
+style sleep
+key F minor
+tempo 60
+swing 8th 63.4
+lead archtop
+comp ep
+hats 68 87
+kick-late 11
+kit kick 136, snare 97 92, hat 104 127
+intro 8 fade
+outro 4 fade
+dip 24
+bars 52
+
+pad 1: 0 Fm7 Eb3 F3 Ab3
+pad 2: 0 Bbm7 Db3 F3 Bb3
+pad 3: 0 Dbmaj7 Db3 F3 Ab3
+pad 4 = 1
+pad 5-35 = 1
+pad 36: 0 Eb9sus4 Db3 F3 Ab3 Bb3
+pad 37-52 = 1
+
+kick 9: 0 10
+kick 10: 0 2 10 14
+kick 11-32 = 9
+snare 9: 4 12
+snare 10-32 = 9
+hat 9: 0 4 8 12
+hat 10-32 = 9
+
+// intro
+comp 1: 0:3 C4 | 3-:1 Eb3 | 4:3 Ab3 | 8:2 C3 | 11:5 Ab3
+comp 2: 0-:4 Db3 Ab3 | 4:3 F3 | 7:3 Bb3 | 10-:2 F3 | 12:1 Bb3 | 13:6 Ab3
+comp 3: 3-:1 Db3 | 4:4 Ab3 | 8-:1 F3 | 9:3 Ab3 | 12:3 F3
+comp 4: 0:3 Eb3 Ab3 | 3:3 C4 | 6-:1 Ab3 | 7:1 F3 | 8:5 Eb3 | 13-:3 C3
+comp 5: 0:3 C4 | 3-:1 C3 | 4:4 Ab3 | 8-:1 Eb3 | 9:3 Ab3 | 12:3 F3 | 15-:1 Eb3
+comp 6: 0:1 Db3 | 1:3 F3 | 4:3 Bb3 | 7:3 Ab3 | 10-:2 F3 | 12:1 Bb3 | 13:6 Ab3
+comp 7: 3-:1 Db3 | 4:4 Ab3 | 8-:1 F3 | 9:2 Ab3 | 11-:1 F3 | 12:3 C4
+comp 8: 0:3 Eb3 Ab3 | 3:3 C4 | 6-:1 Ab3 | 7:1 F3 | 8:5 Eb3 | 13-:6 C3
+lead 3: 8:2 C4 | 11:4 F4
+lead 4: 0-:6 F4
+lead 5: 8:2 C4 | 11:4 Ab4
+lead 6: 0-:6 Ab4
+lead 7: 4:5 Ab4 | 10:2 F4 | 12:3 Eb4
+lead 8: 0:6 F4
+bass 5: 0:14 F1
+bass 6: 0:9 Bb1 | 10:5 Ab1
+bass 7: 0:14 Db2
+bass 8: 0:9 F2 | 10:5 C2
+
+// the drums come in
+comp 9: 3-:1 C3 | 4:4 F3 Ab3 | 8-:1 Eb3 | 9:3 F3 | 12:2 Ab3 | 15-:1 C3
+comp 10: 0:1 Db3 | 1:3 F3 | 4:3 Ab3 | 7:3 Bb3 | 10-:2 F3 | 12:1 Ab3 | 13:6 F3
+comp 11: 3-:1 Db3 | 4:4 Ab3 | 8-:1 F3 | 9:3 C4 | 12:3 Ab3 | 15-:1 F3
+comp 12: 0:3 Eb3 Ab3 | 3:4 F3 | 7-:1 Eb3 | 8:5 Ab3 C4 | 13:2 F3 | 15-:1 Eb3
+comp 13: 0:3 C4 | 3-:1 C3 | 4:4 Eb3 Ab3 | 8-:1 F3 | 9:3 Ab3 | 12:1 Eb3 | 13:3 Ab3
+comp 14: 0:1 Db3 | 1:3 Ab3 | 4:3 F3 Bb3 | 7:3 Ab3 | 10-:2 F3 | 12:3 Bb3 | 15-:1 F3
+comp 15: 0:4 F3 C4 | 4:3 Ab3 | 7-:1 Db3 | 8:1 F3 | 9:3 Ab3 | 12:4 C4
+comp 16: 0:1 Eb3 | 1:3 Ab3 | 4:4 C4 | 8:3 Ab3 | 11-:1 F3 | 12:3 Eb3
+comp 17: 1:2 F3 | 3-:1 C3 | 4:4 Ab3 | 8-:1 Eb3 | 9:3 Ab3 | 12:3 F3 | 15-:1 Eb3
+comp 18: 0:3 F3 Bb3 | 3-:1 Db3 | 4:3 Ab3 | 7:3 Bb3 | 11-:1 F3 | 12:1 Bb3 | 13:6 Ab3
+comp 19: 3-:1 Db3 | 4:4 F3 C4 | 8-:1 F3 | 9:3 Ab3 | 12:3 C4 | 15-:1 F3
+comp 20: 0:3 Eb3 C4 | 4:3 Ab3 | 7-:1 F3 | 8:4 Eb3 | 13:2 Ab3 | 15-:1 Eb3
+lead 9: 8:2 C4 | 11:4 Ab4
+lead 10: 0-:4 Ab4 | 6:6 Bb4
+lead 11: 4:5 Ab4 | 10:2 F4 | 12:3 Eb4
+lead 12: 0:6 C4
+lead 13: 8:2 C4 | 11:4 C5
+lead 14: 0-:3 C5 | 4:5 Db5 | 10:2 C5 | 12:3 Bb4
+lead 15: 0:6 Ab4
+lead 17: 8:2 C4 | 11-:4 Bb4
+lead 18: 0:6 Bb4
+lead 19: 4:5 Ab4 | 10:2 F4 | 12:3 Eb4
+lead 20: 0:3 G4 | 4:6 Ab4
+bass 9: 0:14 F1
+bass 10: 0:9 Bb1 | 10:5 Ab1
+bass 11: 0:14 Db2
+bass 12: 0:9 F2 | 10:5 C2
+bass 13: 0:9 F1 | 10:5 Ab1
+bass 14: 0:14 Bb1
+bass 15: 0:9 Db2 | 10:5 Eb2
+bass 16: 0:9 F2 | 10:3 Eb2 | 14:2 C2
+bass 17: 0:14 F1
+bass 18: 0:9 Bb1 | 10:5 Ab1
+bass 19: 0:14 Db2
+bass 20: 0:9 F2 | 10:5 C2
+
+// the lead rests
+comp 21: 0:3 Ab3 | 3-:1 Eb3 | 4:3 F3 | 8:2 C4 | 11:5 F4
+comp 22: 0:4 Db3 F4 | 4-:1 F3 | 5-:2 Ab3 | 7:4 Db4 | 12:3 Bb3 | 15-:1 Ab3
+comp 23: 0:4 F3 C4 | 4-:3 Ab3 | 8-:1 Db3 | 9:3 F3 | 12:3 Ab3 | 15-:1 F3
+comp 24: 0:7 Eb3 Ab3 C4 | 9-:3 F3 | 12-:4 Eb3
+bass 21: 0:9 F1 | 10:5 Ab1
+bass 22: 0:9 Bb1 | 10:3 Bb1 | 14:2 Ab1
+bass 23: 0:9 Db2 | 10:5 Eb2
+bass 24: 0:12 F2
+
+// the lead comes back in
+comp 25-27 = 9
+comp 28: 0:3 Eb3 Ab3 | 3:3 C4 | 6-:1 Ab3 | 7:1 F3 | 8:5 Eb3 | 13-:6 C3
+comp 29: 1:2 F3 | 3-:1 C3 | 4:4 Ab3 | 8-:1 Eb3 | 9:3 Ab3 | 12:3 F3 | 15-:1 Eb3
+comp 30: 0:1 Db3 | 1:3 F3 | 4:3 Bb3 | 7:3 Ab3 | 10-:2 F3 | 12:1 Bb3 | 13:6 Ab3
+comp 31 = 15
+comp 32: 0:3 Eb3 Ab3 | 3:4 C4 | 8:5 Ab3 | 13-:6 F3
+lead 25: 8:2 Eb4 | 11:4 Ab4
+lead 26: 0-:4 Ab4 | 6:3 Bb4 | 10:3 Ab4
+lead 27: 0:6 F4
+lead 29: 8:2 C4 | 11:4 F4
+lead 30: 0-:6 F4
+lead 31: 4:5 Ab4 | 10:2 F4 | 12:3 Eb4
+lead 32: 0-:6 Eb4
+bass 25: 0:9 F1 | 10:5 C2
+bass 26: 0:14 Bb1
+bass 27: 0:9 Db2 | 10:5 Eb2
+bass 28: 0:9 F2 | 10:5 C2
+bass 29: 0:14 F1
+bass 30: 0:9 Bb1 | 10:5 Ab1
+bass 31: 0:14 Db2
+bass 32: 0:10 F2
+
+// B section
+kick 33: 0 10
+kick 34-36 = 33
+snare 33: 8-
+snare 34-35 = 33
+hat 36: 8 12
+comp 33: 0:5 C4 | 6-:2 C3 | 8:8 Ab3
+comp 34: 2:5 F3 | 8-:2 Db3 | 11:5 Ab3
+comp 35: 0:5 F3 C4 | 6-:2 Db3 | 8:8 Ab3
+comp 36: 2:5 F3 | 7:5 Ab3 | 12-:3 Bb3
+lead 33: 0:5 Ab4 | 6:9 F4
+lead 34: 0-:7 F4
+lead 35: 0:5 Ab4 | 6:9 Eb4
+lead 36: 0-:5 Eb4 | 6:9 Db4
+bass 33: 0:15 F1
+bass 34: 0:15 Bb1
+bass 35: 0:15 Db2
+bass 36: 0:14 Eb2
+
+// home
+kick 37-48 = 9
+snare 37-48 = 9
+hat 37-48 = 9
+comp 37: 0:3 Eb3 Ab3 | 3-:1 C3 | 4:4 F3 | 8-:1 Eb3 | 9:3 Ab3 | 12:3 F3 | 15-:1 Eb3
+comp 38 = 6
+comp 39: 3-:1 Db3 | 4:3 F3 | 8:2 Ab3 | 11:5 Eb4 | 13-:3 F3
+comp 40: 0:5 Ab3 Eb4 | 5-:1 F3 | 7:4 C4 | 12:3 Ab3 | 15-:1 Eb3
+comp 41: 0:3 Ab3 C4 | 3-:1 C3 | 4:4 Eb3 Ab3 | 8-:1 F3 | 9:3 Ab3 | 12:1 Eb3 | 13:3 Ab3
+comp 42 = 18
+comp 43: 3-:1 Db3 | 4:4 Ab3 | 8-:1 F3 | 9:2 Ab3 | 11-:1 F3 | 12:3 C4
+comp 44 = 28
+comp 45: 3-:1 Eb3 | 4:4 C4 | 8-:1 F3 | 9:3 Ab3 | 12:2 Eb3 | 15-:1 C3
+comp 46 = 10
+comp 47: 3-:1 Db3 | 4:4 Ab3 | 8-:1 F3 | 9:3 Ab3 | 12:3 F3
+comp 48: 0:3 Eb3 Ab3 | 3:5 C4 | 9-:6 Ab3
+lead 37: 0:4 C4 | 8:2 C4 | 11:4 Ab4
+lead 38: 0-:4 Ab4 | 6:6 F4
+lead 41: 8:2 C4 | 11-:4 Bb4
+lead 42: 0:4 Bb4 | 6:6 C5
+lead 43: 4:6 Ab4 | 11:4 Eb4
+lead 44: 0:6 F4
+lead 47: 8:2 C4 | 11:4 F4
+lead 48: 0-:6 F4
+bass 37: 0:14 F2
+bass 38: 0:9 Bb1 | 10:5 Ab1
+bass 39: 0:9 Db2 | 10:5 Eb2
+bass 40: 0:9 F2 | 10:5 C2
+bass 41: 0:14 F1
+bass 42: 0:9 Bb1 | 10:5 Ab1
+bass 43: 0:14 Db2
+bass 44: 0:9 F2 | 10:5 C2
+bass 45: 0:9 F1 | 10:5 Ab1
+bass 46: 0:9 Bb1 | 10:3 Bb1 | 14:2 Ab1
+bass 47: 0:14 Db2
+bass 48: 0:12 F1
+
+// outro
+comp 49: 0-:6 C4 | 8:2 C3 | 11:5 Ab3
+comp 50: 0-:5 Db3 Ab3 | 7:6 F3
+comp 51: 4-:4 F3 | 9:6 Ab3
+comp 52: 0-:14 F2 C3 Ab3
+lead 51: 0:5 C4 | 6:9 C4
+lead 52: 0--:12 C4

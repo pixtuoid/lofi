@@ -1,5 +1,6 @@
 //! The note and hit voices.
 
+mod archtop;
 mod clap;
 mod curve;
 mod nylon;
@@ -1115,6 +1116,7 @@ impl Instrument {
             Self::Guitar => guitar_note,
             Self::Piano => piano_note,
             Self::Nylon => nylon::note,
+            Self::Archtop => archtop::note,
         }
     }
 }
@@ -1337,6 +1339,7 @@ mod tests {
             (Instrument::Piano, DAMPER_S),
             (Instrument::EpVel, DAMPER_S),
             (Instrument::Nylon, nylon::NYLON.mute_s),
+            (Instrument::Archtop, archtop::ARCHTOP.mute_s),
         ] {
             let left = ms as f32 / samples_at(stop_s, SAMPLE_RATE) as f32;
             for midi in NOTES {
@@ -1352,11 +1355,12 @@ mod tests {
 
     /// The plucked strings, and the notes these tests sweep on each: the ones it
     /// is fitted to, or [`sweep`]'s.
-    fn plucked() -> [(Instrument, RangeInclusive<u8>); 3] {
+    fn plucked() -> [(Instrument, RangeInclusive<u8>); 4] {
         [
             (Instrument::Pluck, sweep()),
             (Instrument::Guitar, sweep()),
             (Instrument::Nylon, E2..=76),
+            (Instrument::Archtop, sweep()),
         ]
     }
 
@@ -2018,6 +2022,7 @@ mod tests {
             ("thump", KALIMBA_THUMP),
             ("mallet", VIBE_MALLET),
             ("nylon's finger", nylon::NYLON.finger),
+            ("archtop's finger", archtop::ARCHTOP.finger),
         ] {
             let half_s = set.len_s / 2.0;
             let got = burst_db(half_s, |i| {

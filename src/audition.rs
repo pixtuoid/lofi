@@ -212,38 +212,34 @@ pub fn held_levels(style: &Style) -> [f64; TIER_INTENSITIES.len()] {
 }
 
 /// How far each wet lane's plate return at unity reads under the lane on the
-/// fold, in LU, which the plate's sends are set from: the mean of the styles'
-/// medians, so no style's count of songs outweighs another's. A style's is
-/// over every song written for it. They are read in the empty room, where no
-/// kick dips a lane, and a song whose notes leave a lane silent reads nothing
-/// of it.
-pub fn returns_under() -> Vec<(Lane, f64)> {
+/// fold, in LU, in the median song of `style` that plays the lane in its second
+/// phrase: nothing for a lane none does.
+pub fn returns_under(style: &'static Style) -> Vec<(Lane, f64)> {
+    median_returns(&library(style))
+}
+
+/// [`returns_under`] of `runs`' first songs, read in the empty room, where no
+/// kick dips a lane.
+fn median_returns(runs: &[Run]) -> Vec<(Lane, f64)> {
     let controls = Controls::default().with_intensity(TIER_INTENSITIES[0]);
-    let median_of = |&style: &&'static Style| {
-        let songs = read_each(&library(style), |run| {
-            // over the song's second phrase, the first its own tails ring into
-            let song = Queue::from(run.clone()).next(controls);
-            let phrase = samples_at(song.score().phrase_secs(), SAMPLE_RATE);
-            wet_lanes(&song, 2 * phrase)
-                .into_iter()
-                .map(|WetLane { dry, returned, .. }| {
-                    mono_lufs(&dry[phrase..]) - mono_lufs(&returned[phrase..])
-                })
-                .collect::<Vec<f64>>()
-        });
-        move |lane: usize| {
-            let gaps = songs.iter().map(|gaps| gaps[lane]);
-            median(gaps.filter(|gap| gap.is_finite()).collect())
-        }
-    };
-    let styles: Vec<_> = Style::ALL.iter().map(median_of).collect();
-    let wet = Lane::ALL
-        .into_iter()
-        .filter(|&lane| plate_wet(lane).is_some());
-    wet.enumerate()
-        .map(|(i, lane)| {
-            let sum: f64 = styles.iter().map(|median_of| median_of(i)).sum();
-            (lane, sum / styles.len() as f64)
+    let songs = read_each(runs, |run| {
+        // over the song's second phrase, the first its own tails ring into
+        let song = Queue::from(run.clone()).next(controls);
+        let phrase = samples_at(song.score().phrase_secs(), SAMPLE_RATE);
+        let read = |wet: WetLane| {
+            let [dry, returned] = [&wet.dry, &wet.returned].map(|mono| mono_lufs(&mono[phrase..]));
+            // by the lane alone: a plate gone silent under one that plays is a
+            // reading, infinitely far off
+            dry.is_finite().then_some((wet.lane, dry - returned))
+        };
+        let lanes = wet_lanes(&song, 2 * phrase).into_iter();
+        lanes.filter_map(read).collect::<Vec<_>>()
+    });
+    (Lane::ALL.into_iter())
+        .filter_map(|lane| {
+            let gaps = (songs.iter().flatten()).filter(|&&(read, _)| read == lane);
+            let gaps: Vec<f64> = gaps.map(|&(_, gap)| gap).collect();
+            (!gaps.is_empty()).then(|| (lane, median(gaps)))
         })
         .collect()
 }
@@ -270,11 +266,10 @@ mod tests {
 
     use super::*;
     use crate::compose::HAT_JITTER_S;
-    use crate::compose::song::tests::{SONG, read};
+    use crate::compose::song::tests::{SONG, read, song as written};
     use crate::dsp::bandpass;
     use crate::stream::plate;
     use crate::stream::schedule::first;
-    use crate::synth::AUDIBLE_STEP_DB;
 
     /// A lane of a written song is silent until its first stroke's bar, and
     /// sounds in it.
@@ -442,43 +437,78 @@ mod tests {
     }
 
     /// The targets are the depth the judge took the plate to: a send edited
-    /// alone, or a lane's writing moved under it, leaves that depth.
+    /// alone, or a lane's writing moved under it, leaves that depth. Each style is
+    /// read alone, since a mean over them hides the one that left.
     #[test]
-    fn every_wet_lanes_return_reads_its_target_under_its_lane() {
-        let returns = returns_under();
+    fn every_styles_returns_read_their_targets_under_their_lanes() {
+        // the least change heard in how far a sound stands over its
+        // reverberation: "2-3 dB" at ratios of 0 and 10 dB, on wideband noise
+        // (Larsen et al., JASA 124(1), 2008,
+        // https://doi.org/10.1121/1.2936368). That it holds for lofi's lanes is
+        // opinion
+        const AUDIBLE_DB: f64 = 2.0;
+        let returns: Vec<_> = (Style::ALL.iter())
+            .map(|&style| (style, returns_under(style)))
+            .collect();
+        let was_read = |lane| (returns.iter().flat_map(|(_, of)| of)).any(|&(of, _)| of == lane);
         assert_eq!(
-            returns.iter().map(|&(lane, _)| lane).collect::<Vec<_>>(),
+            Vec::from_iter(Lane::ALL.into_iter().filter(|&lane| was_read(lane))),
             [Lane::Pad, Lane::Sparkle, Lane::Comp],
             "a wet lane is dry, or a dry one wet"
         );
-        for (lane, gap) in returns {
-            let (_, under) = plate_wet(lane).expect("a wet lane sends");
-            // the gain a song's lane goes in at, not `wet`'s dB behind it
-            let send = 20.0 * plate::send(lane).expect("a wet lane sends").log10();
-            let read = gap - send;
-            assert!(
-                (read - under).abs() < AUDIBLE_STEP_DB,
-                "the {}'s return reads {read:.2} LU under it, for {under}: \
-                 `lofi_measure --pins` prints the send that puts it there",
-                lane.name()
-            );
+        for (style, returns) in returns {
+            for (lane, gap) in returns {
+                let (_, under) = plate_wet(lane).expect("a wet lane sends");
+                // the gain a song's lane goes in at, not `wet`'s dB behind it
+                let send = 20.0 * plate::send(lane).expect("a wet lane sends").log10();
+                let read = gap - send;
+                assert!(
+                    (read - under).abs() < AUDIBLE_DB,
+                    "{style:?}: the {}'s return reads {read:.2} LU under it, for {under}: \
+                     `lofi_measure --pins` prints the send to set, which every style shares",
+                    lane.name()
+                );
+            }
         }
+    }
+
+    #[test]
+    fn a_lanes_return_is_read_from_the_songs_that_play_it() {
+        let padless = [
+            ("F#m C#3 F#3 A3 | 8 Dmaj7 C#4 D3 F#3 A3", "F#m | 8 Dmaj7"),
+            ("0 E E3 G#3 B3\n", "0 E\n"),
+        ];
+        let [full, padless] =
+            [&[][..], &padless].map(|changes| Run::Written(Arc::new(written(changes)), 0));
+        let pad = |runs: &[Run]| {
+            let mut returns = median_returns(runs).into_iter();
+            returns.find(|&(lane, _)| lane == Lane::Pad)
+        };
+        assert_eq!(pad(std::slice::from_ref(&padless)), None);
+        let alone = pad(std::slice::from_ref(&full));
+        assert!(alone.is_some(), "the pad reads nothing");
+        assert_eq!(pad(&[padless, full]), alone);
     }
 
     /// A part turned up or down turns its style's rooms with it, which the judge
     /// can't hear: its takes are all turned to one loudness.
     #[test]
     fn every_style_plays_every_room_near_one_loudness() {
-        // few, since each is played whole, and spread over the library, whose
-        // median their mean stands for
-        const SONGS: usize = 4;
+        // few, since each is played whole, and spread by lead over the library,
+        // whose median their mean stands for: one lead's songs can play a room
+        // softer than the rest, as most of sleep's on the archtop do the empty one
+        const SONGS: usize = 8;
         // opinion: under what #300's change of a pad moved a room by, which nothing
         // noticed, and over what so few songs' mean strays from their library's
-        // median, so a style at its level passes (the PR that added this holds
+        // median, so a style at its level passes (the PR that set `SONGS` holds
         // both readings)
         const MOST_OFF_LU: f64 = 1.0;
         for &style in Style::ALL {
-            let runs = library(style);
+            let mut runs = library(style);
+            runs.sort_by_cached_key(|run| {
+                let song = first(run.clone(), Controls::default());
+                song.score().lead_instrument_name()
+            });
             for intensity in TIER_INTENSITIES {
                 let room = Controls::default().with_intensity(intensity);
                 let songs: [Run; SONGS] =
