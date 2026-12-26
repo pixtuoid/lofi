@@ -1728,8 +1728,12 @@ mod tests {
                 samples_at(2.0, SAMPLE_RATE),
                 "{instrument:?}: wrong note length"
             );
+            assert!(
+                buf.iter().all(|v| v.is_finite()),
+                "{instrument:?}: non-finite"
+            );
             // a written song may ask any instrument for any note
-            for midi in [0, 72, 127] {
+            for midi in [0, 127] {
                 assert!(
                     voice(midi, 0.5, 0.5, SAMPLE_RATE)
                         .iter()
@@ -1894,7 +1898,7 @@ mod tests {
     /// A written song may ask any instrument for any note, and a wind's lasts as
     /// long as its breath.
     #[test]
-    fn the_lowest_note_dies_away_on_every_struck_instrument() {
+    fn the_lowest_note_dies_away_on_every_instrument_not_blown() {
         const HELD_S: f32 = 4.0;
         for on in every_instrument().into_iter().filter(|on| !on.blown()) {
             let note = on.voice()(0, HELD_S, 0.8, SAMPLE_RATE);

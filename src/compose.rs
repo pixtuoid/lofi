@@ -97,7 +97,7 @@ pub(crate) enum Instrument {
         not(test),
         expect(
             dead_code,
-            reason = "no style names it: the first that does takes this out"
+            reason = "no style names it: the first that does takes this out, and its entry in the tests' `every_instrument`"
         )
     )]
     Saxophone,

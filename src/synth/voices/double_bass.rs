@@ -4,9 +4,9 @@ use super::plucked::Plucked;
 use super::{Aftersound, Strike};
 
 /// Its body, its falls, its rise and its front are fitted to the notes, F3 the
-/// highest, of the relaxing jazz references' bass stems, and its level has
-/// written basslines sound as loud on it as on the electric bass (the PR that
-/// added it holds both measures). The rest is opinion.
+/// highest, of a jazz playlist's bass stems (LOFI-BIBLE's Bass names it), and
+/// its level has written basslines sound as loud on it as on the electric bass
+/// (the PR that added it holds both measures). The rest is opinion.
 pub(super) const DOUBLE_BASS: Plucked = Plucked {
     pluck_at: None,
     body: &[

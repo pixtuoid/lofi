@@ -23,8 +23,7 @@ const TONE: Curve = &[
     (3800.0, -18.9),
     (5400.0, -27.6),
 ];
-/// The velocity [`TONE`] is fitted at: about the middle of what a part plays
-/// (opinion).
+/// The velocity [`TONE`] is fitted at (opinion).
 const FIT_VEL: f32 = 0.7;
 /// The highest partial a note sounds over its fundamental (opinion).
 const TOP_HZ: f32 = 6000.0;
@@ -61,7 +60,8 @@ const TONGUE: f32 = 2.5;
 const TONGUE_DECAY: f32 = 28.0;
 
 /// Its level, set as [`PLUCK_LEVEL`](super::PLUCK_LEVEL) is, over jazz's and bossa
-/// nova's songs. A lead's lane brighter than theirs lets more of it through.
+/// nova's songs (the PR that added it holds the measure). A lead's lane brighter
+/// than theirs lets more of it through.
 const LEVEL: f32 = 0.62;
 
 /// A tenor saxophone note: its partials over one phase that the scoop and the
