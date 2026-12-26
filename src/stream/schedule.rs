@@ -24,7 +24,7 @@ use crate::compose::{
 use crate::dsp::{NoiseStream, SAMPLE_RATE, splitmix_draw};
 use crate::songs::{SONGS, SongFile, written_in};
 use crate::style::Style;
-use crate::synth::{Part, WowFlutter, bar_onset, crackle_pop, part, samples_at};
+use crate::synth::{Dipped, Part, WowFlutter, bar_onset, crackle_pop, part, samples_at};
 
 /// How long, in beats, the level of a lane that plays on takes to reach the one
 /// a latch asks for. Opinion.
@@ -212,15 +212,15 @@ pub(crate) struct WetLane {
 }
 
 /// Each lane `pick` sends the plate, over the song's first `frames` frames, and
-/// its return: the song's own plate, dipping under its kicks as it does playing,
-/// with the lane alone sending. The plate is linear, so the returns at their
-/// sends sum to the song's. A return's side cancels on the fold the tools read.
+/// its return, on a plate of its own that no kick dips: the tools read it in the
+/// empty room, where none sounds. The plate is linear, so there the returns at
+/// their sends sum to the song's. A return's side cancels on the fold they read.
 pub(crate) fn wet_lanes(pick: &Pick, frames: usize) -> Vec<WetLane> {
     let mut song = Song::new(pick, SAMPLE_RATE);
-    let mut lanes: Vec<(PlateReturn, WetLane)> = (Lane::ALL.into_iter())
+    let mut lanes: Vec<(Plate, WetLane)> = (Lane::ALL.into_iter())
         .filter(|&lane| plate::send(lane).is_some())
         .map(|lane| {
-            let alone = Song::new(pick, SAMPLE_RATE).plate_return;
+            let alone = Plate::new(SAMPLE_RATE);
             let wet_lane = WetLane {
                 lane,
                 dry: Vec::with_capacity(frames),
@@ -232,7 +232,7 @@ pub(crate) fn wet_lanes(pick: &Pick, frames: usize) -> Vec<WetLane> {
     let (mut buses, mut scratch) = (Buses::new(), Scratch::new());
     let mut wet = [Vec::new(), Vec::new()];
     while song.played < frames {
-        let (from, n) = (song.played, BLOCK.min(frames - song.played));
+        let n = BLOCK.min(frames - song.played);
         buses.reset(n);
         song.play(&mut buses, &mut scratch, n);
         for (
@@ -245,7 +245,7 @@ pub(crate) fn wet_lanes(pick: &Pick, frames: usize) -> Vec<WetLane> {
         ) in &mut lanes
         {
             let sum = &buses.sums[*lane as usize];
-            alone.process(sum, from, song.present[Lane::Drums as usize], &mut wet);
+            alone.process(sum, &mut wet);
             dry.extend(sum.iter().map(|&x| x as f32));
             let [left, right] = &wet;
             returned.extend(left.iter().zip(right).map(|(l, r)| l.midpoint(*r) as f32));
@@ -320,6 +320,8 @@ pub(crate) struct Scratch {
     work: Vec<f64>,
     /// How far behind the song its tape's head reads on each frame.
     lags: Vec<f64>,
+    /// The gain on each frame of each lane a kick moves.
+    dips: Dipped<Vec<f64>>,
     /// The music lanes' edge gain on each frame where an edge ramps.
     edged: Vec<f64>,
     /// The plate's send and its stereo return.
@@ -344,6 +346,10 @@ impl Scratch {
             gains: block(),
             work: block(),
             lags: block(),
+            dips: Dipped {
+                melodic: block(),
+                bass: block(),
+            },
             edged: block(),
             send: block(),
             wet: [block(), block()],
@@ -571,7 +577,9 @@ struct Song {
     /// under, and how long rain takes to arrive, in frames.
     automation: Automation,
     rain_ramp: usize,
-    plate_return: PlateReturn,
+    duck: Duck,
+    /// The song's plate, which rings out with its tails.
+    plate: Plate,
     /// The song's widener, which rings out with its tails.
     widener: Widener,
     /// The song's side's shifter, which rings out with its tails.
@@ -586,26 +594,24 @@ fn edge_at(edges: &[Ramp; 2], n: usize) -> f64 {
     edges[0].at(n) * edges[1].at(n)
 }
 
-/// A song's plate, which rings out with its tails, and its return's
-/// sidechain, as its lanes'.
-struct PlateReturn {
-    plate: Plate,
-    duck: Duck,
+/// `plate`'s return to `sent` into `wet`, dipping as the lanes it hears do, or
+/// its tail fills their dip back in.
+fn return_dipped(
+    plate: &mut Plate,
+    sent: &[f64],
+    dips: &Dipped<Vec<f64>>,
+    wet: &mut [Vec<f64>; 2],
+) {
+    plate.process(sent, wet);
+    for channel in wet {
+        scale(channel, &dips.melodic);
+    }
 }
 
-impl PlateReturn {
-    /// The return to `sent`, the song's frames from `from` on, into `wet`,
-    /// dipping under each kick it reaches, sounded where `drums_present`.
-    fn process(&mut self, sent: &[f64], from: usize, drums_present: bool, wet: &mut [Vec<f64>; 2]) {
-        self.plate.process(sent, wet);
-        let end = from + sent.len();
-        // the return dips with its lanes, or its tail fills the dip back in
-        self.duck.reach(end, drums_present);
-        for (i, n) in (from..end).enumerate() {
-            let gain = self.duck.gain(n);
-            wet[0][i] *= gain;
-            wet[1][i] *= gain;
-        }
+/// Multiplies each frame of `buf` by the gain at its index.
+fn scale(buf: &mut [f64], gains: &[f64]) {
+    for (x, gain) in buf.iter_mut().zip(gains) {
+        *x *= gain;
     }
 }
 
@@ -665,9 +671,8 @@ impl Song {
         let cues = Lane::ALL.map(|lane| Cues::new(&score, &form, lane, &window, noise.fork(), sr));
         // forked after every lane's, so it moves none of their draws
         let crackle = Crackle::new(noise.fork(), sr);
-        let kicks: Vec<usize> = (kicks(&score.drums).into_iter())
-            .map(|at| samples_at(at, sr))
-            .collect();
+        let kicks = (kicks(&score.drums).into_iter()).map(|at| samples_at(at, sr));
+        let duck = Duck::new(kicks, score.style.sound.duck_db, sr);
         let level_ramp = samples_at(LEVEL_RAMP_BEATS * score.beat_s(), sr);
         // the tape's wow draws after the cues and the crackle, so it moves none
         // of their draws
@@ -676,7 +681,7 @@ impl Song {
             sweep(&form, &window, score.beat_s(), sr),
             WowFlutter::new(&mut noise),
         );
-        let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, &kicks, sr));
+        let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, sr));
         let gains = (Lane::ALL)
             .map(|lane| f64::from(lane_gain(&score.style.sound, lane, controls.intensity)));
         Self {
@@ -687,10 +692,8 @@ impl Song {
             rain_ramp: samples_at(RAIN_RAMP_BARS * score.bar_s(), sr),
             widener: Widener::new(score.style.sound.melodic_side_db, sr),
             shifter: Shifter::new(sr),
-            plate_return: PlateReturn {
-                plate: Plate::new(sr),
-                duck: Duck::new(&kicks, score.style.sound.duck_db.melodic, sr),
-            },
+            duck,
+            plate: Plate::new(sr),
             score,
             window,
             sr,
@@ -812,9 +815,9 @@ impl Song {
     }
 
     /// Strikes each note whose onset falls in the next `n` frames, then adds
-    /// those frames of each lane, through its chain and at its gain, into
-    /// `sums`, its plate's mid into `plates` and its side, the widened lanes'
-    /// and the plate's, turned, into `side`, working in `scratch`.
+    /// those frames of each lane, through its chain, dipped under the kicks and
+    /// at its gain, into `sums`, its plate's mid into `plates` and its side, the
+    /// widened lanes' and the plate's, turned, into `side`, working in `scratch`.
     fn play(&mut self, buses: &mut Buses, scratch: &mut Scratch, n: usize) {
         let Buses { sums, plates, side } = buses;
         let Scratch {
@@ -822,6 +825,7 @@ impl Song {
             gains,
             work,
             lags,
+            dips,
             edged,
             send: sent,
             wet,
@@ -838,6 +842,7 @@ impl Song {
         let unity = |_: usize| 1.0;
         let edge = self.edge_over(self.played, n, edged);
         self.automation.lags(self.played, n, self.sr, lags);
+        (self.duck).over(self.played, n, self.present[Lane::Drums as usize], dips);
         for (i, lane) in Lane::ALL.into_iter().enumerate() {
             let parts = Chair::ALL.map(|chair| part(&self.score, lane, chair));
             let voice: &dyn Fn(usize) -> f32 = match parts[Chair::First as usize] {
@@ -866,21 +871,14 @@ impl Song {
             }
             buf.resize(n, 0.0);
             ring.take(buf);
-            let drums_present = self.present[Lane::Drums as usize];
-            (self.chains[i]).process(
-                buf,
-                self.played,
-                &self.automation,
-                lags,
-                drums_present,
-                work,
-            );
+            (self.chains[i]).process(buf, self.played, &self.automation, lags, work);
+            if let Some(dips) = dips.of(lane) {
+                scale(buf, dips);
+            }
             // the lane at its gain, once: what both its sum and its send hear
             gains.resize(n, 0.0);
             self.gain_over(i, self.played, (edge, edged), gains);
-            for (x, gain) in buf.iter_mut().zip(gains.iter()) {
-                *x *= gain;
-            }
+            scale(buf, gains);
             for (s, x) in sums[i].iter_mut().zip(buf.iter()) {
                 *s += x;
             }
@@ -894,8 +892,7 @@ impl Song {
         // the side dips with its lanes: its widener rings far shorter than
         // the duck's release, so unlike the plate's tail it fills no dip in
         self.widener.process(spread, unturned);
-        self.plate_return
-            .process(sent, self.played, self.present[Lane::Drums as usize], wet);
+        return_dipped(&mut self.plate, sent, dips, wet);
         let [left, right] = &*wet;
         let mid_and_side = plates.iter_mut().zip(unturned.iter_mut());
         for ((mid, s), (l, r)) in mid_and_side.zip(left.iter().zip(right)) {
@@ -916,7 +913,7 @@ impl Song {
         self.played >= self.window.len
             && self.rings.iter().all(|ring| ring.0.is_empty())
             && self.chains.iter().all(Chain::at_rest)
-            && self.plate_return.plate.at_rest()
+            && self.plate.at_rest()
             && self.widener.at_rest()
             && self.shifter.at_rest()
     }
@@ -1822,9 +1819,13 @@ mod tests {
             send.extend((0..run.side().len()).map(|k| sent(run.sums(), k)));
             side.extend_from_slice(run.side());
         }
-        let (mut want, mut wet) = (vec![0.0; phrase], [Vec::new(), Vec::new()]);
+        let mut want = vec![0.0; phrase];
         parts.widener.process(&spread, &mut want);
-        parts.plate_return.process(&send, 0, true, &mut wet);
+        let Scratch {
+            mut dips, mut wet, ..
+        } = Scratch::new();
+        parts.duck.over(0, phrase, true, &mut dips);
+        return_dipped(&mut parts.plate, &send, &dips, &mut wet);
         let mut plate_peak = 0.0f64;
         for (s, (l, r)) in want.iter_mut().zip(wet[0].iter().zip(&wet[1])) {
             let plate = (l - r) / 2.0;
@@ -2136,23 +2137,65 @@ mod tests {
         Song::of(score, form, 0, Controls::default(), SAMPLE_RATE)
     }
 
+    /// The frames each kick of `song`'s first phrase has its lanes lowest on.
+    fn bottoms(song: &Song) -> Vec<usize> {
+        let phrase_s = song.score.phrase_secs();
+        let kicks = song.score.kicks().take_while(|&at| at < phrase_s);
+        kicks
+            .map(|at| samples_at(at, SAMPLE_RATE) + samples_at(SIDECHAIN_ATTACK_S, SAMPLE_RATE))
+            .collect()
+    }
+
+    /// The level of each lane but the drums, which make the dip, at a kick's
+    /// bottom is its level with no beat, down by what its style's record says.
+    #[test]
+    fn a_lane_dips_as_far_as_its_record_says() {
+        let bottoms = bottoms(&uneven_song());
+        let to = bottoms.last().expect("a kick") + 1;
+        let mut unbeaten = UNITY;
+        unbeaten[index(Lane::Drums)] = 0.0;
+        let [ducked, free] =
+            [UNITY, unbeaten].map(|levels| play_to(&mut uneven_song().at_levels(levels), to));
+        let depths = UNEVEN_LANES.sound.duck_db;
+        for (lane, db) in [
+            (Lane::Pad, depths.melodic),
+            (Lane::Sparkle, depths.melodic),
+            (Lane::Comp, depths.melodic),
+            (Lane::Bass, depths.bass),
+            (Lane::Texture, 0.0),
+        ] {
+            let floor = gain_of_db(f64::from(-db));
+            let (ducked, free) = (&ducked[index(lane)], &free[index(lane)]);
+            let sounding = || bottoms.iter().filter(|&&n| free[n] != 0.0);
+            assert!(sounding().next().is_some(), "{lane:?} is silent at each");
+            for &n in sounding() {
+                assert_eq!(ducked[n], free[n] * floor, "{lane:?} at frame {n}");
+            }
+        }
+    }
+
     /// The plate's return dips as far as every lane it hears, or a lane's tail
     /// would fill its dip back in.
     #[test]
     fn the_plates_return_dips_as_far_as_its_lanes() {
-        let mut song = uneven_song();
-        let kick = song.score.kicks().next().expect("a kick");
-        let bottom = [kick, SIDECHAIN_ATTACK_S]
-            .map(|s| samples_at(s, SAMPLE_RATE))
-            .iter()
-            .sum();
-        let duck = &mut song.plate_return.duck;
-        duck.reach(bottom, true);
-        let returned = duck.gain(bottom);
+        let mut song = uneven_song().at_levels(UNITY);
+        let to = bottoms(&song).last().expect("a kick") + 1;
+        let (mut buses, mut buf) = (Buses::new(), Scratch::new());
+        let (mut plate, mut free) = (Plate::new(SAMPLE_RATE), [Vec::new(), Vec::new()]);
+        while song.played < to {
+            let n = BLOCK.min(to - song.played);
+            buses.reset(n);
+            song.play(&mut buses, &mut buf, n);
+            plate.process(&buf.send, &mut free);
+        }
+        let [ducked, free] =
+            [buf.wet, free].map(|wet| wet.map(|channel| channel[channel.len() - 1]));
+        assert!(free.iter().all(|&x| x != 0.0), "the plate is silent there");
         for lane in Lane::ALL {
             if plate::send(lane).is_some() {
-                let depth = UNEVEN_LANES.sound.duck_db.of(lane).expect("a dip");
-                assert_eq!(returned, gain_of_db(f64::from(-depth)), "{lane:?}");
+                let db = UNEVEN_LANES.sound.duck_db.of(lane).expect("a dip");
+                let floor = gain_of_db(f64::from(-db));
+                assert_eq!(ducked, free.map(|x| x * floor), "{lane:?}");
             }
         }
     }
@@ -2457,8 +2500,8 @@ mod tests {
         let wow_flutter = WowFlutter::new(&mut NoiseStream::new(0));
         let automation = Automation::new(0.0, None, wow_flutter);
         let score = test_score(style);
-        let mut chain = Chain::new(&score, Lane::Texture, &[], sr);
-        chain.process(&mut pops, 0, &automation, &[], false, &mut Vec::new());
+        let mut chain = Chain::new(&score, Lane::Texture, sr);
+        chain.process(&mut pops, 0, &automation, &[], &mut Vec::new());
         (gaps, pops.iter().map(|&v| v as f32).collect())
     }
 

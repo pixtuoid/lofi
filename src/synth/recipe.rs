@@ -26,7 +26,7 @@ pub(crate) struct Sound {
     /// The lanes its songs' filter moves.
     pub(crate) filtered: &'static [Lane],
     /// How far its lanes dip under each kick.
-    pub(crate) duck_db: Ducks,
+    pub(crate) duck_db: Dipped<f32>,
     /// The level of its pad's, lead's and comp's side, in dB re their mid.
     pub(crate) melodic_side_db: f64,
     /// The peak of the median pop of the texture's crackle, in dB re full scale
@@ -50,22 +50,22 @@ impl Sound {
     }
 }
 
-/// How deep the lanes a kick moves dip under it, in dB: the pad, the lead and the
-/// comp together, since the split a playlist's dips are read on holds them in one
-/// stem, and the bass.
+/// A `T` for each group of lanes a kick dips: the pad, the lead and the comp,
+/// since the split a playlist's dips are read on holds them in one stem, and the
+/// bass.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Ducks {
-    pub(crate) melodic: f32,
-    pub(crate) bass: f32,
+pub(crate) struct Dipped<T> {
+    pub(crate) melodic: T,
+    pub(crate) bass: T,
 }
 
-impl Ducks {
+impl<T> Dipped<T> {
     /// `lane`'s, if a kick moves it: none moves its own lane, nor the crackle,
     /// which is the record's own noise.
-    pub(crate) fn of(self, lane: Lane) -> Option<f32> {
+    pub(crate) fn of(&self, lane: Lane) -> Option<&T> {
         match lane {
-            Lane::Pad | Lane::Sparkle | Lane::Comp => Some(self.melodic),
-            Lane::Bass => Some(self.bass),
+            Lane::Pad | Lane::Sparkle | Lane::Comp => Some(&self.melodic),
+            Lane::Bass => Some(&self.bass),
             Lane::Drums | Lane::Texture => None,
         }
     }
