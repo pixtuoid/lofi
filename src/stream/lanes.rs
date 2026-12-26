@@ -708,7 +708,7 @@ mod tests {
         }
     }
 
-    /// Taken before the tape instead, `out` moves no lane by as much as
+    /// Taken before the tape instead, `out` moves most lanes by less than
     /// `a_voice_sounds_its_note_at_its_level` lets it.
     #[test]
     fn a_tapes_out_gain_moves_its_level_alone() {

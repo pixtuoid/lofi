@@ -628,8 +628,9 @@ mod tests {
         }
     }
 
-    /// Seeds 0..64's forms, every row and edge: a change to the grammar, its
-    /// weights or its draw order moves this, and with it what every draft deals.
+    /// Seeds 0..64's forms, every row and edge: a change to the grammar or its
+    /// draw order moves this, and with it what every draft deals. A weight can
+    /// be a few tracks off and move none of them.
     #[test]
     fn every_seed_arranges_the_form_it_did() {
         let mut words = Vec::new();

@@ -15,7 +15,6 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
 
@@ -27,7 +26,6 @@ updates:
     groups:
       members:
         patterns: ["*"]
-    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
 

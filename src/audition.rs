@@ -389,9 +389,9 @@ mod tests {
         // median (opinion)
         const LIFTED_LU: f64 = 3.0;
         // the most blocks that may be lifted, as a share: between what the songs
-        // read and what they do with the comp or the lead 3 dB up or the pad 4
-        // down (the PR that gave sleep its songs holds the readings)
-        const MOST: f64 = 0.002;
+        // read and what they do with the pad 4 dB down, which brings back the note
+        // the owner heard, or the comp 3 up (the PR that set it holds the readings)
+        const MOST: f64 = 0.001;
         // with the bass's fundamentals in, the comp turned back up would pass
         let level = |x: &[f32]| momentary_lufs(&bandpass(x, 100.0, 20_000.0));
         let busy = Controls::default().with_intensity(TIER_INTENSITIES[2]);

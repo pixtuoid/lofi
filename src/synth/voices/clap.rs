@@ -10,7 +10,7 @@ use crate::synth::samples_at;
 
 /// The palms' band, -3 dB at its ends: a TR-909's, 1140 Hz at a Q of 1.95 by
 /// one reading of its circuit
-/// (<https://www.kvraudio.com/forum/viewtopic.php?p=8606994>).
+/// (<https://www.kvraudio.com/forum/viewtopic.php?p=6510980>).
 const PALM_BAND: (f32, f32) = (885.0, 1470.0);
 /// How many hands land, and how far apart: four, 11 ms, by the same post; the
 /// Synclap's circuit spaces its four 10 to 30 ms apart
@@ -33,7 +33,7 @@ const ROOM_LEVEL: f32 = 0.55;
 const ROOM_FALL: f32 = 26.0;
 /// The skin's crack over the palms, noise of its own that only the hands carry:
 /// by one account of the TR-808's clap, a second, "brilliant" noise beside its
-/// band-passed one (<https://www.kvraudio.com/forum/viewtopic.php?p=4765735>).
+/// band-passed one (<https://www.kvraudio.com/forum/viewtopic.php?p=4769581>).
 /// Its band and level are opinion.
 const CRACK_BAND: (f32, f32) = (1800.0, 5200.0);
 const CRACK_LEVEL: f32 = 0.35;

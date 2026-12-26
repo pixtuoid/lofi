@@ -288,10 +288,10 @@ const SNARE: Drum = Drum {
 
 /// A closed hat: noise whose band, skirts and fall are fitted to six of the
 /// hiphop playlist's tracks' hats as Logic Pro's split reads them (the PR that
-/// set them holds the fit). Its level and the open hat's give each the share of
-/// the kit's power the playlist's hold there, as the PR that set them measures.
-/// Its attack is fitted to the recorded kit's hats' first millisecond, as the
-/// commit that set it measures.
+/// set them holds the fit). Its level and the open hat's, scaled as one, give
+/// the two together about the share of the kit's power the playlist's hats hold
+/// there, as the PR that set the levels measures. Its attack is fitted to the
+/// recorded kit's hats' first millisecond, as the commit that set it measures.
 const HAT: Drum = Drum {
     len_s: 0.15,
     attack_s: 0.0005,
@@ -455,7 +455,7 @@ const TUNING_MIN_FRAC: f32 = 0.1;
 const GUITAR_CAB_HZ: f32 = 550.0;
 const GUITAR_CAB_ORDER: usize = 2;
 /// The guitar's level: its part, as first written, sounded as loud as the
-/// keys' over a style's songs (the PR that added the guitar).
+/// keys' over a style's songs (the PR that wrote that part).
 const GUITAR_LEVEL: f32 = 2.25;
 /// The pick's [`note_noise`] seed, the guitar's own.
 const GUITAR_PICK_SEED: u64 = 0x4755_4954;
@@ -1765,7 +1765,7 @@ mod tests {
     /// A chord's notes each sound as loud whatever others it holds
     /// ([`Gains`](super::super::recipe::Gains)), so a triad plays under a
     /// chord with its 7th: evened, it read farther from hiphop's playlist
-    /// (#83).
+    /// (#238).
     #[test]
     fn a_triad_sounds_under_a_chord_with_its_7th() {
         let notes = [48, 52, 55, 59];
