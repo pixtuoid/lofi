@@ -494,7 +494,8 @@ impl Schedule {
     fn start(&mut self, song: Song) {
         let mut ended = self.song.replace(song);
         if let Some(ended) = &mut ended {
-            ended.freeze();
+            // its tails latch nothing, and rain's ramp can outlast its last bar
+            ended.automation.freeze(ended.played);
         }
         self.fading.extend(ended);
     }
@@ -503,8 +504,7 @@ impl Schedule {
     /// comes first: as far as one step may play.
     fn until_latch(&self) -> usize {
         self.song.as_ref().map_or(0, |song| {
-            let next = song.next_latch().unwrap_or(song.window.len);
-            next.min(song.window.len) - song.played
+            song.next_latch().unwrap_or(song.window.len) - song.played
         })
     }
 
@@ -753,16 +753,6 @@ impl Song {
         self.latched += 1;
     }
 
-    /// Holds every ramp where it is, at the song's end: a fading song's tails
-    /// latch nothing, and rain's ramp can outlast the last bar.
-    fn freeze(&mut self) {
-        let at = self.played;
-        for level in &mut self.levels {
-            level.hold(at);
-        }
-        self.automation.freeze(at);
-    }
-
     /// The music lanes' edge gain over the `n` frames from `from`: held, or
     /// each frame's in `edged`, computed once for every music lane.
     fn edge_over(&self, from: usize, n: usize, edged: &mut Vec<f64>) -> Option<f64> {
@@ -906,12 +896,11 @@ impl Song {
         self.played = end;
     }
 
-    /// Whether the song has played out: past its last bar, every tail taken
+    /// Whether the song, past its last bar, has played out: every tail taken
     /// and every chain, its plate, its widener and its shifter at rest, so
     /// all it can add is silence.
     fn at_rest(&self) -> bool {
-        self.played >= self.window.len
-            && self.rings.iter().all(|ring| ring.0.is_empty())
+        self.rings.iter().all(|ring| ring.0.is_empty())
             && self.chains.iter().all(Chain::at_rest)
             && self.plate.at_rest()
             && self.widener.at_rest()
