@@ -92,17 +92,7 @@ enters  notes  starts  again  sits  peaks  comp on  comp odd  comp after
 
 ```text
 enters  notes  starts  again  sits  peaks  comp on  comp odd  comp after
-1       4-5    ssL     no     low   late   0.27     0.50      0.25
 1       6-8    ssL     yes    low   mid    0.20     0.55      0.29
-1       9+     sss     yes    high  early  0.40     0.22      0.07
-1+      3      sL      yes    mid   mid    0.40     0.30      0.15
-1+      4-5    L       no     high  early  0.38     0.23      0.11
 1+      6-8    sss     yes    low   late   0.26     0.45      0.20
-2       3      L       no     mid   early  0.37     0.24      0.11
 2       4-5    sL      no     high  early  0.42     0.11      0.06
-2       9+     sss     no     low   mid    0.53     0.27      0.13
-3       3      sL      yes    low   early  0.45     0.43      0.21
-3       6-8    L       no     high  late   0.37     0.38      0.22
-4       3      ssL     no     mid   late   0.34     0.38      0.13
-4       9+     ssL     yes    mid   mid    0.58     0.23      0.13
 ```

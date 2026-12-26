@@ -77,7 +77,7 @@ That saves every hip-hop song. If your instrument is for the sleepy style, put `
    ```
 
    If it says that yours is apart from the others, change how loud your function plays. The one you copied ends by multiplying every number by `KALIMBA_LEVEL`: give your instrument a constant of its own there, and change it until the test passes. Then save the songs again with step 4's first command, and listen to one whose `lead` is your instrument. If the tune still sounds too loud or too soft beside the rest of the song, tell us.
-6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do. One is `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. The other is `the_judge_batch_gives_every_instrument_its_floor`, because few songs play yours yet.
+6. **[Run the tests](#send-it-to-us).** Two will usually fail, and each one's message says what to do. One is `a_voice_sounds_its_note_at_its_level`, because it keeps how loud each instrument is and doesn't have yours yet. The other is `the_judge_batch_gives_every_instrument_its_floor`, because few songs play yours yet. A third fails only on GitHub, the benchmark's, because none of the songs it times plays yours: add one that does near its start to your style's list, `SONGS` in `bench/benches/render.rs`.
 
 ### If it plays the chords
 

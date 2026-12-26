@@ -17,13 +17,13 @@ use crate::dsp::NoiseStream;
 #[derive(Clone, Copy)]
 pub(crate) struct DrumStyle {
     pub(crate) kick_swing: PartSwing,
-    /// The snare's swing and the clap's.
+    /// The snare's swing, the clap's and the cross-stick's.
     pub(crate) snare_swing: PartSwing,
     /// The gain of a kick on the downbeat, and of any other: the accent is
     /// opinion, where a track's kicks all keep one level.
     pub(crate) downbeat_gain: f32,
     pub(crate) kick_gain: f32,
-    /// The snare's gain and the clap's, which the hats'
+    /// The snare's gain, the clap's and the cross-stick's, which the hats'
     /// ([`Touch::hats_over_snare`]) and the shaker's follow.
     pub(crate) snare_gain: f32,
     /// The hats' gain over the snare's, one for the beats' and one for the
@@ -173,7 +173,7 @@ impl DrumStyle {
         let gain = match kind {
             DrumKind::Kick if step == 0 => self.downbeat_gain,
             DrumKind::Kick => self.kick_gain,
-            DrumKind::Snare | DrumKind::Clap => self.snare_gain,
+            DrumKind::Snare | DrumKind::Clap | DrumKind::CrossStick => self.snare_gain,
             DrumKind::Shaker => self.snare_gain * self.shaker_over_snare[step % STEPS_PER_BEAT],
             DrumKind::Hat | DrumKind::OpenHat => {
                 let [on_beat, off_eighth] =
@@ -210,8 +210,8 @@ impl DrumStyle {
                 let swing = self.kick_swing.within(touch.swing);
                 (swing, touch.kick_lag, loose.kick_s)
             }
-            // a clap plays in the snare's place or beside it
-            DrumKind::Snare | DrumKind::Clap => {
+            // a clap or a cross-stick plays in the snare's place or beside it
+            DrumKind::Snare | DrumKind::Clap | DrumKind::CrossStick => {
                 (self.snare_swing.within(touch.swing), 0.0, loose.snare_s)
             }
             DrumKind::Hat | DrumKind::OpenHat | DrumKind::Shaker => (touch.swing, 0.0, loose.hat_s),

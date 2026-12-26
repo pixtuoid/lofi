@@ -45,6 +45,12 @@ const PAD_VOICES: RangeInclusive<usize> = 3..=4;
 /// writers').
 const MOST_RUBBED: usize = 2;
 
+/// The most sixteenths before a chord that a comp already strikes it on: one, as
+/// chords "in the samba style" are (Jovino Santos Neto, "Ginga", p. 6,
+/// <https://web.uvic.ca/~aschloss/course_mat/MU320/Global%20Rhtyhm%20and%20Human%20Consciousness/ARTICLES%20AND%20REFS%20FOR%20320/Brazilian_groove_ginga.pdf>),
+/// and one more (opinion).
+const MOST_AHEAD: usize = 2;
+
 /// The harder leans that move a part and not a stroke of it, once over half its
 /// strokes have them (opinion).
 const LOUD: RangeInclusive<i8> = 1..=MOST_LEAN;
@@ -140,6 +146,7 @@ impl WrittenSong {
         self.pad_misvoiced(&mut found);
         self.lead_rubbed(&mut found);
         self.comp_over_the_lead(&mut found);
+        self.next_chord_stopped(&mut found);
         (self.unlike_its_style().into_iter())
             .chain(self.unplayed())
             .chain(found.lines())
@@ -316,6 +323,44 @@ impl WrittenSong {
                     let sung = sung.name(self.key.flats);
                     let what = format!("{name} on {on} is struck at or over {sung}, sounding then");
                     found.add(note.steps.start, what);
+                }
+            }
+        }
+    }
+
+    /// A comp's chords struck ahead of where they start, whose notes stop there
+    /// for want of a written length.
+    fn next_chord_stopped(&self, found: &mut Found) {
+        let flats = self.key.flats;
+        for part in [WrittenPart::Comp, WrittenPart::Comp2] {
+            for struck in self.strokes(part).chunk_by(|a, b| a.step == b.step) {
+                let step = struck[0].step;
+                let notes =
+                    || (struck.iter()).flat_map(|s| s.notes.iter().map(move |&midi| (s, midi)));
+                let stops = |(stroke, midi)| match self.ends(part, stroke, midi) {
+                    Ends {
+                        hold: Hold::Chord(end),
+                        cut: None,
+                    } => Some((note_name(midi, flats), end)),
+                    _ => None,
+                };
+                let (stopped, ends): (Vec<_>, Vec<_>) = notes().filter_map(stops).unzip();
+                let says = |chord: &&WrittenChord| notes().all(|(_, midi)| chord.name.names(midi));
+                // a note alone says no chord
+                if notes().count() > 1
+                    && let Some(&end) = ends.first()
+                    && end - step <= MOST_AHEAD
+                    && let Some(next) = self.chord_at(end).filter(says)
+                    && self.chord_at(step).filter(says).is_none()
+                {
+                    let what = format!(
+                        "the {}'s {} on {} won't last into the {} without a length",
+                        part.name(),
+                        stopped.join(" "),
+                        step % SIXTEENTHS_PER_BAR,
+                        symbol(next.name, flats),
+                    );
+                    found.add(step, what);
                 }
             }
         }
@@ -956,6 +1001,73 @@ mod tests {
                 over(strikes)
             );
         }
+    }
+
+    #[test]
+    fn a_chord_struck_ahead_is_written_with_its_length() {
+        // bar 3 goes from F#m to Dmaj7 on 8, and bar 4 is E
+        let struck = |part: &str, strikes: &str| {
+            let to = format!("{part} 3: {strikes}");
+            song(&[("comp 3-6 = 1", &to)]).faults()
+        };
+        for (part, strikes, unheld) in [
+            (
+                "comp",
+                "15 E3 G#3 B3",
+                "comp's E3 G#3 B3 on 15 won't last into the E",
+            ),
+            (
+                "comp2",
+                "15 E3 G#3 B3",
+                "comp2's E3 G#3 B3 on 15 won't last into the E",
+            ),
+            (
+                "comp",
+                "6 D3 A3",
+                "comp's D3 A3 on 6 won't last into the Dmaj7",
+            ),
+            // the rest is struck again and held over, or held over itself
+            (
+                "comp",
+                "14 E3 G#3 B3 | 15:3 E3 G#3",
+                "comp's B3 on 14 won't last into the E",
+            ),
+            (
+                "comp",
+                "15:5 E3 G#3 | 15 B3",
+                "comp's B3 on 15 won't last into the E",
+            ),
+        ] {
+            let fault = format!("bar 3: the {unheld} without a length");
+            assert_eq!(struck(part, strikes), [fault], "{strikes:?}");
+        }
+        // held over, struck again and held over, too early to be the next chord's, of
+        // both chords, of neither, a note alone
+        for strikes in [
+            "15:3 E3 G#3 B3",
+            "14 E3 G#3 B3 | 15:3 E3 G#3 B3",
+            "13 E3 G#3 B3",
+            "6 F#3 A3",
+            "15 E3 A3",
+            "15 E3",
+        ] {
+            assert_eq!(struck("comp", strikes), [""; 0], "{strikes:?}");
+        }
+        // the chord that ends it is the next one, however short
+        let short = song(&[
+            ("pad 3-11 = 1", "pad 3: 0 F#m | 15 C#m\npad 4-11 = 1"),
+            ("comp 3-6 = 1", "comp 3: 14 E3 G#3"),
+        ]);
+        let fault = "bar 3: the comp's E3 G#3 on 14 won't last into the C#m without a length";
+        assert_eq!(short.faults(), [fault]);
+        // an ep's note rings on by itself
+        let ep = song(&[
+            ("comp guitar", "comp ep"),
+            ("0>:9 F#2", "0:9 F#2"),
+            ("10<+ D3", "10+ D3"),
+            ("comp 3-6 = 1", "comp 3: 15 E3 G#3 B3"),
+        ]);
+        assert_eq!(ep.faults(), [""; 0]);
     }
 
     #[test]

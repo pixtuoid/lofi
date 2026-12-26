@@ -1175,6 +1175,7 @@ mod tests {
             (Lane::Bass, None, -10.2),
             (Lane::Sparkle, Some(Instrument::Vibraphone), -16.2),
             (Lane::Sparkle, Some(Instrument::EpVel), -15.9),
+            (Lane::Sparkle, Some(Instrument::Archtop), -16.2),
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
             (Lane::Comp, Some(Instrument::Nylon), -17.6),
         ];
@@ -1227,10 +1228,11 @@ mod tests {
         );
     }
 
-    /// A clap is as loud as the snare it stands in for and a shaker as a closed
-    /// hat, so that a gain says one loudness whichever is struck at it.
+    /// A clap and a cross-stick are as loud as the snare they stand in for and
+    /// a shaker as a closed hat, so that a gain says one loudness whichever is
+    /// struck at it.
     #[test]
-    fn a_clap_is_as_loud_as_a_snare_and_a_shaker_as_a_hat() {
+    fn a_drum_is_as_loud_as_the_one_it_stands_in_for() {
         use crate::audition::mono_lufs;
         use crate::synth::AUDIBLE_STEP_DB;
         // enough that a hit's draws average out, each past the last one's end
@@ -1254,6 +1256,7 @@ mod tests {
         };
         let over = [
             (DrumKind::Clap, DrumKind::Snare),
+            (DrumKind::CrossStick, DrumKind::Snare),
             (DrumKind::Shaker, DrumKind::Hat),
         ]
         .map(|(kind, like)| (kind, lufs(kind) - lufs(like)));

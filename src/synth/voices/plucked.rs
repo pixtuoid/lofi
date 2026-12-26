@@ -1,5 +1,5 @@
-//! A finger-plucked string on a wooden body, which the double bass and the
-//! nylon-string guitar are each a record of.
+//! A finger-plucked string on a wooden body, which the archtop, the double bass
+//! and the nylon-string guitar are each a record of.
 
 use super::curve::{Curve, read};
 use super::{Aftersound, Phasor, Strike, pick_comb, ring, strike};
@@ -112,6 +112,7 @@ impl Plucked {
 
 #[cfg(test)]
 mod tests {
+    use super::super::archtop::ARCHTOP;
     use super::super::double_bass::DOUBLE_BASS;
     use super::super::nylon::NYLON;
     use super::super::tests::{
@@ -121,9 +122,10 @@ mod tests {
     use crate::dsp::SAMPLE_RATE;
     use crate::synth::AUDIBLE_STEP_DB;
 
-    /// Each record, and three notes: the ends of the ones it is fitted to, and one
-    /// between whose partials sit clear of each other.
-    const PLAYED: [(&str, Plucked, [u8; 3]); 2] = [
+    /// Each record, and three notes: its lowest string's, one whose partials sit
+    /// clear of each other, and the highest it is fitted to.
+    const PLAYED: [(&str, Plucked, [u8; 3]); 3] = [
+        ("archtop", ARCHTOP, [40, 57, 81]),
         ("double bass", DOUBLE_BASS, [28, 50, 53]),
         ("nylon", NYLON, [40, 57, 76]),
     ];

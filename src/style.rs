@@ -443,7 +443,14 @@ pub static SLEEP: Style = Style {
     name: "sleep",
     time_of_day: TimeOfDay::Night,
     draft: Some(SongChances {
-        lead_instruments: &[(Instrument::Vibraphone, 35), (Instrument::EpVel, 65)],
+        // what sings the tune on the 24 of its playlist's tracks that readers
+        // found one in: an electric guitar on 14, keys on 8, and on 2 a pluck and
+        // a synth, which the vibraphone stands for (opinion)
+        lead_instruments: &[
+            (Instrument::Vibraphone, 2),
+            (Instrument::EpVel, 8),
+            (Instrument::Archtop, 14),
+        ],
         comp_instruments: &[(Instrument::EpVel, 1)],
         harmony: HarmonyChances {
             major_share: 0.42,
@@ -495,7 +502,11 @@ pub static SLEEP: Style = Style {
                 span: 0.12,
             },
             dur: 2.2,
-            instruments: &[Instrument::Vibraphone, Instrument::EpVel],
+            instruments: &[
+                Instrument::Vibraphone,
+                Instrument::EpVel,
+                Instrument::Archtop,
+            ],
         },
         comp: &[
             CompStyle {

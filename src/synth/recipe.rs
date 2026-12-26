@@ -166,6 +166,16 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
 }
 
 impl Part<'_> {
+    /// Whether there is anything to play: the crackle always is.
+    pub(crate) fn plays(&self) -> bool {
+        match *self {
+            Part::Chords { chords, .. } => !chords.is_empty(),
+            Part::Notes { events, .. } => !events.is_empty(),
+            Part::Hits { hits, .. } => !hits.is_empty(),
+            Part::Crackle { .. } => true,
+        }
+    }
+
     /// Each note's first sample in the song at `sr`, in event order: a hit's
     /// is its lead-in ahead of its time.
     pub(crate) fn onsets(&self, sr: u32) -> Vec<usize> {
@@ -248,8 +258,8 @@ mod tests {
             let heard = times.iter().flat_map(|at| &lane[from(at)..from(at) + span]);
             heard.map(|x| x * x).sum::<f32>()
         };
-        let lead_in = drum_lead_in_s(DrumKind::Clap);
-        let [first, before, on, late] = [-lead_in, -SPAN_S, 0.0, lead_in].map(power);
+        let lead_in_s = drum_lead_in_s(DrumKind::Clap);
+        let [first, before, on, late] = [-lead_in_s, -SPAN_S, 0.0, lead_in_s].map(power);
         assert!(first > 4.0 * before, "none ahead: {first} then {before}");
         assert!(on > 4.0 * before, "none on the beat: {before} then {on}");
         assert!(late < on / 2.0, "one past the beat: {on} then {late}");
@@ -364,8 +374,8 @@ mod tests {
         }
     }
 
-    /// Each hit plays on its song's kit, not the voices' own; a shaker and a
-    /// clap are no piece of a kit.
+    /// Each hit plays on its song's kit, not the voices' own; a shaker, a clap
+    /// and a cross-stick follow none.
     #[test]
     fn a_hit_plays_its_songs_kit() {
         use crate::dsp::SAMPLE_RATE;
@@ -380,7 +390,10 @@ mod tests {
             let hit = |kit| drum_hit(&mut NoiseStream::new(5), h.kind, kit, SAMPLE_RATE);
             let (played, _) = drums.note(i, &mut NoiseStream::new(5), SAMPLE_RATE);
             assert!(played == hit(&score.kit), "hit {i} left its song's kit");
-            let of_a_kit = !matches!(h.kind, DrumKind::Shaker | DrumKind::Clap);
+            let of_a_kit = !matches!(
+                h.kind,
+                DrumKind::Shaker | DrumKind::Clap | DrumKind::CrossStick
+            );
             assert_eq!(played != hit(&Kit::UNIT), of_a_kit, "hit {i}: {:?}", h.kind);
         }
     }

@@ -1,5 +1,6 @@
 //! The note and hit voices.
 
+mod archtop;
 mod clap;
 mod curve;
 mod double_bass;
@@ -59,9 +60,9 @@ pub(super) fn ep_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
         .collect()
 }
 
-/// One mode of the recorded kit's drum, as it rang there: at `db` re the
-/// body's loudest mode, whose `db` is 0, falling at `rate` a second. A hit
-/// rings it as a [`Partial`], at its [`Body`]'s tune, level and pace.
+/// One mode of a drum's body: at `db` re its loudest, whose `db` is 0, falling
+/// at `rate` a second. A hit rings it as a [`Partial`], at its [`Body`]'s tune,
+/// level and pace.
 #[derive(Clone, Copy)]
 struct Mode {
     hz: f32,
@@ -75,13 +76,8 @@ impl Mode {
     }
 }
 
-/// A drum's body: the recorded kit's six strongest spectral peaks under
-/// 1.2 kHz over its hits' first 300 ms, as modes `tune` times as high, at
-/// `level`, each with the rate its level fell at there, `pace` times as fast.
-/// The recording's modes keep their pitches' and their rates' ratios; the tune
-/// sets where the playlist's shells ring, and the pace the fall its snares
-/// read before the drums were read again on 2026-12-23 (LOFI-BIBLE.md's
-/// Drums).
+/// A drum's body: its modes `tune` times as high, at `level`, each falling
+/// `pace` times as fast, so they keep their pitches' and their rates' ratios.
 struct Body {
     modes: &'static [Mode],
     tune: f32,
@@ -93,16 +89,11 @@ struct Body {
 /// noise "pseudo-random numbers passed through a filter"
 /// (<https://ccrma.stanford.edu/~jos/sasp/Spectral_Modeling_Synthesis.html>):
 /// its body over its noise, for `len_s`, long enough that all but an open
-/// hat has fallen 35 dB where it ends (opinion). The snare's and the hats'
-/// levels give each piece the share of the kit's power the playlist's pieces
-/// hold, as Logic Pro's split reads six of its tracks (the PRs that set them
-/// hold the measure).
+/// hat has fallen 35 dB where it ends (opinion).
 ///
 /// A hit, its body's ring and its noise's fall alike, rises as
-/// `1 - e^(-t / attack_s)`, with `attack_s` fitted to the recorded kit's hits
-/// of its kind, the snare's time to its peak and the hats' first
-/// millisecond, as the commit that set them measures: a hit struck in an
-/// instant peaked in its first cycle.
+/// `1 - e^(-t / attack_s)`: a hit struck in an instant peaks in its first
+/// cycle.
 struct Drum {
     len_s: f32,
     attack_s: f32,
@@ -260,10 +251,18 @@ fn kick(rng: &mut NoiseStream, fall: f32, sr: u32) -> Vec<f32> {
     buf
 }
 
-/// The snare: the recorded kit's snare's head modes, tuned up to where the
-/// playlist's shells ring, and its wires, noise whose skirt reaches over
-/// 4 kHz as its snares' does, each fitted to six of its tracks as Logic
-/// Pro's split reads them (the PR that set them holds the fit).
+/// The snare. The recorded kit's (LOFI-BIBLE.md's Drums names it) gives its
+/// modes, the six strongest spectral peaks under 1.2 kHz over the recorded hits'
+/// first 300 ms, each with the rate its level fell at there, and its attack,
+/// fitted to those hits' time to their peak, as the commit that set it measures.
+///
+/// The hiphop playlist's snares give the rest: the tune is where their shells
+/// ring; the pace is the fall they read before the drums were read again on
+/// 2026-12-23 (LOFI-BIBLE.md's Drums); the wires are noise whose skirt reaches
+/// over 4 kHz as theirs does. Tune and wires are fitted to six of the
+/// playlist's tracks as Logic Pro's split reads them (the PR that set them
+/// holds the fit), and the body's level and the wires', scaled as one, to the
+/// share of a kit's power the playlist's snares hold there, as that PR measures.
 const SNARE: Drum = Drum {
     len_s: 0.2,
     attack_s: 0.003,
@@ -291,7 +290,10 @@ const SNARE: Drum = Drum {
 
 /// A closed hat: noise whose band, skirts and fall are fitted to six of the
 /// hiphop playlist's tracks' hats as Logic Pro's split reads them (the PR that
-/// set them holds the fit), at a level under the kick's and the snare's.
+/// set them holds the fit). Its level and the open hat's give each the share of
+/// the kit's power the playlist's hold there, as the PR that set them measures.
+/// Its attack is fitted to the recorded kit's hats' first millisecond, as the
+/// commit that set it measures.
 const HAT: Drum = Drum {
     len_s: 0.15,
     attack_s: 0.0005,
@@ -315,6 +317,37 @@ const OPEN_HAT: Drum = Drum {
         ..HAT.noise
     },
     ..HAT
+};
+
+/// The cross-stick a bossa's clave is played on: the stick laid on the head,
+/// its shaft struck on the rim, a click "similar to a set of claves"
+/// (<https://en.wikipedia.org/wiki/Rimshot>). Noise carries it from start to
+/// end, as it does recorded ones, whose sound damped tones alone can't make; the
+/// three tones are the shell's knock, which falls faster than the noise. Its
+/// numbers are fitted to three recorded cross-sticks' levels by third octave and
+/// time, the "side stick" of GeneralUser GS's kits
+/// (<https://github.com/mrbumpy409/GeneralUser-GS>; the PR that set them holds
+/// both measures), but its level: through hiphop's drum lane, the snare's.
+const CROSS_STICK: Drum = Drum {
+    len_s: 0.18,
+    attack_s: 0.0004,
+    body: Some(Body {
+        modes: &[
+            Mode::new(270.0, 0.0, 65.0),
+            Mode::new(410.0, 0.0, 135.0),
+            Mode::new(880.0, -2.0, 42.0),
+        ],
+        tune: 1.0,
+        level: 0.48,
+        pace: 1.0,
+    }),
+    noise: Noise {
+        lo_hz: 100.0,
+        hi_hz: 5000.0,
+        order: 3,
+        level: 0.8,
+        decay: 34.0,
+    },
 };
 
 /// The plucked string's 2nd harmonic: its weight at rest and what velocity adds.
@@ -1035,9 +1068,12 @@ pub(super) fn chord(tone: ChordTone, notes: &[u8], dur_s: f32, sr: u32) -> Vec<f
 pub(super) fn drum_lead_in_s(kind: DrumKind) -> f32 {
     match kind {
         DrumKind::Clap => clap::LEAD_IN_S,
-        DrumKind::Kick | DrumKind::Snare | DrumKind::Hat | DrumKind::OpenHat | DrumKind::Shaker => {
-            0.0
-        }
+        DrumKind::Kick
+        | DrumKind::Snare
+        | DrumKind::Hat
+        | DrumKind::OpenHat
+        | DrumKind::Shaker
+        | DrumKind::CrossStick => 0.0,
     }
 }
 
@@ -1054,6 +1090,7 @@ pub(super) fn drum_hit(rng: &mut NoiseStream, kind: DrumKind, kit: &Kit, sr: u32
         DrumKind::OpenHat => OPEN_HAT.hit(rng, kit.hat_fall, kit.hat_band, sr),
         DrumKind::Shaker => shaker::hit(rng, sr),
         DrumKind::Clap => clap::hit(rng, sr),
+        DrumKind::CrossStick => CROSS_STICK.hit(rng, 1.0, 1.0, sr),
     }
 }
 
@@ -1104,6 +1141,7 @@ impl Instrument {
             Self::Guitar => guitar_note,
             Self::Piano => piano_note,
             Self::Nylon => nylon::note,
+            Self::Archtop => archtop::note,
             Self::Saxophone => sax::note,
         }
     }
@@ -1327,6 +1365,7 @@ mod tests {
             (Instrument::Piano, DAMPER_S),
             (Instrument::EpVel, DAMPER_S),
             (Instrument::Nylon, nylon::NYLON.mute_s),
+            (Instrument::Archtop, archtop::ARCHTOP.mute_s),
             (Instrument::Saxophone, sax::RELEASE_S),
         ] {
             let left = ms as f32 / samples_at(stop_s, SAMPLE_RATE) as f32;
@@ -1345,11 +1384,12 @@ mod tests {
     /// each: the ones it is fitted to, or [`sweep`]'s, and the saxophone's on to
     /// E5, which the high F♯ key of "many models" sounds
     /// (<https://en.wikipedia.org/wiki/Tenor_saxophone>).
-    fn plucked_and_blown() -> [(Instrument, RangeInclusive<u8>); 4] {
+    fn plucked_and_blown() -> [(Instrument, RangeInclusive<u8>); 5] {
         [
             (Instrument::Pluck, sweep()),
             (Instrument::Guitar, sweep()),
             (Instrument::Nylon, E2..=76),
+            (Instrument::Archtop, sweep()),
             (Instrument::Saxophone, 48..=76),
         ]
     }
@@ -2023,6 +2063,7 @@ mod tests {
             ("thump", KALIMBA_THUMP),
             ("mallet", VIBE_MALLET),
             ("nylon's finger", nylon::NYLON.finger),
+            ("archtop's finger", archtop::ARCHTOP.finger),
             ("double bass's finger", double_bass::DOUBLE_BASS.finger),
         ] {
             let half_s = set.len_s / 2.0;
@@ -2311,6 +2352,24 @@ mod tests {
                 "{kind:?}: {end} at its end, {top} at its peak"
             );
         }
+    }
+
+    /// A cross-stick's noise outlasts its knock: LAION-CLAP hears a recorded one
+    /// cut down to its tones as nearest a bongo (the PR that added the voice
+    /// holds the measure).
+    #[test]
+    fn a_cross_stick_rattles_after_its_knock() {
+        let mut noise = NoiseStream::new(1);
+        let left: Vec<f32> = (0..STRUCK)
+            .flat_map(|_| {
+                let hit = CROSS_STICK.hit(&mut noise, 1.0, 1.0, SAMPLE_RATE);
+                hit[samples_at(0.05, SAMPLE_RATE)..samples_at(0.09, SAMPLE_RATE)].to_vec()
+            })
+            .collect();
+        let modes = CROSS_STICK.body.expect("a stick knocks on a shell").modes;
+        let top = modes.iter().fold(0.0f32, |top, mode| top.max(mode.hz));
+        let over = band_db(&left, (top * 1.2, ROLLOFF_HZ)) - band_db(&left, (0.0, top * 1.2));
+        assert!(over > 0.0, "{over:.1} dB over its tones' band");
     }
 
     /// A choke fades the last [`CHOKE_S`] of a hit that still sounds, no step

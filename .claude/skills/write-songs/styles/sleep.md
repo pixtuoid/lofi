@@ -21,6 +21,8 @@ What the comps of its playlist's tracks do, measured off 33 of them on 2026-12-2
 
 **When the lead and the comp are both the electric piano** they are one instrument, played by two people. Keep them a third or more apart, the comp lighter, and never two moving lines at once.
 
+**When the lead is the archtop**, write what a thumb plays on a guitar: one note at a time, low and round. Most of what its playlist's guitars sing lies from Bb3 to B4, seldom over C#5, though a lead of ours goes no lower than the style's `lo` (`src/style.rs`); a note starts every 0.8 s and lasts half a second, and the guitar is out for bars at a time while the loop goes on (14 tracks, 2026-12-25). So read the row's `sits` a fourth lower than [`rows.md`](rows.md) says. It sings among the comp's notes there, so the comp goes under it: its top note stays below the phrase it plays under, and its middle one lies about F3 to A3 (opinion).
+
 **The bass** has one or two long notes in most bars, seldom three.
 
 **Touch**: nothing is struck hard, and the hats stay shut. A `++` here is nearly always a mistake (opinion). The last bars are emptier than the ones before them.

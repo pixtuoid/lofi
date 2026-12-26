@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
-use super::synth::LONGEST_DRUM_LEAD_IN_S;
+use super::synth::{LONGEST_DRUM_LEAD_IN_S, part};
 
 mod arrange;
 mod bass;
@@ -92,6 +92,8 @@ pub(crate) enum Instrument {
     Piano,
     /// A nylon-string guitar, plucked by the fingers.
     Nylon,
+    /// A hollow-bodied electric guitar, plucked by the thumb.
+    Archtop,
     /// A tenor saxophone, blown.
     #[cfg_attr(
         not(test),
@@ -108,7 +110,7 @@ impl Instrument {
     /// its strings, where it rolls a chord on keys.
     const fn strums(self) -> bool {
         match self {
-            Instrument::Guitar | Instrument::Nylon => true,
+            Instrument::Guitar | Instrument::Nylon | Instrument::Archtop => true,
             Instrument::EpVel
             | Instrument::Pluck
             | Instrument::Kalimba
@@ -129,7 +131,8 @@ impl Instrument {
             | Instrument::Vibraphone
             | Instrument::Guitar
             | Instrument::Piano
-            | Instrument::Nylon => false,
+            | Instrument::Nylon
+            | Instrument::Archtop => false,
         }
     }
 
@@ -143,6 +146,7 @@ impl Instrument {
             Instrument::Guitar => "guitar",
             Instrument::Piano => "piano",
             Instrument::Nylon => "nylon",
+            Instrument::Archtop => "archtop",
             Instrument::Saxophone => "sax",
         }
     }
@@ -180,16 +184,18 @@ pub(super) enum DrumKind {
     OpenHat,
     Shaker,
     Clap,
+    CrossStick,
 }
 
 impl DrumKind {
-    pub(super) const ALL: [DrumKind; 6] = [
+    pub(super) const ALL: [DrumKind; 7] = [
         DrumKind::Kick,
         DrumKind::Snare,
         DrumKind::Hat,
         DrumKind::OpenHat,
         DrumKind::Shaker,
         DrumKind::Clap,
+        DrumKind::CrossStick,
     ];
 }
 
@@ -304,6 +310,12 @@ impl Score {
     /// what a song's tails rest within and a measurement spans.
     pub fn phrase_secs(&self) -> f32 {
         self.bar_s() * PHRASE_BARS as f32
+    }
+
+    /// Whether `lane` has anything to play in it, in either chair. A written song
+    /// may leave any lane but the texture's out.
+    pub fn plays(&self, lane: Lane) -> bool {
+        (Chair::ALL.into_iter()).any(|chair| part(self, lane, chair).plays())
     }
 
     /// Display name of its lead instrument.
