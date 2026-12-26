@@ -100,11 +100,15 @@ songs base="origin/main":
 mutants base="origin/main":
     #!/usr/bin/env bash
     set -euo pipefail
-    changed=$(mktemp)
-    trap 'rm -f "$changed"' EXIT
+    changed=$(mktemp) index=$(mktemp)
+    trap 'rm -f "$changed" "$index"' EXIT
+    # a diff leaves out a file git doesn't track yet, so each is marked to be added,
+    # in a copy of the index: the real one is its user's
+    cp "$(git rev-parse --git-path index)" "$index"
+    GIT_INDEX_FILE=$index git add --intent-to-add .
     # not `git diff`, whose output follows its user's config: cargo-mutants finds
     # no mutant in a diff it can't match, and exits 0
-    git diff-index -p -M --merge-base "{{ base }}" > "$changed"
+    GIT_INDEX_FILE=$index git diff-index -p -M --merge-base "{{ base }}" > "$changed"
     cargo mutants --workspace --in-diff "$changed"
 
 # Cargo.toml's rust-version, checked as the Cargo book's CI guide checks it
