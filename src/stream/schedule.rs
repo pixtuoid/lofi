@@ -313,7 +313,7 @@ impl Window {
 /// prepare everything needed for the process call"
 /// (<https://github.com/free-audio/clap/blob/main/include/clap/plugin.h>):
 /// songs play one step after another, so one serves them all.
-pub(crate) struct Scratch {
+struct Scratch {
     /// A lane's frames over a step, its gains, and its chain's own work.
     lane: Vec<f64>,
     gains: Vec<f64>,
@@ -332,14 +332,8 @@ pub(crate) struct Scratch {
     unturned: Vec<f64>,
 }
 
-impl Default for Scratch {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Scratch {
-    pub(crate) fn new() -> Self {
+    fn new() -> Self {
         let block = || Vec::with_capacity(BLOCK);
         Self {
             lane: block(),
