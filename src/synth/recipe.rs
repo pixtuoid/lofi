@@ -165,6 +165,16 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
 }
 
 impl Part<'_> {
+    /// Whether there is anything to play: the crackle always is.
+    pub(crate) fn plays(&self) -> bool {
+        match *self {
+            Part::Chords { chords, .. } => !chords.is_empty(),
+            Part::Notes { events, .. } => !events.is_empty(),
+            Part::Hits { hits, .. } => !hits.is_empty(),
+            Part::Crackle { .. } => true,
+        }
+    }
+
     /// Each note's first sample in the song at `sr`, in event order: a hit's
     /// is its lead-in ahead of its time.
     pub(crate) fn onsets(&self, sr: u32) -> Vec<usize> {

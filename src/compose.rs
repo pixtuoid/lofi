@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use super::dsp::{NoiseStream, splitmix_draw, splitmix64};
 use super::style::Style;
-use super::synth::LONGEST_DRUM_LEAD_IN_S;
+use super::synth::{LONGEST_DRUM_LEAD_IN_S, part};
 
 mod arrange;
 mod bass;
@@ -280,17 +280,10 @@ impl Score {
         self.bar_s() * PHRASE_BARS as f32
     }
 
-    /// Whether `lane` has anything to play in it. The crackle always has, and a
-    /// written song may leave any other out.
+    /// Whether `lane` has anything to play in it, in either chair. A written song
+    /// may leave any lane but the texture's out.
     pub fn plays(&self, lane: Lane) -> bool {
-        match lane {
-            Lane::Pad => !self.chords.is_empty(),
-            Lane::Sparkle => !self.sparkle.is_empty(),
-            Lane::Comp => self.comps.iter().any(|comp| !comp.notes.is_empty()),
-            Lane::Drums => !self.drums.is_empty(),
-            Lane::Bass => !self.bass.is_empty(),
-            Lane::Texture => true,
-        }
+        (Chair::ALL.into_iter()).any(|chair| part(self, lane, chair).plays())
     }
 
     /// Display name of its lead instrument.

@@ -240,4 +240,9 @@ fn a_score_plays_the_lanes_it_has_notes_for() {
             assert_eq!(left.plays(lane), plays, "{lane:?} without {emptied:?}");
         }
     }
+    for chair in Chair::ALL {
+        let mut left = score.clone();
+        left.comps[chair as usize].notes.clear();
+        assert!(left.plays(Lane::Comp), "the comp without its {chair:?}");
+    }
 }
