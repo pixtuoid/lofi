@@ -182,7 +182,7 @@ impl WrittenSong {
             };
             format!("{}{hz} at {at}", corner_name(corner_hz))
         };
-        (points.iter().any(|point| point.corner_hz.is_some())).then(|| {
+        (!points.is_empty()).then(|| {
             let points: Vec<String> = points.iter().map(point).collect();
             format!(
                 "  filter, straight from each to the next and held outside them: {}",
@@ -317,14 +317,11 @@ mod tests {
             last(&[(OPENS, ""), shuts]),
             "  filter, straight from each to the next and held outside them: open at bar 11, 450 Hz at the end"
         );
-        // no filter, and one that never shuts
-        for never in ["", "filter 1: 0 open\n"] {
-            let silent = ("comp2 8-12 = 7", "comp2 8-11 = 7");
-            assert_eq!(
-                last(&[silent, (OPENS, never), (DIPS, "")]),
-                "  bar 12: nobody [outro, fading out]"
-            );
-        }
+        let silent = ("comp2 8-12 = 7", "comp2 8-11 = 7");
+        assert_eq!(
+            last(&[silent, (OPENS, ""), (DIPS, "")]),
+            "  bar 12: nobody [outro, fading out]"
+        );
         // a part plays on through fewer than `REST_BARS` empty bars, and rests in as many
         let rests = |returns: RangeInclusive<usize>| {
             let bass = "bass 3: 0:6 F#1 | 10:4 D2\n";

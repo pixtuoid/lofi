@@ -2311,20 +2311,23 @@ mod tests {
     #[test]
     fn a_filter_reaches_each_point_on_its_sixteenth() {
         let c = Controls::default();
-        let mut song = Song::new(&first(written(0), c), SAMPLE_RATE);
-        // the bar over whose first beat the test song's filter shuts, to open
-        // over the next bar's
-        let dip = 3;
-        let beat = samples_at(song.score.beat_s(), SAMPLE_RATE);
-        let (line, next) = (song.window.bars[dip], song.window.bars[dip + 1]);
+        // no point on a beat, so one rounded to its beat would show
+        let dips = "filter 4: 1 open | 6 800\nfilter 5: 1 800 | 6 open\n";
+        let points = [(OPENS, ""), (DIPS, dips)];
+        let mut song = Song::new(&first(written_with(&points, 0), c), SAMPLE_RATE);
+        let on = |bar: usize, step: usize| {
+            let into = step as f32 * SIXTEENTH_BEATS * song.score.beat_s();
+            song.window.bars[bar - 1] + samples_at(into, SAMPLE_RATE)
+        };
+        let [shuts, opens] = [4, 5].map(|bar| on(bar, 1)..on(bar, 6));
         let comp = index(Lane::Comp);
-        let path = corners(&mut song, next + beat + 2 * COEFF_BLOCK);
-        let own = corner_at(&path, line - COEFF_BLOCK, comp);
+        let path = corners(&mut song, opens.end + 2 * COEFF_BLOCK);
+        let own = corner_at(&path, shuts.start - COEFF_BLOCK, comp);
         // halfway to a point the corner is half its octaves down, short of the
         // block it is read once over: one that moved early would be past it
         let shut = f64::from(own / SHUT_HZ).log2();
-        let a_block = shut * COEFF_BLOCK as f64 / beat as f64;
-        for halfway in [line + beat / 2, next + beat / 2] {
+        let a_block = shut * COEFF_BLOCK as f64 / shuts.len() as f64;
+        for halfway in [&shuts, &opens].map(|way| way.start.midpoint(way.end)) {
             let down = f64::from(own / corner_at(&path, halfway, comp)).log2();
             assert!(
                 (down - shut / 2.0).abs() <= a_block,
@@ -2332,12 +2335,12 @@ mod tests {
             );
         }
         assert_eq!(
-            corner_at(&path, line + beat + COEFF_BLOCK, comp),
+            corner_at(&path, shuts.end + COEFF_BLOCK, comp),
             SHUT_HZ,
             "the filter never shut"
         );
         assert_eq!(
-            corner_at(&path, next + beat + COEFF_BLOCK, comp),
+            corner_at(&path, opens.end + COEFF_BLOCK, comp),
             own,
             "the filter never opened again"
         );

@@ -723,6 +723,12 @@ impl<'t> Page<'t> {
                 misfits.push((*line, no_bar(bar)));
             }
         }
+        let mut points = self.filter.values().flat_map(|(_, points)| points);
+        if let Some((line, _)) = self.filter.values().next()
+            && points.all(|point| point.corner_hz.is_none())
+        {
+            misfits.push((*line, "the filter never shuts".into()));
+        }
         let parts = (self.parts.iter()).flat_map(|(&part, bars)| {
             (bars.iter()).map(move |(&bar, (line, strokes))| (part, bar, line, strokes))
         });
@@ -2238,6 +2244,10 @@ stick 6: 7
         ] {
             assert_eq!(faults(&[(from, to)]).join("; "), fault, "{to:?}");
         }
+        assert_eq!(
+            faults(&[(OPENS, "filter 1: 0 open\n"), (DIPS, "filter 4: 8 open\n")]),
+            ["line 43: the filter never shuts"]
+        );
         // a note may be held as long as its song
         assert_eq!(faults(&[("2--:4 A4", "2--:192 A4")]), [""; 0]);
         // then the style's instruments, which a new one joins
