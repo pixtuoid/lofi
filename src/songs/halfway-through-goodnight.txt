@@ -10,9 +10,12 @@ comp ep
 hats 54 61
 kick-late 8
 kit kick 135, snare 95 104, hat 116 84
-intro 8 filter
+intro 8
 outro 4 fade
 bars 52
+
+filter 1: 0 800
+filter 9: 0 open
 
 // intro
 pad 1: 0 F#m7 E3 A3 C#4
