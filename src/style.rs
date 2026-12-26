@@ -49,7 +49,7 @@ impl TimeOfDay {
 
 impl Style {
     /// Every style, one of which a song's file names.
-    pub const ALL: &'static [&'static Self] = &[&HIPHOP, &SLEEP];
+    pub const ALL: &'static [&'static Self] = &[&HIPHOP, &SLEEP, &BOSSA];
 
     /// Its name.
     pub const fn name(&self) -> &'static str {
@@ -217,14 +217,13 @@ const BASS_HI: u8 = 41;
 const DOWNBEAT: &[usize] = &[0];
 
 /// The velocities the guitar's string and cabinet and the piano's hammer were
-/// fitted at, which every comp of hiphop's is struck at and the nylon's in any
-/// style.
+/// fitted at, which every comp of hiphop's is struck at and sleep's nylon.
 const FITTED_COMP: Spread = Spread {
     base: 0.42,
     span: 0.30,
 };
 
-/// The nylon-string guitar's part, the same in every style whose writers may pick
+/// The nylon-string guitar's part in hiphop and in sleep, whose writers may pick
 /// it.
 const NYLON: CompStyle = CompStyle {
     instrument: Instrument::Nylon,
@@ -246,8 +245,8 @@ const SHAKEN_AS_HATS: [f32; STEPS_PER_BEAT] = {
 };
 
 /// `--` is a ghost note: a third of hiphop's snare is inside LOFI-BIBLE §2's 25
-/// to 50% of full velocity. That its other drums and sleep's softer kit take the
-/// same share, and what `++` is worth, are opinion.
+/// to 50% of full velocity. That its other drums and the other styles' kits take
+/// the same share, and what `++` is worth, are opinion.
 const MARK_GAINS: [f32; 2] = [1.0 / 3.0, 1.2];
 
 /// Hip-hop beats.
@@ -610,6 +609,156 @@ pub static SLEEP: Style = Style {
         melodic_side_db: MELODIC_SIDE_DB,
         pop_peak_db: -53.5,
         level_db: [2.1, 4.2, 3.7],
+    },
+};
+
+/// The loud and the soft of the shaker's hand on the first beat of a bar in the
+/// take of "Written By Hand" the owner liked, its first 16th as hard as
+/// [`SHAKEN_AS_HATS`]'s.
+const BOSSA_SHAKEN: [f32; STEPS_PER_BEAT] = {
+    let loud = SHAKEN_AS_HATS[0];
+    [loud, 0.38 * loud, 0.62 * loud, 0.45 * loud]
+};
+
+pub(crate) static BOSSA: Style = Style {
+    name: "bossa",
+    time_of_day: TimeOfDay::Day,
+    draft: None,
+    playing: Playing {
+        lead: LeadStyle {
+            // C4 to D6 (opinion, the song writers')
+            lo: 60,
+            hi: 86,
+            velocity: Spread {
+                base: 0.50,
+                span: 0.16,
+            },
+            dur: 2.0,
+            instruments: &[
+                Instrument::Saxophone,
+                Instrument::Vibraphone,
+                Instrument::EpVel,
+            ],
+        },
+        comp: &[
+            CompStyle {
+                // about the strokes of the take of "Written By Hand" the owner
+                // liked
+                velocity: Spread {
+                    base: 0.42,
+                    span: 0.18,
+                },
+                ..NYLON
+            },
+            CompStyle {
+                instrument: Instrument::Piano,
+                // struck harder than the guitar, so that the comp's lane is as
+                // loud on either
+                velocity: Spread {
+                    base: 0.50,
+                    span: 0.21,
+                },
+                dur: None,
+            },
+        ],
+        // straight, as its songs are: "the rhythmic flow consists of evenly
+        // spaced subdivisions" (Jovino Santos Neto, "Ginga", p. 1:
+        // https://web.uvic.ca/~aschloss/course_mat/MU320/Global%20Rhtyhm%20and%20Human%20Consciousness/ARTICLES%20AND%20REFS%20FOR%20320/Brazilian_groove_ginga.pdf)
+        comp_swing: PartSwing::Song,
+        roll: HANDS_ROLL,
+        pad_lo: VOICING_FLOOR,
+        // E5, a guitar's 12th fret, over which its body is in the hand's way
+        // (opinion)
+        comp_hi: 76,
+        // its comp plays one figure through a chord, no stroke of it an answer
+        // to the lead (opinion)
+        comp_answer_gain: 1.0,
+        drums: DrumStyle {
+            kick_swing: PartSwing::Song,
+            snare_swing: PartSwing::Song,
+            downbeat_gain: 0.82,
+            kick_gain: 0.70,
+            // nearer the kick than hiphop's, as its playlist's snares are
+            snare_gain: 0.78,
+            // as hiphop's (opinion): each of its songs says one level within it
+            hats_over_snare: HAT_OVER_SNARE,
+            mark_gains: MARK_GAINS,
+            shaker_over_snare: BOSSA_SHAKEN,
+            looseness: Looseness::HAND,
+        },
+        bass: BassStyle {
+            // closer behind the kick than hiphop's, since the two strike as one
+            // (opinion)
+            lag: Spread::between(0.010, 0.018),
+            swing: PartSwing::Song,
+            // both ones (opinion): a bar here is two of the 2/4 bars bossa nova
+            // is written in ("Ginga", p. 2, which accents their second beat)
+            strong: &[0, 8],
+            // G2, its highest string open (opinion, the song writers')
+            hi: 43,
+        },
+        // from its playlist's slowest track to its fastest, since each of its
+        // songs takes a track's tempo
+        bpm: Spread::between(64.0, 91.0),
+        // set as hiphop's are, but for the hats' upper ends: their fall stops
+        // where hiphop's does, no longer hat having been heard, and their band
+        // where `a_hat_sounds_under_the_drums_chain` stops it
+        kit: Kit {
+            kick_fall: Spread::between(1.18, 1.61),
+            snare_fall: Spread::between(0.56, 1.12),
+            snare_band: Spread::between(0.93, 1.18),
+            hat_fall: Spread::between(1.33, 1.71),
+            hat_band: Spread::between(1.36, 1.65),
+        },
+    },
+    sound: Sound {
+        // none of its songs gives the pad a note
+        pad: HIPHOP.sound.pad,
+        chord: HIPHOP.sound.chord,
+        // the lead's corner and the comp's are those of the take of "Written By
+        // Hand" the owner liked
+        sparkle: Recipe {
+            cutoff_hz: 1100.0,
+            gains: Gains {
+                out: 0.8248,
+                ..HIPHOP.sound.sparkle.gains
+            },
+            ..HIPHOP.sound.sparkle
+        },
+        comp: Recipe {
+            cutoff_hz: 3000.0,
+            gains: Gains {
+                out: 0.7538,
+                ..COMP.gains
+            },
+            ..COMP
+        },
+        bass_voice: BassVoice::Double,
+        bass: Recipe {
+            gains: Gains {
+                out: 0.5333,
+                ..BASS.gains
+            },
+            ..BASS
+        },
+        drums: Recipe {
+            gains: Gains {
+                out: 1.2852,
+                ..HIPHOP.sound.drums.gains
+            },
+            ..HIPHOP.sound.drums
+        },
+        filtered: MUSIC,
+        // shallower than hiphop's: no measure says how far its tracks' kicks
+        // press their chords down (opinion)
+        duck_db: Ducks {
+            melodic: 2.0,
+            bass: 2.0,
+        },
+        // by how much narrower its playlist's `other` stems read than hiphop's
+        melodic_side_db: MELODIC_SIDE_DB - 2.64,
+        pop_peak_db: -41.5,
+        level_db: [3.5, 2.1, 0.8],
     },
 };
 
