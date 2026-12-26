@@ -3,24 +3,38 @@
 //! source holds. A sound change moves them.
 
 use pixtuoid_lofi::Controls;
-use pixtuoid_lofi::audition::{self, ROOM_LUFS, Style, TIER_INTENSITIES};
+use pixtuoid_lofi::audition::{self, Lane, ROOM_LUFS, Style, TIER_INTENSITIES};
 
 pub(crate) fn print() {
     sends();
     levels();
 }
 
-/// The plate's sends: the send that puts each wet lane's return as far
-/// under its dry lane on the fold as `plate.rs` asks, from what its return
-/// reads at unity.
+/// The plate's sends, shared by every style: midway between the furthest two of
+/// the styles' own, so the style worst served is as near its depth as one send
+/// lets it be. A style's own puts its return as far under its dry lane on the
+/// fold as `plate.rs` asks, from what it reads at unity.
 fn sends() {
-    println!("// the plate's sends, each from its return at unity");
-    for (lane, gap) in audition::returns_under() {
-        let (held, under) = audition::plate_wet(lane).expect("a wet lane sends");
+    println!("// the plate's sends, from each style's returns at unity");
+    let returns: Vec<_> = (Style::ALL.iter())
+        .map(|&style| (style.name(), audition::returns_under(style)))
+        .collect();
+    for lane in Lane::ALL {
+        let Some((held, under)) = audition::plate_wet(lane) else {
+            continue;
+        };
+        let own: Vec<(&str, f64)> = (returns.iter())
+            .filter_map(|(style, returns)| {
+                let &(_, gap) = returns.iter().find(|&&(read, _)| read == lane)?;
+                Some((*style, gap - under))
+            })
+            .collect();
+        let least = own.iter().map(|&(_, send)| send).fold(f64::MAX, f64::min);
+        let most = own.iter().map(|&(_, send)| send).fold(f64::MIN, f64::max);
         println!(
-            "{}_SEND_DB: {:.1}, // held {held:.1}; at unity its return reads {gap:.2} LU under its dry lane, for {under}",
+            "{}_SEND_DB: {:.1}, // held {held:.1}; for a return {under} LU under, each style's own: {own:.1?}",
             lane.name().to_uppercase(),
-            gap - under,
+            f64::midpoint(least, most)
         );
     }
 }

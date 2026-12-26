@@ -1,6 +1,6 @@
 //! What `Performance::render` costs, for CodSpeed to compare a PR with main:
 //! the openings of a few songs of each style, at full intensity, so every lane
-//! plays, on every instrument its style has.
+//! its style plays sounds, on every instrument it has.
 //! `lofi_bench` holds the gates on real time.
 #![expect(
     missing_docs,
@@ -82,8 +82,8 @@ fn runs(style: &'static Style, names: &[&'static str]) -> Vec<(&'static str, Run
     names.iter().map(called).collect()
 }
 
-/// What sounds in none of the openings of `runs`: a lane, or an instrument its
-/// lane can play.
+/// What the style plays and no opening of `runs` sounds: a lane, or an
+/// instrument its lane can play.
 fn unheard(runs: &[(&'static str, Run)], controls: Controls) -> Vec<String> {
     let opening = |(_, run): &(&'static str, Run)| {
         let (mut music, mut stems) = (performance(run.clone(), controls), Stems::default());
@@ -101,8 +101,14 @@ fn unheard(runs: &[(&'static str, Run)], controls: Controls) -> Vec<String> {
             .map(|(score, _)| score)
             .collect()
     };
+    let (score, _) = &openings[0];
+    // a style's songs may leave a lane out of every one
+    let plays = |lane| {
+        (written_songs(score.style()).into_iter())
+            .any(|(_, run)| Queue::from(run).next(controls).score().plays(lane))
+    };
     let lanes = (Lane::ALL.into_iter())
-        .filter(|&lane| heard(lane).is_empty())
+        .filter(|&lane| heard(lane).is_empty() && plays(lane))
         .map(|lane| format!("{lane:?}"));
     let missing = |lane, instrument: fn(&Score) -> &'static str, playable: Vec<&'static str>| {
         let played: Vec<&str> = heard(lane).into_iter().map(instrument).collect();
@@ -110,7 +116,6 @@ fn unheard(runs: &[(&'static str, Run)], controls: Controls) -> Vec<String> {
             .filter(move |name| !played.contains(name))
             .map(move |name| format!("{lane:?} on {name}"))
     };
-    let (score, _) = &openings[0];
     lanes
         .chain(missing(
             Lane::Sparkle,
