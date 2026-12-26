@@ -2,8 +2,8 @@
 
 use super::voices::{BassVoice, ChordTone, chord, drum_hit, drum_lead_in_s};
 use super::{NoteVoice, onset, samples_at};
-use crate::compose::{Chair, HeldChord, Hit, Kit, Lane, Note, Score};
-use crate::dsp::NoiseStream;
+use crate::compose::{Chair, HeldChord, Hit, Instrument, Kit, Lane, Note, Score};
+use crate::dsp::{NoiseStream, gain_of_db};
 
 /// Every recipe a style's lanes sound with: the ONE authority the lane chains
 /// read.
@@ -18,6 +18,11 @@ pub(crate) struct Sound {
     /// Its gains bring the kit toward the scorecard's `drums %` of the style's
     /// playlist.
     pub(crate) drums: Recipe,
+    /// The gain the lead's lane takes out of its tape for an instrument, in dB:
+    /// none for one not named, since a voice's level is set for it to sound a line
+    /// as loud as a style's other leads. A lane cut lower than the one a voice's
+    /// level was set in can undo that.
+    pub(crate) lead_gains_db: &'static [(Instrument, f64)],
     /// The lanes its songs' filter moves.
     pub(crate) filtered: &'static [Lane],
     /// How far its lanes dip under each kick.
@@ -25,9 +30,9 @@ pub(crate) struct Sound {
     /// The level of its pad's, lead's and comp's side, in dB re their mid.
     pub(crate) melodic_side_db: f64,
     /// The peak of the median pop of the texture's crackle, in dB re full scale
-    /// ahead of the lane's tilt and the mix's gains, set for a take's pops to
-    /// peak as far under its loudness as its playlist's ticks do under their
-    /// track's (LOFI-BIBLE.md §3, Texture).
+    /// ahead of the lane's tilt and the mix's gains, set, unless its record says
+    /// otherwise, for a take's pops to peak as far under its loudness as its
+    /// playlist's ticks do under their track's (LOFI-BIBLE.md §3, Texture).
     pub(crate) pop_peak_db: f64,
     /// How much every lane's gain in the mix is raised, in dB, at each of
     /// [`TIER_INTENSITIES`](crate::stream::master::TIER_INTENSITIES), which puts
@@ -35,6 +40,14 @@ pub(crate) struct Sound {
     /// [`ROOM_LUFS`](crate::stream::master::ROOM_LUFS) in each dry room.
     /// `lofi_measure --pins` prints the levels that do.
     pub(crate) level_db: [f64; 3],
+}
+
+impl Sound {
+    /// `instrument`'s of [`lead_gains_db`](Self::lead_gains_db).
+    fn lead_gain_db(&self, instrument: Instrument) -> f64 {
+        let mut gains = self.lead_gains_db.iter();
+        (gains.find(|(on, _)| *on == instrument)).map_or(0.0, |&(_, db)| db)
+    }
 }
 
 /// How deep the lanes a kick moves dip under it, in dB: the pad, the lead and the
@@ -139,11 +152,15 @@ pub(crate) fn part(score: &Score, lane: Lane, chair: Chair) -> Part<'_> {
             chords: &score.chords,
             sound,
         },
-        Lane::Sparkle => Part::Notes {
-            events: &score.sparkle,
-            voice: score.lead_instrument.voice(),
-            recipe: sound.sparkle,
-        },
+        Lane::Sparkle => {
+            let mut recipe = sound.sparkle;
+            recipe.gains.out *= gain_of_db(sound.lead_gain_db(score.lead_instrument));
+            Part::Notes {
+                events: &score.sparkle,
+                voice: score.lead_instrument.voice(),
+                recipe,
+            }
+        }
         Lane::Comp => Part::Notes {
             events: &score.comps[chair as usize].notes,
             voice: score.comps[chair as usize].instrument.voice(),

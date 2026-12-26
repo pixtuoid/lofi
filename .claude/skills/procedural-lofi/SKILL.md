@@ -184,7 +184,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the instruments, harmony, groove and form a seed draws, for a song's draft | `style.rs`: the `SongChances` in its record's `draft` |
 | a style's lane tones and levels, which bass it plays, and the lanes its songs' filter moves | `style.rs`: its record's `sound` |
 | how loud the rooms play | `stream::master`'s `ROOM_LUFS`, for every style and room; what holds a style's to it: `style.rs`'s `level_db`, which `lofi_measure --pins` prints |
-| one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
+| one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL`; a lead's in one style alone: that style's `lead_gains_db` |
 | the drums a draft deals (kick figures, backbeat, hats, swing, lag) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances`; the hats' levels: its record's `playing` |
 | the bass's lowest note and velocity | `compose::bass`' consts |
 | the tape (drive, head bump, roll-off; wow and flutter) | `stream::lanes`' consts; the drive, `synth::recipe`'s `DRIVE` or a lane's own in `style.rs`'s `Recipe`s; the wow and flutter, `synth::wow_flutter`'s consts |

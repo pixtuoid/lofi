@@ -30,6 +30,7 @@ const SONGS: [&[&str]; Style::ALL.len()] = [
         "chin-on-windowsill",
         "feather-takes-ages",
     ],
+    &["ink-still-wet", "orange-in-midair"],
 ];
 
 /// How much of a song a run plays, in seconds: short, because CodSpeed runs a

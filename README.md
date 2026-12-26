@@ -31,7 +31,7 @@ flowchart BT
   L2["<b>2 · Playing</b><br/>the beat, the bass line, the rhythm of the chords"]
   L3["<b>3 · Chords and melody</b><br/>the tune, and the harmony under it"]
   L4["<b>4 · The song</b><br/>how it begins and ends, and who plays when"]
-  L5["<b>5 · The style</b><br/>hip-hop by day, sleepy by night"]
+  L5["<b>5 · The style</b><br/>hip-hop or jazz by day, sleepy by night"]
   MIX["<b>The mix</b><br/>balance, echo and stereo"]
   OUT(["What you hear"])
   L1 --> L2 --> L3 --> L4 --> L5 --> MIX --> OUT
@@ -67,7 +67,7 @@ In the same folder, this writes one song to a wav file:
 cargo run --release -p pixtuoid-lofi-tools --bin lofi_audition -- --song src/songs/two-small-knocks.txt
 ```
 
-Every song has a file beside that one. Leave `--song` and its file out to save all the hip-hop ones, and put `--style sleep` in their place to save all the sleepy ones.
+Every song has a file beside that one, which says its style. Leave `--song` and its file out to save all the hip-hop ones, and put `--style` and another style's name in their place to save all of that one's.
 
 ## Use it in your own program
 
