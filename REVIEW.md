@@ -23,7 +23,7 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 ## Correctness
 
 - **CI-only gates**: name each `ci.yml` job the diff can turn red that a local `just test` does not run.
-- **Siblings**: a guard added to some of a sibling set (the `HIPHOP` and `SLEEP` style records, the `Lane` arms, the `Instrument` seam) or to one caller of a shared fn: check the full set. A new lane joins `a_songs_lanes_keep_to_their_registers` and `a_voice_sounds_its_note_at_its_level`.
+- **Siblings**: a guard added to some of a sibling set (the style records in `src/style.rs`, the `Lane` arms, the `Instrument` seam) or to one caller of a shared fn: check the full set. A new lane joins `a_songs_lanes_keep_to_their_registers` and `a_voice_sounds_its_note_at_its_level`.
 - **Population**: a list that selects a set (`Cargo.toml`'s `include`, the CI matrix, a test's seed sweep): name the set before and after; a silent shrink is a defect.
 - **Test isolation**: a new or changed test reads no ambient state.
 - **Security**: the trust boundary is CI. On a `.github/` change, report a secret in a command or log, untrusted code in a secret-bearing job, an argument spliced into a shell as code, or a gate the diff loosens, a fork, bot or cancelled run that no longer fails closed included. When the diff touches none, the summary says so.
