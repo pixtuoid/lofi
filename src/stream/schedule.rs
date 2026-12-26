@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use super::lanes::{Automation, Chain, Duck, Sweep};
-use super::master::{lane_gain, resting_gain};
+use super::master::lane_gain;
 use super::plate::{self, Plate};
 use super::rain::{self, RAIN_RAMP_BARS};
 use super::ramp::{Ramp, Shape};
@@ -26,8 +26,8 @@ use crate::songs::{SONGS, SongFile, written_in};
 use crate::style::Style;
 use crate::synth::{Part, WowFlutter, bar_onset, crackle_pop, part, samples_at};
 
-/// How long, in beats, a lane's level takes to reach the one a latch asks
-/// for: no longer than a beat, which gated lanes fade over at most. Opinion.
+/// How long, in beats, the level of a lane that plays on takes to reach the one
+/// a latch asks for. Opinion.
 const LEVEL_RAMP_BEATS: f32 = 1.0;
 
 /// Song `k`'s seed, which strikes its score and seeds its noise, whatever played
@@ -674,12 +674,8 @@ impl Song {
             WowFlutter::new(&mut noise),
         );
         let chains = Lane::ALL.map(|lane| Chain::new(&score, lane, &kicks, sr));
-        let present =
-            Lane::ALL.map(|lane| lane_gain(&score.style.sound, lane, controls.intensity) > 0.0);
-        let levels = Lane::ALL.map(|lane| {
-            let resting = resting_gain(&score.style.sound, lane, controls.intensity);
-            Ramp::held(f64::from(resting), Shape::Db)
-        });
+        let gains = (Lane::ALL)
+            .map(|lane| f64::from(lane_gain(&score.style.sound, lane, controls.intensity)));
         Self {
             edges: edges(&form, &window),
             latched: 1,
@@ -700,8 +696,8 @@ impl Song {
             rings: Default::default(),
             chains,
             crackle,
-            present,
-            levels,
+            present: gains.map(|gain| gain > 0.0),
+            levels: gains.map(|gain| Ramp::held(gain, Shape::Db)),
         }
     }
 
@@ -721,9 +717,9 @@ impl Song {
         (self.latched < self.window.bars.len()).then(|| self.window.latch(self.latched))
     }
 
-    /// Latches `controls` for the next bar, on its latch frame: each lane
-    /// present where its gain is above 0 and ramping to it, or else holding
-    /// its level, and the rain ramping to theirs.
+    /// Latches `controls` for the next bar, on its latch frame: a lane whose gain
+    /// is 0 is absent and holds its level, one that enters is at its gain at
+    /// once, one that plays on ramps to it, and the rain ramps to theirs.
     fn latch(&mut self, controls: Controls) {
         let at = self.played;
         for ((lane, present), level) in Lane::ALL
@@ -736,9 +732,13 @@ impl Song {
                 *lane,
                 controls.intensity,
             ));
+            let enters = !*present;
             *present = gain > 0.0;
             if *present {
-                level.toward(at, gain, self.level_ramp);
+                // nothing of it still rings: only the drums sit a room out, for a
+                // bar or more, and no hit lasts one
+                let ramp = if enters { 0 } else { self.level_ramp };
+                level.toward(at, gain, ramp);
             } else {
                 level.hold(at);
             }
@@ -1422,11 +1422,8 @@ mod tests {
             let song = unedged_song(3, c, SAMPLE_RATE);
             for ((lane, present), level) in Lane::ALL.iter().zip(song.present).zip(&song.levels) {
                 let gain = gain_under(&song, *lane, c);
-                // an absent lane rests at a level it plays at, `resting_gain`'s
                 assert_eq!(present, gain > 0.0, "{lane:?} at {intensity}");
-                if present {
-                    assert_eq!(level.at(0), gain, "{lane:?} at {intensity}");
-                }
+                assert_eq!(level.at(0), gain, "{lane:?} at {intensity}");
             }
         }
     }
@@ -1471,6 +1468,39 @@ mod tests {
                 now > 0.0 && now >= 4.0 * was,
                 "called at {call}: {was} then {now}"
             );
+        }
+    }
+
+    /// From an empty room, and from one the drums have just left. Only they sit a
+    /// room out: a lane whose notes ring on longer than a bar would click as it
+    /// came back.
+    #[test]
+    fn a_lane_enters_at_the_gain_of_the_room_it_enters() {
+        let room =
+            |style, intensity| (Controls::default().with_style(style)).with_intensity(intensity);
+        for &style in Style::ALL {
+            let sits_out = |lane| {
+                TIER_INTENSITIES
+                    .map(|tier| lane_gain(&style.sound, lane, tier))
+                    .contains(&0.0)
+            };
+            let mut sitting = Lane::ALL.into_iter().filter(|&lane| sits_out(lane));
+            assert!(sitting.all(|lane| lane == Lane::Drums), "{style:?}");
+            for before in [0.0, 0.5] {
+                for intensity in [0.1, 0.5, 1.0] {
+                    let c = room(style, intensity);
+                    let mut song = unedged_song(4, room(style, before), SAMPLE_RATE);
+                    for asked in [room(style, 0.0), c] {
+                        song.played = song.next_latch().expect("a bar to latch");
+                        song.latch(asked);
+                    }
+                    assert_eq!(
+                        song.gain(drums(), song.played),
+                        gain_under(&song, Lane::Drums, c),
+                        "{style:?}, {before} to 0 to {intensity}"
+                    );
+                }
+            }
         }
     }
 
