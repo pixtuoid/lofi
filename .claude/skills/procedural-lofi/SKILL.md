@@ -182,7 +182,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | the songs                  | `src/songs`, a file each, which says its style; a new one, or another note in one, goes the way of the `write-songs` skill |
 | how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the pad's lowest note and the comps' and the bass's highest, how fast the keys roll a chord, how much softer a comp's answers are, the drums' gains and how loosely they strike, the shaker's hand, the bass's lag and strong 16ths, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing` |
 | the instruments, harmony, groove and form a seed draws, for a song's draft | `style.rs`: the `SongChances` in its record's `draft` |
-| a style's lane tones and levels, and the lanes its songs' filter moves | `style.rs`: its record's `sound` |
+| a style's lane tones and levels, which bass it plays, and the lanes its songs' filter moves | `style.rs`: its record's `sound` |
 | how loud the rooms play | `stream::master`'s `ROOM_LUFS`, for every style and room; what holds a style's to it: `style.rs`'s `level_db`, which `lofi_measure --pins` prints |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL` |
 | the drums a draft deals (kick figures, backbeat, hats, swing, lag) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances`; the hats' levels: its record's `playing` |

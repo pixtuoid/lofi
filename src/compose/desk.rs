@@ -416,9 +416,14 @@ impl WrittenSong {
     pub fn clashes(&self) -> Vec<String> {
         let loud = self.in_sixteenths(CLASHES_FOR_S);
         let mut notes = self.heard();
+        // the pad, the bass and a wind hold their notes up
+        let fades = |part| match part {
+            WrittenPart::Pad | WrittenPart::Bass => false,
+            WrittenPart::Lead => !self.lead_instrument.blown(),
+            _ => true,
+        };
         for note in &mut notes {
-            // the pad and the bass hold their notes up
-            if !matches!(note.part, WrittenPart::Pad | WrittenPart::Bass) {
+            if fades(note.part) {
                 note.steps.end = note.steps.end.min(note.steps.start + loud);
             }
         }
@@ -618,6 +623,7 @@ mod tests {
     use super::super::song::tests::{changed, read, song, with_bars};
     use super::super::{BassStyle, DrumStyle};
     use super::*;
+    use crate::compose::Instrument;
     use crate::style::{HIPHOP, Style};
 
     #[test]
@@ -656,6 +662,13 @@ mod tests {
                 (16..22, 59),
                 (22..32, 59),
             ]
+        );
+        // a wind's next note cuts it
+        let mut blown = song(&[]);
+        blown.lead_instrument = Instrument::Saxophone;
+        assert_eq!(
+            part_of(&blown, WrittenPart::Lead)[3..5],
+            [(45..50, 71), (50..54, 69)]
         );
         // a piano's stops where its length ends, or with none its chord
         assert_eq!(
@@ -1152,19 +1165,25 @@ mod tests {
                     before, for 4 sixteenths";
         let found = held_under.clashes();
         assert!(found.contains(&what.to_owned()), "{found:#?}");
-        // the lead is loud for over half a 16th past the comp's strike at 85 to
-        // the minute, and for under half at 80
-        let late = |tempo: &str| {
-            let song = song(&[
+        let late = |lead, tempo: &str, lasts: &str| {
+            let mut song = song(&[
                 ("tempo 80", tempo),
                 ("2--:4 A4", "0:12 F5"),
                 ("6 B3", "6 E4"),
             ]);
-            let what = "bar 4: the comp's E4 on 6 clashes with the lead's F5, struck on 0, \
-                        for 1 sixteenth";
-            song.clashes().contains(&what.to_owned())
+            song.lead_instrument = lead;
+            let what = format!(
+                "bar 4: the comp's E4 on 6 clashes with the lead's F5, struck on 0, for {lasts}"
+            );
+            song.clashes().contains(&what)
         };
-        assert!(late("tempo 85") && !late("tempo 80"));
+        let [kalimba, sax] = [Instrument::Kalimba, Instrument::Saxophone];
+        // a kalimba's note is loud for over half a 16th past the comp's strike at 85
+        // to the minute, and for under half at 80
+        assert!(late(kalimba, "tempo 85", "1 sixteenth"));
+        assert!(!late(kalimba, "tempo 80", "1 sixteenth"));
+        // a wind's note doesn't fade
+        assert!(late(sax, "tempo 80", "6 sixteenths"));
         // held from bar 3 into the chord of bar 4
         let held = song(&[
             ("13 Cb5", "13:5 F5"),

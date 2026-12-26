@@ -9,7 +9,7 @@ use super::{Aftersound, Strike};
 /// added it holds the fit). Its level is a lead's
 /// (`a_styles_leads_sound_a_line_as_loud`). The rest is opinion.
 pub(super) const ARCHTOP: Plucked = Plucked {
-    pluck_at: 0.3,
+    pluck_at: Some(0.3),
     body: &[
         (110.0, -12.6),
         (160.0, -6.6),
@@ -40,7 +40,7 @@ pub(super) const ARCHTOP: Plucked = Plucked {
     front: (0.15, 8.0),
     mute_s: 0.06,
     soft_db_oct: 7.0,
-    knock: (120.0, -34.0, -60.0),
+    knock: Some((120.0, -34.0, -60.0)),
     finger: Strike {
         seed: 0x4152_4348,
         len_s: 0.02,

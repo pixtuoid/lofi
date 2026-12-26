@@ -43,7 +43,7 @@ mod voices;
 mod wow_flutter;
 
 pub(crate) use recipe::{DRIVE, Ducks, Gains, PadTone, Part, Recipe, Sound, part};
-pub(crate) use voices::{ChordTone, LONGEST_DRUM_LEAD_IN_S, crackle_pop};
+pub(crate) use voices::{BassVoice, ChordTone, LONGEST_DRUM_LEAD_IN_S, crackle_pop};
 #[cfg(test)]
 pub(crate) use wow_flutter::FLUTTER_PEAK;
 pub(crate) use wow_flutter::WowFlutter;
