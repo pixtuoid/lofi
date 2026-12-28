@@ -12,7 +12,7 @@ use crate::compose::{
     PartSwing, Playing, SIXTEENTH_SOFTER, STEPS_PER_BEAT, SongChances, Spread, Swing,
     VOICING_FLOOR,
 };
-use crate::synth::{BassVoice, ChordTone, DRIVE, Ducks, Gains, PadTone, Recipe, Sound};
+use crate::synth::{BassVoice, ChordTone, DRIVE, Dipped, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
 /// records are `static`s, so a style is its record: "All references and raw
@@ -127,7 +127,7 @@ pub(crate) static ALL_SWING: Style = Style {
 pub(crate) static UNEVEN_LANES: Style = Style {
     draft: None,
     sound: Sound {
-        duck_db: Ducks {
+        duck_db: Dipped {
             melodic: 10.0,
             bass: 15.0,
         },
@@ -148,7 +148,7 @@ const MUSIC: &[Lane] = &[
 
 /// How far the stems of hiphop's playlist dip (LOFI-BIBLE.md §2). That sleep's
 /// and jazz lofi's lanes dip as far is opinion.
-const DUCK_DB: Ducks = Ducks {
+const DUCK_DB: Dipped<f32> = Dipped {
     melodic: 6.0,
     bass: 6.0,
 };
@@ -756,7 +756,7 @@ pub(crate) static BOSSA: Style = Style {
         filtered: MUSIC,
         // shallower than hiphop's: no measure says how far its tracks' kicks
         // press their chords down (opinion)
-        duck_db: Ducks {
+        duck_db: Dipped {
             melodic: 2.0,
             bass: 2.0,
         },
