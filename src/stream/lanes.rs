@@ -852,8 +852,8 @@ mod tests {
                 f64::atan2(cos, sin)
             })
             .collect();
-        // off the wow itself: the lags the tape was handed would bring their own
-        // mistakes
+        // off the wow and flutter themselves: a mistake in the lags the tape is
+        // handed would move both sides
         let lead = |k: usize| {
             let (middle, rate) = (k * WINDOW + WINDOW / 2, f64::from(SAMPLE_RATE));
             wow_flutter().lead_s(middle as f64 / rate) * rate
