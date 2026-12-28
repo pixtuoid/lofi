@@ -385,6 +385,9 @@ const PLUCK_PICK: Strike = Strike {
     decay: 700.0,
     level: 0.10,
 };
+/// How long before its note's end the hand starts to stop the string, which
+/// it has stopped by then (opinion).
+const PLUCK_MUTE_S: f32 = 0.05;
 /// The pluck's level: a song's lead sounds as loud on it as on the electric
 /// piano, at its style's median song (the PR that set it).
 const PLUCK_LEVEL: f32 = 0.66;
@@ -410,6 +413,7 @@ fn pluck_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let pitch_k = fall_k(midi, PLUCK_REF_MIDI, PLUCK_PITCH_K);
     let breath = PLUCK_BREATH_BASE + PLUCK_BREATH_SPAN * (vel * PLUCK_BREATH_MIX).fract();
     let d = PLUCK_DECAY * pitch_k * breath;
+    let mute = env_ar(n, 0.0, PLUCK_MUTE_S, sr);
     let mut buf: Vec<f32> = (0..n)
         .map(|i| {
             let t = i as f32 / sr as f32;
@@ -422,7 +426,7 @@ fn pluck_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
                 + PLUCK_H4_LEVEL
                     * (tau * PLUCK_H4_RATIO * f * t).sin()
                     * (-t * PLUCK_H4_RATE).exp();
-            sig * attack * vel
+            sig * attack * mute(i) * vel
         })
         .collect();
     strike(&mut buf, PLUCK_PICK, midi, vel, sr);
@@ -921,6 +925,11 @@ const KALIMBA_THUMP: Strike = Strike {
     decay: 350.0,
     level: 0.12,
 };
+/// How long before its note's end the thumb starts to stop the tine, which no
+/// damper does: laid back on it "quickly", "it will stop sounding"
+/// (<https://www.kalimbamagic.com/blog/item/tips-stopping-the-tines>). How long
+/// it takes is opinion.
+const KALIMBA_MUTE_S: f32 = 0.03;
 /// The kalimba's level, set as [`PLUCK_LEVEL`] is.
 const KALIMBA_LEVEL: f32 = 0.67;
 
@@ -936,6 +945,7 @@ fn kalimba_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let pitch_k = fall_k(midi, KALIMBA_REF_MIDI, KALIMBA_PITCH_K);
     let breath = KALIMBA_BREATH_BASE + KALIMBA_BREATH_SPAN * (vel * KALIMBA_BREATH_MIX).fract();
     let d = KALIMBA_DECAY * pitch_k * breath;
+    let mute = env_ar(n, 0.0, KALIMBA_MUTE_S, sr);
     let mut buf: Vec<f32> = (0..n)
         .map(|i| {
             let t = i as f32 / sr as f32;
@@ -947,7 +957,7 @@ fn kalimba_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
                 + KALIMBA_H3_LEVEL
                     * (tau * KALIMBA_H3_RATIO * f * t).sin()
                     * (-t * KALIMBA_H3_RATE).exp();
-            sig * attack * vel
+            sig * attack * mute(i) * vel
         })
         .collect();
     strike(&mut buf, KALIMBA_THUMP, midi, vel, sr);
@@ -989,6 +999,11 @@ const VIBE_MALLET: Strike = Strike {
     decay: 500.0,
     level: 0.06,
 };
+/// How long before its note's end the damper bar's felt meets the bar, which it
+/// has stopped by then: bars "do not stop ringing immediately when contacted by
+/// the pad" (<https://en.wikipedia.org/wiki/Vibraphone>). How long it takes is
+/// opinion, held short so that a 16th keeps its level.
+const VIBE_DAMPER_S: f32 = 0.05;
 /// The vibraphone's level, set as [`PLUCK_LEVEL`] is.
 const VIBE_LEVEL: f32 = 0.67;
 
@@ -1002,6 +1017,7 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let d = VIBE_DECAY * pitch_k;
     // the vel BITS detune the fan rate per note (purity contract, as above)
     let trem_hz = VIBE_TREM_BASE_HZ + VIBE_TREM_SPAN_HZ * (vel * VIBE_TREM_MIX).fract();
+    let damper = env_ar(n, 0.0, VIBE_DAMPER_S, sr);
     let mut buf: Vec<f32> = (0..n)
         .map(|i| {
             let t = i as f32 / sr as f32;
@@ -1012,7 +1028,7 @@ fn vibe_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
                     * (tau * VIBE_H2_RATIO * f * t).sin()
                     * (-t * (d * VIBE_H2_DECAY_K + VIBE_H2_DECAY_ADD)).exp()
                 + VIBE_H3_LEVEL * (tau * VIBE_H3_RATIO * f * t).sin() * (-t * VIBE_H3_RATE).exp();
-            sig * attack * trem * vel
+            sig * attack * trem * damper(i) * vel
         })
         .collect();
     strike(&mut buf, VIBE_MALLET, midi, vel, sr);
@@ -1344,33 +1360,35 @@ mod tests {
         }
     }
 
-    /// A stopped note stops by its end, the player's hand muting the string, a
-    /// key's damper or the saxophone's breath giving out: its last millisecond
-    /// peaks under its peak times what the stop leaves of it there.
+    /// A note stops by its end on every instrument and bass a style plays, or it
+    /// ends on a click.
     #[test]
-    fn a_stopped_note_stops_by_its_end() {
+    fn a_note_stops_by_its_end() {
         const NOTES: [u8; 3] = [48, 60, 72];
-        const DUR_S: f32 = 0.9;
-        let ms = samples_at(0.001, SAMPLE_RATE);
+        // a 16th at 80 bpm: the shorter the note, the louder it still rings
+        const DUR_S: f32 = 15.0 / 80.0;
+        // the most of its peak a stopped note's last millisecond holds (opinion)
+        const STOPPED: f32 = 0.05;
         let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-        for (instrument, stop_s) in [
-            (Instrument::Guitar, GUITAR_MUTE_S),
-            (Instrument::Piano, DAMPER_S),
-            (Instrument::EpVel, DAMPER_S),
-            (Instrument::Nylon, nylon::NYLON.mute_s),
-            (Instrument::Archtop, archtop::ARCHTOP.mute_s),
-            (Instrument::Saxophone, sax::RELEASE_S),
-        ] {
-            let left = ms as f32 / samples_at(stop_s, SAMPLE_RATE) as f32;
+        let instruments =
+            (every_instrument().into_iter()).map(|on| (format!("{on:?}"), on.voice()));
+        let basses = (Style::ALL.iter().map(|style| style.sound.bass_voice))
+            .map(|bass| (format!("{bass:?} bass"), bass.voice()));
+        let mut rings_on = Vec::new();
+        for (name, voice) in instruments.chain(basses) {
             for midi in NOTES {
-                let note = instrument.voice()(midi, DUR_S, 0.6, SAMPLE_RATE);
-                let (end, top) = (peak(&note[note.len() - ms..]), peak(&note));
-                assert!(
-                    end < left * top,
-                    "{instrument:?}, MIDI {midi}: {end} at its end, {top} at its peak"
-                );
+                let note = voice(midi, DUR_S, 0.6, SAMPLE_RATE);
+                let last_ms = &note[note.len() - samples_at(0.001, SAMPLE_RATE)..];
+                let held = peak(last_ms) / peak(&note);
+                if held >= STOPPED {
+                    rings_on.push(format!("{name}, MIDI {midi}: {held:.3} of its peak"));
+                }
             }
         }
+        assert!(
+            rings_on.is_empty(),
+            "still sounding at its end: {rings_on:#?}"
+        );
     }
 
     /// The plucked strings and the saxophone, and the notes these tests sweep on

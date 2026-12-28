@@ -34,7 +34,7 @@ const FOLLOW: f32 = 0.35;
 /// How fast the breath fills the note, how long before the note's end it starts
 /// to stop, and how far it swells to the note's middle (opinion).
 const ATTACK_S: f32 = 0.014;
-pub(super) const RELEASE_S: f32 = 0.07;
+const RELEASE_S: f32 = 0.07;
 const SWELL_DB: f32 = 1.2;
 
 /// How far under its pitch a note starts, in cents, and how fast it reaches it
