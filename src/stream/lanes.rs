@@ -852,14 +852,18 @@ mod tests {
                 f64::atan2(cos, sin)
             })
             .collect();
-        let lags = lags(&playing.automation, buf.len());
-        let lag = |k: usize| lags[k * WINDOW + WINDOW / 2];
+        // off the wow and flutter themselves: a mistake in the lags the tape is
+        // handed would move both sides
+        let lead = |k: usize| {
+            let (middle, rate) = (k * WINDOW + WINDOW / 2, f64::from(SAMPLE_RATE));
+            wow_flutter().lead_s(middle as f64 / rate) * rate
+        };
         // past the first window, where the filters are still filling
         let off: Vec<String> = (phases.windows(2).enumerate().skip(1))
             .filter_map(|(k, pair)| {
                 let step = (pair[1] - pair[0] + PI).rem_euclid(TAU) - PI;
                 let bend = step / (per_frame * WINDOW as f64);
-                let want = (lag(k) - lag(k + 1)) / WINDOW as f64;
+                let want = (lead(k + 1) - lead(k)) / WINDOW as f64;
                 ((bend - want).abs() >= WITHIN).then(|| {
                     let t = ((k + 1) * WINDOW) as f64 / f64::from(SAMPLE_RATE);
                     format!("{t:.3} s: bent {bend:.5}, not {want:.5}")
