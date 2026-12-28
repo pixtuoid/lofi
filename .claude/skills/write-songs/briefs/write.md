@@ -71,7 +71,7 @@ Your task says how far the song leaves home. Where it **stays**, nothing here is
 
 **Who keeps the time through it**: the hat, the bass, the comp, the kick, or the tune itself.
 
-**How the way back is led**: a bass that climbs into the loop's first root, a note held over the line, a pickup, a player who is home a bar early, or a line that falls into it.
+**How the way back is led**: a bass that climbs into the loop's first root, a note held over the line, a pickup, a player who is home a bar early, or a line that falls into it. Or, where the kit plays in the section, all of it stops for the section's last beat, its last two or its last bar, and is back on the loop's 1, as the tracks' kits do in one in nine of the bars that end an eight (122 of hiphop's and sleep's tracks, measured on 2026-12-23).
 
 Say to yourself what the song's idea is, and what its opposite would be. That is the B section. What readers held against the first ones:
 
