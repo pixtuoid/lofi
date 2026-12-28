@@ -928,13 +928,16 @@ mod tests {
     }
 
     #[test]
-    fn a_shaker_is_as_loud_as_its_styles_hats() {
+    fn a_shaker_leans_on_the_beat_as_loud_as_its_styles_hats() {
         for &style in Style::ALL {
             let drums = &style.playing.drums;
             let middle = f32::midpoint(drums.hats_over_snare.base, drums.hats_over_snare.hi());
-            let [eighth, odd, ..] = drums.shaker_over_snare;
-            assert!((eighth - middle).abs() < 1e-6, "{style:?}: {eighth}");
-            assert!(odd < eighth, "{style:?}: {odd}");
+            let hand @ [first, second, third, fourth] = drums.shaker_over_snare;
+            assert!((first - middle).abs() < 1e-6, "{style:?}: {first}");
+            assert!(
+                second < first && third <= first && fourth < first,
+                "{style:?}: a hand that doesn't lean on the beat: {hand:?}"
+            );
         }
     }
 }
