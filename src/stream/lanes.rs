@@ -1286,7 +1286,14 @@ mod tests {
         use crate::synth::AUDIBLE_STEP_DB;
         let mut apart = Vec::new();
         for &style in Style::ALL {
-            let mut leads: Vec<_> = (style.playing.lead.instruments.iter())
+            let instruments = style.playing.lead.instruments;
+            for (instrument, _) in style.sound.lead_gains_db {
+                assert!(
+                    instruments.contains(instrument),
+                    "{style:?}'s `lead_gains_db` names {instrument:?}, which leads none of its songs"
+                );
+            }
+            let mut leads: Vec<_> = (instruments.iter())
                 .map(|&lead| {
                     // struck on each: a blown lead's next note ends the one before
                     let song = song_on(style, lead).strike(0);
