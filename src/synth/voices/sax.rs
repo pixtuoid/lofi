@@ -227,8 +227,8 @@ mod tests {
         );
     }
 
-    /// A held note sways in pitch and in level as its vibrato is set to, and
-    /// swells to its middle.
+    /// Once its vibrato is whole, a held note sways in pitch and in level as it is
+    /// set to, and it swells to its middle.
     #[test]
     fn a_held_note_sways_and_swells_as_it_is_set() {
         // of what is set, over what the window and the breath's noise move a
@@ -239,13 +239,20 @@ mod tests {
         const MIDDLE: u8 = 12;
         let note = held(FIT_VEL);
         let level = |at_s: f32| partial_db(&note, c4_hz(), at_s - WINDOW_S / 2.0);
-        let [up, down] = [MIDDLE, MIDDLE + 1].map(crest_s);
-        let cents = cents_at(&note, up) - cents_at(&note, down);
+        let whole = (0u8..)
+            .step_by(2)
+            .find(|&nth| crest_s(nth) > VIBRATO_WHOLE_S)
+            .unwrap();
         let set = 2.0 * f64::from(VIBRATO_CENTS);
-        assert!(
-            (cents - set).abs() < NEAR * set,
-            "{cents:.1} cents, set to {set:.1}"
-        );
+        for nth in [whole, MIDDLE] {
+            let cents = cents_at(&note, crest_s(nth)) - cents_at(&note, crest_s(nth + 1));
+            assert!(
+                (cents - set).abs() < NEAR * set,
+                "{cents:.1} cents {:.2} s in, set to {set:.1}",
+                crest_s(nth)
+            );
+        }
+        let [up, down] = [MIDDLE, MIDDLE + 1].map(crest_s);
         let sway = level(up) - level(down);
         let set = 2.0 * f64::from(VIBRATO_DB);
         assert!(
