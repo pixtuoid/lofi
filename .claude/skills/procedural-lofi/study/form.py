@@ -47,12 +47,22 @@ def plays(levels, silence):
     return [level > floor for level in around]
 
 
+def mixed(levels):
+    """The power of each step of a track, from its stems' `levels`, each stem's
+    as `plays` reads them."""
+    return [sum(step) for step in zip(*levels.values())]
+
+
+def silence_of(levels):
+    """The power under which nothing sounds in the track of these stems'
+    `levels`."""
+    return under(mixed(levels), LOUD_TWENTIETH, SOUNDS_DB)
+
+
 def laid_out(levels):
-    """A track's form from its stems' `levels`, each stem's as `plays` reads
-    them."""
-    mix = [sum(step) for step in zip(*levels.values())]
-    silence = under(mix, LOUD_TWENTIETH, SOUNDS_DB)
-    sounding = [i for i, level in enumerate(mix) if level > silence]
+    """A track's form from its stems' `levels`."""
+    silence = silence_of(levels)
+    sounding = [i for i, level in enumerate(mixed(levels)) if level > silence]
     start, end = sounding[0], sounding[-1] + 1
     drums, bass = (plays(levels[name][start:end], silence) for name in ("drums", "bass"))
     return {
@@ -73,9 +83,13 @@ def levels_of(path):
     return (x[: steps * step].mean(axis=1).reshape(steps, step) ** 2).mean(axis=1).tolist()
 
 
+def levels_in(root):
+    """The levels of each stem in `root`."""
+    return {name: levels_of(root / f"{name}.flac") for name in powers(root)}
+
+
 def one(root, split_id):
-    levels = {name: levels_of(root / f"{name}.flac") for name in powers(root)}
-    return {**laid_out(levels), "split_id": split_id}
+    return {**laid_out(levels_in(root)), "split_id": split_id}
 
 
 def main(directory, prefix):
