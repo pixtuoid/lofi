@@ -371,6 +371,7 @@ mod tests {
             [0.75, 0.45, 0.40],
             [0.75, 0.225, 0.20],
             [0.75, 0.225, 0.20],
+            [0.75, 0.45, 0.40],
         ];
         for (&style, pad) in Style::ALL.iter().zip(pads) {
             // the song's first phrase strikes every lane
