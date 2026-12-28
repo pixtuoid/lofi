@@ -81,9 +81,10 @@ impl Shifter {
         }
     }
 
-    /// Whether both chains hold only zeros, so silence in plays silence out.
+    /// Whether both chains hold only zeros, the first's last output among them,
+    /// so silence in plays silence out.
     pub(crate) fn at_rest(&self) -> bool {
-        self.late == 0.0 && self.pair.iter().all(Cascade::at_rest)
+        self.pair.iter().all(Cascade::at_rest)
     }
 }
 
