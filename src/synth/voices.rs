@@ -829,6 +829,7 @@ fn ring(phasors: &[Phasor], n: usize, sr: u32) -> Vec<f64> {
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum BassVoice {
     Electric,
+    Synth,
     Double,
 }
 
@@ -836,36 +837,53 @@ impl BassVoice {
     pub(super) fn voice(self) -> NoteVoice {
         match self {
             Self::Electric => bass_note,
+            Self::Synth => synth_bass_note,
             Self::Double => double_bass::note,
         }
     }
 }
 
-/// The electric bass's attack length, and the share of the note its release
+/// A [`harmonic_bass`]'s attack length, and the share of the note its release
 /// takes: a sub held at full level up to the next note reads as mud.
 const BASS_ATTACK_S: f32 = 0.03;
 const BASS_RELEASE_SHARE: f32 = 0.5;
 /// The electric bass's 2nd to 5th harmonics in dB under its fundamental, set so
 /// its lane's long-term spectrum sounds them where six hiphop tracks' lines do,
-/// as Logic Pro's split reads them (LOFI-BIBLE §3). Its partials' fall per
-/// second: a floor, and what each hertz a partial sounds at adds.
+/// as Logic Pro's split reads them (LOFI-BIBLE §3).
 const BASS_HARMONICS_DB: [f32; 4] = [-12.7, -27.6, -38.8, -50.9];
+/// The synth bass's 2nd to 8th, at the medians of house's playlist's 33 bass
+/// lines, as the card's split reads them (the PR that set the voice holds the
+/// measure).
+const SYNTH_BASS_HARMONICS_DB: [f32; 7] = [-6.2, -12.4, -16.1, -21.2, -24.2, -30.5, -33.6];
+/// A [`harmonic_bass`]'s partials' fall per second: a floor, and what each
+/// hertz a partial sounds at adds.
 const BASS_DECAY: f32 = 0.2;
 const BASS_DECAY_PER_HZ: f32 = 0.005;
 
-/// The electric bass: a fundamental and [`BASS_HARMONICS_DB`], each falling
-/// faster the higher it sounds, since a string's "damping typically increases
-/// with frequency"
+/// The electric bass, whose partials fall faster the higher they sound, since a
+/// string's "damping typically increases with frequency"
 /// (<https://ccrma.stanford.edu/~jos/pasp/Frequency_Dependent_Damping.html>).
-/// Each partial starts at zero, not at its peak as a [`Partial`] does, since
-/// at their peaks the harmonics line up at the top of every period, raising
-/// the lane's crest so far that it would peak past full scale as loud as it
-/// plays. Its soft attack lets the kick keep the transient.
 fn bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+    harmonic_bass(&BASS_HARMONICS_DB, midi, dur_s, vel, sr)
+}
+
+/// A synth's bass, brighter than the electric, its partials falling as that
+/// one's do (opinion).
+fn synth_bass_note(midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
+    harmonic_bass(&SYNTH_BASS_HARMONICS_DB, midi, dur_s, vel, sr)
+}
+
+/// A bass of a fundamental and its harmonics from the 2nd up, at
+/// `harmonics_db`, each falling faster the higher it sounds. Each partial
+/// starts at zero, not at its peak as a [`Partial`] does, since at their peaks
+/// the harmonics line up at the top of every period, raising the lane's crest
+/// so far that it would peak past full scale as loud as it plays. Its soft
+/// attack lets the kick keep the transient.
+fn harmonic_bass(harmonics_db: &[f32], midi: u8, dur_s: f32, vel: f32, sr: u32) -> Vec<f32> {
     let n = samples_at(dur_s, sr);
     let f = midi_freq(f32::from(midi));
     let env = env_ar(n, BASS_ATTACK_S, dur_s * BASS_RELEASE_SHARE, sr);
-    let harmonics = BASS_HARMONICS_DB
+    let harmonics = harmonics_db
         .iter()
         .map(|&db| gain_of_db(f64::from(db)) as f32);
     let partials: Vec<(f32, f32, f32)> = (std::iter::once(1.0).chain(harmonics))
@@ -1311,29 +1329,35 @@ mod tests {
         );
     }
 
-    /// The electric bass rings its 2nd and 3rd harmonics near where the hiphop
-    /// playlist's basses sound them (LOFI-BIBLE §3), on either side, well clear
-    /// of where the string plucked at a fifth of its length that it replaced
-    /// rang them (the PR that set the voice holds both).
+    /// A bass rings its 2nd and 3rd harmonics near where its playlist's basses
+    /// sound them, on either side, well clear of another bass's: for the
+    /// electric (LOFI-BIBLE §3), the string plucked at a fifth of its length
+    /// that it replaced; for the synth, the electric (the PR that set each voice
+    /// holds both).
     #[test]
-    fn a_bass_notes_2nd_and_3rd_sit_near_the_playlists() {
+    fn a_bass_notes_2nd_and_3rd_sit_near_its_playlists() {
         const A1: u8 = 33;
         const RINGING: (f32, f32) = (0.1, 0.35);
-        // the 2nd's and the 3rd's dB under the fundamental
-        const THEIRS: [f64; 2] = [-15.0, -30.0];
-        const STRINGS: [f64; 2] = [-8.0, -16.0];
         let f = f64::from(midi_freq(f32::from(A1)));
-        let note = bass_note(A1, 1.0, 0.8, SAMPLE_RATE);
-        let w = &note[onset(RINGING.0, SAMPLE_RATE)..onset(RINGING.1, SAMPLE_RATE)];
-        let db = |k: f64| 10.0 * (power(w, SAMPLE_RATE, k * f) / power(w, SAMPLE_RATE, f)).log10();
-        for ((k, theirs), string) in [2.0, 3.0].into_iter().zip(THEIRS).zip(STRINGS) {
-            let level = db(k);
-            // closer to theirs than halfway to the string's (opinion)
-            let within = (string - theirs).abs() / 2.0;
-            assert!(
-                (level - theirs).abs() < within,
-                "harmonic {k} at {level:.1} dB, theirs {theirs}"
-            );
+        // the 2nd's and the 3rd's dB under the fundamental, theirs and the
+        // other bass's
+        for (bass, theirs, others) in [
+            (BassVoice::Electric, [-15.0, -30.0], [-8.0, -16.0]),
+            (BassVoice::Synth, [-6.2, -12.4], [-15.0, -30.0]),
+        ] {
+            let note = bass.voice()(A1, 1.0, 0.8, SAMPLE_RATE);
+            let w = &note[onset(RINGING.0, SAMPLE_RATE)..onset(RINGING.1, SAMPLE_RATE)];
+            let db =
+                |k: f64| 10.0 * (power(w, SAMPLE_RATE, k * f) / power(w, SAMPLE_RATE, f)).log10();
+            for ((k, theirs), other) in [2.0, 3.0].into_iter().zip(theirs).zip(others) {
+                let level = db(k);
+                // closer to theirs than halfway to the other's (opinion)
+                let within = f64::abs(other - theirs) / 2.0;
+                assert!(
+                    (level - theirs).abs() < within,
+                    "{bass:?}: harmonic {k} at {level:.1} dB, theirs {theirs}"
+                );
+            }
         }
     }
 

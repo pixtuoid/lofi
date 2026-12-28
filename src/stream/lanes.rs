@@ -1209,8 +1209,18 @@ mod tests {
             (Lane::Comp, Some(Instrument::Piano), -16.3),
             (Lane::Comp, Some(Instrument::Guitar), -16.3),
         ];
+        let house: &[Row] = &[
+            (Lane::Pad, None, -14.8),
+            (Lane::Drums, None, -8.7),
+            (Lane::Bass, None, -12.0),
+            (Lane::Sparkle, Some(Instrument::EpVel), -14.9),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -15.1),
+            (Lane::Sparkle, Some(Instrument::Pluck), -15.1),
+            (Lane::Comp, Some(Instrument::Piano), -22.5),
+            (Lane::Comp, Some(Instrument::EpVel), -19.3),
+        ];
         // in `Style::ALL`'s order
-        let rows: [&[Row]; Style::ALL.len()] = [hiphop, sleep, bossa, jazz];
+        let rows: [&[Row]; Style::ALL.len()] = [hiphop, sleep, bossa, jazz, house];
         let mut off = Vec::new();
         for (&style, rows) in Style::ALL.iter().zip(rows) {
             let song = song(style);

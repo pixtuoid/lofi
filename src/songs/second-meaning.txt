@@ -1,0 +1,232 @@
+// THE IDEA: a long note falls to a short one, the chord climbs a step, and the short one is said
+// again: the same word, and it means something else.
+
+style house
+key G# minor
+tempo 120
+swing 16th 56
+lead ep
+comp piano
+hats 160 160
+kick-late 0
+kit kick 120, snare 100 100, hat 105 100
+intro 0
+outro 4
+bars 80
+
+pad 1: 0 Emaj7 E3 G#3 D#4
+pad 2: 0 F# F#3 A#3 C#4
+pad 3: 0 G#m7 F#3 B3 D#4
+pad 4 = 3
+pad 5-7 = 1
+pad 8: 0 G#m7 F#3 G#3 B3 D#4
+pad 9-36 = 1
+pad 37: 0 Emaj9 E3 G#3 D#4 F#4
+pad 38: 0 F# F#3 A#3 C#4 F#4
+pad 39: 0 G#m7 G#3 B3 D#4 F#4
+pad 40 = 39
+pad 41-52 = 37
+pad 53-60 = 37
+pad 61-76 = 1
+pad 77-80 = 37
+
+hat 5: 2 6 10 14
+hat 6-8 = 5
+hat 37-40 = 5
+hat 45-48 = 37
+hat 49-52 = 48
+
+open 9: 2 6 10 14
+open 10-36 = 9
+open 53-76 = 9
+
+clap 13: 4 12
+clap 14-40 = 13
+clap 45-72 = 13
+
+kick 1: 0 4 8 12
+kick 2-36 = 1
+kick 53-76 = 1
+
+lead 9: 8+:4 C#5 | 13-:2 G#4
+lead 10: 0:6 G#4 | 8:4 C#5 | 13-:2 G#4
+lead 11: 0-:10 G#4
+lead 13: 8+:4 C#5 | 13-:2 G#4
+lead 14: 0:6 G#4 | 8+:4 C#5 | 13-:2 A#4
+lead 15: 0:10 A#4
+lead 17: 3-:3 F#4 | 6:2 B4 | 8+:4 C#5 | 13-:2 A#4
+lead 18: 0:14 A#4
+lead 21: 3-:3 F#4 | 6:2 B4 | 8+:4 C#5 | 13-:2 G#4
+lead 22: 0:6 G#4 | 10-:5 F#4
+lead 23: 0:10 G#4
+lead 24: 8:4 B4 | 13-:2 F#4
+lead 25: 0-:6 F#4 | 8+:4 C#5 | 13-:2 G#4
+lead 26: 0:7 G#4
+lead 29: 8-:3 G#4 | 11:4 B4
+lead 30: 0:6 A#4 | 8-:3 A#4 | 11+:4 C#5
+lead 31: 0:10 B4
+lead 32: 8:4 B4 | 13-:2 F#4
+lead 33: 0-:6 F#4 | 8:4 C#5 | 13-:2 G#4
+lead 34: 0:6 G#4 | 8+:4 D#5 | 13:2 A#4
+lead 35: 0+:5 A#4 | 6:8 B4
+lead 41: 4-:5 C#5 | 10-:16 F#5
+lead 42: 12--:12 D#5
+lead 43: 10--:14 G#4
+lead 48: 8-:4 B4 | 13-:2 D#5
+lead 49: 0-:12 C#5
+lead 52: 8:12 D#5
+lead 53: 8+:4 C#5 | 13:2 G#4
+lead 54: 0+:6 G#4 | 8++:4 D#5 | 13:2 A#4
+lead 55: 0+:5 A#4 | 6:4 B4 | 10-:8 G#4
+lead 57: 8+:4 C#5 | 13:2 E5
+lead 58: 0+:6 D#5 | 8+:4 C#5 | 13-:2 G#4
+lead 59: 0:10 G#4
+lead 61 = 17
+lead 62: 0:7 A#4 | 10-:5 F#4
+lead 63 = 23
+lead 64 = 32
+lead 65 = 33
+lead 66: 0:6 G#4 | 8+:4 C#5 | 13+:2 F#5
+lead 67: 0+:5 F#5 | 6-:8 D#5
+lead 69 = 29
+lead 70: 0:6 A#4 | 8-:3 A#4 | 11-:4 F#4
+lead 71: 0:12 G#4
+lead 73: 8:4 C#5 | 13-:2 G#4
+lead 74: 0-:6 G#4 | 8-:4 C#5 | 13--:2 G#4
+lead 75: 0-:12 G#4
+
+comp 1: 0-:7 E3 B3 F#4 | 8:4 E3 B3 G#4 | 13-:2 B2 F#3 D#4
+comp 2: 0:9 C#3 A#3 D#4
+comp 3: 0-:12 D#3 G#3 C#4 F#4
+comp 4: 10-:4 F#3 C#4 G#4
+comp 5: 0:4 E3 B3 F#4 | 7-:1 E3 B3 F#4 | 10:2 E3 B3 G#4
+comp 6: 0:3 F#3 C#4 G#4 | 7-:1 C#3 A#3 D#4
+comp 7: 0:4 D#3 G#3 C#4 F#4 | 7-:1 D#3 G#3 C#4 F#4 | 10:2 F#3 C#4 G#4
+comp 8: 2:3 G#3 D#4 A#4 | 10-:2 F#3 C#4 G#4
+comp 9: 0:4 E3 B3 F#4 | 7-:1 B2 F#3 D#4 | 10-:2 E3 B3 F#4
+comp 10: 0:3 C#3 G#3 F#4 | 7-:1 C#3 A#3 D#4 | 14-:5 C#3 G#3 D#4
+comp 11: 7-:1 D#3 G#3 C#4 F#4 | 10-:2 F#3 C#4 G#4
+comp 12: 5-:1 F#3 C#4 G#4 | 12:2 F#3 C#4 G#4
+comp 13: 0:4 E3 B3 F#4 | 7-:1 B2 F#3 D#4 | 10-:2 E3 B3 F#4
+comp 14: 0:3 C#3 G#3 F#4 | 7-:1 C#3 A#3 D#4 | 10-:2 F#3 C#4 G#4 | 14:5 D#3 G#3 C#4 F#4
+comp 15: 7-:1 D#3 G#3 C#4 F#4 | 12:2 B2 G#3 D#4
+comp 16: 2:2 F#3 C#4 G#4 | 5-:1 F#3 C#4 G#4 | 10:2 G#3 D#4 A#4
+comp 17: 0:3 E3 B3 G#4 | 7-:1 E3 B3 F#4 | 10-:2 E3 B3 G#4
+comp 18: 0:3 C#3 G#3 F#4 | 7-:1 C#3 A#3 D#4 | 14:5 D#3 G#3 C#4 F#4
+comp 19: 7-:1 D#3 G#3 C#4 F#4 | 10:2 F#3 C#4 G#4
+comp 20: 2:3 F#3 C#4 G#4 | 10-:3 B2 G#3 D#4
+comp 21: 0:3 E3 B3 F#4 | 7-:1 E3 B3 G#4 | 10-:2 E3 B3 F#4
+comp 22: 0:3 C#3 G#3 F#4 | 7-:1 C#3 A#3 D#4 | 14:5 C#3 G#3 D#4
+comp 23: 7-:1 D#3 G#3 C#4 F#4 | 12:2 B2 G#3 D#4
+comp 24: 2:2 F#3 C#4 G#4 | 5-:1 F#3 C#4 G#4 | 10-:2 F#3 C#4 G#4 | 14:5 B2 F#3 D#4
+comp 25: 5-:1 B2 F#3 D#4 | 11-:1 E3 B3 F#4 | 14:5 C#3 G#3 F#4
+comp 26: 5-:1 C#3 A#3 D#4 | 8+:4 F#3 C#4 G#4 | 13:2 C#3 A#3 D#4
+comp 27: 0+:6 B2 G#3 D#4 | 10-:2 D#3 G#3 C#4 F#4
+comp 28: 2:2 F#3 C#4 G#4 | 7-:1 F#3 C#4 G#4 | 10:2 D#3 G#3 C#4 F#4
+comp 29: 0:4 E3 B3 G#4 | 7-:1 E3 B3 F#4 | 10-:1 B2 F#3 D#4 | 14:4 C#3 G#3 F#4
+comp 30: 5-:1 C#3 A#3 D#4 | 12:1 F#3 C#4 G#4 | 14:5 D#3 G#3 C#4 F#4
+comp 31: 7-:1 D#3 G#3 C#4 F#4 | 11:2 F#3 C#4 G#4
+comp 32: 2:3 G#3 D#4 A#4 | 7-:1 F#3 C#4 G#4 | 10-:2 F#3 C#4 G#4 | 14:5 B2 F#3 D#4
+comp 33 = 25
+comp 34: 5-:1 C#3 A#3 D#4 | 11:1 F#3 C#4 G#4 | 14:5 D#3 G#3 C#4 F#4
+comp 35: 7-:1 D#3 G#3 C#4 F#4 | 12:2 F#3 C#4 G#4
+comp 36: 2:2 F#3 C#4 G#4 | 5-:1 F#3 C#4 G#4 | 10:5 G#3 D#4 A#4
+comp 37: 0:14 B2 E3 B3 G#4
+comp 39: 0-:28 B2 F#3 C#4 G#4
+comp 41: 0-:14 E2 B2 F#3
+comp 42: 0--:14 F#2 C#3 G#3
+comp 43: 0--:26 G#2 D#3 C#4
+comp 44: 12-:4 B2
+comp 45: 0-:28 C#3 G#3 F#4
+comp 47: 0-:28 D#3 C#4 G#4
+comp 49: 2-:11 B2 F#3 C#4
+comp 50: 2-:7 C#3 G#3 D#4 | 10-:4 C#3 G#3 D#4
+comp 51: 2:4 D#3 G#3 C#4 F#4 | 10:3 D#3 G#3 C#4 F#4 | 14:2 F#3 C#4 G#4
+comp 52: 2:3 F#3 C#4 G#4 | 6:2 F#3 C#4 G#4 | 10:3 G#3 D#4 A#4 | 14+:6 C#3 F#3 C#4 G#4
+comp 53: 7:1 B2 E3 B3 F#4 | 10+:3 B2 E3 B3 F#4
+comp 54: 0+:4 C#3 G#3 C#4 F#4 | 7:1 C#3 A#3 D#4 | 10:2 F#3 C#4 G#4 | 14+:5 D#3 G#3 C#4 F#4
+comp 55: 7:1 D#3 G#3 C#4 F#4 | 12+:3 B2 G#3 D#4
+comp 56: 2:3 F#3 C#4 G#4 | 10+:3 G#3 D#4 A#4
+comp 57: 0+:4 B2 E3 B3 G#4 | 7:1 E3 B3 F#4 | 10:2 B2 E3 B3 F#4 | 14+:5 C#3 G#3 C#4 F#4
+comp 58: 7:1 C#3 A#3 D#4 | 10:2 F#3 C#4 G#4 | 14+:5 D#3 G#3 C#4 F#4
+comp 59: 7:1 D#3 G#3 C#4 F#4 | 12:3 F#3 C#4 G#4
+comp 60: 2+:3 F#3 C#4 G#4 | 7-:1 F#3 C#4 G#4 | 10+:3 G#3 D#4 A#4
+comp 61 = 17
+comp 62 = 22
+comp 63 = 23
+comp 64 = 24
+comp 65 = 25
+comp 66: 5-:1 C#3 A#3 D#4 | 11:1 F#3 C#4 G#4 | 14:5 G#3 D#4 A#4
+comp 67: 7-:1 F#3 C#4 G#4 | 12:2 D#3 G#3 C#4 F#4
+comp 68: 2:2 F#3 C#4 G#4 | 7-:1 F#3 C#4 G#4 | 10:2 G#3 D#4 A#4
+comp 69 = 29
+comp 70: 5-:1 C#3 A#3 D#4 | 12:1 C#3 A#3 D#4 | 14:5 C#3 G#3 D#4
+comp 71: 7-:1 D#3 G#3 C#4 F#4 | 12:2 B2 G#3 D#4
+comp 72: 2:3 F#3 C#4 G#4 | 10-:2 D#3 G#3 C#4 F#4
+comp 73: 0-:4 E3 B3 F#4 | 7-:1 B2 F#3 D#4 | 10-:2 E3 B3 F#4
+comp 74: 0-:3 C#3 G#3 F#4 | 7-:1 C#3 A#3 D#4 | 14-:5 C#3 G#3 D#4
+comp 75: 7--:1 D#3 G#3 C#4 F#4 | 12-:3 B2 G#3 D#4
+comp 76: 2-:5 F#3 C#4 G#4
+comp 77: 0-:7 E2 B2 G#3 F#4 | 8-:4 E3 B3 G#4 | 13-:2 B2 F#3 D#4
+comp 78: 0-:12 F#2 C#3 A#3 D#4
+comp 79: 0--:28 G#2 D#3 B3 A#4
+
+bass 1: 0-:12 E1
+bass 2: 0-:12 F#1
+bass 3: 0-:12 G#1
+bass 4: 3-:6 D#2 | 11-:2 F#1 | 14:4 E1
+bass 5: 3-:2 E1 | 6:4 B1 | 14:4 F#1
+bass 6: 3-:2 F#1 | 6:4 C#2 | 14:4 G#1
+bass 7: 3-:2 G#1 | 6:4 D#2 | 11-:3 B1
+bass 8: 0:6 G#1 | 11-:2 F#1 | 14:4 E1
+bass 9-12 = 5
+bass 13 = 5
+bass 14: 3-:2 F#1 | 6:3 C#2 | 11-:2 C#2 | 14:4 G#1
+bass 15: 3-:2 G#1 | 6+:6 D#2
+bass 16: 3:2 D#2 | 6:3 B1 | 11-:2 G#1 | 14:4 E1
+bass 17-18 = 13
+bass 19-20 = 7
+bass 21-22 = 13
+bass 23 = 7
+bass 24: 0:4 G#1 | 6-:2 G#1 | 9-:1 B1 | 11:2 D#2 | 14+:4 E2
+bass 25: 3-:2 E1 | 6:2 B1 | 9:3 C#2 | 14:4 F#1
+bass 26: 3-:2 F#1 | 6:2 C#2 | 9:3 D#2 | 14:4 G#1
+bass 27: 3-:2 G#1 | 6:2 D#2 | 9:3 B1 | 14-:2 D#2
+bass 28: 0:6 G#1 | 8-:2 G#1 | 11-:2 F#1 | 14:4 E1
+bass 29-30 = 25
+bass 31: 3-:2 G#1 | 6+:6 D#2
+bass 32 = 16
+bass 33-34 = 25
+bass 35 = 27
+bass 36: 0:6 G#1 | 9-:1 G#1 | 11:2 B1 | 14:2 D#2
+bass 37: 0+:8 B1 | 10:4 F#1
+bass 38: 0:12 F#1
+bass 39: 0+:8 B1 | 10:4 E2
+bass 40: 0:12 D#2
+bass 45: 0+:6 B1 | 6+:6 E2 | 14-:2 D#2
+bass 46: 0:6 A#1 | 6+:6 D#2 | 14-:2 C#2
+bass 47: 0:12 G#1
+bass 49: 0:6 G#1 | 6:6 B1 | 14-:2 A#1
+bass 50: 0:6 A#1 | 6+:6 C#2 | 14-:2 B1
+bass 51: 0+:6 B1 | 6+:6 D#2 | 14:7 C#2
+bass 52: 8+:4 D#2
+bass 53: 0++:5 E2 | 6+:5 E1 | 14:4 F#1
+bass 54: 3:2 F#1 | 6+:2 C#2 | 9:3 D#2 | 14:4 G#1
+bass 55: 3:2 G#1 | 6+:6 D#2
+bass 56: 0+:6 G#1 | 6+:4 B1 | 11:2 A#1 | 14:4 E1
+bass 57: 3:2 E1 | 6+:2 B1 | 9:3 C#2 | 14:4 F#1
+bass 58 = 54
+bass 59: 3:2 G#1 | 6+:3 D#2 | 9:3 B1 | 14-:2 D#2
+bass 60: 0:6 G#1 | 8-:2 G#1 | 11-:2 F#1 | 14:4 E1
+bass 61-62 = 13
+bass 63 = 7
+bass 64 = 24
+bass 65-67 = 25
+bass 68 = 28
+bass 69-70 = 25
+bass 71: 3-:2 G#1 | 6:6 D#2
+bass 72 = 16
+bass 73: 3-:2 E1 | 6-:5 B1 | 14-:4 F#1
+bass 74: 3-:2 F#1 | 6-:5 C#2 | 14-:4 G#1
+bass 75: 3-:2 G#1 | 6-:8 D#2
+bass 76: 3-:12 G#1
