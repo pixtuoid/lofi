@@ -1205,10 +1205,12 @@ mod tests {
         num / den
     }
 
-    /// Where `note` peaks, in cents off `hz`, over the span `(lo, hi)`.
+    /// Where `note` peaks, in cents off `hz`, over the span `(lo, hi)`: under
+    /// [`hann`], so a louder partial's leakage doesn't pull the peak.
     pub(super) fn peak_cents(note: &[f32], hz: f64, (lo, hi): (f64, f64)) -> f64 {
         const STEP_CENTS: f64 = 0.05;
-        let level = |cents: f64| power(note, SAMPLE_RATE, hz * 2f64.powf(cents / 1200.0));
+        let note = hann(note);
+        let level = |cents: f64| power(&note, SAMPLE_RATE, hz * 2f64.powf(cents / 1200.0));
         (0..=((hi - lo) / STEP_CENTS) as u32)
             .map(|k| lo + f64::from(k) * STEP_CENTS)
             .max_by(|&a, &b| level(a).total_cmp(&level(b)))
@@ -1927,16 +1929,23 @@ mod tests {
         assert!(off.is_empty(), "partials off as they are set: {off:#?}");
     }
 
-    /// A written song may ask any instrument for any note, and a wind's lasts as
-    /// long as its breath.
+    /// A written song may ask any instrument or bass for any note, and a wind's
+    /// lasts as long as its breath.
     #[test]
-    fn the_lowest_note_dies_away_on_every_instrument_not_blown() {
-        const HELD_S: f32 = 4.0;
-        for on in every_instrument().into_iter().filter(|on| !on.blown()) {
-            let note = on.voice()(0, HELD_S, 0.8, SAMPLE_RATE);
+    fn the_lowest_note_dies_away_on_every_bass_and_instrument_not_blown() {
+        const HELD_S: f32 = 8.0;
+        // before the longest release, the electric bass's
+        let open = samples_at(HELD_S * (1.0 - BASS_RELEASE_SHARE), SAMPLE_RATE);
+        let instruments = (every_instrument().into_iter())
+            .filter(|on| !on.blown())
+            .map(|on| (format!("{on:?}"), on.voice()));
+        let basses = (Style::ALL.iter().map(|style| style.sound.bass_voice))
+            .map(|bass| (format!("{bass:?} bass"), bass.voice()));
+        for (name, voice) in instruments.chain(basses) {
+            let note = voice(0, HELD_S, 0.8, SAMPLE_RATE);
             let second = SAMPLE_RATE as usize;
-            let (first, last) = (&note[..second], &note[note.len() - second..]);
-            assert!(mean_square_db(last) < mean_square_db(first), "{on:?}");
+            let (first, last) = (&note[..second], &note[open - second..open]);
+            assert!(mean_square_db(last) < mean_square_db(first), "{name}");
         }
     }
 
