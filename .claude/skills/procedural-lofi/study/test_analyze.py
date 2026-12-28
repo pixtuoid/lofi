@@ -90,7 +90,7 @@ class BassNotes(unittest.TestCase):
 
 
 class BassLine(unittest.TestCase):
-    def test_a_line_is_counted_over_the_beats_it_is_heard_in(self):
+    def test_a_line_is_counted_over_every_beat_of_the_grid(self):
         import numpy as np
 
         # ten beats of half a second: a pickup, a note on each of the first eight
