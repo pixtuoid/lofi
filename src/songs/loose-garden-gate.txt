@@ -1,6 +1,6 @@
 // The idea: F leans on the gate. The lead says it long, then short, and has to step over home to
-// a higher note that it strikes three times; in the round only the B chord lets it swing F to, the
-// half step up to F#.
+// a higher note that it strikes three times; in the round only the B chord lets it swing up the
+// half step, F to F#.
 
 style house
 key F# major
