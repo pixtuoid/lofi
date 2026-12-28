@@ -616,8 +616,8 @@ pub static SLEEP: Style = Style {
 };
 
 /// The loud and the soft of the shaker's hand on the first beat of a bar in the
-/// take of "Written By Hand" the owner liked, its first 16th as hard as
-/// [`shaken_as`] makes hiphop's.
+/// take of "Written By Hand" the owner liked, its first 16th as hard as the
+/// middle of its hats, as [`shaken_as`] has it.
 const BOSSA_SHAKEN: [f32; STEPS_PER_BEAT] = {
     let loud = shaken_as(HAT_OVER_SNARE)[0];
     [loud, 0.38 * loud, 0.62 * loud, 0.45 * loud]
@@ -703,15 +703,16 @@ pub(crate) static BOSSA: Style = Style {
         // from its playlist's slowest track to its fastest, since each of its
         // songs takes a track's tempo
         bpm: Spread::between(64.0, 91.0),
-        // set as hiphop's are, but for the hats' upper ends: their fall stops
-        // where hiphop's does, no longer hat having been heard, and their band
-        // where `a_hat_sounds_under_the_drums_chain` stops it
+        // set as hiphop's are, but for the hats' upper ends, which stop where
+        // hiphop's do: no longer hat has been heard, and
+        // `a_hat_sounds_under_the_drums_chain` holds the written songs' bands
+        // under every style's drums' corner
         kit: Kit {
             kick_fall: Spread::between(1.18, 1.61),
             snare_fall: Spread::between(0.56, 1.12),
             snare_band: Spread::between(0.93, 1.18),
-            hat_fall: Spread::between(1.33, 1.71),
-            hat_band: Spread::between(1.36, 1.65),
+            hat_fall: Spread::between(1.33, HIPHOP.playing.kit.hat_fall.hi()),
+            hat_band: Spread::between(1.36, HIPHOP.playing.kit.hat_band.hi()),
         },
     },
     sound: Sound {
