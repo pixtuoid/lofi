@@ -16,7 +16,7 @@ SMALL_EFFECT = 0.2
 
 # the styles a take plays, each read against its own corpus:
 # `src/style.rs`'s records
-STYLES = ("hiphop", "sleep", "jazzlofi")
+STYLES = ("hiphop", "sleep", "bossa", "jazzlofi")
 # the groups the judge batch holds, a take's first name: a group of each
 # style's own takes, then one of each of batch.rs's `JUDGE_SWEEPS`
 GROUPS = STYLES + ("rain",)

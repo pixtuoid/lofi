@@ -778,6 +778,9 @@ mod tests {
         named.sort();
         named.dedup();
         let want = [
+            ["bossa", "busy", "bossa"],
+            ["bossa", "empty", "bossa"],
+            ["bossa", "moderate", "bossa"],
             ["hiphop", "busy", "hiphop"],
             ["hiphop", "empty", "hiphop"],
             ["hiphop", "moderate", "hiphop"],

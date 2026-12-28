@@ -30,6 +30,7 @@ const SONGS: [&[&str]; Style::ALL.len()] = [
         "chin-on-windowsill",
         "feather-takes-ages",
     ],
+    &["door-left-ajar", "held-then-spilled", "say-it-slower"],
     &["ink-still-wet", "orange-in-midair"],
 ];
 

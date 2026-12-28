@@ -221,10 +221,12 @@ impl Performance {
 
     /// Asks for new controls, which the music takes up at the next bar.
     ///
-    /// It moves to them smoothly: the levels within a beat, the rain over a few
-    /// bars. The daylight waits for the next song. Of several calls before one
-    /// bar, the last wins, and one before the first [`render`](Self::render)
-    /// replaces the controls [`new`](Self::new) was given.
+    /// What is playing moves to them smoothly: its level within a beat, the rain
+    /// over a few bars. Drums that come in after an empty room are at their level
+    /// from the first hit. The daylight waits for the next song. Of several calls
+    /// before one bar, the last wins, and one before the first
+    /// [`render`](Self::render) replaces the controls [`new`](Self::new) was
+    /// given.
     pub fn set_controls(&mut self, controls: Controls) {
         self.asked = controls;
     }
@@ -364,8 +366,12 @@ mod tests {
             ]
         };
         // in `Style::ALL`'s order
-        let pads: [[f32; 3]; Style::ALL.len()] =
-            [[0.75, 0.225, 0.20], [0.75, 0.45, 0.40], [0.75, 0.225, 0.20]];
+        let pads: [[f32; 3]; Style::ALL.len()] = [
+            [0.75, 0.225, 0.20],
+            [0.75, 0.45, 0.40],
+            [0.75, 0.225, 0.20],
+            [0.75, 0.225, 0.20],
+        ];
         for (&style, pad) in Style::ALL.iter().zip(pads) {
             // the song's first phrase strikes every lane
             let run = Run::Written(Arc::new(song_in(style)), 2);

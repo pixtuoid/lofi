@@ -65,23 +65,6 @@ fn at_intensity(gains: [f32; 3], intensity: f32) -> f32 {
     gains[k] * (1.0 - t) + gains[k + 1] * t
 }
 
-/// `lane`'s gain at `intensity` where a song of this `sound` plays no note of
-/// it: its [`lane_gain`] there, or where that is 0 the one at the nearest of
-/// [`TIER_INTENSITIES`] at which it plays, so the tails it rings out, and the
-/// entry it next makes, sound at a gain it plays at.
-pub(crate) fn resting_gain(sound: &Sound, lane: Lane, intensity: f32) -> f32 {
-    let gain = lane_gain(sound, lane, intensity);
-    if gain > 0.0 {
-        return gain;
-    }
-    TIER_INTENSITIES
-        .map(|tier| (tier, lane_gain(sound, lane, tier)))
-        .into_iter()
-        .filter(|&(_, gain)| gain > 0.0)
-        .min_by(|a, b| (a.0 - intensity).abs().total_cmp(&(b.0 - intensity).abs()))
-        .map_or(gain, |(_, gain)| gain)
-}
-
 /// The peak no sample of [`render`](crate::Performance::render) passes, after
 /// EBU R 128 (<https://tech.ebu.ch/docs/r/r128.pdf>), which recommends "that
 /// the True Peak Level of a programme shall not exceed −1 dBTP". Held on
@@ -240,25 +223,6 @@ mod tests {
     use super::*;
     use crate::dsp::assert_chunk_invariant;
     use crate::dsp::{NoiseStream, SAMPLE_RATE};
-    use crate::style::Style;
-
-    #[test]
-    fn a_lane_rests_at_its_gain_or_else_its_nearest_playing_tiers() {
-        let [empty, moderate, busy] = TIER_INTENSITIES;
-        let between = f32::midpoint(moderate, busy);
-        for (lane, intensity, rests_at) in [
-            (Lane::Drums, empty, moderate),
-            (Lane::Pad, between, between),
-        ] {
-            for &style in Style::ALL {
-                assert_eq!(
-                    resting_gain(&style.sound, lane, intensity),
-                    lane_gain(&style.sound, lane, rests_at),
-                    "{style:?}'s {lane:?} at {intensity}"
-                );
-            }
-        }
-    }
 
     /// `amplitude` cos at `hz` for `secs`, from its crest.
     fn tone(amplitude: f64, hz: f64, secs: f64) -> Vec<f64> {

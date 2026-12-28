@@ -31,7 +31,7 @@ flowchart BT
   L2["<b>2 · Playing</b><br/>the beat, the bass line, the rhythm of the chords"]
   L3["<b>3 · Chords and melody</b><br/>the tune, and the harmony under it"]
   L4["<b>4 · The song</b><br/>how it begins and ends, and who plays when"]
-  L5["<b>5 · The style</b><br/>hip-hop or jazz by day, sleepy by night"]
+  L5["<b>5 · The style</b><br/>hip-hop, bossa nova and jazz by day, sleepy by night"]
   MIX["<b>The mix</b><br/>balance, echo and stereo"]
   OUT(["What you hear"])
   L1 --> L2 --> L3 --> L4 --> L5 --> MIX --> OUT
