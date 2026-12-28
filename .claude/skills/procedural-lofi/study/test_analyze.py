@@ -165,6 +165,15 @@ class Harmony(unittest.TestCase):
             read = analyze.chords_of("mix.wav", [0, 1, 2, 3, 4])
         self.assertEqual(read, [(10, "maj7"), None, (3, "min7"), (6, "maj")])
 
+    def test_lv_chordia_reads_two_chords_off_a_recording(self):
+        import soundfile as sf
+
+        chords = [((at, 1.9, note), LINE_GAIN) for at, chord in ((0, (48, 60, 64, 67)), (2, (45, 57, 60, 64))) for note in chord]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "chords.wav")
+            sf.write(path, played(chords, BASS, 4), RATE)
+            self.assertEqual(in_a_worker(analyze.chords_of, path, [0, 2, 4]), [(0, "maj"), (9, "min")])
+
 
 class BeatGrid(unittest.TestCase):
     def test_a_pulse_reads_at_the_tempo_its_style_plays_near(self):

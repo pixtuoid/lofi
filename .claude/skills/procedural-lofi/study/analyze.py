@@ -15,6 +15,7 @@ in targets.json. Its notes are discarded.
 """
 
 import json
+import os
 import sys
 import tempfile
 from collections import Counter
@@ -345,6 +346,10 @@ def chords_of(path, edges):
     import numpy as np
     from lv_chordia.chord_recognition import chord_recognition
 
+    # its weights, whose hash uv.lock holds as it does its code's, are in the
+    # format from before PyTorch 1.6, which torch.load takes only where told to
+    # trust the file (https://github.com/pytorch/pytorch/releases/tag/v2.16.0)
+    os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
     spans = chord_recognition(audio_path=str(path), chord_dict_name="submission")
     starts = np.array([s["start_time"] for s in spans])
     out = []
