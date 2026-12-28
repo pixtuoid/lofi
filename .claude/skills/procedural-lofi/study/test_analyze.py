@@ -2,6 +2,7 @@
 """The tests of `analyze.py` that need the analysis's venv: `test_analyze.py`, in
 the one `venv.sh` makes of `venvs/analyze`."""
 
+import os
 import sys
 import tempfile
 import unittest
@@ -161,7 +162,7 @@ class Harmony(unittest.TestCase):
     def test_a_chord_is_the_one_sounding_halfway_through_its_beat(self):
         spans = [(0, "Bb:maj7"), (1.4, "N"), (2, "Eb:min7/b3"), (3, "F#")]
         heard = [{"start_time": start, "chord": label} for start, label in spans]
-        with mock.patch("lv_chordia.chord_recognition.chord_recognition", autospec=True, return_value=heard):
+        with mock.patch.dict(os.environ), mock.patch("lv_chordia.chord_recognition.chord_recognition", autospec=True, return_value=heard):
             read = analyze.chords_of("mix.wav", [0, 1, 2, 3, 4])
         self.assertEqual(read, [(10, "maj7"), None, (3, "min7"), (6, "maj")])
 

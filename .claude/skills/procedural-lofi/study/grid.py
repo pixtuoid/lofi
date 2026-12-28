@@ -32,8 +32,8 @@ def whole_bars(beats, downbeats):
     (https://github.com/CPJKU/beat_this/blob/v1.1.0/beat_this/utils.py#L26-L76):
     counted on from the first, a beat missed or heard twice would turn every bar
     after it. Between two downbeats no whole number of bars apart, a beat is
-    missed or heard twice or a downbeat is heard where none is, and nothing says
-    which, so none there is whole."""
+    missed or heard twice or one of the two is misheard, so none there is
+    whole."""
     last = len(beats) - 1
     ends = [*downbeats, last - (last - downbeats[-1]) % BEATS_PER_BAR]
     return [
