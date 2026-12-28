@@ -125,16 +125,14 @@ def shares(counts):
 
 
 def chords(row):
-    """The share of a track's chorded bars each chord holds, its root over the
+    """The share of a track's chorded beats each chord holds, its root over the
     key's major tonic, so a major key and its relative minor name a chord
     alike."""
     shift = RELATIVE_MINOR if row["mode"] == "minor" else 0
-    held = Counter()
-    for token, bars in row["harmony"]["bar_tokens"].items():
-        root, _, quality = token.partition(":")
-        # `analyze.py`'s `N`, a bar without a chord, has none
-        if quality:
-            held[(int(root) + shift) % PITCH_CLASSES, quality] += bars
+    held = {}
+    for chord, beats in row["harmony"]["chords"].items():
+        root, _, quality = chord.partition(":")
+        held[(int(root) + shift) % PITCH_CLASSES, quality] = beats
     return shares(held)
 
 

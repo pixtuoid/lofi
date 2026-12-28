@@ -2,6 +2,7 @@
 `test_grid.py` runs it without the analysis's venv."""
 
 from bisect import bisect_right
+from collections import Counter
 
 BEATS_PER_BAR = 4
 STEPS_PER_BEAT = 4
@@ -19,29 +20,34 @@ def placed(t, beats):
     return at * STEPS_PER_BEAT + int(round(phase * STEPS_PER_BEAT)), phase, span
 
 
+def on_grid(notes, beats):
+    """Each of `notes`, rows led by their start, on the grid `beats` lays, paired
+    with where `placed` puts it."""
+    return [(note, where) for note in notes if (where := placed(note[0], beats))]
+
+
 def whole_bars(beats, downbeats):
     """The first beat of each whole bar of `beats`, by its index as `downbeats`
     are, counted afresh from each of those, as Beat This! numbers its own beats
     (https://github.com/CPJKU/beat_this/blob/v1.1.0/beat_this/utils.py#L26-L76):
-    a beat the reader misses or hears twice, or a downbeat it hears inside a bar,
-    costs that bar, where counted on from the first downbeat it would turn every
-    bar after it."""
-    ends = [*downbeats, len(beats) - 1]
-    return [first for start, end in zip(ends, ends[1:]) for first in range(start, end - BEATS_PER_BAR + 1, BEATS_PER_BAR)]
+    counted on from the first, a beat missed or heard twice would turn every bar
+    after it. Between two downbeats no whole number of bars apart, which beat is
+    wrong isn't known, so none there is whole."""
+    last = len(beats) - 1
+    ends = [*downbeats, last - (last - downbeats[-1]) % BEATS_PER_BAR]
+    return [
+        first
+        for start, end in zip(ends, ends[1:])
+        if (end - start) % BEATS_PER_BAR == 0
+        for first in range(start, end, BEATS_PER_BAR)
+    ]
 
 
-def in_whole_bars(notes, beats, bars):
-    """Each of `notes`, rows led by their start, that `placed` puts in one of
-    the whole `bars` of `beats`, paired with what it gives, its 16th counted from
-    the bar's downbeat. A bar cut short holds notes but counts as no bar."""
-    held = []
-    for note in notes:
-        if where := placed(note[0], beats):
-            step, *rest = where
-            bar = bisect_right(bars, step // STEPS_PER_BEAT) - 1
-            if bar >= 0 and (step := step - bars[bar] * STEPS_PER_BEAT) < STEPS:
-                held.append((note, (step, *rest)))
-    return held
+def by_step(notes, beats, bars):
+    """How many of `notes` each 16th of a bar holds, over the whole `bars` of
+    `beats`; none where no bar is whole."""
+    held = Counter(step for _, (step, _, _) in on_grid(notes, beats))
+    return [round(sum(held[first * STEPS_PER_BEAT + step] for first in bars) / len(bars), 3) for step in range(STEPS)] if bars else []
 
 
 def share(held):
@@ -50,20 +56,18 @@ def share(held):
     return round(sum(held) / len(held), 3) if held else None
 
 
-def placement(notes, beats, bars):
-    """Where `notes` fall over the whole `bars` of `beats`: the notes a bar, each
-    16th's, and the shares on a beat and on an off-eighth."""
-    steps = [step for _, (step, _, _) in in_whole_bars(notes, beats, bars)]
+def placement(notes, beats):
+    """Where `notes` fall on the grid `beats` lays, whichever of them start a
+    bar: the notes a bar, and the shares on a beat and on an off-eighth."""
+    steps = [step for _, (step, _, _) in on_grid(notes, beats)]
     return {
-        "notes_per_bar": round(len(steps) / len(bars), 2),
-        "steps": [round(steps.count(step) / len(bars), 3) for step in range(STEPS)],
+        "notes_per_bar": round(len(steps) * BEATS_PER_BAR / (len(beats) - 1), 2),
         "on_beat_share": share(step % STEPS_PER_BEAT == 0 for step in steps),
         "off_eighth_share": share(step % STEPS_PER_BEAT == STEPS_PER_BEAT // 2 for step in steps),
     }
 
 
-def with_kick(notes, beats, bars, kicks):
-    """The share of `notes` in the whole `bars` of `beats` with one of `kicks`,
-    nearer it than half a 16th: a bass speaks later than the kick it is struck
-    with."""
-    return share(any(abs(k - note[0]) < span / STEPS_PER_BEAT / 2 for k in kicks) for note, (_, _, span) in in_whole_bars(notes, beats, bars))
+def with_kick(notes, beats, kicks):
+    """The share of `notes` on the grid `beats` lays with one of `kicks`, nearer
+    it than half a 16th: a bass speaks later than the kick it is struck with."""
+    return share(any(abs(k - note[0]) < span / STEPS_PER_BEAT / 2 for k in kicks) for note, (_, _, span) in on_grid(notes, beats))

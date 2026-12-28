@@ -12,6 +12,7 @@ import json
 import sys
 from pathlib import Path
 
+import librosa
 import numpy as np
 import soundfile as sf
 from scipy import signal
@@ -37,8 +38,7 @@ def one(root, split_id):
     x, sr = sf.read(root / "bass.flac", dtype="float32")
     x = x.mean(axis=1) if x.ndim > 1 else x
     x = middle(x, sr)
-    window = signal.get_window("hann", FRAME) ** 2
-    level = signal.oaconvolve(x**2, window / window.sum(), mode="same")[::HOP]
+    level = librosa.feature.rms(y=x, frame_length=FRAME, hop_length=HOP)[0] ** 2
     voiced = level > max(level.max() * 10 ** (VOICED_DB / 10), silence_of(levels_in(root)))
     if not voiced.any():
         return {"shares": None, "centroid_hz": None, "occupancy": 0.0, "overtone_db": None, "split_id": split_id}

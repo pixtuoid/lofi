@@ -32,7 +32,7 @@ FIXTURE = {
         "harmony": {
             "qualities": {"maj": 2, "min": 1, "maj7": 3, "maj9": 5, "min7": 4, "min9": 8, "7": 10, "9": 17},
             "roots": {"0": 3, "3": 1},
-            "bar_tokens": {"0:maj7": 3, "9:min7": 1},
+            "chords": {"0:maj7": 3, "9:min7": 1},
             "beats_per_chord": 102.0,
             "cycle_bars": 103.0,
         },
@@ -148,11 +148,6 @@ def playlist(prefix, tempos):
 FILES = {STUDY: "study-sleep.json", TIMBRE: "timbre.json", BASS: "basstone.json", STEMFAD: "stemfad.json", FORM: "form.json"}
 
 
-def barred(chords, tonic):
-    """`analyze.harmony` of `chords`, each held a bar."""
-    return analyze.harmony([chord for chord in chords for _ in range(4)], range(0, 4 * len(chords), 4), tonic)
-
-
 def targets_held(tmp, style, split_id):
     """A `targets.json` in `tmp` that holds `style` as this checkout would have
     measured it, from a split `split_id` names."""
@@ -171,7 +166,7 @@ class Scorecard(unittest.TestCase):
         def song(tempo, tonic, mode, bars, kick):
             steps = {"kick": kick, "snare": [0, 1, 0, 1], "hat": kick}
             return {
-                "tempo": tempo, "mode": mode, "harmony": barred(bars, tonic),
+                "tempo": tempo, "mode": mode, "harmony": analyze.harmony(bars, tonic, per_bar=1),
                 "drums": {voice: {"steps": hits} for voice, hits in steps.items()},
             }
 
@@ -192,27 +187,20 @@ class Scorecard(unittest.TestCase):
         first = [(0, "maj"), (9, "min"), (5, "maj"), (7, "7")]
         bars = first + [(0, "maj7")] + first[1:]
         beats = [chord for chord in bars * 2 for _ in range(4)]
-        read = analyze.harmony(beats, range(0, len(beats), 4), 0)
+        read = analyze.harmony(beats, 0)
         self.assertEqual((read["cycle_bars"], read["beats_per_chord"]), (4, 4.0))
         # two chords a bar
-        read = analyze.harmony([chord for chord in first * 4 for _ in range(2)], range(0, 32, 4), 0)
+        read = analyze.harmony([chord for chord in first * 4 for _ in range(2)], 0)
         self.assertEqual((read["cycle_bars"], read["beats_per_chord"]), (2, 2.0))
 
-    def test_a_bar_cut_short_has_no_chord_and_still_counts_in_the_loop(self):
-        # a beat missed in the third bar each time round but the last
-        first = [(0, "maj"), (9, "min"), (5, "maj"), (7, "7")]
-        beats, bars = [], []
-        for time, chord in ((time, chord) for time in range(4) for chord in first):
-            cut = time < 3 and chord == first[2]
-            bars += [] if cut else [len(beats)]
-            beats += [chord] * (3 if cut else 4)
-        read = analyze.harmony(beats, bars, 0)
-        self.assertEqual(read["cycle_bars"], 4)
-        self.assertEqual(read["bar_tokens"], {"0:maj": 4, "9:min": 4, "5:maj": 1, "7:7": 4})
+    def test_a_chord_counts_by_the_beats_it_holds_wherever_its_bar_starts(self):
+        # two chords a bar, the second a beat late, and a beat of none
+        read = analyze.harmony([(2, "min7"), (2, "min7"), (2, "min7"), (7, "7"), None] * 4, 2)
+        self.assertEqual(read["chords"], {"0:min7": 12, "5:7": 4})
 
     def test_two_chords_are_one_only_with_both_a_root_and_a_quality_in_common(self):
         def held(chord):
-            return {"mode": "major", "harmony": barred([chord], 0)}
+            return {"mode": "major", "harmony": analyze.harmony([chord], 0)}
 
         read = dict(LAYERS)["9 two songs apart"][1][2]
         for other, apart in (((0, "maj7"), 0), ((0, "min7"), 100), ((5, "maj7"), 100)):

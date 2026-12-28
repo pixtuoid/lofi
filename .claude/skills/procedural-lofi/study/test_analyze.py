@@ -90,16 +90,16 @@ class BassNotes(unittest.TestCase):
 
 
 class BassLine(unittest.TestCase):
-    def test_a_line_is_counted_over_whole_bars(self):
+    def test_a_line_is_counted_over_the_beats_it_is_heard_in(self):
         import numpy as np
 
-        # two bars of 2 s and a cut-off one: a pickup, a note on every beat of
-        # the two and one in the cut bar, over a kick on each of their downbeats
-        # and under that note
+        # ten beats of half a second: a pickup, a note on each of the first eight
+        # and one halfway through the ninth, a kick under two of the eight and
+        # under the last
         starts = [0.2, *np.arange(0.5, 4.5, 0.5), 4.75]
         line = [(start, start + 0.4, 40, 1.0) for start in starts]
-        read = analyze.bass_line(line, 0.5 + np.arange(2 * 4 + 3) / 2, [0, 4], np.array([0.5, 2.5, 4.75]))
-        self.assertEqual((read["notes_per_bar"], read["on_beat_share"], read["off_eighth_share"], read["with_kick_share"]), (4.0, 1.0, 0.0, 0.25))
+        read = analyze.bass_line(line, 0.5 + np.arange(2 * 4 + 3) / 2, np.array([0.5, 2.5, 4.75]))
+        self.assertEqual((read["notes_per_bar"], read["on_beat_share"], read["off_eighth_share"], read["with_kick_share"]), (3.6, 0.889, 0.111, 0.333))
 
     def test_a_note_whose_next_starts_past_the_phrase_gap_counts_toward_no_legato(self):
         import numpy as np
@@ -107,7 +107,7 @@ class BassLine(unittest.TestCase):
         # half of each second held, then four notes held whole to the next
         starts, lengths = np.cumsum([0, 1, 1, 1, 2.5, 2.5, 2.5, 2.5]), [0.5] * 3 + [2.5] * 5
         line = [(start, start + length, 40, 1.0) for start, length in zip(starts, lengths)]
-        self.assertEqual(analyze.bass_line(line, np.arange(16.0), [0, 4, 8], np.array([]))["legato"], 0.5)
+        self.assertEqual(analyze.bass_line(line, np.arange(16.0), np.array([]))["legato"], 0.5)
 
 
 class OtherNotes(unittest.TestCase):
@@ -186,10 +186,10 @@ class BeatGrid(unittest.TestCase):
     def test_a_bar_starts_on_each_downbeat_heard(self):
         import numpy as np
 
-        # a pickup of a beat, a beat missed in the second bar and a downbeat in the
-        # third
+        # a pickup of a beat, a beat missed in the second bar and no downbeat heard
+        # past the fourth
         beats = np.delete(np.arange(0.5, 40, 0.5), 7)
-        heard, _, bars, _ = in_a_worker(grid_of, beats, beats[[1, 5, 8, 12]], np.array([]), np.array([]), "house")
+        heard, _, bars, _, _ = in_a_worker(grid_of, beats, beats[[1, 5, 8, 12]], np.array([]), np.array([]), "house")
         self.assertEqual((heard[0], bars[:4]), (1.0, [0, 7, 11, 15]))
         self.assertEqual(len(bars), 1 + (len(beats) - 1 - 8) // 4)
 
@@ -201,7 +201,7 @@ class BeatGrid(unittest.TestCase):
         voices = np.repeat([analyze.KICK, analyze.SNARE], [kicks.size, snares.size])
         # at two thirds of the tempo, as it reads swung beats
         beats = np.arange(0.5, 40, 0.75)
-        heard, _, bars, grid_from = in_a_worker(grid_of, beats, beats[::4], np.concatenate([kicks, snares]), voices, "house")
+        heard, _, bars, _, grid_from = in_a_worker(grid_of, beats, beats[::4], np.concatenate([kicks, snares]), voices, "house")
         self.assertEqual(grid_from, analyze.OVERRULED)
         self.assertAlmostEqual((heard[0] - kicks[0]) % 2.0, 0, delta=WITHIN_S)
         self.assertEqual(bars, list(range(0, len(heard) - 4, 4)))
@@ -401,16 +401,16 @@ class DrumSound(unittest.TestCase):
 
 
 class DrumGrid(unittest.TestCase):
-    def test_a_voices_hits_are_counted_over_whole_bars(self):
+    def test_a_voices_steps_are_counted_over_whole_bars_and_the_rest_over_every_beat(self):
         import numpy as np
 
-        # a beat, two bars of 2 s and a cut-off one, a kick on each downbeat and
-        # one before the first, and the fewest hats that give an `off_eighth`, were
-        # the last of them, in the cut bar, counted
-        kicks, hats = [0.2, 0.5, 2.5, 4.5], [0.75 + n / 2 for n in range(analyze.MIN_OFF_EIGHTHS - 1)] + [4.75]
+        # two and a half bars of 2 s, a kick on each downbeat and one before the
+        # first, and the fewest hats that give an `off_eighth`, were the last of
+        # them, before the first beat, counted
+        kicks, hats = [0.2, 0.5, 2.5, 4.5], [0.75 + n / 2 for n in range(analyze.MIN_OFF_EIGHTHS - 1)] + [0.25]
         voices = np.repeat([analyze.KICK, analyze.HAT], [len(kicks), len(hats)])
         read = analyze.drum_grid(np.array(kicks + hats), voices, np.zeros(voices.size), np.arange(1, 1 + 2 * 4 + 3) / 2, [0, 4])
-        self.assertEqual((read["kick"]["per_bar"], read["kick"]["steps"][0]), (1.0, 1.0))
+        self.assertEqual((read["kick"]["per_bar"], read["kick"]["steps"][0]), (1.2, 1.0))
         self.assertIsNone(read["off_eighth"])
 
     def test_an_off_eighth_and_a_snare_are_read_where_they_sit_in_their_beat(self):

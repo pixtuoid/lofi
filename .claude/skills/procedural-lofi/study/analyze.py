@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from form import levels_in, silence_of
-from grid import BEATS_PER_BAR, in_whole_bars, placement, whole_bars, with_kick
+from grid import BEATS_PER_BAR, by_step, on_grid, placement, whole_bars, with_kick
 from stemsplit import indexed, picked, powers
 from workers import pool
 
@@ -170,11 +170,11 @@ def beat_s(beats):
 
 def beat_grid(mix, drums, times, voices, prior_bpm):
     """The beats from the first downbeat on, their tempo, the `whole_bars` they
-    make and who said so. Beat This! (Foscarin et al., ISMIR 2024) unless it
-    disagrees with the drums' tempo under the prior centred on `prior_bpm`: on
-    swung beats Beat This! reads 2/3 or 3/2 of it. Then librosa's tracker
-    follows the prior's tempo, and the downbeat puts the kicks on 1 and the
-    snares on 2 and 4."""
+    make, the share of 4-beat bars and who said so. Beat This! (Foscarin et al.,
+    ISMIR 2024) unless it disagrees with the drums' tempo under the prior centred
+    on `prior_bpm`: on swung beats Beat This! reads 2/3 or 3/2 of it. Then
+    librosa's tracker follows the prior's tempo, and the downbeat puts the kicks
+    on 1 and the snares on 2 and 4."""
     import librosa
     import numpy as np
     from beat_this.inference import File2Beats
@@ -188,7 +188,9 @@ def beat_grid(mix, drums, times, voices, prior_bpm):
         beats = beats[beats >= downbeats[0]]
         # each of its downbeats is one of its beats
         # (https://github.com/CPJKU/beat_this/blob/v1.1.0/beat_this/model/postprocessor.py#L127-L133)
-        return beats, 60.0 / ibi, whole_bars(beats, np.searchsorted(beats, downbeats).tolist()), "beat-this"
+        bars = whole_bars(beats, np.searchsorted(beats, downbeats).tolist())
+        lengths = np.round(np.diff(downbeats) / ibi)
+        return beats, 60.0 / ibi, bars, round(float(np.mean(lengths == BEATS_PER_BAR)), 3) if lengths.size else 0.0, "beat-this"
     _, frames = librosa.beat.beat_track(onset_envelope=onset, sr=SR, hop_length=HOP, bpm=prior, tightness=BEAT_TIGHTNESS, trim=False)
     beats = librosa.frames_to_time(frames, sr=SR, hop_length=HOP)
     kicks, snares = times[voices == KICK], times[voices == SNARE]
@@ -198,13 +200,13 @@ def beat_grid(mix, drums, times, voices, prior_bpm):
 
     score = [landed(kicks, beats[p::BEATS_PER_BAR]) + landed(snares, beats[(p + 1) % BEATS_PER_BAR :: 2]) for p in range(BEATS_PER_BAR)]
     ibi, beats = beat_s(beats), beats[int(np.argmax(score)) :]
-    return beats, 60.0 / ibi, whole_bars(beats, [0]), OVERRULED
+    return beats, 60.0 / ibi, whole_bars(beats, [0]), None, OVERRULED
 
 
 def drum_grid(times, voices, levels, beats, bars):
-    """Each voice's hits a bar, on each 16th and in all, and the spread of its
-    levels; where an off-eighth sits in its beat; how late the snare sits behind
-    the kick, over the whole `bars` of `beats`."""
+    """Each voice's hits a bar, on each 16th of the whole `bars` and in all, and
+    the spread of its levels; where an off-eighth sits in its beat; how late the
+    snare sits behind the kick."""
     import numpy as np
 
     beats = beats.tolist()
@@ -212,15 +214,14 @@ def drum_grid(times, voices, levels, beats, bars):
     for code, name in ((KICK, "kick"), (SNARE, "snare"), (HAT, "hat")):
         mine = levels[voices == code]
         hits = [(t,) for t in times[voices == code].tolist()]
-        for _, (_, phase, span) in in_whole_bars(hits, beats, bars):
+        for _, (_, phase, span) in on_grid(hits, beats):
             if OFF_EIGHTH[0] <= phase <= OFF_EIGHTH[1]:
                 offs.append(float(phase))
             if code in on_beat and (phase < ON_BEAT_EARLY or phase > ON_BEAT_LATE):
                 on_beat[code].append(float((phase if phase < 0.5 else phase - 1) * span * 1000))
-        made = placement(hits, beats, bars)
         out[name] = {
-            "steps": made["steps"],
-            "per_bar": made["notes_per_bar"],
+            "steps": by_step(hits, beats, bars),
+            "per_bar": placement(hits, beats)["notes_per_bar"],
             "level_sd_db": round(float(np.std(mine)), 2) if mine.size else None,
         }
     out["off_eighth"] = round(float(np.median(offs)), 3) if len(offs) >= MIN_OFF_EIGHTHS else None
@@ -354,16 +355,14 @@ def chords_of(path, edges):
     return out
 
 
-def harmony(chords, bars, tonic):
-    """Of a track's `chords`, one a beat: how many beats each kind of chord
-    holds, and each root; how many of the whole `bars` each chord starts, its
+def harmony(chords, tonic, per_bar=BEATS_PER_BAR):
+    """How many beats each kind of chord holds, each root, and each chord, its
     root and kind together; how many beats a chord lasts, and the shortest cycle
     of bars the roots repeat on. Roots are relative to the tonic."""
     sounding = [c for c in chords if c]
-    tokens = [f"{(c[0] - tonic) % PITCH_CLASSES}:{c[1]}" if c else "N" for c in (chords[first] for first in bars)]
-    # a bar's length apart and not on `bars`, since a loop's length is the same
-    # read from any beat, and a bar left out would shorten the loop it is in
-    roots = [c[0] if c else None for c in chords[::BEATS_PER_BAR]]
+    # a bar's length apart and not on `whole_bars`, since a loop's length is the
+    # same read from any beat, and a bar left out would shorten the loop it is in
+    roots = [c[0] if c else None for c in chords[::per_bar]]
     changes = sum(a != b for a, b in zip(chords, chords[1:]))
     best_cycle, best_match = None, 0.0
     for cycle in CYCLE_BARS:
@@ -376,15 +375,15 @@ def harmony(chords, bars, tonic):
     return {
         "qualities": Counter(q for _, q in sounding),
         "roots": Counter((root - tonic) % PITCH_CLASSES for root, _ in sounding),
-        "bar_tokens": Counter(tokens),
+        "chords": Counter(f"{(root - tonic) % PITCH_CLASSES}:{quality}" for root, quality in sounding),
         "beats_per_chord": round(len(chords) / (changes + 1), 2),
         "cycle_bars": best_cycle,
     }
 
 
-def bass_line(line, beats, bars, kicks):
-    """How long the notes of the bass's `line` are, and where in the whole `bars`
-    of `beats` they start, among `kicks`."""
+def bass_line(line, beats, kicks):
+    """How long the notes of the bass's `line` are, and where on the grid `beats`
+    lays they start, among `kicks`."""
     import numpy as np
 
     if len(line) < MIN_LINE_NOTES:
@@ -395,8 +394,8 @@ def bass_line(line, beats, bars, kicks):
     near = gaps < PHRASE_GAP_S
     return {
         "legato": round(float(np.median(lengths[:-1][near] / gaps[near])), 3) if near.any() else None,
-        **placement(line, beats.tolist(), bars),
-        "with_kick_share": with_kick(line, beats.tolist(), bars, kicks.tolist()),
+        **placement(line, beats.tolist()),
+        "with_kick_share": with_kick(line, beats.tolist(), kicks.tolist()),
     }
 
 
@@ -427,7 +426,7 @@ def analysed(key, root, split_id, prior_bpm, tmp):
     pitched = bounce(root, ("bass", "other"), tmp / "pitched.wav")
     drums = stem(root, "drums")
     times, voices, levels = drum_hits(drums)
-    beats, tempo, bars, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
+    beats, tempo, bars, four_four, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
     bass = bass_notes(root / "bass.flac", silence_of(levels_in(root)))
     other = other_notes(root / "other.flac")
     beat_edges = beats.tolist()
@@ -438,14 +437,15 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "split_id": split_id,
         "powers": powers(root),
         "tempo": round(tempo, 1),
+        "four_four": four_four,
         "grid_from": grid_from,
         "drums": drum_grid(times, voices, levels, beats, bars),
         "kick": drum_sound(drums, times, voices, KICK, KICK_LENGTH_S),
         "snare": drum_sound(drums, times, voices, SNARE, SNARE_LENGTH_S),
         "hat": drum_sound(drums, times, voices, HAT, HAT_LENGTH_S),
-        "bass": bass_line(bass, beats, bars, times[voices == KICK]),
+        "bass": bass_line(bass, beats, times[voices == KICK]),
         "mode": mode,
-        "harmony": harmony(chords, bars, tonic),
+        "harmony": harmony(chords, tonic),
         "other_median_midi": round(float(np.median([p for _, _, p, _ in other] or [0])), 1),
         "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),
     }
