@@ -1132,7 +1132,7 @@ mod tests {
     fn a_voice_sounds_its_note_at_its_level() {
         use crate::audition::loudest_lufs;
         use crate::compose::{Comp, Instrument};
-        use crate::style::SLEEP;
+        use crate::style::{BOSSA, SLEEP};
         use crate::synth::AUDIBLE_STEP_DB;
         // each lane's note, amid those its songs play
         let note = |midi, vel, dur| Note {
@@ -1179,8 +1179,18 @@ mod tests {
             (Lane::Comp, Some(Instrument::EpVel), -17.7),
             (Lane::Comp, Some(Instrument::Nylon), -17.6),
         ];
+        let bossa: &[Row] = &[
+            (Lane::Pad, None, -8.6),
+            (Lane::Drums, None, -6.5),
+            (Lane::Bass, None, -10.6),
+            (Lane::Sparkle, Some(Instrument::Saxophone), -13.7),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -12.6),
+            (Lane::Sparkle, Some(Instrument::EpVel), -11.8),
+            (Lane::Comp, Some(Instrument::Nylon), -15.1),
+            (Lane::Comp, Some(Instrument::Piano), -18.4),
+        ];
         let mut off = Vec::new();
-        for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep)] {
+        for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep), (&BOSSA, bossa)] {
             let song = song(style);
             let kick = Score {
                 drums: vec![Hit {
