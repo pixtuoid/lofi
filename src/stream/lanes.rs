@@ -1132,7 +1132,6 @@ mod tests {
     fn a_voice_sounds_its_note_at_its_level() {
         use crate::audition::loudest_lufs;
         use crate::compose::{Comp, Instrument};
-        use crate::style::{BOSSA, SLEEP};
         use crate::synth::AUDIBLE_STEP_DB;
         // each lane's note, amid those its songs play
         let note = |midi, vel, dur| Note {
@@ -1189,8 +1188,19 @@ mod tests {
             (Lane::Comp, Some(Instrument::Nylon), -15.1),
             (Lane::Comp, Some(Instrument::Piano), -18.4),
         ];
+        let jazz: &[Row] = &[
+            (Lane::Pad, None, -8.6),
+            (Lane::Drums, None, -8.1),
+            (Lane::Bass, None, -12.5),
+            (Lane::Sparkle, Some(Instrument::Saxophone), -15.5),
+            (Lane::Sparkle, Some(Instrument::Piano), -13.2),
+            (Lane::Comp, Some(Instrument::Piano), -16.3),
+            (Lane::Comp, Some(Instrument::Guitar), -16.3),
+        ];
+        // in `Style::ALL`'s order
+        let rows: [&[Row]; Style::ALL.len()] = [hiphop, sleep, bossa, jazz];
         let mut off = Vec::new();
-        for (style, rows) in [(&HIPHOP, hiphop), (&SLEEP, sleep), (&BOSSA, bossa)] {
+        for (&style, rows) in Style::ALL.iter().zip(rows) {
             let song = song(style);
             let kick = Score {
                 drums: vec![Hit {
@@ -1287,7 +1297,14 @@ mod tests {
         use crate::synth::AUDIBLE_STEP_DB;
         let mut apart = Vec::new();
         for &style in Style::ALL {
-            let mut leads: Vec<_> = (style.playing.lead.instruments.iter())
+            let instruments = style.playing.lead.instruments;
+            for (instrument, _) in style.sound.lead_gains_db {
+                assert!(
+                    instruments.contains(instrument),
+                    "{style:?}'s `lead_gains_db` names {instrument:?}, which leads none of its songs"
+                );
+            }
+            let mut leads: Vec<_> = (instruments.iter())
                 .map(|&lead| {
                     // struck on each: a blown lead's next note ends the one before
                     let song = song_on(style, lead).strike(0);
@@ -1303,7 +1320,8 @@ mod tests {
         assert!(
             apart.is_empty(),
             "a lead's instruments apart on one line: set a new one's level constant in \
-             `synth::voices` until it reads as the others do, in LUFS: {apart:#?}"
+             `synth::voices` if no other style plays it, else its gain in this style's \
+             `lead_gains_db`, until it reads as the others do, in LUFS: {apart:#?}"
         );
     }
 
