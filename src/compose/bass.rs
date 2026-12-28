@@ -10,7 +10,8 @@ use crate::dsp::NoiseStream;
 #[derive(Clone, Copy)]
 pub(crate) struct BassStyle {
     /// How far behind its kick, or where its swing puts it, each note lands, in
-    /// seconds: about its tracks' median, its spread opinion.
+    /// seconds: about its tracks' median unless its record says otherwise, its
+    /// spread opinion.
     pub(crate) lag: Spread,
     /// The swing of a note with no kick under it.
     pub(crate) swing: PartSwing,

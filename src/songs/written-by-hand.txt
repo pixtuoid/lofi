@@ -1,0 +1,128 @@
+// the idea: A, up to C and back, and a last note ahead of the bar that is the next chord's, F# or Ab; the answer comes down the scale, to E, then home to F
+
+style bossa
+key F major
+tempo 76
+lead sax
+comp nylon
+bars 24
+swing none
+hats 41 41
+kick-late 10
+kit kick 161, snare 94 111, hat 150 141
+intro 0
+outro 4
+
+// ---- the chart, which no part holds
+pad 1: 0 F
+pad 2: 0 Gm7 | 8 C7
+pad 3-5 = 1
+pad 6: 0 D7
+pad 7: 0 Gm7
+pad 8: 0 C7
+pad 9: 0 Am7
+pad 10: 0 Abdim7
+pad 11 = 2
+pad 12: 0 F6 | 8 C7
+pad 13-19 = 5
+pad 20: 0 F6 | 13 D7
+pad 21 = 2
+pad 22: 0 Am7 | 8 D7
+pad 23 = 2
+pad 24: 0 F6
+
+shaker 3: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+shaker 4-11 = 3
+shaker 12: 0 1 2 3 4 5 6 7 8 10 12 13
+shaker 13-23 = 5
+shaker 24: 0
+
+snare 4: 13
+snare 5: 4- 12
+snare 6-7 = 5
+snare 8: 4- 12 15--
+snare 9-11 = 5
+snare 12: 4- 10-- 13
+snare 13-23 = 5
+
+kick 4: 15-
+kick 5: 0 7
+kick 6: 0 8 15-
+kick 7 = 5
+kick 8: 0 7 15-
+kick 9 = 8
+kick 10: 0 8
+kick 11 = 5
+kick 12 = 8
+kick 13 = 5
+kick 14 = 6
+kick 15 = 5
+kick 16 = 8
+kick 17 = 8
+kick 18 = 10
+kick 19 = 5
+kick 20 = 5
+kick 21 = 10
+kick 22 = 6
+kick 23 = 5
+kick 24: 0
+bass 4: 12 C2 | 15- E2
+bass 5: 0 F2 | 7 F2 | 11- C2 | 12 A1
+bass 6: 0 D2 | 8 A1 | 12 D2 | 15- Ab1
+bass 7: 0 G1 | 7 D2 | 11- Bb1 | 12 G1
+bass 8: 0 C2 | 7 G1 | 12 C2 | 15- Bb1
+bass 9: 0 A1 | 7 E2 | 12 A1 | 15- Ab1
+bass 10: 0 Ab1 | 8 D2 | 11- B1 | 12 Ab1
+bass 11: 0 G1 | 3- D2 | 4 G1 | 7:5 C2 | 12 C2
+bass 12: 0 F2 | 7:5 C2 | 12 C2 | 15- E2
+bass 13 = 5
+bass 14 = 6
+bass 15 = 7
+bass 16 = 8
+bass 17 = 9
+bass 18 = 10
+bass 19 = 11
+bass 20: 0 F2 | 7 C2 | 12:4 D2
+bass 21: 0 G1 | 8 C2 | 12 G1 | 15- G#1
+bass 22: 0 A1 | 8 D2 | 15- Ab1
+bass 23 = 11
+bass 24: 0 F2
+comp 1: 0:2 E3 A3 C4 | 0:4 F2 | 2-:1 E3 A3 C4 | 4:4 F2 | 5+:4 E3 A3 C4 | 8:4 C3 | 10:3 E3 A3 C4 | 12:4 F2 | 15+:3 F3 Bb3 D4
+// the Db over C is C7's flat ninth, and is meant to rub
+comp 2: 0:4 G2 | 2-:1 F3 Bb3 D4 | 4:4 G2 | 5+:3 F3 Bb3 D4 | 8:2 E3 Bb3 D4 | 8:4 C3 | 10:3 E3 Bb3 D4 | 12:4 C3 | 13:3 E3 Bb3 Db4
+comp 3 = 1
+comp 4: 0:4 G2 | 2-:1 F3 Bb3 D4 | 4:4 G2 | 5+:3 F3 Bb3 D4 | 8:3 E3 Bb3 D4 | 8:4 C3 | 13:3 E3 Bb3 Db4
+comp 5: 0:6 E3 A3 C4 | 10:3 E3 A3 C4 | 15:3 F#3 A3 C4
+comp 6: 2-:1 F#3 A3 C4 | 5+:4 F#3 A3 C4
+comp 7: 0-:6 F3 Bb3 D4 | 10-:3 F3 Bb3 D4 | 15:3 E3 Bb3 C4
+comp 8: 2-:1 E3 Bb3 C4 | 5+:4 E3 Bb3 C4 | 10:3 E3 Bb3 D4 | 13:3 E3 Bb3 Db4
+comp 9: 0:6 E3 G3 C4 | 10:3 E3 G3 C4 | 15:3 D3 F3 B3
+comp 10: 2-:1 D3 F3 B3 | 5+:4 D3 F3 B3
+comp 11: 0:6 D3 F3 Bb3 | 7:3 E3 Bb3 C4 | 15:3 D3 A3 C4
+comp 12: 2-:1 D3 A3 C4 | 5+:4 D3 A3 C4 | 10:3 E3 Bb3 D4 | 13:3 E3 Bb3 Db4
+comp 13 = 5
+comp 14: 2-:1 F#3 A3 C4 | 5+:4 F#3 A3 C4 | 10-:3 F#3 A3 C4
+comp 15: 0:6 F3 Bb3 D4 | 10-:3 F3 Bb3 D4 | 15:3 E3 Bb3 C4
+comp 16 = 8
+comp 17: 0:2 E3 G3 C4 | 2-:1 E4 A4 | 4+:3 G4 C5 | 7:6 E4 A4 | 10:3 G3 C4 | 13:2 G4 | 15+:9 D4 Ab4
+comp 18: 2-:1 F3 B3 | 5+:4 F3 B3
+comp 19 = 11
+comp 20: 2-:1 D3 A3 C4 | 5+:4 D3 A3 C4 | 10:3 D3 A3 C4 | 13:3 F#3 A3 C4
+comp 21: 0:2 D3 F3 Bb3 | 5+:4 D3 F3 Bb3 | 10:3 E3 Bb3 C4 | 15+:3 E3 G3 C4
+comp 22: 2-:1 E3 G3 C4 | 5+:2 E3 G3 C4 | 7:3 F#3 A3 C4 | 10:3 F#3 A3 C4
+comp 23: 0:6 D3 F3 Bb3 | 7:3 E3 Bb3 C4 | 15:9 D3 A3 C4
+comp 24: 8:14 A3 D4 G4
+lead 5: 2:2 A4 | 4:3 C5 | 7:6 A4 | 13-:2 G4 | 15:8 F#4
+lead 6: 10:3 A4 | 13:3 C5
+lead 7: 0+:4 Bb4 | 4:3 A4 | 7:3 G4 | 10:5 F4 | 15:8 E4
+lead 9: 2:2 A4 | 4:3 C5 | 7:6 A4 | 13:2 G4 | 15:8 Ab4
+lead 10: 10+:3 B4 | 13:6 D5
+lead 11: 3+:3 C5 | 6+:4 Bb4 | 10:3 A4 | 13:2 G4 | 15:8 F4
+lead 12: 12:2 E4 | 14:4 G4
+lead 13: 2:2 A4 | 4:3 C5 | 7:6 A4 | 13:2 G4 | 15:8 F#4
+lead 14: 8:2 A4 | 10:3 C5 | 13:6 D5
+lead 15: 3+:3 Bb4 | 6:4 A4 | 10:5 F4 | 15:8 E4
+lead 18: 10:3 B4 | 13:6 D5
+lead 19: 3+:3 C5 | 6:2 Bb4 | 8:2 C5 | 10:3 A4 | 13:2 G4 | 15:8 F4
+lead 21: 4:3 C5 | 7-:8 A4
+lead 23: 3-:3 C5 | 6-:4 Bb4 | 10-:5 A4 | 15-:8 F4

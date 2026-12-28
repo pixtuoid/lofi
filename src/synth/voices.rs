@@ -825,13 +825,6 @@ fn ring(phasors: &[Phasor], n: usize, sr: u32) -> Vec<f64> {
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum BassVoice {
     Electric,
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "no style names it: the first that does takes this out, and its entry in `a_voice_at_48_khz_peaks_where_it_does_at_the_ratified_rate`"
-        )
-    )]
     Double,
 }
 
@@ -1736,11 +1729,10 @@ mod tests {
         }
     }
 
-    /// The saxophone, which no style names yet, and every instrument a style's lead
-    /// or comp can play, each once, read off the style so an instrument it gains is
-    /// held where it can sound.
+    /// Every instrument a style's lead or comp can play, each once, read off the
+    /// style so an instrument it gains is held where it can sound.
     fn every_instrument() -> Vec<Instrument> {
-        let mut every = vec![Instrument::Saxophone];
+        let mut every = Vec::new();
         for &style in Style::ALL {
             let leads = style.playing.lead.instruments.iter().copied();
             let comps = style.playing.comp.iter().map(|comp| comp.instrument);
@@ -2152,8 +2144,7 @@ mod tests {
             let render = move |sr| chord(tone, &[69; 4], 1.0, sr);
             voices.push((format!("{style:?} chord"), Box::new(render), a4));
         }
-        let played = Style::ALL.iter().map(|style| style.sound.bass_voice);
-        for bass in played.chain([BassVoice::Double]) {
+        for bass in Style::ALL.iter().map(|style| style.sound.bass_voice) {
             voices.push((format!("{bass:?} bass"), note(bass.voice()), a4));
         }
         for (name, kind, band) in [
