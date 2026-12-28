@@ -22,8 +22,6 @@ from form import levels_in, silence_of
 from stemdistance import middle
 from stemsplit import indexed, picked
 
-FRAME = 4096
-HOP = 512
 LOG_FLOOR = 1e-12
 # under its loudest by this, a bass rests; so does one under the mix's silence,
 # since a stem of residue alone has a loudest too
@@ -38,7 +36,7 @@ def one(root, split_id):
     x, sr = sf.read(root / "bass.flac", dtype="float32")
     x = x.mean(axis=1) if x.ndim > 1 else x
     x = middle(x, sr)
-    level = librosa.feature.rms(y=x, frame_length=FRAME, hop_length=HOP)[0] ** 2
+    level = librosa.feature.rms(y=x)[0] ** 2
     voiced = level > max(level.max() * 10 ** (VOICED_DB / 10), silence_of(levels_in(root)))
     if not voiced.any():
         return {"shares": None, "centroid_hz": None, "occupancy": 0.0, "overtone_db": None, "split_id": split_id}
