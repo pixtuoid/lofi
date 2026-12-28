@@ -720,9 +720,10 @@ impl<'t> Page<'t> {
         let no_bar = |bar| format!("no bar {bar} in a song of {bars}");
         for (&bar, (line, points)) in &self.filter {
             // the last may stand on the line the song ends on
-            let ends = bar == bars + 1 && points.iter().all(|point| point.step == 0);
-            if bar > bars && !ends {
+            if bar > bars + 1 {
                 misfits.push((*line, no_bar(bar)));
+            } else if bar > bars && points.iter().any(|point| point.step > 0) {
+                misfits.push((*line, format!("the song ends on 0 of bar {bar}")));
             }
         }
         let mut points = self.filter.values().flat_map(|(_, points)| points);
@@ -852,7 +853,10 @@ fn points(text: &str) -> Result<Vec<FilterPoint>, String> {
             .ok_or_else(|| format!("not a 16th and a corner: {}", says.trim()))?;
         let corner_hz = match corner.trim() {
             OPEN => None,
-            hz => Some(over_zero(hz, 1.0)?),
+            hz => {
+                let hz = over_zero(hz, 1.0);
+                Some(hz.map_err(|fault| format!("not `{OPEN}`, and {fault}"))?)
+            }
         };
         Ok(FilterPoint {
             step: sixteenth(step)?,
@@ -2260,12 +2264,12 @@ stick 6: 7
             (
                 "filter 3: 0 open",
                 "filter 3: 0 shut",
-                "line 44: not a whole number up to 65535: shut",
+                "line 44: not `open`, and not a whole number up to 65535: shut",
             ),
             (
                 "filter 3: 0 open",
                 "filter 3: 0 0",
-                "line 44: not over 0: 0",
+                "line 44: not `open`, and not over 0: 0",
             ),
             (
                 "filter 3: 0 open",
@@ -2281,7 +2285,7 @@ stick 6: 7
             (
                 "filter 3: 0 open",
                 "filter 13: 1 open",
-                "line 44: no bar 13 in a song of 12",
+                "line 44: the song ends on 0 of bar 13",
             ),
             (
                 "filter 3: 0 open",
