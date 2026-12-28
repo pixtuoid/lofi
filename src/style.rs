@@ -850,8 +850,8 @@ pub(crate) static JAZZ: Style = Style {
         // die away inside its playlist's quartiles. The other spans end where
         // our kit, read as its playlist's tracks are, reads their P25 and P75,
         // but for the hats' upper ends, which stop where hiphop's do: no longer
-        // hat has been heard, and `a_hat_sounds_under_the_drums_chain` lets no
-        // style's go higher
+        // hat has been heard, and `a_hat_sounds_under_the_drums_chain` holds the
+        // written songs' bands under every style's drums' corner
         kit: Kit {
             kick_fall: Spread::between(1.17, 1.66),
             snare_fall: Spread::between(0.80, 1.06),
