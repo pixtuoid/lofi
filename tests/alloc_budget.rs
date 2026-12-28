@@ -62,15 +62,15 @@ fn high_water(run: Run) -> usize {
     PEAK.load(Relaxed) - before
 }
 
-/// The songs are named, so none that joins or leaves the list changes what the
-/// test plays, and each plays into itself.
+/// Each song is named and plays into itself, so no other that joins or leaves the
+/// list changes what the test plays.
 #[test]
-fn a_performance_plays_two_songs_and_a_transition_within_its_heap_budget() {
+fn a_song_plays_into_itself_within_the_heap_budget() {
     let written: Vec<(&str, Run)> = (Style::ALL.iter())
         .flat_map(|style| written_songs(style))
         .collect();
-    // of every song written, a sweep of them all found the first the heaviest, and
-    // the second the heaviest of those that hand their comp on
+    // a sweep of every song written found the first the heaviest, and the second the
+    // heaviest that hands its comp on
     let runs = ["the-cool-side", "two-small-knocks"].map(|name| {
         let song = written.iter().find(|&&(listed, _)| listed == name);
         song.unwrap_or_else(|| panic!("no song is called {name}"))
