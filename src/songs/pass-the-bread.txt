@@ -28,7 +28,8 @@ pad 34-36 = 33
 pad 37: 0 Abmaj7
 pad 38 = 37
 pad 39-40 = 5
-pad 41-52 = 1
+pad 41-51 = 1
+pad 52: 0 Eb6
 
 shaker 9: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
 shaker 10-32 = 9

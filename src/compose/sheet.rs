@@ -185,7 +185,7 @@ impl WrittenSong {
         (!points.is_empty()).then(|| {
             let points: Vec<String> = points.iter().map(point).collect();
             format!(
-                "  filter, straight from each to the next and held outside them: {}",
+                "  filter, straight in octaves from each to the next and held outside them: {}",
                 points.join(", ")
             )
         })
@@ -307,15 +307,15 @@ mod tests {
                 "  bars 9-10: pad, comp2, bass, drums",
                 "  bar 11: pad, comp2 [outro, fading out]",
                 "  bar 12: comp2 [outro, fading out]",
-                "  filter, straight from each to the next and held outside them: 800 Hz at bar 1, open at bar 3, open at \
+                "  filter, straight in octaves from each to the next and held outside them: 800 Hz at bar 1, open at bar 3, open at \
                  bar 4, 800 Hz at bar 4 on 4, 800 Hz at bar 5, open at bar 5 on 4",
             ]
         );
         let last = |changes: &[(&str, &str)]| form(changes).pop().expect("a form");
-        let shuts = (DIPS, "filter 11: 0 open\nfilter 13: 0 450\n");
+        let shuts = (DIPS, "filter 12: 4 open\nfilter 13: 0 450\n");
         assert_eq!(
             last(&[(OPENS, ""), shuts]),
-            "  filter, straight from each to the next and held outside them: open at bar 11, 450 Hz at the end"
+            "  filter, straight in octaves from each to the next and held outside them: open at bar 12 on 4, 450 Hz at the end"
         );
         let silent = ("comp2 8-12 = 7", "comp2 8-11 = 7");
         assert_eq!(

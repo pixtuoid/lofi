@@ -63,6 +63,15 @@ impl Looseness {
         wobble: Spread::between(0.9, 1.1),
         accent: Spread::between(0.95, 1.05),
     };
+
+    /// A machine's: every hit on its slot, every bar at one level.
+    pub(crate) const MACHINE: Self = Self {
+        kick_s: Spread::between(0.0, 0.0),
+        snare_s: Spread::between(0.0, 0.0),
+        hat_s: Spread::between(0.0, 0.0),
+        wobble: Spread::between(1.0, 1.0),
+        accent: Spread::between(1.0, 1.0),
+    };
 }
 
 /// How a seed draws a song's drums in a style. Its shares and chances are its
@@ -808,10 +817,10 @@ mod tests {
         }
     }
 
-    /// The median track's lag in each playlist, over the 108 and 44 that were
-    /// timed, and hiphop's quartiles, which both styles draw between, to the
-    /// millisecond (LOFI-BIBLE §2). A downbeat's hat never swings, so its kick
-    /// is read against the grid.
+    /// The median track's lag in hiphop's playlist and in sleep's, over the 108
+    /// and 44 that were timed, and hiphop's quartiles, which both draw between,
+    /// to the millisecond (LOFI-BIBLE §2). A downbeat's hat never swings, so its
+    /// kick is read against the grid.
     #[test]
     fn a_songs_kick_lands_behind_its_hats_as_the_tracks_do() {
         const QUARTILES_S: [f32; 2] = [0.0, 0.0135];
@@ -965,7 +974,7 @@ mod tests {
                 });
                 let off = [soonest - late.base, late.hi() - latest];
                 // it may land anywhere in the range, and nowhere else
-                let slack = -ROUNDING_S..late.span / 4.0;
+                let slack = -ROUNDING_S..late.span / 4.0 + ROUNDING_S;
                 assert!(
                     off.iter().all(|off| slack.contains(off)),
                     "{style:?}'s {kind:?} on {step}: {off:?} s off"

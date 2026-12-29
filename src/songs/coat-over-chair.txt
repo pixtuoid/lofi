@@ -1,0 +1,223 @@
+style house
+key G minor
+tempo 120
+swing 16th 56
+lead vibe
+comp ep
+hats 135 135
+kick-late 0
+kit kick 145, snare 100 100, hat 100 100
+intro 8
+outro 4
+bars 68
+
+pad 1: 0 Gm7 G2 Bb3 D4 F4
+pad 2: 0 Bbmaj7 Bb2 A3 D4 F4
+pad 3: 0 Ebmaj9 Eb3 G3 D4 F4
+pad 4: 0 Ebmaj7 Eb3 Bb3 D4 G4
+pad 5-16 = 1
+pad 17: 0 Gm7 Bb3 D4 F4
+pad 18: 0 Bbmaj7 A3 D4 F4
+pad 19: 0 Ebmaj9 G3 D4 F4
+pad 20: 0 Ebmaj7 Bb3 D4 G4
+pad 21-32 = 17
+pad 33: 0 Ebmaj7 Eb3 G3 D4
+pad 34: 0 Dm7 D3 F3 C4
+pad 35: 0 Cm7 C3 Eb3 Bb3
+pad 36: 0 Cm7 C3 Eb3 G3 Bb3
+pad 37: 0 Ebmaj7 Eb3 G3 Bb3 D4
+pad 38: 0 Dm7 D3 F3 A3 C4
+pad 39: 0 Cm7 C3 Eb3 G3 Bb3
+pad 40: 0 Cm9 C3 Eb3 Bb3 D4
+pad 41-46 = 1
+pad 47: 0 Ebmaj9 Eb3 G3 Bb3 F4
+pad 48 = 4
+pad 49-64 = 17
+pad 65-68 = 1
+
+filter 1: 0 450
+filter 8: 8 1100
+filter 9: 0 open
+
+shaker 17: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+shaker 18-32 = 17
+shaker 41-56 = 17
+shaker 57-64 = 17
+
+hat 9: 2 6 10 14
+hat 10-32 = 9
+hat 41-64 = 9
+
+stick 25: 7
+stick 26-32 = 25
+stick 41-48 = 25
+stick 49-56 = 25
+stick 57-64 = 25
+
+clap 17: 4 12
+clap 18-32 = 17
+clap 49-64 = 17
+
+snare 24: 14-
+
+kick 9: 0 4 8 12
+kick 10-15 = 9
+kick 17-23 = 9
+kick 25-31 = 9
+kick 32 = 9
+kick 41-47 = 9
+kick 49-55 = 9
+kick 56-62 = 9
+kick 63-64 = 9
+
+lead 1: 14+:6 C5
+lead 2: 5-:2 C5 | 7-:2 Bb4 | 10+:3 D5 | 14:7 D5
+lead 5 = 1
+lead 6: 5-:2 C5 | 7-:2 Bb4 | 10+:3 D5 | 14:6 D5
+lead 7: 5-:2 D5 | 7+:2 F5 | 10-:6 D5
+lead 9 = 1
+lead 10: 5-:2 C5 | 7-:2 Bb4 | 10+:3 D5 | 14:4 D5
+lead 11: 3-:2 D5 | 6+:4 G5 | 11-:7 F5
+lead 14: 14+:4 D5
+lead 15: 3-:2 D5 | 6+:4 G5 | 11:2 F5 | 14-:7 D5
+lead 18: 14+:6 F5
+lead 19: 5-:2 F5 | 7-:2 Eb5 | 10+:3 G5 | 14:5 G5
+lead 21 = 1
+lead 22: 5-:2 C5 | 7-:2 Bb4 | 10:3 D5 | 14+:6 F5
+lead 23 = 19
+lead 26: 6+:6 C5 | 13-:2 C5 | 15-:2 Bb4
+lead 27: 2+:3 D5 | 6:7 D5
+lead 30 = 26
+lead 31: 2:3 D5 | 6+:6 F5 | 13-:7 F5
+lead 33: 0:4 Bb4 | 4-:4 G4 | 8:6 A4 | 14-:2 F4
+lead 34: 0+:10 C5
+lead 35: 0-:4 Bb4 | 4-:4 G4 | 8--:9 F4
+lead 37: 0:4 Bb4 | 4-:4 G4 | 8:6 A4 | 14-:2 F4
+lead 38: 0+:9 D5
+lead 39: 0-:4 C5 | 4:4 Eb5 | 8:6 D5 | 14+:2 F5
+lead 40: 0+:7 G5
+
+lead 41: 14+:6 C5
+lead 42: 5-:2 C5 | 7-:2 Bb4 | 10+:3 D5 | 14+:6 F5
+lead 43: 5-:2 F5 | 7:2 G5 | 10+:3 A5 | 14:5 G5
+lead 45: 14+:6 C5
+lead 46: 5-:2 C5 | 7-:2 Bb4 | 10+:3 D5 | 14:6 D5
+lead 47: 5-:2 D5 | 7:2 F5 | 10:3 Eb5 | 14+:6 G5
+lead 50 = 26
+lead 51: 2:3 D5 | 6+:6 F5 | 13-:2 F5 | 15-:2 Eb5
+lead 52: 2+:3 G5 | 6:6 G5
+lead 54 = 26
+lead 55: 2+:3 D5 | 6:6 D5 | 13-:2 D5 | 15+:2 F5
+lead 56: 2:3 D5 | 6-:6 D5
+lead 58 = 14
+lead 59 = 15
+lead 61 = 1
+lead 62 = 6
+lead 63 = 7
+lead 65: 14:6 C5
+lead 66: 5-:2 C5 | 7--:2 Bb4 | 10:4 G4
+lead 67: 0--:10 G4
+
+comp 1: 2-:8 D3 F3 C4 | 11:4 D3 F3 Bb3
+comp 2: 3-:4 F3 A3 C4 | 11:4 F3 A3 D4
+comp 3: 2-:4 Eb3 G3 C4 | 11:4 G3 Bb3 F4
+comp 4: 3:3 Bb3 D4 G4 | 14:4 G3 Bb3 F4
+comp 5: 3:2 Bb3 D4 G4 | 11+:3 Bb3 D4 A4
+comp 6: 1-:1 A3 D4 G4 | 3-:1 A3 D4 F4 | 12-:1 A3 D4 G4 | 13:3 A3 D4 F4
+comp 7: 2-:2 Bb3 D4 G4 | 9-:1 G3 Bb3 F4 | 11:3 G3 Bb3 D4
+comp 8: 3:1 Eb3 G3 C4 | 14+:2 Eb3 G3 Bb3
+
+comp 9: 0:1 G2 D3 | 1+:2 D3 F3 C4 | 9-:1 D3 F3 A3 | 11+:3 D3 F3 Bb3
+comp 10: 1-:1 F3 A3 C4 | 3-:1 F3 A3 D4 | 12-:1 F3 A3 C4 | 13:3 F3 A3 D4
+comp 11: 1-:2 Eb3 G3 C4 | 9-:1 G3 Bb3 D4 | 11:3 G3 Bb3 F4
+comp 12: 3:1 Bb3 D4 G4 | 13+:3 Bb3 D4 G4
+comp 13: 1+:2 Bb3 D4 F4 | 9-:1 F3 Bb3 D4 | 14+:6 D3 F3 C4
+comp 14: 5-:1 F3 A3 C4 | 7-:1 D3 F3 Bb3 | 10+:3 F3 A3 D4
+comp 15 = 11
+comp 16: 3:1 Bb3 D4 G4 | 8:1 Bb3 D4 G4 | 9+:2 G3 Bb3 F4 | 13:1 G3 Bb3 D4 | 15-:1 Eb3 G3 C4
+comp 17: 9-:1 D3 F3 A3 | 11+:3 D3 F3 Bb3
+comp 18 = 10
+comp 19: 1-:1 Eb3 G3 C4 | 3-:1 G3 Bb3 D4 | 9-:1 G3 Bb3 D4 | 11:3 G3 Bb3 F4
+comp 20: 3:1 Bb3 D4 G4 | 14+:2 G3 Bb3 F4
+comp 21: 1:2 Bb3 D4 G4 | 11+:3 D4 F4 Bb4
+comp 22: 1-:1 D4 F4 A4 | 3-:1 A3 D4 G4 | 12-:1 A3 D4 G4 | 13:3 A3 D4 F4
+comp 23: 1-:1 Bb3 D4 G4 | 3-:1 G3 Bb3 F4 | 9-:1 G3 Bb3 F4 | 11:3 G3 Bb3 D4
+comp 24: 3:1 Eb3 G3 C4 | 8-:1 Eb3 G3 C4 | 9+:2 G3 Bb3 D4 | 13+:2 G3 Bb3 F4
+comp 25: 1:2 Bb3 D4 G4 | 9-:1 Bb3 D4 A4 | 11+:3 D4 F4 Bb4
+comp 26: 4-:1 D4 F4 A4 | 5:3 A3 D4 G4 | 9-:1 A3 D4 G4 | 11-:1 A3 D4 F4
+comp 27: 1-:1 Bb3 D4 G4 | 3:2 G3 Bb3 F4 | 9-:2 G3 Bb3 D4
+comp 28: 3:1 G3 Bb3 F4 | 13+:3 Bb3 D4 G4
+comp 29: 1+:2 Bb3 D4 A4 | 9-:1 Bb3 D4 G4 | 11+:3 D4 F4 Bb4
+comp 30: 4-:1 D4 F4 A4 | 5:3 A3 D4 G4 | 11-:1 A3 D4 F4
+comp 31: 1-:1 Bb3 D4 G4 | 3:2 G3 Bb3 F4 | 9-:2 G3 Bb3 D4
+comp 32: 3-:1 Eb3 G3 C4
+comp 33: 0-:14 Eb3 Bb3 F4
+comp 34: 4--:12 D3 A3 G4
+comp 35: 0--:20 C3 G3 D4
+comp 36: 8--:7 C3 G3 Eb4
+comp 37: 0-:9 Eb3 Bb3 F4 | 10-:4 G3 C4 F4
+comp 38: 4-:7 A3 D4 G4 | 12-:4 A3 D4 F4
+comp 39: 0-:5 F3 Bb3 Eb4 | 6-:5 G3 C4 F4 | 12:4 Bb3 D4 G4
+comp 40: 4-:3 G3 Bb3 D4 | 8:1 Bb3 D4 F4 | 10:1 Bb3 D4 G4 | 12+:1 C4 F4 A4 | 14+:1 D4 G4 Bb4
+comp 41: 0+:4 G2 D3 | 1+:3 F3 D4 A4 | 9:1 Bb3 D4 G4 | 11+:3 D4 F4 Bb4
+comp 42: 1:1 D4 F4 A4 | 3-:1 A3 D4 G4 | 13:3 A3 D4 F4
+comp 43: 1:1 G3 D4 G4 | 3-:1 G3 C4 F4 | 11:3 G3 Bb3 D4
+comp 44: 3-:1 G3 C4 F4 | 13:3 Bb3 D4 G4
+comp 45: 0:4 D4 Bb4 | 5-:2 Bb3 G4 | 8+:5 C4 A4 | 13-:1 Bb3 F4
+
+comp 46: 1:1 A3 D4 G4 | 3-:1 D4 F4 A4 | 13:3 A3 D4 F4
+comp 47: 1:1 G3 D4 G4 | 3-:1 G3 C4 F4 | 9:1 G3 Bb3 F4 | 11+:3 G3 C4 Eb4
+comp 48: 3:1 Bb3 D4 G4 | 8:1 G3 Bb3 F4 | 9+:2 G3 Bb3 D4 | 13:1 G3 Bb3 F4 | 15+:1 Bb3 D4 G4
+comp 49 = 29
+comp 50: 4-:1 A3 D4 G4 | 5:3 D4 F4 A4 | 9-:1 A3 D4 G4 | 11-:1 A3 D4 F4
+comp 51 = 27
+comp 52: 3-:1 Eb3 G3 C4 | 13+:3 Eb3 G3 Bb3
+comp 53: 1+:2 D3 F3 C4 | 11:3 D3 F3 Bb3
+comp 54: 4-:1 F3 A3 C4 | 5:3 F3 A3 D4 | 9-:1 F3 A3 C4 | 11-:1 F3 A3 D4
+comp 55: 1-:1 Eb3 G3 C4 | 3:2 G3 Bb3 D4 | 9-:2 G3 Bb3 F4
+comp 56 = 28
+comp 57 = 13
+comp 58 = 14
+comp 59 = 11
+comp 60: 3:1 Bb3 D4 G4 | 14:2 G3 Bb3 F4
+comp 61 = 21
+comp 62 = 22
+comp 63 = 23
+comp 64: 3:1 Eb3 G3 C4 | 12-:1 Eb3 G3 C4 | 13+:3 Eb3 G3 Bb3
+comp 65: 2-:3 D3 F3 C4 | 11:4 D3 F3 Bb3
+comp 66: 3-:4 F3 A3 C4 | 11-:4 F3 A3 D4
+comp 67: 3-:4 Eb3 G3 C4 | 11-:5 G3 Bb3 F4
+comp 68: 2--:13 Bb3 D4 G4
+
+bass 17: 0+:2 G1 | 3-:1 G1 | 6+:4 D2 | 13-:1 A1 | 15:1 A1
+bass 18: 2+:3 Bb1 | 6-:5 Bb1 | 15:1 D2
+bass 19: 0+:2 Eb2 | 3-:1 Eb2 | 6+:4 Bb1 | 13-:1 D2 | 15:1 D2
+bass 20: 2+:3 Eb2 | 6-:5 Eb2 | 15:1 F1
+bass 21: 0+:2 G1 | 3-:1 G1 | 6+:4 F1 | 13-:1 A1 | 15:1 A1
+bass 22 = 18
+bass 23 = 19
+bass 24: 2+:3 Eb2 | 6-:2 Eb2 | 11:1 D2 | 12-:1 C2 | 15:1 F1
+bass 25 = 17
+bass 26 = 18
+bass 27 = 19
+bass 28: 2+:3 Eb2 | 6:3 D2 | 10-:3 C2 | 15:1 F1
+bass 29 = 21
+bass 30 = 18
+bass 31 = 19
+bass 32: 2+:3 Eb2 | 6-:9 Eb2
+bass 49 = 17
+bass 50 = 18
+bass 51: 0+:2 Eb2 | 3-:1 Eb2 | 6+:4 Bb1 | 15:1 Bb1
+bass 52: 2+:3 Eb2 | 6-:3 Eb2 | 11:2 Bb1 | 15:1 F1
+bass 53 = 21
+bass 54 = 18
+bass 55 = 19
+bass 56 = 28
+bass 57 = 17
+bass 58 = 18
+bass 59 = 19
+bass 60 = 52
+bass 61 = 21
+bass 62 = 18
+bass 63 = 19
+bass 64: 2+:3 Eb2 | 6-:9 Eb2

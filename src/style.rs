@@ -12,7 +12,7 @@ use crate::compose::{
     PartSwing, Playing, SIXTEENTH_SOFTER, STEPS_PER_BEAT, SongChances, Spread, Swing,
     VOICING_FLOOR,
 };
-use crate::synth::{BassVoice, ChordTone, DRIVE, Ducks, Gains, PadTone, Recipe, Sound};
+use crate::synth::{BassVoice, ChordTone, DRIVE, Dipped, Gains, PadTone, Recipe, Sound};
 
 /// Every knob a style's songs are written and sounded with. Its
 /// records are `static`s, so a style is its record: "All references and raw
@@ -49,7 +49,7 @@ impl TimeOfDay {
 
 impl Style {
     /// Every style, one of which a song's file names.
-    pub const ALL: &'static [&'static Self] = &[&HIPHOP, &SLEEP, &BOSSA, &JAZZ];
+    pub const ALL: &'static [&'static Self] = &[&HIPHOP, &SLEEP, &BOSSA, &JAZZ, &HOUSE];
 
     /// Its name.
     pub const fn name(&self) -> &'static str {
@@ -127,7 +127,7 @@ pub(crate) static ALL_SWING: Style = Style {
 pub(crate) static UNEVEN_LANES: Style = Style {
     draft: None,
     sound: Sound {
-        duck_db: Ducks {
+        duck_db: Dipped {
             melodic: 10.0,
             bass: 15.0,
         },
@@ -148,7 +148,7 @@ const MUSIC: &[Lane] = &[
 
 /// How far the stems of hiphop's playlist dip (LOFI-BIBLE.md §2). That sleep's
 /// and jazz lofi's lanes dip as far is opinion.
-const DUCK_DB: Ducks = Ducks {
+const DUCK_DB: Dipped<f32> = Dipped {
     melodic: 6.0,
     bass: 6.0,
 };
@@ -246,8 +246,8 @@ const fn shaken_as(hats: Spread) -> [f32; STEPS_PER_BEAT] {
 }
 
 /// `--` is a ghost note: a third of hiphop's snare is inside LOFI-BIBLE §2's 25
-/// to 50% of full velocity. That its other drums and the other styles' kits take
-/// the same share, and what `++` is worth, are opinion.
+/// to 50% of full velocity. That its other drums and the other styles' kits, but
+/// house's, take the same share, and what `++` is worth, are opinion.
 const MARK_GAINS: [f32; 2] = [1.0 / 3.0, 1.2];
 
 /// Hip-hop beats.
@@ -756,7 +756,7 @@ pub(crate) static BOSSA: Style = Style {
         filtered: MUSIC,
         // shallower than hiphop's: no measure says how far its tracks' kicks
         // press their chords down (opinion)
-        duck_db: Ducks {
+        duck_db: Dipped {
             melodic: 2.0,
             bass: 2.0,
         },
@@ -916,6 +916,167 @@ pub(crate) static JAZZ: Style = Style {
     },
 };
 
+/// Lofi house's comps' velocities, about the strokes of the take of "House
+/// Written By Hand" the owner accepted.
+const HOUSE_COMP: Spread = Spread {
+    base: 0.29,
+    span: 0.28,
+};
+
+/// Lofi house's lanes under a kick: its playlist's chords and leads, and its
+/// bass, fall by about as much (the PR that set these holds the measures).
+const HOUSE_DUCK_DB: Dipped<f32> = Dipped {
+    melodic: 13.0,
+    bass: 17.0,
+};
+
+/// Lofi house's chords, struck nearly together, a chord of four over in 9 to
+/// 21 ms, as in the take of "House Written By Hand" the owner accepted.
+const HOUSE_ROLL: Spread = Spread {
+    base: 0.003,
+    span: 0.004,
+};
+
+/// Every 16th of a bar, each as strong as the last.
+const EVERY_16TH: &[usize] = &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+
+/// Lofi house's soft snares before a phrase's line, as in the take of "House
+/// Written By Hand" the owner accepted, and a drum's accent, which no song of it
+/// writes.
+const HOUSE_MARKS: [f32; 2] = [0.44, MARK_GAINS[1]];
+
+/// Lofi house's shaker, loudest between the beats, as in the take of "House
+/// Written By Hand" the owner accepted.
+const HOUSE_SHAKEN: [f32; STEPS_PER_BEAT] = [2.4, 1.5, 4.9, 2.2];
+
+pub(crate) static HOUSE: Style = Style {
+    name: "house",
+    time_of_day: TimeOfDay::Day,
+    draft: None,
+    playing: Playing {
+        lead: LeadStyle {
+            // F4 to D6 (opinion, the song writers')
+            lo: 65,
+            hi: 86,
+            // opinion
+            velocity: Spread {
+                base: 0.37,
+                span: 0.10,
+            },
+            dur: 2.0,
+            instruments: &[Instrument::EpVel, Instrument::Vibraphone, Instrument::Pluck],
+        },
+        comp: &[
+            CompStyle {
+                instrument: Instrument::Piano,
+                velocity: HOUSE_COMP,
+                dur: None,
+            },
+            CompStyle {
+                instrument: Instrument::EpVel,
+                velocity: HOUSE_COMP,
+                dur: Some(0.9),
+            },
+        ],
+        // F2 (opinion, the song writers')
+        pad_lo: 41,
+        comp_hi: COMP_HI,
+        comp_answer_gain: 1.0,
+        comp_swing: PartSwing::Song,
+        roll: HOUSE_ROLL,
+        drums: DrumStyle {
+            kick_swing: PartSwing::Song,
+            snare_swing: PartSwing::Song,
+            downbeat_gain: 0.85,
+            kick_gain: 0.85,
+            snare_gain: 0.46,
+            // round 1.43, the hats of the take of "House Written By Hand" the owner
+            // accepted
+            hats_over_snare: Spread::between(1.2, 1.65),
+            mark_gains: HOUSE_MARKS,
+            shaker_over_snare: HOUSE_SHAKEN,
+            looseness: Looseness::MACHINE,
+        },
+        bass: BassStyle {
+            // on its kick, or where its swing puts it, as a machine plays (opinion)
+            lag: Spread::between(0.0, 0.0),
+            swing: PartSwing::Song,
+            strong: EVERY_16TH,
+            hi: BASS_HI,
+        },
+        // wider than its playlist's quartiles, 120 and 122 (opinion)
+        bpm: Spread::between(116.0, 124.0),
+        // the kick and the hats as their voices were fitted or longer, all else as
+        // fitted (opinion)
+        kit: Kit {
+            kick_fall: Spread::between(1.0, 1.5),
+            snare_fall: Spread::between(1.0, 1.0),
+            snare_band: Spread::between(1.0, 1.0),
+            hat_fall: Spread::between(1.0, 1.7),
+            hat_band: Spread::between(1.0, 1.0),
+        },
+    },
+    sound: Sound {
+        pad: PadTone {
+            gains: Gains {
+                out: 0.3636,
+                ..HIPHOP.sound.pad.gains
+            },
+            // `gains.out` was fitted to house's playlist on takes at these
+            tier_gains: [0.75, 0.45, 0.40],
+            ..HIPHOP.sound.pad
+        },
+        chord: ChordTone {
+            ring_s: 0.5,
+            attack_s: 0.20,
+            attack_step_s: 0.04,
+            release_s: 0.7,
+            ..HIPHOP.sound.chord
+        },
+        sparkle: Recipe {
+            gains: Gains {
+                out: 0.6021,
+                ..HIPHOP.sound.sparkle.gains
+            },
+            ..HIPHOP.sound.sparkle
+        },
+        comp: Recipe {
+            gains: Gains {
+                out: 0.4702,
+                ..COMP.gains
+            },
+            ..COMP
+        },
+        bass_voice: BassVoice::Synth,
+        bass: Recipe {
+            gains: Gains {
+                out: 0.4469,
+                ..BASS.gains
+            },
+            ..BASS
+        },
+        drums: Recipe {
+            gains: Gains {
+                out: 0.9931,
+                ..HIPHOP.sound.drums.gains
+            },
+            ..HIPHOP.sound.drums
+        },
+        lead_gains_db: &[],
+        filtered: &[Lane::Pad, Lane::Comp],
+        duck_db: HOUSE_DUCK_DB,
+        // by about how much wider its playlist's `other` stems read than hiphop's
+        // at the medians, on the card's split: Logic's, which hiphop's is read off,
+        // was never run on these tracks
+        melodic_side_db: MELODIC_SIDE_DB + 3.45,
+        // as far under a take as hiphop's in the rooms with drums, where `level_db`
+        // is .8 over hiphop's on average: its playlist's ticks read nearer their
+        // tracks, by less than the reading can tell from none
+        pop_peak_db: HIPHOP.sound.pop_peak_db - 0.8,
+        level_db: [3.7, 3.6, 2.4],
+    },
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -928,13 +1089,19 @@ mod tests {
     }
 
     #[test]
-    fn a_shaker_is_as_loud_as_its_styles_hats() {
-        for &style in Style::ALL {
+    fn a_shaker_leans_on_the_beat_as_loud_as_its_styles_hats() {
+        // but house's, which its accepted take has louder, and loudest between the
+        // beats
+        let as_hats = Style::ALL.iter().filter(|style| style.name != HOUSE.name);
+        for &style in as_hats {
             let drums = &style.playing.drums;
             let middle = f32::midpoint(drums.hats_over_snare.base, drums.hats_over_snare.hi());
-            let [eighth, odd, ..] = drums.shaker_over_snare;
-            assert!((eighth - middle).abs() < 1e-6, "{style:?}: {eighth}");
-            assert!(odd < eighth, "{style:?}: {odd}");
+            let hand @ [first, second, third, fourth] = drums.shaker_over_snare;
+            assert!((first - middle).abs() < 1e-6, "{style:?}: {first}");
+            assert!(
+                second < first && third <= first && fourth < first,
+                "{style:?}: a hand that doesn't lean on the beat: {hand:?}"
+            );
         }
     }
 }

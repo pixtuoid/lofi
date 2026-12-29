@@ -12,7 +12,7 @@ use crate::compose::{Chair, Lane, Score};
 use crate::dsp::biquad::{Cascade, Lowpass, butter_lowpass, cookbook_bandpass};
 use crate::dsp::gain_of_db;
 use crate::dsp::onepole::Tilt;
-use crate::synth::{DRIVE, Gains, PadTone, Part, Recipe, WowFlutter, part, samples_at};
+use crate::synth::{DRIVE, Dipped, Gains, PadTone, Part, Recipe, WowFlutter, part, samples_at};
 
 /// The order of a lane's tone and of the tape's rolloff: 24 dB an octave.
 const ORDER: usize = 4;
@@ -70,24 +70,21 @@ fn next_block(n: usize, end: usize) -> usize {
 pub(crate) enum Chain {
     Tape(Box<Tape>),
     /// The tilt alone: the crackle is the record's own noise, not the music on
-    /// it, so no tape plays it and no kick ducks it, and a pop holds its level.
+    /// it, so no tape plays it, and a pop holds its level.
     Crackle(Tilt),
 }
 
 impl Chain {
     /// `lane`'s chain in a song of `score`'s at `sr`, picked by its [`part`],
-    /// in its lane's recipe, dipping under each onset in `kicks` as far as its
-    /// style says.
-    pub(crate) fn new(score: &Score, lane: Lane, kicks: &[usize], sr: u32) -> Self {
+    /// in its lane's recipe.
+    pub(crate) fn new(score: &Score, lane: Lane, sr: u32) -> Self {
         // a chain reads its lane's recipe, which no chair moves
         let part = part(score, lane, Chair::First);
         let moved = Moved {
             rain: rain::darkens(lane),
             filter: score.style.sound.filtered.contains(&lane),
         };
-        let duck_db = score.style.sound.duck_db.of(lane);
-        let duck = duck_db.map(|db| Duck::new(kicks, db, sr));
-        let tape = |recipe, pad| Self::Tape(Box::new(Tape::new(recipe, pad, moved, duck, sr)));
+        let tape = |recipe, pad| Self::Tape(Box::new(Tape::new(recipe, pad, moved, sr)));
         match part {
             Part::Chords { sound, .. } => {
                 let pad = sound.pad;
@@ -119,18 +116,18 @@ impl Chain {
     }
 
     /// Plays the lane's frames from song frame `from` in place, under
-    /// `automation`, working in `work`; a lane that ducks does so under the
-    /// kicks in them if `drums_present`.
+    /// `automation`, whose [`lags`](Automation::lags) over them are `lags`,
+    /// working in `work`.
     pub(crate) fn process(
         &mut self,
         buf: &mut [f64],
         from: usize,
         automation: &Automation,
-        drums_present: bool,
+        lags: &[f64],
         work: &mut Vec<f64>,
     ) {
         match self {
-            Self::Tape(tape) => tape.process(buf, from, automation, drums_present, work),
+            Self::Tape(tape) => tape.process(buf, from, automation, lags, work),
             Self::Crackle(tilt) => tilt.process(buf),
         }
     }
@@ -187,9 +184,13 @@ impl Automation {
         self.rain.hold(at);
     }
 
-    /// How far behind the song the tape's head reads at time `t`, in seconds.
-    pub(super) fn lag_s(&self, t: f64) -> f64 {
-        WowFlutter::REACH_S - self.wow_flutter.lead_s(t)
+    /// How many frames behind the song the tape's head reads on each of the `n`
+    /// from `from`, into `lags`, once for every lane on the tape.
+    pub(super) fn lags(&self, from: usize, n: usize, sr: u32, lags: &mut Vec<f64>) {
+        let rate = f64::from(sr);
+        let lag_s = |t| WowFlutter::REACH_S - self.wow_flutter.lead_s(t);
+        lags.clear();
+        lags.extend((from..from + n).map(|n| lag_s(n as f64 / rate) * rate));
     }
 
     /// The rain, on every frame.
@@ -306,8 +307,6 @@ pub(crate) struct Tape {
     moved: Moved,
     /// The pad's slow swell.
     pad: Option<PadTone>,
-    /// The sidechain it plays under, if any.
-    duck: Option<Duck>,
     /// The corner the tone is tuned to.
     tuned: f32,
     /// Reads [`WowFlutter::REACH_S`] late, so the head can lead by as much and
@@ -320,20 +319,13 @@ pub(crate) struct Tape {
 }
 
 impl Tape {
-    fn new(
-        recipe: Recipe,
-        pad: Option<PadTone>,
-        moved: Moved,
-        duck: Option<Duck>,
-        sr: u32,
-    ) -> Self {
+    fn new(recipe: Recipe, pad: Option<PadTone>, moved: Moved, sr: u32) -> Self {
         Self {
             tone: butter_lowpass(recipe.cutoff_hz, ORDER, sr),
             recipe,
             tuned: recipe.cutoff_hz,
             moved,
             pad,
-            duck,
             warp: DelayLine::new(2.0 * WowFlutter::REACH_S * f64::from(sr)),
             bump: cookbook_bandpass(HEAD_BUMP_HZ.0, HEAD_BUMP_HZ.1, sr),
             rolloff: butter_lowpass(ROLLOFF_HZ, ORDER, sr),
@@ -343,13 +335,13 @@ impl Tape {
     }
 
     /// Plays `buf`, song frames from `from` on, under `automation`, its head
-    /// bump's band in `band`, and under its sidechain if `drums_present`.
+    /// `lags` behind and its head bump's band in `band`.
     fn process(
         &mut self,
         buf: &mut [f64],
         from: usize,
         automation: &Automation,
-        drums_present: bool,
+        lags: &[f64],
         band: &mut Vec<f64>,
     ) {
         let Recipe {
@@ -357,9 +349,8 @@ impl Tape {
             drive,
             gains: Gains { into_tape, out },
         } = self.recipe;
-        let len = buf.len();
         let sweep = automation.sweep.as_ref().filter(|_| self.moved.filter);
-        for (range, n) in pieces(sweep, from, len) {
+        for (range, n) in pieces(sweep, from, buf.len()) {
             let corner = sweep.map_or(cutoff_hz, |sweep| sweep.corner(cutoff_hz, n));
             if corner != self.tuned {
                 self.tone.retune(corner, self.sr);
@@ -370,8 +361,7 @@ impl Tape {
         for (n, x) in (from..).zip(buf.iter_mut()) {
             *x *= self.swell(n) * into_tape;
         }
-        let rate = f64::from(self.sr);
-        (self.warp).process(buf, |n| automation.lag_s(n as f64 / rate) * rate);
+        self.warp.process(buf, lags);
         saturate(buf, f64::from(drive));
         band.clear();
         band.extend_from_slice(buf);
@@ -395,12 +385,6 @@ impl Tape {
         for x in buf.iter_mut() {
             *x *= out;
         }
-        if let Some(duck) = &mut self.duck {
-            duck.reach(from + len, drums_present);
-            for (n, x) in (from..).zip(buf.iter_mut()) {
-                *x *= duck.gain(n);
-            }
-        }
     }
 
     /// The pad's swell on frame `n`; 1 on every other lane.
@@ -420,40 +404,72 @@ impl Tape {
     }
 }
 
-/// A lane's dip under its song's kicks.
+/// A song's dips under its kicks: one timeline, as [`Automation`]'s are, for
+/// every lane a kick moves and for the plate's return.
 #[derive(Debug)]
 pub(crate) struct Duck {
-    /// The kick onsets, in order, each with whether it sounded once the lane
+    /// The kick onsets, in order, each with whether it sounded once the song
     /// reached it: a kick struck while the drums are absent is silent, and a
-    /// duck under it would pump the lane with no beat.
+    /// duck under it would pump the lanes with no beat.
     kicks: Vec<(usize, bool)>,
-    /// The first of `kicks` the lane hasn't reached.
+    /// The first of `kicks` the song hasn't reached.
     reached: usize,
     /// The first of `kicks` whose duck still releases.
     ducking: usize,
-    /// The floor gain, and the attack and release in frames.
-    floor: f64,
+    /// The floor gains, and the attack and release in frames.
+    floors: Dipped<f64>,
     attack: usize,
     release: usize,
 }
 
 impl Duck {
-    /// A dip of `db`, a depth, under each onset in `kicks`.
-    pub(crate) fn new(kicks: &[usize], db: f32, sr: u32) -> Self {
-        debug_assert!(db >= 0.0, "a duck of {db} dB would lift its lane");
+    /// Dips of `duck_db` under each onset in `kicks`.
+    pub(crate) fn new(
+        kicks: impl IntoIterator<Item = usize>,
+        duck_db: Dipped<f32>,
+        sr: u32,
+    ) -> Self {
+        let floor = |db: f32| {
+            debug_assert!(db >= 0.0, "a duck of {db} dB would lift its lane");
+            gain_of_db(f64::from(-db))
+        };
         Self {
-            kicks: kicks.iter().map(|&kick| (kick, false)).collect(),
+            kicks: kicks.into_iter().map(|kick| (kick, false)).collect(),
             reached: 0,
             ducking: 0,
-            floor: gain_of_db(f64::from(-db)),
+            floors: Dipped {
+                melodic: floor(duck_db.melodic),
+                bass: floor(duck_db.bass),
+            },
             attack: samples_at(SIDECHAIN_ATTACK_S, sr),
             release: samples_at(SIDECHAIN_RELEASE_S, sr),
         }
     }
 
-    /// Marks the kicks before song frame `end` as sounded or not, which a
-    /// step holds from one latch to the next.
-    pub(crate) fn reach(&mut self, end: usize, drums_present: bool) {
+    /// Each lane's gain on each of the `n` frames from song frame `from`, into
+    /// `dips`, their kicks sounded if `drums_present`, which a step holds from
+    /// one latch to the next.
+    pub(crate) fn over(
+        &mut self,
+        from: usize,
+        n: usize,
+        drums_present: bool,
+        dips: &mut Dipped<Vec<f64>>,
+    ) {
+        let end = from + n;
+        self.reach(end, drums_present);
+        let Dipped { melodic, bass } = dips;
+        melodic.clear();
+        bass.clear();
+        for n in from..end {
+            let dip = self.gains(n);
+            melodic.push(dip.melodic);
+            bass.push(dip.bass);
+        }
+    }
+
+    /// Marks the kicks before song frame `end` as sounded or not.
+    fn reach(&mut self, end: usize, drums_present: bool) {
         while let Some(kick) = self.kicks.get_mut(self.reached)
             && kick.0 < end
         {
@@ -462,9 +478,9 @@ impl Duck {
         }
     }
 
-    /// The gain on frame `n`: each sounded kick's dip, multiplied where they
+    /// The gains on frame `n`: each sounded kick's dip, multiplied where they
     /// overlap.
-    pub(crate) fn gain(&mut self, n: usize) -> f64 {
+    fn gains(&mut self, n: usize) -> Dipped<f64> {
         let span = self.attack + self.release;
         while self
             .kicks
@@ -473,13 +489,18 @@ impl Duck {
         {
             self.ducking += 1;
         }
-        let (floor, attack, release) = (self.floor, self.attack, self.release);
-        self.kicks[self.ducking..]
-            .iter()
-            .take_while(|&&(kick, _)| kick <= n)
-            .filter(|&&(_, sounded)| sounded)
-            .map(|&(kick, _)| sidechain_gain(n - kick, floor, attack, release))
-            .product()
+        let under = |floor| {
+            self.kicks[self.ducking..]
+                .iter()
+                .take_while(|&&(kick, _)| kick <= n)
+                .filter(|&&(_, sounded)| sounded)
+                .map(|&(kick, _)| sidechain_gain(n - kick, floor, self.attack, self.release))
+                .product()
+        };
+        Dipped {
+            melodic: under(self.floors.melodic),
+            bass: under(self.floors.bass),
+        }
     }
 }
 
@@ -492,7 +513,7 @@ mod tests {
     use crate::compose::{DrumKind, HeldChord, Hit, Kit, Note};
     use crate::dsp::{NoiseStream, SAMPLE_RATE, band_energy_share, centroid_hz};
     use crate::stream::schedule::lane_alone;
-    use crate::style::{HIPHOP, Style, UNEVEN_LANES};
+    use crate::style::{HIPHOP, Style};
     use crate::synth::{FLUTTER_PEAK, Sound};
 
     /// A tape neither the rain nor the filter moves.
@@ -510,6 +531,13 @@ mod tests {
     /// A tape's wow and flutter, for a chain outside a song.
     fn wow_flutter() -> WowFlutter {
         WowFlutter::new(&mut NoiseStream::new(1))
+    }
+
+    /// `automation`'s lags over the song's first `n` frames.
+    fn lags(automation: &Automation, n: usize) -> Vec<f64> {
+        let mut lags = Vec::new();
+        automation.lags(0, n, SAMPLE_RATE, &mut lags);
+        lags
     }
 
     #[test]
@@ -534,16 +562,13 @@ mod tests {
                 *slot = f64::from(s * gain);
             }
             let automation = Automation::new(0.0, None, wow_flutter());
-            let mut chain = Chain::new(&test_score(style), Lane::Drums, &[], sr);
-            chain.process(&mut drums, 0, &automation, true, &mut Vec::new());
+            let lags = lags(&automation, drums.len());
+            let mut chain = Chain::new(&test_score(style), Lane::Drums, sr);
+            chain.process(&mut drums, 0, &automation, &lags, &mut Vec::new());
             // from rest, a causal chain is exactly silent until the tape's
             // head reads between the last silent frame and the kick's first
-            let heard = (onset..)
-                .find(|&n| {
-                    let rate = f64::from(sr);
-                    let lag = automation.lag_s(n as f64 / rate) * rate;
-                    n as f64 - lag > onset as f64 - 1.0
-                })
+            let heard = (onset..drums.len())
+                .find(|&n| n as f64 - lags[n] > onset as f64 - 1.0)
                 .expect("the head reaches the kick");
             let first = drums.iter().position(|&v| v != 0.0);
             if first.is_none_or(|f| f < heard) {
@@ -558,23 +583,33 @@ mod tests {
         tape: Tape,
         automation: Automation,
         at: usize,
+        lags: Vec<f64>,
         work: Vec<f64>,
     }
 
     impl Playing {
         fn process(&mut self, buf: &mut [f64]) {
-            (self.tape).process(buf, self.at, &self.automation, false, &mut self.work);
-            self.at += buf.len();
+            let Self {
+                tape,
+                automation,
+                at,
+                lags,
+                work,
+            } = self;
+            automation.lags(*at, buf.len(), SAMPLE_RATE, lags);
+            tape.process(buf, *at, automation, lags, work);
+            *at += buf.len();
         }
     }
 
     /// `lane`'s tape in a `style` song under `rain`.
     fn tape(style: &'static Style, lane: Lane, rain: f32) -> Playing {
-        match Chain::new(&test_score(style), lane, &[], SAMPLE_RATE) {
+        match Chain::new(&test_score(style), lane, SAMPLE_RATE) {
             Chain::Tape(tape) => Playing {
                 tape: *tape,
                 automation: Automation::new(rain, None, wow_flutter()),
                 at: 0,
+                lags: Vec::new(),
                 work: Vec::new(),
             },
             Chain::Crackle { .. } => panic!("{lane:?} plays through no tape"),
@@ -720,12 +755,13 @@ mod tests {
                 drive: 1.0,
                 gains: Gains { out, ..AS_IT_COMES },
             };
-            let mut tape = Tape::new(recipe, None, UNMOVED, None, sr);
+            let mut tape = Tape::new(recipe, None, UNMOVED, sr);
             // loud enough to saturate
             let mut buf: Vec<f64> = (0..samples_at(0.1, sr))
                 .map(|i| (2.0 * PI * 440.0 * i as f64 / f64::from(sr)).sin())
                 .collect();
-            tape.process(&mut buf, 0, &automation, false, &mut Vec::new());
+            let lags = lags(&automation, buf.len());
+            tape.process(&mut buf, 0, &automation, &lags, &mut Vec::new());
             buf
         };
         for (got, unity) in play(3.0).iter().zip(play(1.0)) {
@@ -747,9 +783,10 @@ mod tests {
         };
         let play = |input: &[f32]| -> Vec<f32> {
             let automation = Automation::new(0.0, None, wow_flutter());
-            let mut tape = Tape::new(recipe, None, UNMOVED, None, sr);
+            let mut tape = Tape::new(recipe, None, UNMOVED, sr);
             let mut buf: Vec<f64> = input.iter().map(|&v| f64::from(v)).collect();
-            tape.process(&mut buf, 0, &automation, false, &mut Vec::new());
+            let lags = lags(&automation, buf.len());
+            tape.process(&mut buf, 0, &automation, &lags, &mut Vec::new());
             buf.iter().map(|&v| v as f32).collect()
         };
         let n = samples_at(2.0, sr);
@@ -815,19 +852,20 @@ mod tests {
                 f64::atan2(cos, sin)
             })
             .collect();
-        let rate = f64::from(SAMPLE_RATE);
-        let lag = |k: usize| {
-            let middle = (k * WINDOW) as f64 + WINDOW as f64 / 2.0;
-            playing.automation.lag_s(middle / rate) * rate
+        // off the wow and flutter themselves: a mistake in the lags the tape is
+        // handed would move both sides
+        let lead = |k: usize| {
+            let (middle, rate) = (k * WINDOW + WINDOW / 2, f64::from(SAMPLE_RATE));
+            wow_flutter().lead_s(middle as f64 / rate) * rate
         };
         // past the first window, where the filters are still filling
         let off: Vec<String> = (phases.windows(2).enumerate().skip(1))
             .filter_map(|(k, pair)| {
                 let step = (pair[1] - pair[0] + PI).rem_euclid(TAU) - PI;
                 let bend = step / (per_frame * WINDOW as f64);
-                let want = (lag(k) - lag(k + 1)) / WINDOW as f64;
+                let want = (lead(k + 1) - lead(k)) / WINDOW as f64;
                 ((bend - want).abs() >= WITHIN).then(|| {
-                    let t = ((k + 1) * WINDOW) as f64 / rate;
+                    let t = ((k + 1) * WINDOW) as f64 / f64::from(SAMPLE_RATE);
                     format!("{t:.3} s: bent {bend:.5}, not {want:.5}")
                 })
             })
@@ -879,7 +917,7 @@ mod tests {
             (TAU * f64::from(hz) * n as f64 / f64::from(sr)).rem_euclid(TAU) as f32
         };
         let pad = HIPHOP.sound.pad;
-        let Chain::Tape(tape) = Chain::new(&test_score(&HIPHOP), Lane::Pad, &[], sr) else {
+        let Chain::Tape(tape) = Chain::new(&test_score(&HIPHOP), Lane::Pad, sr) else {
             panic!("the pad plays through no tape");
         };
         // a step and a half of f32 near 1, so a phase that rounds the other
@@ -960,53 +998,31 @@ mod tests {
     /// its own step's, and one on a step's end the next step's.
     #[test]
     fn a_duck_dips_under_the_kicks_that_sounded() {
-        const DEEP_DB: f32 = 13.0;
+        const DEEP_DB: Dipped<f32> = Dipped {
+            melodic: 13.0,
+            bass: 7.0,
+        };
         let sr = 1000;
         // the last two overlap
-        let kicks = [0, 1000, 2000, 2050];
-        let mut duck = Duck::new(&kicks, DEEP_DB, sr);
-        for (end, drums_present) in [(1000, true), (2000, false), (3000, true)] {
-            duck.reach(end, drums_present);
-        }
-        let floor = gain_of_db(f64::from(-DEEP_DB));
+        let mut duck = Duck::new([0, 1000, 2000, 2050], DEEP_DB, sr);
         let [attack, release] =
             [SIDECHAIN_ATTACK_S, SIDECHAIN_RELEASE_S].map(|s| samples_at(s, sr));
-        for n in 0..3000 {
-            let want: f64 = ([0, 2000, 2050].into_iter())
-                .filter(|&kick| kick <= n)
-                .map(|kick| sidechain_gain(n - kick, floor, attack, release))
-                .product();
-            assert_eq!(duck.gain(n), want, "at frame {n}");
-        }
-    }
-
-    /// Each lane's level at a kick's bottom is its level with no kick, down by
-    /// what its style's record says.
-    #[test]
-    fn a_lane_dips_as_far_as_its_record_says() {
-        let sr = SAMPLE_RATE;
-        let kick = 1000;
-        let bottom = kick + samples_at(SIDECHAIN_ATTACK_S, sr);
-        let score = test_score(&UNEVEN_LANES);
-        let play = |lane, kicks: &[usize]| {
-            let automation = Automation::new(0.0, None, wow_flutter());
-            let mut chain = Chain::new(&score, lane, kicks, sr);
-            let mut rng = NoiseStream::new(3);
-            let mut buf: Vec<f64> = (0..=bottom).map(|_| f64::from(rng.norm())).collect();
-            chain.process(&mut buf, 0, &automation, true, &mut Vec::new());
-            buf[bottom]
-        };
-        let ducks = UNEVEN_LANES.sound.duck_db;
-        for (lane, duck_db) in [
-            (Lane::Pad, ducks.melodic),
-            (Lane::Sparkle, ducks.melodic),
-            (Lane::Comp, ducks.melodic),
-            (Lane::Bass, ducks.bass),
-            (Lane::Drums, 0.0),
-            (Lane::Texture, 0.0),
-        ] {
-            let want = play(lane, &[]) * gain_of_db(f64::from(-duck_db));
-            assert_eq!(play(lane, &[kick]), want, "{lane:?}");
+        for (from, drums_present) in [(0, true), (1000, false), (2000, true)] {
+            let mut dips = Dipped {
+                melodic: Vec::new(),
+                bass: Vec::new(),
+            };
+            duck.over(from, 1000, drums_present, &mut dips);
+            for (dips, db) in [(dips.melodic, DEEP_DB.melodic), (dips.bass, DEEP_DB.bass)] {
+                let floor = gain_of_db(f64::from(-db));
+                for (n, dip) in (from..from + 1000).zip(dips) {
+                    let want: f64 = ([0, 2000, 2050].into_iter())
+                        .filter(|&kick| kick <= n)
+                        .map(|kick| sidechain_gain(n - kick, floor, attack, release))
+                        .product();
+                    assert_eq!(dip, want, "{db} dB at frame {n}");
+                }
+            }
         }
     }
 
@@ -1197,8 +1213,18 @@ mod tests {
             (Lane::Comp, Some(Instrument::Piano), -16.3),
             (Lane::Comp, Some(Instrument::Guitar), -16.3),
         ];
+        let house: &[Row] = &[
+            (Lane::Pad, None, -14.8),
+            (Lane::Drums, None, -8.7),
+            (Lane::Bass, None, -12.0),
+            (Lane::Sparkle, Some(Instrument::EpVel), -14.9),
+            (Lane::Sparkle, Some(Instrument::Vibraphone), -15.1),
+            (Lane::Sparkle, Some(Instrument::Pluck), -15.1),
+            (Lane::Comp, Some(Instrument::Piano), -22.5),
+            (Lane::Comp, Some(Instrument::EpVel), -19.3),
+        ];
         // in `Style::ALL`'s order
-        let rows: [&[Row]; Style::ALL.len()] = [hiphop, sleep, bossa, jazz];
+        let rows: [&[Row]; Style::ALL.len()] = [hiphop, sleep, bossa, jazz, house];
         let mut off = Vec::new();
         for (&style, rows) in Style::ALL.iter().zip(rows) {
             let song = song(style);
