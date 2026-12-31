@@ -1,6 +1,6 @@
 # Review rules
 
-What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks in this repo, on top of [`AGENTS.md`](AGENTS.md) and the [review contract](https://github.com/pixtuoid/.github/blob/main/.github/workflows/claude-review.yml), which owns severity, format, evidence and the lenses every repo's review shares. Each rule names the failure it catches.
+What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks in this repo, on top of [`AGENTS.md`](AGENTS.md) and the [review contract](https://github.com/pixtuoid/.github/blob/main/.github/workflows/claude-review.yml), which owns what a finding is, its format, its evidence and the lenses every repo's review shares. Each rule names the failure it catches.
 
 **Published contracts** here: the public API, the songs a seed plays within a release, and a shipped sound.
 
