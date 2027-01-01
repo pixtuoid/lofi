@@ -40,13 +40,6 @@ jobs:
         # under a job's 6 hours (https://docs.github.com/en/actions/reference/limits),
         # so what it found by then is still reported
         timeout-minutes: 330
-        env:
-          # nextest starts each test through this
-          # (https://nexte.st/docs/features/target-runners/), in 3 GiB of address
-          # space, so a mutant that grows a buffer without end fails its test and
-          # not the runner, which runs four at once in 16 GiB
-          # (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=3221225472
         run: |
           set -euo pipefail
           status=0
