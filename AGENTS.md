@@ -44,7 +44,6 @@ A PR that changes the render, unless songs alone change it (`src/songs` and thei
 - `songs`: the songs, a text file each, which says its style, and the list that names them.
 - `synth`: voices, what each lane plays on them, and the recipe its chain in `stream` reads.
 - `dsp`: the public primitives, and the causal filters other modules share, dependency-free on purpose.
-- `score`: test-only frozen takes that the fingerprint pins guard.
 - `audition`: lofi's own tools' access to the parts; no contract.
 
 Beside `src/`, the unpublished members: `play/` plays lofi through the speakers, on the public API alone; in `tools/`, `lofi_audition` writes takes to wav files, `lofi_measure` measures takes it renders itself, and `lofi_desk` drafts, checks, prints and lists a song written in a text file, and measures whether its B section is heard; `bench/` is CodSpeed's benchmark.
