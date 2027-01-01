@@ -1091,16 +1091,19 @@ mod tests {
     #[test]
     fn a_hand_shaken_as_its_hats_leans_on_the_beat_as_hard_as_their_middle() {
         let bossa = &BOSSA.playing.drums;
-        for (hats, hand) in [
-            (HAT_OVER_SNARE, shaken_as(HAT_OVER_SNARE)),
-            (bossa.hats_over_snare, bossa.shaker_over_snare),
+        for (whose, hats, hand) in [
+            ("shaken_as", HAT_OVER_SNARE, shaken_as(HAT_OVER_SNARE)),
+            ("bossa", bossa.hats_over_snare, bossa.shaker_over_snare),
         ] {
             let middle = f32::midpoint(hats.base, hats.hi());
             let [first, second, third, fourth] = hand;
-            assert!((first - middle).abs() < 1e-6, "{first} for {middle}");
+            assert!(
+                (first - middle).abs() < 1e-6,
+                "{whose}: {first} for {middle}"
+            );
             assert!(
                 second < first && third <= first && fourth < first,
-                "a hand that doesn't lean on the beat: {hand:?}"
+                "{whose}: a hand that doesn't lean on the beat: {hand:?}"
             );
         }
     }
