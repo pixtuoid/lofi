@@ -342,8 +342,8 @@ enum Setting {
 }
 
 impl Setting {
-    /// What a take starts under: its sweep's start, or else its style and the
-    /// tier's intensity.
+    /// What a take starts under: its sweep's start, or else what its room asks
+    /// for.
     fn controls(self) -> Controls {
         match self {
             Self::Room { style, tier } => asking(style, tier),
