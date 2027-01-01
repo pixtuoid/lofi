@@ -1,7 +1,7 @@
-//! What `lofi_audition` selects and plays: a batch's flags, and the list of
-//! takes they name, each a song written for a style or the first songs of a
-//! seed's run, heard in one of pixtuoid's office tiers or under a sweep; and the
-//! take of a song in a file.
+//! What `lofi_audition` selects and plays, and the style flag `lofi_desk` reads
+//! too: a batch's flags, and the list of takes they name, each a song written
+//! for a style or the first songs of a seed's run, heard in one of pixtuoid's
+//! office tiers or under a sweep; and the take of a song in a file.
 
 use std::f64::consts::PI;
 use std::sync::Arc;
