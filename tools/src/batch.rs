@@ -564,9 +564,10 @@ mod tests {
 
     use super::*;
 
-    /// The fewest untied pairs that can fail a group of the judge's batch when a
-    /// change moves it alone, it and one other, and so on, which split its alpha:
-    /// `verdict.py`'s `min_untied`, which `test_verdict.py` holds these to.
+    /// The fewest untied pairs on which the judge can decide a group of its
+    /// batch, where fewer are INSUFFICIENT, when a change moves it alone, it and
+    /// one other, and so on, which split its alpha: `verdict.py`'s `min_untied`,
+    /// which `test_verdict.py` holds these to.
     const JUDGE_MIN_UNTIED: [usize; 6] = [5, 6, 6, 7, 7, 7];
 
     #[derive(Debug, Parser)]
@@ -703,9 +704,7 @@ mod tests {
         let (mut groups, mut playing) = (BTreeSet::new(), BTreeSet::new());
         for take in takes(&["--batch", "judge"]) {
             let (group, score) = (take.group_name(), take.score());
-            let second_comp = score.second_comp_instrument_name();
-            let played =
-                (parts.iter().map(|(instrument, _)| instrument(&score))).chain(second_comp);
+            let played = parts.iter().map(|(instrument, _)| instrument(&score));
             playing.extend(played.map(|on| (on, group.clone())));
             groups.insert(group);
         }
