@@ -15,14 +15,13 @@ from pathlib import Path
 import librosa
 import numpy as np
 import soundfile as sf
+from scipy import signal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from form import levels_in, silence_of
-from spectrum import spectrum
 from stemdistance import middle
 from stemsplit import indexed, picked
 
-LOG_FLOOR = 1e-12
 # under its loudest by this, a bass rests; so does one under the mix's silence,
 # since a stem of residue alone has a loudest too
 VOICED_DB = -30
@@ -43,7 +42,7 @@ def one(root, split_id):
     # the whole of it at once, since a bass's notes stand as little as 2 Hz apart
     # and a short frame's bins, 1 / its seconds wide, put one's power in the next's
     # band
-    f, power = spectrum(x, sr)
+    f, power = signal.periodogram(x, sr)
     total = power.sum()
     shares = {f"{lo}-{hi}": float(100 * power[(f >= lo) & (f < hi)].sum() / total) for lo, hi in BANDS}
     pitch_band = (f >= PITCH_LO_HZ) & (f < PITCH_HI_HZ)
@@ -51,7 +50,7 @@ def one(root, split_id):
     overtones = power[(f >= OVERTONE_LO_HZ) & (f < OVERTONE_HI_HZ)].sum()
     return {
         "shares": shares, "centroid_hz": float(np.average(f, weights=power)), "occupancy": float(voiced.mean()),
-        "overtone_db": float(10 * np.log10((overtones + LOG_FLOOR) / (fundamental + LOG_FLOOR))),
+        "overtone_db": float(10 * np.log10(overtones / fundamental)),
         "split_id": split_id,
     }
 

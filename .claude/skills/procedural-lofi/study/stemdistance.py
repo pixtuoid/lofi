@@ -1,15 +1,11 @@
 """How a stem is heard and set against a style's references: per-song FAD over
-the judge's hearing (scripts/hearing.py), which `stemfad.py` runs. It imports
-the standard library alone, so its tests run without a venv."""
+the judge's hearing (scripts/hearing.py), which `stemfad.py` runs. Its imports
+need no venv, so its tests run without one."""
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from form import levels_of
 
 STEMS = ("drums", "bass", "other")
-# the middle of a track, where every stem plays, for a fraction of the whole
+# the middle of a track, where its stems mostly play, for a fraction of the whole
 # track's embedding cost
 MIDDLE_S = 60
 LEVEL_LUFS = -23.0
