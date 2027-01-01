@@ -143,6 +143,7 @@ class BeatsHeard(unittest.TestCase):
                 try:
                     with (
                         mock.patch.object(SimpleHTTPRequestHandler, "log_message"),
+                        mock.patch("pooch.core.os_cache", return_value=Path(tmp)),
                         mock.patch("beat_this.inference.CHECKPOINT_URL", f"http://127.0.0.1:{server.server_port}"),
                         self.assertRaisesRegex(ValueError, "does not match the known hash"),
                     ):
@@ -153,8 +154,8 @@ class BeatsHeard(unittest.TestCase):
 
 def grid_of(beats, downbeats, times, voices, style):
     """The grid `style`'s tracks would read on were their drums struck alike
-    every half second, `times` the hits found in them and `voices` whose each is,
-    where Beat This! hears `beats` and `downbeats`."""
+    every half second, `times` the hits found in them and `voices` the voice of
+    each, where Beat This! hears `beats` and `downbeats`."""
     import numpy as np
 
     drums = played([((at, 0.2, 36), 0.5) for at in np.arange(0.5, 40, 0.5)], {1: 1.0}, 41, analyze.SR).astype(np.float32)

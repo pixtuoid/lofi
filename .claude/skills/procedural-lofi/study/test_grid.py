@@ -50,6 +50,9 @@ class WholeBars(unittest.TestCase):
     def test_the_last_beat_ends_a_bar_and_starts_none(self):
         self.assertEqual(whole_bars(BEATS[:-1], [0, 4]), [0])
 
+    def test_a_song_in_three_holds_no_whole_bar(self):
+        self.assertEqual(whole_bars(BEATS, [0, 3, 6]), [])
+
 
 class ByStep(unittest.TestCase):
     def test_a_step_holds_its_notes_a_bar(self):
@@ -62,10 +65,6 @@ class ByStep(unittest.TestCase):
         # it, one on the beat after it, and one past its end
         steps = by_step(struck([1.0, 2.9, 4.0, 7.0]), BEATS, [3])
         self.assertEqual((steps[0], steps[4], sum(steps)), (1.0, 1.0, 2.0))
-
-    def test_a_track_with_no_whole_bar_has_no_steps(self):
-        waltz = whole_bars(BEATS, [0, 3, 6])
-        self.assertEqual((waltz, by_step(struck(BEATS), BEATS, waltz)), ([], []))
 
 
 class Placement(unittest.TestCase):

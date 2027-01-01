@@ -46,9 +46,9 @@ def whole_bars(beats, downbeats):
 
 def by_step(notes, beats, bars):
     """How many of `notes` each 16th of a bar holds, on average over the whole
-    `bars` of `beats`; none where no bar is whole."""
+    `bars` of `beats`."""
     held = Counter(step for _, (step, _, _) in on_grid(notes, beats))
-    return [round(sum(held[first * STEPS_PER_BEAT + step] for first in bars) / len(bars), 3) for step in range(STEPS)] if bars else []
+    return [round(sum(held[first * STEPS_PER_BEAT + step] for first in bars) / len(bars), 3) for step in range(STEPS)]
 
 
 def share(held):
