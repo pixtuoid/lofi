@@ -692,8 +692,9 @@ mod tests {
     /// play it; one to the drums, over them all.
     #[test]
     fn the_judge_batch_gives_every_instrument_its_floor() {
-        /// Each style's instruments that fewer of its songs play: whether a
-        /// change to one of them alone is better rests on the owner's ear.
+        /// Each style's instruments that fewer of its songs play than their floor in
+        /// [`JUDGE_MIN_UNTIED`]: whether a change to one of them alone is better
+        /// rests on the owner's ear.
         const FEW_SONGS: [(&str, &str); 2] = [("hiphop", "nylon"), ("sleep", "nylon")];
         /// The instrument a score plays a part on, and each it can be.
         type Part = (fn(&Score) -> &'static str, fn(&Score) -> Vec<&'static str>);
