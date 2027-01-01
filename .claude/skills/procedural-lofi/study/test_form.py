@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 import soundfile as sf
-from form import SOUNDS_DB, STEP_S, WINDOW_S, laid_out, levels_of, main
+from form import SOUNDS_DB, STEP_S, WINDOW_S, laid_out, levels_in, levels_of, main
 from stemsplit import INDEX, POWERS
 
 BAR = round(WINDOW_S / STEP_S)
@@ -79,18 +79,16 @@ class Stems(unittest.TestCase):
         self.dir = Path(held.name)
 
     def test_a_stems_level_is_the_power_of_its_mono_a_step(self):
-        path = self.dir / "bass.flac"
         # a step alike on both sides, one that cancels, one on a side alone
-        sounded(path, (0.5, 0.5), (0.5, -0.5), (0.5, 0.0))
-        for level, power in zip(levels_of(path), [0.25, 0.0, 0.0625], strict=True):
+        sounded(self.dir / "bass.flac", (0.5, 0.5), (0.5, -0.5), (0.5, 0.0))
+        (self.dir / POWERS).write_text(json.dumps({"bass": 1.0}))
+        for level, power in zip(levels_in(self.dir)["bass"], [0.25, 0.0, 0.0625], strict=True):
             self.assertAlmostEqual(level, power, places=4)
 
     def test_a_steps_level_is_its_mean_power_and_not_its_means(self):
-        path = self.dir / "bass.flac"
         half = round(STEP_S * RATE) // 2
-        sf.write(path, np.array([0.5] * half + [-0.5] * half + [0.5] * half), RATE)
-        self.assertEqual(len(levels_of(path)), 1, "a part of a step counts for none")
-        self.assertAlmostEqual(levels_of(path)[0], 0.25, places=4)
+        # the last half a step counts for none
+        self.assertEqual(levels_of(np.repeat([0.5, -0.5, 0.5], half), RATE), [0.25])
 
     def test_each_picked_tracks_row_is_written_beside_its_split(self):
         quiet, loud = [(0.0, 0.0)] * BAR, [(0.5, 0.5)] * BAR

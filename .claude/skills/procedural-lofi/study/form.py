@@ -73,19 +73,22 @@ def laid_out(levels):
     }
 
 
-def levels_of(path):
-    """The power of each `STEP_S` of the stem at `path`, heard as a mono."""
-    import soundfile as sf
-
-    x, sr = sf.read(path, dtype="float32", always_2d=True)
+def levels_of(x, sr):
+    """The power of each `STEP_S` of `x`, a mono at `sr`."""
     step = round(STEP_S * sr)
     steps = len(x) // step
-    return (x[: steps * step].mean(axis=1).reshape(steps, step) ** 2).mean(axis=1).tolist()
+    return (x[: steps * step].reshape(steps, step) ** 2).mean(axis=1).tolist()
 
 
 def levels_in(root):
-    """The levels of each stem in `root`."""
-    return {name: levels_of(root / f"{name}.flac") for name in powers(root)}
+    """The levels of each stem in `root`, heard as a mono."""
+    import soundfile as sf
+
+    levels = {}
+    for name in powers(root):
+        x, sr = sf.read(root / f"{name}.flac", dtype="float32", always_2d=True)
+        levels[name] = levels_of(x.mean(axis=1), sr)
+    return levels
 
 
 def one(root, split_id):
