@@ -6,7 +6,8 @@ use std::collections::VecDeque;
 
 mod loudness;
 
-pub use loudness::{fold, frames_lufs, mono_lufs};
+pub(crate) use loudness::mono_lufs;
+pub use loudness::{fold, frames_lufs};
 #[cfg(test)]
 pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
@@ -131,11 +132,6 @@ impl Stems {
     pub fn lanes(&self) -> &[Vec<f32>; LANES] {
         &self.lanes
     }
-
-    /// The plate's return.
-    pub fn plate(&self) -> &[f32] {
-        &self.plate
-    }
 }
 
 impl Probe for Stems {
@@ -163,11 +159,10 @@ pub fn hann(buf: &[f32]) -> Vec<f64> {
 }
 
 /// `buf` zero-padded to the next power of two through [`dsp`](crate::dsp)'s
-/// FFT, `(re, im)`: in f64, since a tool sums a whole take's millions of bins
-/// past what f32 would keep.
-pub fn transform<T: Copy + Into<f64>>(buf: &[T]) -> (Vec<f64>, Vec<f64>) {
+/// FFT, `(re, im)`.
+pub fn transform(buf: &[f64]) -> (Vec<f64>, Vec<f64>) {
     let n = buf.len().next_power_of_two();
-    let mut re: Vec<f64> = buf.iter().map(|&v| v.into()).collect();
+    let mut re = buf.to_vec();
     re.resize(n, 0.0);
     let mut im = vec![0.0; n];
     crate::dsp::fft(&mut re, &mut im, &crate::dsp::twiddles(n), false);
@@ -343,7 +338,7 @@ mod tests {
         let first_diff =
             (got.iter().zip(&want)).position(|(a, b)| a.map(f32::to_bits) != b.map(f32::to_bits));
         assert_eq!(first_diff, None, "the stems' render played other frames");
-        assert!(stems.plate().iter().any(|&x| x != 0.0), "no plate plays");
+        assert!(stems.plate.iter().any(|&x| x != 0.0), "no plate plays");
         let fold = fold(&want);
         let off = (0..frames).position(|i| {
             let sum = stems
@@ -351,7 +346,7 @@ mod tests {
                 .iter()
                 .map(|stem| f64::from(stem[i]))
                 .sum::<f64>()
-                + f64::from(stems.plate()[i]);
+                + f64::from(stems.plate[i]);
             (sum - f64::from(fold[i])).abs() > rounding
         });
         assert_eq!(off, None);
@@ -370,12 +365,12 @@ mod tests {
         stems.gain(gain);
         let heard = |x: f64| (x * Performance::MASTER_GAIN * gain) as f32;
         let silent = |stem: &[f32]| stem[..late].iter().all(|&x| x == 0.0);
-        assert!(stems.lanes().iter().all(|stem| silent(stem)) && silent(stems.plate()));
+        assert!(stems.lanes().iter().all(|stem| silent(stem)) && silent(&stems.plate));
         assert_eq!(
             stems.lanes().each_ref().map(|stem| stem[late]),
             std::array::from_fn(|k| heard(k as f64 + 1.0))
         );
-        assert_eq!(stems.plate()[late], heard(2.0));
+        assert_eq!(stems.plate[late], heard(2.0));
     }
 
     /// A note of sleep's comp or lead seldom lifts the whole of its mix, as the

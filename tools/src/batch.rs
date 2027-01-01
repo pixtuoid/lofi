@@ -450,7 +450,7 @@ impl Take {
     }
 
     /// What it starts under.
-    pub fn controls(&self) -> Controls {
+    fn controls(&self) -> Controls {
         self.setting.controls()
     }
 
@@ -497,13 +497,11 @@ impl Take {
         timeline
     }
 
-    /// The take, each call made at its frame, and its stems.
-    pub fn stems(&self) -> (Vec<Frame>, Stems) {
+    /// The take's stems, each call made at its frame.
+    pub fn stems(&self) -> Stems {
         let mut stems = Stems::default();
-        let frames = self.play(|performance, out| {
-            stems.render(performance, out);
-        });
-        (frames, stems)
+        self.play(|performance, out| stems.render(performance, out));
+        stems
     }
 
     /// Its [`timeline`](Self::timeline) as a `Performance` of its run plays it,

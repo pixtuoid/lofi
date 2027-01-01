@@ -12,7 +12,7 @@ pub(crate) struct Spectrum {
 
 impl Spectrum {
     /// `buf`'s spectrum.
-    pub(crate) fn of<T: Copy + Into<f64>>(buf: &[T]) -> Self {
+    pub(crate) fn of(buf: &[f64]) -> Self {
         let (re, im) = audition::transform(buf);
         let n = re.len();
         Self {
@@ -50,7 +50,7 @@ mod tests {
 
     #[test]
     fn two_bands_that_meet_share_no_bin() {
-        let click = [1.0f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        let click = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
         let s = Spectrum::of(&click);
         let (meet, _) = s.bins().nth(1).expect("a bin to meet at");
         let all = s.power(0.0, f64::INFINITY);

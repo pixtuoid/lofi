@@ -46,7 +46,7 @@ A PR that changes the render, unless songs alone change it (`src/songs` and thei
 - `dsp`: the public primitives, and the causal filters other modules share, dependency-free on purpose.
 - `audition`: lofi's own tools' access to the parts; no contract.
 
-Beside `src/`, the unpublished members: `play/` plays lofi through the speakers, on the public API alone; in `tools/`, `lofi_audition` writes takes to wav files, `lofi_measure` measures again every constant the source pins to a measurement, and `lofi_desk` drafts, checks, prints and lists a song written in a text file, and measures whether its B section is heard; `bench/` is CodSpeed's benchmark.
+Beside `src/`, the unpublished members: `play/` plays lofi through the speakers, on the public API alone; in `tools/`, `lofi_audition` writes takes to wav files, `lofi_measure` measures the plate's sends and each style's levels again, beside what the source holds, and `lofi_desk` drafts, checks, prints and lists a song written in a text file, and measures whether its B section is heard; `bench/` is CodSpeed's benchmark.
 
 ## Invariants no single item owns
 

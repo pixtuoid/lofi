@@ -127,7 +127,7 @@ impl Args {
     fn render(&self, take: &Take) -> (Vec<Frame>, Option<f64>) {
         let frames = match self.solo {
             Some(lane) => {
-                let (_, stems) = take.stems();
+                let stems = take.stems();
                 batch::solo(&stems.lanes()[lane as usize])
             }
             None => take.faded(),
@@ -388,7 +388,7 @@ mod tests {
 
     #[test]
     fn a_solo_is_written_as_its_lane_at_its_target() {
-        let (_, stems) = parsed(&[]).batch.takes()[0].stems();
+        let stems = parsed(&[]).batch.takes()[0].stems();
         let texture = batch::solo(&stems.lanes()[Lane::Texture as usize]);
         let (want, _) = levelled(texture, solo_target_lufs(Lane::Texture));
         assert!(rendered(&["--solo", "texture"]) == want);
@@ -399,7 +399,7 @@ mod tests {
     #[test]
     fn every_lanes_solo_levels_to_its_target() {
         for style in Style::ALL.iter().map(|style| style.name()) {
-            let (_, stems) = parsed(&["--style", style]).batch.takes()[0].stems();
+            let stems = parsed(&["--style", style]).batch.takes()[0].stems();
             let lanes = Lane::ALL.into_iter().zip(stems.lanes());
             // a written song may leave a lane out
             for (lane, stem) in lanes.filter(|(_, stem)| stem.iter().any(|&x| x != 0.0)) {
