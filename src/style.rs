@@ -1026,6 +1026,8 @@ pub(crate) static HOUSE: Style = Style {
             tier_gains: [0.75, 0.45, 0.40],
             ..HIPHOP.sound.pad
         },
+        // its times are the pad's in the take of "House Written By Hand" the owner
+        // accepted
         chord: ChordTone {
             ring_s: 0.5,
             attack_s: 0.20,
@@ -1089,18 +1091,21 @@ mod tests {
     }
 
     #[test]
-    fn a_shaker_leans_on_the_beat_as_loud_as_its_styles_hats() {
-        // but house's, which its accepted take has louder, and loudest between the
-        // beats
-        let as_hats = Style::ALL.iter().filter(|style| style.name != HOUSE.name);
-        for &style in as_hats {
-            let drums = &style.playing.drums;
-            let middle = f32::midpoint(drums.hats_over_snare.base, drums.hats_over_snare.hi());
-            let hand @ [first, second, third, fourth] = drums.shaker_over_snare;
-            assert!((first - middle).abs() < 1e-6, "{style:?}: {first}");
+    fn a_hand_shaken_as_its_hats_leans_on_the_beat_as_hard_as_their_middle() {
+        let bossa = &BOSSA.playing.drums;
+        for (whose, hats, hand) in [
+            ("shaken_as", HAT_OVER_SNARE, shaken_as(HAT_OVER_SNARE)),
+            ("bossa", bossa.hats_over_snare, bossa.shaker_over_snare),
+        ] {
+            let middle = f32::midpoint(hats.base, hats.hi());
+            let [first, second, third, fourth] = hand;
+            assert!(
+                (first - middle).abs() < 1e-6,
+                "{whose}: {first} for {middle}"
+            );
             assert!(
                 second < first && third <= first && fourth < first,
-                "{style:?}: a hand that doesn't lean on the beat: {hand:?}"
+                "{whose}: a hand that doesn't lean on the beat: {hand:?}"
             );
         }
     }
