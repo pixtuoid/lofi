@@ -2,6 +2,7 @@
 """The tests of `analyze.py` that need the analysis's venv: `test_analyze.py`, in
 the one `venv.sh` makes of `venvs/analyze`."""
 
+import json
 import os
 import sys
 import tempfile
@@ -16,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 import analyze
 from corpus import MANIFESTS
+from stemsplit import POWERS
 from workers import pool
 
 RATE = 44100
@@ -71,23 +73,27 @@ def in_a_worker(read, *args):
 
 
 class BassNotes(unittest.TestCase):
-    def read(self, silence):
-        """The notes read in a stem of `LINE` and `RESIDUE`, where nothing under
-        the power `silence` sounds in the mix."""
+    def read(self, bass_db, tone):
+        """The notes read in a track of two stems: a bass of `LINE` and
+        `RESIDUE`, turned by `bass_db`, and a tone held at the amplitude
+        `tone`."""
+        import numpy as np
         import soundfile as sf
 
+        bass = played([(note, LINE_GAIN) for note in LINE] + [(RESIDUE, RESIDUE_GAIN)], BASS, LINE_S)
+        stems = {"bass": 10 ** (bass_db / 20) * bass, "other": tone * np.sin(2 * np.pi * 440 * np.arange(bass.size) / RATE)}
         with tempfile.TemporaryDirectory() as tmp:
-            stem = Path(tmp) / "bass.flac"
-            sf.write(stem, played([(note, LINE_GAIN) for note in LINE] + [(RESIDUE, RESIDUE_GAIN)], BASS, LINE_S), RATE)
-            return in_a_worker(analyze.bass_notes, stem, silence)
+            for name, audio in stems.items():
+                sf.write(Path(tmp) / f"{name}.flac", audio, RATE, subtype="PCM_24")
+            (Path(tmp) / POWERS).write_text(json.dumps(dict.fromkeys(stems, 1.0)))
+            return in_a_worker(analyze.bass_notes, Path(tmp))
 
     def test_a_stem_the_mix_hides_holds_no_notes(self):
-        # between the line's power and its amplitude, so a gate on the amplitude
-        # would read its notes
-        self.assertEqual(self.read((1.5 * LINE_GAIN) ** 2), [])
+        # some 46 dB under the tone, deeper than `form.SOUNDS_DB`
+        self.assertEqual(self.read(-35, 0.9), [])
 
     def test_a_line_is_read_note_for_note_where_each_starts_and_ends(self):
-        read = self.read(0.0)
+        read = self.read(0, 0.0)
         self.assertEqual([midi for _, _, midi, _ in read], [midi for _, _, midi in LINE])
         for (start, end, _, _), (true, length, _) in zip(read, LINE):
             self.assertAlmostEqual(start, true, delta=WITHIN_S)

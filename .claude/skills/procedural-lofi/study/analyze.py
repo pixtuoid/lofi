@@ -294,24 +294,24 @@ def drum_sound(drums, times, voices, code, length_s):
     }
 
 
-def bass_notes(path, silence):
-    """The bass stem's one line, as `other_notes`' rows, each of amplitude 1:
-    none under the power `silence`, where the mix hides it, as it does a stem of
-    residue alone. Its pitch is pYIN's (Mauch & Dixon, ICASSP 2014), since
-    swift-f0's own starts over a bass's low notes (`swift_f0.FMIN`). It reads two
-    notes of one pitch, the second struck with no dip in level before it, as
-    one."""
+def bass_notes(root):
+    """The one line of the bass stem in `root`, as `other_notes`' rows, each of
+    amplitude 1: none where the mix hides it, as it does a stem of residue alone.
+    Its pitch is pYIN's (Mauch & Dixon, ICASSP 2014), since swift-f0's own starts
+    over a bass's low notes (`swift_f0.FMIN`). It reads two notes of one pitch,
+    the second struck with no dip in level before it, as one."""
     import librosa
     import numpy as np
     from swift_f0 import FRAME_PERIOD, PitchResult, segment_notes
 
-    y, _ = librosa.load(path, sr=BASS_SR, mono=True)
+    y, _ = librosa.load(root / "bass.flac", sr=BASS_SR, mono=True)
     hop = round(BASS_SR * FRAME_PERIOD)
     pitch, voiced, _ = librosa.pyin(y, fmin=BASS_LOW_HZ, fmax=BASS_HIGH_HZ, sr=BASS_SR, frame_length=BASS_FRAME, hop_length=hop)
     # over the length `PitchResult` documents its loudness by
     power = librosa.feature.rms(y=y, frame_length=2 * hop, hop_length=hop)[0] ** 2
     level = librosa.power_to_db(power, ref=np.max)
-    contour = PitchResult(np.arange(pitch.size) * FRAME_PERIOD, pitch, voiced & (level > -BASS_FLOOR_DB) & (power > silence), level)
+    sounds = (level > -BASS_FLOOR_DB) & (power > silence_of(levels_in(root)))
+    contour = PitchResult(np.arange(pitch.size) * FRAME_PERIOD, pitch, voiced & sounds, level)
     return [(n.start, n.end, round(float(librosa.hz_to_midi(n.pitch_hz))), 1.0) for n in segment_notes(contour)]
 
 
@@ -448,7 +448,7 @@ def analysed(key, root, split_id, prior_bpm, tmp):
     drums = stem(root, "drums")
     times, voices, levels = drum_hits(drums)
     beats, tempo, bars, four_four, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
-    bass = bass_notes(root / "bass.flac", silence_of(levels_in(root)))
+    bass = bass_notes(root)
     other = other_notes(root / "other.flac")
     beat_edges = beats.tolist()
     tonic, mode = key_of(chroma_of(other + bass, beat_edges[0], beat_edges[-1]))
