@@ -87,9 +87,10 @@ fn measure(batch: &Batch) {
         let lufs = frames_lufs(&frames);
         let mix = fold(&frames);
         println!(
-            "{} {}: {:.1} bpm; lead {}, comp {}; song {:.1} s: {}",
+            "{} {}: {} at {:.1} bpm; lead {}, comp {}; song {:.1} s: {}",
             take.group_name(),
             take.name(),
+            score.style().name(),
             score.bpm(),
             score.lead_instrument_name(),
             batch::comp_names(&score),
