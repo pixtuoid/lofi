@@ -46,7 +46,7 @@ pub(super) const ARCHTOP: Plucked = Plucked {
         len_s: 0.02,
         band: (200.0, 1500.0),
         decay: 200.0,
-        level: 0.02,
+        level: 0.044_943_82,
     },
     level: 0.445,
 };

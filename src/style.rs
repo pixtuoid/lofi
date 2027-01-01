@@ -762,7 +762,8 @@ pub(crate) static BOSSA: Style = Style {
         },
         // by how much narrower its playlist's `other` stems read than hiphop's
         melodic_side_db: MELODIC_SIDE_DB - 2.64,
-        pop_peak_db: -41.5,
+        // its playlist's ticks read as far under their tracks as hiphop's
+        pop_peak_db: HIPHOP.sound.pop_peak_db,
         level_db: [3.5, 2.1, 0.8],
     },
 };

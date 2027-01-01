@@ -23,10 +23,8 @@ mod harmony;
 mod sheet;
 pub(crate) mod song;
 
-pub use bass::BASS_LOW;
-
 pub(crate) use arrange::{Edge, FormChances, Layer, LeadEntry};
-pub(crate) use bass::BassStyle;
+pub(crate) use bass::{BASS_LOW, BassStyle};
 pub(crate) use drums::{DrumStyle, GrooveChances, HatFigure, Looseness, SIXTEENTH_SOFTER};
 pub(crate) use form::{FilterPoint, PHRASE_BARS};
 pub use form::{Form, spans_a_form};
@@ -559,7 +557,7 @@ impl Kit<Spread> {
 }
 
 /// The pitch classes in an octave.
-pub const OCTAVE: u8 = 12;
+const OCTAVE: u8 = 12;
 
 /// The stages a seed deals a song in. Each draws from its own stream, keyed
 /// by its fixed id, so a change to one stage's draws moves no other stage's,
@@ -615,11 +613,6 @@ fn band(u: f32, weights: &[u32]) -> usize {
 fn kind<T: Copy>(u: f32, table: &[(T, u32)]) -> T {
     let weights: Vec<u32> = table.iter().map(|&(_, w)| w).collect();
     table[band(u, &weights)].0
-}
-
-/// The pitch with class `pc` in the octave from `lo` up.
-fn in_octave_from(lo: u8, pc: u8) -> u8 {
-    lo + (pc + OCTAVE - lo % OCTAVE) % OCTAVE
 }
 
 pub(crate) const SIXTEENTH_BEATS: f32 = 0.25;

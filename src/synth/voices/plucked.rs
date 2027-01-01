@@ -34,6 +34,7 @@ pub(super) struct Plucked {
     /// it sounds none: its pitch, its level re the note's and what it loses a
     /// second, both in dB.
     pub(super) knock: Option<(f32, f32, f32)>,
+    /// The finger's noise on the string, its level re the note's.
     pub(super) finger: Strike,
     pub(super) level: f32,
 }
@@ -80,7 +81,11 @@ impl Plucked {
                 v as f32 * rise * front * mute(i) * vel * self.level
             })
             .collect();
-        strike(&mut note, self.finger, midi, vel, sr);
+        let finger = Strike {
+            level: self.finger.level * self.level,
+            ..self.finger
+        };
+        strike(&mut note, finger, midi, vel, sr);
         note
     }
 
@@ -116,18 +121,20 @@ mod tests {
     use super::super::double_bass::DOUBLE_BASS;
     use super::super::nylon::NYLON;
     use super::super::tests::{
-        FALL_HEARD, fall_db_s, mean_square_db, partial_db, peak_cents, want_partial_db,
+        E2, FALL_HEARD, NYLON_HIGHEST, fall_db_s, mean_square_db, partial_db, peak_cents,
+        want_partial_db,
     };
     use super::*;
+    use crate::compose::BASS_LOW;
     use crate::dsp::SAMPLE_RATE;
     use crate::synth::AUDIBLE_STEP_DB;
 
     /// Each record, and three notes: its lowest string's, one whose partials sit
     /// clear of each other, and the highest it is fitted to.
     const PLAYED: [(&str, Plucked, [u8; 3]); 3] = [
-        ("archtop", ARCHTOP, [40, 57, 81]),
-        ("double bass", DOUBLE_BASS, [28, 50, 53]),
-        ("nylon", NYLON, [40, 57, 76]),
+        ("archtop", ARCHTOP, [E2, 57, 81]),
+        ("double bass", DOUBLE_BASS, [BASS_LOW, 50, 53]),
+        ("nylon", NYLON, [E2, 57, NYLON_HIGHEST]),
     ];
     const DUR_S: f32 = 1.5;
     /// A share of a level too small to hear.
@@ -347,7 +354,14 @@ mod tests {
 
             let plucked = less(&play(&Plucked { finger, ..bare }, midi), &alone);
             let mut want = vec![0.0; plucked.len()];
-            strike(&mut want, finger, midi, FIT_VEL, SAMPLE_RATE);
+            let level = finger.level * record.level;
+            strike(
+                &mut want,
+                Strike { level, ..finger },
+                midi,
+                FIT_VEL,
+                SAMPLE_RATE,
+            );
             let off = less(&plucked, &want);
             assert!(
                 mean_square_db(&off) - mean_square_db(&want) < FINGER_NEAR_DB,

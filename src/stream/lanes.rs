@@ -100,12 +100,6 @@ impl Chain {
         }
     }
 
-    /// Whether rain darkens the lane's tilt.
-    #[cfg(test)]
-    pub(crate) fn darkens(&self) -> bool {
-        matches!(self, Self::Tape(tape) if tape.moved.rain)
-    }
-
     /// The corner the lane's tone is tuned to, if it has one.
     #[cfg(test)]
     pub(crate) fn tuned_hz(&self) -> Option<f32> {
@@ -618,6 +612,7 @@ mod tests {
 
     #[test]
     fn rain_darkens_the_sparkle_comp_and_drums_top_and_leaves_the_rest() {
+        const DARKENED: [Lane; 3] = [Lane::Sparkle, Lane::Comp, Lane::Drums];
         let n = samples_at(2.0, SAMPLE_RATE);
         let mut rng = NoiseStream::new(21);
         let noise: Vec<f64> = (0..n).map(|_| f64::from(rng.norm()) * 0.3).collect();
@@ -634,7 +629,7 @@ mod tests {
                 tape.process(&mut buf);
                 buf.iter().map(|&v| v as f32).collect::<Vec<f32>>()
             });
-            if !rain::DARKENED.contains(&lane) {
+            if !DARKENED.contains(&lane) {
                 assert_eq!(dry, wet, "rain tilts {lane:?}");
                 continue;
             }
