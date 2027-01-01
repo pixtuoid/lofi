@@ -24,8 +24,7 @@ commit_parsers = [
     { message = "^feat", group = "added" },
     { message = "^fix", group = "fixed" },
     { message = "^perf", group = "other" },
-    # A release whose every commit is skipped gets no section, and its GitHub
-    # release repeats the version before's: write its section by hand in the
-    # release PR.
+    # A release whose every commit is skipped gets no section, so its GitHub
+    # release has no text of its own: write its section by hand in the release PR.
     { message = ".*", group = "other", skip = true },
 ]
