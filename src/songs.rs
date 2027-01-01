@@ -183,7 +183,7 @@ mod tests {
         listed.sort_unstable();
         assert_eq!(
             listed, files,
-            "list each file of src/songs in SONGS, by its name without the .txt: nothing else plays"
+            "list each file of src/songs in SONGS, once, by its name without the .txt: the player plays no other"
         );
     }
 

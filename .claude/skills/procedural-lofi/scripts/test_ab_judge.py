@@ -159,7 +159,7 @@ class Corpus(unittest.TestCase):
         ):
             return Fad(self.refs, self.caches)
 
-    def test_every_track_is_heard_at_the_one_level_or_at_the_quietest_tracks_where_that_is_under_it(self):
+    def test_every_track_is_heard_at_heard_lufs_or_at_the_quietest_tracks_where_that_is_under_it(self):
         for heard_lufs, level in ((self.quietest - 3, self.quietest - 3), (self.quietest + 3, self.quietest)):
             self.heard = []
             self.assertAlmostEqual(self.fad(heard_lufs).lufs, level, places=6)
