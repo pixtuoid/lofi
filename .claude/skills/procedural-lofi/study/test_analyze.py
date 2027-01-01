@@ -80,7 +80,9 @@ class BassNotes(unittest.TestCase):
             return in_a_worker(analyze.bass_notes, stem, silence)
 
     def test_a_stem_the_mix_hides_holds_no_notes(self):
-        self.assertEqual(self.read(1.0), [])
+        # between the line's power and its amplitude, so a gate on the amplitude
+        # would read its notes
+        self.assertEqual(self.read((1.5 * LINE_GAIN) ** 2), [])
 
     def test_a_line_is_read_note_for_note_where_each_starts_and_ends(self):
         read = self.read(0.0)

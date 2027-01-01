@@ -49,7 +49,6 @@ than that is no evidence.
 import json
 import math
 import sys
-from collections import Counter
 from collections.abc import Callable
 from itertools import combinations
 from pathlib import Path
