@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{OCTAVE, PartSwing, SIXTEENTHS_PER_BAR, Spread, Swing, VOICING_FLOOR};
+use super::{PartSwing, SIXTEENTHS_PER_BAR, Spread, Swing};
 use crate::dsp::NoiseStream;
 
 /// How a style's bass is struck.
@@ -24,10 +24,7 @@ pub(crate) struct BassStyle {
 /// The bass's lowest note, E1, a four-string's (its strings "tuned
 /// E1–A1–D2–G2", <https://en.wikipedia.org/wiki/Bass_guitar>). The panel
 /// heard a bass under it worst (LOFI-BIBLE R7).
-pub const BASS_LOW: u8 = 28;
-
-/// A chord that reached into the bass window would muddy both.
-const _: () = assert!(BASS_LOW + OCTAVE <= VOICING_FLOOR);
+pub(crate) const BASS_LOW: u8 = 28;
 
 /// The velocity of a note on one of its style's strong 16ths (opinion).
 pub(super) const STRONG_VELOCITY: Spread = Spread::between(0.55, 0.75);

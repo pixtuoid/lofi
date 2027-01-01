@@ -116,9 +116,6 @@ pub(crate) trait Probe {
     /// The gain the ceiling plays the next frame out at, a step's frames each
     /// heard after the step.
     fn gain(&mut self, gain: f64);
-
-    /// A step's frames as they enter the ceiling.
-    fn mixed(&mut self, _frames: &[[f64; 2]]) {}
 }
 
 /// What [`Performance::render`] shows: nothing.
@@ -247,7 +244,6 @@ impl Performance {
         while done < out.len() {
             self.mix_next(out.len() - done);
             probe.step(self.schedule.sums(), self.schedule.returned());
-            probe.mixed(&self.mix);
             self.ceiling
                 .limit_heard(&mut self.mix, |gain| probe.gain(gain));
             for (frame, x) in out[done..].iter_mut().zip(&self.mix) {
@@ -520,8 +516,8 @@ mod tests {
     #[derive(Debug, Default)]
     struct Heard {
         played: usize,
-        /// The loudest sample into the limiter.
-        loudest: f64,
+        /// The loudest sample played.
+        loudest: f32,
         /// Frames the limiter turned down, and the least gain it played.
         limited: usize,
         least_gain: Option<f64>,
@@ -536,7 +532,6 @@ mod tests {
     /// played.
     #[derive(Default)]
     struct Ceilinged {
-        loudest: f64,
         gains: Vec<f64>,
     }
 
@@ -545,10 +540,6 @@ mod tests {
 
         fn gain(&mut self, gain: f64) {
             self.gains.push(gain);
-        }
-
-        fn mixed(&mut self, frames: &[[f64; 2]]) {
-            self.loudest = (frames.iter().flatten()).fold(self.loudest, |m, x| m.max(x.abs()));
         }
     }
 
@@ -561,14 +552,15 @@ mod tests {
             for k in (0..n).step_by(BLOCK).map(|at| BLOCK.min(n - at)) {
                 let mut probe = Ceilinged::default();
                 p.render_probed(&mut out[..k], &mut probe);
-                self.loudest = self.loudest.max(probe.loudest);
                 self.played += k;
                 for &gain in probe.gains.iter().filter(|&&gain| gain < 1.0) {
                     self.limited += 1;
                     self.least_gain = Some(self.least_gain.map_or(gain, |g| g.min(gain)));
                 }
-                let sides = out[..k].iter().flatten();
-                self.past += sides.filter(|&&y| !p.ceiling.within(y)).count();
+                for &y in out[..k].iter().flatten() {
+                    self.loudest = self.loudest.max(y.abs());
+                    self.past += usize::from(!p.ceiling.within(y));
+                }
             }
         }
 

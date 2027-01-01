@@ -13,7 +13,7 @@ pub(crate) use loudness::{loudest_lufs, momentary_lufs};
 
 pub use crate::compose::Lane;
 pub use crate::compose::song::{Fault, KeyNote, WrittenSong, key_note};
-pub use crate::compose::{BASS_LOW, Form, OCTAVE, Score, spans_a_form};
+pub use crate::compose::{Form, Score, spans_a_form};
 pub use crate::stream::master::{ROOM_LUFS, TIER_INTENSITIES};
 pub use crate::stream::plate::wet as plate_wet;
 pub use crate::stream::schedule::{Pick, Queue, Run, written_songs};

@@ -1,11 +1,11 @@
 //! The harmony a seed draws: a short loop of its key's chords, a bar each or, in
 //! some songs, two to some of its bars. A song's chords on a degree are all triads
 //! or all carry their 7th, by the degree's chance in its style. A [`Chord`] is
-//! its symbol alone: each part voices it for its own hands.
+//! its symbol alone, which a song's writer voices.
 
 use std::ops::Range;
 
-use super::{GEN_LOOP_BARS, OCTAVE, SIXTEENTHS_PER_BAR, chance, in_octave_from, nth, pick};
+use super::{GEN_LOOP_BARS, OCTAVE, SIXTEENTHS_PER_BAR, chance, nth, pick};
 use crate::dsp::NoiseStream;
 
 /// The chances a seed draws a song's harmony by in a style.
@@ -43,9 +43,9 @@ pub(super) fn muddy(a: u8, b: u8) -> bool {
     (LOW_INTERVAL_LIMITS.get(usize::from(hi - lo))).is_some_and(|&floor| lo < floor)
 }
 
-/// The lowest a drafted chord's root sits: as low as a minor third sounds clear.
-/// Every key folds into the octave above it, so a key moves no chord's
-/// register.
+/// As low as a minor third sounds clear: the `pad_lo` of a style with no reason
+/// for another, and what every style's highest pad note counts from
+/// ([`super::desk`]).
 pub(crate) const VOICING_FLOOR: u8 = LOW_INTERVAL_LIMITS[MINOR_THIRD as usize];
 
 /// What a chord's symbol says after its root, and the notes it names
@@ -119,17 +119,10 @@ impl Chord {
         Some(Self { root_pc, quality })
     }
 
-    /// The chord in root position from [`VOICING_FLOOR`], lowest first
-    /// (LOFI-BIBLE R8).
-    pub(super) fn notes(&self) -> Vec<u8> {
-        let root = in_octave_from(VOICING_FLOOR, self.root_pc);
-        let intervals = self.quality.intervals.iter();
-        intervals.map(|interval| root + interval).collect()
-    }
-
-    /// Its notes' pitch classes, in [`notes`](Self::notes)' order.
+    /// Its notes' pitch classes.
     pub(super) fn pcs(&self) -> Vec<u8> {
-        self.notes().into_iter().map(|n| n % OCTAVE).collect()
+        let intervals = self.quality.intervals.iter();
+        (intervals.map(|interval| (self.root_pc + interval) % OCTAVE)).collect()
     }
 
     /// The pitch class that says major, minor or suspended.
@@ -205,15 +198,6 @@ impl Degree {
             quality: if triad { three } else { seventh },
         }
     }
-}
-
-/// Every chord a seed can draw: each degree in every key, a triad and with
-/// its 7th.
-#[cfg(test)]
-pub(super) fn chords() -> impl Iterator<Item = Chord> {
-    Degree::ALL.into_iter().flat_map(|degree| {
-        (0..OCTAVE).flat_map(move |key| [true, false].map(|triad| degree.chord(key, triad)))
-    })
 }
 
 use Degree::{Am, C, Dm, Em, F, G};
@@ -474,11 +458,10 @@ mod tests {
                 root_pc: 0,
                 quality,
             };
-            let notes = chord.notes();
-            assert_eq!(notes[0] % OCTAVE, 0, "{quality:?}");
-            assert!(notes.is_sorted(), "{quality:?}: {notes:?}");
+            assert_eq!(quality.intervals[0], 0, "{quality:?}");
+            assert!(quality.intervals.is_sorted(), "{quality:?}");
             let pcs: BTreeSet<u8> = chord.pcs().into_iter().collect();
-            assert_eq!(pcs.len(), notes.len(), "{quality:?}");
+            assert_eq!(pcs.len(), quality.intervals.len(), "{quality:?}");
         }
     }
 
@@ -510,25 +493,6 @@ mod tests {
             assert!(!muddy(lo, hi) && muddy(lo - 1, hi - 1), "{lo}-{hi}");
         }
         assert!(!muddy(24, 24) && !muddy(24, 36));
-    }
-
-    /// A chord sounds clear in every key, in root position with its root in
-    /// one octave, so a key moves no chord's register.
-    #[test]
-    fn every_chord_sounds_clear_from_a_root_in_one_octave() {
-        for chord in chords() {
-            let notes = chord.notes();
-            assert!(notes.is_sorted(), "{chord:?}: {notes:?}");
-            assert_eq!(notes[0] % OCTAVE, chord.root_pc, "{chord:?}: {notes:?}");
-            assert!(
-                (VOICING_FLOOR..VOICING_FLOOR + OCTAVE).contains(&notes[0]),
-                "{chord:?}: {notes:?}"
-            );
-            assert!(
-                (notes.iter()).all(|&a| notes.iter().all(|&b| !muddy(a, b))),
-                "{chord:?}: {notes:?}"
-            );
-        }
     }
 
     /// Seeds draw both modes and both paces, and each degree's triads, at their

@@ -508,13 +508,7 @@ mod tests {
             draft: None,
             playing: Playing {
                 drums: DrumStyle {
-                    looseness: Looseness {
-                        kick_s: Spread::only(0.0),
-                        snare_s: Spread::only(0.0),
-                        hat_s: Spread::only(0.0),
-                        wobble: Spread::only(1.0),
-                        accent: Spread::only(1.0),
-                    },
+                    looseness: Looseness::MACHINE,
                     ..ALL_SWING.playing.drums
                 },
                 ..ALL_SWING.playing

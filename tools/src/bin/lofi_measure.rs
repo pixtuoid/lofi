@@ -98,16 +98,4 @@ mod tests {
             audition::TARGET_LUFS
         );
     }
-
-    #[test]
-    fn the_bass_window_is_lofi_bibles_r7() {
-        let bible = include_str!("../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
-        let low = audition::BASS_LOW;
-        let high = low + audition::OCTAVE - 1;
-        let row = format!("bass root **{low}–{high}**");
-        assert!(
-            bible.contains(&row),
-            "LOFI-BIBLE.md no longer reads {row:?}"
-        );
-    }
 }

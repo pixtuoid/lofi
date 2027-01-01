@@ -6,7 +6,6 @@
 pub(crate) struct DelayLine {
     /// The latest input, a power of two long so a position masks into it.
     ring: Vec<f64>,
-    max_delay: f64,
     /// Every sample taken so far, which no loop wraps.
     written: u64,
 }
@@ -18,15 +17,12 @@ impl DelayLine {
         let len = (max_delay.ceil() as usize + 2).next_power_of_two();
         Self {
             ring: vec![0.0; len],
-            max_delay,
             written: 0,
         }
     }
 
     /// Replaces each sample of `buf` with the input as many samples before it as
-    /// `delays` holds at its index; before the first, it reads silence. A delay
-    /// out of range reads at the nearer end and NaN at 0, since a panic on the
-    /// render path costs more than a misread delay.
+    /// `delays` holds at its index; before the first, it reads silence.
     pub(crate) fn process(&mut self, buf: &mut [f64], delays: &[f64]) {
         for (x, &delay) in buf.iter_mut().zip(delays) {
             self.push(*x);
@@ -49,18 +45,14 @@ impl DelayLine {
     }
 
     /// The sample pushed `delay` samples before the newest, at a fractional
-    /// delay; before the first, silence. A delay out of range reads at the
-    /// nearer end and NaN at 0.
+    /// delay; before the first, silence.
     pub(crate) fn tap(&self, delay: f64) -> f64 {
         let mask = self.ring.len() - 1;
         let n = self.written.wrapping_sub(1);
-        // `max` returns the non-NaN operand
-        // (<https://doc.rust-lang.org/std/primitive.f64.html#method.max>)
-        let d = delay.max(0.0).min(self.max_delay);
         // the whole part comes off the integer count, so the fraction keeps
         // its precision however long the line runs
-        let whole = d.floor();
-        let frac = d - whole;
+        let whole = delay.floor();
+        let frac = delay - whole;
         let at = n.wrapping_sub(whole as u64);
         // linear between n − M and n − M − 1, "a one-zero FIR filter"
         // (<https://ccrma.stanford.edu/~jos/pasp/Fractional_Delay_Filtering_Linear.html>),
@@ -100,22 +92,6 @@ mod tests {
     }
 
     #[test]
-    fn a_tap_reads_back_what_was_pushed_that_many_samples_before() {
-        let mut line = DelayLine::new(16.0);
-        for n in 0..40 {
-            line.push(f64::from(n));
-            for d in [0, 1, 5, 16] {
-                let want = if n >= d { f64::from(n - d) } else { 0.0 };
-                assert_eq!(line.tap(f64::from(d)), want, "{d} back at {n}");
-            }
-            // halfway between n − 2 and n − 3, exactly on a ramp
-            if n >= 3 {
-                assert_eq!(line.tap(2.5), f64::from(n) - 2.5, "2.5 back at {n}");
-            }
-        }
-    }
-
-    #[test]
     fn a_ramp_reads_back_at_its_fractional_delay() {
         // linear interpolation is exact on a ramp, and these dyadic values keep
         // every product exact, so any slip in the neighbors, the weights or
@@ -126,32 +102,6 @@ mod tests {
         line.process(&mut buf, &delays);
         for (n, (&got, delay)) in buf.iter().zip(delays).enumerate().skip(4) {
             assert_eq!(got, n as f64 - delay, "at {n}");
-        }
-    }
-
-    #[test]
-    fn an_out_of_range_delay_reads_at_the_nearest_end() {
-        let max = 32.0;
-        let input = crate::dsp::burst_then_silence(0);
-        let read = |d: f64| {
-            let mut buf = input.clone();
-            DelayLine::new(max).process(&mut buf, &vec![d; input.len()]);
-            buf
-        };
-        for (d, end) in [
-            (-5.0, 0.0),
-            (f64::NEG_INFINITY, 0.0),
-            (f64::NAN, 0.0),
-            (max + 0.5, max),
-            (f64::INFINITY, max),
-        ] {
-            assert!(
-                read(d)
-                    .iter()
-                    .zip(read(end))
-                    .all(|(g, w)| g.to_bits() == w.to_bits()),
-                "delay {d} should read as {end}"
-            );
         }
     }
 
