@@ -38,7 +38,14 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
                 format!("{} {}", span.steps.start - from, symbol(moved, key.flats))
             })
             .collect();
-        Some(named.join(" | "))
+        named.join(" | ")
+    };
+    // a copy carries the notes a writer gives the bar it copies, so the bars the
+    // pad rests in copy only one another
+    let pad = |plays: bool| {
+        let bars = (0..plan.form.bars())
+            .map(|bar| (plan.strikes(bar, Layer::Pad) == plays).then(|| chords(bar)));
+        written(WrittenPart::Pad.name(), bars)
     };
     let header = header(&song, &plan, &groove);
     let parts = [
@@ -47,7 +54,7 @@ pub(crate) fn draft(style: &'static Style, seed: u64, tonic: Option<KeyNote>) ->
             header,
         ]
         .concat(),
-        written(WrittenPart::Pad.name(), (0..plan.form.bars()).map(chords)),
+        [pad(false), pad(true)].concat(),
         [beat(&plan, &groove), filter(&plan.form)].concat(),
         cast(&song, &plan),
     ];
@@ -163,7 +170,7 @@ fn bars_of(song: &Drawn, plan: &Arrangement, layer: Layer, chair: Option<Chair>)
         .collect()
 }
 
-/// `part`'s lines: each of `bars` as written, or none where it rests, and the
+/// `part`'s lines: each of `bars` as written, or none for a `None`, and the
 /// longest stretch that plays what bars before it do as a copy of them.
 fn written(part: &str, bars: impl Iterator<Item = Option<String>>) -> Vec<String> {
     let bars: Vec<Option<String>> = bars.collect();
@@ -274,6 +281,35 @@ mod tests {
                 "kick 10: c"
             ]
         );
+    }
+
+    /// A writer gives notes to the chords the draft writes out in the bars the
+    /// pad plays, and its copies carry them on.
+    #[test]
+    fn the_pad_sounds_where_the_draft_says_once_its_chords_have_notes() {
+        for (style, chances) in drawn_styles() {
+            for seed in SEEDS {
+                let plan = arrange(seed, &chances.form);
+                let plays = |bar: usize| plan.strikes(bar, Layer::Pad);
+                let voiced = |line: &str| {
+                    let written = line
+                        .strip_prefix("pad ")
+                        .and_then(|pad| pad.split_once(": "));
+                    match written {
+                        Some((bar, chords)) if plays(bar.parse::<usize>().expect("a bar") - 1) => {
+                            format!("pad {bar}: {} E3", chords.replace(" |", " E3 |"))
+                        }
+                        _ => line.to_owned(),
+                    }
+                };
+                let lines: Vec<String> = drafted(style, seed, None).lines().map(voiced).collect();
+                let song = song(&lines.join("\n"));
+                for chord in &song.chords {
+                    let bar = chord.steps.start / SIXTEENTHS_PER_BAR;
+                    assert_eq!(!chord.notes.is_empty(), plays(bar), "{seed} bar {bar}");
+                }
+            }
+        }
     }
 
     #[test]
