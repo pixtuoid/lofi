@@ -4,6 +4,7 @@
 //! heard.
 
 mod b_section;
+mod spectrum;
 
 use std::fs;
 use std::io::{self, Write};

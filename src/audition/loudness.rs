@@ -59,7 +59,7 @@ fn k_filter(sr: f64) -> [[f64; 6]; 2] {
 }
 
 /// A mono signal's gated loudness, heard from both speakers.
-pub fn mono_lufs(mono: &[f32]) -> f64 {
+pub(crate) fn mono_lufs(mono: &[f32]) -> f64 {
     gated_lufs(&[mono, mono])
 }
 

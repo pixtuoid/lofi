@@ -12,7 +12,7 @@ runtime from constants** — no audio file ships, and no two minutes sound the s
 **`reference/LOFI-BIBLE.md`** holds the parameter tables: harmony (chord grammar,
 voice-leading, register clamps), groove (swing %, drag ms, velocity curves), per-voice
 sound design (pad / bass / EP keys / sparkle / drums / texture / tape chain), mix targets
-(band shares, HPF strategy, loudness), and generative lessons from prior art. Every number
+(centroid and slope, HPF strategy, loudness), and generative lessons from prior art. Every number
 is cited and, where it conflicts with a measurement, the measurement wins. Read it when you
 reach the step that needs it. This file is the map.
 
@@ -183,7 +183,7 @@ constraint and re-batch), and every taste axis is a data table or named const wi
 | how a style's band plays (the lead's and the comps' instruments, velocities and holds, the lead's register, the pad's lowest note and the comps' and the bass's highest, how fast the keys roll a chord, how much softer a comp's answers are, the drums' gains and how loosely they strike, the shaker's hand, the bass's lag and strong 16ths, which parts swing with the hats, the tempi and kits its songs span) | `style.rs`: its record's `playing` |
 | the instruments, harmony, groove and form a seed draws, for a song's draft | `style.rs`: the `SongChances` in its record's `draft` |
 | a style's lane tones and levels, which bass it plays, and the lanes its songs' filter moves | `style.rs`: its record's `sound` |
-| how loud the rooms play | `stream::master`'s `ROOM_LUFS`, for every style and room; what holds a style's to it: `style.rs`'s `level_db`, which `lofi_measure --pins` prints |
+| how loud the rooms play | `stream::master`'s `ROOM_LUFS`, for every style and room; what holds a style's to it: `style.rs`'s `level_db`, which `lofi_measure` prints |
 | one instrument's level beside the others its lane plays | its voice's own constant in `synth::voices`, as `PIANO_LEVEL`; a lead's in one style alone: that style's `lead_gains_db` |
 | the drums a draft deals (kick figures, backbeat, hats, swing, lag) | `compose::drums`' consts; their shares and chances: `style.rs`'s `GrooveChances`; the hats' levels: its record's `playing` |
 | the bass's lowest note and velocity | `compose::bass`' consts |

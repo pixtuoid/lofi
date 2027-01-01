@@ -1,7 +1,7 @@
-//! What both listening tools select and play: a batch's flags, and the list of
-//! takes they name, each a song written for a style or the first songs of a
-//! seed's run, heard in one of pixtuoid's office tiers or under a sweep; and the
-//! take of a song in a file, which `lofi_audition` plays.
+//! What `lofi_audition` selects and plays, and the style flag `lofi_desk` reads
+//! too: a batch's flags, and the list of takes they name, each a song written
+//! for a style or the first songs of a seed's run, heard in one of pixtuoid's
+//! office tiers or under a sweep; and the take of a song in a file.
 
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -418,14 +418,9 @@ impl Take {
         &self.name
     }
 
-    /// The songs it plays.
-    pub fn songs(&self) -> u64 {
-        self.songs
-    }
-
     /// Its first name: its sweep's, or else its style's, or `day` where it
     /// leaves that to the time of day.
-    pub fn group_name(&self) -> String {
+    fn group_name(&self) -> String {
         match self.setting {
             Setting::Room { style, .. } => style.map_or("day", Style::name).to_owned(),
             Setting::Swept(sweep) => spelled(sweep),
@@ -433,7 +428,7 @@ impl Take {
     }
 
     /// Its second name: what its sweep holds still, or else its tier.
-    pub fn mix_name(&self) -> String {
+    fn mix_name(&self) -> String {
         match self.setting {
             Setting::Room { tier, .. } => spelled(tier),
             Setting::Swept(sweep) => sweep.start().0,
@@ -455,7 +450,7 @@ impl Take {
     }
 
     /// What it starts under.
-    pub fn controls(&self) -> Controls {
+    fn controls(&self) -> Controls {
         self.setting.controls()
     }
 
@@ -502,13 +497,11 @@ impl Take {
         timeline
     }
 
-    /// The take, each call made at its frame, and its stems.
-    pub fn stems(&self) -> (Vec<Frame>, Stems) {
+    /// The take's stems, each call made at its frame.
+    pub fn stems(&self) -> Stems {
         let mut stems = Stems::default();
-        let frames = self.play(|performance, out| {
-            stems.render(performance, out);
-        });
-        (frames, stems)
+        self.play(|performance, out| stems.render(performance, out));
+        stems
     }
 
     /// Its [`timeline`](Self::timeline) as a `Performance` of its run plays it,

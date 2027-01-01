@@ -25,7 +25,7 @@ The owner's bar: every change is best practice, the best architecture design and
 
 ## The goal
 
-Our own lofi, in several styles, each learned from a Lofi Girl playlist of its own, without leaving the genre. The A/B judge holds the genre; the hiphop corpus's spectral spread is a guard rail `lofi_measure` prints on every sound change, and a change that leaves it says so beside the judge's verdict. The first listener is [pixtuoid](https://github.com/pixtuoid/pixtuoid)'s office, which plays lofi for as long as it runs, so the music must not fatigue over hours.
+Our own lofi, in several styles, each learned from a Lofi Girl playlist of its own, without leaving the genre. The A/B judge holds the genre; each style's guard rail is its own playlist's quartiles of a mix's spectral centroid and slope, which every sound change is read against with [`study/score.sh --mix`](.claude/skills/procedural-lofi/study/score.sh), and a change that takes a style out of either, or moves one already out further out, says so beside the judge's verdict. The first listener is [pixtuoid](https://github.com/pixtuoid/pixtuoid)'s office, which plays lofi for as long as it runs, so the music must not fatigue over hours.
 
 ## Changing the sound
 
@@ -33,7 +33,7 @@ The owner's order: each instrument is taken whole. First its timbre, a voice in 
 
 An instrument is heard alone first by the owner, against its stem from the references where Logic Pro's Stem Splitter gives it one, then in the mix, where a quiet part hides what changed (opinion). [`study/score.sh`](.claude/skills/procedural-lofi/study/score.sh) prints a scorecard a style: every measured dimension against its playlist's quartiles, which [`study/targets.sh`](.claude/skills/procedural-lofi/study/targets.sh) measures, by layer of the signal chain, then how a song is laid out and how far apart two songs are. It locates a change against the playlist: a PR names the rows it moves, and a row is evidence, never the goal. The judge's FAD reads a mono fold, so the side rows rest on the card and the owner's ear; so do the harmony rows, on #65's factor runs (opinion).
 
-A PR that changes the render, unless songs alone change it (`src/songs` and their list in `src/songs.rs`), records in its body the judge's verdict at its head, the `summary.md` [`study/ab.sh`](.claude/skills/procedural-lofi/study/ab.sh) writes (the `procedural-lofi` skill's "Judging a change"), which the queue squashes into main's commit: the judge runs on the owner's Mac, beside the private corpora (the owner's rule), so no CI job scores a PR. The owner's blind listen, when given, overrides it. The judge pairs takes by their names, so it scores no song that is added, and fails an edit of a few songs however good it is: a PR of songs alone owes no verdict, no guard rail's reading and no row of the card, and records what [REVIEW.md](REVIEW.md#must-run) asks of them instead. Where each taste axis lives: the `procedural-lofi` skill's "GENERATOR loop". How to add an instrument: [CONTRIBUTING.md](CONTRIBUTING.md#add-an-instrument). The taste anchor is in [`docs/phase0-ratification.md`](docs/phase0-ratification.md).
+A PR that changes the render, unless songs alone change it (`src/songs` and their list in `src/songs.rs`), records in its body the judge's verdict at its head, the `summary.md` [`study/ab.sh`](.claude/skills/procedural-lofi/study/ab.sh) writes (the `procedural-lofi` skill's "Judging a change"), which the queue squashes into main's commit: the judge runs on the owner's Mac, beside the private corpora (the owner's rule), so no CI job scores a PR. The owner's blind listen, when given, overrides it. The judge pairs takes by their names, so it scores no song that is added, and fails an edit of a few songs however good it is: a PR of songs alone owes no verdict and no row of the card, and records what [REVIEW.md](REVIEW.md#must-run) asks of them instead. Where each taste axis lives: the `procedural-lofi` skill's "GENERATOR loop". How to add an instrument: [CONTRIBUTING.md](CONTRIBUTING.md#add-an-instrument). The taste anchor is in [`docs/phase0-ratification.md`](docs/phase0-ratification.md).
 
 ## Map
 
@@ -46,7 +46,7 @@ A PR that changes the render, unless songs alone change it (`src/songs` and thei
 - `dsp`: the public primitives, and the causal filters other modules share, dependency-free on purpose.
 - `audition`: lofi's own tools' access to the parts; no contract.
 
-Beside `src/`, the unpublished members: `play/` plays lofi through the speakers, on the public API alone; in `tools/`, `lofi_audition` writes takes to wav files, `lofi_measure` measures takes it renders itself, and `lofi_desk` drafts, checks, prints and lists a song written in a text file, and measures whether its B section is heard; `bench/` is CodSpeed's benchmark.
+Beside `src/`, the unpublished members: `play/` plays lofi through the speakers, on the public API alone; in `tools/`, `lofi_audition` writes takes to wav files, `lofi_measure` measures the plate's sends and each style's levels again, beside what the source holds, and `lofi_desk` drafts, checks, prints and lists a song written in a text file, and measures whether its B section is heard; `bench/` is CodSpeed's benchmark.
 
 ## Invariants no single item owns
 

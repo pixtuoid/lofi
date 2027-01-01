@@ -20,8 +20,6 @@ from workers import pool
 
 SR = 44100
 HOP = 441  # 10 ms
-# what the spectrum's slope is fitted over: `lofi_measure`'s `LTAS_SPAN_HZ` and
-# `LTAS_BANDS_PER_OCTAVE`, so a figure here and one there mean one thing
 SLOPE_HZ = (250.0, 4000.0)
 SLOPE_BANDS_PER_OCTAVE = 3
 WIDTH_BANDS = {"<125": (20, 125), "125-500": (125, 500), "500-2k": (500, 2000), "2k-8k": (2000, 8000)}
@@ -70,8 +68,7 @@ def features(path):
     y, _ = librosa.load(path, sr=SR, mono=False)
     if y.ndim == 1:
         y = np.stack([y, y])
-    # before the cut below: it would take off a song's soft opening and ending,
-    # and `lofi_measure` reads a take's spectrum whole
+    # before the cut below: it would take off a song's soft opening and ending
     out = {"loudness_range_lu": pyloudnorm.Meter(SR).loudness_range(y.T)}
     f, by_bin = signal.periodogram(y.mean(axis=0, dtype=np.float64), SR)
     out["centroid_hz"], out["slope_db_per_octave"] = np.average(f, weights=by_bin), slope(f, by_bin)
