@@ -1179,7 +1179,9 @@ mod tests {
     use std::ops::RangeInclusive;
 
     use super::*;
-    use crate::compose::{BASS_LOW, highest_hat_band};
+    use crate::compose::desk::register;
+    use crate::compose::highest_hat_band;
+    use crate::compose::song::WrittenPart;
     use crate::dsp::{band_energy_share, centroid_hz, hann, power};
     use crate::stream::lanes::ROLLOFF_HZ;
     use crate::style::{HIPHOP, Style};
@@ -1431,13 +1433,13 @@ mod tests {
         (format!("{on:?}"), on.voice(), notes)
     }
 
-    /// `bass`, from a four-string's lowest note to the highest a style plays on it.
+    /// `bass`, over the desk's [`register`] in the style that takes it highest.
     fn swept_bass(bass: BassVoice) -> Swept {
-        let on_it = Style::ALL
-            .iter()
-            .filter(|style| style.sound.bass_voice == bass);
-        let highest = on_it.map(|style| style.playing.bass.hi).max();
-        let notes = BASS_LOW..=highest.expect("a style plays it");
+        let notes = (Style::ALL.iter())
+            .filter(|style| style.sound.bass_voice == bass)
+            .filter_map(|style| register(WrittenPart::Bass, &style.playing))
+            .max_by_key(|notes| *notes.end())
+            .expect("a style plays it");
         (format!("{bass:?} bass"), bass.voice(), notes)
     }
 

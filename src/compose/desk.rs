@@ -24,7 +24,7 @@ const COMP_LOW: u8 = 40;
 
 /// The notes a part is written between in a style whose band is `playing`, or
 /// none for a drum.
-fn register(part: WrittenPart, playing: &Playing) -> Option<RangeInclusive<u8>> {
+pub(crate) fn register(part: WrittenPart, playing: &Playing) -> Option<RangeInclusive<u8>> {
     Some(match part {
         WrittenPart::Lead => playing.lead.lo..=playing.lead.hi,
         WrittenPart::Comp | WrittenPart::Comp2 => COMP_LOW..=playing.comp_hi,

@@ -362,7 +362,7 @@ impl WrittenSong {
 
 /// A part the lines of a file's bars name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum WrittenPart {
+pub(crate) enum WrittenPart {
     Pad,
     Lead,
     Comp,
