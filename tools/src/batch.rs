@@ -88,9 +88,7 @@ impl Sweep {
             Sweep::Intensity => (SWEPT_STYLE.name().to_owned(), Tier::Empty),
             Sweep::Dusk | Sweep::Rain => (spelled(Tier::Moderate), Tier::Moderate),
         };
-        let day = Controls::default();
-        let controls = (self.style()).map_or(day, |style| audition::in_style(day, style));
-        (held, controls.with_intensity(tier.intensity()))
+        (held, asking(self.style(), tier))
     }
 
     /// The songs a take spans unless `--songs` says.
@@ -113,6 +111,14 @@ impl Sweep {
             Sweep::Dusk => (bar == 0).then(|| now.with_daylight(0.0)),
         }
     }
+}
+
+/// The controls that ask for `style`, or where `None` leave it to the time of
+/// day, at `tier`'s intensity.
+fn asking(style: Option<&'static Style>, tier: Tier) -> Controls {
+    let day = Controls::default();
+    let controls = style.map_or(day, |style| audition::in_style(day, style));
+    controls.with_intensity(tier.intensity())
 }
 
 /// Whether the call in the middle of bar `bar` of a take `bars` long starts
@@ -188,14 +194,13 @@ pub fn style() -> impl TypedValueParser<Value = &'static Style> {
     by_name(Style::ALL.iter().map(|&style| (style.name(), style)))
 }
 
-/// The flags that name a run's takes, of one `--style` heard at `--tier` or
-/// under a `--sweep`: each song written for it, or `--seeds` seeds from
-/// `--start`, each `--songs` songs from its run's first; or the `--batch` named.
+/// The flags that name a run's takes, heard at `--tier` or under a `--sweep`:
+/// each song written for a `--style`, or `--seeds` seeds from `--start`, each
+/// `--songs` songs from its run's first; or the `--batch` named.
 #[derive(Args, Clone, Copy, Debug)]
 pub struct Batch {
-    /// The style each take plays
-    #[arg(long, default_value = HIPHOP.name(), value_parser = style())]
-    style: &'static Style,
+    #[arg(long, value_parser = style(), help = format!("The style each take plays [default: {}, or in a seed's run every style that plays by day, as in a player]", DEFAULT_STYLE.name()))]
+    style: Option<&'static Style>,
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..), help = format!("How many seeds' runs to play, in place of each song written for the style [default with --start, --sweep dusk, or more than one song a take: {DEFAULT_SEEDS}]"))]
     seeds: Option<u64>,
     /// The first seed, in place of each song written for the style
@@ -221,6 +226,9 @@ pub struct Batch {
     named: Option<Named>,
 }
 
+/// The style whose written songs play when `--style` names none.
+const DEFAULT_STYLE: &Style = &HIPHOP;
+
 /// A run's seeds when `--seeds` names none (opinion).
 const DEFAULT_SEEDS: u64 = 12;
 
@@ -232,23 +240,27 @@ impl Batch {
             (Some(Named::Card), _) => card_takes(),
             (None, Some(sweep)) => self.over(Setting::Swept(sweep)),
             (None, None) => {
-                let (style, tier) = (self.style, self.tier);
+                let default = (!self.seeded()).then_some(DEFAULT_STYLE);
+                let (style, tier) = (self.style.or(default), self.tier);
                 self.over(Setting::Room { style, tier })
             }
         }
     }
 
-    /// The takes the flags name under `setting`: a written song's lasts one song,
-    /// so more ask for seeds' runs.
+    /// Whether `--seeds`, `--start` or `--songs` asks for seeds' runs: a written
+    /// song's take lasts one song, so more than one does.
+    fn seeded(&self) -> bool {
+        self.seeds.is_some() || self.start.is_some() || self.songs.is_some_and(|songs| songs > 1)
+    }
+
+    /// The takes the flags name under `setting`.
     fn over(&self, setting: Setting) -> Vec<Take> {
-        let songs = self.songs.unwrap_or(setting.songs());
-        let seeded = self.seeds.is_some() || self.start.is_some();
-        if !seeded
-            && songs == 1
+        if !self.seeded()
             && let Some(written) = setting.written()
         {
             return written;
         }
+        let songs = self.songs.unwrap_or(setting.songs());
         let start = self.start.unwrap_or(0);
         (start..start + self.seeds.unwrap_or(DEFAULT_SEEDS))
             .map(|seed| Take {
@@ -275,7 +287,7 @@ impl Batch {
             anyhow!("{name}:\n{}", faults.join("\n"))
         })?;
         let setting = Setting::Room {
-            style: song.style(),
+            style: Some(song.style()),
             tier: self.tier,
         };
         let run = Run::Written(Arc::new(song), 0);
@@ -299,7 +311,11 @@ fn judge_takes() -> Vec<Take> {
 fn library_takes<const N: usize>(style: &'static Style, rooms: [Tier; N]) -> Vec<Take> {
     let take = |(name, run)| {
         let tier = room_of(name, rooms);
-        Take::of_song(name, run, Setting::Room { style, tier })
+        let setting = Setting::Room {
+            style: Some(style),
+            tier,
+        };
+        Take::of_song(name, run, setting)
     };
     (audition::written_songs(style).into_iter())
         .map(take)
@@ -317,9 +333,9 @@ fn card_takes() -> Vec<Take> {
 /// What a take is heard under.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Setting {
-    /// A style, in one of the office's rooms.
+    /// A style, or where `None` the time of day's, in one of the office's rooms.
     Room {
-        style: &'static Style,
+        style: Option<&'static Style>,
         tier: Tier,
     },
     Swept(Sweep),
@@ -330,9 +346,7 @@ impl Setting {
     /// tier's intensity.
     fn controls(self) -> Controls {
         match self {
-            Self::Room { style, tier } => {
-                audition::in_style(Controls::default(), style).with_intensity(tier.intensity())
-            }
+            Self::Room { style, tier } => asking(style, tier),
             Self::Swept(sweep) => sweep.start().1,
         }
     }
@@ -345,10 +359,10 @@ impl Setting {
         }
     }
 
-    /// The style it asks for, or `None` where its sweep asks for none.
+    /// The style it asks for, or `None` where it leaves it to the time of day.
     fn style(self) -> Option<&'static Style> {
         match self {
-            Self::Room { style, .. } => Some(style),
+            Self::Room { style, .. } => style,
             Self::Swept(sweep) => sweep.style(),
         }
     }
@@ -409,10 +423,11 @@ impl Take {
         self.songs
     }
 
-    /// Its first name: its sweep's, or else its style's.
+    /// Its first name: its sweep's, or else its style's, or `day` where it
+    /// leaves that to the time of day.
     pub fn group_name(&self) -> String {
         match self.setting {
-            Setting::Room { style, .. } => style.name().to_owned(),
+            Setting::Room { style, .. } => style.map_or("day", Style::name).to_owned(),
             Setting::Swept(sweep) => spelled(sweep),
         }
     }
@@ -614,7 +629,7 @@ mod tests {
     fn judged_in_rooms() -> impl Iterator<Item = (&'static Style, Tier, Take)> {
         let takes = takes(&["--batch", "judge"]).into_iter();
         takes.filter_map(|take| match take.setting {
-            Setting::Room { style, tier } => Some((style, tier, take)),
+            Setting::Room { style, tier } => Some((style?, tier, take)),
             Setting::Swept(_) => None,
         })
     }
@@ -801,11 +816,13 @@ mod tests {
     #[test]
     fn a_solos_file_names_its_lane_in_place_of_its_mix() {
         let take = &takes(&["--start", "7"])[0];
-        assert_eq!(take.file_name(None), "gen_hiphop_moderate_hiphop_007.wav");
+        let style = take.score().style().name();
+        let solo = take.file_name(Some(Lane::Pad));
         assert_eq!(
-            take.file_name(Some(Lane::Pad)),
-            "gen_hiphop_pad_hiphop_007.wav"
+            take.file_name(None),
+            format!("gen_day_moderate_{style}_007.wav")
         );
+        assert_eq!(solo, format!("gen_day_pad_{style}_007.wav"));
     }
 
     #[test]

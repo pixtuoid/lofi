@@ -228,6 +228,7 @@ fn write_wav(path: &Path, take: &[Frame]) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use hound::WavReader;
+    use pixtuoid_lofi::Controls;
     use pixtuoid_lofi::audition::{Queue, Style};
 
     use super::*;
@@ -302,7 +303,8 @@ mod tests {
         let mut want = Vec::new();
         for _ in 0..3 {
             let secs = start / SAMPLE_RATE as usize;
-            let song = queue.next(take.controls());
+            // a player's controls by day, which name no style
+            let song = queue.next(Controls::default());
             let name = song.name().expect("a listed song");
             want.push(format!("{:2}:{:02}  {name} ", secs / 60, secs % 60));
             start += song.frames();
