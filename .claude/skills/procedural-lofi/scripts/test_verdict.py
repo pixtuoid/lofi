@@ -13,10 +13,7 @@ from statistics import stdev
 
 from verdict import (
     ALPHA,
-    GROUPS,
-    MIN_UNTIED,
     SMALL_EFFECT,
-    STYLES,
     exit_message,
     grouped,
     judged,
@@ -25,14 +22,14 @@ from verdict import (
     sign_test,
 )
 
-# where the judge batch's matrix and its groups are spelled in Rust
 BATCH_RS = HERE.parents[3] / "tools" / "src" / "batch.rs"
-STYLE_RS = HERE.parents[3] / "src" / "style.rs"
 
 # a corpus's own FADs whose spread sets a margin far under a unit gain
 FADS = [0.5, 0.6]
 # each style's, alike
-CALIBRATION = dict.fromkeys(STYLES, FADS)
+CALIBRATION = dict.fromkeys(("hiphop", "sleep"), FADS)
+# the fewest untied pairs that can fail a group where both styles' are gated
+ENOUGH = min_untied(ALPHA / 2)
 
 
 def losses(n):
@@ -63,7 +60,7 @@ class SignTest(unittest.TestCase):
 
     def test_ties_are_dropped(self):
         t = sign_test([0.0, 0.0, 1.0, -1.0], ALPHA)
-        self.assertEqual((t["wins"], t["losses"], t["ties"]), (1, 1, 2))
+        self.assertEqual((t["wins"], t["losses"]), (1, 1))
         # five losses out of five untied pairs, however many tie
         t = sign_test([0.0] * 7 + losses(5), ALPHA)
         self.assertEqual(t["p"], 0.03125)
@@ -74,12 +71,6 @@ class SignTest(unittest.TestCase):
             n = min_untied(alpha)
             self.assertFalse(sign_test(losses(n - 1), alpha)["significant"])
             self.assertTrue(sign_test(losses(n), alpha)["significant"])
-
-    def test_favours_cand_needs_min_untied_wins_at_its_alpha(self):
-        for alpha in (ALPHA, ALPHA / 3, ALPHA / 6):
-            n = min_untied(alpha)
-            self.assertFalse(sign_test([1.0] * (n - 1), alpha)["favours_cand"])
-            self.assertTrue(sign_test([1.0] * n, alpha)["favours_cand"])
 
 
 class Grouping(unittest.TestCase):
@@ -95,7 +86,7 @@ class Grouping(unittest.TestCase):
 class Verdicts(unittest.TestCase):
     def test_a_group_with_no_scored_pair_ranks_below_pass(self):
         for identical, verdict in ((False, "UNHEARD"), (True, "UNCHANGED")):
-            batch = [pair("hiphop", identical=identical)] * 12 + pairs("sleep", [1.0] * MIN_UNTIED)
+            batch = [pair("hiphop", identical=identical)] * 12 + pairs("sleep", [1.0] * ENOUGH)
             result = judged(batch, CALIBRATION, False)
             self.assertEqual(result["groups"]["hiphop"]["verdict"], verdict)
             self.assertEqual(result["groups"]["sleep"]["verdict"], "PASS")
@@ -111,11 +102,11 @@ class Verdicts(unittest.TestCase):
     def test_a_batch_whose_takes_were_replaced_never_passes(self):
         # takes in place of others leave no pair of theirs, so the pairs left
         # can read as nothing changed
-        for left in ([pair("sleep")], pairs("sleep", [1.0] * MIN_UNTIED), pairs("sleep", [1.0])):
+        for left in ([pair("sleep")], pairs("sleep", [1.0] * ENOUGH), pairs("sleep", [1.0])):
             result = judged(left, CALIBRATION, True)
             self.assertEqual(result["overall"], "REPLACED")
             self.assertIsNotNone(exit_message(result))
-        self.assertEqual(judged(pairs("sleep", losses(MIN_UNTIED)), CALIBRATION, True)["overall"], "REGRESSION")
+        self.assertEqual(judged(pairs("sleep", losses(ENOUGH)), CALIBRATION, True)["overall"], "REGRESSION")
 
     def test_alpha_splits_over_the_groups_with_a_scored_pair(self):
         # one such group is tested alone, one without beside it
@@ -124,9 +115,9 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(judged(pairs("hiphop", losses(one - 1)), CALIBRATION, False)["overall"], "INSUFFICIENT")
         # two such groups test twice as many, which a group's one-fewer
         # losses can't reach
-        both = pairs("hiphop", losses(one)) + pairs("sleep", [1.0] * MIN_UNTIED)
+        both = pairs("hiphop", losses(one)) + pairs("sleep", [1.0] * ENOUGH)
         self.assertEqual(judged(both, CALIBRATION, False)["groups"]["hiphop"]["verdict"], "INSUFFICIENT")
-        both = pairs("hiphop", losses(MIN_UNTIED)) + pairs("sleep", [1.0] * MIN_UNTIED)
+        both = pairs("hiphop", losses(ENOUGH)) + pairs("sleep", [1.0] * ENOUGH)
         self.assertEqual(judged(both, CALIBRATION, False)["overall"], "REGRESSION")
 
     def test_the_pooled_group_is_reported_but_never_gates(self):
@@ -142,20 +133,19 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(judged(pairs("hiphop", [1.0] * few), CALIBRATION, False)["overall"], "INSUFFICIENT")
 
     def test_a_detected_regression_outranks_too_few_pairs(self):
-        two = min_untied(ALPHA / 2)
-        batch = pairs("hiphop", losses(two)) + pairs("sleep", [1.0] * (two - 1))
+        batch = pairs("hiphop", losses(ENOUGH)) + pairs("sleep", [1.0] * (ENOUGH - 1))
         result = judged(batch, CALIBRATION, False)
         self.assertEqual(result["groups"]["sleep"]["verdict"], "INSUFFICIENT")
         self.assertEqual(result["overall"], "REGRESSION")
 
     def test_a_regression_and_too_few_pairs_exit_non_zero_and_a_pass_doesnt(self):
-        self.assertIsNotNone(exit_message(judged(pairs("hiphop", losses(MIN_UNTIED)), CALIBRATION, False)))
+        self.assertIsNotNone(exit_message(judged(pairs("hiphop", losses(ENOUGH)), CALIBRATION, False)))
         self.assertIsNotNone(exit_message(judged(pairs("hiphop", [1.0]), CALIBRATION, False)))
-        self.assertIsNone(exit_message(judged(pairs("hiphop", [1.0] * MIN_UNTIED), CALIBRATION, False)))
+        self.assertIsNone(exit_message(judged(pairs("hiphop", [1.0] * ENOUGH), CALIBRATION, False)))
 
 
 class Guard(unittest.TestCase):
-    N = MIN_UNTIED * 2
+    N = ENOUGH * 2
 
     def guarded(self, fad_gain):
         """The verdict on a group whose FAD gain is `fad_gain` on every pair."""
@@ -193,7 +183,7 @@ class Guard(unittest.TestCase):
 class PerStyle(unittest.TestCase):
     """Each pair is judged in its own style's units, whichever group it is in."""
 
-    N = MIN_UNTIED * 2
+    N = ENOUGH * 2
 
     def test_a_pairs_guard_reads_its_own_styles_margin(self):
         # a style whose references spread ten times another's: a FAD loss between
@@ -205,25 +195,12 @@ class PerStyle(unittest.TestCase):
             self.assertEqual(judged(batch, calibration, False)["overall"], verdict, style)
 
 
-class RustCopies(unittest.TestCase):
-    """The values the Rust sources spell for the judge batch."""
-
-    def test_the_judge_batch_is_built_to_this_min_untied(self):
-        rust = re.search(r"const JUDGE_MIN_UNTIED: usize = (\d+);", BATCH_RS.read_text())
+class RustCopy(unittest.TestCase):
+    def test_the_judge_batch_is_built_to_these_min_untied(self):
+        rust = re.search(r"const JUDGE_MIN_UNTIED: \[usize; \d+\] = \[(.*)\];", BATCH_RS.read_text())
         self.assertIsNotNone(rust, f"no JUDGE_MIN_UNTIED in {BATCH_RS}")
-        self.assertEqual(int(rust[1]), MIN_UNTIED)
-
-    def test_the_styles_then_the_sweeps_are_the_judge_batchs_groups(self):
-        text = BATCH_RS.read_text()
-        sweeps = re.search(r"const JUDGE_SWEEPS: \[Sweep; \d+\] = \[(.*)\];", text)
-        self.assertIsNotNone(sweeps, f"no JUDGE_SWEEPS in {BATCH_RS}")
-        styles = re.findall(r'^    name: "([a-z]+)",$', STYLE_RS.read_text(), re.MULTILINE)
-        self.assertEqual(tuple(styles), STYLES)
-        # clap's derive spells a variant in kebab case
-        # (https://docs.rs/clap/4.6.10/clap/_derive/index.html#valueenum-attributes),
-        # so a one-word one in lower
-        names = [variant.lower() for variant in re.findall(r"Sweep::(\w+)", sweeps[1])]
-        self.assertEqual((*STYLES, *names), GROUPS)
+        held = [int(n) for n in rust[1].split(",")]
+        self.assertEqual(held, [min_untied(ALPHA / groups) for groups in range(1, len(held) + 1)])
 
 
 if __name__ == "__main__":
