@@ -3,12 +3,12 @@
   "split_id": "3ad69798b6eefd9b44f18546aa4afedbfeb90fb10851df531214cd5a544e8092",
   "corpus": "bc56b66c01f7370a387a75092b9affbb9404e5b225418c622af234ba7550a0f2",
   "locks": {
-   "venvs/analyze/uv.lock": "cf2939a3fbd40726c9ebfdc397dc7a4e557ed26bc626e869e191b8b3d57849ee",
+   "venvs/analyze/uv.lock": "6d6921dfc6f62950db8863ca6501609918ca2785aabd392681bf88f862adafe2",
    "venvs/judge/uv.lock": "448c946945ab14aadb7146d0a148463aa8b28b12e217f33052b995cd0a8eabd5",
    "venvs/split/uv.lock": "a566116106ab93b58070c9f9ef8dc3535a778ddaf23fac177829bb364f3e20bd"
   },
-  "measuring": "7591ebe09f3e782053fbf5c99778524e81915d090ecd595d45a1ac5e6a35a9dc",
-  "scorecard": "c0cf556eb98f00dcfbc3ce6c2f0edb09a3684c7361c435f17fd5c8a3ec675dca",
+  "measuring": "06fecf065959b789f56d636cc56a37c92a9b4ed005a18b43acb34b82c4a23fb5",
+  "scorecard": "2b0d2741aa5ec85bc2ec6034c40169502eae447a0b3574dcb9d49b02887bcd43",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -94,7 +94,7 @@
      4.36
     ],
     "bass notes /bar": [
-     2.785,
+     2.775,
      3.59,
      4.585
     ],
@@ -110,12 +110,12 @@
     ],
     "bass on an off-eighth": [
      0.103,
-     0.177,
-     0.248
+     0.18,
+     0.247
     ],
     "bass with a kick": [
-     0.255,
-     0.332,
+     0.254,
+     0.333,
      0.45
     ]
    },
@@ -213,6 +213,16 @@
      30.507,
      39.156,
      49.026
+    ],
+    "mix centroid Hz": [
+     233.288,
+     272.921,
+     318.43
+    ],
+    "mix slope dB /octave": [
+     -7.831,
+     -7.29,
+     -6.495
     ]
    },
    "6 dynamics": {
@@ -314,12 +324,12 @@
   "split_id": "3ad69798b6eefd9b44f18546aa4afedbfeb90fb10851df531214cd5a544e8092",
   "corpus": "2ac569e652cde6b5b3cb49286cf11d3e06d1259a0d44e33678b2b36cf2eecaf0",
   "locks": {
-   "venvs/analyze/uv.lock": "cf2939a3fbd40726c9ebfdc397dc7a4e557ed26bc626e869e191b8b3d57849ee",
+   "venvs/analyze/uv.lock": "6d6921dfc6f62950db8863ca6501609918ca2785aabd392681bf88f862adafe2",
    "venvs/judge/uv.lock": "448c946945ab14aadb7146d0a148463aa8b28b12e217f33052b995cd0a8eabd5",
    "venvs/split/uv.lock": "a566116106ab93b58070c9f9ef8dc3535a778ddaf23fac177829bb364f3e20bd"
   },
-  "measuring": "7591ebe09f3e782053fbf5c99778524e81915d090ecd595d45a1ac5e6a35a9dc",
-  "scorecard": "c0cf556eb98f00dcfbc3ce6c2f0edb09a3684c7361c435f17fd5c8a3ec675dca",
+  "measuring": "06fecf065959b789f56d636cc56a37c92a9b4ed005a18b43acb34b82c4a23fb5",
+  "scorecard": "2b0d2741aa5ec85bc2ec6034c40169502eae447a0b3574dcb9d49b02887bcd43",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -407,11 +417,11 @@
     "bass notes /bar": [
      1.002,
      1.44,
-     2.01
+     2.032
     ],
     "bass legato": [
-     0.889,
-     0.956,
+     0.882,
+     0.955,
      0.99
     ],
     "bass on a beat": [
@@ -421,12 +431,12 @@
     ],
     "bass on an off-eighth": [
      0.066,
-     0.178,
-     0.283
+     0.179,
+     0.274
     ],
     "bass with a kick": [
      0.345,
-     0.556,
+     0.56,
      0.724
     ]
    },
@@ -449,9 +459,9 @@
      0.466
     ],
     "bass FAD": [
-     0.313,
-     0.363,
-     0.444
+     0.306,
+     0.356,
+     0.435
     ],
     "other FAD": [
      0.411,
@@ -524,6 +534,16 @@
      28.799,
      37.828,
      48.241
+    ],
+    "mix centroid Hz": [
+     169.318,
+     211.209,
+     264.087
+    ],
+    "mix slope dB /octave": [
+     -9.567,
+     -8.312,
+     -7.277
     ]
    },
    "6 dynamics": {
@@ -625,12 +645,12 @@
   "split_id": "3ad69798b6eefd9b44f18546aa4afedbfeb90fb10851df531214cd5a544e8092",
   "corpus": "62619905bd896b4f1815b40ac62ac2f3982bdfca9a8df69fad0d92598eca90fa",
   "locks": {
-   "venvs/analyze/uv.lock": "cf2939a3fbd40726c9ebfdc397dc7a4e557ed26bc626e869e191b8b3d57849ee",
+   "venvs/analyze/uv.lock": "6d6921dfc6f62950db8863ca6501609918ca2785aabd392681bf88f862adafe2",
    "venvs/judge/uv.lock": "448c946945ab14aadb7146d0a148463aa8b28b12e217f33052b995cd0a8eabd5",
    "venvs/split/uv.lock": "a566116106ab93b58070c9f9ef8dc3535a778ddaf23fac177829bb364f3e20bd"
   },
-  "measuring": "7591ebe09f3e782053fbf5c99778524e81915d090ecd595d45a1ac5e6a35a9dc",
-  "scorecard": "c0cf556eb98f00dcfbc3ce6c2f0edb09a3684c7361c435f17fd5c8a3ec675dca",
+  "measuring": "06fecf065959b789f56d636cc56a37c92a9b4ed005a18b43acb34b82c4a23fb5",
+  "scorecard": "2b0d2741aa5ec85bc2ec6034c40169502eae447a0b3574dcb9d49b02887bcd43",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -716,17 +736,17 @@
      3.82
     ],
     "bass notes /bar": [
-     1.63,
+     1.62,
      2.12,
      3.44
     ],
     "bass legato": [
      0.8,
-     0.879,
+     0.88,
      0.933
     ],
     "bass on a beat": [
-     0.244,
+     0.241,
      0.367,
      0.575
     ],
@@ -835,6 +855,16 @@
      15.067,
      21.719,
      27.175
+    ],
+    "mix centroid Hz": [
+     141.52,
+     174.023,
+     204.284
+    ],
+    "mix slope dB /octave": [
+     -7.62,
+     -6.77,
+     -5.715
     ]
    },
    "6 dynamics": {
@@ -936,12 +966,12 @@
   "split_id": "3ad69798b6eefd9b44f18546aa4afedbfeb90fb10851df531214cd5a544e8092",
   "corpus": "9d87dc8af68ebf7f5c899dee70ceca7449ef2cb1336d98c1e5b6fb0ca4e37ea6",
   "locks": {
-   "venvs/analyze/uv.lock": "cf2939a3fbd40726c9ebfdc397dc7a4e557ed26bc626e869e191b8b3d57849ee",
+   "venvs/analyze/uv.lock": "6d6921dfc6f62950db8863ca6501609918ca2785aabd392681bf88f862adafe2",
    "venvs/judge/uv.lock": "448c946945ab14aadb7146d0a148463aa8b28b12e217f33052b995cd0a8eabd5",
    "venvs/split/uv.lock": "a566116106ab93b58070c9f9ef8dc3535a778ddaf23fac177829bb364f3e20bd"
   },
-  "measuring": "7591ebe09f3e782053fbf5c99778524e81915d090ecd595d45a1ac5e6a35a9dc",
-  "scorecard": "c0cf556eb98f00dcfbc3ce6c2f0edb09a3684c7361c435f17fd5c8a3ec675dca",
+  "measuring": "06fecf065959b789f56d636cc56a37c92a9b4ed005a18b43acb34b82c4a23fb5",
+  "scorecard": "2b0d2741aa5ec85bc2ec6034c40169502eae447a0b3574dcb9d49b02887bcd43",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -1028,28 +1058,28 @@
     ],
     "bass notes /bar": [
      1.87,
-     2.375,
+     2.39,
      3.033
     ],
     "bass legato": [
-     0.869,
+     0.865,
      0.944,
-     0.968
+     0.967
     ],
     "bass on a beat": [
-     0.394,
+     0.392,
      0.546,
-     0.681
+     0.67
     ],
     "bass on an off-eighth": [
      0.113,
-     0.208,
+     0.207,
      0.303
     ],
     "bass with a kick": [
-     0.281,
-     0.388,
-     0.512
+     0.278,
+     0.384,
+     0.504
     ]
    },
    "3 voicing": {
@@ -1146,6 +1176,16 @@
      32.426,
      45.634,
      55.509
+    ],
+    "mix centroid Hz": [
+     226.446,
+     270.023,
+     308.689
+    ],
+    "mix slope dB /octave": [
+     -8.568,
+     -7.769,
+     -7.166
     ]
    },
    "6 dynamics": {
@@ -1247,12 +1287,12 @@
   "split_id": "3ad69798b6eefd9b44f18546aa4afedbfeb90fb10851df531214cd5a544e8092",
   "corpus": "dfe2674860484455375b6d78c0b2d3864e37e22556849bb27dafb7c322af2795",
   "locks": {
-   "venvs/analyze/uv.lock": "cf2939a3fbd40726c9ebfdc397dc7a4e557ed26bc626e869e191b8b3d57849ee",
+   "venvs/analyze/uv.lock": "6d6921dfc6f62950db8863ca6501609918ca2785aabd392681bf88f862adafe2",
    "venvs/judge/uv.lock": "448c946945ab14aadb7146d0a148463aa8b28b12e217f33052b995cd0a8eabd5",
    "venvs/split/uv.lock": "a566116106ab93b58070c9f9ef8dc3535a778ddaf23fac177829bb364f3e20bd"
   },
-  "measuring": "7591ebe09f3e782053fbf5c99778524e81915d090ecd595d45a1ac5e6a35a9dc",
-  "scorecard": "c0cf556eb98f00dcfbc3ce6c2f0edb09a3684c7361c435f17fd5c8a3ec675dca",
+  "measuring": "06fecf065959b789f56d636cc56a37c92a9b4ed005a18b43acb34b82c4a23fb5",
+  "scorecard": "2b0d2741aa5ec85bc2ec6034c40169502eae447a0b3574dcb9d49b02887bcd43",
   "layers": {
    "1 harmony": {
     "triads %": [
@@ -1343,19 +1383,19 @@
      1.345
     ],
     "bass legato": [
-     0.911,
+     0.909,
      0.957,
      0.972
     ],
     "bass on a beat": [
      0.444,
-     0.635,
+     0.6,
      0.78
     ],
     "bass on an off-eighth": [
-     0.069,
+     0.068,
      0.15,
-     0.242
+     0.243
     ],
     "bass with a kick": [
      0.397,
@@ -1457,6 +1497,16 @@
      29.801,
      41.258,
      49.024
+    ],
+    "mix centroid Hz": [
+     162.576,
+     198.453,
+     229.84
+    ],
+    "mix slope dB /octave": [
+     -10.368,
+     -9.177,
+     -7.857
     ]
    },
    "6 dynamics": {
