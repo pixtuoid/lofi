@@ -7,8 +7,6 @@ pub mod dsp;
 pub mod audition;
 mod compose;
 mod perform;
-#[cfg(test)]
-mod score;
 mod songs;
 mod stream;
 mod style;

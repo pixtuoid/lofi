@@ -2613,8 +2613,8 @@ mod tests {
             SAMPLE_RATE,
         );
         let top = band_db(&kick, (4000.0, SAMPLE_RATE as f32 / 2.0));
-        // a tenth of a white click's share of the hit alone (opinion)
-        assert!(top < -30.0, "{top:.1} dB over 4 kHz");
+        // a thousandth of a white click's share of the hit alone (opinion)
+        assert!(top < -50.0, "{top:.1} dB over 4 kHz");
     }
 
     /// A kick's click starts at its set level on the kick's front and falls

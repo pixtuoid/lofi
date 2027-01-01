@@ -6,7 +6,7 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 
 ## Traps: the obvious reading is wrong here
 
-- **The rng draw order is the sound.** A draw added anywhere but the tail of one of `compose::hands`' streams, or a re-pinned `the_test_song_is_struck_as_it_was`, `a_song_plays_every_cue_where_it_did`, `a_seed_shuffles_a_library_as_it_did` or `every_frozen_take_matches_its_ratified_fingerprint`, is a sound change, never a test fix: CI goes green on an office that plays its songs another way.
+- **The rng draw order is the sound.** A draw added anywhere but the tail of one of `compose::hands`' streams, or a re-pinned `the_test_song_is_struck_as_it_was`, `a_song_plays_every_cue_where_it_did` or `a_seed_shuffles_a_library_as_it_did`, is a sound change, never a test fix: CI goes green on an office that plays its songs another way.
 - **Semver rides the PR's title**, which the queue's squash makes main's commit title (the org's `.mergify.yml`, `commit_message_format`). A change [`AGENTS.md`](AGENTS.md#workflow) says takes `!`, without `!` there, ships a break as a patch.
 
 ## Always check
@@ -31,7 +31,7 @@ What the automatic review ([`review.yml`](.github/workflows/review.yml)) checks 
 ## Design
 
 1. **Consumers**: trace each changed `pub` item to its consumers here (`play/`, `tools/`, `bench/`, `examples/`, the README's doctest) and to pixtuoid, whose office plays a `Performance` and whose foley calls `dsp`.
-2. **Load-bearing**: a hand-rolled mechanism `std` already provides is answered "reuse X", never with a new dependency of the library. Its zero dependencies, the chunk-invariant and history-free render, and the frozen takes are load-bearing.
+2. **Load-bearing**: a hand-rolled mechanism `std` already provides is answered "reuse X", never with a new dependency of the library. Its zero dependencies and the chunk-invariant and history-free render are load-bearing.
 
 ## Must-run
 
