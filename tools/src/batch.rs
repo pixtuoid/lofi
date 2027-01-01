@@ -564,8 +564,8 @@ mod tests {
 
     use super::*;
 
-    /// The fewest untied pairs that can fail a group when a change moves one
-    /// group of the judge's batch, two, and so on, which split its alpha:
+    /// The fewest untied pairs that can fail a group of the judge's batch when a
+    /// change moves it alone, it and one other, and so on, which split its alpha:
     /// `verdict.py`'s `min_untied`, which `test_verdict.py` holds these to.
     const JUDGE_MIN_UNTIED: [usize; 6] = [5, 6, 6, 7, 7, 7];
 
@@ -709,15 +709,15 @@ mod tests {
             playing.extend(played.map(|on| (on, group.clone())));
             groups.insert(group);
         }
-        let floor = |on: &str| {
-            let playing_it = playing.iter().filter(|(played, _)| *played == on).count();
-            // one no song plays yet is short of any floor, so it is named
-            JUDGE_MIN_UNTIED[playing_it.saturating_sub(1)]
+        let floor = |on: &str, own: &str| {
+            let others = (playing.iter()).filter(|(played, group)| *played == on && group != own);
+            JUDGE_MIN_UNTIED[others.count()]
         };
         let short = |takes: &[Take], (instrument, playable): Part| -> Vec<&'static str> {
             let played: Vec<&str> = takes.iter().map(|take| instrument(&take.score())).collect();
+            let own = takes[0].group_name();
             (playable(&takes[0].score()).into_iter())
-                .filter(|on| played.iter().filter(|&play| play == on).count() < floor(on))
+                .filter(|on| played.iter().filter(|&play| play == on).count() < floor(on, &own))
                 .collect()
         };
         let mut few: Vec<(&str, &str)> = Vec::new();
