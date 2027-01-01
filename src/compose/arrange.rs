@@ -43,7 +43,7 @@ impl Plays {
     /// The bed alone: the pad's chords.
     const BED: Self = Self([false; Layer::ALL.len()]).with(Layer::Pad, true);
 
-    /// R11's keys alone: the bed, the lead and the comp.
+    /// The keys that close a song (R11): the bed, the lead and the comp.
     const KEYS: Self = Self::BED.with(Layer::Lead, true).with(Layer::Comp, true);
 
     /// These layers, with `layer` striking or not.
@@ -221,7 +221,8 @@ pub(super) fn arrange(seed: u64, chances: &FormChances) -> Arrangement {
     let hand_kept = chance(&mut rng, HAND_KEPT_P);
 
     let body = intro_bars..intro_bars + phrases * PHRASE_BARS;
-    let mut plays = vec![Plays::KEYS; body.start];
+    // the pad waits for the band (R11)
+    let mut plays = vec![Plays::KEYS.with(Layer::Pad, false); body.start];
     plays.resize(body.end, Plays::ALL);
     let bass_at = body.start.saturating_add_signed(bass_entry);
     for (i, bar) in plays.iter_mut().enumerate() {
@@ -375,9 +376,10 @@ mod tests {
             let last = form.bars() - 1;
             for bar in 0..form.bars() {
                 let silent = rings_out(&song) && bar == last;
+                let waits = bar < form.intro();
                 assert_eq!(
                     song.plays[bar].has(Layer::Pad),
-                    !silent,
+                    !silent && !waits,
                     "bar {bar}: {name}"
                 );
                 if bar > 0 {
@@ -655,5 +657,5 @@ mod tests {
         assert_golden(words, FORM_GOLDEN);
     }
 
-    const FORM_GOLDEN: u64 = 0x0b54_02ff_19a5_66fe;
+    const FORM_GOLDEN: u64 = 0x0156_234c_fba4_311e;
 }
