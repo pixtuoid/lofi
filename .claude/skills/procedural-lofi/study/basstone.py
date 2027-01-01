@@ -18,7 +18,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from form import levels_in, silence_of
-from spectrum import centroid, spectrum
+from spectrum import spectrum
 from stemdistance import middle
 from stemsplit import indexed, picked
 
@@ -50,7 +50,7 @@ def one(root, split_id):
     fundamental = power[pitch_band].sum()
     overtones = power[(f >= OVERTONE_LO_HZ) & (f < OVERTONE_HI_HZ)].sum()
     return {
-        "shares": shares, "centroid_hz": centroid(f, power), "occupancy": float(voiced.mean()),
+        "shares": shares, "centroid_hz": float(np.average(f, weights=power)), "occupancy": float(voiced.mean()),
         "overtone_db": float(10 * np.log10((overtones + LOG_FLOOR) / (fundamental + LOG_FLOOR))),
         "split_id": split_id,
     }

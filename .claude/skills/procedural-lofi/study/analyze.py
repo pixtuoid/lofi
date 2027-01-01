@@ -330,11 +330,6 @@ def other_notes(path):
     return [(float(s), float(e), int(p), float(a)) for s, e, p, a, _ in notes]
 
 
-def median_midi(notes):
-    """The median pitch of `notes`, None where there is none."""
-    return round(float(median(midi for _, _, midi, _ in notes)), 1) if notes else None
-
-
 def polyphony(notes, first, last):
     """How many of `notes` sound at once, on average from `first` to `last`."""
     return round(sum(max(min(end, last) - max(start, first), 0) for start, end, _, _ in notes) / max(last - first, 1.0), 2)
@@ -471,7 +466,7 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "bass": bass_line(bass, beats, times[voices == KICK]),
         "mode": mode,
         "harmony": harmony(chords, tonic),
-        "other_median_midi": median_midi(other),
+        "other_median_midi": round(float(median(midi for _, _, midi, _ in other)), 1),
         "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),
     }
 

@@ -1,5 +1,5 @@
-"""A signal's power by frequency, and the two figures a mix's is read by, as
-`lofi_measure` reads a take's (tools/src/spectrum.rs)."""
+"""A signal's power by frequency, and its slope, as `lofi_measure` reads a
+take's (tools/src/spectrum.rs, `ltas_slope`)."""
 
 from itertools import pairwise
 
@@ -17,11 +17,6 @@ def spectrum(x, sr):
     unwindowed; DC, which is no frequency, is left out."""
     f, power = signal.periodogram(x, sr)
     return f[1:], power[1:]
-
-
-def centroid(f, power):
-    """The mean of the frequencies `f`, each weighed by its `power`."""
-    return float((f * power).sum() / power.sum())
 
 
 def slope(f, power):

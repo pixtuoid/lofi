@@ -15,7 +15,7 @@ import pyloudnorm
 from scipy import signal
 
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
-from spectrum import centroid, slope, spectrum
+from spectrum import slope, spectrum
 from workers import pool
 
 SR = 44100
@@ -60,8 +60,8 @@ def features(path):
     # before the cut below, which would take off a song's soft opening and ending,
     # and since `lofi_measure` reads a take's spectrum whole
     out = {"loudness_range_lu": pyloudnorm.Meter(SR).loudness_range(y.T)}
-    bins = spectrum(y.mean(axis=0, dtype=np.float64), SR)
-    out["centroid_hz"], out["slope_db_per_octave"] = centroid(*bins), slope(*bins)
+    f, by_bin = spectrum(y.mean(axis=0, dtype=np.float64), SR)
+    out["centroid_hz"], out["slope_db_per_octave"] = np.average(f, weights=by_bin), slope(f, by_bin)
     # the fades aren't the track's sound
     edge = int(EDGE_S * SR)
     if y.shape[1] > EDGES_MIN * edge:
