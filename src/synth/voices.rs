@@ -826,7 +826,7 @@ fn ring(phasors: &[Phasor], n: usize, sr: u32) -> Vec<f64> {
 }
 
 /// What plays a style's bass.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum BassVoice {
     Electric,
     Synth,
@@ -1186,7 +1186,10 @@ mod tests {
     use crate::synth::{AUDIBLE_STEP_DB, onset};
 
     /// A guitar's low open string.
-    const E2: u8 = 40;
+    pub(super) const E2: u8 = 40;
+
+    /// The highest note the nylon is fitted to, E5.
+    pub(super) const NYLON_HIGHEST: u8 = 76;
 
     /// The notes the voice tests sweep: from [`E2`] up to the highest a
     /// style's lead sings.
@@ -1421,23 +1424,32 @@ mod tests {
     /// (<https://en.wikipedia.org/wiki/Tenor_saxophone>).
     fn swept(on: Instrument) -> Swept {
         let notes = match on {
-            Instrument::Nylon => E2..=76,
+            Instrument::Nylon => E2..=NYLON_HIGHEST,
             Instrument::Saxophone => 48..=76,
             _ => sweep(),
         };
         (format!("{on:?}"), on.voice(), notes)
     }
 
-    /// `bass`, from a four-string's lowest note to the highest a style plays.
+    /// `bass`, from a four-string's lowest note to the highest a style plays on it.
     fn swept_bass(bass: BassVoice) -> Swept {
-        let highest = Style::ALL.iter().map(|style| style.playing.bass.hi).max();
-        let notes = BASS_LOW..=highest.expect("a style plays a bass");
+        let on_it = Style::ALL
+            .iter()
+            .filter(|style| style.sound.bass_voice == bass);
+        let highest = on_it.map(|style| style.playing.bass.hi).max();
+        let notes = BASS_LOW..=highest.expect("a style plays it");
         (format!("{bass:?} bass"), bass.voice(), notes)
     }
 
-    /// Every bass a style plays.
+    /// Every bass a style plays, each once.
     fn every_bass() -> impl Iterator<Item = Swept> {
-        (Style::ALL.iter()).map(|style| swept_bass(style.sound.bass_voice))
+        let mut every = Vec::new();
+        for &style in Style::ALL {
+            if !every.contains(&style.sound.bass_voice) {
+                every.push(style.sound.bass_voice);
+            }
+        }
+        every.into_iter().map(swept_bass)
     }
 
     /// Every instrument and every bass a style can play.

@@ -43,9 +43,9 @@ pub(super) fn muddy(a: u8, b: u8) -> bool {
     (LOW_INTERVAL_LIMITS.get(usize::from(hi - lo))).is_some_and(|&floor| lo < floor)
 }
 
-/// As low as a minor third sounds clear: the lowest note of the pad's chords in
-/// a style with no reason for another, and what every style's highest counts
-/// from ([`super::desk`]).
+/// As low as a minor third sounds clear: the `pad_lo` of a style with no reason
+/// for another, and what every style's highest pad note counts from
+/// ([`super::desk`]).
 pub(crate) const VOICING_FLOOR: u8 = LOW_INTERVAL_LIMITS[MINOR_THIRD as usize];
 
 /// What a chord's symbol says after its root, and the notes it names

@@ -121,18 +121,20 @@ mod tests {
     use super::super::double_bass::DOUBLE_BASS;
     use super::super::nylon::NYLON;
     use super::super::tests::{
-        FALL_HEARD, fall_db_s, mean_square_db, partial_db, peak_cents, want_partial_db,
+        E2, FALL_HEARD, NYLON_HIGHEST, fall_db_s, mean_square_db, partial_db, peak_cents,
+        want_partial_db,
     };
     use super::*;
+    use crate::compose::BASS_LOW;
     use crate::dsp::SAMPLE_RATE;
     use crate::synth::AUDIBLE_STEP_DB;
 
     /// Each record, and three notes: its lowest string's, one whose partials sit
     /// clear of each other, and the highest it is fitted to.
     const PLAYED: [(&str, Plucked, [u8; 3]); 3] = [
-        ("archtop", ARCHTOP, [40, 57, 81]),
-        ("double bass", DOUBLE_BASS, [28, 50, 53]),
-        ("nylon", NYLON, [40, 57, 76]),
+        ("archtop", ARCHTOP, [E2, 57, 81]),
+        ("double bass", DOUBLE_BASS, [BASS_LOW, 50, 53]),
+        ("nylon", NYLON, [E2, 57, NYLON_HIGHEST]),
     ];
     const DUR_S: f32 = 1.5;
     /// A share of a level too small to hear.
