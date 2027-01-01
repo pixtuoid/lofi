@@ -480,6 +480,21 @@ mod tests {
     }
 
     #[test]
+    fn the_studys_slope_is_fitted_over_the_bands_a_takes_is() {
+        let study = include_str!("../../../../.claude/skills/procedural-lofi/study/timbre.py");
+        let [lo, hi] = LTAS_SPAN_HZ;
+        for says in [
+            format!("SLOPE_HZ = ({lo:?}, {hi:?})"),
+            format!("SLOPE_BANDS_PER_OCTAVE = {LTAS_BANDS_PER_OCTAVE}"),
+        ] {
+            assert!(
+                study.lines().any(|line| line == says),
+                "timbre.py no longer reads {says:?}"
+            );
+        }
+    }
+
+    #[test]
     fn a_spread_is_numpys_linear_percentile() {
         // numpy.percentile([1, 2, 3, 4], [10, 25, 50, 75, 90])
         let got = spread(vec![4.0, 1.0, 3.0, 2.0]);

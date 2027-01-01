@@ -2,17 +2,22 @@
 """The tests of `analyze.py` that need the analysis's venv: `test_analyze.py`, in
 the one `venv.sh` makes of `venvs/analyze`."""
 
+import json
+import os
 import sys
 import tempfile
 import unittest
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from types import SimpleNamespace
+from threading import Thread
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "judge")]
 import analyze
 from corpus import MANIFESTS
+from stemsplit import POWERS
 from workers import pool
 
 RATE = 44100
@@ -22,7 +27,7 @@ WITHIN_S = 0.05
 # (start s, length s, MIDI): a root low in a bass's range, damped and struck
 # again; a step of a semitone and one of an octave, each held into the next; a
 # rest; a pickup as short as a 16th at a slow tempo; and a root struck again
-# after a dip too short to lose the pitch or fall under the floor, so its level
+# after a dip too short to lose the pitch or fall under the silence, so its level
 # alone splits it
 LINE = [
     (0.50, 0.90, 28),
@@ -35,7 +40,7 @@ LINE = [
 ]
 # half a second past the last note, for its end to be heard in
 LINE_S = max(start + length for start, length, _ in LINE) + 0.5
-# a pitch in the line's rest, as a separation leaves one, under `BASS_FLOOR_DB`
+# a pitch in the line's rest, as a separation leaves one, under `form.SOUNDS_DB`
 RESIDUE = (4.00, 0.50, 45)
 LINE_GAIN = 0.2
 RESIDUE_GAIN = LINE_GAIN * 10 ** (-50 / 20)
@@ -68,13 +73,27 @@ def in_a_worker(read, *args):
 
 
 class BassNotes(unittest.TestCase):
-    def test_a_line_is_read_note_for_note_where_each_starts_and_ends(self):
+    def read(self, bass_db, tone):
+        """The notes read in a track of two stems: a bass of `LINE` and
+        `RESIDUE`, turned by `bass_db`, and a tone held at the amplitude
+        `tone`."""
+        import numpy as np
         import soundfile as sf
 
+        bass = played([(note, LINE_GAIN) for note in LINE] + [(RESIDUE, RESIDUE_GAIN)], BASS, LINE_S)
+        stems = {"bass": 10 ** (bass_db / 20) * bass, "other": tone * np.sin(2 * np.pi * 440 * np.arange(bass.size) / RATE)}
         with tempfile.TemporaryDirectory() as tmp:
-            stem = Path(tmp) / "bass.flac"
-            sf.write(stem, played([(note, LINE_GAIN) for note in LINE] + [(RESIDUE, RESIDUE_GAIN)], BASS, LINE_S), RATE)
-            read = in_a_worker(analyze.bass_notes, stem)
+            for name, audio in stems.items():
+                sf.write(Path(tmp) / f"{name}.flac", audio, RATE, subtype="PCM_24")
+            (Path(tmp) / POWERS).write_text(json.dumps(dict.fromkeys(stems, 1.0)))
+            return in_a_worker(analyze.bass_notes, Path(tmp))
+
+    def test_a_stem_the_mix_hides_holds_no_notes(self):
+        # some 46 dB under the tone, deeper than `form.SOUNDS_DB`
+        self.assertEqual(self.read(-35, 0.9), [])
+
+    def test_a_line_is_read_note_for_note_where_each_starts_and_ends(self):
+        read = self.read(0, 0.0)
         self.assertEqual([midi for _, _, midi, _ in read], [midi for _, _, midi in LINE])
         for (start, end, _, _), (true, length, _) in zip(read, LINE):
             self.assertAlmostEqual(start, true, delta=WITHIN_S)
@@ -82,16 +101,16 @@ class BassNotes(unittest.TestCase):
 
 
 class BassLine(unittest.TestCase):
-    def test_a_line_is_counted_over_whole_bars(self):
+    def test_a_line_is_counted_over_every_beat_of_the_grid(self):
         import numpy as np
 
-        # two bars of 2 s and a cut-off one: a pickup, a note on every beat of
-        # the two and one in the cut bar, over a kick on each of their downbeats
-        # and under that note
+        # ten beats of half a second: a pickup, a note on each of the first eight
+        # and one halfway through the ninth, a kick under two of the eight and
+        # under the last
         starts = [0.2, *np.arange(0.5, 4.5, 0.5), 4.75]
         line = [(start, start + 0.4, 40, 1.0) for start in starts]
         read = analyze.bass_line(line, 0.5 + np.arange(2 * 4 + 3) / 2, np.array([0.5, 2.5, 4.75]))
-        self.assertEqual((read["notes_per_bar"], read["on_beat_share"], read["off_eighth_share"], read["with_kick_share"]), (4.0, 1.0, 0.0, 0.25))
+        self.assertEqual((read["notes_per_bar"], read["on_beat_share"], read["off_eighth_share"], read["with_kick_share"]), (3.6, 0.889, 0.111, 0.333))
 
     def test_a_note_whose_next_starts_past_the_phrase_gap_counts_toward_no_legato(self):
         import numpy as np
@@ -114,16 +133,43 @@ class OtherNotes(unittest.TestCase):
             self.assertEqual(analyze.other_notes(Path("other.flac")), [(0.5, 0.9, 72, 0.25)])
 
 
+class BeatsHeard(unittest.TestCase):
+    def test_another_checkpoint_under_the_same_name_is_refused(self):
+        name, _ = analyze.BEAT_WEIGHTS
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / f"{name}.ckpt").write_bytes(b"other weights")
+            with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=tmp)) as server:
+                Thread(target=server.serve_forever).start()
+                try:
+                    with (
+                        mock.patch.object(SimpleHTTPRequestHandler, "log_message"),
+                        mock.patch("pooch.core.os_cache", return_value=Path(tmp)),
+                        mock.patch("beat_this.inference.CHECKPOINT_URL", f"http://127.0.0.1:{server.server_port}"),
+                        self.assertRaisesRegex(ValueError, "does not match the known hash"),
+                    ):
+                        analyze.beats_heard("mix.wav")
+                finally:
+                    server.shutdown()
+
+
+def grid_of(beats, downbeats, times, voices, style):
+    """The grid `style`'s tracks would read on were their drums struck alike
+    every half second, `times` the hits found in them and `voices` the voice of
+    each, where Beat This! hears `beats` and `downbeats`."""
+    import numpy as np
+
+    drums = played([((at, 0.2, 36), 0.5) for at in np.arange(0.5, 40, 0.5)], {1: 1.0}, 41, analyze.SR).astype(np.float32)
+    with mock.patch.object(analyze, "beats_heard", return_value=(beats, downbeats)):
+        return analyze.beat_grid(None, drums, times, voices, analyze.prior_bpm_of(style))
+
+
 def tempo_of_four_on_the_floor(style):
     """The tempo `style`'s tracks would read at were they a kick every half
     second, where Beat This! hears every other one."""
     import numpy as np
 
     kicks = np.arange(0.5, 40, 0.5)
-    drums = played([((at, 0.2, 36), 0.5) for at in kicks], {1: 1.0}, 41, analyze.SR).astype(np.float32)
-    halved = SimpleNamespace(File2Beats=lambda **_: lambda _: (kicks[::2], kicks[::8]))
-    with mock.patch.dict(sys.modules, {"beat_this": SimpleNamespace(), "beat_this.inference": halved}):
-        return analyze.beat_grid(None, drums, kicks, np.full(kicks.size, analyze.KICK), analyze.prior_bpm_of(style))[1]
+    return grid_of(kicks[::2], kicks[::8], kicks, np.full(kicks.size, analyze.KICK), style)[1]
 
 
 class Harmony(unittest.TestCase):
@@ -144,9 +190,18 @@ class Harmony(unittest.TestCase):
     def test_a_chord_is_the_one_sounding_halfway_through_its_beat(self):
         spans = [(0, "Bb:maj7"), (1.4, "N"), (2, "Eb:min7/b3"), (3, "F#")]
         heard = [{"start_time": start, "chord": label} for start, label in spans]
-        with mock.patch("lv_chordia.chord_recognition.chord_recognition", autospec=True, return_value=heard):
+        with mock.patch.dict(os.environ), mock.patch("lv_chordia.chord_recognition.chord_recognition", autospec=True, return_value=heard):
             read = analyze.chords_of("mix.wav", [0, 1, 2, 3, 4])
         self.assertEqual(read, [(10, "maj7"), None, (3, "min7"), (6, "maj")])
+
+    def test_lv_chordia_reads_two_chords_off_a_recording(self):
+        import soundfile as sf
+
+        chords = [((at, 1.9, note), LINE_GAIN) for at, chord in ((0, (48, 60, 64, 67)), (2, (45, 57, 60, 64))) for note in chord]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "chords.wav")
+            sf.write(path, played(chords, BASS, 4), RATE)
+            self.assertEqual(in_a_worker(analyze.chords_of, path, [0, 2, 4]), [(0, "maj"), (9, "min")])
 
 
 class BeatGrid(unittest.TestCase):
@@ -165,6 +220,29 @@ class BeatGrid(unittest.TestCase):
             missed, twice = np.delete(beats, 20), np.insert(beats, 21, beats[20] + 12)
             for how, heard in (("whole", beats), ("missed", missed), ("twice", twice), ("late", late), ("early, then late", parted)):
                 self.assertAlmostEqual(60 / analyze.beat_s(heard / 50), bpm, delta=0.2, msg=how)
+
+    def test_a_bar_starts_on_each_downbeat_heard(self):
+        import numpy as np
+
+        # a pickup of a beat, a beat missed in the second bar and no downbeat heard
+        # past the fourth
+        beats = np.delete(np.arange(0.5, 40, 0.5), 7)
+        heard, _, bars, _, _ = in_a_worker(grid_of, beats, beats[[1, 5, 8, 12]], np.array([]), np.array([]), "house")
+        self.assertEqual((heard[0], bars[:4]), (1.0, [0, 7, 11, 15]))
+        self.assertEqual(len(bars), 1 + (len(beats) - 1 - 8) // 4)
+
+    def test_beats_told_by_the_drums_start_their_bars_where_the_kick_leads_the_snare(self):
+        import numpy as np
+
+        at = np.arange(0.5, 40, 0.5)
+        kicks, snares = at[2::4], np.sort([*at[3::4], *at[1::4]])
+        voices = np.repeat([analyze.KICK, analyze.SNARE], [kicks.size, snares.size])
+        # at two thirds of the tempo, as it reads swung beats
+        beats = np.arange(0.5, 40, 0.75)
+        heard, _, bars, _, grid_from = in_a_worker(grid_of, beats, beats[::4], np.concatenate([kicks, snares]), voices, "house")
+        self.assertEqual(grid_from, analyze.OVERRULED)
+        self.assertAlmostEqual((heard[0] - kicks[0]) % 2.0, 0, delta=WITHIN_S)
+        self.assertEqual(bars, list(range(0, len(heard) - 4, 4)))
 
     def test_a_prior_of_its_own_is_a_pinned_styles(self):
         self.assertLessEqual(analyze.STYLE_PRIOR_BPM.keys(), MANIFESTS.keys())
@@ -361,16 +439,16 @@ class DrumSound(unittest.TestCase):
 
 
 class DrumGrid(unittest.TestCase):
-    def test_a_voices_hits_are_counted_over_whole_bars(self):
+    def test_a_voices_steps_are_counted_over_whole_bars_and_the_rest_over_every_beat(self):
         import numpy as np
 
-        # a beat, two bars of 2 s and a cut-off one, a kick on each downbeat and
-        # one before the first, and the fewest hats that give an `off_eighth`, were
-        # the last of them, in the cut bar, counted
-        kicks, hats = [0.2, 0.5, 2.5, 4.5], [0.75 + n / 2 for n in range(analyze.MIN_OFF_EIGHTHS - 1)] + [4.75]
+        # two and a half bars of 2 s, a kick on each downbeat and one before the
+        # first, and the fewest hats that give an `off_eighth`, were the last of
+        # them, before the first beat, counted
+        kicks, hats = [0.2, 0.5, 2.5, 4.5], [0.75 + n / 2 for n in range(analyze.MIN_OFF_EIGHTHS - 1)] + [0.25]
         voices = np.repeat([analyze.KICK, analyze.HAT], [len(kicks), len(hats)])
-        read = analyze.drum_grid(np.array(kicks + hats), voices, np.zeros(voices.size), np.arange(1 + 2 * 4 + 3) / 2, 1)
-        self.assertEqual((read["kick"]["per_bar"], read["kick"]["steps"][0]), (1.0, 1.0))
+        read = analyze.drum_grid(np.array(kicks + hats), voices, np.zeros(voices.size), np.arange(1, 1 + 2 * 4 + 3) / 2, [0, 4])
+        self.assertEqual((read["kick"]["per_bar"], read["kick"]["steps"][0]), (1.2, 1.0))
         self.assertIsNone(read["off_eighth"])
 
     def test_an_off_eighth_and_a_snare_are_read_where_they_sit_in_their_beat(self):
@@ -382,7 +460,7 @@ class DrumGrid(unittest.TestCase):
         beats = np.arange(4 * (1 + max(analyze.MIN_ON_BEATS, analyze.MIN_OFF_EIGHTHS)) + 1) / 2
         kicks, snares, hats = beats[4:-1:4] - 0.01, beats[5::4] + 0.02, beats[4:-1] + 0.3
         voices = np.repeat([analyze.KICK, analyze.SNARE, analyze.HAT], [kicks.size, snares.size, hats.size])
-        read = analyze.drum_grid(np.concatenate([kicks, snares, hats]), voices, np.zeros(voices.size), beats, 0)
+        read = analyze.drum_grid(np.concatenate([kicks, snares, hats]), voices, np.zeros(voices.size), beats, range(0, beats.size - 1, 4))
         self.assertEqual((read["off_eighth"], read["snare_behind_kick_ms"]), (0.6, 30.0))
 
 

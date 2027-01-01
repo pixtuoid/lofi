@@ -1,9 +1,11 @@
 """How a stem is heard and set against a style's references: per-song FAD over
-the judge's hearing (scripts/hearing.py), which `stemfad.py` runs. It imports
-the standard library alone, so its tests run without a venv."""
+the judge's hearing (scripts/hearing.py), which `stemfad.py` runs. Its imports
+need no venv, so its tests run without one."""
+
+from form import levels_of
 
 STEMS = ("drums", "bass", "other")
-# the middle of a track, where every stem plays, for a fraction of the whole
+# the middle of a track, where its stems mostly play, for a fraction of the whole
 # track's embedding cost
 MIDDLE_S = 60
 LEVEL_LUFS = -23.0
@@ -16,24 +18,23 @@ def middle(x, sr):
     return x[max(mid - half, 0) : mid + half]
 
 
-def embedding(model, hearing, x, sr):
+def embedding(model, hearing, x, sr, silence):
     """The CLAP frames of the middle `MIDDLE_S` of `x`, a stem at `sr`, as
     `hearing` hears a take, but at the fixed `LEVEL_LUFS`, not a run's shared
-    level; None for a silent stem."""
-    import numpy as np
-
+    level; None where it never rises there over the power `silence`, under which
+    its mix hides it: `LEVEL_LUFS` would bring up what the separation left."""
     x = middle(x, sr)
-    if not np.isfinite(hearing.mono_lufs(x, sr)):
+    if max(levels_of(hearing.mono(x), sr)) <= silence:
         return None
     return hearing.heard(model, x, sr, LEVEL_LUFS).tolist()
 
 
-def heard(model, hearing, read):
+def heard(model, hearing, read, silence):
     """A track's CLAP frames by stem, `read(name)` giving stem `name`'s audio
-    and rate; a silent stem holds none."""
+    and rate; a stem under the track's `silence` holds none."""
     frames = {}
     for name in STEMS:
-        rows = embedding(model, hearing, *read(name))
+        rows = embedding(model, hearing, *read(name), silence)
         if rows is not None:
             frames[name] = rows
     return frames

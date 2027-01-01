@@ -49,7 +49,6 @@ than that is no evidence.
 import json
 import math
 import sys
-from collections import Counter
 from collections.abc import Callable
 from itertools import combinations
 from pathlib import Path
@@ -125,16 +124,14 @@ def shares(counts):
 
 
 def chords(row):
-    """The share of a track's chorded bars each chord holds, its root over the
+    """The share of a track's chorded beats each chord holds, its root over the
     key's major tonic, so a major key and its relative minor name a chord
     alike."""
     shift = RELATIVE_MINOR if row["mode"] == "minor" else 0
-    held = Counter()
-    for token, bars in row["harmony"]["bar_tokens"].items():
-        root, _, quality = token.partition(":")
-        # `analyze.py`'s `N`, a bar without a chord, has none
-        if quality:
-            held[(int(root) + shift) % PITCH_CLASSES, quality] += bars
+    held = {}
+    for chord, beats in row["harmony"]["chords"].items():
+        root, _, quality = chord.partition(":")
+        held[(int(root) + shift) % PITCH_CLASSES, quality] = beats
     return shares(held)
 
 
@@ -216,6 +213,8 @@ LAYERS = [
         ("drums %", STUDY, stem_share("drums")),
         ("bass %", STUDY, stem_share("bass")),
         ("other %", STUDY, stem_share("other")),
+        ("mix centroid Hz", TIMBRE, path("centroid_hz")),
+        ("mix slope dB /octave", TIMBRE, path("slope_db_per_octave")),
     ]),
     ("6 dynamics", [
         ("loudness range LU", TIMBRE, path("loudness_range_lu")),

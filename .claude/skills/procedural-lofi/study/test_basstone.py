@@ -3,6 +3,7 @@
 `$J -I test_basstone.py`, $J the venv's Python as SKILL.md's "Judging a
 change" gets it."""
 
+import json
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 import soundfile as sf
 from basstone import one
+from stemsplit import POWERS
 
 RATE = 44100
 SECONDS = 40
@@ -24,11 +26,15 @@ def tone(hz, power):
     return 0.04 * np.sqrt(power) * np.sin(2 * np.pi * hz * np.arange(SECONDS * RATE) / RATE)
 
 
-def read(stem):
+def read(bass, other=None):
+    """`basstone.one` of the stem `bass` in a track whose other stem is `other`,
+    a silent one if None."""
     # held by the two sides in opposite phase, so the mono mix cancels it
     side = tone(300, 5)
     with tempfile.TemporaryDirectory() as tmp:
-        sf.write(Path(tmp) / "bass.flac", np.stack([stem + side, stem - side], axis=1), RATE)
+        sf.write(Path(tmp) / "bass.flac", np.stack([bass + side, bass - side], axis=1), RATE, subtype="PCM_24")
+        sf.write(Path(tmp) / "other.flac", 0 * bass if other is None else other, RATE)
+        (Path(tmp) / POWERS).write_text(json.dumps({"bass": 1.0, "other": 1.0}))
         return one(Path(tmp), "a split")
 
 
@@ -56,6 +62,17 @@ class BassTone(unittest.TestCase):
         rests = np.arange(held.size) >= 0.75 * held.size
         got = read(np.where(rests, 0.01 * held, held))
         self.assertAlmostEqual(got["occupancy"], 0.75, delta=0.02)
+
+    def test_a_faint_bass_does_not_occupy_the_time_the_mix_would_hide_it_in(self):
+        # 25 dB under the mix, and its residue 20 under it
+        held = tone(60, 1)
+        rests = np.arange(held.size) >= 0.75 * held.size
+        got = read(np.where(rests, 0.1 * held, held), tone(440, 10**2.5))
+        self.assertAlmostEqual(got["occupancy"], 0.75, delta=0.02)
+
+    def test_a_stem_of_residue_alone_has_no_bass_to_describe(self):
+        got = read(tone(400, 10**-2), tone(440, 10**2.5))
+        self.assertEqual(got, {"shares": None, "centroid_hz": None, "occupancy": 0.0, "overtone_db": None, "split_id": "a split"})
 
 
 if __name__ == "__main__":

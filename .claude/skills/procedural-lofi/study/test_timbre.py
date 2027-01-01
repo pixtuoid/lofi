@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""What `timbre.py` reads of tracks whose stereo, levels and hits are known:
-`$J -I test_timbre.py`, $J the venv's Python as SKILL.md's "Judging a change"
-gets it."""
+"""What `timbre.py` reads of tracks whose spectrum, stereo, levels and hits are
+known: `$J -I test_timbre.py`, $J the venv's Python as SKILL.md's "Judging a
+change" gets it."""
 
 import json
 import sys
 import tempfile
 import unittest
+from itertools import pairwise
 from pathlib import Path
 from unittest import mock
 
@@ -67,6 +68,28 @@ class Timbre(unittest.TestCase):
         for name, (*_, db) in bands.items():
             want = db + 10 * np.log10((10 ** (narrow / 10) + 10 ** (wide / 10)) / 2)
             self.assertAlmostEqual(got[f"side_mid_db {name}"], want, delta=0.4, msg=name)
+
+    def test_a_centroid_weighs_each_frequency_of_the_whole_mono_by_its_power(self):
+        # the ends, which the readings past the cut leave out, hold the higher
+        # tone; the sides cancel, and an offset is no frequency
+        ends, held = 0.1 * tone(1500, EDGE_S), 0.1 * tone(300, EDGES_MIN * EDGE_S)
+        mid = np.concatenate([ends, held, ends]) + 0.2
+        side = 0.3 * tone(5000, (EDGES_MIN + 2) * EDGE_S)
+        want = (2 * 1500 + EDGES_MIN * 300) / (2 + EDGES_MIN)
+        self.assertAlmostEqual(self.read(mid + side, mid - side)["centroid_hz"], want, delta=1)
+
+    def test_a_slope_is_fitted_over_the_density_of_each_third_of_an_octave(self):
+        lo, hi = 250, 4000
+        edges = lo * 2 ** (np.arange(13) / 3)
+        # off one line, so a band more, less or moved fits another
+        density_db = -9.0 * np.arange(12) / 3
+        density_db[[2, 11]] += 12
+        # a tone by each edge of its band, and louder ones past the span's
+        track = 10 * (tone(0.96 * lo) + tone(1.04 * hi))
+        for (low, high), db in zip(pairwise(edges), density_db):
+            track += np.sqrt(10 ** (db / 10) * (high - low) / lo) * (tone(round(1.03 * low)) + tone(round(0.97 * high)))
+        want = np.polyfit(np.arange(12) / 3, density_db, 1)[0]
+        self.assertAlmostEqual(self.read(0.01 * track, 0.01 * track)["slope_db_per_octave"], want, delta=0.05)
 
     def test_two_channels_correlate_by_what_they_share(self):
         shared, left, right = (0.2 * tone(hz) for hz in (300, 400, 500))

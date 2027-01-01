@@ -4,6 +4,7 @@
 import contextlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,8 @@ from record import identity
 from scorecard import BASS, FORM, LAYERS, STEMFAD, STUDY, TARGETS, TIMBRE, Apart, card, main, outside_key, path, pinned, population, row, targets
 from stemsplit import ID, locks, written_index
 
+CORPUS_RS = HERE.parents[3] / "tools/src/bin/lofi_measure/corpus.rs"
+
 # one row of each source, every value distinct, so a reader of the wrong field
 # reads the wrong number
 FIXTURE = {
@@ -32,7 +35,7 @@ FIXTURE = {
         "harmony": {
             "qualities": {"maj": 2, "min": 1, "maj7": 3, "maj9": 5, "min7": 4, "min9": 8, "7": 10, "9": 17},
             "roots": {"0": 3, "3": 1},
-            "bar_tokens": {"0:maj7": 3, "9:min7": 1},
+            "chords": {"0:maj7": 3, "9:min7": 1},
             "beats_per_chord": 102.0,
             "cycle_bars": 103.0,
         },
@@ -68,6 +71,8 @@ FIXTURE = {
         "side_mid_db 2k-8k": 209.0,
         "lr_correlation": 210.0,
         "loudness_range_lu": 211.0,
+        "centroid_hz": 212.0,
+        "slope_db_per_octave": 213.0,
     },
     BASS: {
         "centroid_hz": 301.0,
@@ -118,6 +123,8 @@ WANT = {
     "drums %": 20.0,
     "bass %": 30.0,
     "other %": 50.0,
+    "mix centroid Hz": 212.0,
+    "mix slope dB /octave": 213.0,
     "loudness range LU": 211.0,
     "crest dB": 202.0,
     "body swing dB": 203.0,
@@ -192,6 +199,11 @@ class Scorecard(unittest.TestCase):
         # two chords a bar
         read = analyze.harmony([chord for chord in first * 4 for _ in range(2)], 0)
         self.assertEqual((read["cycle_bars"], read["beats_per_chord"]), (2, 2.0))
+
+    def test_a_chord_counts_by_the_beats_it_holds_wherever_its_bar_starts(self):
+        # two chords a bar, the second a beat late, and a beat of none
+        read = analyze.harmony([(2, "min7"), (2, "min7"), (2, "min7"), (7, "7"), None] * 4, 2)
+        self.assertEqual(read["chords"], {"0:min7": 12, "5:7": 4})
 
     def test_two_chords_are_one_only_with_both_a_root_and_a_quality_in_common(self):
         def held(chord):
@@ -293,6 +305,15 @@ class Scorecard(unittest.TestCase):
             )
             for rows in layers.values():
                 self.assertTrue(all(low <= mid <= high for low, mid, high in rows.values()), style)
+
+    def test_hiphops_spectrum_reads_as_the_corpus_lofi_measure_holds_a_take_to(self):
+        # both read the same tracks: `corpus.py` pins one manifest for the two
+        held = CORPUS_RS.read_text()
+        read = json.loads(TARGETS.read_text())["hiphop"]["layers"]["5 balance"]
+        for label, field in (("mix centroid Hz", "centroid_hz"), ("mix slope dB /octave", "ltas_db_per_oct")):
+            quartiles = re.search(rf"{field}: \[(.+)\],", held)[1].split(", ")[1:4]
+            places = len(quartiles[0].partition(".")[2])
+            self.assertEqual([f"{q:.{places}f}" for q in read[label]], quartiles, label)
 
     def test_a_styles_targets_come_from_its_own_tracks_and_leave_the_others(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -25,9 +25,11 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "scripts")]
 import ab_judge
 import embedded
+import form
 import hearing
 import stemdistance
 from embedded import flattened, nested
+from form import levels_in, silence_of
 from record import identity, written
 from stemdistance import distances, heard
 from stemsplit import indexed, picked
@@ -41,16 +43,16 @@ def kept_file(split_id, refs):
     """Where the references `refs`, each key's stems directory, keep their
     embeddings: keyed by the stems, their split, the system and the venv
     (`ab_judge.key`), the judge's hearing (`hearing.DIGEST`), and the bytes of
-    this file, `stemdistance.py` and `embedded.py`, which decide which part of a
-    stem is heard and how its frames are stored."""
-    code = identity(Path(f) for f in (__file__, stemdistance.__file__, embedded.__file__))
+    this file, `stemdistance.py`, `form.py` and `embedded.py`, which decide
+    which stem is heard and which part of it, and how its frames are stored."""
+    code = identity(Path(f) for f in (__file__, stemdistance.__file__, form.__file__, embedded.__file__))
     return KEPT / f"{ab_judge.key(split_id, hearing.DIGEST, code, {key: root.name for key, root in refs.items()})}.npz"
 
 
 def embedded_frames(stems):
     """The CLAP frames of each of `stems`, a key's stems directory, by stem."""
     return {
-        key: heard(hearing.clap(), hearing, lambda name, root=root: hearing.read(root / f"{name}.flac"))
+        key: heard(hearing.clap(), hearing, lambda name, root=root: hearing.read(root / f"{name}.flac"), silence_of(levels_in(root)))
         for key, root in stems.items()
     }
 

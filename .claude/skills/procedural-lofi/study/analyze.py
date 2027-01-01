@@ -5,9 +5,8 @@ score is this measure's control.
   analyze.py DIR STYLE PREFIX
 
 DIR holds `split.py`'s index; PREFIX picks the stems: STYLE's references,
-`STYLE-`, or a card's takes of it, `take-`; both go through the same code, and
-STYLE sets the tempo prior their beat grids are read under. It runs in the venv
-`venv.sh` makes of `venvs/analyze`.
+`STYLE-`, or a card's takes of it, `take-`. STYLE sets the tempo prior their beat
+grids are read under. It runs in the venv `venv.sh` makes of `venvs/analyze`.
 
 Each track's statistics, its drum grid and chord counts among them, land in
 DIR's study*.json, which stays private: only their quartiles are committed,
@@ -15,13 +14,16 @@ in targets.json. Its notes are discarded.
 """
 
 import json
+import os
 import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
+from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from grid import BEATS_PER_BAR, in_whole_bars, placement, with_kick
+from form import levels_in, silence_of
+from grid import BEATS_PER_BAR, by_step, on_grid, placement, whole_bars, with_kick
 from stemsplit import indexed, picked, powers
 from workers import pool
 
@@ -54,6 +56,12 @@ PITCH = {
     "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6,
     "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11,
 }
+# the checkpoint Beat This! loads by default, held to its hash: Beat This!
+# fetches it by name alone
+# (https://github.com/CPJKU/beat_this/blob/v1.1.0/beat_this/inference.py#L36-L48),
+# so another file of that name would move every beat and bar line, and nothing in
+# targets.json would show it
+BEAT_WEIGHTS = ("final0", "sha256:8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331")
 TEMPO_AGREES = 0.08
 # how far a gap between beats may lie from their median and still be one beat's
 # (opinion): over what a beat found a frame early and the next a frame late make
@@ -71,7 +79,7 @@ PRIOR_OCTAVES = 0.5
 # centred on their median instead, as the commit that set it records
 STYLE_PRIOR_BPM = {"house": 121.0}
 # who a beat grid is from where the prior overruled Beat This!
-OVERRULED = "form"
+OVERRULED = "prior"
 # Krumhansl & Kessler's key profiles (1982, <https://doi.org/10.1037/0033-295X.89.4.334>),
 # from each key's tonic up, as <https://rnhart.net/articles/key-finding/> tabulates them
 MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
@@ -105,9 +113,6 @@ BASS_LOW_HZ, BASS_HIGH_HZ = 28.0, 400.0
 BASS_SR = 4000
 # over three periods of `BASS_LOW_HZ`
 BASS_FRAME = 512
-# what the separation leaves in a bass's rests has a pitch too: under its
-# loudest by this, it is no note
-BASS_FLOOR_DB = 40.0
 OTHER_LOW_HZ, OTHER_HIGH_HZ = 80.0, 2400.0
 KICK_LENGTH_S = 0.3
 SNARE_LENGTH_S = 0.3
@@ -167,26 +172,38 @@ def beat_s(beats):
     return float(np.mean(gaps[np.abs(gaps / np.median(gaps) - 1.0) <= GAP_AGREES]))
 
 
+def beats_heard(mix):
+    """The beats and the downbeats Beat This! (Foscarin et al., ISMIR 2024)
+    hears in `mix`, by `BEAT_WEIGHTS`."""
+    import pooch
+    from beat_this.inference import CHECKPOINT_URL, File2Beats
+
+    name, digest = BEAT_WEIGHTS
+    weights = pooch.retrieve(f"{CHECKPOINT_URL}/{name}.ckpt", known_hash=digest)
+    return File2Beats(checkpoint_path=weights, device="cpu", dbn=False)(str(mix))
+
+
 def beat_grid(mix, drums, times, voices, prior_bpm):
-    """Beats, tempo, the first downbeat's index, the share of 4-beat bars and
-    who said so. Beat This! (Foscarin et al., ISMIR 2024) unless it disagrees
-    with the drums' tempo under the prior centred on `prior_bpm`: on swung beats
-    Beat This! reads 2/3 or 3/2 of it. Then librosa's tracker follows the
-    prior's tempo, and the downbeat puts the kicks on 1 and the snares on 2 and
-    4."""
+    """The beats from the first downbeat on, their tempo, the `whole_bars` they
+    make, the share of 4-beat bars and who said so. Beat This! unless it
+    disagrees with the drums' tempo under the prior centred on `prior_bpm`, as
+    on swung beats, which it reads at 2/3 or 3/2 of their tempo. Then librosa's
+    tracker follows the prior's tempo, and the downbeat puts the kicks on 1 and
+    the snares on 2 and 4."""
     import librosa
     import numpy as np
-    from beat_this.inference import File2Beats
 
-    beats, downbeats = File2Beats(checkpoint_path="final0", device="cpu", dbn=False)(str(mix))
-    beats, downbeats = np.asarray(beats), np.asarray(downbeats)
+    beats, downbeats = beats_heard(mix)
     ibi = beat_s(beats)
     onset = librosa.onset.onset_strength(y=drums, sr=SR, hop_length=HOP)
     prior = float(librosa.feature.tempo(onset_envelope=onset, sr=SR, hop_length=HOP, start_bpm=prior_bpm, std_bpm=PRIOR_OCTAVES)[0])
     if abs(60.0 / ibi / prior - 1.0) <= TEMPO_AGREES:
-        first = int(np.argmin(np.abs(beats - downbeats[0])))
+        beats = beats[beats >= downbeats[0]]
+        # each of its downbeats is one of its beats
+        # (https://github.com/CPJKU/beat_this/blob/v1.1.0/beat_this/model/postprocessor.py#L127-L133)
+        bars = whole_bars(beats, np.searchsorted(beats, downbeats).tolist())
         lengths = np.round(np.diff(downbeats) / ibi)
-        return beats, 60.0 / ibi, first, round(float(np.mean(lengths == BEATS_PER_BAR)), 3) if lengths.size else 0.0, "beat-this"
+        return beats, 60.0 / ibi, bars, round(float(np.mean(lengths == BEATS_PER_BAR)), 3) if lengths.size else 0.0, "beat-this"
     _, frames = librosa.beat.beat_track(onset_envelope=onset, sr=SR, hop_length=HOP, bpm=prior, tightness=BEAT_TIGHTNESS, trim=False)
     beats = librosa.frames_to_time(frames, sr=SR, hop_length=HOP)
     kicks, snares = times[voices == KICK], times[voices == SNARE]
@@ -195,29 +212,29 @@ def beat_grid(mix, drums, times, voices, prior_bpm):
         return sum(float(np.min(np.abs(where - t))) < NEAR_S for t in hits_at) if where.size else 0
 
     score = [landed(kicks, beats[p::BEATS_PER_BAR]) + landed(snares, beats[(p + 1) % BEATS_PER_BAR :: 2]) for p in range(BEATS_PER_BAR)]
-    return beats, 60.0 / beat_s(beats), int(np.argmax(score)), None, OVERRULED
+    ibi, beats = beat_s(beats), beats[int(np.argmax(score)) :]
+    return beats, 60.0 / ibi, whole_bars(beats, [0]), None, OVERRULED
 
 
-def drum_grid(times, voices, levels, beats, downbeat):
-    """Each voice's hits a bar, on each 16th and in all, and the spread of its
-    levels; where an off-eighth sits in its beat; how late the snare sits behind
-    the kick."""
+def drum_grid(times, voices, levels, beats, bars):
+    """Each voice's hits a bar, on each 16th of the whole `bars` and in all, and
+    the spread of its levels; where an off-eighth sits in its beat; how late the
+    snare sits behind the kick."""
     import numpy as np
 
-    bars = beats[downbeat:].tolist()
+    beats = beats.tolist()
     out, offs, on_beat = {}, [], {KICK: [], SNARE: []}
     for code, name in ((KICK, "kick"), (SNARE, "snare"), (HAT, "hat")):
         mine = levels[voices == code]
         hits = [(t,) for t in times[voices == code].tolist()]
-        for _, (_, phase, span) in in_whole_bars(hits, bars):
+        for _, (_, phase, span) in on_grid(hits, beats):
             if OFF_EIGHTH[0] <= phase <= OFF_EIGHTH[1]:
                 offs.append(float(phase))
             if code in on_beat and (phase < ON_BEAT_EARLY or phase > ON_BEAT_LATE):
                 on_beat[code].append(float((phase if phase < 0.5 else phase - 1) * span * 1000))
-        made = placement(hits, bars)
         out[name] = {
-            "steps": made["steps"],
-            "per_bar": made["notes_per_bar"],
+            "steps": by_step(hits, beats, bars),
+            "per_bar": placement(hits, beats)["notes_per_bar"],
             "level_sd_db": round(float(np.std(mine)), 2) if mine.size else None,
         }
     out["off_eighth"] = round(float(np.median(offs)), 3) if len(offs) >= MIN_OFF_EIGHTHS else None
@@ -273,21 +290,25 @@ def drum_sound(drums, times, voices, code, length_s):
     }
 
 
-def bass_notes(path):
-    """The bass stem's one line, as `other_notes`' rows, each of amplitude 1.
-    Its pitch is pYIN's (Mauch & Dixon, ICASSP 2014), since swift-f0's own
-    starts over a bass's low notes (`swift_f0.FMIN`). It reads two notes of one
-    pitch, the second struck with no dip in level before it, as one."""
+def bass_notes(root):
+    """The one line of the bass stem in `root`, as `other_notes`' rows, each of
+    amplitude 1: none where the mix hides it, since what the separation leaves in
+    a bass's rests, or in a stem of no bass, has a pitch too. Its pitch is
+    pYIN's (Mauch & Dixon, ICASSP 2014), since swift-f0's own starts over a
+    bass's low notes (`swift_f0.FMIN`). It reads two notes of one pitch, the
+    second struck with no dip in level before it, as one."""
     import librosa
     import numpy as np
     from swift_f0 import FRAME_PERIOD, PitchResult, segment_notes
 
-    y, _ = librosa.load(path, sr=BASS_SR, mono=True)
+    y, _ = librosa.load(root / "bass.flac", sr=BASS_SR, mono=True)
     hop = round(BASS_SR * FRAME_PERIOD)
     pitch, voiced, _ = librosa.pyin(y, fmin=BASS_LOW_HZ, fmax=BASS_HIGH_HZ, sr=BASS_SR, frame_length=BASS_FRAME, hop_length=hop)
     # over the length `PitchResult` documents its loudness by
-    level = librosa.amplitude_to_db(librosa.feature.rms(y=y, frame_length=2 * hop, hop_length=hop)[0], ref=np.max)
-    contour = PitchResult(np.arange(pitch.size) * FRAME_PERIOD, pitch, voiced & (level > -BASS_FLOOR_DB), level)
+    power = librosa.feature.rms(y=y, frame_length=2 * hop, hop_length=hop)[0] ** 2
+    loudness = librosa.power_to_db(power, ref=np.max)
+    sounds = power > silence_of(levels_in(root))
+    contour = PitchResult(np.arange(pitch.size) * FRAME_PERIOD, pitch, voiced & sounds, loudness)
     return [(n.start, n.end, round(float(librosa.hz_to_midi(n.pitch_hz))), 1.0) for n in segment_notes(contour)]
 
 
@@ -338,6 +359,10 @@ def chords_of(path, edges):
     import numpy as np
     from lv_chordia.chord_recognition import chord_recognition
 
+    # its weights, whose hash uv.lock holds as it does its code's, are in the
+    # format from before PyTorch 1.6, which torch.load takes only where told to
+    # trust the file (https://github.com/pytorch/pytorch/releases/tag/v2.16.0)
+    os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
     spans = chord_recognition(audio_path=str(path), chord_dict_name="submission")
     starts = np.array([s["start_time"] for s in spans])
     out = []
@@ -349,14 +374,13 @@ def chords_of(path, edges):
 
 
 def harmony(chords, tonic, per_bar=BEATS_PER_BAR):
-    """How many beats each kind of chord holds, and each root; how many bars each
-    chord starts, its root and kind together; how many beats a chord lasts, and
-    the shortest cycle of bars the roots repeat on. Roots are relative to the
-    tonic."""
+    """How many beats each kind of chord holds, each root, and each chord, its
+    root and kind together; how many beats a chord lasts, and the shortest cycle
+    of bars the roots repeat on. Roots are relative to the tonic."""
     sounding = [c for c in chords if c]
-    bars = [chords[i] for i in range(0, len(chords), per_bar)]
-    tokens = [f"{(c[0] - tonic) % PITCH_CLASSES}:{c[1]}" if c else "N" for c in bars]
-    roots = [c[0] if c else None for c in bars]
+    # a bar's length apart and not on `whole_bars`, since a loop's length is the
+    # same read from any beat, and a bar left out would shorten the loop it is in
+    roots = [c[0] if c else None for c in chords[::per_bar]]
     changes = sum(a != b for a, b in zip(chords, chords[1:]))
     best_cycle, best_match = None, 0.0
     for cycle in CYCLE_BARS:
@@ -369,7 +393,7 @@ def harmony(chords, tonic, per_bar=BEATS_PER_BAR):
     return {
         "qualities": Counter(q for _, q in sounding),
         "roots": Counter((root - tonic) % PITCH_CLASSES for root, _ in sounding),
-        "bar_tokens": Counter(tokens),
+        "chords": Counter(f"{(root - tonic) % PITCH_CLASSES}:{quality}" for root, quality in sounding),
         "beats_per_chord": round(len(chords) / (changes + 1), 2),
         "cycle_bars": best_cycle,
     }
@@ -414,17 +438,14 @@ def one(key, root, split_id, prior_bpm):
 def analysed(key, root, split_id, prior_bpm, tmp):
     """Track `key`'s row, from its stems in `root`, split under `split_id`,
     its bounces written into `tmp`."""
-    import numpy as np
-
     mix = bounce(root, ("drums", "bass", "other", "vocals"), tmp / "mix.wav")
     pitched = bounce(root, ("bass", "other"), tmp / "pitched.wav")
     drums = stem(root, "drums")
     times, voices, levels = drum_hits(drums)
-    beats, tempo, downbeat, four_four, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
-    bar_times = beats[downbeat:]
-    bass = bass_notes(root / "bass.flac")
+    beats, tempo, bars, four_four, grid_from = beat_grid(mix, drums, times, voices, prior_bpm)
+    bass = bass_notes(root)
     other = other_notes(root / "other.flac")
-    beat_edges = bar_times.tolist()
+    beat_edges = beats.tolist()
     tonic, mode = key_of(chroma_of(other + bass, beat_edges[0], beat_edges[-1]))
     chords = chords_of(pitched, beat_edges)
     return {
@@ -434,14 +455,14 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "tempo": round(tempo, 1),
         "four_four": four_four,
         "grid_from": grid_from,
-        "drums": drum_grid(times, voices, levels, beats, downbeat),
+        "drums": drum_grid(times, voices, levels, beats, bars),
         "kick": drum_sound(drums, times, voices, KICK, KICK_LENGTH_S),
         "snare": drum_sound(drums, times, voices, SNARE, SNARE_LENGTH_S),
         "hat": drum_sound(drums, times, voices, HAT, HAT_LENGTH_S),
-        "bass": bass_line(bass, bar_times, times[voices == KICK]),
+        "bass": bass_line(bass, beats, times[voices == KICK]),
         "mode": mode,
         "harmony": harmony(chords, tonic),
-        "other_median_midi": round(float(np.median([p for _, _, p, _ in other] or [0])), 1),
+        "other_median_midi": median(midi for _, _, midi, _ in other),
         "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),
     }
 

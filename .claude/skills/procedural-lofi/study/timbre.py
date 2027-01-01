@@ -1,11 +1,13 @@
-"""What a track's spectrum doesn't show: stereo, transients, drum weight,
-swing and loudness range, the same way for a reference and for a take.
+"""What a track's whole mix shows, with no stem split off it: its spectrum,
+stereo, transients, drum weight, swing and loudness range, the same way for a
+reference and for a take.
 
 usage: timbre.py OUT.json FILE...   in the judge's venv
 """
 
 import json
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 import librosa
@@ -18,6 +20,10 @@ from workers import pool
 
 SR = 44100
 HOP = 441  # 10 ms
+# what the spectrum's slope is fitted over: `lofi_measure`'s `LTAS_SPAN_HZ` and
+# `LTAS_BANDS_PER_OCTAVE`, so a figure here and one there mean one thing
+SLOPE_HZ = (250.0, 4000.0)
+SLOPE_BANDS_PER_OCTAVE = 3
 WIDTH_BANDS = {"<125": (20, 125), "125-500": (125, 500), "500-2k": (500, 2000), "2k-8k": (2000, 8000)}
 SILENT_DB = -50.0
 WORKERS = 8
@@ -45,6 +51,15 @@ def power(x):
     return float(np.mean(x**2)) + POWER_FLOOR
 
 
+def slope(f, by_bin):
+    """The slope of the power density, in dB an octave: a least-squares fit over
+    the bands of `SLOPE_HZ`, each `1 / SLOPE_BANDS_PER_OCTAVE` octave wide."""
+    low, high = SLOPE_HZ
+    octaves = np.arange(round(SLOPE_BANDS_PER_OCTAVE * np.log2(high / low)) + 1) / SLOPE_BANDS_PER_OCTAVE
+    density = [by_bin[(f >= lo) & (f < hi)].mean() for lo, hi in pairwise(low * 2**octaves)]
+    return np.polyfit(octaves[:-1], 10 * np.log10(density), 1)[0]
+
+
 def env_db(x, win_s):
     win = int(win_s * SR)
     smooth = signal.fftconvolve(x**2, np.ones(win) / win, mode="same")
@@ -55,8 +70,11 @@ def features(path):
     y, _ = librosa.load(path, sr=SR, mono=False)
     if y.ndim == 1:
         y = np.stack([y, y])
-    # before the cut below, which would take off a song's soft opening and ending
+    # before the cut below: it would take off a song's soft opening and ending,
+    # and `lofi_measure` reads a take's spectrum whole
     out = {"loudness_range_lu": pyloudnorm.Meter(SR).loudness_range(y.T)}
+    f, by_bin = signal.periodogram(y.mean(axis=0, dtype=np.float64), SR)
+    out["centroid_hz"], out["slope_db_per_octave"] = np.average(f, weights=by_bin), slope(f, by_bin)
     # the fades aren't the track's sound
     edge = int(EDGE_S * SR)
     if y.shape[1] > EDGES_MIN * edge:
