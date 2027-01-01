@@ -20,6 +20,7 @@ import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
+from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from form import levels_in, silence_of
@@ -329,6 +330,11 @@ def other_notes(path):
     return [(float(s), float(e), int(p), float(a)) for s, e, p, a, _ in notes]
 
 
+def median_midi(notes):
+    """The median pitch of `notes`, None where there is none."""
+    return round(float(median(midi for _, _, midi, _ in notes)), 1) if notes else None
+
+
 def polyphony(notes, first, last):
     """How many of `notes` sound at once, on average from `first` to `last`."""
     return round(sum(max(min(end, last) - max(start, first), 0) for start, end, _, _ in notes) / max(last - first, 1.0), 2)
@@ -441,8 +447,6 @@ def one(key, root, split_id, prior_bpm):
 def analysed(key, root, split_id, prior_bpm, tmp):
     """Track `key`'s row, from its stems in `root`, split under `split_id`,
     its bounces written into `tmp`."""
-    import numpy as np
-
     mix = bounce(root, ("drums", "bass", "other", "vocals"), tmp / "mix.wav")
     pitched = bounce(root, ("bass", "other"), tmp / "pitched.wav")
     drums = stem(root, "drums")
@@ -467,7 +471,7 @@ def analysed(key, root, split_id, prior_bpm, tmp):
         "bass": bass_line(bass, beats, times[voices == KICK]),
         "mode": mode,
         "harmony": harmony(chords, tonic),
-        "other_median_midi": round(float(np.median([p for _, _, p, _ in other] or [0])), 1),
+        "other_median_midi": median_midi(other),
         "polyphony": polyphony(other, beat_edges[0], beat_edges[-1]),
     }
 

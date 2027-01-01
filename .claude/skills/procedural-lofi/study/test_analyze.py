@@ -133,6 +133,12 @@ class OtherNotes(unittest.TestCase):
             self.assertEqual(analyze.other_notes(Path("other.flac")), [(0.5, 0.9, 72, 0.25)])
 
 
+class MedianMidi(unittest.TestCase):
+    def test_a_stem_with_no_note_has_no_median_pitch(self):
+        self.assertEqual(analyze.median_midi([(0.0, 1.0, midi, 0.5) for midi in (60, 62, 67)]), 62)
+        self.assertIsNone(analyze.median_midi([]))
+
+
 class BeatsHeard(unittest.TestCase):
     def test_another_checkpoint_under_the_same_name_is_refused(self):
         name, _ = analyze.BEAT_WEIGHTS
