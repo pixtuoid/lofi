@@ -1026,7 +1026,8 @@ pub(crate) static HOUSE: Style = Style {
             tier_gains: [0.75, 0.45, 0.40],
             ..HIPHOP.sound.pad
         },
-        // as the take of "House Written By Hand" the owner accepted plays its pad
+        // its times are the pad's in the take of "House Written By Hand" the owner
+        // accepted
         chord: ChordTone {
             ring_s: 0.5,
             attack_s: 0.20,
