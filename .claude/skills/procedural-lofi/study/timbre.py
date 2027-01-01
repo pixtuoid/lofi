@@ -1,5 +1,6 @@
-"""What a track's spectrum doesn't show: stereo, transients, drum weight,
-swing and loudness range, the same way for a reference and for a take.
+"""What a track's whole mix shows, with no stem split off it: its spectrum,
+stereo, transients, drum weight, swing and loudness range, the same way for a
+reference and for a take.
 
 usage: timbre.py OUT.json FILE...   in the judge's venv
 """
@@ -14,6 +15,7 @@ import pyloudnorm
 from scipy import signal
 
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
+from spectrum import centroid, slope, spectrum
 from workers import pool
 
 SR = 44100
@@ -55,8 +57,11 @@ def features(path):
     y, _ = librosa.load(path, sr=SR, mono=False)
     if y.ndim == 1:
         y = np.stack([y, y])
-    # before the cut below, which would take off a song's soft opening and ending
+    # before the cut below, which would take off a song's soft opening and ending,
+    # and since `lofi_measure` reads a take's spectrum whole
     out = {"loudness_range_lu": pyloudnorm.Meter(SR).loudness_range(y.T)}
+    bins = spectrum(y.mean(axis=0, dtype=np.float64), SR)
+    out["centroid_hz"], out["slope_db_per_octave"] = centroid(*bins), slope(*bins)
     # the fades aren't the track's sound
     edge = int(EDGE_S * SR)
     if y.shape[1] > EDGES_MIN * edge:

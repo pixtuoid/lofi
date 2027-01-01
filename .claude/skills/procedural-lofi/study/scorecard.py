@@ -213,6 +213,8 @@ LAYERS = [
         ("drums %", STUDY, stem_share("drums")),
         ("bass %", STUDY, stem_share("bass")),
         ("other %", STUDY, stem_share("other")),
+        ("mix centroid Hz", TIMBRE, path("centroid_hz")),
+        ("mix slope dB /octave", TIMBRE, path("slope_db_per_octave")),
     ]),
     ("6 dynamics", [
         ("loudness range LU", TIMBRE, path("loudness_range_lu")),

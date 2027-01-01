@@ -68,6 +68,8 @@ FIXTURE = {
         "side_mid_db 2k-8k": 209.0,
         "lr_correlation": 210.0,
         "loudness_range_lu": 211.0,
+        "centroid_hz": 212.0,
+        "slope_db_per_octave": 213.0,
     },
     BASS: {
         "centroid_hz": 301.0,
@@ -118,6 +120,8 @@ WANT = {
     "drums %": 20.0,
     "bass %": 30.0,
     "other %": 50.0,
+    "mix centroid Hz": 212.0,
+    "mix slope dB /octave": 213.0,
     "loudness range LU": 211.0,
     "crest dB": 202.0,
     "body swing dB": 203.0,

@@ -15,10 +15,10 @@ from pathlib import Path
 import librosa
 import numpy as np
 import soundfile as sf
-from scipy import signal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from form import levels_in, silence_of
+from spectrum import centroid, spectrum
 from stemdistance import middle
 from stemsplit import indexed, picked
 
@@ -43,15 +43,14 @@ def one(root, split_id):
     # the whole of it at once, since a bass's notes stand as little as 2 Hz apart
     # and a short frame's bins, 1 / its seconds wide, put one's power in the next's
     # band
-    f, power = signal.periodogram(x, sr)
+    f, power = spectrum(x, sr)
     total = power.sum()
     shares = {f"{lo}-{hi}": float(100 * power[(f >= lo) & (f < hi)].sum() / total) for lo, hi in BANDS}
-    centroid = float((f * power).sum() / total)
     pitch_band = (f >= PITCH_LO_HZ) & (f < PITCH_HI_HZ)
     fundamental = power[pitch_band].sum()
     overtones = power[(f >= OVERTONE_LO_HZ) & (f < OVERTONE_HI_HZ)].sum()
     return {
-        "shares": shares, "centroid_hz": centroid, "occupancy": float(voiced.mean()),
+        "shares": shares, "centroid_hz": centroid(f, power), "occupancy": float(voiced.mean()),
         "overtone_db": float(10 * np.log10((overtones + LOG_FLOOR) / (fundamental + LOG_FLOOR))),
         "split_id": split_id,
     }
