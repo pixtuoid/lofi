@@ -4,7 +4,6 @@
 import contextlib
 import io
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -22,8 +21,6 @@ import scorecard
 from record import identity
 from scorecard import BASS, FORM, LAYERS, STEMFAD, STUDY, TARGETS, TIMBRE, Apart, card, main, outside_key, path, pinned, population, row, targets
 from stemsplit import ID, locks, written_index
-
-CORPUS_RS = HERE.parents[3] / "tools/src/bin/lofi_measure/corpus.rs"
 
 # one row of each source, every value distinct, so a reader of the wrong field
 # reads the wrong number
@@ -305,15 +302,6 @@ class Scorecard(unittest.TestCase):
             )
             for rows in layers.values():
                 self.assertTrue(all(low <= mid <= high for low, mid, high in rows.values()), style)
-
-    def test_hiphops_spectrum_reads_as_the_corpus_lofi_measure_holds_a_take_to(self):
-        # both read the same tracks: `corpus.py` pins one manifest for the two
-        held = CORPUS_RS.read_text()
-        read = json.loads(TARGETS.read_text())["hiphop"]["layers"]["5 balance"]
-        for label, field in (("mix centroid Hz", "centroid_hz"), ("mix slope dB /octave", "ltas_db_per_oct")):
-            quartiles = re.search(rf"{field}: \[(.+)\],", held)[1].split(", ")[1:4]
-            places = len(quartiles[0].partition(".")[2])
-            self.assertEqual([f"{q:.{places}f}" for q in read[label]], quartiles, label)
 
     def test_a_styles_targets_come_from_its_own_tracks_and_leave_the_others(self):
         with tempfile.TemporaryDirectory() as tmp:

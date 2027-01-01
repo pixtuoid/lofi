@@ -1,40 +1,36 @@
 //! The listening loop's numbers: what a sound change moves in a pixtuoid
-//! tier's mix and in each of its lanes, and where the mix's spectrum sits in
-//! the reference corpus. They locate a change; `ab_judge.py` judges it.
+//! tier's mix and in each of its lanes. They locate a change; `ab_judge.py`
+//! judges it.
 //! It measures a `Performance`'s song, its lanes as the stems its mix sums.
 
-mod corpus;
 mod pins;
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use anyhow::{Context as _, ensure};
 use clap::error::ErrorKind;
 use clap::{CommandFactory as _, Parser};
-use pixtuoid_lofi::Frame;
 use pixtuoid_lofi::audition::{Lane, Stems, fold, frames_lufs, mono_lufs};
 use pixtuoid_lofi::dsp::SAMPLE_RATE;
 use pixtuoid_lofi_tools::batch::{self, Batch, Take};
 use pixtuoid_lofi_tools::spectrum::{Spectrum, Transform};
 
-use corpus::{BAND_EDGES_HZ, CORPUS, LTAS_BANDS_PER_OCTAVE, LTAS_SPAN_HZ, percentile, spread};
-
 const SR: f64 = SAMPLE_RATE as f64;
 
-/// Prints each take's numbers, its lanes' and its mix's, beside the hiphop
-/// corpus's. A take plays one song.
+/// The share bands' inner edges in Hz; the first is the sub band's.
+const BAND_EDGES_HZ: [f64; 8] = [62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 6500.0];
+
+/// The LTAS slope's span in Hz, fitted over the power density of its
+/// fractional octave bands.
+const LTAS_SPAN_HZ: [f64; 2] = [250.0, 4000.0];
+const LTAS_BANDS_PER_OCTAVE: f64 = 3.0;
+
+/// Prints each take's numbers, its lanes' and its mix's. A take plays one song.
 #[derive(Debug, Parser)]
 #[command(name = env!("CARGO_BIN_NAME"))]
 struct Args {
     #[command(flatten)]
     batch: Batch,
-    /// Read every track of a style's corpus as a take is read, through ffmpeg's
-    /// decoder, and print the `CORPUS` and `MEASURED_ON` they give
-    #[arg(long, value_name = "REFS/STYLE", exclusive = true)]
-    corpus: Option<PathBuf>,
     /// Print every constant the source pins to a measurement, measured again
     #[arg(long, exclusive = true)]
     pins: bool,
@@ -59,17 +55,13 @@ impl Args {
     }
 }
 
-fn main() -> anyhow::Result<()> {
+fn main() {
     let args = Args::read(std::env::args_os()).unwrap_or_else(|e| e.exit());
-    if let Some(dir) = &args.corpus {
-        return read_corpus(dir);
-    }
     if args.pins {
         pins::print();
     } else {
         measure(&args.batch);
     }
-    Ok(())
 }
 
 /// Prints each of `batch`'s takes.
@@ -119,22 +111,12 @@ fn measure(batch: &Batch) {
             &cells(&|lo, hi| pct(spectrum.share(lo, hi))),
             &format!("{:.0}", spectrum.centroid()),
         );
-        let spreads = bands.iter().zip(CORPUS.shares_pct);
-        print_row(
-            "hiphop",
-            "",
-            &(spreads
-                .map(|(&(lo, hi), spread)| percentile(100.0 * spectrum.share(lo, hi), spread)))
-            .collect::<Vec<_>>(),
-            &percentile(spectrum.centroid(), CORPUS.centroid_hz),
-        );
         let slope = ltas_slope(&spectrum);
         println!(
-            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct ({} of hiphop's corpus)",
+            "  {} mix: LTAS density slope {}-{} Hz {slope:.1} dB/oct",
             take.mix_name(),
             LTAS_SPAN_HZ[0],
             LTAS_SPAN_HZ[1],
-            percentile(slope, CORPUS.ltas_db_per_oct),
         );
         loudness.push((take, lufs));
     }
@@ -170,97 +152,6 @@ fn lufs_sd_lines(takes: &[(Take, f64)]) -> Vec<String> {
             )
         })
         .collect()
-}
-
-/// The skill's reader of a corpus, which prints a pinned one's tracks and
-/// refuses any other: the pins are its own.
-const CORPUS_READER: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../.claude/skills/procedural-lofi/judge/corpus.py"
-);
-
-/// How many decimals a printed share keeps: the top band's percentiles are
-/// thousandths of a percent apart, and a spread must rise.
-const SHARE_DECIMALS: usize = 3;
-
-/// Reads every track of the corpus `dir` as a take's mix is read, and prints
-/// the [`CORPUS`] and `MEASURED_ON` they give, for `corpus.rs`.
-fn read_corpus(dir: &Path) -> anyhow::Result<()> {
-    let listed = Command::new("python3")
-        .args(["-I", CORPUS_READER])
-        .arg(dir)
-        .output()
-        .context("couldn't run python3, which lists a corpus's tracks")?;
-    ensure!(
-        listed.status.success(),
-        "{}",
-        String::from_utf8_lossy(&listed.stderr)
-    );
-    let files: Vec<PathBuf> = String::from_utf8(listed.stdout)?
-        .lines()
-        .map(PathBuf::from)
-        .collect();
-    let mut shares = vec![Vec::new(); bands().len()];
-    let (mut centroids, mut slopes) = (Vec::new(), Vec::new());
-    for (i, file) in files.iter().enumerate() {
-        let frames = decode(file).with_context(|| format!("couldn't read reference {i}"))?;
-        let spectrum = Spectrum::of(&fold(&frames));
-        for (share, (lo, hi)) in shares.iter_mut().zip(bands()) {
-            share.push(100.0 * spectrum.share(lo, hi));
-        }
-        centroids.push(spectrum.centroid());
-        slopes.push(ltas_slope(&spectrum));
-        // by index, as corpus.py's refusals are
-        eprintln!("read reference {i}");
-    }
-    let row = |values: Vec<f64>, digits: usize| {
-        let cells: Vec<String> = spread(values)
-            .iter()
-            .map(|v| format!("{v:.digits$}"))
-            .collect();
-        format!("[{}]", cells.join(", "))
-    };
-    println!("// {} tracks", files.len());
-    println!("pub(crate) const CORPUS: Corpus = Corpus {{\n    shares_pct: [");
-    for share in shares {
-        println!("        {},", row(share, SHARE_DECIMALS));
-    }
-    println!("    ],\n    centroid_hz: {},", row(centroids, 1));
-    println!("    ltas_db_per_oct: {},\n}};", row(slopes, 2));
-    println!(
-        "pub(crate) const MEASURED_ON: Axes = Axes {{\n    band_edges_hz: {BAND_EDGES_HZ:?},\n    ltas_span_hz: {LTAS_SPAN_HZ:?},\n    ltas_bands_per_octave: {LTAS_BANDS_PER_OCTAVE:?},\n    sample_rate: {SAMPLE_RATE},\n}};"
-    );
-    Ok(())
-}
-
-/// `path` decoded by ffmpeg to stereo f32 at [`SAMPLE_RATE`], piped rather
-/// than written, so no audio lands on disk.
-fn decode(path: &Path) -> anyhow::Result<Vec<Frame>> {
-    let out = Command::new("ffmpeg")
-        .args(["-nostdin", "-v", "error", "-i"])
-        .arg(path)
-        .args([
-            "-f",
-            "f32le",
-            "-ac",
-            "2",
-            "-ar",
-            &SAMPLE_RATE.to_string(),
-            "-",
-        ])
-        .output()
-        .context("couldn't run ffmpeg, which decodes a corpus's tracks")?;
-    // a corpus's names are private, and ffmpeg's own message holds the file's
-    // (<https://github.com/FFmpeg/FFmpeg/blob/n8.0/fftools/ffmpeg_opt.c#L1370>)
-    ensure!(
-        out.status.success(),
-        "ffmpeg can't decode it: {}",
-        out.status
-    );
-    let samples: Vec<f32> = (out.stdout.as_chunks::<4>().0.iter())
-        .map(|&bytes| f32::from_le_bytes(bytes))
-        .collect();
-    Ok(samples.as_chunks::<2>().0.to_vec())
 }
 
 /// Each stem a take's mix sums, by name: its lanes', then the plate's.
@@ -399,16 +290,9 @@ mod tests {
     }
 
     #[test]
-    fn the_corpus_and_the_pins_are_each_read_alone() {
-        assert!(read(&["--corpus", "refs"]).is_ok());
+    fn the_pins_are_read_alone() {
         assert!(read(&["--pins"]).is_ok());
-        for flags in [
-            &["--corpus", "refs", "--tier", "busy"][..],
-            &["--pins", "--tier", "busy"],
-            &["--pins", "--corpus", "refs"],
-        ] {
-            assert!(read(flags).is_err(), "{flags:?} parsed");
-        }
+        assert!(read(&["--pins", "--tier", "busy"]).is_err());
     }
 
     #[test]
@@ -454,32 +338,6 @@ mod tests {
     }
 
     #[test]
-    fn a_corpus_of_no_style_is_refused() {
-        let e = read_corpus(Path::new("no-style")).expect_err("a corpus of no style is refused");
-        assert!(e.to_string().contains("refusing the corpus"), "{e:#}");
-    }
-
-    #[test]
-    fn the_corpus_read_is_the_one_its_readers_pin() {
-        let reader = include_str!("../../../../.claude/skills/procedural-lofi/judge/corpus.py");
-        let pin = format!("\"hiphop\": \"{}\"", corpus::MANIFEST_SHA256);
-        assert!(
-            reader.contains(&pin),
-            "corpus.py pins another hiphop corpus than CORPUS was read from: \
-             read it again with `lofi_measure --corpus REFS/hiphop`, then set MANIFEST_SHA256 to that pin"
-        );
-    }
-
-    #[test]
-    fn the_corpus_was_read_on_the_axes_a_take_is_read_on() {
-        use corpus::MEASURED_ON;
-        assert_eq!(MEASURED_ON.band_edges_hz, BAND_EDGES_HZ);
-        assert_eq!(MEASURED_ON.ltas_span_hz, LTAS_SPAN_HZ);
-        assert_eq!(MEASURED_ON.ltas_bands_per_octave, LTAS_BANDS_PER_OCTAVE);
-        assert_eq!(MEASURED_ON.sample_rate, SAMPLE_RATE);
-    }
-
-    #[test]
     fn the_studys_slope_is_fitted_over_the_bands_a_takes_is() {
         let study = include_str!("../../../../.claude/skills/procedural-lofi/study/timbre.py");
         let [lo, hi] = LTAS_SPAN_HZ;
@@ -491,15 +349,6 @@ mod tests {
                 study.lines().any(|line| line == says),
                 "timbre.py no longer reads {says:?}"
             );
-        }
-    }
-
-    #[test]
-    fn a_spread_is_numpys_linear_percentile() {
-        // numpy.percentile([1, 2, 3, 4], [10, 25, 50, 75, 90])
-        let got = spread(vec![4.0, 1.0, 3.0, 2.0]);
-        for (g, w) in got.iter().zip([1.3, 1.75, 2.5, 3.25, 3.7]) {
-            assert!((g - w).abs() < 1e-12, "{got:?}");
         }
     }
 
@@ -523,29 +372,6 @@ mod tests {
             "<62", "62-125", "125-250", "250-500", "500-1k", "1k-2k", "2k-4k", "4k-6.5k", ">6.5k",
         ];
         assert_eq!(labels, want);
-    }
-
-    #[test]
-    fn every_corpus_spread_rises() {
-        let spreads =
-            (CORPUS.shares_pct.iter()).chain([&CORPUS.centroid_hz, &CORPUS.ltas_db_per_oct]);
-        for spread in spreads {
-            assert!(spread.is_sorted_by(|a, b| a < b), "{spread:?}");
-        }
-    }
-
-    #[test]
-    fn a_reading_falls_between_the_percentiles_around_it() {
-        let spread = [1.0, 2.0, 3.0, 4.0, 5.0];
-        for (value, want) in [
-            (0.5, "<p10"),
-            (1.0, "p10-25"),
-            (2.5, "p25-50"),
-            (5.0, "p75-90"),
-            (5.5, ">p90"),
-        ] {
-            assert_eq!(percentile(value, spread), want, "{value}");
-        }
     }
 
     #[test]

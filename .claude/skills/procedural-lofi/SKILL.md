@@ -12,7 +12,7 @@ runtime from constants** — no audio file ships, and no two minutes sound the s
 **`reference/LOFI-BIBLE.md`** holds the parameter tables: harmony (chord grammar,
 voice-leading, register clamps), groove (swing %, drag ms, velocity curves), per-voice
 sound design (pad / bass / EP keys / sparkle / drums / texture / tape chain), mix targets
-(band shares, HPF strategy, loudness), and generative lessons from prior art. Every number
+(centroid and slope, HPF strategy, loudness), and generative lessons from prior art. Every number
 is cited and, where it conflicts with a measurement, the measurement wins. Read it when you
 reach the step that needs it. This file is the map.
 

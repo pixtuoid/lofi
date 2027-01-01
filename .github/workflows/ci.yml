@@ -86,7 +86,7 @@ jobs:
       - *alsa
       - uses: pixtuoid/.github/.github/actions/setup-tools@main
         with:
-          tools: just python uv aqua:nextest-rs/nextest/cargo-nextest
+          tools: just uv aqua:nextest-rs/nextest/cargo-nextest
       - run: just test
       # one platform's word is enough on a text file
       - if: runner.os == 'Linux'
