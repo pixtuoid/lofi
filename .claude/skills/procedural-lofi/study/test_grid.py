@@ -47,7 +47,7 @@ class WholeBars(unittest.TestCase):
         self.assertEqual(whole_bars(beats, [0, 3, 7, 11]), [3, 7, 11])
         self.assertEqual(whole_bars(beats, [0, 5, 9, 13]), [5, 9, 13])
 
-    def test_the_last_beat_ends_a_bar_and_starts_none(self):
+    def test_a_bar_the_track_cuts_off_is_not_whole(self):
         self.assertEqual(whole_bars(BEATS[:-1], [0, 4]), [0])
 
     def test_a_song_in_three_holds_no_whole_bar(self):
