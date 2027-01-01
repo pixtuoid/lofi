@@ -1179,7 +1179,7 @@ mod tests {
     use std::ops::RangeInclusive;
 
     use super::*;
-    use crate::compose::highest_hat_band;
+    use crate::compose::{BASS_LOW, highest_hat_band};
     use crate::dsp::{band_energy_share, centroid_hz, hann, power};
     use crate::stream::lanes::ROLLOFF_HZ;
     use crate::style::{HIPHOP, Style};
@@ -1396,12 +1396,8 @@ mod tests {
         // the most of its peak a stopped note's last millisecond holds (opinion)
         const STOPPED: f32 = 0.05;
         let peak = |s: &[f32]| s.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-        let instruments =
-            (every_instrument().into_iter()).map(|on| (format!("{on:?}"), on.voice()));
-        let basses = (Style::ALL.iter().map(|style| style.sound.bass_voice))
-            .map(|bass| (format!("{bass:?} bass"), bass.voice()));
         let mut rings_on = Vec::new();
-        for (name, voice) in instruments.chain(basses) {
+        for (name, voice, _) in every_voice() {
             for midi in NOTES {
                 let note = voice(midi, DUR_S, 0.6, SAMPLE_RATE);
                 let last_ms = &note[note.len() - samples_at(0.001, SAMPLE_RATE)..];
@@ -1417,19 +1413,45 @@ mod tests {
         );
     }
 
-    /// The plucked strings and the saxophone, and the notes these tests sweep on
-    /// each: the ones it is fitted to, or [`sweep`]'s, the double bass's from its
-    /// lowest string, and the saxophone's on to E5, which the high F♯ key of
-    /// "many models" sounds (<https://en.wikipedia.org/wiki/Tenor_saxophone>).
-    fn plucked_and_blown() -> [(&'static str, NoteVoice, RangeInclusive<u8>); 6] {
-        [
-            ("pluck", Instrument::Pluck.voice(), sweep()),
-            ("guitar", Instrument::Guitar.voice(), sweep()),
-            ("nylon", Instrument::Nylon.voice(), E2..=76),
-            ("archtop", Instrument::Archtop.voice(), sweep()),
-            ("saxophone", Instrument::Saxophone.voice(), 48..=76),
-            ("double bass", BassVoice::Double.voice(), 28..=53),
-        ]
+    /// A voice by its name, and the notes the tests sweep on it.
+    type Swept = (String, NoteVoice, RangeInclusive<u8>);
+
+    /// `on`, over the notes it is fitted to, or [`sweep`]'s: the saxophone's go on
+    /// to E5, which the high F♯ key of "many models" sounds
+    /// (<https://en.wikipedia.org/wiki/Tenor_saxophone>).
+    fn swept(on: Instrument) -> Swept {
+        let notes = match on {
+            Instrument::Nylon => E2..=76,
+            Instrument::Saxophone => 48..=76,
+            _ => sweep(),
+        };
+        (format!("{on:?}"), on.voice(), notes)
+    }
+
+    /// `bass`, from a four-string's lowest note to the highest a style plays.
+    fn swept_bass(bass: BassVoice) -> Swept {
+        let highest = Style::ALL.iter().map(|style| style.playing.bass.hi).max();
+        let notes = BASS_LOW..=highest.expect("a style plays a bass");
+        (format!("{bass:?} bass"), bass.voice(), notes)
+    }
+
+    /// Every bass a style plays.
+    fn every_bass() -> impl Iterator<Item = Swept> {
+        (Style::ALL.iter()).map(|style| swept_bass(style.sound.bass_voice))
+    }
+
+    /// Every instrument and every bass a style can play.
+    fn every_voice() -> impl Iterator<Item = Swept> {
+        (every_instrument().into_iter().map(swept)).chain(every_bass())
+    }
+
+    /// The plucked strings and the saxophone.
+    fn plucked_and_blown() -> impl Iterator<Item = Swept> {
+        use Instrument::{Archtop, Guitar, Nylon, Pluck, Saxophone};
+        ([Pluck, Guitar, Nylon, Archtop, Saxophone]
+            .into_iter()
+            .map(swept))
+        .chain([swept_bass(BassVoice::Double)])
     }
 
     /// A softer note sounds darker, wherever it sits: the player's touch takes
@@ -1978,12 +2000,8 @@ mod tests {
         const HELD_S: f32 = 8.0;
         // before the longest release, the electric bass's
         let open = samples_at(HELD_S * (1.0 - BASS_RELEASE_SHARE), SAMPLE_RATE);
-        let instruments = (every_instrument().into_iter())
-            .filter(|on| !on.blown())
-            .map(|on| (format!("{on:?}"), on.voice()));
-        let basses = (Style::ALL.iter().map(|style| style.sound.bass_voice))
-            .map(|bass| (format!("{bass:?} bass"), bass.voice()));
-        for (name, voice) in instruments.chain(basses) {
+        let instruments = every_instrument().into_iter().filter(|on| !on.blown());
+        for (name, voice, _) in instruments.map(swept).chain(every_bass()) {
             let note = voice(0, HELD_S, 0.8, SAMPLE_RATE);
             let second = SAMPLE_RATE as usize;
             let (first, last) = (&note[..second], &note[open - second..open]);
@@ -2187,16 +2205,13 @@ mod tests {
         type Render = Box<dyn Fn(u32) -> Vec<f32>>;
         let mut voices: Vec<(String, Render, (f64, f64))> = Vec::new();
         let note = |voice: NoteVoice| -> Render { Box::new(move |sr| voice(69, 1.0, 0.8, sr)) };
-        for instrument in every_instrument() {
-            voices.push((format!("{instrument:?}"), note(instrument.voice()), a4));
+        for (name, voice, _) in every_voice() {
+            voices.push((name, note(voice), a4));
         }
         for &style in Style::ALL {
             let tone = style.sound.chord;
             let render = move |sr| chord(tone, &[69; 4], 1.0, sr);
             voices.push((format!("{style:?} chord"), Box::new(render), a4));
-        }
-        for bass in Style::ALL.iter().map(|style| style.sound.bass_voice) {
-            voices.push((format!("{bass:?} bass"), note(bass.voice()), a4));
         }
         for (name, kind, band) in [
             ("kick", DrumKind::Kick, (30.0, 200.0)),
@@ -2256,7 +2271,7 @@ mod tests {
     /// through lifts one, so a part never jumps note to note.
     #[test]
     fn a_note_sounds_as_loud_as_its_neighbours() {
-        for (name, voice, notes) in plucked_and_blown() {
+        for (name, voice, notes) in every_voice() {
             let levels: Vec<f64> = (notes.clone())
                 .map(|midi| mean_square_db(&voice(midi, 0.9, 0.6, SAMPLE_RATE)))
                 .collect();

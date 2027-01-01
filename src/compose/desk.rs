@@ -6,7 +6,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Range, RangeInclusive};
 
-use super::bass::BASS_LOW;
 use super::drums::{KICK_LAG, SWUNG};
 use super::form::{in_a_row, runs};
 use super::hands::Hand;
@@ -15,7 +14,9 @@ use super::song::{
     Ends, HUNDREDTHS, Hold, KIT, MOST_LEAN, MS_PER_S, WrittenChord, WrittenPart, WrittenSong,
     WrittenStroke, bar_of, marks, note_name, pitch_name, symbol, to_a_tenth,
 };
-use super::{DrumKind, OCTAVE, Playing, SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, Spread, Swing};
+use super::{
+    BASS_LOW, DrumKind, OCTAVE, Playing, SIXTEENTHS_PER_BAR, STEPS_PER_BEAT, Spread, Swing,
+};
 
 /// The lowest note a comp is written on: E2, a guitar's lowest string
 /// (<https://en.wikipedia.org/wiki/Guitar_tunings>).
@@ -28,7 +29,8 @@ fn register(part: WrittenPart, playing: &Playing) -> Option<RangeInclusive<u8>> 
         WrittenPart::Lead => playing.lead.lo..=playing.lead.hi,
         WrittenPart::Comp | WrittenPart::Comp2 => COMP_LOW..=playing.comp_hi,
         WrittenPart::Bass => BASS_LOW..=playing.bass.hi,
-        // to the major 7th over the highest root (opinion, the song writers')
+        // to the major 7th over the highest root in the octave from
+        // `VOICING_FLOOR` (opinion, the song writers')
         WrittenPart::Pad => playing.pad_lo..=VOICING_FLOOR + (OCTAVE - 1) + MAJOR_SEVENTH,
         WrittenPart::Drum(_) => return None,
     })

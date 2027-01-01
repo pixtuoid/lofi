@@ -54,7 +54,7 @@ pub(super) const NYLON: Plucked = Plucked {
         len_s: 0.03,
         band: (300.0, 7000.0),
         decay: 140.0,
-        level: 0.06,
+        level: 0.12,
     },
     level: 0.5,
 };

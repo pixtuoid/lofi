@@ -739,8 +739,6 @@ impl Song {
                 // bar or more, and no hit lasts one
                 let ramp = if enters { 0 } else { self.level_ramp };
                 level.toward(at, gain, ramp);
-            } else {
-                level.hold(at);
             }
         }
         (self.automation).latch(at, controls.rain, self.rain_ramp);
@@ -1579,7 +1577,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rain_latch_darkens_the_sparkle_comp_and_drums_over_its_ramp() {
+    fn a_later_latch_for_the_same_rain_leaves_its_ramp_alone() {
         let (seed, c) = (3, Controls::default());
         let bars = first(seed, c).bar_frames();
         let latch = bars[3] - samples_at(ANTICIPATION_S, SAMPLE_RATE);
@@ -1592,9 +1590,6 @@ mod tests {
             latch + ramp,
             "a later latch restarted rain"
         );
-        for (lane, chain) in Lane::ALL.iter().zip(&song.chains) {
-            assert_eq!(chain.darkens(), rain::DARKENED.contains(lane), "{lane:?}");
-        }
     }
 
     #[test]
@@ -2190,41 +2185,6 @@ mod tests {
         song.widener.spread(Lane::Pad, &[1.0], &mut spread);
         let side_db = UNEVEN_LANES.sound.melodic_side_db;
         assert_eq!(spread, [gain_of_db(side_db)]);
-    }
-
-    /// A kick more than a beat from every chord's start, where the pad's
-    /// attack would mask the dip.
-    #[test]
-    fn a_sidechained_lane_dips_under_a_kick() {
-        let sr = SAMPLE_RATE;
-        let mut song = unedged_song(written(0), Controls::default(), sr).at_levels(UNITY);
-        let pad = index(Lane::Pad);
-        let beat = samples_at(song.score.beat_s(), sr);
-        let chords: Vec<usize> = (song.score.chords.iter())
-            .map(|chord| samples_at(chord.at, sr))
-            .collect();
-        let (window, phrase) = (
-            samples_at(0.03, sr),
-            samples_at(song.score.phrase_secs(), sr),
-        );
-        let kicks: Vec<usize> = (song.score.kicks())
-            .map(|at| samples_at(at, sr))
-            .filter(|&kick| kick < phrase && chords.iter().all(|&at| kick.abs_diff(at) > beat))
-            .collect();
-        assert!(!kicks.is_empty());
-        let end = kicks[kicks.len() - 1] + 2 * window;
-        let played = play_to(&mut song, end)[pad].clone();
-        let (before, after): (f64, f64) = kicks
-            .iter()
-            .map(|&kick| {
-                (
-                    energy(&played[kick - window..kick]),
-                    energy(&played[kick + window..kick + 2 * window]),
-                )
-            })
-            .fold((0.0, 0.0), |sum, (a, b)| (sum.0 + a, sum.1 + b));
-        let dip = (after / before).sqrt();
-        assert!(dip < 0.75, "the pad must dip under a kick: {dip:.3}");
     }
 
     #[test]

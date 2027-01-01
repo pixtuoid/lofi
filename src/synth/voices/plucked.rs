@@ -34,6 +34,7 @@ pub(super) struct Plucked {
     /// it sounds none: its pitch, its level re the note's and what it loses a
     /// second, both in dB.
     pub(super) knock: Option<(f32, f32, f32)>,
+    /// The finger's noise on the string, its level re the note's.
     pub(super) finger: Strike,
     pub(super) level: f32,
 }
@@ -80,7 +81,11 @@ impl Plucked {
                 v as f32 * rise * front * mute(i) * vel * self.level
             })
             .collect();
-        strike(&mut note, self.finger, midi, vel, sr);
+        let finger = Strike {
+            level: self.finger.level * self.level,
+            ..self.finger
+        };
+        strike(&mut note, finger, midi, vel, sr);
         note
     }
 
@@ -347,7 +352,14 @@ mod tests {
 
             let plucked = less(&play(&Plucked { finger, ..bare }, midi), &alone);
             let mut want = vec![0.0; plucked.len()];
-            strike(&mut want, finger, midi, FIT_VEL, SAMPLE_RATE);
+            let level = finger.level * record.level;
+            strike(
+                &mut want,
+                Strike { level, ..finger },
+                midi,
+                FIT_VEL,
+                SAMPLE_RATE,
+            );
             let off = less(&plucked, &want);
             assert!(
                 mean_square_db(&off) - mean_square_db(&want) < FINGER_NEAR_DB,

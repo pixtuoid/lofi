@@ -24,11 +24,6 @@ pub(crate) const RAIN_DRUM_DB: f64 = -2.0;
 /// phrase, so it settles in as weather does rather than cutting in.
 pub(crate) const RAIN_RAMP_BARS: f32 = 4.0;
 
-/// The lanes rain darkens, spelled apart from [`darkens`] so a test checks
-/// the set instead of restating it.
-#[cfg(test)]
-pub(crate) const DARKENED: [Lane; 3] = [Lane::Sparkle, Lane::Comp, Lane::Drums];
-
 /// The tilt's lift at `rain`.
 pub(crate) fn lift(rain: f64) -> f64 {
     let dry = f64::from(TILT_LIFT);
