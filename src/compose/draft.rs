@@ -283,8 +283,8 @@ mod tests {
         );
     }
 
-    /// A writer gives the chords their notes where the draft writes them out,
-    /// and its copies carry them on.
+    /// A writer gives notes to the chords the draft writes out in the bars the
+    /// pad plays, and its copies carry them on.
     #[test]
     fn the_pad_sounds_where_the_draft_says_once_its_chords_have_notes() {
         for (style, chances) in drawn_styles() {

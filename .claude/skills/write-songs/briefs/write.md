@@ -44,7 +44,7 @@ How far apart songs may be, not a list to choose from: a long line that hardly s
 
 **The bass**: with the kick on the chord's root, then somewhere: a step, a semitone or a fifth that leads into the next root. It moves in the bars the lead leaves alone. Few notes, and most of them on a kick.
 
-**The pad**: its hands stay still. Each voice holds its note into the next chord or moves a step. The chord needn't start from its root, which the bass has. Where it rests, a chord is its name alone. It rests through the B section too, if a comp plays the chords in every bar there: songs whose pad never left held more notes at once than the tracks do.
+**The pad**: its hands stay still. Each voice holds its note into the next chord or moves a step. The chord needn't start from its root, which the bass has. Where it rests, a chord is its name alone. It rests through the B section too, if a comp plays the chords in every bar there: songs whose pad never left held more notes at once than the tracks do (the card's `polyphony`, measured on 2026-12-31).
 
 **The whole**
 

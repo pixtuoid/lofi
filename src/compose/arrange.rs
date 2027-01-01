@@ -43,8 +43,10 @@ impl Plays {
     /// The bed alone: the pad's chords.
     const BED: Self = Self([false; Layer::ALL.len()]).with(Layer::Pad, true);
 
-    /// The keys that close a song (R11): the bed, the lead and the comp.
-    const KEYS: Self = Self::BED.with(Layer::Lead, true).with(Layer::Comp, true);
+    /// R11's keys: the lead and the comp.
+    const KEYS: Self = Self([false; Layer::ALL.len()])
+        .with(Layer::Lead, true)
+        .with(Layer::Comp, true);
 
     /// These layers, with `layer` striking or not.
     const fn with(mut self, layer: Layer, strikes: bool) -> Self {
@@ -222,7 +224,7 @@ pub(super) fn arrange(seed: u64, chances: &FormChances) -> Arrangement {
 
     let body = intro_bars..intro_bars + phrases * PHRASE_BARS;
     // the pad waits for the band (R11)
-    let mut plays = vec![Plays::KEYS.with(Layer::Pad, false); body.start];
+    let mut plays = vec![Plays::KEYS; body.start];
     plays.resize(body.end, Plays::ALL);
     let bass_at = body.start.saturating_add_signed(bass_entry);
     for (i, bar) in plays.iter_mut().enumerate() {
@@ -246,7 +248,9 @@ pub(super) fn arrange(seed: u64, chances: &FormChances) -> Arrangement {
 
     let outro = match closing {
         Closing::Keys => {
-            let keys = Plays::KEYS.with(Layer::Bass, bass_stays);
+            let keys = Plays::KEYS
+                .with(Layer::Pad, true)
+                .with(Layer::Bass, bass_stays);
             plays.resize(body.end + outro_bars, keys);
             End {
                 bars: outro_bars,
