@@ -11,3 +11,21 @@ release = false
 [[package]]
 name = "pixtuoid-lofi"
 release = true
+
+# The changelog, whose lines the GitHub release repeats, is for whoever depends
+# on the crate: its features, fixes and faster code, and every breaking change.
+# A scope is left out by name, so a new one shows in the release PR, where a
+# list of the scopes kept would drop it unseen.
+[changelog]
+protect_breaking_commits = true
+commit_parsers = [
+    # A skipping parser's `group` is that of the breaking commits it keeps.
+    { message = '^\w+\((audition|ci|play|tools)\)', group = "other", skip = true },
+    { message = "^feat", group = "added" },
+    { message = "^fix", group = "fixed" },
+    { message = "^perf", group = "other" },
+    # A release whose every commit is skipped gets no section, and its GitHub
+    # release repeats the version before's: write its section by hand in the
+    # release PR.
+    { message = ".*", group = "other", skip = true },
+]
