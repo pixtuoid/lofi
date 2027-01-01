@@ -15,6 +15,7 @@ dependencies = [
     "librosa",
     "lv-chordia",
     "numpy",
+    "pooch",
     "scikit-learn",
     "soundfile",
     "swift-f0",

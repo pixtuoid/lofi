@@ -56,6 +56,11 @@ PITCH = {
     "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6,
     "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11,
 }
+# the checkpoint Beat This! loads by default, by its hash, since it fetches one
+# by name alone
+# (https://github.com/CPJKU/beat_this/blob/v1.1.0/beat_this/inference.py#L36-L48):
+# another under that name would move every bar line with no digest to show it
+BEAT_WEIGHTS = ("final0", "sha256:8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331")
 TEMPO_AGREES = 0.08
 # how far a gap between beats may lie from their median and still be one beat's
 # (opinion): over what a beat found a frame early and the next a frame late make
@@ -169,19 +174,30 @@ def beat_s(beats):
     return float(np.mean(gaps[np.abs(gaps / np.median(gaps) - 1.0) <= GAP_AGREES]))
 
 
+def beats_heard(mix):
+    """The beats and the downbeats Beat This! (Foscarin et al., ISMIR 2024)
+    hears in `mix`, at its pinned `BEAT_WEIGHTS`."""
+    import numpy as np
+    import pooch
+    from beat_this.inference import CHECKPOINT_URL, File2Beats
+
+    name, digest = BEAT_WEIGHTS
+    weights = pooch.retrieve(f"{CHECKPOINT_URL}/{name}.ckpt", known_hash=digest)
+    beats, downbeats = File2Beats(checkpoint_path=weights, device="cpu", dbn=False)(str(mix))
+    return np.asarray(beats), np.asarray(downbeats)
+
+
 def beat_grid(mix, drums, times, voices, prior_bpm):
     """The beats from the first downbeat on, their tempo, the `whole_bars` they
-    make, the share of 4-beat bars and who said so. Beat This! (Foscarin et al.,
-    ISMIR 2024) unless it disagrees with the drums' tempo under the prior centred
-    on `prior_bpm`: on swung beats Beat This! reads 2/3 or 3/2 of it. Then
-    librosa's tracker follows the prior's tempo, and the downbeat puts the kicks
-    on 1 and the snares on 2 and 4."""
+    make, the share of 4-beat bars and who said so. Beat This! unless it
+    disagrees with the drums' tempo under the prior centred on `prior_bpm`: on
+    swung beats it reads 2/3 or 3/2 of it. Then librosa's tracker follows the
+    prior's tempo, and the downbeat puts the kicks on 1 and the snares on 2 and
+    4."""
     import librosa
     import numpy as np
-    from beat_this.inference import File2Beats
 
-    beats, downbeats = File2Beats(checkpoint_path="final0", device="cpu", dbn=False)(str(mix))
-    beats, downbeats = np.asarray(beats), np.asarray(downbeats)
+    beats, downbeats = beats_heard(mix)
     ibi = beat_s(beats)
     onset = librosa.onset.onset_strength(y=drums, sr=SR, hop_length=HOP)
     prior = float(librosa.feature.tempo(onset_envelope=onset, sr=SR, hop_length=HOP, start_bpm=prior_bpm, std_bpm=PRIOR_OCTAVES)[0])

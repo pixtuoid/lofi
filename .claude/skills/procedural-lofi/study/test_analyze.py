@@ -6,8 +6,10 @@ import os
 import sys
 import tempfile
 import unittest
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from types import SimpleNamespace
+from threading import Thread
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
@@ -125,6 +127,24 @@ class OtherNotes(unittest.TestCase):
             self.assertEqual(analyze.other_notes(Path("other.flac")), [(0.5, 0.9, 72, 0.25)])
 
 
+class BeatsHeard(unittest.TestCase):
+    def test_another_checkpoint_under_the_same_name_is_refused(self):
+        name, _ = analyze.BEAT_WEIGHTS
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / f"{name}.ckpt").write_bytes(b"other weights")
+            with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=tmp)) as server:
+                Thread(target=server.serve_forever).start()
+                try:
+                    with (
+                        mock.patch.object(SimpleHTTPRequestHandler, "log_message"),
+                        mock.patch("beat_this.inference.CHECKPOINT_URL", f"http://127.0.0.1:{server.server_port}"),
+                        self.assertRaisesRegex(ValueError, "does not match the known hash"),
+                    ):
+                        analyze.beats_heard("mix.wav")
+                finally:
+                    server.shutdown()
+
+
 def grid_of(beats, downbeats, times, voices, style):
     """The grid `style`'s tracks would read on were their drums struck alike
     every half second, `times` the hits found in them and `voices` whose each is,
@@ -132,8 +152,7 @@ def grid_of(beats, downbeats, times, voices, style):
     import numpy as np
 
     drums = played([((at, 0.2, 36), 0.5) for at in np.arange(0.5, 40, 0.5)], {1: 1.0}, 41, analyze.SR).astype(np.float32)
-    heard = SimpleNamespace(File2Beats=lambda **_: lambda _: (beats, downbeats))
-    with mock.patch.dict(sys.modules, {"beat_this": SimpleNamespace(), "beat_this.inference": heard}):
+    with mock.patch.object(analyze, "beats_heard", return_value=(beats, downbeats)):
         return analyze.beat_grid(None, drums, times, voices, analyze.prior_bpm_of(style))
 
 
