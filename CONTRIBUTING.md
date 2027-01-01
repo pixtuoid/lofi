@@ -89,8 +89,6 @@ The chords play under the tune for most of a song, and often pass from one instr
 
 ## Send it to us
 
-If you wrote a new song, save its file in `src/songs` and add its name, without the `.txt`, to the list in `src/songs.rs`. The player plays only the songs on that list.
-
 First let [Rust's tools](https://doc.rust-lang.org/book/appendix-04-useful-development-tools.html) tidy the code and point out mistakes, then run the tests. It can take ten minutes or more:
 
 ```sh

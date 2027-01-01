@@ -181,7 +181,10 @@ mod tests {
         files.sort_unstable();
         let mut listed: Vec<&str> = SONGS.iter().map(|song| song.name).collect();
         listed.sort_unstable();
-        assert_eq!(listed, files);
+        assert_eq!(
+            listed, files,
+            "list each file of src/songs in SONGS, by its name without the .txt: nothing else plays"
+        );
     }
 
     /// One run names every song's faults.

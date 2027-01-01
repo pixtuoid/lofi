@@ -150,9 +150,9 @@ class Corpus(unittest.TestCase):
         [frames] = (f for i, f in enumerate(self.frames) if np.abs(x).max() == self.height(i))
         return frames
 
-    def fad(self, level=-40.0):
+    def fad(self, heard_lufs=-40.0):
         with (
-            mock.patch("ab_judge.HEARD_LUFS", level),
+            mock.patch("ab_judge.HEARD_LUFS", heard_lufs),
             mock.patch("ab_judge.clap"),
             mock.patch.dict("corpus.MANIFESTS", {"hiphop": self.sha}),
             mock.patch("ab_judge.heard", side_effect=self.hear),
@@ -160,9 +160,9 @@ class Corpus(unittest.TestCase):
             return Fad(self.refs, self.caches)
 
     def test_every_track_is_heard_at_the_one_level_or_at_the_quietest_tracks_where_that_is_under_it(self):
-        for one, level in ((self.quietest - 3, self.quietest - 3), (self.quietest + 3, self.quietest)):
+        for heard_lufs, level in ((self.quietest - 3, self.quietest - 3), (self.quietest + 3, self.quietest)):
             self.heard = []
-            self.assertAlmostEqual(self.fad(one).lufs, level, places=6)
+            self.assertAlmostEqual(self.fad(heard_lufs).lufs, level, places=6)
             np.testing.assert_allclose(self.heard, [level] * len(self.frames))
 
     def test_a_take_is_read_against_every_track_and_a_track_against_all_the_others(self):

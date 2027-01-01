@@ -710,9 +710,8 @@ mod tests {
             groups.insert(group);
         }
         let floor = |on: &str| {
-            let groups = playing.iter().filter(|(played, _)| *played == on).count();
-            // one that no take plays is short of any floor
-            JUDGE_MIN_UNTIED[groups.saturating_sub(1)]
+            let playing_it = playing.iter().filter(|(played, _)| *played == on).count();
+            JUDGE_MIN_UNTIED[playing_it - 1]
         };
         let short = |takes: &[Take], (instrument, playable): Part| -> Vec<&'static str> {
             let played: Vec<&str> = takes.iter().map(|take| instrument(&take.score())).collect();
