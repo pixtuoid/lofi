@@ -9,9 +9,11 @@ additional_cargo_test_args = [
     # cargo-mutants has no limit for that yet
     # (https://github.com/sourcefrog/cargo-mutants/issues/594). So nextest starts
     # each test through a runner (https://nexte.st/docs/features/target-runners/)
-    # that holds it to 3 GiB, of address space on Linux and of its own memory on a
-    # Mac. The four it runs at once on GitHub's Linux, one a core, fit in the 16 GiB
-    # there (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+    # that caps its address space on Linux and its memory footprint on a Mac
+    # (https://github.com/apple-oss-distributions/system_cmds/blob/system_cmds-1042.120.1/taskpolicy/taskpolicy.8#L64-L65).
+    # The caps of all it runs at once (https://nexte.st/docs/running/) fit in the
+    # memory of GitHub's Linux
+    # (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
     # Windows has no such limit here.
     "--config=target.'cfg(target_os = \"linux\")'.runner = 'prlimit --as=3221225472'",
     "--config=target.'cfg(target_os = \"macos\")'.runner = 'taskpolicy -m 3072'",
