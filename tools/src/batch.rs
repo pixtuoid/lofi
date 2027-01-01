@@ -711,7 +711,8 @@ mod tests {
         }
         let floor = |on: &str| {
             let playing_it = playing.iter().filter(|(played, _)| *played == on).count();
-            JUDGE_MIN_UNTIED[playing_it - 1]
+            // one no song plays yet is short of any floor, so it is named
+            JUDGE_MIN_UNTIED[playing_it.saturating_sub(1)]
         };
         let short = |takes: &[Take], (instrument, playable): Part| -> Vec<&'static str> {
             let played: Vec<&str> = takes.iter().map(|take| instrument(&take.score())).collect();
