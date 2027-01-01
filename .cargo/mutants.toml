@@ -1,9 +1,21 @@
 # What `just mutants` runs with. nextest runs no doctest, so a mutant that only a
 # doctest catches is reported missed (https://mutants.rs/nextest.html).
 test_tool = "nextest"
-# Ends a suite at its first failure, which has already caught the mutant, where
-# nextest alone waits for the tests still running (https://nexte.st/docs/running/).
-additional_cargo_test_args = ["--max-fail=1:immediate"]
+additional_cargo_test_args = [
+    # Ends a suite at its first failure, which has already caught the mutant, where
+    # nextest alone waits for the tests still running (https://nexte.st/docs/running/).
+    "--max-fail=1:immediate",
+    # A mutant can grow a buffer without end and take the machine down with it, and
+    # cargo-mutants has no limit for that yet
+    # (https://github.com/sourcefrog/cargo-mutants/issues/594). So nextest starts
+    # each test through a runner (https://nexte.st/docs/features/target-runners/)
+    # that holds it to 3 GiB, of address space on Linux and of its own memory on a
+    # Mac. The four it runs at once on GitHub's Linux, one a core, fit in the 16 GiB
+    # there (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+    # Windows has no such limit here.
+    "--config=target.'cfg(target_os = \"linux\")'.runner = 'prlimit --as=3221225472'",
+    "--config=target.'cfg(target_os = \"macos\")'.runner = 'taskpolicy -m 3072'",
+]
 # A mutant times out after this many times what the changed crates' tests take
 # unchanged, or 20 s if that is longer (https://mutants.rs/timeouts.html). Below
 # the default 5, since one that never ends costs the run all of it; much lower
