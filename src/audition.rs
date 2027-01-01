@@ -465,7 +465,7 @@ mod tests {
                 assert!(
                     (read - under).abs() < AUDIBLE_DB,
                     "{style:?}: the {}'s return reads {read:.2} LU under it, for {under}: \
-                     `lofi_measure --pins` prints the send to set, which every style shares",
+                     `lofi_measure` prints the send to set, which every style shares",
                     lane.name()
                 );
             }
@@ -518,7 +518,7 @@ mod tests {
                 assert!(
                     (mean - ROOM_LUFS).abs() <= MOST_OFF_LU,
                     "{style:?} plays {mean:.2} LUFS at intensity {intensity}, for {ROOM_LUFS} ({lufs:.2?}): \
-                     `lofi_measure --pins` prints the `level_db` that puts it there"
+                     `lofi_measure` prints the `level_db` that puts it there"
                 );
             }
         }

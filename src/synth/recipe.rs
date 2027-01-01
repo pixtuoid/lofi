@@ -38,7 +38,7 @@ pub(crate) struct Sound {
     /// [`TIER_INTENSITIES`](crate::stream::master::TIER_INTENSITIES), which puts
     /// the style's median song at
     /// [`ROOM_LUFS`](crate::stream::master::ROOM_LUFS) in each dry room.
-    /// `lofi_measure --pins` prints the levels that do.
+    /// `lofi_measure` prints the levels that do.
     pub(crate) level_db: [f64; 3],
 }
 

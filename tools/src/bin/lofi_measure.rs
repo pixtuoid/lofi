@@ -5,7 +5,7 @@
 use pixtuoid_lofi::Controls;
 use pixtuoid_lofi::audition::{self, Lane, ROOM_LUFS, Style, TIER_INTENSITIES};
 
-pub(crate) fn print() {
+fn main() {
     sends();
     levels();
 }
@@ -51,6 +51,63 @@ fn levels() {
         println!(
             "level_db: {level:.1?}, // {}: held {held:.1?}; its rooms read {rooms:.2?} LUFS, for {ROOM_LUFS}",
             style.name()
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_studys_tempo_prior_is_the_middle_of_lofi_bibles_sweet_spot() {
+        let bible = include_str!("../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
+        let study = include_str!("../../../.claude/skills/procedural-lofi/study/analyze.py");
+        let (lo, hi) = (74.0, 80.0);
+        for (file, text, says) in [
+            ("LOFI-BIBLE.md", bible, format!("sweet spot, {lo}–{hi},")),
+            (
+                "analyze.py",
+                study,
+                format!("PRIOR_BPM = {:?}", f64::midpoint(lo, hi)),
+            ),
+        ] {
+            assert!(text.contains(&says), "{file} no longer reads {says:?}");
+        }
+    }
+
+    #[test]
+    fn takes_render_inside_lofi_bibles_loudness_target() {
+        let bible = include_str!("../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
+        let row = (bible.lines())
+            .find_map(|line| line.strip_prefix("- **Loudness**: **"))
+            .expect("LOFI-BIBLE.md has a loudness row");
+        let target = row
+            .split(" LUFS")
+            .next()
+            .unwrap_or_default()
+            .replace('−', "-");
+        let [lo, hi] = [0, 1].map(|i| {
+            (target.split(" to ").nth(i))
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or_else(|| panic!("LOFI-BIBLE.md's loudness row reads {target:?}"))
+        });
+        assert!(
+            (lo..=hi).contains(&audition::TARGET_LUFS),
+            "{} LUFS outside {lo}..={hi}",
+            audition::TARGET_LUFS
+        );
+    }
+
+    #[test]
+    fn the_bass_window_is_lofi_bibles_r7() {
+        let bible = include_str!("../../../.claude/skills/procedural-lofi/reference/LOFI-BIBLE.md");
+        let low = audition::BASS_LOW;
+        let high = low + audition::OCTAVE - 1;
+        let row = format!("bass root **{low}–{high}**");
+        assert!(
+            bible.contains(&row),
+            "LOFI-BIBLE.md no longer reads {row:?}"
         );
     }
 }

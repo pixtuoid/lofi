@@ -11,8 +11,8 @@ use std::sync::Arc;
 use anyhow::ensure;
 use pixtuoid_lofi::Controls;
 use pixtuoid_lofi::audition::{self, Queue, Run, WrittenSong, fold};
-use pixtuoid_lofi_tools::spectrum::Spectrum;
 
+use crate::spectrum::Spectrum;
 use crate::within;
 
 /// How many bars are heard as one: no more than the shortest B section the

@@ -25,7 +25,7 @@ The owner's bar: every change is best practice, the best architecture design and
 
 ## The goal
 
-Our own lofi, in several styles, each learned from a Lofi Girl playlist of its own, without leaving the genre. The A/B judge holds the genre; each style's guard rail is its own playlist's quartiles of a mix's spectral centroid and slope, which every sound change is read against with [`study/score.sh --mix`](.claude/skills/procedural-lofi/study/score.sh), and a change that takes a style out of them says so beside the judge's verdict. The first listener is [pixtuoid](https://github.com/pixtuoid/pixtuoid)'s office, which plays lofi for as long as it runs, so the music must not fatigue over hours.
+Our own lofi, in several styles, each learned from a Lofi Girl playlist of its own, without leaving the genre. The A/B judge holds the genre; each style's guard rail is its own playlist's quartiles of a mix's spectral centroid and slope, which every sound change is read against with [`study/score.sh --mix`](.claude/skills/procedural-lofi/study/score.sh), and a change that takes a style out of either, or moves one already out further out, says so beside the judge's verdict. The first listener is [pixtuoid](https://github.com/pixtuoid/pixtuoid)'s office, which plays lofi for as long as it runs, so the music must not fatigue over hours.
 
 ## Changing the sound
 
@@ -46,7 +46,7 @@ A PR that changes the render, unless songs alone change it (`src/songs` and thei
 - `dsp`: the public primitives, and the causal filters other modules share, dependency-free on purpose.
 - `audition`: lofi's own tools' access to the parts; no contract.
 
-Beside `src/`, the unpublished members: `play/` plays lofi through the speakers, on the public API alone; in `tools/`, `lofi_audition` writes takes to wav files, `lofi_measure` measures takes it renders itself, and `lofi_desk` drafts, checks, prints and lists a song written in a text file, and measures whether its B section is heard; `bench/` is CodSpeed's benchmark.
+Beside `src/`, the unpublished members: `play/` plays lofi through the speakers, on the public API alone; in `tools/`, `lofi_audition` writes takes to wav files, `lofi_measure` measures again every constant the source pins to a measurement, and `lofi_desk` drafts, checks, prints and lists a song written in a text file, and measures whether its B section is heard; `bench/` is CodSpeed's benchmark.
 
 ## Invariants no single item owns
 
