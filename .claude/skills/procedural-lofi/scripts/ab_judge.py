@@ -101,6 +101,11 @@ FLOOR_CALIBRATED_DBFS = -70.0
 FLOOR_CALIBRATED_LUFS = -18.0
 FLOOR_RE_TAKE_DB = FLOOR_CALIBRATED_DBFS - FLOOR_CALIBRATED_LUFS
 
+# the level every input is heard at, unless a reference of its style is quieter
+# (`Fad.level`): about what our full mixes read in mono (opinion), and one for
+# every batch, so a style's corpus is heard and kept once
+HEARD_LUFS = -20.0
+
 # a full scale of `lofi_audition`'s 16-bit takes, as `read` reads them
 FULL_SCALE_STEPS = 1 << 15
 # the cut to 16 bits takes under a step off a side's mono, so at the true gain
@@ -187,8 +192,7 @@ def quietest_file(caches, manifest_sha):
 
 
 def corpus_file(caches, manifest_sha, lufs):
-    # the corpus, the hearing and the level, which any batch louder than the
-    # quietest reference shares
+    # the corpus, the hearing and the level
     return caches / f"{manifest_sha}-{key(DIGEST)}-{lufs:.2f}.npz"
 
 
@@ -206,7 +210,7 @@ class Fad:
     """Per-song FAD of a take from one style's reference corpus: its frames'
     distance from the corpus's (`hearing.against`)."""
 
-    def __init__(self, refs, takes_lufs, caches):
+    def __init__(self, refs, caches):
         tracks = verified(refs)
         self.refs = refs
         self.manifest_sha = digest(refs / MANIFEST)
@@ -215,7 +219,7 @@ class Fad:
         # judges that need one corpus at once hear it once: the rest wait, then
         # read what the first kept
         with locked(lock_file(caches, self.manifest_sha)):
-            self.lufs = self.level(tracks, takes_lufs, caches)
+            self.lufs = self.level(tracks, caches)
             frames = self.corpus(tracks, caches)
         self.distance = against(np.concatenate(list(frames.values())))
         # what a real track of the style scores, for `verdict.margin`: each read
@@ -227,15 +231,15 @@ class Fad:
             for track, own in frames.items()
         }
 
-    def level(self, tracks, takes_lufs, caches):
-        """The one level every input is heard at: the takes', unless a
+    def level(self, tracks, caches):
+        """The one level every input is heard at: `HEARD_LUFS`, unless a
         reference is quieter, so no reference is ever raised and clipped. The
         quietest's loudness is kept in `caches`."""
         kept = quietest_file(caches, self.manifest_sha)
         if not kept.exists():
             lufs = quietest(path for path, _ in tracks)
             written(kept, lambda f: f.write_text(json.dumps({"lufs": lufs}) + "\n"))
-        return min(takes_lufs, json.loads(kept.read_text())["lufs"])
+        return min(HEARD_LUFS, json.loads(kept.read_text())["lufs"])
 
     def corpus(self, tracks, caches):
         """Each of the corpus's tracks' frames, by file name, heard at the one
@@ -323,8 +327,7 @@ def pair_row(name, sides):
     takes = {side: read(d / name) for side, d in sides}
     row = {side: describe(*take) for side, take in takes.items()}
     for side in takes:
-        # half a style's takes silent would leave it no level to be heard at,
-        # where every take scores alike and the guard passes
+        # no gain brings silence to the level every take is heard at
         if not np.isfinite(row[side]["lufs"]):
             sys.exit(f"{side}/{name} is silent in mono, all the embedding hears, so no verdict can read it")
     row["moved_steps"] = moved(*(x for x, _ in takes.values()))
@@ -338,15 +341,9 @@ def heard_to_move(row):
 
 def score(args, rows, sides):
     """Scores `rows`, each pair's by its name, each take read against its
-    style's corpus at its style's takes' level, and returns the seat the run's
-    judge takes."""
-    by_style = {}
-    for name in rows:
-        by_style.setdefault(NAME.fullmatch(name)["style"], []).append(name)
-    corpora = {}
-    for style, taken in sorted(by_style.items()):
-        takes_lufs = float(np.median([rows[n][side]["lufs"] for n in taken for side, _ in sides]))
-        corpora[style] = Fad(args.refs / style, takes_lufs, args.cache)
+    style's corpus, and returns the seat the run's judge takes."""
+    styles = sorted({NAME.fullmatch(name)["style"] for name in rows})
+    corpora = {style: Fad(args.refs / style, args.cache) for style in styles}
     for name, row in rows.items():
         # the embedding hears each take floored, where `describe` measured it as rendered
         takes = []

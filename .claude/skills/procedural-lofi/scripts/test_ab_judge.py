@@ -40,7 +40,7 @@ from ab_judge import (
 from hearing import against, windows
 from record import RECORD, SUMMARY, environment, system
 from takestore import TAKE_RUN_FILE, run
-from verdict import MIN_UNTIED
+from verdict import ALPHA, min_untied
 
 SR = 44100
 NAME = "gen_hiphop_empty_hiphop_000.wav"
@@ -150,18 +150,19 @@ class Corpus(unittest.TestCase):
         [frames] = (f for i, f in enumerate(self.frames) if np.abs(x).max() == self.height(i))
         return frames
 
-    def fad(self, takes_lufs=-40.0):
+    def fad(self, heard_lufs=-40.0):
         with (
+            mock.patch("ab_judge.HEARD_LUFS", heard_lufs),
             mock.patch("ab_judge.clap"),
             mock.patch.dict("corpus.MANIFESTS", {"hiphop": self.sha}),
             mock.patch("ab_judge.heard", side_effect=self.hear),
         ):
-            return Fad(self.refs, takes_lufs, self.caches)
+            return Fad(self.refs, self.caches)
 
-    def test_every_track_is_heard_at_the_takes_level_or_at_the_quietest_tracks_where_that_is_under_it(self):
-        for takes, level in ((self.quietest - 3, self.quietest - 3), (self.quietest + 3, self.quietest)):
+    def test_every_track_is_heard_at_heard_lufs_or_at_the_quietest_tracks_where_that_is_under_it(self):
+        for heard_lufs, level in ((self.quietest - 3, self.quietest - 3), (self.quietest + 3, self.quietest)):
             self.heard = []
-            self.assertAlmostEqual(self.fad(takes).lufs, level, places=6)
+            self.assertAlmostEqual(self.fad(heard_lufs).lufs, level, places=6)
             np.testing.assert_allclose(self.heard, [level] * len(self.frames))
 
     def test_a_take_is_read_against_every_track_and_a_track_against_all_the_others(self):
@@ -223,11 +224,12 @@ class KeptFrames(unittest.TestCase):
             mock.patch("ab_judge.clap"),
             mock.patch("ab_judge.verified"),
             mock.patch("ab_judge.digest", return_value="c" * 64),
+            mock.patch("ab_judge.HEARD_LUFS", lufs),
             mock.patch("ab_judge.quietest", return_value=0.0),
             mock.patch("ab_judge.Fad.corpus", return_value={i: np.eye(4, 3, dtype=np.float32) for i in range(2)}),
             mock.patch("ab_judge.heard", side_effect=self.hear),
         ):
-            frames = Fad(Path("hiphop"), lufs, self.caches).embed(x, sr)
+            frames = Fad(Path("hiphop"), self.caches).embed(x, sr)
             self.used = Path(os.environ[TAKE_RUN_FILE]).read_text().split()
             return frames
 
@@ -317,6 +319,8 @@ class Smoke(unittest.TestCase):
 
 class Judging(unittest.TestCase):
     NAMES = ["gen_hiphop_empty_hiphop_000.wav", "gen_hiphop_empty_hiphop_001.wav", "gen_sleep_busy_sleep_002.wav"]
+    # the fewest untied pairs that can fail a group where both styles' are gated
+    ENOUGH = min_untied(ALPHA / 2)
     # each corpus's FAD of every take read against it, so a row shows which
     # corpus scored it
     FAD = {"hiphop": 1.0, "sleep": 2.0}
@@ -334,17 +338,14 @@ class Judging(unittest.TestCase):
                 sf.write(self.batch / side / name, x, SR, subtype="PCM_16")
         self.refs = Path(self.dir.name) / "refs"
         self.verdicts = Path(self.dir.name) / "verdicts"
-        # each `Fad` built, by its corpus's style, with the takes' level it got
-        self.levels = {}
         # the base and cand FADs of every pair `fad` finds far apart, when a test sets them
         self.pair_fads = None
         # each pair's takes, as they reached its `Fad`
         self.handed = []
 
-    def fad(self, refs, takes_lufs, caches):
+    def fad(self, refs, caches):
         """A corpus's fake `Fad`, which gives each take its style's `FAD`, but
         a pair `far_apart` its `pair_fads`."""
-        self.levels[refs.name] = takes_lufs
         distance = self.FAD[refs.name]
 
         def score_pair(base, cand):
@@ -421,7 +422,7 @@ class Judging(unittest.TestCase):
         self.assert_said("REPLACED", fails=True)
 
     def test_a_group_that_dissents_is_named_above_the_verdict(self):
-        for i in range(MIN_UNTIED):
+        for i in range(self.ENOUGH):
             for side in ("base", "cand"):
                 shutil.copyfile(self.batch / side / self.NAMES[0], self.batch / side / f"gen_hiphop_busy_hiphop_{i:03}.wav")
         # each hiphop pair worse, and under the guard's margin
@@ -539,15 +540,15 @@ class Judging(unittest.TestCase):
     def test_pairs_the_judge_hears_no_move_in_dont_outvote_those_that_got_worse(self):
         for name in self.NAMES[:2]:
             shutil.copyfile(self.batch / "base" / name, self.batch / "cand" / name)
-        for i in range(3 * MIN_UNTIED):
+        for i in range(3 * self.ENOUGH):
             name = f"gen_hiphop_busy_hiphop_{i:03}.wav"
             shutil.copyfile(self.batch / "base" / self.NAMES[0], self.batch / "base" / name)
-            self.cand(name, np.flip if i < MIN_UNTIED else self.a_step_off)
+            self.cand(name, np.flip if i < self.ENOUGH else self.a_step_off)
         self.pair_fads = (1.0, 1.5)
         self.run_judge()
         self.assert_said("REGRESSION", fails=True)
         hiphop = json.loads((self.batch / RECORD).read_text())["verdict"]["hiphop"]
-        self.assertEqual([hiphop[k] for k in ("scored", "unheard", "identical")], [MIN_UNTIED, 2 * MIN_UNTIED, 2])
+        self.assertEqual([hiphop[k] for k in ("scored", "unheard", "identical")], [self.ENOUGH, 2 * self.ENOUGH, 2])
 
     def test_a_cand_farther_from_its_corpus_loses(self):
         self.pair_fads = (1.0, 1.5)
@@ -562,19 +563,6 @@ class Judging(unittest.TestCase):
         for p in record["pairs"]:
             self.assertEqual(p["base"]["fad"], self.FAD[p["style"]], p["take"])
             self.assertEqual(record["corpora"][p["style"]]["refs"], str((self.refs / p["style"]).resolve()))
-
-    def test_each_corpus_takes_its_own_styles_takes_level(self):
-        # the sleep take twice as loud on both sides, so a level pooled over
-        # the styles would move the hiphop corpus's
-        for side in ("base", "cand"):
-            path = self.batch / side / self.NAMES[2]
-            x, sr = sf.read(path, dtype="float32")
-            sf.write(path, 2 * x, sr, subtype="PCM_16")
-        self.run_judge()
-        for style in self.FAD:
-            taken = [n for n in self.NAMES if f"_{style}_" in n]
-            want = np.median([mono_lufs(*sf.read(self.batch / side / n, dtype="float32")) for n in taken for side in ("base", "cand")])
-            self.assertAlmostEqual(self.levels[style], want, places=9, msg=style)
 
 
 if __name__ == "__main__":
