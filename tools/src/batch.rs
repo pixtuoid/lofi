@@ -564,10 +564,11 @@ mod tests {
 
     use super::*;
 
-    /// `verdict.py`'s `MIN_UNTIED`, which `test_verdict.py` reads here: the
-    /// untied pairs a change to one instrument alone reaches in each group that
-    /// plays it.
-    const JUDGE_MIN_UNTIED: usize = 7;
+    /// The fewest untied pairs on which the judge can decide a group of its
+    /// batch, where fewer are INSUFFICIENT, when a change moves it alone, it and
+    /// one other, and so on, which split its alpha: `verdict.py`'s `min_untied`,
+    /// which `test_verdict.py` holds these to.
+    const JUDGE_MIN_UNTIED: [usize; 6] = [5, 6, 6, 7, 7, 7];
 
     #[derive(Debug, Parser)]
     struct Line {
@@ -686,27 +687,39 @@ mod tests {
         assert!(read(&["--style", "day"]).is_err());
     }
 
-    /// A group plays its style's every song, so its floors are the library's, and
-    /// its drums' are the songs a working room plays.
+    /// Each style's group plays all its songs, and only the working rooms play the
+    /// drums. A change to one instrument splits the alpha over the groups that
+    /// play it; one to the drums, over them all.
     #[test]
     fn the_judge_batch_gives_every_instrument_its_floor() {
-        /// Each style's instruments that fewer of its songs play: whether a
-        /// change to one of them alone is better rests on the owner's ear.
+        /// Each style's instruments that fewer of its songs play than their floor in
+        /// [`JUDGE_MIN_UNTIED`]: whether a change to one of them alone is better
+        /// rests on the owner's ear.
         const FEW_SONGS: [(&str, &str); 2] = [("hiphop", "nylon"), ("sleep", "nylon")];
         /// The instrument a score plays a part on, and each it can be.
         type Part = (fn(&Score) -> &'static str, fn(&Score) -> Vec<&'static str>);
-        /// The instruments of a part that fewer than [`JUDGE_MIN_UNTIED`] of
-        /// `takes` play: each it can be, so one that none of them plays is short.
-        fn short(takes: &[Take], (instrument, playable): Part) -> Vec<&'static str> {
-            let played: Vec<&str> = takes.iter().map(|take| instrument(&take.score())).collect();
-            (playable(&takes[0].score()).into_iter())
-                .filter(|v| played.iter().filter(|&w| w == v).count() < JUDGE_MIN_UNTIED)
-                .collect()
-        }
         let parts: [Part; 2] = [
             (Score::lead_instrument_name, Score::playable_leads),
             (Score::comp_instrument_name, Score::playable_comps),
         ];
+        let (mut groups, mut playing) = (BTreeSet::new(), BTreeSet::new());
+        for take in takes(&["--batch", "judge"]) {
+            let (group, score) = (take.group_name(), take.score());
+            let played = parts.iter().map(|(instrument, _)| instrument(&score));
+            playing.extend(played.map(|on| (on, group.clone())));
+            groups.insert(group);
+        }
+        let floor = |on: &str, own: &str| {
+            let others = (playing.iter()).filter(|(played, group)| *played == on && group != own);
+            JUDGE_MIN_UNTIED[others.count()]
+        };
+        let short = |takes: &[Take], (instrument, playable): Part| -> Vec<&'static str> {
+            let played: Vec<&str> = takes.iter().map(|take| instrument(&take.score())).collect();
+            let own = takes[0].group_name();
+            (playable(&takes[0].score()).into_iter())
+                .filter(|on| played.iter().filter(|&play| play == on).count() < floor(on, &own))
+                .collect()
+        };
         let mut few: Vec<(&str, &str)> = Vec::new();
         for &style in Style::ALL {
             let name = style.name();
@@ -716,7 +729,10 @@ mod tests {
                 .unzip();
             let heard = |tier| tiers.iter().filter(|&&of| of == tier).count();
             let working: usize = WORKING_ROOMS.map(heard).iter().sum();
-            assert!(working >= JUDGE_MIN_UNTIED, "{name}'s drums");
+            assert!(
+                working >= JUDGE_MIN_UNTIED[groups.len() - 1],
+                "{name}'s drums"
+            );
             for &tier in Tier::value_variants() {
                 assert_ne!(heard(tier), 0, "{name} never plays the {tier:?} room");
             }

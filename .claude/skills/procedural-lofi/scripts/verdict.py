@@ -14,13 +14,6 @@ ALPHA = 0.05
 # so a move the corpus's own spread dwarfs leaves no genre (opinion)
 SMALL_EFFECT = 0.2
 
-# the styles a take plays, each read against its own corpus:
-# `src/style.rs`'s records
-STYLES = ("hiphop", "sleep", "bossa", "jazzlofi", "house")
-# the groups the judge batch holds, a take's first name: a group of each
-# style's own takes, then one of each of batch.rs's `JUDGE_SWEEPS`
-GROUPS = STYLES + ("rain",)
-
 # from worst: a group's verdict, and the batch's, which alone can be REPLACED
 RANKS = ("REGRESSION", "REPLACED", "INSUFFICIENT", "PASS", "UNHEARD", "UNCHANGED")
 
@@ -39,25 +32,17 @@ def min_untied(alpha):
     return next(n for n in count(1) if tail_p(n, n) < alpha)
 
 
-# the fewest when every group is gated, the most tests a batch gates on: the
-# take count the judge batch builds each group to
-MIN_UNTIED = min_untied(ALPHA / len(GROUPS))
-
-
 def sign_test(gains, alpha):
     """Whether cand does worse than base more often than chance allows at
-    `alpha`, `gains` each pair's improvement from base to cand, ties dropped;
-    and whether, the same way, it does better."""
+    `alpha`, `gains` each pair's improvement from base to cand, ties dropped."""
     wins = sum(g > 0 for g in gains)
     losses = sum(g < 0 for g in gains)
     p = tail_p(losses, wins + losses)
     return {
         "wins": wins,
         "losses": losses,
-        "ties": len(gains) - wins - losses,
         "p": p,
         "significant": p < alpha,
-        "favours_cand": tail_p(wins, wins + losses) < alpha,
         "decidable": wins + losses >= min_untied(alpha),
     }
 
@@ -121,9 +106,7 @@ def judged(pairs, calibration, replaced):
             "REGRESSION" if guard["significant"] else "INSUFFICIENT" if not guard["decidable"] else "PASS"
         )
     verdicts = {groups[g]["verdict"] for g in gating} | ({"REPLACED"} if replaced else set())
-    dissent = [
-        g for g in gating if groups[g]["verdict"] in ("PASS", "INSUFFICIENT") and groups[g]["fad_test"]["significant"]
-    ]
+    dissent = [g for g in gating if groups[g]["verdict"] == "PASS" and groups[g]["fad_test"]["significant"]]
     return {
         "alpha": alpha,
         "min_untied": min_untied(alpha),
